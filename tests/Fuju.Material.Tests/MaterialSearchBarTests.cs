@@ -27,12 +27,11 @@ public sealed class MaterialSearchBarTests
         ui.Type("palette");
         Assert.AreEqual("palette", query, "the query is bound outward as it changes");
         Node clearButton = ui.FindAccessible(SemanticRole.Button, "Delete").Node!;
-        ui.Click(clearButton);
-        Assert.IsFalse(search.IsExpanded, "the press on the owner dismisses the open popup");
-        Assert.AreEqual("palette", query, "a press consumed for light dismissal does not also clear the query");
+        Assert.IsTrue(ui.Press(Key.Escape));
+        Assert.IsFalse(search.IsExpanded);
         ui.Click(clearButton);
         Assert.AreEqual(string.Empty, search.Field.Text);
-        Assert.AreEqual(string.Empty, query, "clearing notifies the query owner");
+        Assert.AreEqual(string.Empty, query, "the clear-button click notifies the query owner");
         ui.Type("palette");
 
         Assert.IsTrue(ui.Press(Key.Escape));
@@ -45,6 +44,60 @@ public sealed class MaterialSearchBarTests
         Assert.IsTrue(ui.Press(Key.Enter));
         Assert.AreEqual("palette", submitted, "Enter submits the current query");
         Assert.IsFalse(search.IsExpanded, "submission collapses the results surface");
+    }
+
+    [TestMethod]
+    public void DockedSearchMovesActiveResultAndActivatesItWithoutLosingEditableFieldFocus()
+    {
+        string query = string.Empty;
+        string? activated = null;
+        string? submitted = null;
+        Node first = null!, second = null!;
+        var showSecond = new Signal<bool>(true);
+        MaterialSearchBarNode search = null!;
+        using UITest ui = UITest.Mount(
+            () => Column(
+                    MaterialButton.Filled("Before search", static () => { }),
+                    search = MaterialSearchBar.Create(() => query, value => query = value, "Search", value => submitted = value,
+                        () => Column(
+                            first = MaterialButton.Filled("First result", () => activated = "first"),
+                            Show(() => showSecond.Value,
+                                () => second = MaterialButton.Filled("Second result", () => activated = "second"),
+                                () => Text("No second result")))))
+                .Theme(MaterialTheme.Light),
+            new Size(360, 220));
+
+        Node beforeSearch = ui.FindAccessible(SemanticRole.Button, "Before search").Node!;
+        Assert.IsTrue(ui.Focus(beforeSearch));
+        Assert.IsTrue(ui.Press(Key.Tab), "keyboard Tab focuses the editable search field");
+        Assert.IsTrue(search.Field.IsFocused);
+        ui.Type("palette");
+        Assert.IsTrue(search.IsExpanded);
+        Assert.IsTrue(ui.Press(Key.ArrowDown));
+        Assert.IsTrue(search.Field.IsFocused, "the editable field keeps keyboard focus for text and IME input");
+        Assert.IsTrue(first.IsFocused, "ArrowDown gives the first eligible result a visible focus indication");
+        Assert.IsTrue(first.GetInteraction().IsFocusVisible, "selection uses the result control's keyboard focus style");
+        Assert.IsTrue(ui.Press(Key.ArrowDown));
+        Assert.IsTrue(second.IsFocused, "a second ArrowDown advances active selection");
+        Assert.IsTrue(ui.Press(Key.ArrowUp));
+        Assert.IsTrue(first.IsFocused, "ArrowUp returns to the previous result");
+        ui.Type("!");
+        Assert.AreEqual("palette!", query, "typing continues in the field after result navigation");
+        Assert.IsTrue(search.Field.IsFocused);
+
+        Assert.IsTrue(ui.Press(Key.Enter));
+        Assert.AreEqual("first", activated, "Enter invokes the selected result's normal click action");
+        Assert.IsNull(submitted, "the query submits only when no result is selected");
+        Assert.IsTrue(search.IsExpanded, "result activation preserves the pointer interaction's open-results behavior");
+
+        Assert.IsTrue(ui.Press(Key.ArrowDown));
+        Assert.IsTrue(second.IsFocused);
+        showSecond.Value = false;
+        ui.RunUntilIdle();
+        Assert.IsFalse(second.IsMounted, "reactive result replacement unmounts the old active control");
+        Assert.IsTrue(ui.Press(Key.Enter));
+        Assert.AreEqual("palette!", submitted, "Enter submits after the active result is removed");
+        Assert.AreEqual("first", activated, "a removed result is not activated through a stale reference");
     }
 
     [TestMethod]

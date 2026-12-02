@@ -15,7 +15,7 @@ public static class MaterialSearchBar
     /// <param name="onQueryChanged">Receives each edited query.</param>
     /// <param name="accessibleName">The field's accessible name.</param>
     /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
-    /// <param name="results">Builds the expanded results content. Result controls keep their own keyboard activation.</param>
+    /// <param name="results">Builds expanded results. Arrow keys move among tab stops, and Enter invokes the active result's click action.</param>
     public static MaterialSearchBarNode Create(
         Func<string> query,
         Action<string> onQueryChanged,
@@ -34,11 +34,8 @@ public static class MaterialSearchBar
 
 /// <summary>A docked Material search field with a bounded, light-dismiss results popup.</summary>
 /// <remarks>
-/// The results popup leaves keyboard events with the owning window so the field keeps receiving text. While expanded,
-/// Enter therefore submits the query; result controls can be activated by pointer or assistive technology, but Fuju's
-/// public popup API does not transfer keyboard input from the field to controls in the popup's separate focus scope.
-/// A press on the owner outside the popup light-dismisses it and is consumed; for example, the clear button can be
-/// pressed after the popup has collapsed.
+/// Arrow keys keep editing focus in the field while moving an active focus indication through eligible results.
+/// When the results are open, the first press on the clear button dismisses the popup. A second press clears the query.
 /// </remarks>
 public sealed class MaterialSearchBarNode : Layout
 {
@@ -47,6 +44,7 @@ public sealed class MaterialSearchBarNode : Layout
     private readonly Func<Node> _results;
     private readonly Signal<bool> _expanded = new(false);
     private readonly Signal<string> _boundQuery;
+    private Node? _activeResult;
     private bool _pushing;
 
     internal MaterialSearchBarNode(Func<string> query, Action<string> onQueryChanged, string name, Action<string> onSubmit, Func<Node> results)
@@ -87,7 +85,7 @@ public sealed class MaterialSearchBarNode : Layout
             Adjustments = PopupAdjustments.All,
             LightDismiss = true,
             TakesKeyboard = false,
-            Dismissed = () => _expanded.Value = false,
+            Dismissed = Collapse,
         });
         AttachFragment(Popup);
     }
@@ -109,7 +107,11 @@ public sealed class MaterialSearchBarNode : Layout
     }
 
     /// <summary>Collapses the results surface without changing the query.</summary>
-    public void Collapse() => _expanded.Value = false;
+    public void Collapse()
+    {
+        _activeResult = null;
+        _expanded.Value = false;
+    }
 
     /// <summary>Clears the query and notifies the caller that owns it.</summary>
     public void ClearQuery()
@@ -175,12 +177,64 @@ public sealed class MaterialSearchBarNode : Layout
             Collapse();
             e.Handled = true;
         }
-        else if (e.Key.Named == NamedKey.Enter)
+        else if (_expanded.Value && e.Key.Named is NamedKey.ArrowDown or NamedKey.ArrowUp)
         {
-            _onSubmit(Field.Text);
-            Collapse();
+            MoveActiveResult(e.Key.Named == NamedKey.ArrowDown ? 1 : -1);
             e.Handled = true;
         }
+        else if (e.Key.Named == NamedKey.Enter)
+        {
+            if (CurrentActiveResult()?.InvokeClick() != true)
+            {
+                _onSubmit(Field.Text);
+                Collapse();
+            }
+            e.Handled = true;
+        }
+    }
+
+    private void MoveActiveResult(int step)
+    {
+        List<Node> candidates = new();
+        if (Popup.Popup?.Root is { } root)
+            CollectFocusableResults(root, candidates);
+        Node? active = CurrentActiveResult();
+        int index = active is null ? -1 : candidates.IndexOf(active);
+        int next = index < 0
+            ? (step > 0 ? 0 : candidates.Count - 1)
+            : (index + step + candidates.Count) % candidates.Count;
+        _activeResult = candidates.Count == 0 ? null : candidates[next];
+        _activeResult?.Focus();
+    }
+
+    private Node? CurrentActiveResult()
+    {
+        if (!_expanded.Value)
+            return null;
+        Node? active = _activeResult;
+        if (active is null || !active.IsMounted || !active.IsTabStop || !active.IsEffectivelyEnabled ||
+            Popup.Popup?.Root is not { } root || !IsDescendantOf(active, root))
+        {
+            _activeResult = null;
+            return null;
+        }
+        return active;
+    }
+
+    private static void CollectFocusableResults(Node node, List<Node> candidates)
+    {
+        if (node.IsMounted && node.IsEffectivelyEnabled && node.IsTabStop)
+            candidates.Add(node);
+        foreach (Node child in node.Children)
+            CollectFocusableResults(child, candidates);
+    }
+
+    private static bool IsDescendantOf(Node node, Node ancestor)
+    {
+        for (Node? current = node; current is not null; current = current.Parent)
+            if (current == ancestor)
+                return true;
+        return false;
     }
 }
 

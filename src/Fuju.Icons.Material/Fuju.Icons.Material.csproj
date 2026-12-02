@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Google's current Material Symbols, as the 24 px default-axis VectorPaths used by UI.Icon. -->
+  <PropertyGroup>
+    <RootNamespace>Fuju</RootNamespace>
+    <PackageReadmeFile>material-icons/README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <FujuGenerators>false</FujuGenerators>
+    <IsPackable>true</IsPackable>
+    <PackageTags>ui;gui;native-aot;icons;material;material-symbols</PackageTags>
+    <Description>Google Material Symbols for Fuju: all names from the official Outlined, Rounded and Sharp catalogs, as trim-friendly VectorPaths for UI.Icon. Apache-2.0.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Fuju" Version="$(FujuVersion)" />
+    <None Include="README.md;THIRD-PARTY-NOTICES.md;LICENSE-MATERIAL-SYMBOLS.txt" Pack="true" PackagePath="material-icons/" Visible="false" />
+    <None Include="Generated/excluded.txt" Pack="true" PackagePath="material-icons/" Visible="false" />
+  </ItemGroup>
+
+</Project>

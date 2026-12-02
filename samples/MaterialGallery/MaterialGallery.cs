@@ -1,11 +1,9 @@
 using Fuju;
 using Fuju.Accessibility;
-using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Material;
-using Fuju.Theming;
 using static Fuju.UI;
-using static MaterialGallery.PageContent;
+using Icons = Fuju.MaterialIcons.Outlined;
 
 namespace MaterialGallery;
 
@@ -15,232 +13,222 @@ sealed class MaterialGalleryApp : App
     protected override Window MainWindow()
     {
         MaterialDesign.Install();
-        return Window("Material 3 Expressive Gallery", () => new Gallery());
+        return new Window("Material Gallery", new Size(1160, 780), () => new Gallery())
+        {
+            TitleBar = TitleBarStyle.Custom,
+            MinSize = new Size(640, 480),
+        };
     }
 }
 
 sealed partial class Gallery : Component
 {
-    private static readonly CatalogPage[] Pages =
+    private static readonly CatalogPage Home = new("home", "Material Gallery", "Overview",
+        "Explore Material 3 Expressive controls for Fuju. Each page includes interactive examples and C# usage.", () => Icons.Home);
+    private static readonly CatalogPage Settings = new("settings", "Settings", "Settings",
+        "Configure the gallery's appearance and examples.", () => Icons.Settings);
+
+    private static readonly CatalogPage[] Components =
     [
-        new("home", "Home", "Start"),
-        new("buttons", "Buttons", "Actions"),
-        new("icon-buttons", "Icon buttons", "Actions"),
-        new("fields", "Text fields", "Inputs"),
-        new("selection", "Selection controls", "Inputs"),
-        new("cards", "Cards", "Surfaces"),
-        new("progress", "Progress", "Feedback"),
+        new("buttons", "Buttons", "Actions", "Five button treatments and buttons that toggle a selected state.", () => Icons.SmartButton, () => new ButtonsPage()),
+        new("icon-buttons", "Icon buttons", "Actions", "Compact actions and toggles represented by an icon.", () => Icons.TouchApp, () => new IconButtonsPage()),
+        new("fab", "Floating action buttons", "Actions", "Icon and extended buttons for a screen's primary action.", () => Icons.Add, () => new FabPage(), "fab extended"),
+        new("checkbox", "Checkboxes", "Selection", "Independent choices with checked, unchecked and mixed states.", () => Icons.CheckBox, () => new CheckboxPage(), "selection controls"),
+        new("radio", "Radio buttons", "Selection", "Select one option from a group.", () => Icons.RadioButtonChecked, () => new RadioPage(), "selection controls"),
+        new("switch", "Switches", "Selection", "Turn a setting on or off.", () => Icons.ToggleOn, () => new SwitchPage(), "selection controls toggle switch"),
+        new("chips", "Chips", "Selection", "Compact suggestions, filters, and removable inputs.", () => Icons.FilterList, () => new ChipsPage()),
+        new("slider", "Sliders", "Selection", "Choose a continuous value, discrete value or range.", () => Icons.Tune, () => new SlidersPage()),
+        new("fields", "Text fields", "Text and search", "Filled and outlined editors with floating labels and supporting text.", () => Icons.TextFields, () => new FieldsPage()),
+        new("search", "Search bar", "Text and search", "A docked search field with keyboard-navigable suggestions.", () => Icons.Search, () => new SearchPage()),
+        new("rail", "Navigation rail", "Navigation", "A Material rail that switches among destinations.", () => Icons.Menu, () => new RailPage()),
+        new("cards", "Cards", "Surfaces", "Elevated, filled, outlined and interactive surfaces.", () => Icons.ViewAgenda, () => new CardsPage()),
+        new("progress", "Progress indicators", "Feedback", "Linear and circular progress in straight and wavy styles.", () => Icons.LinearScale, () => new ProgressPage()),
+        new("snackbar", "Snackbar", "Feedback", "Temporary messages with an optional action and dismiss button.", () => Icons.Notifications, () => new SnackbarPage()),
     ];
 
-    [State] public partial string Current { get; set; } = "home";
-    [State] public partial string Query { get; set; } = "";
-    [State] public partial bool Dark { get; set; }
-    [State] public partial bool Expanded { get; set; }
+    [State] private partial string Current { get; set; } = "home";
+    [State] private partial string Query { get; set; } = "";
+    [State] private partial bool Dark { get; set; }
+    [State] private partial bool Expanded { get; set; } = true;
+    [State] private partial bool ShowsCode { get; set; } = true;
+    [State] private partial bool CanGoBack { get; set; }
 
-    private MaterialSearchBarNode _search = null!;
+    internal static readonly ContextKey<Func<bool>> ShowCode = new(() => true);
+
+    private readonly Stack<string> _history = new();
+    private TextEditorNode _search = null!;
 
     protected override Node Build()
     {
-        _search = MaterialSearchBar.Create(() => Query, value => Query = value, "Search gallery",
-            SubmitSearch, () => Dynamic(SearchResults)).Width(360).MinWidth(120);
-        Node MakeRail(MaterialNavigationRailMode mode) => MaterialNavigationRail.Create(
-            () => Math.Max(0, Array.FindIndex(Pages, p => p.Id == Current)),
-            index => Navigate(Pages[index].Id), Entries(), mode,
-            header: Column(
-                Show(() => Expanded, () => MaterialButton.Text("Compact", () => Expanded = false).AccessibleName("Toggle navigation width"),
-                    () => MaterialButton.Text("Expand", () => Expanded = true).AccessibleName("Toggle navigation width")),
-                Show(() => Dark, () => MaterialButton.Text("Light", () => Dark = false).AccessibleName("Switch to light palette"),
-                    () => MaterialButton.Text("Dark", () => Dark = true).AccessibleName("Switch to dark palette")))
-                .Gap(4), accessibleName: "Gallery pages");
-        Node rail = Show(() => Expanded, () => MakeRail(MaterialNavigationRailMode.Expanded),
-            () => MakeRail(MaterialNavigationRailMode.Collapsed));
+        _search = TextField(() => Query, value => Query = value)
+            .Placeholder("Search controls")
+            .AccessibleName("Search controls")
+            .ClearButton(true)
+            .Background(MaterialColors.SurfaceContainerHighest)
+            .Foreground(MaterialColors.OnSurface)
+            .CornerRadius(MaterialShapes.Full)
+            .TextStyle(MaterialTypography.BodyMedium)
+            .Padding(14, 11).Height(44).MinHeight(44).MinWidth(140).MaxWidth(340).Grow()
+            .TestId("search");
+        _search.OnControlKeyDown(OnSearchKey, first: true);
 
         return Column(
-            Row(Text("Material 3 Expressive").TextStyle(MaterialTypography.TitleLarge).MaxLines(1), Spacer(), _search)
-                .AlignItems(Align.Center).Gap(16).Padding(20),
-            Row(rail, Dynamic(() => Scroll(Column(ActivePage()).Padding(28).Gap(20).AlignItems(Align.Stretch))
-                    .ScrollBars(true))
-                    .Grow().Background(MaterialColors.Surface).Foreground(MaterialColors.OnSurface))
-                .Grow().AlignItems(Align.Stretch))
+                TitleBar(),
+                Row(
+                    Dynamic(() => Navigation(Expanded, Query)),
+                    Stack(Dynamic(() => PageView(FindPage(Current)))).Grow()
+                        .AlignItems(Align.Stretch).Clip()
+                        .Background(MaterialColors.Surface)
+                        .Border(new Insets(1, 1, 0, 0), MaterialColors.OutlineVariant)
+                        .CornerRadius(new RelativeCornerRadii(20, 0, 0, 0))
+                        .TestId("page-host"))
+                    .AlignItems(Align.Stretch).Grow())
             .AlignItems(Align.Stretch)
+            .Background(MaterialColors.SurfaceContainerLow).Foreground(MaterialColors.OnSurface)
             .Theme(() => Dark ? MaterialTheme.Dark : MaterialTheme.Light)
-            .Shortcut(new KeyChord(Key.FromCodePoint('f'), KeyModifiers.Primary), () => _search.Field.Focus());
+            .Provide(ShowCode, () => ShowsCode)
+            .Shortcut(new KeyChord(Key.FromCodePoint('f'), KeyModifiers.Primary), () => _search.Focus())
+            .Shortcut(new KeyChord(NamedKey.BrowserBack), GoBack)
+            .Shortcut(new KeyChord(NamedKey.ArrowLeft, KeyModifiers.Alt), GoBack);
     }
 
-    private static MaterialNavigationRailEntry[] Entries()
+    private Node TitleBar()
     {
+        AppWindow window = AppWindow.Current;
+        return Row(
+                Row(
+                    MaterialIconButton.Standard("Back", Icons.ArrowBack, GoBack).Enabled(() => CanGoBack),
+                    MaterialIconButton.Standard("Toggle navigation", Icons.Menu, () => Expanded = !Expanded),
+                    Icon(Icons.Widgets).Width(22).Height(22).Color(MaterialColors.Primary),
+                    Text("Material Gallery").TextStyle(MaterialTypography.TitleMedium).MaxLines(1),
+                    Spacer().MinWidth(8).Grow(),
+                    _search,
+                    Spacer().MinWidth(8).Grow())
+                    .Grow().Gap(4).AlignItems(Align.Center)
+                    .Padding(() => new Insets(8 + window.TitleBarInsets.Start, 0, 8 + window.TitleBarInsets.End, 0))
+                    .WindowDrag(),
+                Show(() => !window.SystemDrawsWindowButtons, () => Row(
+                    CaptionButton(() => Icons.Minimize, "Minimize", FrameHit.MinimizeButton),
+                    CaptionButton(() => window.State == WindowState.Maximized ? Icons.CloseFullscreen : Icons.OpenInFull,
+                        "Maximize or restore", FrameHit.MaximizeButton),
+                    CaptionButton(() => Icons.Close, "Close", FrameHit.CloseButton))))
+            .AlignItems(Align.Center).Height(60).TestId("title-bar");
+    }
+
+    private static Node CaptionButton(Func<VectorPath> icon, string label, FrameHit role) =>
+        Stack(Icon(icon).Width(17).Height(17)).Width(38).Height(40)
+            .AlignItems(Align.Center).CornerRadius(MaterialShapes.Medium)
+            .Hover(s => s.Background(MaterialColors.SurfaceContainerHighest))
+            .WindowButton(role).AccessibleName(label);
+
+    private Node Navigation(bool expanded, string query)
+    {
+        string filter = query.Trim();
+        bool isSearching = filter.Length != 0;
+        CatalogPage[] pages = isSearching ? Matches(filter) : [Home, .. Components];
         var entries = new List<MaterialNavigationRailEntry>();
         string? group = null;
-        foreach (CatalogPage page in Pages)
+        foreach (CatalogPage page in pages)
         {
-            if (page.Group != group)
+            if (!isSearching && page.Group != group)
             {
                 group = page.Group;
-                if (group is not null) entries.Add(MaterialNavigationRailEntry.GroupHeading(group));
+                entries.Add(MaterialNavigationRailEntry.GroupHeading(group));
             }
-            entries.Add(MaterialNavigationRailEntry.Destination(page.Title));
+            entries.Add(MaterialNavigationRailEntry.Destination(page.Title, page.Icon()));
         }
-        return entries.ToArray();
+
+        Node footer = expanded
+            ? MaterialButton.Text("Settings", () => Navigate(Settings.Id), Icons.Settings)
+            : MaterialIconButton.Standard("Settings", Icons.Settings, () => Navigate(Settings.Id));
+        Node? header = isSearching
+            ? Text(pages.Length == 0 ? "No results" : "Search results")
+                .Wrap().TextStyle(MaterialTypography.LabelLarge).Color(MaterialColors.OnSurfaceVariant)
+            : null;
+        return MaterialNavigationRail.Create(
+                () => Array.FindIndex(pages, page => page.Id == Current),
+                index => Navigate(pages[index].Id), entries.ToArray(),
+                expanded ? MaterialNavigationRailMode.Expanded : MaterialNavigationRailMode.Collapsed,
+                expandedWidth: 256, header: header, footer: footer, accessibleName: "Gallery pages")
+            .Padding(0).Background(MaterialColors.SurfaceContainerLow).TestId("navigation");
     }
 
-    private Node SearchResults()
+    private Node PageView(CatalogPage page)
     {
-        string query = Query.Trim();
-        CatalogPage[] matches = Pages.Where(p => query.Length == 0 ||
-            p.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-            (p.Group?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)).ToArray();
-        return Column(matches.Length == 0 ? [Text("No matching pages").Padding(12)] : matches.Select(p =>
-            MaterialButton.Text($"{p.Title}  ·  {p.Group ?? "Gallery"}", () => Navigate(p.Id))
-                .AccessibleName($"Open {p.Title}")).ToArray()).Gap(4).AlignItems(Align.Stretch);
+        Node content = page.Id switch
+        {
+            "home" => CatalogHome(),
+            "settings" => Column(
+                MaterialSwitch.Create(() => Dark, value => Dark = value, "Dark palette"),
+                MaterialSwitch.Create(() => ShowsCode, value => ShowsCode = value, "Show source by default")).Gap(16),
+            _ => page.Create!(),
+        };
+        return ScrollView(Column(
+                Text(page.Title).TextStyle(MaterialTypography.HeadlineLarge).Wrap().Heading(1).TestId("page-title"),
+                Text(page.Description).TextStyle(MaterialTypography.BodyLarge).Wrap().Color(MaterialColors.OnSurfaceVariant),
+                content)
+            .Gap(20).Padding(new Insets(26, 24, 26, 32)).MaxWidth(1110).AlignItems(Align.Stretch))
+            .ScrollBars(true).TestId("page:" + page.Id);
     }
 
-    private void SubmitSearch(string query)
+    private Node CatalogHome() =>
+        Column(
+            Text("Browse by category").TextStyle(MaterialTypography.TitleLarge).Heading(2),
+            Wrap(Components.GroupBy(page => page.Group).Select(group =>
+                MaterialCard.Outlined(Column(
+                        Text(group.Key).TextStyle(MaterialTypography.TitleMedium).Heading(3),
+                        Column(group.Select(page => MaterialButton.Text(page.Title,
+                            () => Navigate(page.Id), page.Icon()).AlignSelf(Align.Start)).ToArray()).Gap(2))
+                    .AlignItems(Align.Stretch).Padding(12).Gap(8)).Width(228))
+                .ToArray()).Gap(12, 12))
+            .Gap(12).AlignItems(Align.Stretch);
+
+    private static CatalogPage FindPage(string id) =>
+        id == Settings.Id ? Settings : Components.FirstOrDefault(page => page.Id == id) ?? Home;
+
+    private static CatalogPage[] Matches(string query) =>
+        [.. Components.Prepend(Home).Append(Settings).Where(page => page.Matches(query))];
+
+    private void OnSearchKey(KeyEventArgs e)
     {
-        CatalogPage? match = Pages.FirstOrDefault(p => p.Title.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase) ||
-            (p.Group?.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase) ?? false));
-        if (match is not null) Navigate(match.Id);
+        if (_search.IsComposing || Query.Length == 0)
+            return;
+        if (e.Key == Key.Escape)
+            Query = "";
+        else if (e.Key == Key.Enter && Matches(Query.Trim()).FirstOrDefault() is { } first)
+            Navigate(first.Id);
+        else
+            return;
+        e.Handled = true;
     }
 
     private void Navigate(string id)
     {
-        Current = id;
+        if (Current != id)
+        {
+            _history.Push(Current);
+            Current = id;
+            CanGoBack = true;
+        }
         Query = "";
-        _search.Collapse();
     }
 
-    private Node ActivePage() => Current switch
+    private void GoBack()
     {
-        "buttons" => new ButtonsPage(),
-        "icon-buttons" => new IconButtonsPage(),
-        "fields" => new FieldsPage(),
-        "selection" => new SelectionPage(),
-        "cards" => new CardsPage(),
-        "progress" => new ProgressPage(),
-        _ => new HomePage(Navigate),
-    };
-}
-
-sealed record CatalogPage(string Id, string Title, string? Group);
-
-sealed class HomePage(Action<string> navigate) : Component
-{
-    protected override Node Build() => Column(
-        Text("Explore the Material 3 Expressive controls").TextStyle(MaterialTypography.HeadlineMedium),
-        Text("A catalog of buttons, inputs, surfaces and feedback. Use the navigation rail or search to open a page."),
-        Wrap(
-            PageCard("Buttons", "Five button treatments and toggle buttons", "buttons"),
-            PageCard("Icon buttons", "Named icon actions", "icon-buttons"),
-            PageCard("Text fields", "Filled, outlined and decorated fields", "fields"),
-            PageCard("Selection controls", "Checkboxes, radio buttons and switches", "selection"),
-            PageCard("Cards", "Elevated, filled and outlined surfaces", "cards"),
-            PageCard("Progress", "Determinate and indeterminate indicators", "progress"))
-        .Gap(12)).Gap(20).AlignItems(Align.Stretch);
-
-    private Node PageCard(string title, string body, string id) => MaterialCard.Outlined(
-        Column(Text(title).TextStyle(MaterialTypography.TitleMedium), Text(body),
-            MaterialButton.Text("Open page", () => navigate(id))).Gap(12).Padding(18));
-}
-
-sealed partial class ButtonsPage : Component
-{
-    [State] public partial int Clicks { get; set; }
-    [State] public partial bool Favorite { get; set; }
-    protected override Node Build() => Column(
-        PageHeading("Buttons", "Actions with five Material button treatments and selected states."),
-        Text("Button treatments").TextStyle(MaterialTypography.TitleMedium),
-        Wrap(MaterialButton.Elevated("Elevated", () => Clicks++), MaterialButton.Filled("Filled", () => Clicks++),
-            MaterialButton.FilledTonal("Tonal", () => Clicks++), MaterialButton.Outlined("Outlined", () => Clicks++),
-            MaterialButton.Text("Text", () => Clicks++), MaterialButton.Filled("Disabled", () => { }).Enabled(false)).Gap(10),
-        Text(() => $"Button actions: {Clicks}"),
-        Text("Toggle buttons").TextStyle(MaterialTypography.TitleMedium),
-        Wrap(MaterialButton.FilledToggle("Favorite", () => Favorite, v => Favorite = v),
-            MaterialButton.OutlinedToggle("Notifications", () => Favorite, v => Favorite = v)).Gap(10))
-        .Gap(18).AlignItems(Align.Stretch);
-}
-
-sealed partial class IconButtonsPage : Component
-{
-    private static readonly VectorPath Add = new PathBuilder { ViewBox = new Rect(0, 0, 24, 24) }
-        .MoveTo(11, 5).LineTo(13, 5).LineTo(13, 11).LineTo(19, 11).LineTo(19, 13).LineTo(13, 13)
-        .LineTo(13, 19).LineTo(11, 19).LineTo(11, 13).LineTo(5, 13).LineTo(5, 11).LineTo(11, 11).Close().ToPath();
-    private static readonly VectorPath Pin = new PathBuilder { ViewBox = new Rect(0, 0, 24, 24) }
-        .MoveTo(7, 4).LineTo(17, 4).LineTo(15, 10).LineTo(19, 14).LineTo(13, 14).LineTo(13, 20)
-        .LineTo(11, 20).LineTo(11, 14).LineTo(5, 14).LineTo(9, 10).Close().ToPath();
-    [State] public partial int Count { get; set; }
-    [State] public partial bool Pinned { get; set; }
-    protected override Node Build() => Column(PageHeading("Icon buttons", "Compact actions with accessible names."),
-        Row(MaterialIconButton.Filled("Add item", Add, () => Count++),
-            MaterialIconButton.FilledTonalToggle("Pin item", Pin, () => Pinned, value => Pinned = value)).Gap(12),
-        Text(() => $"Items added: {Count}; pinned: {Pinned}")) .Gap(18).AlignItems(Align.Stretch);
-}
-
-sealed partial class FieldsPage : Component
-{
-    [State] public partial string Name { get; set; } = "";
-    protected override Node Build() => Column(PageHeading("Text fields", "Editable fields with supporting, error and adornment examples."),
-        MaterialTextField.Filled(() => Name, v => Name = v).Label("Your name").Supporting("Type here; this field is editable").Width(360),
-        MaterialTextField.Outlined("").Label("Website").Placeholder("example.com").Prefix("https://").Suffix("↗").Rounded().Tonal().Width(360),
-        MaterialTextField.Outlined("not-an-email").Label("Email").Error("Enter a valid email address").Width(360))
-        .Gap(18).AlignItems(Align.Start);
-}
-
-sealed partial class SelectionPage : Component
-{
-    [State] public partial bool? AllTasks { get; set; } = null;
-    [State] public partial bool IncludeArchived { get; set; }
-    [State] public partial int Delivery { get; set; }
-    [State] public partial bool WiFi { get; set; }
-    [State] public partial bool Bluetooth { get; set; } = true;
-    protected override Node Build()
-    {
-        var group = new RadioGroup();
-        return Column(PageHeading("Selection controls", "Checkboxes, mutually exclusive radio options and switches."),
-            MaterialCheckbox.Create(() => AllTasks, v => AllTasks = v, "Select all tasks"),
-            Text(() => $"Task selection: {AllTasks switch { true => "all selected", false => "none selected", null => "mixed" }}"),
-            MaterialCheckbox.Create(() => IncludeArchived, v => IncludeArchived = v, "Include archived items"),
-            MaterialCheckbox.Create(() => false, _ => { }, "Locked by your administrator").Enabled(false),
-            Column(MaterialRadioButton.Add(group, () => Delivery == 0, () => Delivery = 0, "Email"),
-                MaterialRadioButton.Add(group, () => Delivery == 1, () => Delivery = 1, "Text message"),
-                MaterialRadioButton.Add(group, () => Delivery == 2, () => Delivery = 2, "Courier (unavailable)", () => false))
-                .Role(SemanticRole.RadioGroup).AccessibleName("Delivery method"),
-            Text(() => $"Delivery method: {Delivery switch { 0 => "Email", 1 => "Text message", _ => "Courier" }}"),
-            MaterialSwitch.Create(() => WiFi, v => WiFi = v, "Wi-Fi"),
-            MaterialSwitch.WithIcon(() => Bluetooth, v => Bluetooth = v, "Bluetooth with selected icon"),
-            MaterialSwitch.Create(() => false, _ => { }, "Location services (unavailable)").Enabled(false))
-            .Gap(12).AlignItems(Align.Start);
+        if (_history.TryPop(out string? previous))
+        {
+            Current = previous;
+            CanGoBack = _history.Count != 0;
+            Query = "";
+        }
     }
-}
 
-sealed partial class CardsPage : Component
-{
-    [State] public partial int CardActions { get; set; }
-    [State] public partial int ChildActions { get; set; }
-    protected override Node Build() => Column(PageHeading("Cards", "Material surfaces can contain content or act as a named action."),
-        Wrap(MaterialCard.Elevated(Text("Elevated card").Padding(16)), MaterialCard.Filled(Text("Filled card").Padding(16)),
-            MaterialCard.Outlined(Text("Outlined card").Padding(16)),
-            MaterialCard.Filled(Column(Text("Open details card"), MaterialButton.Text("Child action", () => ChildActions++)).Gap(8).Padding(16),
-                () => CardActions++, "Open details")).Gap(12),
-        Text(() => $"Card actions: {CardActions}; child actions: {ChildActions}")) .Gap(18).AlignItems(Align.Stretch);
-}
-
-sealed partial class ProgressPage : Component
-{
-    [State] public partial double Progress { get; set; } = 0.35;
-    protected override Node Build() => Column(PageHeading("Progress", "Determinate and indeterminate linear, wavy and circular indicators."),
-        Wrap(MaterialButton.Text("Advance progress", () => Progress = Progress >= 1 ? 0 : Math.Min(1, Progress + 0.2)),
-            MaterialProgress.Linear(() => Progress).AccessibleName("Linear progress"), Text(() => $"{Progress:P0}")).Gap(12),
-        Wrap(MaterialProgress.Linear().AccessibleName("Indeterminate linear progress"),
-            MaterialProgress.LinearWavy(() => Progress).AccessibleName("Wavy linear progress"),
-            MaterialProgress.LinearWavy().AccessibleName("Indeterminate wavy linear progress"),
-            MaterialProgress.Circular(() => Progress).AccessibleName("Circular progress"),
-            MaterialProgress.Circular().AccessibleName("Indeterminate circular progress"),
-            MaterialProgress.CircularWavy().AccessibleName("Indeterminate circular progress")).Gap(18))
-        .Gap(20).AlignItems(Align.Stretch);
-}
-
-static class PageContent
-{
-public static Node PageHeading(string title, string description) => Column(
-    Text(title).TextStyle(MaterialTypography.HeadlineMedium).Role(SemanticRole.Heading).Heading(1),
-    Text(description).TextStyle(MaterialTypography.BodyLarge).Foreground(MaterialColors.OnSurfaceVariant)).Gap(6);
+    private sealed record CatalogPage(string Id, string Title, string Group, string Description,
+        Func<VectorPath> Icon, Func<Node>? Create = null, string Keywords = "")
+    {
+        public bool Matches(string query) =>
+            Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            Group.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            Keywords.Contains(query, StringComparison.OrdinalIgnoreCase);
+    }
 }

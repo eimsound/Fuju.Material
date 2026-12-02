@@ -1,0 +1,1 @@
+# Official names excluded because their glyphs cannot be represented by Fuju.VectorPath.

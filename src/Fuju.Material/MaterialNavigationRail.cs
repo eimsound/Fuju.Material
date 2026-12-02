@@ -239,7 +239,7 @@ public static class MaterialNavigationRail
                 isEnabled: () => entry.IsEnabled));
         }
 
-        ScrollNode scroll = UI.Scroll(destinations, ScrollAxes.Vertical).ScrollBars(false);
+        ScrollViewNode scroll = UI.ScrollView(UI.Column(destinations), ScrollAxes.Vertical).ScrollBars(false);
         scroll.Focusable(false);
         ColumnLayout rail = UI.Column().AlignItems(Align.Stretch)
             .Background(MaterialColors.Surface)

@@ -1,0 +1,10 @@
+<Project Sdk="MSTest.Sdk">
+  <PropertyGroup>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <FujuGenerators>false</FujuGenerators>
+    <FujuAccessibility>false</FujuAccessibility>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Fuju.Icons.Material/Fuju.Icons.Material.csproj" />
+  </ItemGroup>
+</Project>
