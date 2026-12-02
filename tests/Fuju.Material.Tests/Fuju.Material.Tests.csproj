@@ -1,0 +1,15 @@
+<Project Sdk="MSTest.Sdk">
+
+  <PropertyGroup>
+    <!-- Tests must be able to run inside a Native AOT executable, the form that actually ships. -->
+    <PublishAot>true</PublishAot>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <FujuGenerators>false</FujuGenerators>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Fuju.Material/Fuju.Material.csproj" />
+    <PackageReference Include="Fuju.Testing" Version="$(FujuVersion)" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Fuju's opt-in Material 3 Expressive design system: the semantic colour roles, type scale, shape, elevation and
+    motion of androidx.compose.material3 1.5.0, its themes for Fuju's Theme and AppTheme, and the shared state-layer
+    and ripple rendering the Material controls are built on. Nothing here is used by an application that does not
+    reference this package. The values and the upstream files they come from are recorded in MaterialTokens.md.
+  -->
+
+  <PropertyGroup>
+    <RootNamespace>Fuju.Material</RootNamespace>
+    <PackageReadmeFile>material/README.md</PackageReadmeFile>
+    <FujuFrameworkAssembly>true</FujuFrameworkAssembly>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <PackageTags>ui;gui;native-aot;material;material-3;material-design;expressive</PackageTags>
+    <Description>Material 3 Expressive for Fuju: the light and dark colour roles of androidx.compose.material3 1.5.0 with their contrast pairings, the baseline and emphasized type scale, corner, elevation and motion tokens, themes that plug into Fuju's Theme, AppTheme and .Theme(...) mechanisms, and the shared state layer, clipped press ripple and focus indicator of Material controls. The token values are AndroidX Compose Material 3's, under the Apache License 2.0.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Fuju" Version="$(FujuVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md;MaterialTokens.md;THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="material/" Visible="false" />
+    <None Include="../../LICENSE;../../NOTICE" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+
+</Project>

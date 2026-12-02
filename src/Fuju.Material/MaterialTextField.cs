@@ -1,0 +1,585 @@
+// The values transcribed here are from androidx.compose.material3 1.5.0, Copyright (C) 2021 The Android Open
+// Source Project, licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+
+using Fuju.Accessibility;
+using Fuju.Animation;
+using Fuju.Graphics;
+using Fuju.Styling;
+using Fuju.Theming;
+using Fuju.Typography;
+
+namespace Fuju.Material;
+
+/// <summary>Which of Material 3's two text-field treatments a <see cref="MaterialTextFieldNode"/> draws.</summary>
+public enum MaterialTextFieldVariant : byte
+{
+    /// <summary>
+    /// A filled field: a surface-container-highest fill with rounded top corners and a bottom indicator that is
+    /// <c>OnSurfaceVariant</c> at rest and <c>Primary</c> while focused. The label rests in the input row and floats to
+    /// the top of the fill.
+    /// </summary>
+    Filled = 0,
+
+    /// <summary>
+    /// An outlined field: a transparent fill, an <c>Outline</c> stroke with rounded corners that becomes
+    /// <c>Primary</c> and 2 px while focused, and a label that rests in the input row and floats into a measured gap in
+    /// the top stroke.
+    /// </summary>
+    Outlined = 1,
+}
+
+/// <summary>
+/// Material 3's filled and outlined text fields over Fuju's <see cref="TextEditorNode"/>: the floating label, placeholder,
+/// supporting text and error, optional leading and trailing icons, and the field's focus, hover, disabled and read-only
+/// colours and caret and selection.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The editor is the field: it takes focus, typing, input-method compositions, selection, the clipboard and the
+/// platform's editing keys. This node draws the Material decoration around it and never changes the editor's bounds when
+/// the label floats, the outline thickens or an error appears, so the caret and input do not move.
+/// </para>
+/// <para>
+/// Create one with <see cref="MaterialTextField.Filled(string, bool)"/> or
+/// <see cref="MaterialTextField.Outlined(string, bool)"/> (or their bound forms), then set its label, supporting text and
+/// icons with the modifiers of <see cref="MaterialTextFieldModifiers"/>.
+/// </para>
+/// <example>
+/// <code>
+/// MaterialTextField.Filled(() =&gt; Email, v =&gt; Email = v)
+///     .Label("Email")
+///     .Placeholder("you@example.com")
+///     .Supporting("We only use it to sign you in");
+/// </code>
+/// </example>
+/// <para>
+/// <b>Values.</b> The measurements and colours are androidx.compose.material3 1.5.0's field tokens: a 56 px minimum
+/// height, a 280 px reference width, 16 px horizontal insets, a 4 px gap to the supporting text, 2 px between body-large
+/// prefix/suffix text and the input, 1 px resting and 2 px focused strokes, and the type roles body large for the input
+/// and resting label and body small for the floating label and supporting text.
+/// </para>
+/// <para>
+/// <b>Opt-in presets.</b> <c>.Tonal()</c> selects <c>TextFieldDefaults.tonalColors()</c> or
+/// <c>OutlinedTextFieldDefaults.tonalColors()</c>; <c>.Rounded()</c> selects their <c>roundedShape</c>
+/// (<c>ShapeKeyTokens.CornerMedium</c>, 12 px on every corner). Both are off by default so the standard filled and
+/// outlined field looks as before. <c>.Prefix(...)</c> and <c>.Suffix(...)</c> add the pinned field's auxiliary text.
+/// </para>
+/// <para>
+/// <b>Transition.</b> The label leaves the input row and returns on Compose's fast spatial spring. Its text role switches
+/// between body large and body small when the float state changes, while the outline cutout follows its animated position;
+/// the placeholder appears when
+/// the label floats, and the label foreground follows focus, error and rest. An
+/// interrupted transition keeps its velocity and turns back from where it was, and reduced motion puts everything straight
+/// into its state.
+/// </para>
+/// </remarks>
+public sealed partial class MaterialTextFieldNode : Layout
+{
+    private readonly TextEditorNode _editor;
+    private readonly CanvasNode _decoration;
+    private readonly TextNode _label;
+    private readonly TextNode _supporting;
+    private readonly TextNode _error;
+    private readonly Signal<bool> _floats = new(false);
+    private readonly Signal<bool> _tonal = new(false);
+    private readonly Signal<string> _supportingText = new("");
+    private readonly Signal<string> _errorText = new("");
+    private readonly Signal<string> _prefixText = new("");
+    private readonly Signal<string> _suffixText = new("");
+    private readonly TextNode _prefix;
+    private readonly TextNode _suffix;
+    private Animated<float>? _labelAnimation;
+    private Animated<float>? _affixAnimation;
+    private Effect? _fieldEffect;
+    private float _labelProgressTarget;
+    private float _affixTarget;
+    private string _labelText = "";
+    private string _placeholder = "";
+    private bool _rounded;
+    private IconNode? _leading;
+    private IconNode? _trailing;
+    private bool _leadingInteractive;
+    private bool _trailingInteractive;
+    private float _labelWidth;
+    private float _labelHeight;
+    private bool _hasLabel;
+
+    internal MaterialTextFieldNode(MaterialTextFieldVariant variant, TextEditorNode editor)
+    {
+        Variant = variant;
+        _editor = editor;
+        _editor.Style(MaterialTextFieldStyles.Editor);
+        _editor.ShowsInnerButton = false; // The Fluent clear button is not Material's; a field adds one with TrailingIcon.
+        _editor.OnFocusChanged(OnEditorFocusChanged);
+        _editor.Semantics(DescribeFieldSemantics);
+
+        _decoration = new CanvasNode(PaintDecoration);
+        _decoration.InteractionStateFrom(_editor);
+        _label = new TextNode { Wrapping = TextWrapping.NoWrap };
+        _label.Style(() => PickLabelStyle());
+        _label.InteractionStateFrom(_editor);
+        _label.IsVisible = false;
+        _label.AccessibilityHidden(); // The editor carries the label's text as its accessible name.
+        _prefix = new TextNode { Wrapping = TextWrapping.NoWrap };
+        _prefix.Style(() => PickAffixStyle());
+        _prefix.InteractionStateFrom(_editor);
+        _prefix.AccessibilityHidden();
+        _prefix.IsVisible = false;
+        _suffix = new TextNode { Wrapping = TextWrapping.NoWrap };
+        _suffix.Style(() => PickAffixStyle());
+        _suffix.InteractionStateFrom(_editor);
+        _suffix.AccessibilityHidden();
+        _suffix.IsVisible = false;
+        _supporting = new TextNode { Wrapping = TextWrapping.Wrap };
+        _supporting.Style(() => PickSupportingStyle());
+        _supporting.AccessibilityHidden();
+        _supporting.IsVisible = false;
+        _error = new TextNode { Wrapping = TextWrapping.Wrap };
+        _error.Style(() => PickErrorStyle());
+        _error.LiveRegion(LiveRegion.Assertive);
+        _error.IsVisible = false;
+
+        AddChild(_decoration); // Below everything: the fill, indicator and outline.
+        AddChild(_label);      // Below the editor in paint order, so a press on a resting label focuses the field.
+        AddChild(_prefix);
+        AddChild(_suffix);
+        AddChild(_editor);
+        AddChild(_supporting);
+        AddChild(_error);
+
+        MinimumWidth = MaterialTextFieldTokens.MinWidth;
+        MinimumHeight = MaterialTextFieldTokens.MinHeight;
+        UpdateAffixState();
+        UpdateFloatState();
+    }
+
+    /// <summary>Which treatment the field draws.</summary>
+    public MaterialTextFieldVariant Variant { get; }
+
+    /// <summary>
+    /// Whether the field uses Material's tonal colours: a SurfaceContainer fill with no indicator, or an OnPrimary fill
+    /// with an OutlineVariant outline, from <c>TextFieldDefaults.tonalColors()</c> and
+    /// <c>OutlinedTextFieldDefaults.tonalColors()</c>. Off by default; set with <c>.Tonal()</c>.
+    /// </summary>
+    public bool IsTonal
+    {
+        get => _tonal.Value;
+        set
+        {
+            if (_tonal.Value == value)
+                return;
+            _tonal.Value = value;
+            UpdateEditorTextColor();
+            _decoration.Invalidate();
+        }
+    }
+
+    /// <summary>
+    /// Whether the field uses Compose's Expressive rounded shape: <c>ShapeKeyTokens.CornerMedium</c> (12 px) on every
+    /// corner, from <c>TextFieldDefaults.roundedShape</c> and <c>OutlinedTextFieldDefaults.roundedShape</c>. Off by
+    /// default: the filled field keeps its 4 px top corners and the outlined field its 4 px corners. Set with
+    /// <c>.Rounded()</c>.
+    /// </summary>
+    public bool IsRounded
+    {
+        get => _rounded;
+        set
+        {
+            if (value == _rounded)
+                return;
+            _rounded = value;
+            _decoration.Invalidate();
+        }
+    }
+
+    /// <summary>
+    /// The editor inside the decoration, for the editing features this node does not wrap: <c>Selection</c>,
+    /// <c>SelectAll</c>, <c>MaxLength</c>, <c>Wrap</c>, <c>EndButton</c> and so on.
+    /// </summary>
+    public TextEditorNode Editor => _editor;
+
+    /// <summary>
+    /// The label, shown in the input row while the field is empty and unfocused and floated to the top when it is focused
+    /// or holds text. Empty for none. It is also the field's accessible name.
+    /// </summary>
+    public string LabelText
+    {
+        get => _labelText;
+        set
+        {
+            value ??= "";
+            if (string.Equals(value, _labelText, StringComparison.Ordinal))
+                return;
+            bool wasEmpty = _labelText.Length == 0;
+            _labelText = value;
+            _label.Content = value;
+            _label.IsVisible = value.Length > 0;
+            _editor.AccessibleName(value.Length > 0 ? value : null);
+            UpdateFloatState();
+            if (wasEmpty || value.Length == 0)
+            {
+                SetLabelProgress(_floats.Value ? 1 : 0, animate: false); // A new or removed label starts in its state.
+                SetAffixProgress(_floats.Value ? 1 : 0, animate: false);
+            }
+            _decoration.Invalidate(); // The outline's cutout follows the label's width.
+            InvalidateLayout();
+        }
+    }
+
+    /// <summary>
+    /// The help text below the field, in the same slot as <see cref="ErrorText"/>; empty for none. It is also part of the
+    /// field's accessible description, before an error.
+    /// </summary>
+    public string SupportingText
+    {
+        get => _supportingText.Value;
+        set
+        {
+            value ??= "";
+            if (string.Equals(value, _supportingText.Value, StringComparison.Ordinal))
+                return;
+            _supportingText.Value = value;
+            _supporting.Content = value;
+            _supporting.IsVisible = value.Length > 0 && !IsError;
+            InvalidateLayout();
+        }
+    }
+
+    /// <summary>
+    /// The error message below the field, which replaces the supporting text and makes the field invalid: the outline or
+    /// indicator turns to <c>Error</c>, the label and the message turn red, and the caret becomes <c>Error</c>.
+    /// Empty for no error. It is announced when it appears and is part of the field's accessible description.
+    /// </summary>
+    public string ErrorText
+    {
+        get => _errorText.Value;
+        set
+        {
+            value ??= "";
+            if (string.Equals(value, _errorText.Value, StringComparison.Ordinal))
+                return;
+            _errorText.Value = value;
+            _error.Content = value;
+            _error.IsVisible = value.Length > 0;
+            _supporting.IsVisible = _supportingText.Value.Length > 0 && value.Length == 0;
+            UpdateEditorTextColor();
+            _decoration.Invalidate();
+            InvalidateLayout();
+        }
+    }
+
+    /// <summary>Whether the field shows an error: <see cref="ErrorText"/> is not empty.</summary>
+    public bool IsError => _errorText.Value.Length > 0;
+
+    /// <summary>
+    /// The hint shown while the field is empty, once the label has left the input row. It is the field's accessible
+    /// placeholder too, even while the resting label hides it.
+    /// </summary>
+    public string PlaceholderText
+    {
+        get => _placeholder;
+        set
+        {
+            value ??= "";
+            if (string.Equals(value, _placeholder, StringComparison.Ordinal))
+                return;
+            _placeholder = value;
+            _editor.PlaceholderText = _floats.Value ? value : "";
+        }
+    }
+
+    /// <summary>
+    /// Auxiliary text shown before the input once the label floats, as Compose's <c>prefix</c>: a currency symbol or an
+    /// address scheme. Empty for none. It is body-large text in the field's prefix role and part of the accessible value.
+    /// </summary>
+    public string PrefixText
+    {
+        get => _prefixText.Value;
+        set
+        {
+            value ??= "";
+            if (string.Equals(value, _prefixText.Value, StringComparison.Ordinal))
+                return;
+            _prefixText.Value = value;
+            _prefix.Content = value;
+            _prefix.IsVisible = value.Length > 0;
+            UpdateAffixState();
+            InvalidateLayout();
+        }
+    }
+
+    /// <summary>
+    /// Auxiliary text shown after the input once the label floats, as Compose's <c>suffix</c>: a unit or a domain. Empty
+    /// for none. It is body-large text in the field's suffix role and part of the accessible value.
+    /// </summary>
+    public string SuffixText
+    {
+        get => _suffixText.Value;
+        set
+        {
+            value ??= "";
+            if (string.Equals(value, _suffixText.Value, StringComparison.Ordinal))
+                return;
+            _suffixText.Value = value;
+            _suffix.Content = value;
+            _suffix.IsVisible = value.Length > 0;
+            UpdateAffixState();
+            InvalidateLayout();
+        }
+    }
+
+    /// <summary>The label's progress from resting (0) to floated (1), or the value the node is about to animate from.</summary>
+    private float LabelProgress => _labelAnimation?.Value ?? _labelProgressTarget;
+
+    private float AffixProgress => _affixAnimation?.Value ?? _affixTarget;
+
+    /// <summary>The editor's text role for the current tone and state: tonal uses OnBackground while focused or in error.</summary>
+    private void UpdateEditorTextColor()
+    {
+        ColorToken color = MaterialColors.OnSurface;
+        if (_tonal.Value && (IsError || _editor.IsFocused))
+            color = MaterialColors.OnBackground;
+        _editor.Foreground(color);
+    }
+
+    /// <summary>Animates the prefix and suffix with the label's visibility; Compose fades them on FastEffects.</summary>
+    private void UpdateAffixState()
+    {
+        bool shows = _prefixText.Value.Length > 0 || _suffixText.Value.Length > 0;
+        SetAffixProgress(shows && _floats.Value ? 1 : 0, animate: shows && _labelText.Length > 0);
+    }
+
+    private void SetAffixProgress(float value, bool animate)
+    {
+        if (_affixAnimation is not { } animation)
+        {
+            _affixTarget = value;
+            _prefix.GroupOpacity = value;
+            _suffix.GroupOpacity = value;
+            return;
+        }
+
+        if (animate)
+        {
+            _ = animation.AnimateTo(value, MaterialMotion.EffectsFast);
+            return;
+        }
+
+        animation.SnapTo(value);
+        _prefix.GroupOpacity = value;
+        _suffix.GroupOpacity = value;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnMount()
+    {
+        _labelAnimation = Animated.Create(_labelProgressTarget, WindowHost?.Clock);
+        _affixAnimation = Animated.Create(_affixTarget, WindowHost?.Clock);
+        _fieldEffect = Effect.Start(OnFieldProgressChanged);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnUnmount()
+    {
+        float progress = LabelProgress;
+        _fieldEffect?.Dispose();
+        _fieldEffect = null;
+        _labelAnimation?.Stop();
+        _labelAnimation = null;
+        _labelProgressTarget = progress;
+        float affix = AffixProgress;
+        _affixAnimation?.Stop();
+        _affixAnimation = null;
+        _affixTarget = affix;
+    }
+
+    private void OnFieldProgressChanged()
+    {
+        // The animations' own tick: the label's size and place, the outline's cutout, the placeholder and the auxiliary
+        // text follow them every frame.
+        _ = _labelAnimation?.Value;
+        float affix = AffixProgress;
+        _prefix.GroupOpacity = affix;
+        _suffix.GroupOpacity = affix;
+        InvalidateLayout();
+        _decoration.Invalidate();
+    }
+
+    private void SetLabelProgress(float value, bool animate)
+    {
+        if (_labelAnimation is not { } animation)
+        {
+            _labelProgressTarget = value;
+            return;
+        }
+
+        if (animate)
+            _ = animation.AnimateTo(value, MaterialMotion.SpatialFast);
+        else
+            animation.SnapTo(value);
+    }
+
+    private void OnEditorFocusChanged(bool focused)
+    {
+        UpdateFloatState();
+        UpdateEditorTextColor();
+        _decoration.Invalidate();
+    }
+
+    /// <summary>
+    /// Floats the label, and shows the placeholder with it, when the field is focused, holds text or is composing, or has
+    /// no label. The editor's bounds are not touched: only the label's row, its size and the outline's cutout change.
+    /// </summary>
+    private void UpdateFloatState()
+    {
+        bool floats = _labelText.Length == 0 || _editor.IsFocused || _editor.Text.Length > 0 || _editor.IsComposing;
+        _editor.PlaceholderText = floats ? _placeholder : "";
+        if (_floats.Value == floats)
+            return;
+
+        _floats.Value = floats;
+        // Source: androidx.compose.material3 1.5.0, internal/TextFieldImpl.kt labelProgress uses FastSpatial.
+        SetLabelProgress(floats ? 1 : 0, animate: _labelText.Length > 0);
+        UpdateAffixState();
+        _decoration.Invalidate();
+        InvalidateLayout();
+    }
+
+    private Style PickLabelStyle()
+    {
+        bool error = _errorText.Value.Length > 0;
+        if (_tonal.Value)
+        {
+            return (_floats.Value, error) switch
+            {
+                (false, false) => MaterialTextFieldStyles.TonalLabelResting,
+                (true, false) => MaterialTextFieldStyles.TonalLabelFloating,
+                (false, true) => MaterialTextFieldStyles.TonalLabelRestingError,
+                _ => MaterialTextFieldStyles.TonalLabelFloatingError,
+            };
+        }
+
+        return (Variant, _floats.Value, error) switch
+        {
+            (MaterialTextFieldVariant.Filled, false, false) => MaterialTextFieldStyles.FilledLabelResting,
+            (MaterialTextFieldVariant.Filled, true, false) => MaterialTextFieldStyles.FilledLabelFloating,
+            (MaterialTextFieldVariant.Filled, false, true) => MaterialTextFieldStyles.FilledLabelRestingError,
+            (MaterialTextFieldVariant.Filled, true, true) => MaterialTextFieldStyles.FilledLabelFloatingError,
+            (MaterialTextFieldVariant.Outlined, false, false) => MaterialTextFieldStyles.OutlinedLabelResting,
+            (MaterialTextFieldVariant.Outlined, true, false) => MaterialTextFieldStyles.OutlinedLabelFloating,
+            (MaterialTextFieldVariant.Outlined, false, true) => MaterialTextFieldStyles.OutlinedLabelRestingError,
+            _ => MaterialTextFieldStyles.OutlinedLabelFloatingError,
+        };
+    }
+
+    private Style PickSupportingStyle() => _tonal.Value ? MaterialTextFieldStyles.TonalSupporting : MaterialTextFieldStyles.StandardSupporting;
+
+    private Style PickErrorStyle() => _tonal.Value ? MaterialTextFieldStyles.TonalError : MaterialTextFieldStyles.StandardError;
+
+    private Style PickAffixStyle() => _tonal.Value ? MaterialTextFieldStyles.TonalAffix : MaterialTextFieldStyles.StandardAffix;
+
+    /// <summary>The help first, then the error, as the field's accessible description; an error also makes it invalid.</summary>
+    private void DescribeFieldSemantics(SemanticsBuilder semantics)
+    {
+        string prefix = _prefixText.Value;
+        string suffix = _suffixText.Value;
+        if (prefix.Length > 0 || suffix.Length > 0)
+            semantics.Value(prefix + _editor.Text + suffix);
+        string help = _supportingText.Value;
+        string error = _errorText.Value;
+        string description = help.Length == 0 ? error : error.Length == 0 ? help : help + "\n" + error;
+        semantics.Description(description.Length > 0 ? description : null);
+        if (error.Length > 0)
+            semantics.Invalid();
+    }
+
+    internal void SetIcon(bool leading, VectorPath? glyph, string? accessibleName, Action? onClick)
+    {
+        IconNode? existing = leading ? _leading : _trailing;
+        if (existing is not null)
+        {
+            RemoveChildAt(IndexOf(existing));
+            if (leading)
+            {
+                _leading = null;
+                _leadingInteractive = false;
+            }
+            else
+            {
+                _trailing = null;
+                _trailingInteractive = false;
+            }
+        }
+
+        if (glyph is null)
+        {
+            InvalidateLayout();
+            return;
+        }
+
+        if (onClick is not null && string.IsNullOrEmpty(accessibleName))
+            throw new ArgumentException("An interactive icon needs an accessible name.", nameof(accessibleName));
+
+        var icon = new IconNode
+        {
+            IconPath = glyph,
+        };
+        icon.Width(MaterialTextFieldTokens.IconSlot)
+            .Height(MaterialTextFieldTokens.IconSlot)
+            .Padding((MaterialTextFieldTokens.IconSlot - MaterialTextFieldTokens.IconSize) / 2)
+            .Style(() => _tonal.Value
+                ? ((leading ? false : _errorText.Value.Length > 0) ? MaterialTextFieldStyles.TonalErrorIcon : MaterialTextFieldStyles.TonalIcon)
+                : ((leading ? false : _errorText.Value.Length > 0) ? MaterialTextFieldStyles.StandardErrorIcon : MaterialTextFieldStyles.StandardIcon));
+        if (onClick is null)
+        {
+            icon.AccessibilityHidden();
+        }
+        else
+        {
+            icon.Clickable(onClick).AccessibleName(accessibleName);
+        }
+
+        bool interactive = onClick is not null;
+        InsertChild(IconIndex(leading, interactive), icon);
+        if (leading)
+        {
+            _leading = icon;
+            _leadingInteractive = interactive;
+        }
+        else
+        {
+            _trailing = icon;
+            _trailingInteractive = interactive;
+        }
+
+        InvalidateLayout();
+    }
+
+    private int IndexOf(Node node)
+    {
+        ReadOnlySpan<Node> nodes = Children;
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            if (ReferenceEquals(nodes[i], node))
+                return i;
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// Where a slot goes in the paint order: a decorative icon below the editor, so a press on it focuses the field, and
+    /// an interactive one above the editor, so it receives the press and is a tab stop.
+    /// </summary>
+    private int IconIndex(bool leading, bool interactive)
+    {
+        if (!interactive)
+        {
+            // After the decoration and, for the trailing slot, after a decorative leading icon.
+            return !leading && _leading is not null && !_leadingInteractive ? IndexOf(_leading) + 1 : 1;
+        }
+
+        int afterEditor = IndexOf(_editor) + 1;
+        return !leading && _leading is not null && _leadingInteractive ? IndexOf(_leading) + 1 : afterEditor;
+    }
+}

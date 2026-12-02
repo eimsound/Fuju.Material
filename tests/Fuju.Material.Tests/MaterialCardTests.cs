@@ -1,0 +1,277 @@
+using Fuju.Accessibility;
+using Fuju.Graphics;
+using Fuju.Input;
+using Fuju.Platform;
+using Fuju.Testing;
+using Fuju.Theming;
+using static Fuju.UI;
+
+namespace Fuju.Material.Tests;
+
+[TestClass]
+public sealed class MaterialCardTests
+{
+    private static readonly Action Noop = static () => { };
+
+    private static float ShadowSigma(UITest ui)
+    {
+        float sigma = 0;
+        foreach (ShadowPrimitive shadow in ui.Scene.Shadows)
+            sigma += shadow.Sigma;
+        return sigma;
+    }
+
+    [TestMethod]
+    public void TheThreeTreatmentsUseTheirMaterialContainersShapeAndOutline()
+    {
+        (Func<Node, Node> Create, ColorToken Color, float Elevation, bool Outlined)[] cases =
+        [
+            (MaterialCard.Elevated, MaterialColors.SurfaceContainerLow, 1, false),
+            (MaterialCard.Filled, MaterialColors.SurfaceContainerHighest, 0, false),
+            (MaterialCard.Outlined, MaterialColors.Surface, 0, true),
+        ];
+
+        foreach ((Func<Node, Node> create, ColorToken color, float elevation, bool outlined) in cases)
+        {
+            Node card = create(Stack().Width(100).Height(60));
+            using var ui = UITest.Mount(
+                () => Column(card).Padding(20).Theme(MaterialTheme.Light),
+                new Size(160, 120));
+
+            Rect bounds = UITest.BoundsOf(card);
+            Quad? surface = null;
+            foreach (Quad quad in ui.Scene.Quads)
+            {
+                if (quad.Bounds == bounds)
+                {
+                    surface = quad;
+                    break;
+                }
+            }
+
+            Assert.IsNotNull(surface);
+            Assert.AreEqual(MaterialTheme.Light.Get(color), surface.Value.Background);
+            Assert.AreEqual(12, surface.Value.CornerRadii.TopLeft, 0.001f);
+            Assert.AreEqual(outlined ? 1 : 0, surface.Value.BorderWidths.Left, 0.001f);
+            Assert.AreEqual(elevation > 0, ui.Scene.Shadows.Length > 0);
+        }
+    }
+
+    [TestMethod]
+    public void ClickableCardIsNamedButtonAndPointerKeyboardAndAccessibilityActivateItOnce()
+    {
+        int activations = 0;
+        Node card = MaterialCard.Filled(Stack(Text("Story")), () => activations++, "Open story");
+        using var ui = UITest.Mount(() => Column(card).Padding(20).Theme(MaterialTheme.Light), new Size(240, 160));
+
+        AccessibleElement accessible = ui.FindAccessible(SemanticRole.Button, "Open story");
+        Assert.AreEqual("Open story", accessible.Name);
+        ui.Click(card);
+        Assert.AreEqual(1, activations);
+        ui.Tab();
+        ui.Press(Key.Space);
+        Assert.AreEqual(2, activations);
+        Assert.IsTrue(ui.PerformAccessibilityAction(accessible, SemanticAction.Click));
+        Assert.AreEqual(3, activations);
+    }
+
+    [TestMethod]
+    public void PassiveCardHasNoButtonSemanticsAndNestedClickableContentKeepsItsAction()
+    {
+        int parentActivations = 0;
+        int childActivations = 0;
+        Node child = Stack(Text("Inner action")).Width(100).Height(40).Clickable(() => childActivations++);
+        Node passive = MaterialCard.Outlined(child);
+        Node nestedChild = Stack(Text("Inner action")).Width(100).Height(40).Clickable(() => childActivations++);
+        Node clickable = MaterialCard.Elevated(
+            Stack(nestedChild),
+            () => parentActivations++,
+            "Open details");
+
+        using (var ui = UITest.Mount(() => Column(passive).Padding(20), new Size(200, 100)))
+        {
+            AccessibleElement childElement = ui.FindAccessible(SemanticRole.Button);
+            Assert.AreNotSame(passive, childElement.Node, "the passive card itself has no button role");
+            ui.Click(child);
+            Assert.AreEqual(1, childActivations);
+        }
+
+        childActivations = 0;
+        using (var ui = UITest.Mount(() => Column(clickable).Padding(20), new Size(200, 100)))
+        {
+            ui.Click(nestedChild);
+            Assert.AreEqual(1, childActivations);
+            Assert.AreEqual(0, parentActivations, "a child action does not activate its clickable card");
+        }
+    }
+
+    [TestMethod]
+    public void DisabledClickableCardDoesNotActivateAndRemainsSemanticallyDisabled()
+    {
+        int activations = 0;
+        Node card = MaterialCard.Outlined(Stack(Text("Unavailable")), () => activations++, "Unavailable", enabled: false);
+        using var ui = UITest.Mount(() => Column(card).Padding(20), new Size(220, 120));
+
+        AccessibleElement accessible = ui.FindAccessible(SemanticRole.Button, "Unavailable");
+        Assert.IsTrue(accessible.IsDisabled);
+        ui.Click(card);
+        Assert.AreEqual(0, activations);
+    }
+
+    [TestMethod]
+    public void DisabledFilledCardKeepsItsContainerOpaqueAndDimsOnlyItsContent()
+    {
+        Node content = Stack().Width(100).Height(60).Background(Color.White);
+        Node card = MaterialCard.Filled(content, Noop, "Unavailable", enabled: false);
+        using var ui = UITest.Mount(() => Column(card).Padding(20).Theme(MaterialTheme.Light), new Size(160, 100));
+
+        Color enabledContainer = MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHighest);
+        Color disabledTint = MaterialStateLayer.Over(MaterialTheme.Light.Get(MaterialColors.SurfaceVariant), 0.38f);
+        Quad container = default;
+        foreach (Quad quad in ui.Scene.Quads)
+        {
+            if (quad.Bounds == UITest.BoundsOf(card))
+            {
+                container = quad;
+                break;
+            }
+        }
+        Assert.AreEqual(Composite(disabledTint, enabledContainer), container.Background);
+        Assert.AreEqual(0, ui.Scene.Shadows.Length, "Compose's disabled card elevation token is zero");
+
+        Image image = ui.Capture();
+        Rect child = UITest.BoundsOf(content);
+        Pixel center = image[(int)(child.X + child.Width / 2), (int)(child.Y + child.Height / 2)];
+        Assert.AreEqual(Pixel.Of(Composite(Color.White.WithAlpha(0.38f), container.Background)), center,
+            "the app content is dimmed over the fully painted disabled container");
+    }
+
+    [TestMethod]
+    public void ClickableCardPaintsHoverAndPressFeedbackOverItsContent()
+    {
+        Node content = Stack().Width(100).Height(60).Background(Color.White);
+        Node card = MaterialCard.Filled(content, Noop, "Open");
+        using var ui = UITest.Mount(() => Column(card).Padding(20).Theme(MaterialTheme.Light), new Size(160, 100));
+        Point center = UITest.CenterOf(card);
+        Image resting = ui.Capture();
+
+        ui.Hover(card);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(30));
+        Image hovered = ui.Capture();
+        Assert.AreNotEqual(resting[(int)center.X, (int)center.Y], hovered[(int)center.X, (int)center.Y],
+            "hover state layer is painted above app content");
+
+        ui.Window.Down(center);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Image pressed = ui.Capture();
+        Assert.AreNotEqual(hovered[(int)center.X, (int)center.Y], pressed[(int)center.X, (int)center.Y],
+            "bounded press ripple is painted above app content");
+        ui.Window.Up(center);
+        ui.RunUntilIdle();
+    }
+
+    [TestMethod]
+    public void KeyboardFocusPaintsTheMaterialInsetIndicator()
+    {
+        Node content = Stack().Width(100).Height(60).Background(Color.White);
+        Node card = MaterialCard.Outlined(content, Noop, "Open");
+        using var ui = UITest.Mount(() => Column(card).Padding(20).Theme(MaterialTheme.Light), new Size(160, 100));
+        Pixel before = ui.Capture()[(int)UITest.CenterOf(card).X, (int)UITest.CenterOf(card).Y];
+
+        ui.Tab();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
+        Image focused = ui.Capture();
+        Rect bounds = UITest.BoundsOf(card);
+        Pixel edge = focused[(int)(bounds.X + 1), (int)(bounds.Y + bounds.Height / 2)];
+        Assert.AreNotEqual(before, edge, "the inset focus ring is painted over the card border");
+    }
+
+    [TestMethod]
+    public void ClickableCardChangesElevationForHoverAndPressAndRetainsItsPaint()
+    {
+        Node card = MaterialCard.Elevated(Stack().Width(100).Height(60), Noop, "Open");
+        using var ui = UITest.Mount(
+            () => Column(card).Padding(20).Theme(MaterialTheme.Light),
+            new Size(180, 120));
+
+        float resting = ShadowSigma(ui);
+        Assert.IsGreaterThan(0, resting);
+        ui.Hover(card);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(130));
+        float hovered = ShadowSigma(ui);
+        Assert.IsGreaterThan(resting, hovered, "hover raises the elevated card");
+        Image retained = ui.Capture();
+        card.InvalidatePaint();
+        ui.RunUntilIdle();
+        Image repainted = ui.Capture();
+        for (int y = 0; y < retained.Height; y++)
+        {
+            for (int x = 0; x < retained.Width; x++)
+                Assert.AreEqual(retained[x, y], repainted[x, y], $"repainting retained card at {x},{y}");
+        }
+
+        Point center = UITest.CenterOf(card);
+        ui.Window.Down(center);
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(130));
+        Assert.IsLessThan(hovered, ShadowSigma(ui), "press returns the elevated card to level 1");
+        ui.Window.Up(center);
+        ui.RunUntilIdle();
+        ui.Window.Move(new Point(0, 0));
+        ui.RunUntilIdle();
+        ui.Tab();
+        Assert.IsTrue(card.IsFocusVisible, "keyboard focus is exposed to the core's focus visual");
+    }
+
+    [TestMethod]
+    public void SteadyFramesWhileTheCardIsHoveredAllocateNothing()
+    {
+        Node card = MaterialCard.Elevated(Stack().Width(100).Height(60), Noop, "Open");
+        using var ui = UITest.Mount(() => Column(card).Padding(20), new Size(180, 120));
+        ui.Hover(card);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(130));
+        for (int i = 0; i < 3; i++)
+            ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+
+        long bytes = 0;
+        for (int pass = 0; pass < 3; pass++)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 10; i++)
+                ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        Assert.AreEqual(0, bytes, "steady frames with a card hover state");
+    }
+
+    [TestMethod]
+    public void CardSurfaceRolesResolveInLightDarkAndHighContrastAndContentMirrorsInRtl()
+    {
+        Theme[] themes = [MaterialTheme.Light, MaterialTheme.Dark, MaterialTheme.HighContrast];
+        foreach (Theme theme in themes)
+        {
+            Node card = MaterialCard.Filled(Stack().Width(100).Height(60));
+            using var ui = UITest.Mount(() => Column(card).Theme(theme), new Size(120, 80));
+            Quad surface = ui.Scene.Quads[0];
+            Assert.AreEqual(theme.Get(MaterialColors.SurfaceContainerHighest), surface.Background);
+        }
+
+        Node rtlCard = MaterialCard.Filled(Stack().Width(100).Height(60));
+        using var rtl = UITest.Mount(
+            () => Column(rtlCard).Direction(LayoutDirection.RightToLeft),
+            new Size(120, 80));
+        Assert.AreEqual(100, rtlCard.Bounds.Width, 0.001f, "a card adds no directional insets of its own");
+    }
+
+    private static Color Composite(Color top, Color bottom)
+    {
+        float alpha = top.A + bottom.A * (1 - top.A);
+        float bottomWeight = bottom.A * (1 - top.A);
+        return new Color(
+            ((top.R * top.A) + (bottom.R * bottomWeight)) / alpha,
+            ((top.G * top.A) + (bottom.G * bottomWeight)) / alpha,
+            ((top.B * top.A) + (bottom.B * bottomWeight)) / alpha,
+            alpha);
+    }
+}

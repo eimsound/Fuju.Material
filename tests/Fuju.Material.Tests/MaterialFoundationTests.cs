@@ -1,0 +1,319 @@
+using Fuju.Input;
+using Fuju.Platform;
+using Fuju.Testing;
+using Fuju.Theming;
+using static Fuju.UI;
+
+namespace Fuju.Material.Tests;
+
+/// <summary>
+/// The shared foundation the Material controls are built on: the composited state layer, the clipped ripple, the
+/// Expressive focus ring and the theme's role application, through the public API only.
+/// </summary>
+[TestClass]
+public sealed class MaterialFoundationTests
+{
+    private static readonly ColorToken Red = ColorToken.Define(Color.Rgb(255, 0, 0), Color.Rgb(255, 0, 0));
+
+    private static readonly Action Noop = static () => { };
+
+    private static Node Button(out MaterialRipple ripple, Action? onClick = null)
+    {
+        ripple = new MaterialRipple(Red);
+        Node button = ripple.Wrap(Stack().Width(80).Height(48));
+        button.Background(Color.White).Clickable(onClick ?? Noop).TestId("button");
+        return button;
+    }
+
+    private static void AssertPixel(Color expected, Pixel actual, string what)
+    {
+        Pixel want = Pixel.Of(expected);
+        Assert.IsTrue(Pixel.Distance(want, actual) <= 1, $"{what}: expected {want.R},{want.G},{want.B},{want.A}; was {actual.R},{actual.G},{actual.B},{actual.A}");
+    }
+
+    [TestMethod]
+    public void TheStateLayerAndRippleCompositeOverTheSurfaceAndAreClippedToTheShape()
+    {
+        Node button = Button(out _);
+        using var ui = UITest.Mount(
+            () => Column(button).Background(Color.White).Theme(MaterialTheme.Light),
+            new Size(80, 48));
+
+        ui.Hover(button);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16)); // the 15 ms hover state-layer fade
+        Image hovered = ui.Capture();
+        // Red at 0.08 over white: 255 * 0.92 = 234.6, rounded to 235.
+        Assert.AreEqual(255, hovered[40, 24].R);
+        Assert.AreEqual(235, hovered[40, 24].G, 1);
+        Assert.AreEqual(235, hovered[40, 24].B, 1);
+        AssertPixel(Color.White, hovered[1, 1], "the state layer is clipped by the rounded corner");
+
+        ui.Window.Move(new Point(40, 24));
+        ui.Window.Down(new Point(40, 24));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+        Image pressed = ui.Capture();
+        // The 0.10 ripple over the 0.08 hover layer: 1 - (0.90 * 0.92) = 0.172 over white.
+        Assert.AreEqual(255, pressed[40, 24].R);
+        Assert.AreEqual(212, pressed[40, 24].G, 1);
+        Assert.AreEqual(212, pressed[40, 24].B, 1);
+        AssertPixel(Color.White, pressed[1, 1], "the ripple is clipped by the rounded corner");
+
+        ui.Window.Up(new Point(40, 24));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(200));
+        Image released = ui.Capture();
+        Assert.AreEqual(235, released[40, 24].G, 1, "the hover layer remains and the ripple has faded");
+    }
+
+    [TestMethod]
+    public void AReleaseOutsideTheSurfaceDoesNotLeaveTheRippleBehind()
+    {
+        Node button = Button(out _);
+        using var ui = UITest.Mount(
+            () => Column(button).Background(Color.White).Theme(MaterialTheme.Light),
+            new Size(200, 100));
+
+        ui.Window.Move(new Point(40, 24));
+        ui.Window.Down(new Point(40, 24));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+        ui.Window.Move(new Point(150, 50));
+        ui.RunUntilIdle();
+        ui.Window.Up(new Point(150, 50));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+
+        AssertPixel(Color.White, ui.Capture()[40, 24], "the release outside ends the press for good");
+    }
+
+    [TestMethod]
+    public void WithCornersClipsATopRoundedShapeAndLeavesItsSquareCornersCovered()
+    {
+        var ripple = MaterialRipple.WithCorners(Red, new CornerRadii(4, 4, 0, 0));
+        Node field = ripple.Wrap(Stack().Width(80).Height(48)).Background(Color.White);
+        using var ui = UITest.Mount(
+            () => Column(field).Background(Color.White).Theme(MaterialTheme.Light),
+            new Size(80, 48));
+
+        ui.Hover(field);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16)); // the 15 ms hover state-layer fade
+        Image image = ui.Capture();
+        AssertPixel(Color.White, image[0, 0], "the top-left corner is rounded");
+        Assert.AreEqual(235, image[1, 47].G, 1, "the bottom-left corner is square and covered by the state layer");
+    }
+
+    [TestMethod]
+    public void KeyboardFocusDrawsTheTwoToneExpressiveFocusRing()
+    {
+        Node button = Button(out _);
+        Theme focusTheme = MaterialTheme.Light.With(b => b.Set(MaterialColors.OnSecondary, Color.Black));
+        using var ui = UITest.Mount(
+            () => Column(button).Background(Color.White).Theme(focusTheme),
+            new Size(80, 48));
+
+        ui.Tab();
+        Assert.IsTrue(button.IsFocusVisible);
+        Image start = ui.Capture();
+        AssertPixel(Color.White, start[1, 24], "no ring before its spring starts");
+        ui.RunAnimations();
+        Image image = ui.Capture();
+        AssertPixel(MaterialTheme.Light.Get(MaterialColors.Secondary), image[1, 24], "the outer ring is secondary");
+        AssertPixel(Color.Black, image[3, 24], "the inner ring is onSecondary");
+        AssertPixel(Color.White, image[6, 24], "nothing is drawn inside the ring");
+    }
+
+    [TestMethod]
+    public void TheThemeAppliesMaterialRolesAndSystemHighContrastColours()
+    {
+        Assert.AreEqual(Color.Hex(0x6750A4), MaterialTheme.Light.Get(MaterialColors.Primary));
+        Assert.AreEqual(Color.Hex(0xD0BCFF), MaterialTheme.Dark.Get(MaterialColors.Primary));
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.OnSurface), MaterialTheme.Light.Get(ThemeColors.Foreground));
+        Assert.AreEqual(MaterialTheme.Dark.Get(MaterialColors.OnSurface), MaterialTheme.Dark.Get(ThemeColors.Foreground));
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.Surface), MaterialTheme.Light.Get(ThemeColors.WindowBackground));
+
+        var colours = new HighContrastColors(
+            Color.Rgb(10, 10, 10), Color.Rgb(220, 220, 220), Color.Rgb(30, 30, 30), Color.Rgb(200, 200, 200),
+            Color.Rgb(0, 120, 0), Color.Rgb(0, 0, 80), Color.Rgb(90, 90, 90), Color.Rgb(0, 200, 200));
+        Theme highContrast = Theme.Create(ThemeVariant.HighContrast, highContrast: colours);
+        Assert.AreEqual(colours.Highlight, highContrast.Get(MaterialColors.Primary));
+        Assert.AreEqual(colours.HighlightText, highContrast.Get(MaterialColors.OnPrimary));
+        Assert.AreEqual(colours.Window, highContrast.Get(MaterialColors.Surface));
+        Assert.AreEqual(colours.WindowText, highContrast.Get(MaterialColors.OnSurface));
+
+        Color layer = MaterialStateLayer.Over(Color.Rgb(255, 0, 0), MaterialStateLayer.Hover);
+        Assert.AreEqual(1f, layer.R, 0.0001f);
+        Assert.AreEqual(MaterialStateLayer.Hover, layer.A, 0.0001f, "a state layer keeps its colour and carries the alpha itself");
+    }
+
+    [TestMethod]
+    public void MaterialThemeRoleOverridesReachCoreAliasesWithoutInstallingTheDesign()
+    {
+        Design installed = AppTheme.Design;
+        Color primary = Color.Hex(0x123456);
+        Color onSurface = Color.Hex(0x654321);
+        Theme theme = MaterialTheme.Light.With(b => b
+            .Set(MaterialColors.Primary, primary)
+            .Set(MaterialColors.OnSurface, onSurface));
+
+        Assert.AreSame(installed, AppTheme.Design, "using Material presets in a subtree does not replace the application's design");
+        Assert.AreEqual(primary, theme.Get(ThemeColors.Accent), "the core accent follows the Material primary override");
+        Assert.AreEqual(onSurface, theme.Get(ThemeColors.Foreground), "core text follows the Material on-surface override");
+
+        Theme generated = MaterialTheme.Expressive(Color.Hex(0x336699), ThemeVariant.Dark)
+            .With(b => b.Set(MaterialColors.Primary, primary));
+        Assert.AreEqual(primary, generated.Get(ThemeColors.Accent), "the generated preset keeps the same role link");
+    }
+
+    [TestMethod]
+    public void ExplicitMaterialDesignInstallationAliasesCoreTokensAndKeepsHighContrastColours()
+    {
+        Design previous = AppTheme.Design;
+        try
+        {
+            MaterialDesign.Install();
+            Theme theme = Theme.Create(ThemeVariant.Light);
+            Color primary = Color.Hex(0x123456);
+            Theme overridden = theme.With(b => b.Set(MaterialColors.Primary, primary));
+            Assert.AreEqual(primary, overridden.Get(ThemeColors.Accent));
+            Assert.AreEqual(theme.Get(MaterialColors.OnSurface), theme.Get(ThemeColors.Foreground));
+            Assert.AreEqual(Color.Hex(0x6750A4), theme.Get(ThemeColors.Accent));
+
+            HighContrastColors system = new(
+                Color.Black, Color.White, Color.Black, Color.White,
+                Color.Rgb(0, 120, 0), Color.Rgb(0, 0, 255), Color.Rgb(128, 128, 128), Color.Rgb(0, 255, 255));
+            Theme highContrast = Theme.Create(ThemeVariant.HighContrast, highContrast: system);
+            Assert.AreEqual(system.WindowText, highContrast.Get(ThemeColors.Foreground));
+        }
+        finally
+        {
+            AppTheme.Design = previous;
+        }
+    }
+
+    [TestMethod]
+    public void APointerClickAndSpaceActivateTheWrappedControl()
+    {
+        int clicks = 0;
+        Node button = Button(out _, () => clicks++);
+        using var ui = UITest.Mount(
+            () => Column(button).Background(Color.White).Theme(MaterialTheme.Light),
+            new Size(80, 48));
+
+        ui.Click(button);
+        Assert.AreEqual(1, clicks);
+
+        ui.Tab();
+        Assert.IsTrue(button.IsFocusVisible);
+        ui.Window.KeyDown(Key.Space);
+        Assert.IsTrue(button.IsPressed);
+        ui.Window.KeyUp(Key.Space);
+        Assert.IsFalse(button.IsPressed);
+        Assert.AreEqual(2, clicks);
+    }
+
+    [TestMethod]
+    public void AnOpaqueContentIsTintedByTheIndicationDrawnOverIt()
+    {
+        var ripple = new MaterialRipple(Red);
+        Node block = Stack().Width(80).Height(48).Background(Color.White);
+        Node surface = ripple.Wrap(Stack(block)).Background(Color.Black).Clickable(Noop).TestId("surface");
+        using var ui = UITest.Mount(() => Column(surface).Background(Color.Black), new Size(80, 48));
+
+        ui.Hover(surface);
+        Image start = ui.Capture();
+        // The 15 ms hover fade starts at zero: the opaque content is white at the first frame.
+        AssertPixel(Color.White, start[40, 24], "before the hover fade starts");
+
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Image hovered = ui.Capture();
+        // Red at 0.08 over the opaque white content, drawn over it rather than under it.
+        Assert.AreEqual(235, hovered[40, 24].G, 1, "the hover layer is over the content");
+        Assert.AreEqual(235, hovered[40, 24].B, 1);
+
+        ui.Window.Move(new Point(40, 24));
+        ui.Window.Down(new Point(40, 24));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(80));
+        Image pressed = ui.Capture();
+        // The 0.10 press ripple over the 0.08 hover layer: 1 - (0.90 * 0.92) = 0.172 over white.
+        Assert.AreEqual(212, pressed[40, 24].G, 1, "the press ripple is over the content too");
+    }
+
+    [TestMethod]
+    public void TheMostRecentHoverOrFocusWinsTheStateLayer()
+    {
+        var ripple = new MaterialRipple(Red);
+        Node block = Stack().Width(80).Height(48).Background(Color.White);
+        Node surface = ripple.Wrap(Stack(block)).Background(Color.Black).Clickable(Noop).TestId("surface");
+        using var ui = UITest.Mount(() => Column(surface).Background(Color.Black), new Size(80, 48));
+
+        ui.Hover(surface);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(235, ui.Capture()[40, 24].G, 1, "hover is the most recent interaction");
+
+        ui.Unhover();
+        Assert.AreEqual(235, ui.Capture()[40, 24].G, 1, "the 15 ms hover exit starts from the full layer");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(255, ui.Capture()[40, 24].G, 1, "and reaches zero at 15 ms");
+
+        ui.Hover(surface);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.Tab();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(242, ui.Capture()[40, 24].G, 2, "focus entered last: its 45 ms fade to the inset-ring layer is partial at 16 ms");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(34));
+        Assert.AreEqual(255, ui.Capture()[40, 24].G, 1, "and complete at 45 ms");
+
+        ui.Unhover();
+        ui.Hover(surface);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(235, ui.Capture()[40, 24].G, 1, "hover entered again and wins over the still-focused ring");
+
+        ui.Unhover();
+        Assert.AreEqual(235, ui.Capture()[40, 24].G, 1, "leaving hover while focused starts from the hover layer");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(50));
+        Assert.AreEqual(255, ui.Capture()[40, 24].G, 1, "and fades to the focus layer over 45 ms");
+    }
+
+    [TestMethod]
+    public void ATapKeepsItsRippleFullUntilItsRadiusFinishesThenFades()
+    {
+        var ripple = new MaterialRipple(Red);
+        Node block = Stack().Width(80).Height(48).Background(Color.White);
+        Node surface = ripple.Wrap(Stack(block)).Background(Color.Black).Clickable(Noop);
+        using var ui = UITest.Mount(() => Column(surface).Background(Color.Black), new Size(80, 48));
+        var center = new Point(40, 24);
+
+        ui.Window.Pointer(new PointerEvent(PointerEventKind.Down, center, PointerButton.Primary) { PointerType = PointerType.Touch, ClickCount = 1 });
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        ui.Window.Pointer(new PointerEvent(PointerEventKind.Up, center, PointerButton.Primary) { PointerType = PointerType.Touch, ClickCount = 1 });
+        ui.RunUntilIdle();
+
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Assert.AreEqual(212, ui.Capture()[40, 24].G, 1, "the main core keeps touch hover active under the full press ripple");
+
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Assert.AreEqual(223, ui.Capture()[40, 24].G, 2, "the ripple fades while the core's touch hover remains");
+    }
+
+    [TestMethod]
+    public void TheFocusRingAnimatesOutWhenFocusLeaves()
+    {
+        Node button = Button(out _);
+        Theme focusTheme = MaterialTheme.Light.With(b => b.Set(MaterialColors.OnSecondary, Color.Black));
+        using var ui = UITest.Mount(
+            () => Column(button).Background(Color.White).Theme(focusTheme),
+            new Size(80, 48));
+
+        ui.Tab();
+        ui.RunAnimations();
+        AssertPixel(MaterialTheme.Light.Get(MaterialColors.Secondary), ui.Capture()[1, 24], "the ring is full while focused");
+
+        ui.WindowFocused = false;
+        AssertPixel(MaterialTheme.Light.Get(MaterialColors.Secondary), ui.Capture()[1, 24], "the unfocus spring starts from the full ring");
+        ui.RunAnimations();
+        AssertPixel(Color.White, ui.Capture()[1, 24], "the ring animates out");
+    }
+}

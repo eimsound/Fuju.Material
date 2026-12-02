@@ -1,0 +1,63 @@
+namespace Fuju.Material;
+
+/// <summary>
+/// Creates Material 3 filled and outlined text fields. The editor inside is Fuju's own
+/// <see cref="TextEditorNode"/>, so typing, selection, the clipboard, the input method and the platform's editing keys
+/// behave as they do for <c>UI.TextField</c>.
+/// </summary>
+/// <example>
+/// <code>
+/// MaterialTextField.Outlined(() =&gt; Name, v =&gt; Name = v)
+///     .Label("Name")
+///     .Supporting("As it appears on your passport");
+/// </code>
+/// </example>
+public static class MaterialTextField
+{
+    /// <summary>A filled field holding its own text, starting with <paramref name="text"/>.</summary>
+    /// <param name="text">The initial text.</param>
+    /// <param name="multiline">Whether the field takes several lines; a multi-line field wraps and grows with its text.</param>
+    public static MaterialTextFieldNode Filled(string text = "", bool multiline = false) =>
+        Create(MaterialTextFieldVariant.Filled, multiline, text, null, null);
+
+    /// <summary>A filled field bound two ways to a value, as <c>UI.TextField(Func&lt;string&gt;, Action&lt;string&gt;)</c> is.</summary>
+    /// <param name="text">The tracked value shown.</param>
+    /// <param name="onChanged">Called with the new text after each change the user makes.</param>
+    /// <param name="multiline">Whether the field takes several lines; a multi-line field wraps and grows with its text.</param>
+    public static MaterialTextFieldNode Filled(Func<string> text, Action<string> onChanged, bool multiline = false) =>
+        Create(MaterialTextFieldVariant.Filled, multiline, null, text, onChanged);
+
+    /// <summary>An outlined field holding its own text, starting with <paramref name="text"/>.</summary>
+    /// <param name="text">The initial text.</param>
+    /// <param name="multiline">Whether the field takes several lines; a multi-line field wraps and grows with its text.</param>
+    public static MaterialTextFieldNode Outlined(string text = "", bool multiline = false) =>
+        Create(MaterialTextFieldVariant.Outlined, multiline, text, null, null);
+
+    /// <summary>An outlined field bound two ways to a value, as <c>UI.TextField(Func&lt;string&gt;, Action&lt;string&gt;)</c> is.</summary>
+    /// <param name="text">The tracked value shown.</param>
+    /// <param name="onChanged">Called with the new text after each change the user makes.</param>
+    /// <param name="multiline">Whether the field takes several lines; a multi-line field wraps and grows with its text.</param>
+    public static MaterialTextFieldNode Outlined(Func<string> text, Action<string> onChanged, bool multiline = false) =>
+        Create(MaterialTextFieldVariant.Outlined, multiline, null, text, onChanged);
+
+    private static MaterialTextFieldNode Create(
+        MaterialTextFieldVariant variant,
+        bool multiline,
+        string? text,
+        Func<string>? boundText,
+        Action<string>? onChanged)
+    {
+        TextEditorNode editor;
+        if (boundText is null)
+        {
+            editor = multiline ? UI.TextArea(text ?? "") : UI.TextField(text ?? "");
+        }
+        else
+        {
+            ArgumentNullException.ThrowIfNull(onChanged);
+            editor = multiline ? UI.TextArea(boundText, onChanged) : UI.TextField(boundText, onChanged);
+        }
+
+        return new MaterialTextFieldNode(variant, editor);
+    }
+}

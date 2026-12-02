@@ -1,0 +1,12 @@
+<Project Sdk="Fuju.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <PublishAot>true</PublishAot>
+    <RootNamespace>MaterialGallery</RootNamespace>
+    <FujuFluent>false</FujuFluent>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Fuju.Material/Fuju.Material.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/Fuju.Material/Fuju.Material.csproj" />
+  <Project Path="tests/Fuju.Material.Tests/Fuju.Material.Tests.csproj" />
+  <Project Path="samples/MaterialGallery/MaterialGallery.csproj" />
+</Solution>

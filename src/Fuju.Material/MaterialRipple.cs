@@ -1,0 +1,672 @@
+// The values transcribed here are from androidx.compose.material3 1.5.0, Copyright (C) 2021 The Android Open
+// Source Project, licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+
+using Fuju.Animation;
+using Fuju.Graphics;
+using Fuju.Input;
+using Fuju.Platform;
+using Fuju.Theming;
+
+namespace Fuju.Material;
+
+/// <summary>
+/// The shared interaction rendering of Material controls: the hover and focus state layers of the content colour, the
+/// clipped press ripple that grows from where the pointer went down, and the focus indicator, drawn over the content of
+/// the node it wraps.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A control builds it around its content and then treats the returned node as its root, so the style and behaviour
+/// belong to the wrapped surface:
+/// </para>
+/// <example>
+/// <code>
+/// Node button = new MaterialRipple(MaterialColors.OnPrimary)
+///     .Wrap(Stack(Text("Save")).Padding(new Insets(24, 10)))
+///     .Background(MaterialColors.Primary)
+///     .Foreground(MaterialColors.OnPrimary)
+///     .CornerRadius(MaterialShapes.Full)
+///     .Clickable(save);
+/// </code>
+/// </example>
+/// <para>
+/// <b>What it draws.</b> As Compose's <c>RippleNode.draw</c> does, the content first, then the press ripples, then the
+/// state layer, then the focus ring. All three indications are drawn over the content, so an opaque label or icon is
+/// tinted by a hover, press or focus layer just as it is in Material. Main has no public hit-test-transparent overlay;
+/// place the ripple around content without independently interactive descendants.
+/// </para>
+/// <para>
+/// <b>The ripple.</b> A press starts a <c>RippleAnimation</c>: its origin is the press point and moves to the centre
+/// while its radius grows from 30 % of the longer side to half the diagonal plus 10 px over 225 ms on Compose's
+/// <c>FastOutSlowInEasing</c>; its alpha fades in over 75 ms and out over 150 ms, both linear. A release or cancellation
+/// keeps its full alpha until that 225 ms growth finishes, then fades it out over 150 ms; a tap therefore shows its
+/// ripple at full strength while it grows. Each press has its own ripple, so a rapid second press does not cancel the
+/// first one's exit. Both are clipped to the live rounded shape.
+/// </para>
+/// <para>
+/// <b>The state layer and focus ring.</b> The state layer is the resolved content role at its animated alpha
+/// (<see cref="MaterialStateLayer"/>), composited over the pixels underneath rather than pre-blended. As in Compose, the
+/// most recent of hover and focus wins, and one layer shows at a time: hover enters and leaves over 15 ms linear, focus
+/// enters over 45 ms and leaves over 15 ms (both linear), all snapping under reduced motion. The focus indicator is
+/// <see cref="MaterialFocusIndicator.InsetRing"/> by default; set <see cref="FocusIndicator"/> to
+/// <see cref="MaterialFocusIndicator.Opacity"/> for Compose's 0.10 focus layer instead. The inset ring grows its width
+/// and inset from zero on the standard fast spatial spring and shrinks to zero on the standard fast effects spring. Focus
+/// is the source's keyboard focus (<see cref="Node.IsFocusVisible"/>), as Fuju's focus visuals are.
+/// </para>
+/// <para>
+/// <b>Input.</b> In its default form the wrapper is the clickable and focusable root: a primary press anywhere on it
+/// starts a ripple and the end of its pressed state ends the ripple, including a release outside the surface, a
+/// cancelled press and a focus loss while a key is held. <c>Space</c> and <c>Enter</c> held while it has focus start one
+/// from the centre, as the built-in buttons do; set <see cref="KeyboardRipple"/> to <see langword="false"/> for a
+/// control those keys do not activate, such as a text field. With <see cref="Wrap(Node, Node)"/> the control's own root
+/// is the clickable and focusable node, and the control calls <see cref="Press"/>, <see cref="Release"/> and
+/// <see cref="Cancel"/> from its own press handling.
+/// </para>
+/// <para>
+/// <b>Shape.</b> The ripple and state layer are clipped to the corner radii given to the constructor, so a control
+/// passes the same radius it gives its style: <see cref="MaterialShapes.Full"/> for a filled button, a
+/// <see cref="MaterialShapes"/> size, or <see cref="WithCorners"/> when the shape rounds some corners only. The wrapper
+/// takes the content's size; padding belongs on the content, not on the wrapper, so that the ripple covers the whole
+/// component. <see cref="Shape"/> makes the clipping follow a shape that moves.
+/// </para>
+/// </remarks>
+public sealed class MaterialRipple
+{
+    // Source: androidx.compose.material3 1.5.0, material3-ripple/src/commonMain/.../RippleAnimation.kt: 225 ms for
+    // the radius with Compose's FastOutSlowInEasing, 75 ms fade in and 150 ms fade out, both linear, a start radius of
+    // 30 % of the longer side, and 10 dp beyond half the diagonal for a bounded ripple.
+    private static readonly Motion RadiusMotion = Motion.Milliseconds(225, MaterialMotion.Legacy); // Source: RippleAnimation.kt, RadiusDuration and FastOutSlowInEasing.
+    private static readonly Motion CenterMotion = Motion.Milliseconds(225, Easing.Linear); // Source: RippleAnimation.kt, RadiusDuration.
+    private static readonly Motion FadeInMotion = Motion.Milliseconds(75, Easing.Linear); // Source: RippleAnimation.kt, FadeInDuration.
+    private static readonly Motion FadeOutMotion = Motion.Milliseconds(150, Easing.Linear); // Source: RippleAnimation.kt, FadeOutDuration.
+
+    // Source: androidx.compose.material3 1.5.0, material3-ripple/Ripple.kt: incomingStateLayerAnimationSpecFor and
+    // outgoingStateLayerAnimationSpecFor. A hover enters and leaves over the default 15 ms; a focus enters over 45 ms
+    // and leaves over the default 15 ms; both linear.
+    private static readonly Motion HoverStateMotion = Motion.Milliseconds(15, Easing.Linear); // Source: Ripple.kt, DefaultTweenSpec.
+    private static readonly Motion FocusStateInMotion = Motion.Milliseconds(45, Easing.Linear); // Source: Ripple.kt, FocusInteraction.Focus.
+    private static readonly Motion StateOutMotion = Motion.Milliseconds(15, Easing.Linear); // Source: Ripple.kt, DefaultTweenSpec.
+
+    // Source: androidx.compose.material3 1.5.0, Ripple.kt: the inset ring uses the theme's fast spatial spec to focus
+    // and fast effects spec to unfocus. This is Fuju.Material's Expressive theme, whose motion scheme is
+    // MotionScheme.expressive(): ExpressiveMotionTokens.kt's fast spatial spring is stiffness 800 / damping 0.6 and its
+    // fast effects spring is stiffness 3800 / damping 1.
+    private static readonly Spring FocusRingIn = MaterialMotion.SpatialFast;
+    private static readonly Spring FocusRingOut = MaterialMotion.EffectsFast;
+
+    // Source: androidx.compose.material3 1.5.0, RippleAnimation.kt's BoundedRippleExtraRadius, 10.dp.
+    private const float BoundedRippleExtraRadius = 10;
+
+    // Source: androidx.compose.material3 1.5.0, material3/src/commonMain/.../Ripple.kt,
+    // RippleDefaults.InsetFocusRingThemeConfiguration: outer stroke at 0 dp, 2 dp wide; inner stroke at 1 dp, 3 dp wide;
+    // outer colour colorScheme.secondary, inner colour colorScheme.onSecondary. RippleNode scales both the inset and the
+    // width of each stroke by the focus interpolation.
+    private const float FocusOuterInset = 0;
+    private const float FocusOuterWidth = 2;
+    private const float FocusInnerInset = 1;
+    private const float FocusInnerWidth = 3;
+
+    private readonly ColorToken _color;
+    private readonly MetricToken _cornerRadius;
+    private readonly CornerRadii _fixedCorners;
+    private readonly bool _fixedCornerRadii;
+    private readonly CanvasNode _fill;
+    private readonly CanvasNode _feedback;
+    private readonly Animated<float> _stateAlpha;
+    private readonly Animated<float> _focusRing;
+    private readonly List<PressState> _ripples = [];
+
+    private Node? _control;
+    private Node? _source;
+    private bool _managesPress;
+    private bool _pressShown;
+    private bool _keyboardPress;
+    private Point _pointerOrigin;
+    private bool _hasPointerOrigin;
+    private LayerState _state;
+    private bool _hover;
+    private bool _focus;
+    private bool _focusShown;
+
+    /// <summary>Creates a ripple in the content colour, clipped to the full (pill or circle) shape.</summary>
+    /// <param name="color">The component's content colour, such as <see cref="MaterialColors.OnPrimary"/>.</param>
+    /// <exception cref="ArgumentException"><paramref name="color"/> is not a defined token.</exception>
+    public MaterialRipple(ColorToken color)
+        : this(color, MaterialShapes.Full)
+    {
+    }
+
+    /// <summary>Creates a ripple in the content colour, clipped to a corner radius token.</summary>
+    /// <param name="color">The component's content colour, such as <see cref="MaterialColors.OnPrimary"/>.</param>
+    /// <param name="cornerRadius">The same corner radius the control's style uses, such as <see cref="MaterialShapes.Small"/>.</param>
+    /// <exception cref="ArgumentException"><paramref name="color"/> or <paramref name="cornerRadius"/> is not defined.</exception>
+    public MaterialRipple(ColorToken color, MetricToken cornerRadius)
+        : this(color, cornerRadius, default, fixedCornerRadii: false)
+    {
+    }
+
+    private MaterialRipple(ColorToken color, MetricToken cornerRadius, CornerRadii fixedCorners, bool fixedCornerRadii)
+    {
+        if (!color.IsDefined)
+            throw new ArgumentException("The colour must be a defined token.", nameof(color));
+        if (!cornerRadius.IsDefined)
+            throw new ArgumentException("The corner radius must be a defined token.", nameof(cornerRadius));
+        _color = color;
+        _cornerRadius = cornerRadius;
+        _fixedCorners = fixedCorners;
+        _fixedCornerRadii = fixedCornerRadii;
+        _fill = new CanvasNode(PaintFill);
+        _feedback = new CanvasNode(PaintFeedback);
+        _stateAlpha = Animated.Create(0);
+        _focusRing = Animated.Create(0);
+    }
+
+    /// <summary>
+    /// Creates a ripple clipped to corners written out as values, for a shape that rounds only some corners, such as the
+    /// filled text field's rounded top.
+    /// </summary>
+    /// <param name="color">The component's content colour.</param>
+    /// <param name="cornerRadii">The corners the control's style uses.</param>
+    /// <exception cref="ArgumentException"><paramref name="color"/> is not a defined token.</exception>
+    public static MaterialRipple WithCorners(ColorToken color, CornerRadii cornerRadii)
+    {
+        if (!color.IsDefined)
+            throw new ArgumentException("The colour must be a defined token.", nameof(color));
+        return new MaterialRipple(color, MaterialShapes.Full, cornerRadii, fixedCornerRadii: true);
+    }
+
+    /// <summary>The fixed content colour the state layer and ripple are drawn in; <see cref="ContentColorSource"/> overrides it.</summary>
+    public ColorToken ContentColor => _color;
+
+    /// <summary>
+    /// A content colour read when the overlays paint, for a toggle whose content colour changes with its checked
+    /// state; <see langword="null"/> keeps <see cref="ContentColor"/>. The overlay tracks what the function reads, so a
+    /// control that returns a state-dependent token repaints the indication when that state changes.
+    /// </summary>
+    public Func<ColorToken>? ContentColorSource { get; init; }
+
+    /// <summary>
+    /// Whether <c>Space</c> and <c>Enter</c> held on the focused surface start a ripple from its centre in the default
+    /// form. The default is <see langword="true"/>; set it to <see langword="false"/> before <see cref="Wrap(Node)"/> for
+    /// a control those keys do not activate.
+    /// </summary>
+    public bool KeyboardRipple { get; init; } = true;
+
+    /// <summary>
+    /// How focus is shown: the Expressive two-tone inset ring by default, or Compose 1.5.0's 0.10 focus state layer.
+    /// </summary>
+    public MaterialFocusIndicator FocusIndicator { get; init; } = MaterialFocusIndicator.InsetRing;
+
+    /// <summary>
+    /// A shape read when the overlays paint, for a component whose corners move: the ripple, state layer, disabled fill
+    /// and focus ring are clipped to the current corners rather than to one fixed shape. The values are physical, as a
+    /// <see cref="Node.CornerRadii"/> is. <see langword="null"/> keeps the shape given to the constructor.
+    /// </summary>
+    /// <remarks>
+    /// The overlays track what the function reads while they paint, so a control that returns an animated value
+    /// repaints its indication as the animation runs. Set it before <see cref="Wrap(Node)"/> or
+    /// <see cref="Wrap(Node, Node)"/>.
+    /// </remarks>
+    public Func<CornerRadii>? Shape { get; init; }
+
+    /// <summary>
+    /// The role a disabled contained component's fill is drawn in, such as <see cref="MaterialColors.OnSurface"/>, or no
+    /// token for a component with no disabled fill (an outlined or text button). The fill is drawn under the content by
+    /// its own overlay in the theme in effect at the node, so a theme change or a theme's override of the role carries
+    /// through.
+    /// </summary>
+    public ColorToken DisabledFill { get; init; }
+
+    /// <summary>
+    /// The opacity of <see cref="DisabledFill"/>: 0.10 for a filled or elevated button and 0.12 for a filled tonal one,
+    /// the contained components' disabled container opacities. Read only when <see cref="DisabledFill"/> is defined.
+    /// </summary>
+    public float DisabledFillOpacity { get; init; }
+
+    /// <summary>
+    /// Wraps a control's content in the interaction surface and returns that surface: apply the control's style,
+    /// behaviour, accessibility and modifiers to the returned node. The result takes the content's size; put the
+    /// control's padding on the content.
+    /// </summary>
+    /// <param name="content">The control's content, such as a row of a label and an icon. It becomes the surface's only content child.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">This ripple already wraps another control.</exception>
+    public Node Wrap(Node content) => WrapCore(content, null);
+
+    /// <summary>
+    /// Wraps a control's content and shows the interaction state of a node outside it: the control's root, which is
+    /// clickable and focusable and may be larger than the drawn surface (a Material button's 48-pixel target around its
+    /// 40-pixel visual). No pointer or key handlers are attached; the caller drives the ripple with <see cref="Press"/>
+    /// and <see cref="Release"/> or <see cref="Cancel"/> from its own press handling, so a release outside the surface
+    /// and a cancelled press end it too. The state layer and focus ring still follow the source.
+    /// </summary>
+    /// <param name="content">The control's content. It becomes the surface's only content child.</param>
+    /// <param name="interactionSource">The node whose hover, press and focus the indication follows.</param>
+    /// <returns>The drawn surface, which takes the content's size; add it to the control's root.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="content"/> or <paramref name="interactionSource"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">This ripple already wraps another control.</exception>
+    public Node Wrap(Node content, Node interactionSource)
+    {
+        ArgumentNullException.ThrowIfNull(interactionSource);
+        return WrapCore(content, interactionSource);
+    }
+
+    private Node WrapCore(Node content, Node? interactionSource)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (_control is not null)
+            throw new InvalidOperationException("A MaterialRipple wraps one control; create another for a second one.");
+        var surface = new MaterialRippleSurface(content, _fill, _feedback, OnSourceInteractionChanged);
+        _control = surface;
+        _source = interactionSource ?? surface;
+        _managesPress = interactionSource is null;
+        _feedback.InteractionStateFrom(_source);
+        _source.AddInteractionFollower(surface);
+        if (_managesPress)
+        {
+            surface.OnPointerPressed(OnPointerPressed);
+            surface.OnKeyDown(OnKeyDown);
+            surface.OnKeyUp(OnKeyUp);
+        }
+
+        _hover = _source.IsHovered;
+        _focus = _source.IsFocusVisible;
+        _state = SelectState(_hover, _focus);
+        _stateAlpha.SnapTo(StateTarget(_state));
+        _focusShown = _focus && FocusIndicator == MaterialFocusIndicator.InsetRing;
+        _focusRing.SnapTo(_focusShown ? 1 : 0);
+        return surface;
+    }
+
+    /// <summary>
+    /// Starts a press ripple at a point in the surface's coordinates, for a control that drives this ripple itself (see
+    /// <see cref="Wrap(Node, Node)"/>). Ignored before the surface is wrapped.
+    /// </summary>
+    /// <param name="position">The press point, relative to the drawn surface; it is kept inside the surface's bounds.</param>
+    public void Press(Point position)
+    {
+        if (_control is not { } control)
+            return;
+        Begin(new Point(
+            Math.Clamp(position.X, 0, control.Bounds.Width),
+            Math.Clamp(position.Y, 0, control.Bounds.Height)));
+    }
+
+    /// <summary>Ends a press started with <see cref="Press"/>, fading the ripple out as a release does.</summary>
+    public void Release() => EndLast();
+
+    /// <summary>Ends a press started with <see cref="Press"/> because it was cancelled, fading the ripple out.</summary>
+    public void Cancel() => EndLast();
+
+    private void OnPointerPressed(PointerEventArgs e)
+    {
+        if (e.Handled || e.Button != PointerButton.Primary)
+            return;
+        _pointerOrigin = e.Position;
+        _hasPointerOrigin = true;
+    }
+
+    private void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Handled || e.IsRepeat || e.Target != _control)
+            return;
+        if ((e.Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) != 0)
+            return;
+        if (e.Key == Key.Space || e.Key == Key.Enter)
+            _keyboardPress = true;
+    }
+
+    private void OnKeyUp(KeyEventArgs e)
+    {
+        if (e.Target == _control && (e.Key == Key.Space || e.Key == Key.Enter))
+            _keyboardPress = false;
+    }
+
+    private void OnSourceInteractionChanged()
+    {
+        if (_source is not { } source)
+            return;
+        bool enabled = IsEffectivelyEnabled(source);
+        bool pressed = enabled && source.IsPressed;
+        if (_managesPress && pressed != _pressShown)
+        {
+            _pressShown = pressed;
+            if (pressed)
+            {
+                bool keyboard = _keyboardPress;
+                _keyboardPress = false;
+                if (keyboard)
+                    _hasPointerOrigin = false;
+                if (!keyboard || KeyboardRipple)
+                    Begin(!keyboard && _hasPointerOrigin ? _pointerOrigin : Center());
+                _hasPointerOrigin = false;
+            }
+            else
+            {
+                _keyboardPress = false;
+                _hasPointerOrigin = false;
+                EndLast();
+            }
+        }
+
+        bool hover = enabled && source.IsHovered;
+        bool focus = enabled && source.IsFocusVisible;
+        LayerState next = SelectState(hover, focus);
+        if (next != _state)
+        {
+            _state = next;
+            Motion motion = next == LayerState.None ? StateOutMotion : next == LayerState.Focus ? FocusStateInMotion : HoverStateMotion;
+            _stateAlpha.AnimateTo(StateTarget(next), motion);
+        }
+
+        if (FocusIndicator == MaterialFocusIndicator.InsetRing)
+        {
+            bool ring = enabled && focus;
+            if (ring != _focusShown)
+            {
+                _focusShown = ring;
+                _focusRing.AnimateTo(ring ? 1 : 0, ring ? FocusRingIn : FocusRingOut);
+            }
+        }
+        else if (_focusRing.Value != 0)
+        {
+            _focusRing.SnapTo(0);
+        }
+    }
+
+    private Point Center() => _control is { } control
+        ? new Point(control.Bounds.Width / 2, control.Bounds.Height / 2)
+        : default;
+
+    private LayerState SelectState(bool hover, bool focus)
+    {
+        bool hoverChanged = hover != _hover;
+        bool focusChanged = focus != _focus;
+        _hover = hover;
+        _focus = focus;
+        if (hover && focus)
+        {
+            if (hoverChanged && !focusChanged)
+                return LayerState.Hover;
+            if (focusChanged && !hoverChanged)
+                return LayerState.Focus;
+            return _state is LayerState.Hover or LayerState.Focus ? _state : LayerState.Focus;
+        }
+
+        if (hover)
+            return LayerState.Hover;
+        if (focus)
+            return LayerState.Focus;
+        return LayerState.None;
+    }
+
+    private float StateTarget(LayerState state) => state switch
+    {
+        LayerState.Hover => MaterialStateLayer.Hover,
+        LayerState.Focus => FocusIndicator == MaterialFocusIndicator.Opacity ? MaterialStateLayer.Focus : 0,
+        _ => 0,
+    };
+
+    private void Begin(Point origin)
+    {
+        if (_control is not { } control)
+            return;
+        float width = control.Bounds.Width;
+        float height = control.Bounds.Height;
+        if (!(width > 0) || !(height > 0))
+            return;
+
+        for (int i = _ripples.Count - 1; i >= 0; i--)
+        {
+            PressState old = _ripples[i];
+            if (!old.Alpha.IsRunning && old.Alpha.Value <= 0 && !old.Radius.IsRunning)
+                _ripples.RemoveAt(i);
+        }
+
+        float start = MathF.Max(width, height) * 0.3f;
+        float end = EndRadius(width, height);
+        var press = new PressState(
+            new Point(
+                Math.Clamp(origin.X, 0, width),
+                Math.Clamp(origin.Y, 0, height)),
+            control.WindowHost?.Clock);
+        press.Radius.AnimateTo(end, RadiusMotion);
+        press.Center.AnimateTo(1, CenterMotion);
+        press.Alpha.AnimateTo(1, FadeInMotion);
+        press.StartedAt = press.Radius.Clock?.Now ?? default;
+        _ripples.Add(press);
+    }
+
+    private void EndLast()
+    {
+        for (int i = _ripples.Count - 1; i >= 0; i--)
+        {
+            PressState press = _ripples[i];
+            if (press.Released)
+                continue;
+            End(press);
+            return;
+        }
+    }
+
+    private static void End(PressState press)
+    {
+        press.Released = true;
+        TimeSpan elapsed = press.Radius.Clock is { } clock ? clock.Now - press.StartedAt : RadiusMotion.Duration;
+        if (elapsed < TimeSpan.Zero)
+            elapsed = TimeSpan.Zero;
+
+        // RippleAnimation.finish() lets fadeIn() (alpha, radius and centre) run to its end before fadeOut(): a tap keeps
+        // its full alpha while the radius finishes growing, then fades over FadeOutDuration. If the press ended before
+        // the fade-in had finished, its draw path shows alpha 1 immediately.
+        TimeSpan remaining = RadiusMotion.Duration - elapsed;
+        if (remaining > TimeSpan.Zero)
+        {
+            press.Alpha.SnapTo(1);
+            TimeSpan total = remaining + FadeOutMotion.Duration;
+            var frames = new Keyframes<float>(total);
+            frames.At((float)(remaining.TotalMilliseconds / total.TotalMilliseconds), 1f, Easing.Linear);
+            frames.At(1f, 0f, Easing.Linear);
+            press.Alpha.Play(frames);
+        }
+        else
+        {
+            press.Alpha.AnimateTo(0, FadeOutMotion);
+        }
+    }
+
+    private void PaintFill(CanvasContext canvas)
+    {
+        if (_control is not { } || !canvas.IsDisabled)
+            return;
+        Size size = canvas.Size;
+        if (!(size.Width > 0) || !(size.Height > 0))
+            return;
+        if (!DisabledFill.IsDefined || !(DisabledFillOpacity > 0))
+            return;
+        var bounds = new Rect(0, 0, size.Width, size.Height);
+        canvas.FillRoundedRect(
+            bounds,
+            ResolveRadii(canvas, size),
+            MaterialStateLayer.Over(canvas.Resolve(DisabledFill), DisabledFillOpacity));
+    }
+
+    private void PaintFeedback(CanvasContext canvas)
+    {
+        if (_control is not { } || canvas.IsDisabled)
+            return;
+        Size size = canvas.Size;
+        if (!(size.Width > 0) || !(size.Height > 0))
+            return;
+
+        var bounds = new Rect(0, 0, size.Width, size.Height);
+        CornerRadii radii = ResolveRadii(canvas, size);
+        Color color = canvas.Resolve(ContentColorSource is { } source ? source() : _color);
+        for (int i = 0; i < _ripples.Count; i++)
+            DrawRipple(canvas, bounds, radii, color, size, _ripples[i]);
+        DrawStateLayer(canvas, bounds, radii, color, size);
+        DrawFocusRing(canvas, bounds, radii, _focusRing.Value);
+    }
+
+    private static void DrawRipple(CanvasContext canvas, Rect bounds, CornerRadii radii, Color color, Size size, PressState press)
+    {
+        float alpha = press.Alpha.Value;
+        float radius = press.Radius.Value;
+        if (!(alpha > 0) || !(radius > 0))
+            return;
+        float t = Math.Clamp(press.Center.Value, 0, 1);
+        var center = new Point(
+            press.Origin.X + ((size.Width / 2) - press.Origin.X) * t,
+            press.Origin.Y + ((size.Height / 2) - press.Origin.Y) * t);
+        canvas.PushClip(bounds, radii);
+        canvas.FillCircle(center, radius, MaterialStateLayer.Over(color, MaterialStateLayer.Pressed * alpha));
+        canvas.PopClip();
+    }
+
+    private void DrawStateLayer(CanvasContext canvas, Rect bounds, CornerRadii radii, Color color, Size size)
+    {
+        float alpha = _stateAlpha.Value;
+        if (!(alpha > 0))
+            return;
+        canvas.PushClip(bounds, radii);
+        canvas.FillCircle(
+            new Point(size.Width / 2, size.Height / 2),
+            EndRadius(size.Width, size.Height),
+            MaterialStateLayer.Over(color, alpha));
+        canvas.PopClip();
+    }
+
+    private static void DrawFocusRing(CanvasContext canvas, Rect bounds, CornerRadii radii, float progress)
+    {
+        if (!(progress > 0))
+            return;
+        Color outer = canvas.Resolve(MaterialColors.Secondary);
+        Color inner = canvas.Resolve(MaterialColors.OnSecondary);
+        canvas.PushClip(bounds, radii);
+        DrawRing(canvas, bounds, radii, FocusInnerInset * progress, FocusInnerWidth * progress, inner);
+        DrawRing(canvas, bounds, radii, FocusOuterInset * progress, FocusOuterWidth * progress, outer);
+        canvas.PopClip();
+    }
+
+    private static void DrawRing(CanvasContext canvas, Rect bounds, CornerRadii radii, float inset, float width, Color color)
+    {
+        if (!(color.A > 0) || !(width > 0))
+            return;
+        float w = bounds.Width - (inset * 2);
+        float h = bounds.Height - (inset * 2);
+        if (!(w > 0) || !(h > 0))
+            return;
+        var ringBounds = new Rect(bounds.X + inset, bounds.Y + inset, w, h);
+        canvas.DrawRect(ringBounds, Color.Transparent, color, width, Deflate(radii, inset, new Size(w, h)));
+    }
+
+    private CornerRadii ResolveRadii(CanvasContext canvas, Size size)
+    {
+        CornerRadii radii = Shape is { } shape
+            ? shape()
+            : _fixedCornerRadii ? _fixedCorners : new CornerRadii(canvas.Resolve(_cornerRadius));
+        return Clamp(radii, size);
+    }
+
+    private static bool IsEffectivelyEnabled(Node node)
+    {
+        for (Node? n = node; n is not null; n = n.Parent)
+        {
+            if (!n.IsEnabled)
+                return false;
+        }
+
+        return true;
+    }
+
+    private static float EndRadius(float width, float height) =>
+        (MathF.Sqrt((width * width) + (height * height)) / 2) + BoundedRippleExtraRadius;
+
+    private static CornerRadii Deflate(CornerRadii radii, float amount, Size size) =>
+        Clamp(
+            new CornerRadii(
+                MathF.Max(0, radii.TopLeft - amount),
+                MathF.Max(0, radii.TopRight - amount),
+                MathF.Max(0, radii.BottomRight - amount),
+                MathF.Max(0, radii.BottomLeft - amount)),
+            size);
+
+    private static CornerRadii Clamp(CornerRadii radii, Size size)
+    {
+        float limit = MathF.Min(size.Width, size.Height) / 2;
+        return new CornerRadii(
+            Math.Clamp(radii.TopLeft, 0, limit),
+            Math.Clamp(radii.TopRight, 0, limit),
+            Math.Clamp(radii.BottomRight, 0, limit),
+            Math.Clamp(radii.BottomLeft, 0, limit));
+    }
+
+    private enum LayerState : byte
+    {
+        None,
+        Hover,
+        Focus,
+    }
+
+    private sealed class PressState(Point origin, AnimationClock? clock)
+    {
+        public readonly Animated<float> Alpha = Animated.Create(0, clock);
+        public readonly Animated<float> Radius = Animated.Create(0, clock);
+        public readonly Animated<float> Center = Animated.Create(0, clock);
+        public Point Origin = origin;
+        public TimeSpan StartedAt;
+        public bool Released;
+    }
+
+    /// <summary>
+    /// Lays the content out at its own size, the disabled fill under it and the interaction feedback over it, both
+    /// exactly the content's size and transparent to the pointer.
+    /// </summary>
+    private sealed class MaterialRippleSurface : Layout
+    {
+        private readonly Node _content;
+        private readonly Node _fill;
+        private readonly Node _feedback;
+        private readonly Action _stateChanged;
+
+        public MaterialRippleSurface(Node content, Node fill, Node feedback, Action stateChanged)
+        {
+            _content = content;
+            _fill = fill;
+            _feedback = feedback;
+            _stateChanged = stateChanged;
+            AddChild(fill);
+            AddChild(content);
+            AddChild(feedback);
+        }
+
+        protected override void OnStateSourceChanged() => _stateChanged();
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            Size size = default;
+            for (int i = 0; i < children.Count; i++)
+            {
+                LayoutChild child = children[i];
+                if (ReferenceEquals(child.Node, _content))
+                    size = child.Measure(constraints);
+            }
+
+            for (int i = 0; i < children.Count; i++)
+            {
+                LayoutChild child = children[i];
+                if (ReferenceEquals(child.Node, _content))
+                {
+                    child.Place(0, 0);
+                }
+                else if (ReferenceEquals(child.Node, _fill) || ReferenceEquals(child.Node, _feedback))
+                {
+                    child.Measure(new Constraints(size.Width, size.Width, size.Height, size.Height));
+                    child.Place(0, 0);
+                }
+            }
+
+            return size;
+        }
+    }
+}
