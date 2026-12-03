@@ -577,6 +577,64 @@ public sealed class MaterialTextFieldTests
     }
 
     [TestMethod]
+    public void NarrowFieldSharesAffixBudgetWithoutStarvingInputAndKeepsIconTargets()
+    {
+        MaterialTextFieldNode field = null!;
+        VectorPath icon = new PathBuilder().AddCircle(new Point(12, 12), 8).ToPath();
+        using UITest ui = UITest.Mount(
+            () => Column(field = MaterialTextField.Filled().Label("Amount")
+                    .LeadingIcon(icon).TrailingIcon(icon)
+                    .Prefix("a deliberately long prefix").Suffix("a much longer suffix"))
+                .AlignItems(Align.Start).Theme(MaterialTheme.Light),
+            new Size(200, 180));
+
+        Rect bounds = UITest.BoundsOf(field);
+        Rect editor = UITest.BoundsOf(field.Editor);
+        Rect prefix = UITest.BoundsOf(ui.FindByText("a deliberately long prefix"));
+        Rect suffix = UITest.BoundsOf(ui.FindByText("a much longer suffix"));
+        Assert.AreEqual(200f, bounds.Width, 0.01f);
+        Assert.IsGreaterThanOrEqualTo(48f, 200 - field.Editor.ContentPadding.Start - field.Editor.ContentPadding.End,
+            "the editor retains a usable 48 px text lane");
+        Assert.IsTrue(prefix.X >= bounds.X && suffix.X >= bounds.X && prefix.Right <= bounds.Right && suffix.Right <= bounds.Right,
+            "affixes stay inside the field bounds");
+        Assert.AreEqual(48f, UITest.BoundsOf(ui.Find<IconNode>(i => i.Bounds.Width == 48 && i.Bounds.X < bounds.X + bounds.Width / 2)).Width,
+            "leading icon hit geometry retains its standard target");
+        Assert.AreEqual(48f, UITest.BoundsOf(ui.Find<IconNode>(i => i.Bounds.Width == 48 && i.Bounds.X > bounds.X + bounds.Width / 2)).Width,
+            "trailing icon hit geometry retains its standard target");
+
+        ui.Click(field);
+        ui.Type("123");
+        ui.RunUntilIdle();
+        Assert.IsTrue(field.Editor.IsFocused);
+        Assert.AreEqual("123", field.Editor.Text);
+        Assert.AreEqual(3, field.Editor.Selection.Caret);
+        Assert.AreEqual(editor, UITest.BoundsOf(field.Editor), "typing and focus do not move the hit target");
+    }
+
+    [TestMethod]
+    public void SingleLongAffixUsesAvailableWidthAndSupportingTextWrapsInRtl()
+    {
+        MaterialTextFieldNode field = null!;
+        using UITest ui = UITest.Mount(
+            () => Column(field = MaterialTextField.Outlined().Label("Amount")
+                    .LeadingIcon(null).Prefix("a deliberately long prefix")
+                    .Supporting("Supporting details wrap across the narrow field"))
+                .AlignItems(Align.Start).Direction(LayoutDirection.RightToLeft).Theme(MaterialTheme.Light),
+            new Size(240, 220));
+        Rect bounds = UITest.BoundsOf(field);
+        Rect prefix = UITest.BoundsOf(ui.FindByText("a deliberately long prefix"));
+        Assert.IsTrue(field.IsRightToLeft);
+        Assert.AreEqual(240f, bounds.Width, 0.01f);
+        Assert.IsTrue(prefix.Width > 0 && prefix.Width < bounds.Width);
+        Assert.IsTrue(bounds.Height > 56, "the supporting row wraps and contributes height");
+        Assert.IsNotNull(ui.FindByText("Supporting details wrap across the narrow field"));
+        field.ErrorText = "A validation message also wraps across the field";
+        ui.RunUntilIdle();
+        Assert.IsTrue(UITest.BoundsOf(field).Height > 56, "the validation row wraps and contributes height");
+        Assert.IsNotNull(ui.FindByText("A validation message also wraps across the field"));
+    }
+
+    [TestMethod]
     public void APrefixInRightToLeftLayoutSitsAtTheMirroredStartAndTheTextDoesNotMove()
     {
         MaterialTextFieldNode field = null!;

@@ -70,6 +70,25 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
+    public void SingleSliderRtlDragMovesTheValueWithThePhysicalPointer()
+    {
+        Signal<double> value = new(0.5);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Direction(LayoutDirection.RightToLeft), new Size(240, 80));
+        Point thumb = UITest.CenterOf(slider.Thumb);
+        Point right = new(thumb.X + 24, thumb.Y);
+        ui.Window.Move(thumb); ui.Window.Down(thumb); ui.RunUntilIdle();
+        ui.Window.Move(right); ui.RunUntilIdle(); ui.Window.Up(right); ui.RunUntilIdle();
+        Assert.IsTrue(value.Value < 0.5, $"rightward physical drag should reduce RTL value; actual={value.Value}");
+
+        Point movedThumb = UITest.CenterOf(slider.Thumb);
+        Point left = new(movedThumb.X - 24, movedThumb.Y);
+        ui.Window.Move(movedThumb); ui.Window.Down(movedThumb); ui.RunUntilIdle();
+        ui.Window.Move(left); ui.RunUntilIdle(); ui.Window.Up(left); ui.RunUntilIdle();
+        Assert.IsTrue(value.Value > 0.49, $"leftward physical drag should increase RTL value; actual={value.Value}");
+    }
+
+    [TestMethod]
     public void SteadyPressedSliderFramesAllocateNothing()
     {
         Signal<double> value = new(0.5);
@@ -136,5 +155,28 @@ public sealed class MaterialSliderTests
         ((RangeBehaviour)slider.EndThumb.SemanticBehaviour!).SetValue(0.1);
         Assert.AreEqual(0.5, start.Value, 0.001);
         Assert.AreEqual(0.75, end.Value, 0.001);
+    }
+
+    [TestMethod]
+    public void RangeSliderRtlDragsTheThumbUnderThePointerFromBothSides()
+    {
+        Signal<double> start = new(0.21), end = new(0.68);
+        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+            () => end.Value, v => end.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Direction(LayoutDirection.RightToLeft), new Size(240, 80));
+
+        // A right-side screen position is the lower logical value in RTL.
+        Point right = UITest.CenterOf(slider.StartThumb);
+        Point outwardRight = new(right.X + 25, right.Y);
+        ui.Window.Move(right); ui.Window.Down(right); ui.RunUntilIdle();
+        ui.Window.Move(outwardRight); ui.RunUntilIdle(); ui.Window.Up(outwardRight); ui.RunUntilIdle();
+        Assert.IsTrue(start.Value < 0.21, $"right thumb should update start: {start.Value}, {end.Value}");
+        Assert.AreEqual(0.68, end.Value, 0.001);
+
+        Point left = UITest.CenterOf(slider.EndThumb);
+        Point outwardLeft = new(left.X - 25, left.Y);
+        ui.Window.Move(left); ui.Window.Down(left); ui.RunUntilIdle();
+        ui.Window.Move(outwardLeft); ui.RunUntilIdle(); ui.Window.Up(outwardLeft); ui.RunUntilIdle();
+        Assert.IsTrue(end.Value > 0.68, $"left thumb should update end: {start.Value}, {end.Value}");
     }
 }

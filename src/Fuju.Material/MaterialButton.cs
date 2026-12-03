@@ -11,6 +11,11 @@ internal interface IMaterialShapeHost
     void SetMaterialShape(Func<CornerRadii> shape);
 }
 
+internal interface IMaterialSplitButtonTarget
+{
+    void UseSplitButtonTargetConstraints();
+}
+
 /// <summary>
 /// The Material 3 Expressive common buttons: elevated, filled, filled tonal, outlined and text, in the extra small,
 /// small, medium, large and extra large sizes androidx.compose.material3 1.5.0 defines, and the toggle forms of the
@@ -311,7 +316,7 @@ public static class MaterialButton
     /// The button's clickable, focusable target: the drawn surface centred in a square at least
     /// <see cref="TouchTargetSize"/> on each side.
     /// </summary>
-    private sealed class MaterialButtonTarget : Layout, IMaterialShapeHost
+    private sealed class MaterialButtonTarget : Layout, IMaterialShapeHost, IMaterialSplitButtonTarget
     {
         private Node? _visual;
 
@@ -323,6 +328,9 @@ public static class MaterialButton
             _visual = visual;
             AddChild(visual);
         }
+
+        void IMaterialSplitButtonTarget.UseSplitButtonTargetConstraints() => _splitButtonTarget = true;
+        private bool _splitButtonTarget;
 
         public void SetMaterialShape(Func<CornerRadii> shape)
         {
@@ -343,7 +351,8 @@ public static class MaterialButton
                 LayoutChild child = children[i];
                 if (ReferenceEquals(child.Node, _visual))
                 {
-                    visual = child.Measure(constraints);
+                    visual = child.Measure(_splitButtonTarget ?
+                        new Constraints(0, constraints.MaxWidth, 0, constraints.MaxHeight) : constraints);
                     found = true;
                 }
             }

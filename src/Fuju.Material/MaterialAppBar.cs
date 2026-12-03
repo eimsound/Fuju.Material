@@ -116,11 +116,16 @@ public static class MaterialAppBar
             Size navigation = children[0].Measure(new Constraints(0, available, 0, _collapsed));
             float actionLimit = Math.Max(0, available - navigation.Width);
             Size actions = children[1].Measure(new Constraints(0, actionLimit, 0, _collapsed));
+            // Reserve the complete leading and trailing slots before measuring the compact title.
+            // Measuring against the interpolated edges alone let a long title's intrinsic width
+            // protrude back into navigation/actions at intermediate collapse fractions.
             float compactStart = inset + navigation.Width + (_hasNavigation ? gap : 0);
             float compactEnd = inset + actions.Width + (_hasActions ? gap : 0);
             float titleStart = inset + (compactStart - inset) * progress;
             float titleEnd = inset + (compactEnd - inset) * progress;
             float titleLimit = Math.Max(0, constraints.MaxWidth - titleStart - titleEnd);
+            float compactTitleLimit = Math.Max(0, constraints.MaxWidth - compactStart - compactEnd);
+            titleLimit = Math.Min(titleLimit, compactTitleLimit + (titleLimit - compactTitleLimit) * (1 - progress));
             Size title = children[2].Measure(new Constraints(0, titleLimit, 0, _collapsed));
             Size subtitle = children.Count > 3
                 ? children[3].Measure(new Constraints(0, titleLimit, 0, _collapsed))
@@ -139,7 +144,12 @@ public static class MaterialAppBar
             children[1].Place(Math.Max(inset, size.Width - inset - actions.Width), Math.Max(0, (_collapsed - actions.Height) / 2));
             children[2].Place(titleStart, titleY);
             if (children.Count > 3)
-                children[3].Place(titleStart, titleY + title.Height);
+            {
+                // The legacy single-title API has no separate compact/expanded title nodes to
+                // crossfade. Keep its subtitle in the expanded row and remove it before that row
+                // clips against the collapsing viewport.
+                children[3].Place(titleStart, progress < 0.5f ? titleY + title.Height : size.Height);
+            }
             return size;
         }
     }

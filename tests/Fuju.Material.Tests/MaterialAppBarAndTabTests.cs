@@ -108,6 +108,71 @@ public sealed class MaterialAppBarAndTabTests
     }
 
     [TestMethod]
+    public void NarrowFlexibleAppBarKeepsTitleOutOfTheSlotsAndDropsItsSubtitleWhileCollapsing()
+    {
+        var behavior = new MaterialAppBarScrollBehavior();
+        Node bar = null!;
+        Node scrollHost = null!;
+        Node[] contentLines = Enumerable.Range(0, 24).Select(i => Text("Scrollable content " + i)).ToArray();
+        using UITest ui = UITest.Mount(() => Column(
+                bar = MaterialAppBar.MediumFlexible(Text("Library collection"), navigation: Text("Nav"),
+                    actions: Text("Actions"), subtitle: Text("Your collection"), scrollBehavior: behavior,
+                    accessibleName: "Narrow bar"),
+                scrollHost = behavior.Bind(ScrollView(Column(contentLines), ScrollAxes.Vertical).Height(160)))
+            .AlignItems(Align.Stretch), new Size(220, 320));
+
+        TextNode title = ui.FindByText("Library collection");
+        TextNode subtitle = ui.FindByText("Your collection");
+        Rect navigation = UITest.BoundsOf(ui.FindByText("Nav"));
+        Rect actions = UITest.BoundsOf(ui.FindByText("Actions"));
+
+        foreach (float offset in new[] { 0f, 8f, 24f, 48f, 60f, 66f, 72f })
+        {
+            ui.Scroll(scrollHost, 0, -400);
+            ui.RunUntilIdle();
+            if (offset > 0)
+            {
+                ui.Scroll(scrollHost, 0, offset);
+                ui.RunUntilIdle();
+            }
+            float progress = behavior.CollapseFraction;
+            Rect bounds = UITest.BoundsOf(bar);
+            Rect titleBounds = UITest.BoundsOf(title);
+            Rect subtitleBounds = UITest.BoundsOf(subtitle);
+            string stage = $"offset={offset}, progress={progress}";
+
+            Assert.IsGreaterThanOrEqualTo(bounds.X, titleBounds.X, $"{stage}: the title starts inside the bar");
+            Assert.IsLessThanOrEqualTo(bounds.Right, titleBounds.Right, $"{stage}: the title ends inside the bar");
+            Assert.IsFalse(Overlaps(titleBounds, navigation), $"{stage}: the title never reaches the navigation slot");
+            Assert.IsFalse(Overlaps(titleBounds, actions), $"{stage}: the title never reaches the actions slot");
+            Assert.IsLessThanOrEqualTo(bounds.Right, subtitleBounds.Right, $"{stage}: the subtitle stays inside the bar");
+
+            if (progress == 0)
+            {
+                Assert.IsGreaterThanOrEqualTo(titleBounds.Bottom - 0.01f, subtitleBounds.Y,
+                    $"{stage}: the expanded subtitle sits under the title");
+                Assert.IsLessThan(bounds.Bottom, subtitleBounds.Bottom, $"{stage}: the expanded subtitle is visible");
+            }
+            else if (progress >= 0.5f)
+            {
+                Assert.IsGreaterThanOrEqualTo(bounds.Bottom - 0.01f, subtitleBounds.Y,
+                    $"{stage}: a half-collapsed bar clips its subtitle out of the viewport");
+            }
+        }
+
+        Assert.AreEqual(1f, behavior.CollapseFraction, "the narrow bar reaches the compact row");
+        ui.Scroll(scrollHost, 0, -400);
+        ui.RunUntilIdle();
+        Assert.AreEqual(0f, behavior.CollapseFraction);
+        Rect restored = UITest.BoundsOf(subtitle);
+        Rect restoredBar = UITest.BoundsOf(bar);
+        Assert.IsLessThan(restoredBar.Bottom, restored.Bottom, "expanding again brings the subtitle back");
+    }
+
+    private static bool Overlaps(Rect a, Rect b) =>
+        a.X < b.Right - 0.01f && b.X < a.Right - 0.01f && a.Y < b.Bottom - 0.01f && b.Y < a.Bottom - 0.01f;
+
+    [TestMethod]
     public void ScrollableSecondaryIndicatorAnimatesItsPositionAndWidthAndHonorsReducedMotion()
     {
         Signal<int> selected = new(0);

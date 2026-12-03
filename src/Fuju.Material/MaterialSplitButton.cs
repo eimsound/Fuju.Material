@@ -131,6 +131,8 @@ public static class MaterialSplitButton
         {
             _primary = primary;
             _trailing = trailing;
+            if (primary is IMaterialSplitButtonTarget primaryTarget) primaryTarget.UseSplitButtonTargetConstraints();
+            if (trailing is IMaterialSplitButtonTarget trailingTarget) trailingTarget.UseSplitButtonTargetConstraints();
             _metrics = metrics;
             _size = size;
             _gap = MaterialSplitButtonMetrics.For(size).Gap;
@@ -206,13 +208,16 @@ public static class MaterialSplitButton
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
-            float tokenHeight = MaterialSplitButtonMetrics.For(_size).Height;
-            var buttonConstraints = new Constraints(0, constraints.MaxWidth, tokenHeight, tokenHeight);
+            // Keep the child roots' interactive envelope (48 px for the standard button factories).
+            // Their own layout centres the token-sized visual inside that target. A custom Node may
+            // still choose its own size, so only impose the split control's minimum target here.
+            float targetHeight = MathF.Min(MaterialButton.TouchTargetSize, constraints.MaxHeight);
+            var buttonConstraints = new Constraints(0, constraints.MaxWidth, targetHeight, constraints.MaxHeight);
             Size a = children[0].Measure(buttonConstraints);
             Size b = children[1].Measure(buttonConstraints);
             float height = MathF.Max(a.Height, b.Height);
-            a = children[0].Measure(new Constraints(0, MathF.Max(0, constraints.MaxWidth - b.Width - _gap), tokenHeight, tokenHeight));
-            b = children[1].Measure(new Constraints(0, b.Width, tokenHeight, tokenHeight));
+            a = children[0].Measure(new Constraints(0, MathF.Max(0, constraints.MaxWidth - b.Width - _gap), targetHeight, constraints.MaxHeight));
+            b = children[1].Measure(new Constraints(0, b.Width, targetHeight, constraints.MaxHeight));
             height = MathF.Max(a.Height, b.Height);
             children[0].Place(0, (height - a.Height) / 2);
             children[1].Place(a.Width + _gap, (height - b.Height) / 2);

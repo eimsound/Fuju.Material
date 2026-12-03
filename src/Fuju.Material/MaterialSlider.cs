@@ -167,6 +167,7 @@ public sealed class MaterialRangeSliderNode : Layout
         if(e.Phase==DragPhase.Started)
         {
             float x=e.StartPosition.X; float a=MaterialSliderStyles.HandleWidth/2+(float)LowFraction*_travel, b=MaterialSliderStyles.HandleWidth/2+(float)HighFraction*_travel;
+            if (IsRightToLeft) { a = Bounds.Size.Width - a; b = Bounds.Size.Width - b; }
             _dragStart=MathF.Abs(x-a)<=MathF.Abs(x-b); _dragFraction=_dragStart?LowFraction:HighFraction; Move(PointFraction(x));
         }
         else if(e.Phase==DragPhase.Moved) Move(_dragFraction+(IsRightToLeft?-e.Total.X:e.Total.X)/Math.Max(_travel,1));

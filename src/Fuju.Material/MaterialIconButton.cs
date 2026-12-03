@@ -132,7 +132,7 @@ public static class MaterialIconButton
         if ((uint)width > (uint)MaterialIconButtonWidth.Wide) throw new ArgumentOutOfRangeException(nameof(width));
     }
 
-    private sealed class IconButtonTarget : Layout, IMaterialShapeHost
+    private sealed class IconButtonTarget : Layout, IMaterialShapeHost, IMaterialSplitButtonTarget
     {
         private Node? _visual;
         public Action<Size>? VisualMeasured { get; set; }
@@ -142,6 +142,9 @@ public static class MaterialIconButton
             _visual = visual;
             AddChild(visual);
         }
+
+        void IMaterialSplitButtonTarget.UseSplitButtonTargetConstraints() => _splitButtonTarget = true;
+        private bool _splitButtonTarget;
 
         private Action<Func<CornerRadii>>? _shapeOverride;
         public void SetShapeOverride(Action<Func<CornerRadii>> setter) => _shapeOverride = setter;
@@ -161,7 +164,9 @@ public static class MaterialIconButton
                 LayoutChild child = children[i];
                 if (ReferenceEquals(child.Node, _visual))
                 {
-                    visualSize = child.Measure(constraints);
+                    visualSize = child.Measure(_splitButtonTarget
+                        ? new Constraints(0, constraints.MaxWidth, 0, constraints.MaxHeight)
+                        : constraints);
                     found = true;
                 }
             }

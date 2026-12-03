@@ -72,6 +72,64 @@ public sealed class MaterialSplitButtonTests
     }
 
     [TestMethod]
+    public void SmallSplitTargetsIncludeSpaceAboveEachVisualWithoutCrossTriggering()
+    {
+        foreach (MaterialButtonSize size in new[] { MaterialButtonSize.XSmall, MaterialButtonSize.Small })
+        foreach (bool rtl in new[] { false, true })
+        {
+            int primaryCalls = 0, trailingCalls = 0;
+            Node primary = MaterialButton.Filled("Save", () => primaryCalls++, size: size);
+            Node trailing = MaterialIconButton.Standard("Options", Glyphs.More, () => trailingCalls++,
+                size: size == MaterialButtonSize.XSmall ? MaterialIconButtonSize.XSmall : MaterialIconButtonSize.Small);
+            Node split = MaterialSplitButton.Create(primary, trailing, size);
+            using var ui = UITest.Mount(() => split.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight), new Size(360, 100));
+
+            Node primaryVisual = primary.Children[0];
+            Node trailingVisual = trailing.Children[0];
+            Assert.AreEqual(size == MaterialButtonSize.XSmall ? 32 : 40, primaryVisual.Bounds.Height, 0.01f);
+            Assert.AreEqual(primaryVisual.Bounds.Height, trailingVisual.Bounds.Height, 0.01f);
+            Assert.AreEqual(48, primary.Bounds.Height, 0.01f);
+            Assert.AreEqual(48, trailing.Bounds.Height, 0.01f);
+
+            Point primaryTop = new(primary.Bounds.X + primary.Bounds.Width / 2, primary.Bounds.Y + 1);
+            ui.Window.Click(primaryTop);
+            Assert.AreEqual(1, primaryCalls, $"primary top target: {size}, RTL={rtl}");
+            Assert.AreEqual(0, trailingCalls);
+
+            Point trailingTop = new(trailing.Bounds.X + trailing.Bounds.Width / 2, trailing.Bounds.Y + 1);
+            ui.Window.Click(trailingTop);
+            Assert.AreEqual(1, primaryCalls);
+            Assert.AreEqual(1, trailingCalls, $"trailing top target: {size}, RTL={rtl}");
+        }
+    }
+
+    [TestMethod]
+    public void SplitNodeFactoryKeepsCustomTargetsAndButtonsOutsideItKeepTheirOwnEnvelope()
+    {
+        int primaryCalls = 0, trailingCalls = 0;
+        Node customPrimary = Stack().Width(72).Height(32).Clickable(() => primaryCalls++);
+        Node customTrailing = Stack().Width(48).Height(32).Clickable(() => trailingCalls++);
+        Node customSplit = MaterialSplitButton.Create(customPrimary, customTrailing, MaterialButtonSize.XSmall);
+        using (var ui = UITest.Mount(() => customSplit, new Size(240, 100)))
+        {
+            Assert.AreEqual(48, customPrimary.Bounds.Height, 0.01f);
+            Assert.AreEqual(48, customTrailing.Bounds.Height, 0.01f);
+            ui.Click(customPrimary);
+            ui.Click(customTrailing);
+            Assert.AreEqual(1, primaryCalls);
+            Assert.AreEqual(1, trailingCalls);
+        }
+
+        // The relaxed child constraints are opted into by MaterialSplitButton.Create alone: a button
+        // outside a split still centres its token-sized visual inside the standard 48 px target.
+        Node regular = MaterialButton.Filled("Save", static () => { }, size: MaterialButtonSize.XSmall);
+        using var regularUi = UITest.Mount(() => Column(regular).AlignItems(Align.Start), new Size(300, 100));
+        Assert.AreEqual(48, regular.Bounds.Height, 0.01f);
+        Assert.AreEqual(32, regular.Children[0].Bounds.Height, 0.01f,
+            "a button outside a split never asks for the relaxed child constraints");
+    }
+
+    [TestMethod]
     public void ControlledTrailingToggleIsKeyboardOperableAndDoesNotInvokePrimary()
     {
         var expanded = new Signal<bool>(false);

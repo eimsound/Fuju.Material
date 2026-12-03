@@ -21,9 +21,28 @@ public sealed partial class MaterialTextFieldNode
             ? MaterialTextFieldTokens.IconSlot + IconInset
             : MaterialTextFieldTokens.HorizontalPadding;
         float labelRestX = _leading is not null ? MaterialTextFieldTokens.IconSlot + IconInset : MaterialTextFieldTokens.HorizontalPadding;
-        float affixMax = float.IsFinite(available) ? MathF.Max(0, available - baseStart - baseEnd) : float.PositiveInfinity;
-        Size prefixSize = _prefix.IsVisible ? Measure(children, _prefix, new Constraints(0, affixMax, 0, float.PositiveInfinity)) : default;
-        Size suffixSize = _suffix.IsVisible ? Measure(children, _suffix, new Constraints(0, affixMax, 0, float.PositiveInfinity)) : default;
+        // Keep a useful editing area even when both 48 px icon targets and long affixes
+        // are present. Each affix gets at most half of the width left after reserving 48 px
+        // for the editor (and the Compose 2 px gaps); otherwise two independent max-width
+        // measurements could consume the same remaining space twice.
+        float affixBudget = float.IsFinite(available)
+            ? MathF.Max(0, available - baseStart - baseEnd - 48 - 2 * MaterialTextFieldTokens.AffixGap)
+            : float.PositiveInfinity;
+        bool hasPrefix = _prefix.IsVisible;
+        bool hasSuffix = _suffix.IsVisible;
+        float initialAffixLimit = hasPrefix && hasSuffix ? affixBudget / 2 : affixBudget;
+        Size prefixSize = hasPrefix ? Measure(children, _prefix, new Constraints(0, initialAffixLimit, 0, float.PositiveInfinity)) : default;
+        Size suffixSize = hasSuffix ? Measure(children, _suffix, new Constraints(0, initialAffixLimit, 0, float.PositiveInfinity)) : default;
+        // Give unused space from a short affix to the longer one. At most one second measure
+        // is needed because the first pass already caps their combined width at half the budget.
+        if (hasPrefix && hasSuffix && float.IsFinite(affixBudget))
+        {
+            float remainder = MathF.Max(0, affixBudget - prefixSize.Width - suffixSize.Width);
+            if (remainder > 0 && prefixSize.Width >= suffixSize.Width)
+                prefixSize = Measure(children, _prefix, new Constraints(0, prefixSize.Width + remainder, 0, float.PositiveInfinity));
+            else if (remainder > 0)
+                suffixSize = Measure(children, _suffix, new Constraints(0, suffixSize.Width + remainder, 0, float.PositiveInfinity));
+        }
         float prefixBlock = prefixSize.Width > 0 ? prefixSize.Width + MaterialTextFieldTokens.AffixGap : 0;
         float suffixBlock = suffixSize.Width > 0 ? suffixSize.Width + MaterialTextFieldTokens.AffixGap : 0;
         float startInset = baseStart + prefixBlock;
