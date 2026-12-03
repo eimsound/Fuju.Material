@@ -86,7 +86,7 @@ public static class MaterialNavigationDrawer
         Node content, Node? header = null, string accessibleName = "Primary navigation")
     {
         ArgumentNullException.ThrowIfNull(content);
-        Node sheet = Sheet(selectedIndex, onSelected, entries, header, false, accessibleName);
+        Node sheet = Reactive.Untracked(() => Sheet(selectedIndex, onSelected, entries, header, false, accessibleName));
         return Row(sheet, content.Grow()).AlignItems(Align.Stretch);
     }
 

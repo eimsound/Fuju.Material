@@ -237,6 +237,61 @@ public sealed class MaterialNavigationTests
     }
 
     [TestMethod]
+    public void SelectingADestinationDoesNotRebuildTheBarOrTheDrawer()
+    {
+        var selected = new Signal<int>(0);
+        int barBuilds = 0, drawerBuilds = 0;
+        Node bar = null!, drawer = null!;
+
+        using (UITest ui = UITest.Mount(() => Column(Dynamic(() =>
+            {
+                barBuilds++;
+                return bar = MaterialNavigationBar.Create(() => selected.Value, i => selected.Value = i, Entries());
+            })), new Size(420, 200)))
+        {
+            ui.RunUntilIdle();
+            Node firstBar = bar;
+            selected.Value = 1;
+            ui.RunUntilIdle();
+            Assert.AreEqual(1, barBuilds, "building the bar does not track the selection");
+            Assert.AreSame(firstBar, bar);
+        }
+
+        using (UITest ui = UITest.Mount(() => Column(Dynamic(() =>
+            {
+                drawerBuilds++;
+                return drawer = MaterialNavigationDrawer.CreatePermanent(() => selected.Value, i => selected.Value = i,
+                    Entries(), Text("Page"));
+            })), new Size(700, 400)))
+        {
+            ui.RunUntilIdle();
+            Node firstDrawer = drawer;
+            selected.Value = 2;
+            ui.RunUntilIdle();
+            Assert.AreEqual(1, drawerBuilds, "building the drawer does not track the selection either");
+            Assert.AreSame(firstDrawer, drawer);
+        }
+
+        var open = new Signal<bool>(false);
+        int modalBuilds = 0;
+        Node modal = null!;
+        using (UITest ui = UITest.Mount(() => Column(Dynamic(() =>
+            {
+                modalBuilds++;
+                return modal = MaterialNavigationDrawer.CreateModal(() => open.Value, value => open.Value = value,
+                    () => selected.Value, i => selected.Value = i, Entries(), Text("Page"));
+            })), new Size(700, 400)))
+        {
+            ui.RunUntilIdle();
+            Node firstModal = modal;
+            selected.Value = 1;
+            ui.RunUntilIdle();
+            Assert.AreEqual(1, modalBuilds, "and neither does building the modal host");
+            Assert.AreSame(firstModal, modal);
+        }
+    }
+
+    [TestMethod]
     public void ModalDrawerMovesFocusTrapsTabBlocksBackgroundAndRestoresFocusOnDismissal()
     {
         var open = new Signal<bool>(false);

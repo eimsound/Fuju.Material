@@ -213,13 +213,32 @@ public static class MaterialNavigationRail
         float expandedWidth = MaterialNavigationRailStyles.ExpandedWidth,
         Node? header = null,
         Node? footer = null,
-        string accessibleName = "Primary navigation")
+        string accessibleName = "Primary navigation") =>
+        // Building reads the selection once for the items' first state; reads made while building are untracked, as the
+        // colour picker and the date pickers read their value, so that a caller's Dynamic scope does not rebuild the rail
+        // — and lose its scroll offset — whenever the selection changes. The rail follows the selection with its own
+        // bindings.
+        Reactive.Untracked(() => Build(selectedIndex, onSelected, entries, mode, expandedWidth, header, footer, accessibleName));
+
+    private static Node Build(
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        MaterialNavigationRailEntry[] entries,
+        MaterialNavigationRailMode mode,
+        float expandedWidth,
+        Node? header,
+        Node? footer,
+        string accessibleName)
     {
         ArgumentNullException.ThrowIfNull(selectedIndex);
         ArgumentNullException.ThrowIfNull(onSelected);
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
 
+        // Building the control reads the selection once; it is read untracked, as the colour picker and the date
+        // pickers read their value, so that a caller's Dynamic scope does not rebuild the rail (and lose its scroll
+        // offset) whenever the selection changes.
+        int initialSelection = Reactive.Untracked(selectedIndex);
         RadioGroup group = RadioGroup.Vertical();
         ColumnLayout destinations = UI.Column().AlignItems(Align.Stretch)
             .Gap(mode == MaterialNavigationRailMode.Collapsed ? MaterialNavigationRailStyles.ItemVerticalSpace : 0);
@@ -239,7 +258,7 @@ public static class MaterialNavigationRail
             float railWidth = mode == MaterialNavigationRailMode.Expanded
                 ? Math.Clamp(expandedWidth, MaterialNavigationRailStyles.ExpandedWidth, MaterialNavigationRailStyles.ExpandedMaximumWidth)
                 : MaterialNavigationRailStyles.CollapsedWidth;
-            destinations.Add(group.Add(Item(entry, index, selectedIndex, onSelected, mode, railWidth),
+            destinations.Add(group.Add(Item(entry, index, selectedIndex, onSelected, mode, railWidth, initialSelection),
                 () => selectedIndex() == index, () => onSelected(index),
                 isEnabled: () => entry.IsEnabled));
         }
@@ -263,7 +282,7 @@ public static class MaterialNavigationRail
     }
 
     private static Node Item(MaterialNavigationRailEntry entry, int index, Func<int> selectedIndex,
-        Action<int> onSelected, MaterialNavigationRailMode mode, float railWidth)
+        Action<int> onSelected, MaterialNavigationRailMode mode, float railWidth, int initialSelection)
     {
         bool expanded = mode == MaterialNavigationRailMode.Expanded;
         Node icon = entry.Icon is { } path

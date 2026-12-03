@@ -11,6 +11,39 @@ namespace Fuju.Material.Tests;
 public sealed class MaterialNavigationRailTests
 {
     [TestMethod]
+    public void SelectingADestinationKeepsTheRailAndItsScrollOffset()
+    {
+        var selected = new Signal<int>(0);
+        int builds = 0;
+        Node rail = null!;
+        MaterialNavigationRailEntry[] entries =
+            [.. Enumerable.Range(0, 12).Select(i => MaterialNavigationRailEntry.Destination($"Page {i}"))];
+        using var ui = UITest.Mount(() => Column(Dynamic(() =>
+            {
+                builds++;
+                return rail = MaterialNavigationRail.Create(() => selected.Value, i => selected.Value = i, entries).Height(200);
+            })), new Size(200, 320));
+        ui.RunUntilIdle();
+        Node first = rail;
+        Assert.AreEqual(1, builds);
+
+        var scroll = (ScrollViewNode)ui.Find<Node>(node => node is ScrollViewNode)!;
+        ui.Scroll(scroll, 0, 120);
+        ui.RunUntilIdle();
+        float before = scroll.ScrollOffset.Y;
+        Assert.IsGreaterThan(0, before, "the catalog scrolled");
+
+        // A selection made the way a catalog's click makes it, from outside the building scope.
+        selected.Value = 3;
+        ui.RunUntilIdle();
+        Assert.AreEqual(3, selected.Value);
+        Assert.IsTrue(ui.FindAccessible(SemanticRole.Tab, "Page 3").Selected, "the rail follows the selection");
+        Assert.AreEqual(1, builds, "building the rail does not track the selection, so a Dynamic scope keeps it");
+        Assert.AreSame(first, rail);
+        Assert.AreEqual(before, scroll.ScrollOffset.Y, 0.5f, "and the rail keeps its place instead of returning to the top");
+    }
+
+    [TestMethod]
     public void RailPressPaintsRippleAndSelectionAnimatesTheIndicatorWidth()
     {
         AppTheme.ReducesMotion = false;
