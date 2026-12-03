@@ -340,6 +340,71 @@ public sealed class MaterialSliderTests
             $"{stage}: the inactive track resumes after the end thumb");
     }
 
+    [TestMethod]
+    public void APressAwayFromTheHandleTakesItThereAndTheDragContinuesFromThePointer()
+    {
+        Signal<double> value = new(0.9);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light).Padding(40), new Size(300, 120));
+        Rect bounds = UITest.BoundsOf(slider);
+        float travel = bounds.Width - MaterialSliderStyles.HandleWidth;
+        float pressX = bounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.2f * travel);
+        Point press = new(pressX, bounds.Y + (bounds.Height / 2));
+
+        ui.Window.Move(press); ui.Window.Down(press); ui.RunUntilIdle();
+        Assert.AreEqual(0.2, value.Value, 0.01, "a press takes the handle to the pointer");
+
+        ui.Window.Move(new(press.X + 10, press.Y)); ui.RunUntilIdle();
+        Assert.AreEqual(0.2 + (10 / travel), value.Value, 0.01, "the handle follows the pointer from there");
+
+        ui.Window.Move(new(press.X + 40, press.Y)); ui.RunUntilIdle();
+        Assert.AreEqual(0.2 + (40 / travel), value.Value, 0.01, "and keeps following it");
+        Assert.AreEqual(bounds.X + (MaterialSliderStyles.HandleWidth / 2) + ((0.2f + (40 / travel)) * travel),
+            UITest.CenterOf(slider.Thumb).X, 0.5f, "the handle sits under the pointer");
+        ui.Window.Up(new(press.X + 40, press.Y)); ui.RunUntilIdle();
+    }
+
+    [TestMethod]
+    public void ARangePressAwayFromBothHandlesMovesTheNearerOneAndFollowsThePointer()
+    {
+        Signal<double> start = new(0.1), end = new(0.9);
+        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+            () => end.Value, v => end.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light).Padding(40), new Size(300, 120));
+        Rect bounds = UITest.BoundsOf(slider);
+        float travel = bounds.Width - MaterialSliderStyles.HandleWidth;
+        float pressX = bounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.4f * travel);
+        Point press = new(pressX, bounds.Y + bounds.Height - 4);
+
+        ui.Window.Move(press); ui.Window.Down(press); ui.RunUntilIdle();
+        Assert.AreEqual(0.4, start.Value, 0.01, "the nearer handle goes to the pointer");
+        Assert.AreEqual(0.9, end.Value, 0.001, "and the other one stays");
+
+        ui.Window.Move(new(press.X + 40, press.Y)); ui.RunUntilIdle();
+        Assert.AreEqual(0.4 + (40 / travel), start.Value, 0.01, "the dragged handle follows the pointer");
+        Assert.AreEqual(0.9, end.Value, 0.001);
+        ui.Window.Up(new(press.X + 40, press.Y)); ui.RunUntilIdle();
+    }
+
+    [TestMethod]
+    public void AClickOnADiscreteTrackSelectsTheStopUnderThePointer()
+    {
+        Signal<double> value = new(0);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, 0, 10, 4);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light).Padding(40), new Size(300, 120));
+        Rect bounds = UITest.BoundsOf(slider);
+        float travel = bounds.Width - MaterialSliderStyles.HandleWidth;
+
+        // Four interior stops over 0..10: 2, 4, 6 and 8, with 0 and 10 at the ends.
+        foreach ((float fraction, int stop) in new[] { (0.2f, 2), (0.6f, 6), (0.8f, 8), (1f, 10), (0f, 0), (0.35f, 4) })
+        {
+            Point click = new(bounds.X + (MaterialSliderStyles.HandleWidth / 2) + (fraction * travel), bounds.Y + (bounds.Height / 2));
+            ui.Window.Move(click); ui.Window.Down(click); ui.RunUntilIdle();
+            ui.Window.Up(click); ui.RunUntilIdle();
+            Assert.AreEqual(stop, value.Value, 0.001, $"a click at {fraction:P0} selects {stop}");
+        }
+    }
+
     private static float TrackTop(Rect slider) =>
         slider.Y + ((MaterialSliderStyles.TargetHeight - MaterialSliderStyles.TrackHeight) / 2);
 

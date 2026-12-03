@@ -125,7 +125,9 @@ public sealed class MaterialSliderNode : Layout
 
     private void OnDrag(DragEventArgs e)
     {
-        if (e.Phase == DragPhase.Started) { _dragFraction = CurrentFraction; Move(PointFraction(e.StartPosition)); }
+        // A press anywhere on the track takes the handle there first, so the drag continues from the pointer, not from
+        // where the handle happened to be: Total below is measured from the press.
+        if (e.Phase == DragPhase.Started) { _dragFraction = PointFraction(e.StartPosition); Move(_dragFraction); }
         else if (e.Phase == DragPhase.Moved)
         {
             float delta = _orientation == Orientation.Vertical
@@ -219,7 +221,9 @@ public sealed class MaterialRangeSliderNode : Layout
             float a = (MaterialSliderStyles.HandleWidth / 2) + (float)LowFraction * _travel;
             float b = (MaterialSliderStyles.HandleWidth / 2) + (float)HighFraction * _travel;
             if (IsRightToLeft) { a = Bounds.Size.Width - a; b = Bounds.Size.Width - b; }
-            _dragStart = MathF.Abs(x - a) <= MathF.Abs(x - b); _dragFraction = _dragStart ? LowFraction : HighFraction; Move(PointFraction(x));
+            _dragStart = MathF.Abs(x - a) <= MathF.Abs(x - b);
+            _dragFraction = PointFraction(x);
+            Move(_dragFraction);
         }
         else if (e.Phase == DragPhase.Moved) Move(_dragFraction + (IsRightToLeft ? -e.Total.X : e.Total.X) / MathF.Max(_travel, 1));
         else { InvalidateOwnLayout(); }
