@@ -110,6 +110,179 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
+    public void TrackBreaksOffEightPixelsEitherSideOfTheHandleAndShowsTheSurfaceThroughTheGap()
+    {
+        Signal<double> value = new(0.5);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
+        Image shot = ui.Capture();
+        Rect bounds = UITest.BoundsOf(slider);
+        Rect thumb = UITest.BoundsOf(slider.Thumb);
+        float middle = TrackMiddle(bounds);
+        float centre = thumb.X + (thumb.Width / 2);
+        Pixel surface = shot[(int)bounds.X + 1, (int)bounds.Y + 1];
+
+        AssertSameColour(surface, shot[(int)centre - 5, (int)middle], "the gap before the handle shows the surface");
+        AssertSameColour(surface, shot[(int)centre + 5, (int)middle], "the gap after the handle shows the surface");
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active)), shot[(int)centre - 11, (int)middle],
+            "the active track ends at the gap");
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Inactive)), shot[(int)centre + 11, (int)middle],
+            "the inactive track starts at the gap");
+    }
+
+    [TestMethod]
+    public void TrackKeepsTheFullCornerAtItsOwnEndsAndTheInsideCornerTowardsTheHandle()
+    {
+        Signal<double> value = new(0.5);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
+        Image shot = ui.Capture();
+        Rect bounds = UITest.BoundsOf(slider);
+        float top = TrackTop(bounds);
+        float left = bounds.X + (MaterialSliderStyles.HandleWidth / 2);
+        float right = bounds.Right - (MaterialSliderStyles.HandleWidth / 2);
+        float gap = (MaterialSliderStyles.HandleWidth / 2) + MaterialSliderStyles.ThumbTrackGap;
+        float activeEnd = UITest.CenterOf(slider.Thumb).X - gap;
+
+        Pixel surface = shot[(int)bounds.X + 1, (int)bounds.Y + 1];
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active)), shot[(int)activeEnd - 4, (int)top + 2],
+            "the end facing the handle keeps the 2 dp inside corner");
+        AssertSameColour(surface, shot[(int)left + 1, (int)top + 1], "the track's own start is round");
+        AssertSameColour(surface, shot[(int)right - 1, (int)top + 1], "the track's own end is round");
+    }
+
+    [TestMethod]
+    public void DiscreteSliderPlacesTicksAndItsHandleOnTheInsetGridAndKeepsTheStopMarkOffTheEnd()
+    {
+        Signal<double> value = new(0.25);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, steps: 3);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
+        Image shot = ui.Capture();
+        Rect bounds = UITest.BoundsOf(slider);
+        float middle = TrackMiddle(bounds);
+        float inset = MaterialSliderStyles.TrackCornerRadius;
+        float left = bounds.X + (MaterialSliderStyles.HandleWidth / 2);
+        float right = bounds.Right - (MaterialSliderStyles.HandleWidth / 2);
+        float travel = (right - left) - (2 * inset);
+
+        Assert.AreEqual(left + inset + (0.25f * travel), UITest.CenterOf(slider.Thumb).X, 0.01f,
+            "a discrete handle sits on the grid inset by the track's corner");
+
+        Pixel primary = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
+        Pixel secondary = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Inactive));
+        AssertSameColour(secondary, shot[(int)(left + inset), (int)middle],
+            "the first stop of a discrete slider is drawn in the role Compose gives a stop on the active track");
+        AssertSameColour(primary, shot[(int)(left + inset + (0.5f * travel)), (int)middle],
+            "a stop past the handle takes the role Compose gives a stop on the inactive track");
+        AssertSameColour(primary, shot[(int)(right - inset), (int)middle], "the stop mark sits one corner inside the end");
+        AssertSameColour(secondary, shot[(int)right - 2, (int)middle], "the track's own end carries no stop mark");
+    }
+
+    [TestMethod]
+    public void VerticalSliderGrowsDownwardsByDefaultAndUpwardsWhenInverted()
+    {
+        Signal<double> down = new(0.25);
+        Signal<double> up = new(0.25);
+        MaterialSliderNode topToBottom = MaterialSlider.CreateVertical(() => down.Value, v => down.Value = v, name: "Level");
+        MaterialSliderNode bottomToTop = MaterialSlider.CreateVertical(() => up.Value, v => up.Value = v, 0, 1, 0, "Inverted level", topToBottom: false);
+        using var ui = UITest.Mount(() => Row(topToBottom, bottomToTop).Gap(24).Theme(MaterialTheme.Light), new Size(160, 200));
+
+        Assert.AreEqual(MaterialSliderStyles.HandleHeight, UITest.BoundsOf(topToBottom).Width, 0.01f);
+        Assert.AreEqual(Orientation.Vertical, ((RangeBehaviour)topToBottom.SemanticBehaviour!).Orientation);
+        Rect bounds = UITest.BoundsOf(topToBottom);
+        float near = UITest.CenterOf(topToBottom.Thumb).Y;
+        Assert.AreEqual(bounds.Y + (MaterialSliderStyles.HandleWidth / 2) + (0.25f * (bounds.Height - MaterialSliderStyles.HandleWidth)), near, 0.01f);
+        float invertedNear = UITest.CenterOf(bottomToTop.Thumb).Y;
+        Assert.IsGreaterThan(near, invertedNear, "the inverted slider puts the same value at the other end");
+
+        down.Value = 0.75;
+        up.Value = 0.75;
+        ui.RunUntilIdle();
+        Assert.IsGreaterThan(near, UITest.CenterOf(topToBottom.Thumb).Y, "a larger value sits lower by default");
+        Assert.IsLessThan(invertedNear, UITest.CenterOf(bottomToTop.Thumb).Y, "and higher when inverted");
+    }
+
+    [TestMethod]
+    public void VerticalSliderStepsAndDragsAlongItsOwnAxis()
+    {
+        Signal<double> value = new(0.5);
+        MaterialSliderNode slider = MaterialSlider.CreateVertical(() => value.Value, v => value.Value = v, name: "Level");
+        using var ui = UITest.Mount(() => Row(slider), new Size(120, 200));
+        Assert.IsTrue(ui.Focus(slider));
+
+        ui.Press(Key.FromNamed(NamedKey.ArrowDown));
+        Assert.AreEqual(0.51, value.Value, 0.001, "the down arrow raises the value of a top-to-bottom slider");
+        ui.Press(Key.FromNamed(NamedKey.ArrowUp));
+        Assert.AreEqual(0.5, value.Value, 0.001);
+        ui.Press(Key.FromNamed(NamedKey.End));
+        Assert.AreEqual(1, value.Value, 0.001, "End reaches the maximum, which is at the bottom");
+
+        value.Value = 0.5;
+        ui.RunUntilIdle();
+        Point thumb = UITest.CenterOf(slider.Thumb);
+        Point below = new(thumb.X, thumb.Y + 30);
+        ui.Window.Move(thumb); ui.Window.Down(thumb); ui.RunUntilIdle();
+        ui.Window.Move(below); ui.RunUntilIdle(); ui.Window.Up(below); ui.RunUntilIdle();
+        Assert.IsGreaterThan(0.5, value.Value, $"dragging down raises a top-to-bottom value; actual={value.Value}");
+    }
+
+    [TestMethod]
+    public void RangeSliderBreaksOffTheGapBesideBothThumbsAndRoundsOnlyItsOuterEnds()
+    {
+        Signal<double> start = new(0.25), end = new(0.75);
+        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+            () => end.Value, v => end.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
+        Image shot = ui.Capture();
+        Rect bounds = UITest.BoundsOf(slider);
+        float middle = TrackMiddle(bounds);
+        float left = bounds.X + (MaterialSliderStyles.HandleWidth / 2);
+        float right = bounds.Right - (MaterialSliderStyles.HandleWidth / 2);
+        float lowCentre = UITest.CenterOf(slider.StartThumb).X;
+        float highCentre = UITest.CenterOf(slider.EndThumb).X;
+
+        Pixel surface = shot[(int)bounds.X + 1, (int)bounds.Y + 1];
+        Pixel primary = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
+        Pixel secondary = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Inactive));
+        AssertSameColour(surface, shot[(int)lowCentre - 5, (int)middle], "the gap before the start thumb shows the surface");
+        AssertSameColour(surface, shot[(int)lowCentre + 5, (int)middle], "the gap after the start thumb shows the surface");
+        AssertSameColour(secondary, shot[(int)lowCentre - 11, (int)middle], "the inactive track starts at the gap");
+        AssertSameColour(primary, shot[(int)lowCentre + 11, (int)middle], "the active track starts at the gap");
+        AssertSameColour(primary, shot[(int)highCentre - 11, (int)middle], "the active track ends at the gap");
+        AssertSameColour(secondary, shot[(int)highCentre + 11, (int)middle], "the inactive track resumes after the gap");
+        AssertSameColour(surface, shot[(int)left + 1, (int)TrackTop(bounds) + 1], "the range's own start is round");
+        AssertSameColour(surface, shot[(int)right - 1, (int)TrackTop(bounds) + 1], "the range's own end is round");
+    }
+
+    [TestMethod]
+    public void RightToLeftMirrorsTheTrackSegmentsAroundTheHandle()
+    {
+        Signal<double> value = new(0.5);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Direction(LayoutDirection.RightToLeft).Theme(MaterialTheme.Light), new Size(240, 80));
+        Image shot = ui.Capture();
+        Rect bounds = UITest.BoundsOf(slider);
+        float middle = TrackMiddle(bounds);
+        float centre = UITest.CenterOf(slider.Thumb).X;
+
+        Pixel surface = shot[(int)bounds.X + 1, (int)bounds.Y + 1];
+        AssertSameColour(surface, shot[(int)centre - 5, (int)middle], "the gap on the low side shows the surface");
+        AssertSameColour(surface, shot[(int)centre + 5, (int)middle], "the gap on the high side shows the surface");
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active)), shot[(int)centre + 11, (int)middle],
+            "in right-to-left the active track grows leftwards, so it lies right of the handle");
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Inactive)), shot[(int)centre - 11, (int)middle],
+            "and the inactive track lies left of it");
+    }
+
+    private static float TrackTop(Rect slider) =>
+        slider.Y + ((MaterialSliderStyles.TargetHeight - MaterialSliderStyles.TrackHeight) / 2);
+
+    private static float TrackMiddle(Rect slider) => TrackTop(slider) + (MaterialSliderStyles.TrackHeight / 2);
+
+    private static void AssertSameColour(Pixel expected, Pixel actual, string message) =>
+        Assert.IsLessThan(3, Pixel.Distance(expected, actual), message);
+
+    [TestMethod]
     public void SliderTokensUseMaterialRolesAndSystemColoursInHighContrast()
     {
         Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.Primary), MaterialTheme.Light.Get(MaterialSliderTokens.Active));

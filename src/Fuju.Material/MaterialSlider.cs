@@ -1,20 +1,30 @@
 using Fuju.Accessibility;
-using Fuju.Input;
 using Fuju.Graphics;
+using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Styling;
 
 namespace Fuju.Material;
 
-/// <summary>Material 3 Expressive horizontal continuous, discrete and range sliders.</summary>
+/// <summary>Material 3 Expressive continuous, discrete and range sliders, horizontal or vertical.</summary>
 public static class MaterialSlider
 {
     /// <summary>Creates a horizontal slider. <paramref name="steps"/> counts permitted interior values; zero is continuous.</summary>
     /// <param name="value">Reads the current value.</param><param name="setValue">Writes a value from pointer, keyboard or accessibility input.</param>
     /// <param name="minimum">Inclusive lower bound.</param><param name="maximum">Inclusive upper bound.</param><param name="steps">Number of evenly spaced interior stops.</param>
     /// <param name="name">Accessible name.</param>
-    public static MaterialSliderNode Create(Func<double> value, Action<double> setValue, double minimum = 0, double maximum = 1, int steps = 0, string? name = null) =>
-        new(value, setValue, minimum, maximum, steps, name);
+    public static MaterialSliderNode Create(Func<double> value, Action<double> setValue, double minimum = 0, double maximum = 1,
+        int steps = 0, string? name = null) =>
+        new(value, setValue, minimum, maximum, steps, name, Orientation.Horizontal, topToBottom: true);
+
+    /// <summary>Creates a vertical slider, the size of a thumb wide.</summary>
+    /// <param name="value">Reads the current value.</param><param name="setValue">Writes a value from pointer, keyboard or accessibility input.</param>
+    /// <param name="minimum">Inclusive lower bound.</param><param name="maximum">Inclusive upper bound.</param><param name="steps">Number of evenly spaced interior stops.</param>
+    /// <param name="name">Accessible name.</param>
+    /// <param name="topToBottom">Whether the minimum is at the top, as Compose's <c>topToBottom</c>: the value grows downwards, and the up arrow lowers it.</param>
+    public static MaterialSliderNode CreateVertical(Func<double> value, Action<double> setValue, double minimum = 0,
+        double maximum = 1, int steps = 0, string? name = null, bool topToBottom = true) =>
+        new(value, setValue, minimum, maximum, steps, name, Orientation.Vertical, topToBottom);
 
     /// <summary>Creates a horizontal range slider with two ordered thumbs and a non-crossing minimum separation.</summary>
     public static MaterialRangeSliderNode Range(Func<double> start, Action<double> setStart, Func<double> end, Action<double> setEnd,
@@ -22,34 +32,40 @@ public static class MaterialSlider
         new(start, setStart, end, setEnd, minimum, maximum, steps, startName, endName);
 }
 
-/// <summary>A Material horizontal slider node. The track uses the 16 dp expressive track, 4 by 44 dp pill thumb and 6 dp track gap.</summary>
+/// <summary>
+/// A Material slider node: the 16 dp Expressive track with its 4 by 44 dp pill handle, an 8 dp gap on each side of the
+/// handle and 4 dp stop marks. Horizontal sliders are at least 48 dp tall; vertical ones are 44 dp wide.
+/// </summary>
 public sealed class MaterialSliderNode : Layout
 {
     private readonly Func<double> _value;
     private readonly Action<double> _set;
     private readonly double _minimum, _maximum;
     private readonly int _steps;
-    private readonly StackLayout _track, _active;
+    private readonly Orientation _orientation;
+    private readonly bool _topToBottom;
+    private readonly MaterialSliderTrack _track;
     private readonly Node _thumb;
-    private readonly SliderStops _stops;
     private float _travel;
     private double _dragFraction;
     private double _intermediate = double.NaN;
 
-    internal MaterialSliderNode(Func<double> value, Action<double> setValue, double minimum, double maximum, int steps, string? name)
+    internal MaterialSliderNode(Func<double> value, Action<double> setValue, double minimum, double maximum, int steps,
+        string? name, Orientation orientation, bool topToBottom)
     {
         ArgumentNullException.ThrowIfNull(value); ArgumentNullException.ThrowIfNull(setValue);
         Validate(minimum, maximum, steps);
         _value = value; _set = setValue; _minimum = minimum; _maximum = maximum; _steps = steps;
-        this.Adjustable(value, v => setValue(Snap(v)), minimum, maximum, Change, Change, Orientation.Horizontal);
+        _orientation = orientation;
+        _topToBottom = topToBottom;
+        bool vertical = orientation == Orientation.Vertical;
+        this.Adjustable(value, v => setValue(Snap(v)), minimum, maximum, Change, Change, orientation, reversed: vertical && topToBottom);
         if (name is not null) this.AccessibleName(name);
-        _track = new StackLayout().Style(MaterialSliderStyles.Track);
-        _active = new StackLayout().Style(MaterialSliderStyles.ActiveTrack);
-        _thumb = CreateThumb(this);
-        _stops = new SliderStops(() => CurrentFraction, () => _steps, false, () => IsRightToLeft);
-        _track.InteractionStateFrom(this); _active.InteractionStateFrom(this);
-        AddChild(_track); AddChild(_active); AddChild(_stops); AddChild(_thumb);
-        this.Style(MaterialSliderStyles.Root).Draggable(OnDrag);
+        _track = new MaterialSliderTrack(() => (CurrentFraction, CurrentFraction), () => _steps, () => false,
+            () => _orientation == Orientation.Vertical, () => _topToBottom);
+        _thumb = new MaterialSliderThumb(this, vertical).Style(MaterialSliderStyles.Thumb);
+        AddChild(_track); AddChild(_thumb);
+        this.Style(MaterialSliderStyles.Root).Cursor(CursorShape.PointingHand).Draggable(OnDrag);
         Binding<double>.Start(this, value, static (n, _) => ((MaterialSliderNode)n).Changed());
     }
 
@@ -57,48 +73,75 @@ public sealed class MaterialSliderNode : Layout
     public RangeBehaviour Range => (RangeBehaviour)SemanticBehaviour!;
     /// <summary>The thumb node.</summary>
     public Node Thumb => _thumb;
+    /// <summary>Whether the slider runs vertically.</summary>
+    public bool IsVertical => _orientation == Orientation.Vertical;
     private double Change => _steps == 0 ? (_maximum - _minimum) / 100 : (_maximum - _minimum) / (_steps + 1);
     private double CurrentValue => Math.Clamp(double.IsNaN(_intermediate) ? Reactive.Untracked(_value) : _intermediate, _minimum, _maximum);
     private double CurrentFraction => (_maximum > _minimum) ? (CurrentValue - _minimum) / (_maximum - _minimum) : 0;
 
     private void Changed() { if (IsMounted) InvalidateOwnLayout(); }
+
+    /// <summary>
+    /// Where a fraction sits along the axis in this node's own, unmirrored coordinates: on the discrete
+    /// inset grid when the value is between the ends, and flipped for a vertical slider that ends at the top.
+    /// Fuju mirrors the thumb placement for right-to-left layout itself.
+    /// </summary>
+    private float Axis(double fraction)
+    {
+        float along = MaterialSliderGeometry.Along((float)Math.Clamp(fraction, 0, 1), _steps, _travel);
+        return _orientation == Orientation.Vertical && !_topToBottom ? _travel - along : along;
+    }
+
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        Size own = constraints.Constrain(new Size(constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderStyles.DefaultWidth, MaterialSliderStyles.TargetHeight));
-        float width = MathF.Max(own.Width - MaterialSliderStyles.HandleWidth, 0);
-        _travel = width;
-        float center = MaterialSliderStyles.HandleWidth / 2 + (float)CurrentFraction * width;
+        bool vertical = _orientation == Orientation.Vertical;
+        float extent = vertical
+            ? (constraints.HasBoundedHeight ? constraints.MaxHeight : MaterialSliderStyles.DefaultLength)
+            : (constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderStyles.DefaultLength);
+        Size own = constraints.Constrain(vertical
+            ? new Size(MaterialSliderStyles.HandleHeight, extent)
+            : new Size(extent, MaterialSliderStyles.TargetHeight));
+        _travel = MathF.Max(0, (vertical ? own.Height : own.Width) - MaterialSliderStyles.HandleWidth);
+        float along = (MaterialSliderStyles.HandleWidth / 2) + Axis(CurrentFraction);
         for (int i = 0; i < children.Count; i++)
         {
             LayoutChild child = children[i];
-            Node n = child.Node;
-            if (n == _track) Place(child, MaterialSliderStyles.HandleWidth / 2, (own.Height - MaterialSliderStyles.TrackHeight) / 2, width, MaterialSliderStyles.TrackHeight);
-            else if (n == _active)
+            if (ReferenceEquals(child.Node, _thumb))
             {
-                float activeWidth = MathF.Max(0, center - MaterialSliderStyles.HandleWidth / 2 - MaterialSliderStyles.ThumbTrackGap - MaterialSliderStyles.HandleWidth / 2);
-                float activeX = MaterialSliderStyles.HandleWidth / 2;
-                Place(child, activeX, (own.Height - MaterialSliderStyles.TrackHeight) / 2, activeWidth, MaterialSliderStyles.TrackHeight);
+                float width = vertical ? MaterialSliderStyles.HandleHeight : MaterialSliderStyles.HandleWidth;
+                float height = vertical ? MaterialSliderStyles.HandleWidth : MaterialSliderStyles.HandleHeight;
+                Place(child, vertical ? (own.Width - width) / 2 : along - (width / 2),
+                    vertical ? along - (height / 2) : (own.Height - height) / 2, width, height);
             }
-            else if (n == _thumb) Place(child, center - MaterialSliderStyles.HandleWidth / 2, (own.Height - MaterialSliderStyles.HandleHeight) / 2, MaterialSliderStyles.HandleWidth, MaterialSliderStyles.HandleHeight);
             else Place(child, 0, 0, own.Width, own.Height);
         }
         return own;
     }
+
     private void OnDrag(DragEventArgs e)
     {
         if (e.Phase == DragPhase.Started) { _dragFraction = CurrentFraction; Move(PointFraction(e.StartPosition)); }
-        else if (e.Phase == DragPhase.Moved) Move(_dragFraction + (IsRightToLeft ? -e.Total.X : e.Total.X) / Math.Max(_travel, 1));
+        else if (e.Phase == DragPhase.Moved)
+        {
+            float delta = _orientation == Orientation.Vertical
+                ? e.Total.Y * (_topToBottom ? 1 : -1)
+                : (IsRightToLeft ? -e.Total.X : e.Total.X);
+            Move(_dragFraction + (delta / MathF.Max(_travel, 1)));
+        }
         else { _intermediate = double.NaN; InvalidateOwnLayout(); }
     }
+
     private double PointFraction(Point p)
     {
-        double fraction = Math.Clamp((p.X - MaterialSliderStyles.HandleWidth / 2) / Math.Max(_travel, 1), 0, 1);
+        bool vertical = _orientation == Orientation.Vertical;
+        double fraction = Math.Clamp(((vertical ? p.Y : p.X) - (MaterialSliderStyles.HandleWidth / 2)) / MathF.Max(_travel, 1), 0, 1);
+        if (vertical) return _topToBottom ? fraction : 1 - fraction;
         return IsRightToLeft ? 1 - fraction : fraction;
     }
-    private void Move(double f) { _intermediate = _minimum + Math.Clamp(f, 0, 1) * (_maximum - _minimum); _set(Snap(_intermediate)); InvalidateOwnLayout(); }
+
+    private void Move(double f) { _intermediate = _minimum + (Math.Clamp(f, 0, 1) * (_maximum - _minimum)); _set(Snap(_intermediate)); InvalidateOwnLayout(); }
     private double Snap(double value) => SliderMath.Snap(value, _minimum, _maximum, _steps);
-    private static Node CreateThumb(Node owner) => new MaterialSliderThumb(owner).Style(MaterialSliderStyles.Thumb);
     private static void Place(LayoutChild c, float x, float y, float w, float h) { c.Measure(Constraints.Tight(new Size(MathF.Max(0, w), MathF.Max(0, h)))); c.Place(x, y); }
     internal static void Validate(double min, double max, int steps) { if (!double.IsFinite(min) || !double.IsFinite(max) || max <= min) throw new ArgumentOutOfRangeException(nameof(max)); ArgumentOutOfRangeException.ThrowIfNegative(steps); }
 }
@@ -108,8 +151,8 @@ public sealed class MaterialRangeSliderNode : Layout
 {
     private readonly Func<double> _start, _end; private readonly Action<double> _setStart, _setEnd;
     private readonly double _minimum, _maximum; private readonly int _steps;
-    private readonly StackLayout _track, _active;
-    private readonly Node _startThumb, _endThumb; private readonly SliderStops _stops;
+    private readonly MaterialSliderTrack _track;
+    private readonly Node _startThumb, _endThumb;
     private float _travel; private bool _dragStart; private double _dragFraction;
     internal MaterialRangeSliderNode(Func<double> start, Action<double> setStart, Func<double> end, Action<double> setEnd, double minimum, double maximum, int steps, string? startName, string? endName)
     {
@@ -117,13 +160,11 @@ public sealed class MaterialRangeSliderNode : Layout
         MaterialSliderNode.Validate(minimum, maximum, steps);
         _start = start; _end = end; _setStart = setStart; _setEnd = setEnd; _minimum = minimum; _maximum = maximum; _steps = steps;
         double separation = steps == 0 ? 0 : (maximum - minimum) / (steps + 1);
-        _startThumb = CreateThumb(this).Adjustable(start, v => SetStart(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum, Math.Max(separation, (maximum-minimum)/100), Math.Max(separation, (maximum-minimum)/10)).AccessibleName(startName ?? "Start");
-        _endThumb = CreateThumb(this).Adjustable(end, v => SetEnd(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum, Math.Max(separation, (maximum-minimum)/100), Math.Max(separation, (maximum-minimum)/10)).AccessibleName(endName ?? "End");
-        _track = new StackLayout().Style(MaterialSliderStyles.Track); _active = new StackLayout().Style(MaterialSliderStyles.ActiveTrack);
-        _stops = new SliderStops(() => LowFraction, () => _steps, true, () => IsRightToLeft, () => HighFraction);
-        _track.InteractionStateFrom(this); _active.InteractionStateFrom(this);
-        AddChild(_track); AddChild(_active); AddChild(_stops); AddChild(_startThumb); AddChild(_endThumb);
-        this.Draggable(OnDrag);
+        _startThumb = new MaterialSliderThumb(this, false).Adjustable(start, v => SetStart(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum, Math.Max(separation, (maximum - minimum) / 100), Math.Max(separation, (maximum - minimum) / 10)).AccessibleName(startName ?? "Start");
+        _endThumb = new MaterialSliderThumb(this, false).Adjustable(end, v => SetEnd(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum, Math.Max(separation, (maximum - minimum) / 100), Math.Max(separation, (maximum - minimum) / 10)).AccessibleName(endName ?? "End");
+        _track = new MaterialSliderTrack(() => (LowFraction, HighFraction), () => _steps, () => true, () => false, () => true);
+        AddChild(_track); AddChild(_startThumb); AddChild(_endThumb);
+        this.Cursor(CursorShape.PointingHand).Draggable(OnDrag);
         Binding<double>.Start(this, start, static (n, _) => ((MaterialRangeSliderNode)n).Changed());
         Binding<double>.Start(this, end, static (n, _) => ((MaterialRangeSliderNode)n).Changed());
     }
@@ -133,127 +174,242 @@ public sealed class MaterialRangeSliderNode : Layout
     public Node EndThumb => _endThumb;
     private double Low => Math.Clamp(Reactive.Untracked(_start), _minimum, _maximum);
     private double High => Math.Clamp(Reactive.Untracked(_end), _minimum, _maximum);
-    private double LowFraction => (_maximum > _minimum) ? (Low-_minimum)/(_maximum-_minimum) : 0;
-    private double HighFraction => (_maximum > _minimum) ? (High-_minimum)/(_maximum-_minimum) : 0;
-    private double Separation => _steps == 0 ? 0 : (_maximum-_minimum)/(_steps+1);
-    private void SetStart(double value) { _setStart(Math.Clamp(value, _minimum, Math.Max(_minimum, High-Separation))); }
-    private void SetEnd(double value) { _setEnd(Math.Clamp(value, Math.Min(_maximum, Low+Separation), _maximum)); }
+    private double LowFraction => (_maximum > _minimum) ? (Low - _minimum) / (_maximum - _minimum) : 0;
+    private double HighFraction => (_maximum > _minimum) ? (High - _minimum) / (_maximum - _minimum) : 0;
+    private double Separation => _steps == 0 ? 0 : (_maximum - _minimum) / (_steps + 1);
+    private void SetStart(double value) { _setStart(Math.Clamp(value, _minimum, Math.Max(_minimum, High - Separation))); }
+    private void SetEnd(double value) { _setEnd(Math.Clamp(value, Math.Min(_maximum, Low + Separation), _maximum)); }
     private void Changed() { if (IsMounted) InvalidateOwnLayout(); }
+    private float Axis(double fraction) => MaterialSliderGeometry.Along((float)Math.Clamp(fraction, 0, 1), _steps, _travel);
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        Size own = constraints.Constrain(new Size(constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderStyles.DefaultWidth, MaterialSliderStyles.TargetHeight));
-        _travel = MathF.Max(own.Width-MaterialSliderStyles.HandleWidth, 0);
-        double lo = Math.Min(LowFraction, HighFraction), hi = Math.Max(LowFraction, HighFraction);
-        float left = MaterialSliderStyles.HandleWidth/2 + (float)lo*_travel, right = MaterialSliderStyles.HandleWidth/2 + (float)hi*_travel;
+        Size own = constraints.Constrain(new Size(constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderStyles.DefaultLength, MaterialSliderStyles.TargetHeight));
+        _travel = MathF.Max(0, own.Width - MaterialSliderStyles.HandleWidth);
+        float low = (MaterialSliderStyles.HandleWidth / 2) + Axis(LowFraction);
+        float high = (MaterialSliderStyles.HandleWidth / 2) + Axis(HighFraction);
         for (int i = 0; i < children.Count; i++)
         {
             LayoutChild child = children[i];
-            Node n=child.Node;
-            if(n==_track) Place(child,MaterialSliderStyles.HandleWidth/2,(own.Height-MaterialSliderStyles.TrackHeight)/2,_travel,MaterialSliderStyles.TrackHeight);
-            else if(n==_active)
-            {
-                float gap = MaterialSliderStyles.ThumbTrackGap + MaterialSliderStyles.HandleWidth / 2;
-                Place(child,left+gap,(own.Height-MaterialSliderStyles.TrackHeight)/2,MathF.Max(0,right-left-2*gap),MaterialSliderStyles.TrackHeight);
-            }
-            else if(n==_startThumb) Place(child,left-MaterialSliderStyles.HandleWidth/2,(own.Height-MaterialSliderStyles.HandleHeight)/2,MaterialSliderStyles.HandleWidth,MaterialSliderStyles.HandleHeight);
-            else if(n==_endThumb) Place(child,right-MaterialSliderStyles.HandleWidth/2,(own.Height-MaterialSliderStyles.HandleHeight)/2,MaterialSliderStyles.HandleWidth,MaterialSliderStyles.HandleHeight);
-            else Place(child,0,0,own.Width,own.Height);
+            Node n = child.Node;
+            float? center = n == _startThumb ? low : n == _endThumb ? high : null;
+            if (center is { } c)
+                Place(child, c - (MaterialSliderStyles.HandleWidth / 2), (own.Height - MaterialSliderStyles.HandleHeight) / 2,
+                    MaterialSliderStyles.HandleWidth, MaterialSliderStyles.HandleHeight);
+            else Place(child, 0, 0, own.Width, own.Height);
         }
         return own;
     }
     private void OnDrag(DragEventArgs e)
     {
-        if(e.Phase==DragPhase.Started)
+        if (e.Phase == DragPhase.Started)
         {
-            float x=e.StartPosition.X; float a=MaterialSliderStyles.HandleWidth/2+(float)LowFraction*_travel, b=MaterialSliderStyles.HandleWidth/2+(float)HighFraction*_travel;
+            float x = e.StartPosition.X;
+            float a = (MaterialSliderStyles.HandleWidth / 2) + (float)LowFraction * _travel;
+            float b = (MaterialSliderStyles.HandleWidth / 2) + (float)HighFraction * _travel;
             if (IsRightToLeft) { a = Bounds.Size.Width - a; b = Bounds.Size.Width - b; }
-            _dragStart=MathF.Abs(x-a)<=MathF.Abs(x-b); _dragFraction=_dragStart?LowFraction:HighFraction; Move(PointFraction(x));
+            _dragStart = MathF.Abs(x - a) <= MathF.Abs(x - b); _dragFraction = _dragStart ? LowFraction : HighFraction; Move(PointFraction(x));
         }
-        else if(e.Phase==DragPhase.Moved) Move(_dragFraction+(IsRightToLeft?-e.Total.X:e.Total.X)/Math.Max(_travel,1));
+        else if (e.Phase == DragPhase.Moved) Move(_dragFraction + (IsRightToLeft ? -e.Total.X : e.Total.X) / MathF.Max(_travel, 1));
         else { InvalidateOwnLayout(); }
     }
-    private double PointFraction(float x) { double f=Math.Clamp((x-MaterialSliderStyles.HandleWidth/2)/Math.Max(_travel,1),0,1); return IsRightToLeft?1-f:f; }
-    private void Move(double f) { double v=_minimum+Math.Clamp(f,0,1)*(_maximum-_minimum); if(_dragStart) SetStart(SliderMath.Snap(v,_minimum,_maximum,_steps)); else SetEnd(SliderMath.Snap(v,_minimum,_maximum,_steps)); InvalidateOwnLayout(); }
-    private static Node CreateThumb(Node owner) => new MaterialSliderThumb(owner).Style(MaterialSliderStyles.Thumb);
-    private static void Place(LayoutChild c,float x,float y,float w,float h){c.Measure(Constraints.Tight(new Size(MathF.Max(0,w),MathF.Max(0,h))));c.Place(x,y);}
+    private double PointFraction(float x) { double f = Math.Clamp((x - (MaterialSliderStyles.HandleWidth / 2)) / MathF.Max(_travel, 1), 0, 1); return IsRightToLeft ? 1 - f : f; }
+    private void Move(double f) { double v = _minimum + (Math.Clamp(f, 0, 1) * (_maximum - _minimum)); if (_dragStart) SetStart(SliderMath.Snap(v, _minimum, _maximum, _steps)); else SetEnd(SliderMath.Snap(v, _minimum, _maximum, _steps)); InvalidateOwnLayout(); }
+    private static void Place(LayoutChild c, float x, float y, float w, float h) { c.Measure(Constraints.Tight(new Size(MathF.Max(0, w), MathF.Max(0, h)))); c.Place(x, y); }
 }
 
 internal static class SliderMath
 {
-    public static double Snap(double value,double min,double max,int steps)
+    public static double Snap(double value, double min, double max, int steps)
     {
-        value=Math.Clamp(value,min,max); if(steps<=0)return value;
-        double interval=(max-min)/(steps+1); return Math.Clamp(min+Math.Round((value-min)/interval,MidpointRounding.AwayFromZero)*interval,min,max);
+        value = Math.Clamp(value, min, max); if (steps <= 0) return value;
+        double interval = (max - min) / (steps + 1); return Math.Clamp(min + (Math.Round((value - min) / interval, MidpointRounding.AwayFromZero) * interval), min, max);
     }
 }
 
-internal sealed class SliderStops : Node
+/// <summary>
+/// The geometry Compose Material 3 1.5.0 lays a slider out with, in the drawing order of one axis: a discrete value
+/// sits on the grid inset by the track's corner size, and the stop marks sit <c>cornerSize</c> inside the ends.
+/// </summary>
+internal static class MaterialSliderGeometry
 {
-    private readonly Func<double> _fraction;
-    private readonly Func<int> _stepCount;
-    private readonly bool _range;
-    private readonly Func<bool> _rtl;
-    private readonly Func<double>? _otherFraction;
-    public SliderStops(Func<double> fraction, Func<int> steps, bool range, Func<bool> rtl, Func<double>? otherFraction = null)
-    { _fraction = fraction; _stepCount = steps; _range = range; _rtl = rtl; _otherFraction = otherFraction; }
-    protected override Size MeasureContent(LayoutPass pass,in Constraints constraints,in Edges padding)=>constraints.Min;
+    /// <summary>The position of a fraction along the axis, between 0 and <paramref name="length"/>.</summary>
+    internal static float Along(float fraction, int steps, float length)
+    {
+        float corner = MaterialSliderStyles.TrackCornerRadius;
+        // Slider.kt: a discrete value between the first and the last step travels the track inside its corners.
+        bool inset = steps > 0 && fraction > 0 && fraction < 1;
+        return inset ? corner + (fraction * MathF.Max(0, length - (2 * corner))) : fraction * length;
+    }
+
+    /// <summary>
+    /// The position of a tick along the axis. Compose spreads the ticks over the track inside its corners for every
+    /// step, the first and last included, where a thumb at the first or last step sits on the track's own end.
+    /// </summary>
+    internal static float Tick(float fraction, float length)
+    {
+        float corner = MaterialSliderStyles.TrackCornerRadius;
+        return corner + (fraction * MathF.Max(0, length - (2 * corner)));
+    }
+
+    /// <summary>The radii of a segment: the full track corner at an end of the track, the inside corner towards a thumb.</summary>
+    internal static CornerRadii Radii(bool startIsTrackEnd, bool endIsTrackEnd, float alongLength, float thickness, bool vertical)
+    {
+        float limit = MathF.Min(alongLength, thickness) / 2;
+        float start = MathF.Min(startIsTrackEnd ? MaterialSliderStyles.TrackCornerRadius : MaterialSliderStyles.InsideCornerRadius, limit);
+        float end = MathF.Min(endIsTrackEnd ? MaterialSliderStyles.TrackCornerRadius : MaterialSliderStyles.InsideCornerRadius, limit);
+        return vertical ? new CornerRadii(start, start, end, end) : new CornerRadii(start, end, end, start);
+    }
+}
+
+/// <summary>
+/// Paints the track the way Compose Material 3 1.5.0's default track does: the inactive track breaks off 8 dp short of
+/// each thumb, so the surface shows through the gap, and its ends facing a thumb take the 2 dp inside corner.
+/// </summary>
+internal sealed class MaterialSliderTrack : Node
+{
+    private readonly Func<(double Low, double High)> _fractions;
+    private readonly Func<int> _steps;
+    private readonly Func<bool> _range;
+    private readonly Func<bool> _vertical;
+    private readonly Func<bool> _topToBottom;
+
+    public MaterialSliderTrack(Func<(double Low, double High)> fractions, Func<int> steps, Func<bool> range, Func<bool> vertical, Func<bool> topToBottom)
+    {
+        _fractions = fractions; _steps = steps; _range = range; _vertical = vertical; _topToBottom = topToBottom;
+    }
+
+    protected override Size MeasureContent(LayoutPass pass, in Constraints constraints, in Edges padding) => constraints.Min;
+
     protected override void PaintContent(PaintContext context)
     {
-        int count = _stepCount();
-        if (count == 0 && !_range)
-        {
-            if (Math.Abs(1 - _fraction()) > 0.0001)
-                PaintStop(context, 1, _fraction(), _rtl(), false);
-            return;
-        }
+        bool vertical = _vertical();
+        bool range = _range();
+        bool topToBottom = _topToBottom();
+        int steps = _steps();
+        (double low, double high) = _fractions();
 
-        double start = _fraction();
-        double end = _range ? _otherFraction!() : start;
-        for (int i = 0; i <= count + 1; i++)
+        float ownLength = vertical ? Bounds.Size.Height : Bounds.Size.Width;
+        float ownThickness = vertical ? Bounds.Size.Width : Bounds.Size.Height;
+        float length = MathF.Max(0, ownLength - MaterialSliderStyles.HandleWidth);
+        float offset = MaterialSliderStyles.HandleWidth / 2;
+        float thickness = MaterialSliderStyles.TrackHeight;
+        float cross = (ownThickness - thickness) / 2;
+        bool mirrored = !vertical && IsRightToLeft;
+        float corner = MaterialSliderStyles.TrackCornerRadius;
+        float gap = (MaterialSliderStyles.HandleWidth / 2) + MaterialSliderStyles.ThumbTrackGap;
+
+        float lowX = Position(low, steps, length, vertical, topToBottom, mirrored);
+        float highX = range ? Position(high, steps, length, vertical, topToBottom, mirrored) : lowX;
+        float first = MathF.Min(lowX, highX), second = MathF.Max(lowX, highX);
+        float origin = Position(0, steps, length, vertical, topToBottom, mirrored);
+        float far = Position(1, steps, length, vertical, topToBottom, mirrored);
+
+        Color active = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledActive : MaterialSliderTokens.Active);
+        Color inactive = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledInactive : MaterialSliderTokens.Inactive);
+
+        // The active part runs from the end the range starts at to the thumb, and stops 8 dp short of it.
+        float activeStart, activeEnd;
+        if (range) { activeStart = first + gap; activeEnd = second - gap; }
+        else if (origin <= first) { activeStart = 0; activeEnd = first - gap; }
+        else { activeStart = first + gap; activeEnd = length; }
+
+        Segment region = new(offset, cross, length, thickness, vertical);
+        PaintSegment(context, activeStart, activeEnd, active, region);
+        if (range)
         {
-            if (!_range && i == 0)
-                continue; // A single slider has the terminal stop only; its active start is open.
-            double tick = i / (double)(count + 1);
-            if (!_range && Math.Abs(tick - start) < 0.0001)
-                continue; // The thumb covers the selected stop.
-            PaintStop(context, tick, start, _rtl(), _range, end);
+            PaintSegment(context, 0, first - gap, inactive, region);
+            PaintSegment(context, second + gap, length, inactive, region);
+        }
+        else if (origin <= first) PaintSegment(context, first + gap, length, inactive, region);
+        else PaintSegment(context, 0, first - gap, inactive, region);
+
+        // Stops mark the ends of the track, the far one always and the near one only when a thumb can reach past it.
+        Color stop = active;
+        PaintDot(context, far <= 0.01f ? corner : length - corner, stop, region);
+        if (range) PaintDot(context, origin <= 0.01f ? corner : length - corner, stop, region);
+
+        // Ticks: the discrete grid inset by the corner, skipping the ends the stops stand at and the gaps beside a thumb.
+        if (steps > 0)
+        {
+            Color activeTick = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledInactive : MaterialSliderTokens.Inactive);
+            Color inactiveTick = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledActive : MaterialSliderTokens.Active);
+            for (int i = 0; i <= steps + 1; i++)
+            {
+                if (i == steps + 1 || (range && i == 0)) continue;
+                float x = TickPosition(i / (double)(steps + 1), length, vertical, topToBottom, mirrored);
+                if (MathF.Abs(x - first) <= gap || (range && MathF.Abs(x - second) <= gap)) continue;
+                bool selected = x > activeStart - 0.01f && x < activeEnd + 0.01f;
+                PaintDot(context, x, selected ? activeTick : inactiveTick, region);
+            }
         }
     }
 
-    private void PaintStop(PaintContext context, double fraction, double start, bool rtl, bool range, double end = 1)
+    /// <summary>Where a tick sits along the axis in drawing order, mirrored for right-to-left layout.</summary>
+    private static float TickPosition(double fraction, float length, bool vertical, bool topToBottom, bool mirrored)
     {
-        float width = Bounds.Size.Width;
-        float x = MaterialSliderStyles.HandleWidth / 2 + (float)fraction * MathF.Max(0, width - MaterialSliderStyles.HandleWidth);
-        if (rtl)
-            x = width - x;
-        bool selected = range ? fraction >= Math.Min(start, end) && fraction <= Math.Max(start, end) : fraction < start;
-        Color color = context.IsDisabled
-            ? context.Theme.Get(MaterialSliderTokens.DisabledInactive)
-            : context.Theme.Get(selected ? MaterialSliderTokens.Inactive : MaterialSliderTokens.Active);
-        float y = Bounds.Size.Height / 2;
-        context.FillQuad(new Rect(x - MaterialSliderStyles.StopSize / 2, y - MaterialSliderStyles.StopSize / 2,
-            MaterialSliderStyles.StopSize, MaterialSliderStyles.StopSize), color, default, default,
-            new CornerRadii(MaterialSliderStyles.StopSize / 2));
+        float along = MaterialSliderGeometry.Tick((float)Math.Clamp(fraction, 0, 1), length);
+        if (vertical && !topToBottom) along = length - along;
+        return mirrored ? length - along : along;
+    }
+
+    /// <summary>Where a fraction sits along the axis in drawing order, mirrored for right-to-left layout.</summary>
+    private static float Position(double fraction, int steps, float length, bool vertical, bool topToBottom, bool mirrored)
+    {
+        float along = MaterialSliderGeometry.Along((float)Math.Clamp(fraction, 0, 1), steps, length);
+        if (vertical && !topToBottom) along = length - along;
+        return mirrored ? length - along : along;
+    }
+
+    /// <summary>Where the track lies inside the slider node: its start, its thickness axis and its length.</summary>
+    private readonly struct Segment(float offset, float cross, float length, float thickness, bool vertical)
+    {
+        public float Offset { get; } = offset;
+        public float Cross { get; } = cross;
+        public float Length { get; } = length;
+        public float Thickness { get; } = thickness;
+        public bool Vertical { get; } = vertical;
+    }
+
+    private static void PaintSegment(PaintContext context, float start, float end, Color color, in Segment region)
+    {
+        if (end - start <= 0.01f) return;
+        Rect rect = region.Vertical
+            ? new Rect(region.Cross, region.Offset + start, region.Thickness, end - start)
+            : new Rect(region.Offset + start, region.Cross, end - start, region.Thickness);
+        context.FillQuad(rect, color, default, default,
+            MaterialSliderGeometry.Radii(start <= 0.01f, end >= region.Length - 0.01f, rect.Width, rect.Height, region.Vertical));
+    }
+
+    private static void PaintDot(PaintContext context, float along, Color color, in Segment region)
+    {
+        const float size = MaterialSliderStyles.StopSize;
+        Rect rect = region.Vertical
+            ? new Rect(region.Cross + ((region.Thickness - size) / 2), region.Offset + along - (size / 2), size, size)
+            : new Rect(region.Offset + along - (size / 2), region.Cross + ((region.Thickness - size) / 2), size, size);
+        context.FillQuad(rect, color, default, default, new CornerRadii(size / 2));
     }
 }
 
 /// <summary>The pill handle, narrowed while pressed or keyboard-focused as SliderTokens specifies.</summary>
-internal sealed class MaterialSliderThumb(Node owner) : Node
+internal sealed class MaterialSliderThumb(Node owner, bool vertical) : Node
 {
     protected override Size MeasureContent(LayoutPass pass, in Constraints constraints, in Edges padding) =>
-        constraints.Constrain(new Size(MaterialSliderStyles.HandleWidth, MaterialSliderStyles.HandleHeight));
+        constraints.Constrain(vertical
+            ? new Size(MaterialSliderStyles.HandleHeight, MaterialSliderStyles.HandleWidth)
+            : new Size(MaterialSliderStyles.HandleWidth, MaterialSliderStyles.HandleHeight));
 
     protected override void PaintContent(PaintContext context)
     {
         NodeInteraction interaction = GetInteraction();
         NodeInteraction ownerInteraction = owner.GetInteraction();
-        float width = interaction.IsPressed || interaction.IsKeyPressed || interaction.IsFocusVisible ||
-            ownerInteraction.IsPressed || ownerInteraction.IsKeyPressed || ownerInteraction.IsFocusVisible
-            ? MaterialSliderStyles.FocusHandleWidth
-            : MaterialSliderStyles.HandleWidth;
+        bool narrowed = interaction.IsPressed || interaction.IsKeyPressed || interaction.IsFocusVisible ||
+            ownerInteraction.IsPressed || ownerInteraction.IsKeyPressed || ownerInteraction.IsFocusVisible;
+        float thickness = narrowed ? MaterialSliderStyles.FocusHandleWidth : MaterialSliderStyles.HandleWidth;
         Color color = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledHandle : MaterialSliderTokens.Active);
-        context.FillQuad(new Rect((Bounds.Size.Width - width) / 2, 0, width, Bounds.Size.Height),
-            color, default, default, new CornerRadii(width / 2));
+        Rect rect = vertical
+            ? new Rect(0, (Bounds.Size.Height - thickness) / 2, Bounds.Size.Width, thickness)
+            : new Rect((Bounds.Size.Width - thickness) / 2, 0, thickness, Bounds.Size.Height);
+        context.FillQuad(rect, color, default, default, new CornerRadii(thickness / 2));
     }
 }

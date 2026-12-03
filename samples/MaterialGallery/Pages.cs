@@ -530,6 +530,7 @@ sealed partial class SlidersPage : Component
     [State] private partial double Step { get; set; } = 0.5;
     [State] private partial double Start { get; set; } = 0.25;
     [State] private partial double End { get; set; } = 0.75;
+    [State] private partial double Upright { get; set; } = 0.4;
 
     protected override Node Build() => Sections(
         Example("Continuous",
@@ -540,7 +541,13 @@ sealed partial class SlidersPage : Component
                 .MaxWidth(380).Gap(8)),
         Example("Range",
             Column(MaterialSlider.Range(() => Start, value => Start = value, () => End, value => End = value),
-                Text(() => $"{Start:P0} – {End:P0}")).MaxWidth(380).Gap(8)));
+                Text(() => $"{Start:P0} – {End:P0}")).MaxWidth(380).Gap(8)),
+        Example("Vertical",
+            Row(
+                Column(MaterialSlider.CreateVertical(() => Upright, value => Upright = value, name: "Height").Height(160),
+                    Text(() => $"{Upright:P0}")).Gap(8),
+                Column(MaterialSlider.CreateVertical(() => Upright, value => Upright = value, 0, 1, 0, "Inverted height",
+                    topToBottom: false).Height(160), Text(() => $"{Upright:P0}")).Gap(8)).Gap(32)));
 }
 
 sealed partial class SearchPage : Component
