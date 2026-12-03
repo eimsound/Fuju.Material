@@ -229,6 +229,31 @@ The tonal filled field has a transparent indicator and uses `SurfaceContainer` a
 `OnPrimary` fill and `OutlineVariant` border at rest. Both use `ErrorContainer` fill in error. The selection uses the
 resolved `Primary` role at 0.4 opacity, including under a generated colour scheme.
 
+## Date picker
+
+The single and range calendar, year selection, localized text entry, docked popup and modal dialog follow the
+`DatePicker.kt`, `DateRangePicker.kt`, `DatePickerDialog.kt` and date-picker token sources in AndroidX Compose Material 3
+1.5.0. Calendar constraints and draft commit/cancel are exposed as caller-owned Fuju state. Desktop popup placement,
+focus and dismissal use Fuju's public popup and overlay APIs.
+
+## Loading indicator
+
+`LoadingIndicator.kt` supplies the 48 logical pixel container, 38 pixel active shape, progress intervals, global
+rotation, shape order and spring timing. The polygon profiles are based on AndroidX Compose Material 3's
+`MaterialShapes.kt`; rounded polygon corner construction follows `androidx.graphics:graphics-shapes` 1.0.1
+`RoundedPolygon.kt` (Apache-2.0, Copyright 2022–2024 The Android Open Source Project). Fuju samples the morph into a
+fixed polygon path for allocation-free desktop frames, so a few intermediate contours differ from Compose's
+continuous rounded-polygon rendering.
+
+## Time picker
+
+`tokens/TimePickerTokens.kt` defines a 256 logical pixel clock face, 48 pixel selector handle, 2 pixel selector track,
+8 pixel centre marker, 96 by 80 pixel hour/minute segments and 52 by 80 pixel vertical period selector. The dial uses
+`SurfaceContainerHighest`, `Primary` and `OnPrimary`; selected time segments use `PrimaryContainer` and
+`OnPrimaryContainer`; selected AM/PM uses `TertiaryContainer` and `OnTertiaryContainer`. `Material3TimePickerTokens`
+aliases these roles with explicit system high-contrast mappings. `MaterialTimePickerState` stores canonical 24-hour
+time and separately tracks partial input, preserving the last valid value when the edit is invalid.
+
 ## Copyright
 
 The token values and the ripple and focus algorithms recorded here are from AndroidX Compose Material 3,

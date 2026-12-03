@@ -6,6 +6,11 @@ using Fuju.Styling;
 
 namespace Fuju.Material;
 
+internal interface IMaterialShapeHost
+{
+    void SetMaterialShape(Func<CornerRadii> shape);
+}
+
 /// <summary>
 /// The Material 3 Expressive common buttons: elevated, filled, filled tonal, outlined and text, in the extra small,
 /// small, medium, large and extra large sizes androidx.compose.material3 1.5.0 defines, and the toggle forms of the
@@ -38,6 +43,23 @@ namespace Fuju.Material;
 /// </remarks>
 public static class MaterialButton
 {
+    internal static void SetGroupShape(Node node, Func<CornerRadii> shape)
+    {
+        if (node is IMaterialShapeHost host)
+            host.SetMaterialShape(shape);
+        else
+            node.CornerRadius(shape);
+    }
+
+    internal static Node CreateSplitLeading(MaterialButtonVariant variant, string label, Action onClick,
+        VectorPath? leadingIcon, MaterialButtonSize size, MaterialSplitButtonMetrics splitMetrics)
+    {
+        ArgumentNullException.ThrowIfNull(onClick);
+        MaterialButtonMetrics metrics = MaterialButtonMetrics.For(size);
+        return Build(variant, label, onClick, null, null, leadingIcon, MaterialButtonShape.Round, size, false,
+            new Insets(splitMetrics.LeadingStart, metrics.VerticalInset, splitMetrics.LeadingEnd, metrics.VerticalInset),
+            minimumWidthOverride: 48);
+    }
     /// <summary>The drawn Small button's height at normal text scale, in logical pixels: 40.</summary>
     /// <remarks>Source: androidx.compose.material3 1.5.0, tokens/ButtonSmallTokens.kt, <c>ContainerHeight</c>.</remarks>
     public const float SmallHeight = 40;
@@ -223,7 +245,9 @@ public static class MaterialButton
         VectorPath? leadingIcon,
         MaterialButtonShape shape,
         MaterialButtonSize size,
-        bool toggle)
+        bool toggle,
+        Insets? customContentPadding = null,
+        float? minimumWidthOverride = null)
     {
         ArgumentNullException.ThrowIfNull(label);
         if ((uint)variant > (uint)MaterialButtonVariant.Text)
@@ -238,7 +262,7 @@ public static class MaterialButton
         var radii = Animated.Create(new CornerRadii(metrics.Height / 2));
         var morph = new ButtonMorph(radii, metrics, shape, toggle, initialChecked);
         morph.Layout(new Size(metrics.Height, metrics.Height));
-        RowLayout content = BuildContent(label, leadingIcon, metrics, toggle ? 0 : MaterialButtonMetrics.ButtonMinimumWidth);
+        RowLayout content = BuildContent(label, leadingIcon, metrics, toggle ? 0 : minimumWidthOverride ?? MaterialButtonMetrics.ButtonMinimumWidth, customContentPadding);
 
         var ripple = new MaterialRipple(MaterialButtonStyles.Content(variant, toggle, initialChecked))
         {
@@ -249,6 +273,7 @@ public static class MaterialButton
         };
 
         var target = new MaterialButtonTarget();
+        target.SetShapeOverride(ripple.OverrideShape);
         Node wrapped = ripple.Wrap(content, target);
         Node visual = toggle
             ? wrapped.Style(() =>
@@ -266,7 +291,7 @@ public static class MaterialButton
         return target;
     }
 
-    private static RowLayout BuildContent(string label, VectorPath? leadingIcon, MaterialButtonMetrics metrics, float minimumWidth)
+    private static RowLayout BuildContent(string label, VectorPath? leadingIcon, MaterialButtonMetrics metrics, float minimumWidth, Insets? customContentPadding)
     {
         TextNode text = UI.Text(label).TextStyle(metrics.TextStyle);
         RowLayout row = leadingIcon is null
@@ -274,7 +299,7 @@ public static class MaterialButton
             : UI.Row(UI.Icon(leadingIcon).Width(metrics.IconSize).Height(metrics.IconSize), text).Gap(metrics.IconGap);
         row.AlignItems(Align.Center)
             .Justify(Justify.Center)
-            .Padding(new Insets(metrics.HorizontalInset, metrics.VerticalInset))
+            .Padding(customContentPadding ?? new Insets(metrics.HorizontalInset, metrics.VerticalInset))
             .MinHeight(metrics.Height)
             .Disabled(static s => s.Opacity(MaterialStateLayer.Disabled));
         if (minimumWidth > 0)
@@ -286,7 +311,7 @@ public static class MaterialButton
     /// The button's clickable, focusable target: the drawn surface centred in a square at least
     /// <see cref="TouchTargetSize"/> on each side.
     /// </summary>
-    private sealed class MaterialButtonTarget : Layout
+    private sealed class MaterialButtonTarget : Layout, IMaterialShapeHost
     {
         private Node? _visual;
 
@@ -298,6 +323,16 @@ public static class MaterialButton
             _visual = visual;
             AddChild(visual);
         }
+
+        public void SetMaterialShape(Func<CornerRadii> shape)
+        {
+            if (_visual is null) return;
+            _visual.CornerRadius(shape);
+            if (_shapeOverride is not null) _shapeOverride(shape);
+        }
+
+        private Action<Func<CornerRadii>>? _shapeOverride;
+        public void SetShapeOverride(Action<Func<CornerRadii>> setter) => _shapeOverride = setter;
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {

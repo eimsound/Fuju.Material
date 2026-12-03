@@ -2,6 +2,7 @@ using Fuju.Accessibility;
 using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Testing;
+using Fuju.Theming;
 using static Fuju.UI;
 
 namespace Fuju.Material.Tests;
@@ -9,6 +10,47 @@ namespace Fuju.Material.Tests;
 [TestClass]
 public sealed class MaterialNavigationRailTests
 {
+    [TestMethod]
+    public void RailPressPaintsRippleAndSelectionAnimatesTheIndicatorWidth()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            var selected = new Signal<int>(0);
+            Node rail = MaterialNavigationRail.Create(() => selected.Value, i => selected.Value = i,
+                [MaterialNavigationRailEntry.Destination("Home"), MaterialNavigationRailEntry.Destination("Library")]);
+            using UITest ui = UITest.Mount(() => Row(rail).Theme(MaterialTheme.Light), new Size(280, 260));
+            Node item = ui.FindAccessible(SemanticRole.Tab, "Library").Node!;
+            Node pill = item.Children[0].Children[0];
+            Node indicator = pill.Children[0];
+            Point press = UITest.CenterOf(pill);
+            ui.Window.Move(press);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(150));
+            var hovered = ui.Capture();
+            ui.Window.Down(press);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(90));
+            var pressed = ui.Capture();
+            Assert.IsGreaterThan(0, ImageComparison.Compare(hovered, pressed, 0).DifferentPixels);
+            ui.Window.Up(press);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+            Assert.AreEqual(1, selected.Value, "pointer release selects the destination");
+            float target = MaterialNavigationRailStyles.CollapsedIndicatorWidth;
+            Assert.IsTrue(indicator.Bounds.Width > 0 && indicator.Bounds.Width < target,
+                $"the indicator changes width between frames (width {indicator.Bounds.Width})");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+            Assert.AreEqual(target, indicator.Bounds.Width, 0.01f);
+
+            ui.Host.Clock.ReducesMotion = true;
+            selected.Value = 0;
+            ui.RunUntilIdle();
+            Assert.AreEqual(0, indicator.Bounds.Width, 0.01f);
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = null;
+        }
+    }
+
     [TestMethod]
     public void RailExposesNamedSelectedDestinationsAndNavigatesByKeyboard()
     {

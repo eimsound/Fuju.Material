@@ -89,6 +89,36 @@ public sealed class MaterialFabTests
     }
 
     [TestMethod]
+    public void HoverElevationHasAnIntermediateFrameAndSnapsWithReducedMotion()
+    {
+        AppTheme.ReducesMotion = false;
+        Node fab = MaterialFab.Standard("Create", Glyphs.Add, static () => { });
+        using var ui = UITest.Mount(() => Column(fab).Padding(24), new Size(140, 120));
+        float rest = LargestShadowSigma(ui);
+        ui.Window.Move(UITest.CenterOf(fab));
+        ui.Window.Frame();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(60));
+        float intermediate = LargestShadowSigma(ui);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(150));
+        float hovered = LargestShadowSigma(ui);
+
+        Assert.IsTrue(rest < intermediate && intermediate < hovered, "hover elevation moves through an intermediate shadow");
+
+        AppTheme.ReducesMotion = true;
+        ui.Window.Move(new Point(2, 2));
+        ui.Window.Frame();
+        Assert.AreEqual(rest, LargestShadowSigma(ui), 0.01f, "reduced motion snaps back to the resting shadow");
+    }
+
+    private static float LargestShadowSigma(UITest ui)
+    {
+        float largest = 0;
+        foreach (ShadowPrimitive shadow in ui.Scene.Shadows)
+            largest = MathF.Max(largest, shadow.Sigma);
+        return largest;
+    }
+
+    [TestMethod]
     public void PressAndFocusRenderFeedbackAndExtendedFabMirrorsItsLeadingIcon()
     {
         AppTheme.ReducesMotion = true;

@@ -21,3 +21,9 @@ Source: <https://github.com/material-foundation/material-color-utilities>
 
 The HCT/CAM16 solver, tonal palettes, contrast curves and SPEC_2025 Expressive dynamic-colour rules in this package
 are ported from the Java implementation at this commit. See `MaterialTokens.md` for the relevant files.
+
+## AndroidX graphics shapes
+
+Version 1.0.1. The rounded polygon corner construction in `MaterialLoadingShapeGeometry.cs` is adapted from
+`RoundedPolygon.kt`, Copyright 2022–2024 The Android Open Source Project, licensed under the Apache License 2.0.
+Source: <https://github.com/androidx/androidx/tree/androidx-main/graphics/graphics-shapes>

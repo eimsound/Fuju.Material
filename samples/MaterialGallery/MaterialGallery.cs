@@ -30,9 +30,17 @@ sealed partial class Gallery : Component
 
     private static readonly CatalogPage[] Components =
     [
+        new("badges", "Badges", "Feedback", "Small status dots and reactive counts, shown alone or attached to an icon.", () => Icons.Notifications, () => new BadgesPage(), "badge dot notification count status anchor attached"),
         new("buttons", "Buttons", "Actions", "Five button treatments and buttons that toggle a selected state.", () => Icons.SmartButton, () => new ButtonsPage()),
+        new("button-groups", "Button groups", "Actions", "Related actions with either press-driven width or connected corners.", () => Icons.GroupWork, () => new ButtonGroupsPage()),
+        new("split-buttons", "Split buttons", "Actions", "A primary action paired with an independently operable trailing action.", () => Icons.ExpandMore, () => new SplitButtonsPage()),
         new("icon-buttons", "Icon buttons", "Actions", "Compact actions and toggles represented by an icon.", () => Icons.TouchApp, () => new IconButtonsPage()),
         new("fab", "Floating action buttons", "Actions", "Icon and extended buttons for a screen's primary action.", () => Icons.Add, () => new FabPage(), "fab extended"),
+        new("fab-menu", "FAB menu", "Actions", "A floating action button that expands into selectable actions.", () => Icons.ExpandMore, () => new FabMenuPage(), "fab menu floating action button"),
+        new("floating-toolbar", "Floating toolbar", "Actions", "Floating action toolbars in horizontal and vertical layouts, with optional FABs and scroll collapse.", () => Icons.ContentCopy, () => new FloatingToolbarPage(), "floating toolbar with fab vibrant emphasis scroll collapse expand"),
+        new("segmented", "Segmented buttons", "Selection", "Connected buttons for exclusive or independent choices.", () => Icons.ViewColumn, () => new SegmentedButtonsPage()),
+        new("time-picker", "Time picker", "Selection", "Choose a time with a clock dial or validated text input, then confirm or cancel a dialog draft.", () => Icons.Schedule, () => new TimePickerPage(), "time clock input 12 hour 24 hour am pm dialog confirm cancel"),
+        new("date-picker", "Date picker", "Selection", "Choose and confirm a single date or date range with calendar, text input, docked and modal pickers.", () => Icons.CalendarToday, () => new DatePickerPage(), "date calendar range input docked dialog modal confirm cancel"),
         new("checkbox", "Checkboxes", "Selection", "Independent choices with checked, unchecked and mixed states.", () => Icons.CheckBox, () => new CheckboxPage(), "selection controls"),
         new("radio", "Radio buttons", "Selection", "Select one option from a group.", () => Icons.RadioButtonChecked, () => new RadioPage(), "selection controls"),
         new("switch", "Switches", "Selection", "Turn a setting on or off.", () => Icons.ToggleOn, () => new SwitchPage(), "selection controls toggle switch"),
@@ -41,8 +49,15 @@ sealed partial class Gallery : Component
         new("fields", "Text fields", "Text and search", "Filled and outlined editors with floating labels and supporting text.", () => Icons.TextFields, () => new FieldsPage()),
         new("search", "Search bar", "Text and search", "A docked search field with keyboard-navigable suggestions.", () => Icons.Search, () => new SearchPage()),
         new("rail", "Navigation rail", "Navigation", "A Material rail that switches among destinations.", () => Icons.Menu, () => new RailPage()),
+        new("navigation-bar", "Navigation bar", "Navigation", "Standard and short bars with keyboard selection, external state, and responsive arrangements.", () => Icons.Tab, () => new NavigationBarPage(), "bottom navigation equal weight centered top start rtl selection indicator"),
+        new("navigation-drawer", "Navigation drawer", "Navigation", "Permanent and modal drawers with selection, dismissal, and focus handling.", () => Icons.Menu, () => new NavigationDrawerPage(), "modal permanent scrim escape focus overlay"),
+        new("app-bars", "App bars", "Navigation", "Top bars with navigation, actions, search and scroll-linked collapse.", () => Icons.WebAsset, () => new AppBarsPage()),
+        new("tabs", "Tabs", "Navigation", "Fixed and scrollable tabs with a moving selection indicator.", () => Icons.Tab, () => new TabsPage()),
+        new("dividers", "Dividers", "Navigation", "Horizontal and vertical rules with optional logical insets.", () => Icons.LinearScale, () => new DividersPage(), "divider horizontal vertical inset indented separator"),
+        new("lists", "Lists", "Selection", "One to three line items with supporting content, slots, selection, grouping and scrolling.", () => Icons.ViewList, () => new ListsPage(), "list item single line multi line leading trailing supporting continuous segmented selectable disabled scroll"),
         new("cards", "Cards", "Surfaces", "Elevated, filled, outlined and interactive surfaces.", () => Icons.ViewAgenda, () => new CardsPage()),
         new("progress", "Progress indicators", "Feedback", "Linear and circular progress in straight and wavy styles.", () => Icons.LinearScale, () => new ProgressPage()),
+        new("loading-indicator", "Loading indicators", "Feedback", "Contained and uncontained shape-morphing indicators with determinate progress or continuous motion.", () => Icons.Refresh, () => new LoadingIndicatorPage(), "loading progress indeterminate determinate shape morph rotate"),
         new("snackbar", "Snackbar", "Feedback", "Temporary messages with an optional action and dismiss button.", () => Icons.Notifications, () => new SnackbarPage()),
     ];
 

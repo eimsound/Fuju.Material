@@ -18,6 +18,35 @@ namespace Fuju.Material;
 /// </remarks>
 public static class MaterialIconButton
 {
+    internal static void SetGroupShape(Node node, Func<CornerRadii> shape)
+    {
+        if (node is IMaterialShapeHost host)
+            host.SetMaterialShape(shape);
+        else
+            node.CornerRadius(shape);
+    }
+
+    internal static Node CreateSplitToggle(MaterialButtonVariant variant, string name, VectorPath icon,
+        Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size,
+        float height, float iconSize, float visualWidth)
+    {
+        ArgumentNullException.ThrowIfNull(icon);
+        ArgumentNullException.ThrowIfNull(isChecked);
+        ArgumentNullException.ThrowIfNull(onCheckedChange);
+        Validate(variant, size, MaterialIconButtonShape.Round, MaterialIconButtonWidth.Uniform, allowElevated: true);
+        return Build(variant, name, icon, size, MaterialIconButtonShape.Round, MaterialIconButtonWidth.Uniform,
+            true, isChecked(), null, isChecked, onCheckedChange, height, iconSize, visualWidth);
+    }
+
+    internal static Node CreateSplit(MaterialButtonVariant variant, string name, VectorPath icon, Action onClick,
+        MaterialIconButtonSize size, float height, float iconSize, float visualWidth)
+    {
+        ArgumentNullException.ThrowIfNull(icon);
+        ArgumentNullException.ThrowIfNull(onClick);
+        Validate(variant, size, MaterialIconButtonShape.Round, MaterialIconButtonWidth.Uniform, allowElevated: true);
+        return Build(variant, name, icon, size, MaterialIconButtonShape.Round, MaterialIconButtonWidth.Uniform,
+            false, false, onClick, null, null, height, iconSize, visualWidth);
+    }
     /// <summary>A standard, transparent icon button.</summary>
     public static Node Standard(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Create(MaterialButtonVariant.Text, name, icon, onClick, size, shape, width);
     /// <summary>An elevated icon button.</summary>
@@ -58,7 +87,7 @@ public static class MaterialIconButton
         return Build(variant, name, icon, size, shape, width, true, isChecked(), null, isChecked, onCheckedChange);
     }
 
-    private static Node Build(MaterialButtonVariant variant, string name, VectorPath icon, MaterialIconButtonSize size, MaterialIconButtonShape shape, MaterialIconButtonWidth width, bool toggle, bool initial, Action? onClick, Func<bool>? read, Action<bool>? write)
+    private static Node Build(MaterialButtonVariant variant, string name, VectorPath icon, MaterialIconButtonSize size, MaterialIconButtonShape shape, MaterialIconButtonWidth width, bool toggle, bool initial, Action? onClick, Func<bool>? read, Action<bool>? write, float? heightOverride = null, float? iconSizeOverride = null, float? visualWidthOverride = null)
     {
         MaterialIconButtonMetrics metrics = MaterialIconButtonMetrics.For(size);
         float inset = width switch
@@ -67,7 +96,7 @@ public static class MaterialIconButton
             MaterialIconButtonWidth.Wide => metrics.WideInset,
             _ => metrics.StandardInset,
         };
-        float visualWidth = metrics.Icon + inset * 2;
+        float visualWidth = visualWidthOverride ?? metrics.Icon + inset * 2;
         var radii = Animated.Create(new CornerRadii(metrics.Height / 2));
         var morph = new IconButtonMorph(radii, metrics, shape, toggle, initial);
         ColorToken contentColor = MaterialIconButtonStyles.Content(variant, toggle, initial);
@@ -79,8 +108,11 @@ public static class MaterialIconButton
             DisabledFill = MaterialIconButtonStyles.DisabledFill(variant, toggle),
             DisabledFillOpacity = 0.10f, // Source: FilledIconButtonTokens and FilledTonalIconButtonTokens.
         };
-        Node content = UI.Stack(UI.Icon(icon).Width(metrics.Icon).Height(metrics.Icon))
-            .Width(visualWidth).Height(metrics.Height)
+        target.SetShapeOverride(ripple.OverrideShape);
+        float height = heightOverride ?? metrics.Height;
+        float iconSize = iconSizeOverride ?? metrics.Icon;
+        Node content = UI.Stack(UI.Icon(icon).Width(iconSize).Height(iconSize))
+            .Width(visualWidth).Height(height)
             .AlignItems(Align.Center)
             .Style(() => MaterialIconButtonStyles.For(variant, size, shape, toggle, toggle && read!()));
         Node visual = ripple.Wrap(content, target);
@@ -92,15 +124,15 @@ public static class MaterialIconButton
         return target;
     }
 
-    private static void Validate(MaterialButtonVariant variant, MaterialIconButtonSize size, MaterialIconButtonShape shape, MaterialIconButtonWidth width)
+    private static void Validate(MaterialButtonVariant variant, MaterialIconButtonSize size, MaterialIconButtonShape shape, MaterialIconButtonWidth width, bool allowElevated = false)
     {
-        if (variant is MaterialButtonVariant.Elevated || (uint)variant > (uint)MaterialButtonVariant.Text) throw new ArgumentOutOfRangeException(nameof(variant));
+        if ((!allowElevated && variant == MaterialButtonVariant.Elevated) || (uint)variant > (uint)MaterialButtonVariant.Text) throw new ArgumentOutOfRangeException(nameof(variant));
         if ((uint)size > (uint)MaterialIconButtonSize.XLarge) throw new ArgumentOutOfRangeException(nameof(size));
         if ((uint)shape > (uint)MaterialIconButtonShape.Square) throw new ArgumentOutOfRangeException(nameof(shape));
         if ((uint)width > (uint)MaterialIconButtonWidth.Wide) throw new ArgumentOutOfRangeException(nameof(width));
     }
 
-    private sealed class IconButtonTarget : Layout
+    private sealed class IconButtonTarget : Layout, IMaterialShapeHost
     {
         private Node? _visual;
         public Action<Size>? VisualMeasured { get; set; }
@@ -109,6 +141,15 @@ public static class MaterialIconButton
         {
             _visual = visual;
             AddChild(visual);
+        }
+
+        private Action<Func<CornerRadii>>? _shapeOverride;
+        public void SetShapeOverride(Action<Func<CornerRadii>> setter) => _shapeOverride = setter;
+        public void SetMaterialShape(Func<CornerRadii> shape)
+        {
+            if (_visual is null) return;
+            _visual.CornerRadius(shape);
+            if (_shapeOverride is not null) _shapeOverride(shape);
         }
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)

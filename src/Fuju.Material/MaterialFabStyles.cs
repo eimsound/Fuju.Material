@@ -1,3 +1,4 @@
+using Fuju.Animation;
 using Fuju.Graphics;
 using Fuju.Styling;
 using Fuju.Theming;
@@ -9,6 +10,8 @@ namespace Fuju.Material;
 internal static class MaterialFabStyles
 {
     private static readonly Style?[] s_styles = new Style?[4];
+    private static readonly Motion ElevationIn = Motion.Milliseconds(120, MaterialMotion.Legacy); // Source: internal/Elevation.kt, DefaultIncomingSpec.
+    private static readonly Motion ElevationOut = Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0, 0.60f, 1)); // Source: internal/Elevation.kt, DefaultOutgoingSpec.
 
     public static readonly Elevation Level3 = new(
         new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), // Ours: ambient shadow opacity for Fuju's two-layer approximation.
@@ -35,8 +38,9 @@ internal static class MaterialFabStyles
     {
         var style = new Style().Background(MaterialColors.PrimaryContainer).Foreground(MaterialColors.OnPrimaryContainer)
             .CornerRadius(ShapeFor(index)).Shadow(Level3)
-            .Hover(s => s.Shadow(Level4))
-            .Pressed(s => s.Shadow(Level3))
+            .Transition(StyleProperties.Shadow, ElevationOut)
+            .Hover(static s => s.Shadow(Level4).Transition(StyleProperties.Shadow, ElevationIn))
+            .Pressed(static s => s.Shadow(Level3).Transition(StyleProperties.Shadow, ElevationIn))
             .Disabled(s => s.Opacity(0.38f));
         style.Freeze();
         return style;

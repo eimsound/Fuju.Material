@@ -1,4 +1,5 @@
 using Fuju.Accessibility;
+using Fuju.Animation;
 using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Styling;
@@ -39,6 +40,9 @@ public static class MaterialSearchBar
 /// </remarks>
 public sealed class MaterialSearchBarNode : Layout
 {
+    private static readonly Motion ResultsFadeIn = new(MaterialMotion.Long4, MaterialMotion.EmphasizedDecelerate);
+    private static readonly Motion ResultsFadeOut = new(MaterialMotion.Medium3, Easing.CubicBezier(0, 1, 0, 1)); // Source: SearchBar.kt, AnimationExitEasing.
+
     private readonly Action<string> _onQueryChanged;
     private readonly Action<string> _onSubmit;
     private readonly Func<Node> _results;
@@ -69,12 +73,20 @@ public sealed class MaterialSearchBarNode : Layout
         _boundQuery = new Signal<string>(query() ?? string.Empty);
         Binding<string>.Start(this, query, static (node, value) => ((MaterialSearchBarNode)node).SetBoundQuery(value));
 
-        Popup = ShowPopup(() => _expanded.Value, () => Column(_results())
+        Popup = ShowPopup(() => _expanded.Value, () => ScrollView(Column(_results())
+                .Padding(MaterialSearchBarTokens.ResultsPadding)
+                .AlignItems(Align.Stretch))
+            .ScrollBars(true)
+            .Focusable(false)
             .Background(MaterialColors.SurfaceContainerHigh)
             .Foreground(MaterialColors.OnSurface)
             .CornerRadius(MaterialSearchBarTokens.ResultsRadius)
             .Elevation(MaterialSearchBarTokens.ResultsElevation)
-            .Padding(MaterialSearchBarTokens.ResultsPadding), new PopupOptions
+            // Source: SearchBar.kt, DockedEnterTransition and DockedExitTransition. Keep native popup bounds fixed.
+            .Enter(static style => style.Opacity(0))
+            .EnterTiming(StyleProperties.Opacity, ResultsFadeIn, MaterialMotion.Short2)
+            .Exit(static style => style.Opacity(0))
+            .ExitTiming(StyleProperties.Opacity, ResultsFadeOut, MaterialMotion.Short2), new PopupOptions
         {
             Anchor = Field,
             Direction = PopupDirection.Below,
@@ -204,7 +216,11 @@ public sealed class MaterialSearchBarNode : Layout
             ? (step > 0 ? 0 : candidates.Count - 1)
             : (index + step + candidates.Count) % candidates.Count;
         _activeResult = candidates.Count == 0 ? null : candidates[next];
-        _activeResult?.Focus();
+        if (_activeResult is { } result)
+        {
+            result.Focus();
+            Scroller.BringIntoView(result);
+        }
     }
 
     private Node? CurrentActiveResult()

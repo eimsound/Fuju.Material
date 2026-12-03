@@ -1,0 +1,324 @@
+// Dimensions and semantic behavior follow androidx.compose.material3 1.5.0, revision
+// 919e948eaa351c590e7e6fc89d4014fad7a6e78c; see NavigationDrawer.kt and tokens/NavigationDrawerTokens.kt.
+using Fuju.Accessibility;
+using Fuju.Animation;
+using Fuju.Graphics;
+using Fuju.Input;
+using Fuju.Styling;
+using Fuju.Theming;
+using static Fuju.UI;
+
+namespace Fuju.Material;
+
+/// <summary>Material 3 navigation drawer dimensions and styles.</summary>
+public static class MaterialNavigationDrawerStyles
+{
+    /// <summary>Modal and permanent drawer preferred width, bounded by available width.</summary>
+    public const float ContainerWidth = 360;
+    /// <summary>Destination active indicator width, bounded by the drawer width.</summary>
+    public const float IndicatorWidth = 336;
+    /// <summary>Destination active indicator height.</summary>
+    public const float IndicatorHeight = 56;
+    /// <summary>Drawer destination icon size.</summary>
+    public const float IconSize = 24;
+    /// <summary>Permanent drawer surface role.</summary>
+    public static readonly ColorToken PermanentContainer = MaterialColors.Surface;
+    /// <summary>Modal drawer surface role.</summary>
+    public static readonly ColorToken ModalContainer = MaterialColors.SurfaceContainerLow;
+    /// <summary>Selected destination indicator.</summary>
+    public static readonly ColorToken ActiveIndicator = MaterialColors.SecondaryContainer;
+    /// <summary>Selected icon and label.</summary>
+    public static readonly ColorToken ActiveContent = MaterialColors.OnSecondaryContainer;
+    /// <summary>Inactive icon and label.</summary>
+    public static readonly ColorToken InactiveContent = MaterialColors.OnSurfaceVariant;
+    /// <summary>Modal light-dismiss scrim.</summary>
+    public static readonly ColorToken Scrim = MaterialColors.Scrim;
+    /// <summary>Inactive destination hover layer.</summary>
+    // Source: ColorLightTokens.kt and ColorDarkTokens.kt OnSurfaceVariant; StateTokens.kt defines 0.08.
+    public static readonly ColorToken HoverLayer = ColorToken.Define(Color.Hex(0x49454F).WithAlpha(MaterialStateLayer.Hover), Color.Hex(0xCAC4D0).WithAlpha(MaterialStateLayer.Hover), HighContrastRole.Transparent);
+    /// <summary>Inactive destination pressed layer.</summary>
+    // Source: ColorLightTokens.kt and ColorDarkTokens.kt OnSurfaceVariant; StateTokens.kt defines 0.10.
+    public static readonly ColorToken PressedLayer = ColorToken.Define(Color.Hex(0x49454F).WithAlpha(MaterialStateLayer.Pressed), Color.Hex(0xCAC4D0).WithAlpha(MaterialStateLayer.Pressed), HighContrastRole.Transparent);
+    /// <summary>Active destination hover layer.</summary>
+    // Source: ColorLightTokens.kt and ColorDarkTokens.kt OnSecondaryContainer; StateTokens.kt defines 0.08.
+    public static readonly ColorToken ActiveHoverLayer = ColorToken.Define(Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Hover), Color.Hex(0xE8DEF8).WithAlpha(MaterialStateLayer.Hover), HighContrastRole.Transparent);
+    /// <summary>Active destination pressed layer.</summary>
+    // Source: ColorLightTokens.kt and ColorDarkTokens.kt OnSecondaryContainer; StateTokens.kt defines 0.10.
+    public static readonly ColorToken ActivePressedLayer = ColorToken.Define(Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Pressed), Color.Hex(0xE8DEF8).WithAlpha(MaterialStateLayer.Pressed), HighContrastRole.Transparent);
+    private static Style? s_indicator;
+    private static Style? s_disabled;
+    private static Style? s_activeItem, s_item;
+    /// <summary>Active pill indicator.</summary>
+    public static Style Indicator => s_indicator ??= Freeze(new Style().Background(ActiveIndicator).CornerRadius(MaterialShapes.Full)
+        .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault));
+    /// <summary>Disabled destination opacity.</summary>
+    public static Style Disabled => s_disabled ??= Freeze(new Style().Disabled(static s => s.Opacity(MaterialStateLayer.Disabled)));
+    /// <summary>Destination pill hover and pressed treatment for the current selection state.</summary>
+    public static Style Item(bool selected) => selected
+        ? s_activeItem ??= Freeze(new Style().CornerRadius(MaterialShapes.Full).Transition(StyleProperties.Background, MaterialMotion.EffectsDefault)
+            .Hover(s => s.Background(ActiveHoverLayer)).Pressed(s => s.Background(ActivePressedLayer)))
+        : s_item ??= Freeze(new Style().CornerRadius(MaterialShapes.Full).Transition(StyleProperties.Background, MaterialMotion.EffectsDefault)
+            .Hover(s => s.Background(HoverLayer)).Pressed(s => s.Background(PressedLayer)));
+    private static Style Freeze(Style s) { s.Freeze(); return s; }
+}
+
+/// <summary>Creates permanent and modal Material 3 navigation drawers.</summary>
+public static class MaterialNavigationDrawer
+{
+    /// <summary>Creates a permanent drawer and its content in a responsive horizontal layout.</summary>
+    public static Node CreatePermanent(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries,
+        Node content, Node? header = null, string accessibleName = "Primary navigation")
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        Node sheet = Sheet(selectedIndex, onSelected, entries, header, false, accessibleName);
+        return Row(sheet, content.Grow()).AlignItems(Align.Stretch);
+    }
+
+    /// <summary>Creates a host that shows the page and opens a modal drawer overlay when <paramref name="isOpen"/> becomes true.</summary>
+    /// <remarks>The window's modal overlay owns pointer and keyboard input while open, moves focus into the drawer, and restores the previous focus when dismissed.</remarks>
+    public static MaterialModalNavigationDrawerNode CreateModal(Func<bool> isOpen, Action<bool> onOpenChanged,
+        Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries, Node content,
+        Node? header = null, string accessibleName = "Primary navigation") =>
+        new(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName);
+
+    internal static Node Sheet(Func<int> selected, Action<int> select, MaterialNavigationEntry[] entries,
+        Node? header, bool modal, string name, List<Node>? destinations = null)
+    {
+        ArgumentNullException.ThrowIfNull(selected); ArgumentNullException.ThrowIfNull(select); ArgumentNullException.ThrowIfNull(entries); ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        RadioGroup group = RadioGroup.Vertical();
+        ColumnLayout body = Column().AlignItems(Align.Stretch).Padding(new Insets(0, 12));
+        if (header is not null) body.Add(header.Padding(new Insets(16, 12)));
+        for (int i = 0; i < entries.Length; i++)
+        {
+            MaterialNavigationEntry entry = entries[i] ?? throw new ArgumentException("Destinations cannot be null.", nameof(entries));
+            int index = i;
+            Node icon = entry.Icon is { } path ? Icon(path).Width(MaterialNavigationDrawerStyles.IconSize).Height(MaterialNavigationDrawerStyles.IconSize) : Stack().Width(MaterialNavigationDrawerStyles.IconSize).Height(MaterialNavigationDrawerStyles.IconSize);
+            StackLayout active = Stack().Width(MaterialNavigationDrawerStyles.IndicatorWidth).Height(MaterialNavigationDrawerStyles.IndicatorHeight).Style(() => selected() == index ? MaterialNavigationDrawerStyles.Indicator : null);
+            active.Add(icon.AlignSelf(Align.Start).Padding(new Insets(0, 16)));
+            RowLayout row = Row(active, Text(entry.Label).TextStyle(MaterialTypography.LabelLarge).Grow())
+                .AlignItems(Align.Center).Gap(12).Padding(new Insets(16, 0)).MinHeight(MaterialNavigationDrawerStyles.IndicatorHeight)
+                .Foreground(selected() == index ? MaterialNavigationDrawerStyles.ActiveContent : MaterialNavigationDrawerStyles.InactiveContent)
+                .Selectable(() => selected() == index, () => select(index), enterSelects: true).Enabled(entry.IsEnabled)
+                .Style(() => MaterialNavigationDrawerStyles.Item(selected() == index))
+                .Style(MaterialNavigationDrawerStyles.Disabled)
+                .Role(SemanticRole.Tab).Semantics(s => s.Name(entry.Label));
+            Node member = group.Add(row, () => selected() == index, () => select(index), isEnabled: () => entry.IsEnabled);
+            member.TestId($"navigation-drawer-entry-{index}");
+            destinations?.Add(member);
+            body.Add(member);
+        }
+        ScrollViewNode scroll = ScrollView(body, ScrollAxes.Vertical).ScrollBars(false);
+        scroll.Focusable(false);
+        return Column(scroll).AlignItems(Align.Stretch).Width(MaterialNavigationDrawerStyles.ContainerWidth)
+            .Background(modal ? MaterialNavigationDrawerStyles.ModalContainer : MaterialNavigationDrawerStyles.PermanentContainer)
+            .Role(SemanticRole.Navigation).Semantics(s => s.Name(name));
+    }
+}
+
+/// <summary>A caller-controlled modal drawer over a page, with a dismissible scrim and Escape handling.</summary>
+public sealed class MaterialModalNavigationDrawerNode : Layout
+{
+    private readonly Func<bool> _isOpen;
+    private readonly Action<bool> _onOpenChanged;
+    private readonly Func<int> _selected;
+    private readonly Action<int> _onSelected;
+    private readonly MaterialNavigationEntry[] _entries;
+    private readonly Node? _header;
+    private readonly string _accessibleName;
+    private Node? _content;
+    private WindowHost? _host;
+    private Node? _returnFocus;
+    private Node? _lastPageFocus;
+    private MaterialNavigationDrawerOverlay? _overlay;
+    private bool _closing;
+
+    internal MaterialModalNavigationDrawerNode(Func<bool> isOpen, Action<bool> onOpenChanged, Func<int> selected, Action<int> select,
+        MaterialNavigationEntry[] entries, Node content, Node? header, string name)
+    {
+        ArgumentNullException.ThrowIfNull(isOpen); ArgumentNullException.ThrowIfNull(onOpenChanged); ArgumentNullException.ThrowIfNull(selected); ArgumentNullException.ThrowIfNull(select); ArgumentNullException.ThrowIfNull(entries); ArgumentNullException.ThrowIfNull(content);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        _isOpen = isOpen; _onOpenChanged = onOpenChanged; _selected = selected; _onSelected = select;
+        _entries = entries; _content = content; _header = header; _accessibleName = name;
+        TrackPageFocus(content);
+        Binding<bool>.Start(this, isOpen, static (node, _) => ((MaterialModalNavigationDrawerNode)node).OnOpenStateChanged());
+        AddChild(content);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnMount()
+    {
+        _host = WindowHost;
+        OnOpenStateChanged();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnUnmount()
+    {
+        if (_overlay is { } overlay)
+        {
+            overlay.Progress.Stop();
+            _host?.RemoveOverlay(overlay);
+        }
+        _overlay = null;
+        _host = null;
+    }
+
+    /// <summary>Whether the caller currently reports this drawer as open.</summary>
+    public bool IsOpen => _isOpen();
+    /// <summary>The current full-window scrim node, or null when no modal overlay is mounted.</summary>
+    public Node? DismissLayer => _overlay is { IsMounted: true } overlay ? overlay.Scrim : null;
+    /// <summary>The current modal drawer surface, or null when no modal overlay is mounted.</summary>
+    public Node? DrawerSurface => _overlay is { IsMounted: true } overlay ? overlay.Sheet : null;
+    /// <summary>Requests the parent state owner to open or close the drawer.</summary>
+    public void SetOpen(bool open) { if (IsMounted && _isOpen() != open) _onOpenChanged(open); }
+
+    internal void RestoreFocus()
+    {
+        Node? target = _returnFocus ?? _lastPageFocus;
+        if (target is { IsMounted: true, IsFocusable: true } && target.Focus())
+            _returnFocus = null;
+    }
+
+    private void TrackPageFocus(Node node)
+    {
+        node.OnFocusChanged(focused => { if (focused) _lastPageFocus = node; });
+        foreach (Node child in node.Children)
+            TrackPageFocus(child);
+    }
+
+    /// <inheritdoc/>
+    protected override Size Arrange(LayoutChildren children, Constraints constraints)
+    {
+        Size child = children[0].Measure(constraints);
+        Size size = constraints.Constrain(new Size(float.IsFinite(constraints.MaxWidth) ? constraints.MaxWidth : child.Width,
+            float.IsFinite(constraints.MaxHeight) ? constraints.MaxHeight : child.Height));
+        children[0].Place(0, 0);
+        return size;
+    }
+
+    private void OnOpenStateChanged()
+    {
+        InvalidateLayout();
+        if (_host is not { } host || !IsMounted)
+            return;
+
+        if (_isOpen())
+        {
+            MaterialNavigationDrawerOverlay overlay;
+            if (_overlay is { } previous)
+            {
+                previous.Progress.Stop();
+                if (previous.IsMounted)
+                    host.RemoveOverlay(previous);
+                overlay = previous;
+            }
+            else
+            {
+                var destinations = new List<Node>(_entries.Length);
+                overlay = new MaterialNavigationDrawerOverlay(this, host.Clock, _entries, _selected, _onSelected,
+                    _header, _accessibleName, destinations);
+                _overlay = overlay;
+            }
+            _closing = false;
+            _returnFocus = host.FocusedNode ?? _lastPageFocus;
+            host.ShowOverlay(overlay, modal: true);
+            overlay.Progress.AnimateTo(1, MaterialMotion.SpatialDefault);
+            overlay.FocusSelectedDestination();
+        }
+        else if (_overlay is { } current && !_closing)
+        {
+            _closing = true;
+            current.OnClosing();
+            _ = FinishClose(current);
+        }
+    }
+
+    private async Task FinishClose(MaterialNavigationDrawerOverlay overlay)
+    {
+        bool reached = await overlay.Progress.AnimateTo(0, MaterialMotion.SpatialDefault);
+        if (reached && _closing && ReferenceEquals(_overlay, overlay))
+        {
+            _host?.RemoveOverlay(overlay);
+            RestoreFocus();
+            _closing = false;
+        }
+    }
+}
+
+/// <summary>The full-window modal layer; its host makes it the input and focus root until dismissal.</summary>
+internal sealed class MaterialNavigationDrawerOverlay : Layout
+{
+    // Source: NavigationDrawer.kt ModalNavigationDrawer scrim uses the standard 0.32 alpha.
+    private const float ScrimOpacity = 0.32f;
+    private readonly MaterialModalNavigationDrawerNode _owner;
+    private readonly Node _scrim, _sheet;
+    private readonly MaterialNavigationEntry[] _entries;
+    private readonly Func<int> _selected;
+    private readonly List<Node> _destinations;
+    public readonly Animated<float> Progress;
+
+    public MaterialNavigationDrawerOverlay(MaterialModalNavigationDrawerNode owner, AnimationClock clock, MaterialNavigationEntry[] entries,
+        Func<int> selected, Action<int> select, Node? header, string name, List<Node> destinations)
+    {
+        _owner = owner;
+        _entries = entries;
+        _selected = selected;
+        _destinations = destinations;
+        Progress = Animated.Create(0, clock);
+        _scrim = Stack().Background(MaterialNavigationDrawerStyles.Scrim).Opacity(() => Progress.Value * ScrimOpacity)
+            .Clickable(() => owner.SetOpen(false)).Role(SemanticRole.Button).AccessibleName("Dismiss navigation drawer");
+        _sheet = MaterialNavigationDrawer.Sheet(selected, select, entries, header, true, name, destinations);
+        AddChild(_scrim); AddChild(_sheet);
+        if (!entries.Any(static entry => entry.IsEnabled))
+            this.Focusable();
+        this.OnControlKeyDown(OnKeyDown, first: true);
+        Binding<float>.Start(this, () => Progress.Value,
+            static (node, _) => ((MaterialNavigationDrawerOverlay)node).InvalidateLayout());
+        this.Direction(owner.ResolvedDirection).FocusScope(contain: true).TestId("modal-navigation-overlay")
+            .Role(SemanticRole.Dialog).Semantics(s => s.Name("Navigation drawer").Modal(_owner.IsOpen));
+    }
+
+    public Node Scrim => _scrim;
+    public Node Sheet => _sheet;
+
+    public void FocusSelectedDestination()
+    {
+        int selected = _selected();
+        Node? target = (uint)selected < (uint)_destinations.Count && _entries[selected].IsEnabled
+            ? _destinations[selected]
+            : _destinations.Where((_, index) => _entries[index].IsEnabled).FirstOrDefault();
+        (target ?? this).Focus();
+    }
+
+    public void OnClosing()
+    {
+        // Release modal focus/input ownership as soon as the caller closes, while the
+        // passive overlay remains painted for its exit animation.
+        _owner.WindowHost?.SetOverlayPassive(this);
+        _owner.RestoreFocus();
+        InvalidateSemantics();
+    }
+
+    protected override Size Arrange(LayoutChildren children, Constraints constraints)
+    {
+        Size size = constraints.Constrain(new Size(constraints.MaxWidth, constraints.MaxHeight));
+        children[0].Measure(new Constraints(size.Width, size.Width, size.Height, size.Height));
+        children[0].Place(0, 0);
+        float drawerWidth = Math.Min(MaterialNavigationDrawerStyles.ContainerWidth, size.Width);
+        children[1].Measure(new Constraints(drawerWidth, drawerWidth, size.Height, size.Height));
+        float progress = Math.Clamp(Progress.Value, 0, 1);
+        // LayoutChild.Place takes a logical start offset and mirrors the placement for RTL layouts.
+        float x = (progress - 1) * drawerWidth;
+        children[1].Place(x, 0);
+        return size;
+    }
+
+    private void OnKeyDown(KeyEventArgs e)
+    {
+        if (_owner.IsOpen && e.Key == Key.Escape)
+        {
+            _owner.SetOpen(false);
+            e.Handled = true;
+        }
+    }
+}

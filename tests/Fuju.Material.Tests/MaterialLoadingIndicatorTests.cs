@@ -1,0 +1,158 @@
+using System.Reflection;
+using Fuju.Accessibility;
+using Fuju.Testing;
+using Fuju.Graphics;
+using Fuju.Theming;
+using static Fuju.UI;
+
+namespace Fuju.Material.Tests;
+
+[TestClass]
+public sealed class MaterialLoadingIndicatorTests
+{
+    private sealed class Model : Observable
+    {
+        public double Progress { get => Get(ref field); set => Set(ref field, value); }
+    }
+
+    [TestMethod]
+    public void FourVariantsUse48SquareContainerAndExposeProgressSemantics()
+    {
+        var model = new Model { Progress = .4 };
+        MaterialLoadingIndicatorNode a = null!, b = null!, c = null!, d = null!;
+        using UITest ui = UITest.Mount(() => Stack(
+            a = MaterialLoadingIndicator.Determinate(() => model.Progress),
+            b = MaterialLoadingIndicator.ContainedDeterminate(() => model.Progress),
+            c = MaterialLoadingIndicator.Indeterminate(),
+            d = MaterialLoadingIndicator.ContainedIndeterminate()).Theme(MaterialTheme.Light), new Size(220, 240));
+        Assert.AreEqual(new Size(48, 48), a.Bounds.Size);
+        Assert.AreEqual(new Size(48, 48), b.Bounds.Size);
+        Assert.AreEqual(a.Bounds.Left + 24, b.Bounds.Left + 24, .001);
+        Assert.AreEqual(a.Bounds.Top + 24, b.Bounds.Top + 24, .001);
+        AccessibleElement sem = ui.AccessibleElementOf(a)!;
+        Assert.AreEqual(SemanticRole.ProgressIndicator, sem.Role);
+        Assert.AreEqual("Loading", sem.Name);
+        Assert.AreEqual(.4, sem.Number, .001);
+        Assert.IsTrue(double.IsNaN(ui.AccessibleElementOf(c)!.Number));
+    }
+
+    [TestMethod]
+    public void DeterminateInputUpdatesAndClampsProgress()
+    {
+        var model = new Model { Progress = .2 };
+        MaterialLoadingIndicatorNode node = null!;
+        using UITest ui = UITest.Mount(() => Column(node = MaterialLoadingIndicator.Determinate(() => model.Progress)).Theme(MaterialTheme.Dark), new Size(100, 80));
+        model.Progress = 1.4;
+        ui.RunUntilIdle();
+        Assert.AreEqual(1, node.Progress, .001);
+        Assert.AreEqual(1, ui.AccessibleElementOf(node)!.Number, .001);
+    }
+
+    [TestMethod]
+    public void DeterminateEndpointFramesRenderTheMaterialCircleAndSoftBurstContours()
+    {
+        var model = new Model { Progress = 0 };
+        MaterialLoadingIndicatorNode node = null!;
+        using UITest ui = UITest.Mount(
+            () => Column(node = MaterialLoadingIndicator.ContainedDeterminate(() => model.Progress)).Theme(MaterialTheme.Light),
+            new Size(80, 80));
+        Image circle = ui.Capture();
+        model.Progress = 1; ui.RunUntilIdle();
+        Image burst = ui.Capture();
+        Assert.IsGreaterThan(0, ImageComparison.Compare(circle, burst, 0).DifferentPixels, "the source's progress endpoints have different contours");
+        Assert.AreEqual(1, ui.AccessibleElementOf(node)!.Number, .001);
+    }
+
+    [TestMethod]
+    public void ContainedStyleUsesThemeContainerAndForegroundColors()
+    {
+        foreach (Theme theme in new[] { MaterialTheme.Light, MaterialTheme.Dark, MaterialTheme.HighContrast })
+        {
+            using UITest ui = UITest.Mount(
+                () => MaterialLoadingIndicator.ContainedDeterminate(static () => .5).Theme(theme),
+                new Size(80, 80));
+            ui.Capture();
+            MonoSprite[] sprites = ui.Scene.MonoSprites.ToArray();
+            Assert.IsTrue(sprites.Any(sprite => sprite.Color == theme.Get(MaterialColors.PrimaryContainer)), $"{theme} container color is painted");
+            Assert.IsTrue(sprites.Any(sprite => sprite.Color == theme.Get(MaterialColors.OnPrimaryContainer)), $"{theme} indicator color is painted");
+        }
+    }
+
+    [TestMethod]
+    public void SourceProfilesHaveFiniteNondegenerateNormalizedOutlines()
+    {
+        foreach (MaterialLoadingShape shape in Enum.GetValues<MaterialLoadingShape>())
+        {
+            Type type = typeof(MaterialLoadingIndicatorNode).Assembly.GetType("Fuju.Material.MaterialLoadingShapeGeometry")!;
+            object geometry = type.GetMethod("Create", BindingFlags.Static | BindingFlags.Public)!.Invoke(null, [shape, false])!;
+            float scale = (float)type.GetProperty("RotationSafeScale")!.GetValue(geometry)!;
+            Assert.IsTrue(float.IsFinite(scale) && scale > 0, $"{shape} has invalid scale {scale}");
+        }
+    }
+
+    [TestMethod]
+    public void HighContrastRtlAndConstrainedWindowKeepTheIndicatorInsideItsBounds()
+    {
+        MaterialLoadingIndicatorNode node = null!;
+        using UITest ui = UITest.Mount(() => Stack(node = MaterialLoadingIndicator.ContainedDeterminate(static () => .6))
+            .Width(20).Height(14).Direction(LayoutDirection.RightToLeft).Theme(MaterialTheme.HighContrast), new Size(20, 14));
+        Assert.AreEqual(new Size(20, 14), node.Bounds.Size);
+        Image frame = ui.Capture();
+        Assert.IsTrue(frame[10, 7].A > 0, "the scaled contained indicator paints within a tiny RTL viewport");
+        Assert.AreEqual(SemanticRole.ProgressIndicator, ui.AccessibleElementOf(node)!.Role);
+    }
+
+    [TestMethod]
+    public void ConditionalUnmountStopsClockAndRemountRestartsIt()
+    {
+        var visible = new Signal<bool>(true);
+        MaterialLoadingIndicatorNode node = null!;
+        using UITest ui = UITest.Mount(
+            () => Column(Show(() => visible.Value,
+                () => node = MaterialLoadingIndicator.Indeterminate(),
+                () => Text("Hidden")).Theme(MaterialTheme.Light)),
+            new Size(100, 100));
+        Assert.IsTrue(ui.Host.Clock.IsAnimating(node));
+        visible.Value = false;
+        ui.RunUntilIdle();
+        Assert.IsFalse(ui.Host.Clock.IsAnimating(node), "conditional unmount unregisters the animation");
+        visible.Value = true;
+        ui.RunUntilIdle();
+        Assert.IsTrue(ui.Host.Clock.IsAnimating(node), "a remounted indicator starts a fresh animation");
+    }
+
+    [TestMethod]
+    public void IndeterminateMorphEvolvesAndReducedMotionSettles()
+    {
+        MaterialLoadingIndicatorNode node = null!;
+        using UITest ui = UITest.Mount(
+            () => Column(node = MaterialLoadingIndicator.ContainedIndeterminate()).Theme(MaterialTheme.Light),
+            new Size(100, 100));
+        MonoSprite[] initialSprites = ui.Scene.MonoSprites.ToArray();
+        Assert.IsTrue(initialSprites.Any(s => s.Color == MaterialTheme.Light.Get(MaterialColors.OnPrimaryContainer)), "the active shape is painted over the container");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(50));
+        double first = node.MorphFraction;
+        Image firstFrame = ui.Capture();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        double second = node.MorphFraction;
+        Image secondFrame = ui.Capture();
+        Assert.AreNotEqual(first, second);
+        ImageDifference difference = ImageComparison.Compare(firstFrame, secondFrame, 0);
+        Assert.IsGreaterThan(0, difference.DifferentPixels,
+            $"two intermediate morph frames visibly differ ({first:F3} to {second:F3}; {difference.Describe()})");
+        ui.Dispose();
+        Assert.IsFalse(ui.Host.Clock.IsAnimating(node), "disposing the node unregisters its animation");
+
+        AppTheme.ReducesMotion = true;
+        using UITest reduced = UITest.Mount(
+            () => Column(MaterialLoadingIndicator.Indeterminate()).Theme(MaterialTheme.Light),
+            new Size(100, 100));
+        Image stable = reduced.Capture();
+        reduced.AdvanceTime(TimeSpan.FromMilliseconds(250));
+        Assert.AreEqual(0, ImageComparison.Compare(stable, reduced.Capture(), 0).DifferentPixels, "reduced motion holds a recognizable shape steady");
+        Assert.IsFalse(reduced.Window.FramePending);
+    }
+
+    [TestCleanup]
+    public void Cleanup() => AppTheme.ReducesMotion = null;
+}

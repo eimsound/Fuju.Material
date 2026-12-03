@@ -42,6 +42,27 @@ Material controls are explicit package factories. Use `MaterialButton.Filled(...
 IME behavior come from Fuju's core editor and behavior APIs. The core's popups, menus and text-field frame use Material's
 presenters when `MaterialDesign` is installed.
 
+| Area | Factories |
+| --- | --- |
+| Actions | `MaterialButton`, `MaterialIconButton`, `MaterialFab`, `MaterialFabMenu`, `MaterialFloatingToolbar`, `MaterialButtonGroup`, `MaterialSplitButton` |
+| Selection | `MaterialCheckbox`, `MaterialRadioButton`, `MaterialSwitch`, `MaterialChip`, `MaterialSegmentedButton`, `MaterialSlider`, `MaterialListItem`, `MaterialTimePicker` |
+| Text and search | `MaterialTextField`, `MaterialSearchBar` |
+| Navigation | `MaterialNavigationRail`, `MaterialAppBar`, `MaterialTabRow` |
+| Surfaces and feedback | `MaterialCard`, `MaterialBadge`, `MaterialDivider`, `MaterialProgress`, `MaterialSnackbar` and `MaterialSnackbarHost` |
+
+The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Badges page
+covers standalone dots and text counts, reactive counts, and logical top-end attachment. Dividers demonstrates full
+and inset horizontal rules plus vertical rules. Lists covers one, two and three-line items, leading/supporting/trailing
+content, continuous and segmented groups, selectable and disabled states, and a scrollable list.
+
+The Time Picker page demonstrates controlled 12 and 24 hour clock/input modes and a modal dialog that commits its
+draft on confirmation or discards it on cancellation. The Date Picker page demonstrates single dates and ranges,
+localized text entry, docked and modal surfaces, and explicit commit/cancel. Loading Indicators demonstrates contained
+and uncontained shape morphing with determinate progress and reduced-motion-aware indeterminate animation.
+
+`MaterialFloatingToolbar` names the Compose with-FAB overloads `HorizontalWithFab` and `VerticalWithFab`; Compose does
+not define a separate docked toolbar form. The FAB sits beside the toolbar surface in those variants.
+
 ## Scope and parity
 
 Fuju main has no public text tracking API, so `MaterialTypography` preserves role size, line height and weight but does
@@ -56,3 +77,8 @@ The standard Material buttons meet that constraint because their content is a la
 
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.
+
+The docked search dropdown scrolls long result lists, including when arrow keys move the active result offscreen. It
+fades at a fixed popup size. While the dropdown is open, clicking the clear button first dismisses the dropdown and
+then clears the field on a second click. Button groups lay out the supplied actions inline and leave overflow
+handling to the application. Flexible app bars move the same title node between the expanded and compact rows.

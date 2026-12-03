@@ -4,6 +4,18 @@ A native catalog for Fuju's Material 3 Expressive controls. The title bar has Ba
 
 Each control page pairs a live example with the C# expression that builds it. Use **Code** to show or hide the expression and **Copy** to copy it. Press **Ctrl+F** (**Cmd+F** on macOS) to focus search, **Enter** to open the first match and **Escape** to clear the filter.
 
+Search for **FAB menu** to expand a floating action button into selectable actions. Search for **floating toolbar** to try standard and emphasized toolbars, horizontal and vertical layouts, and the `WithFab` forms. The scroll example explains how scrolling down collapses action slots and scrolling up reveals them. Compose has no separate docked toolbar form; `WithFab` names the toolbar paired with an independent FAB.
+
+Search for **badge** to compare standalone dots and counts with badges attached to icon buttons; the inbox count updates as you activate it. Search for **divider** to see horizontal, inset and vertical rules. Search for **list** to explore one-, two- and three-line items, supporting text and leading/trailing slots, continuous and segmented groups, selection, a disabled row, and an independently scrollable example.
+
+Search for **navigation bar** to switch between standard and short bars, choose top or start icons and equal-weight or centered destinations, and try narrow bounded widths and right-to-left layout. Arrow keys move selection, and the selected destination label follows pointer and external selection changes. Search for **navigation drawer** to compare permanent and modal drawers, select pages, and try the open trigger, close action, scrim dismissal and Escape. The modal example owns input while open and returns focus when it closes.
+
+Search for **time picker** to switch between 12 and 24 hour clock and text input modes. The dialog example edits an isolated draft; Confirm applies it and Cancel discards it.
+
+Search for **date picker** to choose a single date or range, enter dates as text, and try docked and modal pickers. The popup and dialog examples expose commit and cancel behavior.
+
+Search for **loading indicators** to compare contained and uncontained shape morphing. Adjust determinate progress with the percentage buttons; indeterminate examples rotate and morph continuously. The animations stop when the host enables reduced motion.
+
 Run from the repository root:
 
 ```sh

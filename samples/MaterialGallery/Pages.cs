@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Globalization;
 using Fuju;
 using Fuju.Accessibility;
 using Fuju.Material;
@@ -68,6 +69,79 @@ static class Examples
     }
 }
 
+sealed partial class BadgesPage : Component
+{
+    [State] private partial int Unread { get; set; } = 3;
+
+    protected override Node Build() => Sections(
+        Example("Standalone dot and count",
+            Row(MaterialBadge.Dot(), MaterialBadge.Content("New"), MaterialBadge.Content("12"))
+                .Gap(20).AlignItems(Align.Center)),
+        Example("Badges attached to icon buttons",
+            Row(
+                MaterialBadge.Attached(
+                    MaterialIconButton.Standard("Notifications", Icons.Notifications, () => Unread++), MaterialBadge.Dot()),
+                MaterialBadge.Attached(
+                    MaterialIconButton.Standard("Inbox", Icons.Inbox, () => Unread = 0),
+                    MaterialBadge.Content(() => Unread.ToString())))
+                .Gap(16).AlignItems(Align.Center)));
+}
+
+sealed partial class DividersPage : Component
+{
+    protected override Node Build() => Sections(
+        Example("Horizontal and inset dividers",
+            Column(
+                Text("Account").TextStyle(MaterialTypography.TitleSmall),
+                Text("Manage your profile and preferences."),
+                MaterialDivider.Horizontal(),
+                Text("Privacy").TextStyle(MaterialTypography.TitleSmall),
+                Text("Review your privacy settings."),
+                MaterialDivider.Horizontal(startInset: 24),
+                Text("Notifications").TextStyle(MaterialTypography.TitleSmall))
+                .Gap(8).AlignItems(Align.Stretch)),
+        Example("Vertical dividers in a command row",
+            Row(
+                MaterialButton.Text("Bold", () => { }),
+                MaterialButton.Text("Italic", () => { }),
+                MaterialDivider.Vertical(topInset: 4, bottomInset: 4).Height(32),
+                MaterialButton.Text("Copy", () => { }),
+                MaterialButton.Text("Share", () => { }))
+                .Gap(4).AlignItems(Align.Center)));
+}
+
+sealed partial class ListsPage : Component
+{
+    [State] private partial bool Selected { get; set; }
+
+    protected override Node Build() => Sections(
+        Example("Single and multi-line slots",
+            MaterialListItem.Group(false,
+                MaterialListItem.Create(Text("Single-line item"), leading: Icon(Icons.Person).Width(24).Height(24), trailing: Text("›")),
+                MaterialListItem.Create(Text("Two-line item"), supporting: Text("Supporting text explains the item."),
+                    leading: Icon(Icons.Mail).Width(24).Height(24), trailing: Text("2")),
+                MaterialListItem.Create(Text("Three-line item"), overline: Text("OVERLINE"),
+                    supporting: Text("Supporting details can wrap when the page is narrow."), trailing: Text("Today")))),
+        Example("Continuous selectable list with scrolling",
+            ScrollView(MaterialListItem.Group(false,
+                    MaterialListItem.Heading("Messages"),
+                    MaterialListItem.Selectable(Text("Project update"), () => Selected, value => Selected = value,
+                        supporting: Text("A new update is ready"), leading: Icon(Icons.Mail).Width(24).Height(24),
+                        trailing: Text("9:41"), accessibleName: "Project update"),
+                    MaterialDivider.Horizontal(startInset: 56),
+                    MaterialListItem.Selectable(Text("Weekly summary"), () => false, static _ => { },
+                        supporting: Text("Your weekly activity report"), leading: Icon(Icons.Description).Width(24).Height(24),
+                        enabled: false, accessibleName: "Weekly summary"),
+                    MaterialListItem.Create(Text("Archived"), supporting: Text("Older messages are available here."), trailing: Text("›")),
+                    MaterialListItem.Create(Text("Drafts"), supporting: Text("Continue where you left off."), trailing: Text("3"))))
+                .ScrollBars(true).Height(220).MaxWidth(480)),
+        Example("Segmented list group",
+            MaterialListItem.Group(true,
+                MaterialListItem.Create(Text("Sound"), supporting: Text("Choose a notification sound."), segmented: true),
+                MaterialListItem.Create(Text("Vibration"), supporting: Text("Control vibration patterns."), segmented: true),
+                MaterialListItem.Create(Text("Do not disturb"), segmented: true, enabled: false))));
+}
+
 sealed partial class ButtonsPage : Component
 {
     [State] private partial int Clicks { get; set; }
@@ -84,6 +158,43 @@ sealed partial class ButtonsPage : Component
                 Text(() => $"Button actions: {Clicks}")).Gap(12)),
         Example("Disabled button", MaterialButton.Filled("Disabled", static () => { }).Enabled(false).AlignSelf(Align.Start)),
         Example("Toggle button", MaterialButton.FilledToggle("Favorite", () => Favorite, value => Favorite = value).AlignSelf(Align.Start)));
+}
+
+sealed partial class ButtonGroupsPage : Component
+{
+    [State] private partial bool Bold { get; set; }
+    [State] private partial bool Italic { get; set; }
+    [State] private partial string LastAction { get; set; } = "Choose a format";
+
+    protected override Node Build() => Sections(
+        Example("Standard group",
+            Column(MaterialButtonGroup.Standard(
+                    MaterialButton.Filled("Copy", () => LastAction = "Copied"),
+                    MaterialButton.FilledTonal("Paste", () => LastAction = "Pasted"),
+                    MaterialButton.Outlined("Cut", () => LastAction = "Cut")),
+                Text(() => LastAction)).Gap(12)),
+        Example("Connected toggles",
+            MaterialButtonGroup.ConnectedToggle(
+                new MaterialButtonGroupItem(MaterialButton.FilledToggle("Bold", () => Bold, value => Bold = value), () => Bold),
+                new MaterialButtonGroupItem(MaterialButton.FilledToggle("Italic", () => Italic, value => Italic = value), () => Italic))));
+}
+
+sealed partial class SplitButtonsPage : Component
+{
+    [State] private partial bool Expanded { get; set; }
+    [State] private partial string LastAction { get; set; } = "No action yet";
+
+    protected override Node Build() => Sections(
+        Example("Primary action with a menu",
+            Column(MaterialSplitButton.CreateMenu(MaterialButtonVariant.Filled, "Save", () => LastAction = "Saved",
+                    "Save options", Icons.ExpandMore,
+                    [MenuFlyoutItem("Save a copy", () => LastAction = "Copy saved"),
+                     MenuFlyoutItem("Export", () => LastAction = "Exported")]),
+                Text(() => LastAction)).Gap(12)),
+        Example("Controlled trailing action",
+            Column(MaterialSplitButton.Outlined("Share", () => LastAction = "Shared",
+                    "Share options", Icons.ExpandMore, () => Expanded, value => Expanded = value),
+                Show(() => Expanded, () => Text("Share options are open"))).Gap(12)));
 }
 
 sealed partial class IconButtonsPage : Component
@@ -117,6 +228,90 @@ sealed partial class FabPage : Component
         Example("Extended FAB", MaterialFab.Extended("Create", Icons.Add, () => Count++).AlignSelf(Align.Start)));
 }
 
+sealed partial class FabMenuPage : Component
+{
+    [State] private partial bool Expanded { get; set; }
+    [State] private partial string LastAction { get; set; } = "Choose an action";
+
+    protected override Node Build() => Sections(
+        Example("Expandable FAB menu",
+            Column(MaterialFabMenu.Create(() => Expanded, value => Expanded = value, "More actions",
+                    Icons.Add, Icons.Close,
+                    MaterialFabMenu.Item("Create note", Icons.Add, () => LastAction = "Created a note"),
+                    MaterialFabMenu.Item("Copy link", Icons.ContentCopy, () => LastAction = "Copied a link"),
+                    MaterialFabMenu.Item("Archive", Icons.Archive, () => LastAction = "Archived item")),
+                Text(() => LastAction)).Gap(12).AlignItems(Align.Start)),
+        Example("Controlled open state",
+            Column(MaterialButton.Outlined("Open menu", () => Expanded = true),
+                Text(() => Expanded ? "Menu is open" : "Menu is closed")).Gap(12).AlignItems(Align.Start)));
+}
+
+sealed partial class FloatingToolbarPage : Component
+{
+    [State] private partial bool Expanded { get; set; } = true;
+    [State] private partial string LastAction { get; set; } = "Scroll the document to try the toolbar behavior.";
+
+    protected override Node Build()
+    {
+        var toolbar = MaterialFloatingToolbar.Create(() => Expanded, value => Expanded = value,
+            "More editing actions", Icons.Add, Icons.Close,
+            vertical: false, vibrant: false,
+            after => MaterialIconButton.Standard("Undo", Icons.ContentCopy, () => { LastAction = "Undo"; after(); }),
+            after => MaterialIconButton.Standard("Add", Icons.Add, () => { LastAction = "Added item"; after(); }));
+        ScrollViewNode document = ScrollView(Column(Enumerable.Range(1, 18)
+                .Select(i => Text($"Document paragraph {i}. Scroll here to collapse or reveal the toolbar.")
+                    .Wrap().Padding(12, 10)).ToArray()).Gap(4), ScrollAxes.Vertical)
+            .ScrollBars(true).Height(180).Grow().Background(MaterialColors.SurfaceContainerLow)
+            .CornerRadius(MaterialShapes.Medium);
+        toolbar.BindScrollHost(document);
+
+        return Sections(
+            Example("Standard horizontal toolbar", MaterialFloatingToolbar.Horizontal(
+                MaterialIconButton.Standard("Undo", Icons.ContentCopy, () => LastAction = "Undo"),
+                MaterialIconButton.Standard("Add", Icons.Add, () => LastAction = "Added item"))),
+            Example("Emphasized toolbar with FAB", MaterialFloatingToolbar.VibrantHorizontalWithFab(
+                MaterialFab.Standard("Create", Icons.Add, () => LastAction = "Created item"),
+                MaterialIconButton.Standard("Copy", Icons.ContentCopy, () => LastAction = "Copied"),
+                MaterialIconButton.Standard("Archive", Icons.Archive, () => LastAction = "Archived"))),
+            Example("Vertical toolbar", MaterialFloatingToolbar.Vertical(
+                MaterialIconButton.Standard("Undo", Icons.ContentCopy, () => LastAction = "Undo"),
+                MaterialIconButton.Standard("Add", Icons.Add, () => LastAction = "Added item"))),
+            Example("Emphasized vertical toolbar with FAB", MaterialFloatingToolbar.VibrantVerticalWithFab(
+                MaterialFab.Standard("Create", Icons.Add, () => LastAction = "Created item"),
+                MaterialIconButton.Standard("Copy", Icons.ContentCopy, () => LastAction = "Copied"),
+                MaterialIconButton.Standard("Archive", Icons.Archive, () => LastAction = "Archived"))),
+            Example("Scroll to collapse and expand", Column(
+                Text("Scroll down in the document to collapse the action slots. Scroll up to reveal them again."),
+                Row(toolbar, document).Gap(16).AlignItems(Align.Start).Height(200),
+                Text(() => LastAction)).Gap(12).AlignItems(Align.Start)));
+    }
+}
+
+sealed partial class SegmentedButtonsPage : Component
+{
+    [State] private partial int Period { get; set; }
+    private readonly Signal<HashSet<int>> _formats = new([0]);
+
+    protected override Node Build() => Sections(
+        Example("Single choice",
+            MaterialSegmentedButton.SingleChoice(() => Period, value => Period = value,
+                new("Day"), new("Week"), new("Month")).AccessibleName("Time period")),
+        Example("Multiple choices",
+            MaterialSegmentedButton.MultiChoice(() => _formats.Value, SetFormat,
+                new("Bold", icon: Icons.FormatBold), new("Italic", icon: Icons.FormatItalic),
+                new("Line", enabled: false)).AccessibleName("Text formatting")));
+
+    private void SetFormat(int index, bool selected)
+    {
+        var next = new HashSet<int>(_formats.Value);
+        if (selected)
+            next.Add(index);
+        else
+            next.Remove(index);
+        _formats.Value = next;
+    }
+}
+
 sealed partial class FieldsPage : Component
 {
     [State] private partial string Name { get; set; } = "";
@@ -130,6 +325,141 @@ sealed partial class FieldsPage : Component
                 .Rounded().Tonal().MaxWidth(320)),
         Example("Error message",
             MaterialTextField.Outlined("not-an-email").Label("Email").Error("Enter a valid email address").MaxWidth(320)));
+}
+
+sealed partial class TimePickerPage : Component
+{
+    [State] private partial bool Use24Hour { get; set; }
+    [State] private partial string Result { get; set; } = "No time confirmed";
+    private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
+    private readonly MaterialTimePickerState _state12 = new(new TimeOnly(9, 30));
+    private readonly MaterialTimePickerState _state24 = new(new TimeOnly(9, 30), use24HourClock: true);
+    private MaterialTimePickerState ActiveState => Use24Hour ? _state24 : _state12;
+
+    private void SetHourFormat(bool use24Hour)
+    {
+        if (Use24Hour == use24Hour)
+            return;
+
+        MaterialTimePickerState current = ActiveState;
+        MaterialTimePickerState next = use24Hour ? _state24 : _state12;
+        next.SetTime(current.Time);
+        next.Mode = current.Mode;
+        next.Segment = current.Segment;
+        Use24Hour = use24Hour;
+    }
+
+    private void OpenDialog()
+    {
+        WindowHost host = WindowHost.Current ?? throw new InvalidOperationException("The time picker needs an active window.");
+        MaterialTimePickerDialog.Show(host, ActiveState,
+            value => Result = "Confirmed: " + value.ToString("t", _culture),
+            () => Result = "Cancelled", "Select time");
+    }
+
+    protected override Node Build() => Sections(
+        Example("Clock and keyboard input", Column(
+            Row(
+                MaterialButton.FilledTonalToggle("12 hour", () => !Use24Hour, value => SetHourFormat(!value)),
+                MaterialButton.FilledTonalToggle("24 hour", () => Use24Hour, value => SetHourFormat(value)))
+                .Gap(8).AlignItems(Align.Center),
+            Row(
+                MaterialButton.FilledTonalToggle("Clock", () => ActiveState.Mode == MaterialTimePickerDisplayMode.Clock,
+                    value => ActiveState.Mode = value ? MaterialTimePickerDisplayMode.Clock : MaterialTimePickerDisplayMode.Input),
+                MaterialButton.FilledTonalToggle("Input", () => ActiveState.Mode == MaterialTimePickerDisplayMode.Input,
+                    value => ActiveState.Mode = value ? MaterialTimePickerDisplayMode.Input : MaterialTimePickerDisplayMode.Clock))
+                .Gap(8).AlignItems(Align.Center),
+            Show(() => Use24Hour,
+                () => MaterialTimePicker.Create(_state24).TestId("time-picker-inline"),
+                () => MaterialTimePicker.Create(_state12).TestId("time-picker-inline")),
+            Text(() => "Selected: " + ActiveState.Time.ToString("t", _culture)).TextStyle(MaterialTypography.BodyLarge))
+            .Gap(12).AlignItems(Align.Start)),
+        Example("Confirm or cancel a dialog draft", Column(
+            MaterialButton.FilledTonal("Open time picker dialog", OpenDialog, Icons.Schedule),
+            Text(() => Result).TestId("time-picker-result"))
+            .Gap(12).AlignItems(Align.Start)));
+}
+
+sealed partial class DatePickerPage : Component
+{
+    private static readonly DateOnly Initial = new(2025, 6, 15);
+    private readonly MaterialDatePickerState _single = new(Initial);
+    private readonly MaterialDateRangePickerState _range = new(new DateOnly(2025, 6, 10), new DateOnly(2025, 6, 16));
+    private readonly MaterialDatePickerState _docked = new(Initial);
+    private readonly MaterialDatePickerState _modal = new(Initial);
+    [State] private partial bool DockedOpen { get; set; }
+    [State] private partial bool RightToLeft { get; set; }
+    [State] private partial string Result { get; set; } = "No date confirmed";
+    [State] private partial string SingleSelection { get; set; } = "Selected: June 15, 2025";
+    [State] private partial string RangeSelection { get; set; } = "Range: 6/10/2025 – 6/16/2025";
+
+    public DatePickerPage()
+    {
+        _single.SelectionChanged += date => SingleSelection = "Selected: " + (date?.ToString("D", _single.DateFormat) ?? "none");
+        _range.SelectionChanged += (start, end) => RangeSelection = $"Range: {start?.ToString("d", _range.DateFormat) ?? "—"} – {end?.ToString("d", _range.DateFormat) ?? "choose end"}";
+        _modal.SelectionChanged += date => Result = date == Initial
+            ? "Cancelled: draft restored"
+            : "Draft: " + (date?.ToString("D", _modal.DateFormat) ?? "none");
+        _docked.SelectionChanged += date => Result = date == Initial
+            ? "Cancelled: draft restored"
+            : "Draft: " + (date?.ToString("D", _docked.DateFormat) ?? "none");
+    }
+
+    private void OpenModal()
+    {
+        WindowHost host = WindowHost.Current ?? throw new InvalidOperationException("The date picker needs an active window.");
+        MaterialDatePickerDialog.Show(host, _modal,
+            value => Result = value is { } date ? "Confirmed: " + date.ToString("D", _modal.DateFormat) : "Confirmed without a date",
+            () => Result = "Cancelled");
+    }
+
+    protected override Node Build()
+    {
+        Node anchor = MaterialButton.FilledTonal("Choose a date", () => DockedOpen = !DockedOpen, Icons.CalendarToday)
+            .TestId("date-docked-anchor");
+        MaterialDatePickerDocked.Create(anchor, () => DockedOpen, () => DockedOpen = false, _docked,
+            value => Result = value is { } date ? "Docked: " + date.ToString("D", _docked.DateFormat) : "Docked: none");
+        return Sections(
+            Example("Single date and text input", Column(
+                MaterialButton.FilledTonalToggle("Right to left", () => RightToLeft, value => RightToLeft = value),
+                MaterialDatePicker.Create(_single).Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight),
+                Text(() => SingleSelection)
+                    .TextStyle(MaterialTypography.BodyLarge).TestId("date-single-selection"))
+                .Gap(8).AlignItems(Align.Start)),
+            Example("Date range", Column(
+                MaterialDateRangePicker.Create(_range).Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight),
+                Text(() => RangeSelection)
+                    .TextStyle(MaterialTypography.BodyLarge).TestId("date-range-selection"))
+                .Gap(8).AlignItems(Align.Start)),
+            Example("Docked picker with commit or cancel", Column(anchor,
+                Text(() => Result).TestId("date-docked-result")).Gap(8).AlignItems(Align.Start)),
+            Example("Modal picker draft", Column(
+                MaterialButton.FilledTonal("Open date picker dialog", OpenModal, Icons.CalendarToday)
+                    .TestId("open-date-picker-dialog"),
+                Text(() => Result).TestId("date-picker-dialog-result"))
+                .Gap(8).AlignItems(Align.Start)));
+    }
+}
+
+sealed partial class LoadingIndicatorPage : Component
+{
+    [State] private partial double Progress { get; set; } = 0.35;
+    [State] private partial bool RightToLeft { get; set; }
+
+    protected override Node Build() => Sections(
+        Example("Determinate progress", Column(
+            Row(MaterialButton.Text("− 10%", () => Progress = Math.Max(0, Progress - .1)),
+                MaterialButton.Text("+ 10%", () => Progress = Math.Min(1, Progress + .1)),
+                Text(() => $"{Progress:P0}")).Gap(8).AlignItems(Align.Center),
+            Row(MaterialLoadingIndicator.Determinate(() => Progress).TestId("loading-determinate-uncontained"),
+                MaterialLoadingIndicator.ContainedDeterminate(() => Progress).TestId("loading-determinate-contained")).Gap(16),
+            Row(MaterialButton.FilledTonalToggle("Right to left", () => RightToLeft, value => RightToLeft = value))
+                .Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight))
+            .Gap(8).AlignItems(Align.Start)),
+        Example("Indeterminate morph and rotation", Row(
+            MaterialLoadingIndicator.Indeterminate().TestId("loading-indeterminate-uncontained"),
+            MaterialLoadingIndicator.ContainedIndeterminate().TestId("loading-indeterminate-contained"))
+            .Gap(16).AlignItems(Align.Center)));
 }
 
 sealed partial class CheckboxPage : Component
@@ -223,7 +553,7 @@ sealed partial class SearchPage : Component
         Column(MaterialSearchBar.Create(() => Query, value => Query = value, "Search example", value => Selected = value,
                 () => Dynamic(() => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
                     .Select(name => MaterialButton.Text(name, () => Selected = name)).ToArray())))
-                .MaxWidth(320),
+                .Width(320),
             Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}")).Gap(12));
 }
 
@@ -238,6 +568,143 @@ sealed partial class RailPage : Component
                 MaterialNavigationRailMode.Expanded).Height(180).Padding(0),
             Text(() => Selection == 0 ? "Inbox" : "Archive").Wrap().Grow())
             .Gap(12).AlignItems(Align.Center));
+}
+
+sealed partial class NavigationBarPage : Component
+{
+    [State] private partial int Selection { get; set; }
+    [State] private partial bool Short { get; set; }
+    [State] private partial bool Start { get; set; }
+    [State] private partial bool Centered { get; set; }
+    [State] private partial bool Narrow { get; set; }
+    [State] private partial bool Rtl { get; set; }
+
+    private static readonly MaterialNavigationEntry[] Entries =
+    [
+        MaterialNavigationEntry.Destination("Home", Icons.Home),
+        MaterialNavigationEntry.Destination("Search", Icons.Search),
+        MaterialNavigationEntry.Destination("Saved", Icons.Bookmark),
+        MaterialNavigationEntry.Destination("Profile", Icons.Person),
+        MaterialNavigationEntry.Destination("Disabled", Icons.Block, isEnabled: false),
+    ];
+
+    private Node Bar(float width)
+    {
+        MaterialNavigationEntry[] centeredEntries = Entries[..3];
+        Node ShortAt(MaterialNavigationIconPosition position, MaterialShortNavigationArrangement arrangement,
+            MaterialNavigationEntry[] entries) => MaterialNavigationBar.CreateShort(
+                () => Selection, value => Selection = value, entries, position, arrangement)
+            .Direction(() => Rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight)
+            .Width(width);
+        Node ShortArrangement(MaterialNavigationIconPosition position) => Show(() => Centered,
+            () => ShortAt(position, MaterialShortNavigationArrangement.Centered, centeredEntries),
+            () => ShortAt(position, MaterialShortNavigationArrangement.EqualWeight, Entries));
+        Node ShortBar() => Show(() => Start,
+            () => ShortArrangement(MaterialNavigationIconPosition.Start),
+            () => ShortArrangement(MaterialNavigationIconPosition.Top));
+
+        return Show(() => Short,
+            ShortBar,
+            () => MaterialNavigationBar.Create(() => Selection, value => Selection = value, Entries)
+                .Direction(() => Rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight)
+                .Width(width));
+    }
+
+    protected override Node Build() => Sections(
+        Example("Standard and short navigation bars", Column(
+            Column(
+                Row(
+                    MaterialButton.FilledTonalToggle("Short", () => Short, value => Short = value),
+                    MaterialButton.FilledTonalToggle("Icon at start", () => Start, value => Start = value).Enabled(() => Short),
+                    MaterialButton.FilledTonalToggle("Centered", () => Centered, value => Centered = value).Enabled(() => Short))
+                    .Gap(4).AlignItems(Align.Center),
+                Row(
+                    MaterialButton.FilledTonalToggle("Narrow width", () => Narrow, value => Narrow = value),
+                    MaterialButton.FilledTonalToggle("Right to left", () => Rtl, value => Rtl = value))
+                    .Gap(4).AlignItems(Align.Center))
+                .Gap(4).AlignItems(Align.Start),
+            Show(() => Narrow, () => Bar(320), () => Bar(420)),
+            Column(
+                Text(() => "Selected destination: " + Entries[Selection].Label).TestId("navigation-bar-selection"),
+                MaterialButton.Text("Set selection to Saved", () => Selection = 2))
+                .Gap(6).AlignItems(Align.Start))
+            .Gap(12).AlignItems(Align.Start)));
+}
+
+sealed partial class NavigationDrawerPage : Component
+{
+    [State] private partial int Selection { get; set; }
+    [State] private partial bool Open { get; set; }
+
+    private static readonly MaterialNavigationEntry[] Entries =
+    [
+        MaterialNavigationEntry.Destination("Inbox", Icons.Inbox),
+        MaterialNavigationEntry.Destination("Archive", Icons.Archive),
+        MaterialNavigationEntry.Destination("Drafts", Icons.Edit),
+        MaterialNavigationEntry.Destination("Disabled", Icons.Block, isEnabled: false),
+    ];
+
+    private Node CurrentContent() => Column(
+        Text(() => Entries[Selection].Label).TextStyle(MaterialTypography.TitleLarge).Heading(3),
+        Text("This page changes when you select a destination.").Wrap(),
+        MaterialButton.Outlined("Close drawer", () => Open = false).AlignSelf(Align.Start))
+        .Gap(12).Padding(16).AlignItems(Align.Start);
+
+    protected override Node Build() => Sections(
+        Example("Permanent drawer", MaterialNavigationDrawer.CreatePermanent(
+            () => Selection, value => Selection = value, Entries, CurrentContent(),
+            header: Text("Mail").TextStyle(MaterialTypography.TitleMedium))),
+        Example("Modal drawer", Column(
+            MaterialButton.FilledTonal("Open navigation", () => Open = true, Icons.Menu)
+                .TestId("open-navigation-drawer"),
+            MaterialNavigationDrawer.CreateModal(() => Open, value => Open = value,
+                () => Selection, value => Selection = value, Entries,
+                Column(Text(() => "Current page: " + Entries[Selection].Label),
+                    MaterialButton.Text("Close drawer", () => Open = false)).Gap(12).Padding(16),
+                header: Text("Mail").TextStyle(MaterialTypography.TitleMedium))
+                .TestId("modal-navigation-drawer"))
+            .Gap(12).AlignItems(Align.Start)));
+}
+
+sealed partial class AppBarsPage : Component
+{
+    [State] private partial int Saves { get; set; }
+
+    protected override Node Build()
+    {
+        var behavior = new MaterialAppBarScrollBehavior();
+        return Sections(
+            Example("Small app bar",
+                Column(MaterialAppBar.Small(Text("Inbox").TextStyle(MaterialTypography.TitleLarge),
+                    actions: MaterialButton.Text("Save", () => Saves++)), Text(() => $"Saved: {Saves}"))),
+            Example("Medium flexible app bar",
+                Column(MaterialAppBar.MediumFlexible(Text("Library").TextStyle(MaterialTypography.HeadlineSmall),
+                        subtitle: Text("Scroll the list to collapse the bar."), scrollBehavior: behavior),
+                    behavior.Bind(ScrollView(Column(Enumerable.Range(1, 12)
+                        .Select(i => Text($"Collection {i}").Padding(16, 8)).ToArray())).Height(140)))
+                    .AlignItems(Align.Stretch)),
+            Example("Large flexible app bar",
+                MaterialAppBar.LargeFlexible(Text("Explore").TextStyle(MaterialTypography.HeadlineLarge),
+                    subtitle: Text("Browse your collections"))),
+            Example("Search app bar",
+                MaterialAppBar.Search(TextField("").Placeholder("Search messages").AccessibleName("Search messages"))));
+    }
+}
+
+sealed partial class TabsPage : Component
+{
+    [State] private partial int Primary { get; set; }
+    [State] private partial int Secondary { get; set; }
+
+    protected override Node Build() => Sections(
+        Example("Fixed primary tabs",
+            MaterialTabRow.Create(() => Primary, value => Primary = value,
+                [new("Overview"), new("Activity"), new("Details")])),
+        Example("Scrollable secondary tabs",
+            Column(MaterialTabRow.Create(() => Secondary, value => Secondary = value,
+                    [new("Recent"), new("Collections"), new("Favorites"), new("Archived"), new("Unavailable", IsEnabled: false)],
+                    MaterialTabKind.Secondary, MaterialTabLayout.Scrollable).Width(320))
+                .AlignItems(Align.Start)));
 }
 
 sealed partial class CardsPage : Component

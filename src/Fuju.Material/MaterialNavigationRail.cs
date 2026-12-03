@@ -1,9 +1,12 @@
 // The dimensions and colour roles are from androidx.compose.material3 1.5.0, revision
 // 919e948eaa351c590e7e6fc89d4014fad7a6e78c; see MaterialTokens.md and NavigationRail.kt/WideNavigationRail.kt.
 
+using System.Numerics;
 using Fuju.Accessibility;
+using Fuju.Animation;
 using Fuju.Graphics;
 using Fuju.Input;
+using Fuju.Platform;
 using Fuju.Styling;
 using Fuju.Theming;
 
@@ -267,49 +270,144 @@ public static class MaterialNavigationRail
         TextNode label = UI.Text(entry.Label)
             .TextStyle(expanded ? MaterialTypography.LabelLarge : MaterialTypography.LabelMedium)
             .MaxLines(1);
-        StackLayout indicator;
-        StackLayout stateLayer;
-        Node contents;
+        bool Selected() => selectedIndex() == index;
+        ColorToken ContentColor() => Selected()
+            ? expanded ? MaterialNavigationRailStyles.ExpandedActiveContent : MaterialNavigationRailStyles.ActiveContent
+            : MaterialNavigationRailStyles.InactiveContent;
+        var item = UI.Stack().AlignItems(Align.Center);
+        float width = expanded
+            ? railWidth - MaterialNavigationRailStyles.ExpandedItemHorizontalInset * 2
+            : MaterialNavigationRailStyles.CollapsedIndicatorWidth;
+        float height = expanded ? MaterialNavigationRailStyles.ExpandedIndicatorHeight : MaterialNavigationRailStyles.IndicatorHeight;
+        Node pillContent;
         if (expanded)
         {
-            RowLayout row = UI.Row(icon, label).AlignItems(Align.Center)
+            pillContent = UI.Row(icon, label).AlignItems(Align.Center)
                 .Gap(MaterialNavigationRailStyles.ExpandedIconLabelGap)
                 .AlignSelf(Align.Stretch)
                 .Padding(new Insets(MaterialNavigationRailStyles.ExpandedItemContentPadding, 0));
-            float indicatorWidth = railWidth - MaterialNavigationRailStyles.ExpandedItemHorizontalInset * 2;
-            indicator = UI.Stack().AlignItems(Align.Stretch)
-                .Width(indicatorWidth).Height(MaterialNavigationRailStyles.ExpandedIndicatorHeight)
-                .Style(() => selectedIndex() == index ? IndicatorStyle : null);
-            stateLayer = UI.Stack().Width(indicatorWidth).Height(MaterialNavigationRailStyles.ExpandedIndicatorHeight)
-                .Style(MaterialNavigationRailStyles.StateLayer);
-            indicator.Add(stateLayer);
-            indicator.Add(row);
-            contents = indicator;
         }
         else
         {
-            indicator = UI.Stack().AlignItems(Align.Center)
-                .Width(MaterialNavigationRailStyles.CollapsedIndicatorWidth)
-                .Height(MaterialNavigationRailStyles.IndicatorHeight)
-                .Style(() => selectedIndex() == index ? IndicatorStyle : null);
-            stateLayer = UI.Stack().Width(MaterialNavigationRailStyles.CollapsedIndicatorWidth)
-                .Height(MaterialNavigationRailStyles.IndicatorHeight)
-                .Style(MaterialNavigationRailStyles.StateLayer);
-            indicator.Add(stateLayer);
-            indicator.Add(icon);
-            contents = UI.Column(indicator, label).AlignItems(Align.Center)
-                .Gap(MaterialNavigationRailStyles.CollapsedIconLabelGap)
-                .Padding(new Insets(0, MaterialNavigationRailStyles.CollapsedItemVerticalPadding));
+            pillContent = UI.Stack(icon).AlignItems(Align.Center);
         }
 
-        StackLayout item = UI.Stack(contents).AlignItems(Align.Center).Style(() => MaterialNavigationRailStyles.Item(selectedIndex() == index, expanded))
+        var ripple = new MaterialRipple(MaterialNavigationRailStyles.InactiveContent) { ContentColorSource = ContentColor };
+        Node visual = ripple.Wrap(pillContent, item);
+        Node indicator = new RailIndicator(Selected, visual, width, height);
+        item.Add(expanded ? indicator : UI.Column(indicator, label).AlignItems(Align.Center)
+            .Gap(MaterialNavigationRailStyles.CollapsedIconLabelGap)
+            .Padding(new Insets(0, MaterialNavigationRailStyles.CollapsedItemVerticalPadding)));
+        item.Style(() => MaterialNavigationRailStyles.Item(Selected(), expanded))
             .MinHeight(expanded ? MaterialNavigationRailStyles.ExpandedItemHeight : MaterialNavigationRailStyles.CollapsedItemHeight)
-            .Selectable(() => selectedIndex() == index, () => onSelected(index), enterSelects: true)
+            .Selectable(Selected, () => onSelected(index), enterSelects: true)
             .Role(SemanticRole.Tab)
             .Semantics(s => s.Name(entry.Label))
             .Enabled(entry.IsEnabled);
-        stateLayer.InteractionStateFrom(item);
+        var press = new RailRipple(item, visual, ripple);
+        item.OnPointerPressed(press.PointerPressed);
+        item.AddInteractionFollower(press);
         return item;
+    }
+
+    // NavigationRail.kt animates the backdrop independently of the fixed-size ripple.
+    private sealed class RailIndicator : Layout, IAnimator
+    {
+        private readonly Node _backdrop = UI.Stack().Style(IndicatorStyle);
+        private readonly Size _size;
+        private Track _width, _opacity;
+
+        internal RailIndicator(Func<bool> selected, Node visual, float width, float height)
+        {
+            _size = new Size(width, height);
+            AddChild(_backdrop);
+            AddChild(visual);
+            Retarget(selected());
+            Binding<bool>.Start(this, selected, static (node, value) => ((RailIndicator)node).Retarget(value));
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            Size size = constraints.Constrain(_size);
+            float width = size.Width * Math.Clamp(_width.Value.X, 0, 1);
+            children[0].Measure(Constraints.Tight(new Size(width, size.Height)));
+            children[0].Place((size.Width - width) / 2, 0);
+            children[1].Measure(Constraints.Tight(size));
+            children[1].Place(0, 0);
+            return size;
+        }
+
+        private void Retarget(bool selected)
+        {
+            Vector4 target = new(selected ? 1f : 0f, 0, 0, 0);
+            if (WindowHost?.Clock is { ReducesMotion: false } clock && target != _width.Target)
+            {
+                _width.StartSpring(_width.Value, target, MaterialMotion.SpatialFast);
+                _opacity.StartSpring(_opacity.Value, target, MaterialMotion.EffectsDefault);
+                clock.Add(this);
+            }
+            else if (target != _width.Target || WindowHost is null)
+            {
+                WindowHost?.Clock.Remove(this);
+                _width.SnapTo(target);
+                _opacity.SnapTo(target);
+                UpdateVisual();
+            }
+        }
+
+        private void UpdateVisual()
+        {
+            _backdrop.GroupOpacity = _opacity.Value.X;
+            InvalidateLayout();
+        }
+
+        bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
+        {
+            bool running = _width.Advance(now, reduceMotion) | _opacity.Advance(now, reduceMotion);
+            UpdateVisual();
+            return running;
+        }
+
+        protected override void OnUnmount() => WindowHost?.Clock.Remove(this);
+    }
+
+    private sealed class RailRipple(Node item, Node visual, MaterialRipple ripple) : Node
+    {
+        private Point? _origin;
+        private bool _pressed;
+
+        internal void PointerPressed(PointerEventArgs e)
+        {
+            if (e.Handled || e.Button != PointerButton.Primary)
+                return;
+            Point origin = e.Position;
+            for (Node? current = visual; current is not null && current != item; current = current.Parent)
+                origin = new Point(origin.X - current.Bounds.X, origin.Y - current.Bounds.Y);
+            _origin = origin;
+        }
+
+        protected override void OnStateSourceChanged()
+        {
+            NodeInteraction state = item.GetInteraction();
+            bool pressed = item.IsEffectivelyEnabled && state.IsPressed;
+            if (pressed == _pressed)
+                return;
+            _pressed = pressed;
+            if (pressed)
+            {
+                Point center = new(visual.Bounds.Width / 2, visual.Bounds.Height / 2);
+                ripple.Press(state.IsKeyPressed ? center : _origin ?? center);
+            }
+            else if (item.IsEffectivelyEnabled)
+            {
+                ripple.Release();
+            }
+            else
+            {
+                ripple.Cancel();
+            }
+            _origin = null;
+        }
     }
 
     private static Style? s_indicator;

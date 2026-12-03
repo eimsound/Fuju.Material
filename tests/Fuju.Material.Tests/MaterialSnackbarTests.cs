@@ -1,6 +1,7 @@
 using Fuju.Accessibility;
 using Fuju.Input;
 using Fuju.Testing;
+using Fuju.Theming;
 using static Fuju.UI;
 
 namespace Fuju.Material.Tests;
@@ -16,19 +17,18 @@ public sealed class MaterialSnackbarTests
 
         Task<MaterialSnackbarResult> first = host.Show("Saved", duration: TimeSpan.FromSeconds(2));
         Task<MaterialSnackbarResult> second = host.Show("Next", duration: TimeSpan.FromSeconds(2));
+        ui.RunUntilIdle();
         Assert.IsNotNull(ui.FindByText("Saved"));
         Assert.IsNull(ui.TryFind(node => node is TextNode text && text.Content == "Next"), "only the active request is visible");
 
         ui.AdvanceTime(TimeSpan.FromSeconds(2));
         ui.RunUntilIdle();
         Assert.AreEqual(MaterialSnackbarResult.Dismissed, first.Result);
-        Assert.AreEqual(1, host.Children.Length, "the next queued snackbar is mounted");
-        Assert.AreEqual("Next", ((TextNode)host.Children[0].Children[0].Children[0]).Content,
-            "the queued message replaces the timed-out message in the mounted host tree");
+        Assert.IsNotNull(ui.FindByText("Next"), "the next queued snackbar is mounted");
         Assert.IsFalse(second.IsCompleted);
 
         ui.AdvanceTime(TimeSpan.FromSeconds(2));
-        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
         Assert.AreEqual(MaterialSnackbarResult.Dismissed, second.Result);
         Assert.AreEqual(0, ui.Host.Clock.RunningCount, "the timeout animator is removed on completion");
     }
@@ -47,7 +47,57 @@ public sealed class MaterialSnackbarTests
         Assert.IsTrue(ui.Press(Key.Enter));
         Assert.IsTrue(invoked);
         Assert.AreEqual(MaterialSnackbarResult.ActionPerformed, result.Result);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
         Assert.IsNull(ui.TryFind(node => node is TextNode text && text.Content == "Offline"));
+    }
+
+    [TestMethod]
+    public void HostFadesInAndRetainsAnExitingSurfaceWithoutExposingItsActions()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            var host = new MaterialSnackbarHost();
+            using UITest ui = UITest.Mount(() => Stack(host).Background(Color.White)
+                .Theme(MaterialTheme.Light), new Size(420, 240));
+            var content = (DynamicNode)host.Children[0];
+            var empty = ui.Capture()[210, 192];
+            Task<MaterialSnackbarResult> result = host.Show("Offline", "Retry");
+            ui.Window.Frame();
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(45));
+            Node surface = content.Content!;
+            var entering = ui.Capture()[210, 192];
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
+            var settled = ui.Capture()[210, 192];
+            Node action = ui.FindAccessible(SemanticRole.Button, "Retry").Node!;
+            Assert.AreNotEqual(empty, entering);
+            Assert.AreNotEqual(settled, entering);
+
+            host.Dismiss();
+            ui.Window.Frame();
+            Assert.AreEqual(MaterialSnackbarResult.Dismissed, result.Result);
+            Assert.IsTrue(surface.IsMounted && surface.IsExiting);
+            Assert.IsNull(content.Content);
+            Assert.IsFalse(ui.Focus(action), "the outgoing action is no longer focusable");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(45));
+            var exiting = ui.Capture()[210, 192];
+            Assert.AreNotEqual(empty, exiting);
+            Assert.AreNotEqual(settled, exiting);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
+            Assert.IsFalse(surface.IsMounted);
+
+            ui.Host.Clock.ReducesMotion = true;
+            host.Show("Reduced motion");
+            ui.RunUntilIdle();
+            Node reduced = content.Content!;
+            host.Dismiss();
+            ui.RunUntilIdle();
+            Assert.IsFalse(reduced.IsMounted, "reduced motion removes the outgoing item immediately");
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = null;
+        }
     }
 
     [TestMethod]
@@ -108,6 +158,16 @@ public sealed class MaterialSnackbarTests
         Rect dismissBounds = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Dismiss").Node!);
         Assert.IsGreaterThan(16f, hostBounds.Right - messageBounds.Right, "leading inset mirrors to the right in RTL");
         Assert.IsGreaterThanOrEqualTo(dismissBounds.Right, actionBounds.X, "the action row mirrors its trailing alignment");
+    }
+
+    [TestMethod]
+    public void SingleLineMessageIsVerticallyCenteredWithoutActions()
+    {
+        Node snackbar = MaterialSnackbar.Create("Saved").Width(300);
+        using UITest ui = UITest.Mount(() => Column(snackbar), new Size(360, 120));
+        Rect surface = UITest.BoundsOf(snackbar);
+        Rect message = UITest.BoundsOf(ui.FindByText("Saved"));
+        Assert.AreEqual(surface.Y + surface.Height / 2, message.Y + message.Height / 2, 0.5f);
     }
 
     [TestMethod]

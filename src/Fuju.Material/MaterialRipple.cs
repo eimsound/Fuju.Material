@@ -72,6 +72,7 @@ namespace Fuju.Material;
 /// </remarks>
 public sealed class MaterialRipple
 {
+    private Func<CornerRadii>? _shape;
     // Source: androidx.compose.material3 1.5.0, material3-ripple/src/commonMain/.../RippleAnimation.kt: 225 ms for
     // the radius with Compose's FastOutSlowInEasing, 75 ms fade in and 150 ms fade out, both linear, a start radius of
     // 30 % of the longer side, and 10 dp beyond half the diagonal for a bounded ripple.
@@ -207,7 +208,9 @@ public sealed class MaterialRipple
     /// repaints its indication as the animation runs. Set it before <see cref="Wrap(Node)"/> or
     /// <see cref="Wrap(Node, Node)"/>.
     /// </remarks>
-    public Func<CornerRadii>? Shape { get; init; }
+    public Func<CornerRadii>? Shape { get => _shape; init => _shape = value; }
+
+    internal void OverrideShape(Func<CornerRadii> shape) => _shape = shape;
 
     /// <summary>
     /// The role a disabled contained component's fill is drawn in, such as <see cref="MaterialColors.OnSurface"/>, or no

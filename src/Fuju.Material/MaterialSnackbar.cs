@@ -11,14 +11,21 @@ namespace Fuju.Material;
 /// <summary>Material 3 snackbar display and its single-message host.</summary>
 public sealed class MaterialSnackbarHost : Layout
 {
+    // Source: SnackbarHost.kt fades and scales from 80%. Fuju's enter/exit API accepts timed curves.
+    private static readonly MotionToken SpatialEnter = MotionToken.Define(new Motion(MaterialMotion.Short4, MaterialMotion.StandardDecelerate));
+    private static readonly MotionToken SpatialExit = MotionToken.Define(new Motion(MaterialMotion.Short3, MaterialMotion.StandardAccelerate));
+    private static readonly Motion Fade = new(MaterialMotion.Short2, Easing.Linear);
     private readonly Queue<Request> _pending = new();
-    private Request? _current;
-    private Node? _surface;
+    private readonly Signal<Request?> _current = new(null);
     private WindowHost? _window;
     private readonly Timeout _timeout;
 
     /// <summary>Creates a host that can be placed in a window's root layout.</summary>
-    public MaterialSnackbarHost() => _timeout = new Timeout(this);
+    public MaterialSnackbarHost()
+    {
+        _timeout = new Timeout(this);
+        AddChild(Dynamic(BuildSurface));
+    }
 
     /// <summary>Queues a message and completes with the action or dismissal outcome.</summary>
     /// <param name="message">The message to announce and display.</param>
@@ -53,13 +60,23 @@ public sealed class MaterialSnackbarHost : Layout
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        Size child = children.Count == 0 ? default :
-            children[0].Measure(new Constraints(0, Math.Max(0, constraints.MaxWidth - 32), 0, constraints.MaxHeight));
+        var childConstraints = new Constraints(0, Math.Max(0, constraints.MaxWidth - 32), 0, constraints.MaxHeight);
+        Size natural = default;
+        for (int i = 0; i < children.Count; i++)
+        {
+            Size child = children[i].Measure(childConstraints);
+            natural = new Size(Math.Max(natural.Width, child.Width), Math.Max(natural.Height, child.Height));
+        }
         Size size = constraints.Constrain(new Size(
-            float.IsFinite(constraints.MaxWidth) ? constraints.MaxWidth : child.Width + (children.Count == 0 ? 0 : 32),
-            float.IsFinite(constraints.MaxHeight) ? constraints.MaxHeight : child.Height + (children.Count == 0 ? 0 : 24)));
-        if (children.Count > 0)
-            children[0].Place((size.Width - child.Width) / 2, Math.Max(0, size.Height - child.Height - 24));
+            float.IsFinite(constraints.MaxWidth) ? constraints.MaxWidth : natural.Width + (children.Count == 0 ? 0 : 32),
+            float.IsFinite(constraints.MaxHeight) ? constraints.MaxHeight : natural.Height + (children.Count == 0 ? 0 : 24)));
+        for (int i = 0; i < children.Count; i++)
+        {
+            LayoutChild child = children[i];
+            // Outgoing surfaces keep their position beneath the next request during the fade.
+            Size measured = child.Size;
+            child.Place((size.Width - measured.Width) / 2, Math.Max(0, size.Height - measured.Height - 24));
+        }
         return size;
     }
 
@@ -67,7 +84,7 @@ public sealed class MaterialSnackbarHost : Layout
     protected override void OnMount()
     {
         _window = WindowHost;
-        if (_current is { } current)
+        if (_current.Peek() is { } current)
         {
             if (current.Duration is { } duration && _window is { IsShowing: true } window)
                 window.WakeAt(_timeout, window.Clock.Now + duration);
@@ -83,41 +100,50 @@ public sealed class MaterialSnackbarHost : Layout
         _window?.CancelWake(_timeout);
         _window?.Clock.Remove(_timeout);
         _window = null;
-        _current?.Completion.TrySetResult(MaterialSnackbarResult.Dismissed);
-        _current = null;
+        _current.Peek()?.Completion.TrySetResult(MaterialSnackbarResult.Dismissed);
+        _current.Value = null;
         while (_pending.TryDequeue(out Request? request))
             request.Completion.TrySetResult(MaterialSnackbarResult.Dismissed);
-        if (_surface is not null)
-            RemoveChildAt(0);
-        _surface = null;
     }
 
     private void ShowNext()
     {
-        if (_current is not null || !_pending.TryDequeue(out Request? request))
+        if (_current.Peek() is not null || !_pending.TryDequeue(out Request? request))
             return;
-        _current = request;
-        _surface = MaterialSnackbar.Create(request.Message, request.ActionLabel,
-            request.ActionLabel is null ? null : () => Finish(MaterialSnackbarResult.ActionPerformed),
-            request.WithDismissAction ? Dismiss : null, request.ActionOnNewLine);
-        AddChild(_surface);
+        _current.Value = request;
         _window?.Announce(request.Message, LiveRegion.Polite);
-        InvalidateLayout();
         if (request.Duration is { } duration && _window is { IsShowing: true } window)
             window.WakeAt(_timeout, window.Clock.Now + duration);
     }
 
+    private Node? BuildSurface()
+    {
+        if (_current.Value is not { } request)
+            return null;
+        return MaterialSnackbar.Create(request.Message, request.ActionLabel,
+                request.ActionLabel is null ? null : () => FinishRequest(request, MaterialSnackbarResult.ActionPerformed),
+                request.WithDismissAction ? () => FinishRequest(request, MaterialSnackbarResult.Dismissed) : null,
+                request.ActionOnNewLine)
+            .Enter(static s => s.Opacity(0).Scale(0.8f), SpatialEnter)
+            .Exit(static s => s.Opacity(0).Scale(0.8f), SpatialExit)
+            .EnterTiming(StyleProperties.Opacity, Fade)
+            .ExitTiming(StyleProperties.Opacity, Fade);
+    }
+
+    private void FinishRequest(Request request, MaterialSnackbarResult result)
+    {
+        if (ReferenceEquals(_current.Peek(), request))
+            Finish(result);
+    }
+
     private void Finish(MaterialSnackbarResult result)
     {
-        Request? done = _current;
+        Request? done = _current.Peek();
         if (done is null)
             return;
         _window?.CancelWake(_timeout);
         _window?.Clock.Remove(_timeout);
-        _current = null;
-        if (_surface is not null)
-            RemoveChildAt(0);
-        _surface = null;
+        _current.Value = null;
         try
         {
             if (result == MaterialSnackbarResult.ActionPerformed)
@@ -127,7 +153,6 @@ public sealed class MaterialSnackbarHost : Layout
         {
             done.Completion.TrySetResult(result);
             ShowNext();
-            InvalidateLayout();
         }
     }
 
@@ -194,7 +219,7 @@ public static class MaterialSnackbar
         {
             text.Grow();
             Node[] children = actions.Count == 0 ? [text] : [text, .. actions];
-            body = Row(children).AlignItems(Align.Center).Padding(contentInsets);
+            body = Row(children).AlignItems(Align.Center).Padding(contentInsets).MinHeight(48);
         }
 
         // Source: SnackbarTokens.kt single-line (48 dp) and two-line (68 dp) minimum heights.
@@ -205,8 +230,8 @@ public static class MaterialSnackbar
 
     private static Node ActionButton(string label, Action onAction, ColorToken color)
     {
-        Node content = Text(label).TextStyle(MaterialTypography.LabelLarge).Foreground(color)
-            .Padding(new Insets(8, 0)).MinHeight(48).MinWidth(48);
+        Node content = Stack(Text(label).TextStyle(MaterialTypography.LabelLarge).Foreground(color))
+            .AlignItems(Align.Center).Padding(new Insets(8, 0)).MinHeight(48).MinWidth(48);
         Node button = new MaterialRipple(color, MaterialShapes.Full) { FocusIndicator = MaterialFocusIndicator.InsetRing }
             .Wrap(content).Clickable(onAction).Role(SemanticRole.Button).AccessibleName(label).ClicksOnEnter();
         return button;

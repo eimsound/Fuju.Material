@@ -10,6 +10,41 @@ namespace Fuju.Material.Tests;
 public sealed class MaterialSearchBarTests
 {
     [TestMethod]
+    public void DockedResultsFadeWhileLeavingTheOwnerFieldFocused()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            var search = MaterialSearchBar.Create(static () => "", static _ => { }, "Search", static _ => { },
+                () => Text("Result").Padding(24));
+            using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 280));
+            Assert.IsTrue(ui.Focus(search.Field));
+            TestWindow popup = ui.Window.Popups[0];
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(180));
+            var entering = popup.TestRenderer.Capture()[8, 20];
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+            var entered = popup.TestRenderer.Capture()[8, 20];
+            Assert.AreNotEqual(entered, entering);
+            Assert.IsTrue(entering.A > 0, "the popup is partway through its fade");
+
+            Assert.IsTrue(ui.Press(Key.Escape));
+            Assert.IsFalse(search.IsExpanded);
+            Assert.IsTrue(search.Field.IsFocused);
+            Assert.IsFalse(popup.IsClosed);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(145));
+            var exiting = popup.TestRenderer.Capture()[8, 20];
+            Assert.AreNotEqual(entered, exiting);
+            Assert.IsTrue(exiting.A > 0, "the closing popup is still painting");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(450));
+            Assert.IsTrue(popup.IsClosed);
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = null;
+        }
+    }
+
+    [TestMethod]
     public void FocusTypingEscapeAndEnterDriveTheExpandedSearchPresentation()
     {
         string query = string.Empty;
@@ -98,6 +133,25 @@ public sealed class MaterialSearchBarTests
         Assert.IsTrue(ui.Press(Key.Enter));
         Assert.AreEqual("palette!", submitted, "Enter submits after the active result is removed");
         Assert.AreEqual("first", activated, "a removed result is not activated through a stale reference");
+    }
+
+    [TestMethod]
+    public void KeyboardSelectionScrollsOverflowingResultsIntoView()
+    {
+        string? activated = null;
+        var search = MaterialSearchBar.Create(static () => "", static _ => { }, "Search", static _ => { },
+            () => Column(Enumerable.Range(1, 24).Select(index =>
+                MaterialButton.Text($"Result {index}", () => activated = $"Result {index}")).ToArray()));
+        using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 280));
+        Assert.IsTrue(ui.Focus(search.Field));
+        var viewport = (ScrollViewNode)search.Popup.Popup!.Root!;
+        Assert.AreEqual(0f, viewport.ScrollOffset.Y);
+        Assert.IsTrue(ui.Press(Key.ArrowUp), "up wraps from the field to the last result");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        Assert.IsGreaterThan(0f, viewport.ScrollOffset.Y);
+        Assert.IsTrue(search.Field.IsFocused);
+        Assert.IsTrue(ui.Press(Key.Enter));
+        Assert.AreEqual("Result 24", activated);
     }
 
     [TestMethod]

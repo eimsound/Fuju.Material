@@ -1,0 +1,61 @@
+using Fuju.Theming;
+using Fuju.Animation;
+
+namespace Fuju.Material;
+
+/// <summary>Material 3 TimePicker roles and geometry transcribed from TimePickerTokens.kt.</summary>
+public static class Material3TimePickerTokens
+{
+    // Source: androidx.compose.material3 1.5.0, commit 919e948eaa351c590e7e6fc89d4014fad7a6e78c,
+    // tokens/TimePickerTokens.kt and TimePicker.kt. Clock dial size 256, selected selector 48, track 2, center 8.
+    /// <summary>Clock dial diameter in logical pixels.</summary>
+    public const float DialSize = 256;
+    /// <summary>Selected dial handle diameter in logical pixels.</summary>
+    public const float SelectorSize = 48;
+    /// <summary>Dial selector line width in logical pixels.</summary>
+    public const float SelectorTrackWidth = 2;
+    /// <summary>Dial selector centre diameter in logical pixels.</summary>
+    public const float SelectorCenterSize = 8;
+    /// <summary>Time segment width in logical pixels.</summary>
+    public const float TimeSegmentWidth = 96;
+    /// <summary>Time segment height in logical pixels.</summary>
+    public const float TimeSegmentHeight = 80;
+    /// <summary>Vertical AM/PM selector width in logical pixels.</summary>
+    public const float PeriodWidth = 52;
+    /// <summary>Vertical AM/PM selector height in logical pixels.</summary>
+    public const float PeriodHeight = 80;
+    /// <summary>Horizontal AM/PM selector width in logical pixels.</summary>
+    public const float PeriodHorizontalWidth = 216;
+    /// <summary>Horizontal AM/PM selector height in logical pixels.</summary>
+    public const float PeriodHorizontalHeight = 38;
+    /// <summary>Outer clock label radius in logical pixels.</summary>
+    public const float DialLabelRadius = 96;
+    /// <summary>Inner 24-hour label radius in logical pixels.</summary>
+    public const float DialInnerRadius = 60;
+    /// <summary>Clock/input crossfade timing from Material motion.</summary>
+    // Ours: the pinned Compose Crossfade resolves DefaultEffects through an effects spring. Fuju's Show enter/exit
+    // contract is duration based, so use the matching standard decelerate/accelerate opacity timing below.
+    public static readonly MotionToken ModeTransition = MotionToken.Define(Animation.Motion.Milliseconds(250, MaterialMotion.StandardDecelerate)); // Source: pinned TimePicker.kt Crossfade; duration approximation of DefaultEffects.
+    /// <summary>Compose Crossfade enter timing approximation (DefaultEffects).</summary>
+    public static readonly Animation.Motion ModeTransitionEnter = Animation.Motion.Milliseconds(250, MaterialMotion.StandardDecelerate); // Source: pinned TimePicker.kt Crossfade; duration approximation of DefaultEffects.
+    /// <summary>Compose Crossfade exit timing approximation (FastEffects).</summary>
+    public static readonly Animation.Motion ModeTransitionExit = Animation.Motion.Milliseconds(167, MaterialMotion.StandardAccelerate); // Source: pinned TimePicker.kt Crossfade; duration approximation of FastEffects.
+    /// <summary>Clock dial surface role.</summary>
+    public static readonly ColorToken Dial = ColorToken.DefineAlias(MaterialColors.SurfaceContainerHighest, HighContrastRole.ButtonFace);
+    /// <summary>Selected indicator role.</summary>
+    public static readonly ColorToken Selected = ColorToken.DefineAlias(MaterialColors.Primary, HighContrastRole.Highlight);
+    /// <summary>Text on the selected indicator.</summary>
+    public static readonly ColorToken SelectedText = ColorToken.DefineAlias(MaterialColors.OnPrimary, HighContrastRole.HighlightText);
+    /// <summary>Unselected dial label role.</summary>
+    public static readonly ColorToken UnselectedText = ColorToken.DefineAlias(MaterialColors.OnSurface, HighContrastRole.WindowText);
+    /// <summary>Selected hour and minute segment background role.</summary>
+    public static readonly ColorToken SegmentSelected = ColorToken.DefineAlias(MaterialColors.PrimaryContainer, HighContrastRole.Highlight);
+    /// <summary>Selected hour and minute segment foreground role.</summary>
+    public static readonly ColorToken SegmentSelectedText = ColorToken.DefineAlias(MaterialColors.OnPrimaryContainer, HighContrastRole.HighlightText);
+    /// <summary>Selected AM/PM background role.</summary>
+    public static readonly ColorToken PeriodSelected = ColorToken.DefineAlias(MaterialColors.TertiaryContainer, HighContrastRole.Highlight);
+    /// <summary>Selected AM/PM foreground role.</summary>
+    public static readonly ColorToken PeriodSelectedText = ColorToken.DefineAlias(MaterialColors.OnTertiaryContainer, HighContrastRole.HighlightText);
+    /// <summary>Time picker container role.</summary>
+    public static readonly ColorToken Surface = ColorToken.DefineAlias(MaterialColors.SurfaceContainerHigh, HighContrastRole.Window);
+}
