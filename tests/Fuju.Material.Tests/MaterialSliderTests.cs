@@ -274,6 +274,72 @@ public sealed class MaterialSliderTests
             "and the inactive track lies left of it");
     }
 
+    [TestMethod]
+    public void TrackFollowsTheHandleWhenTheValueChangesAndWhileItIsDragged()
+    {
+        Signal<double> value = new(0.25);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
+        AssertSingleTrackFollowsHandle(ui, slider, "as mounted");
+
+        value.Value = 0.75;
+        ui.RunUntilIdle();
+        AssertSingleTrackFollowsHandle(ui, slider, "after a programmatic change");
+
+        Point thumb = UITest.CenterOf(slider.Thumb);
+        Point left = new(thumb.X - 60, thumb.Y);
+        ui.Window.Move(thumb); ui.Window.Down(thumb); ui.RunUntilIdle();
+        ui.Window.Move(left); ui.RunUntilIdle();
+        AssertSingleTrackFollowsHandle(ui, slider, "while the handle is dragged");
+        ui.Window.Up(left); ui.RunUntilIdle();
+        AssertSingleTrackFollowsHandle(ui, slider, "after the drag");
+    }
+
+    [TestMethod]
+    public void RangeTrackFollowsBothHandlesWhenAValueChanges()
+    {
+        Signal<double> start = new(0.25), end = new(0.75);
+        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+            () => end.Value, v => end.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
+        AssertRangeTrackFollowsHandles(ui, slider, "as mounted");
+
+        start.Value = 0.5;
+        ui.RunUntilIdle();
+        AssertRangeTrackFollowsHandles(ui, slider, "after the start value changed");
+
+        end.Value = 0.9;
+        ui.RunUntilIdle();
+        AssertRangeTrackFollowsHandles(ui, slider, "after the end value changed");
+    }
+
+    private static void AssertSingleTrackFollowsHandle(UITest ui, MaterialSliderNode slider, string stage)
+    {
+        Image shot = ui.Capture();
+        float middle = TrackMiddle(UITest.BoundsOf(slider));
+        float centre = UITest.CenterOf(slider.Thumb).X;
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active)), shot[(int)centre - 11, (int)middle],
+            $"{stage}: the active track reaches the gap beside the handle");
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Inactive)), shot[(int)centre + 11, (int)middle],
+            $"{stage}: the inactive track starts past the gap beside the handle");
+    }
+
+    private static void AssertRangeTrackFollowsHandles(UITest ui, MaterialRangeSliderNode slider, string stage)
+    {
+        Image shot = ui.Capture();
+        float middle = TrackMiddle(UITest.BoundsOf(slider));
+        float low = UITest.CenterOf(slider.StartThumb).X;
+        float high = UITest.CenterOf(slider.EndThumb).X;
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active)), shot[(int)low + 11, (int)middle],
+            $"{stage}: the active track covers the gap above the start thumb");
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active)), shot[(int)high - 11, (int)middle],
+            $"{stage}: the active track reaches the gap below the end thumb");
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Inactive)), shot[(int)low - 11, (int)middle],
+            $"{stage}: the inactive track ends before the start thumb");
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Inactive)), shot[(int)high + 11, (int)middle],
+            $"{stage}: the inactive track resumes after the end thumb");
+    }
+
     private static float TrackTop(Rect slider) =>
         slider.Y + ((MaterialSliderStyles.TargetHeight - MaterialSliderStyles.TrackHeight) / 2);
 

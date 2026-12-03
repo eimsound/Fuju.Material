@@ -79,7 +79,11 @@ public sealed class MaterialSliderNode : Layout
     private double CurrentValue => Math.Clamp(double.IsNaN(_intermediate) ? Reactive.Untracked(_value) : _intermediate, _minimum, _maximum);
     private double CurrentFraction => (_maximum > _minimum) ? (CurrentValue - _minimum) / (_maximum - _minimum) : 0;
 
-    private void Changed() { if (IsMounted) InvalidateOwnLayout(); }
+    /// <summary>
+    /// Lays the handle out again and repaints the track: its segments follow the value, and a child whose bounds do not
+    /// change is not repainted by the parent's own invalidation.
+    /// </summary>
+    private void Changed() { if (IsMounted) { InvalidateOwnLayout(); _track.InvalidatePaint(); } }
 
     /// <summary>
     /// Where a fraction sits along the axis in this node's own, unmirrored coordinates: on the discrete
@@ -140,7 +144,13 @@ public sealed class MaterialSliderNode : Layout
         return IsRightToLeft ? 1 - fraction : fraction;
     }
 
-    private void Move(double f) { _intermediate = _minimum + (Math.Clamp(f, 0, 1) * (_maximum - _minimum)); _set(Snap(_intermediate)); InvalidateOwnLayout(); }
+    private void Move(double f)
+    {
+        _intermediate = _minimum + (Math.Clamp(f, 0, 1) * (_maximum - _minimum));
+        _set(Snap(_intermediate));
+        InvalidateOwnLayout();
+        _track.InvalidatePaint();
+    }
     private double Snap(double value) => SliderMath.Snap(value, _minimum, _maximum, _steps);
     private static void Place(LayoutChild c, float x, float y, float w, float h) { c.Measure(Constraints.Tight(new Size(MathF.Max(0, w), MathF.Max(0, h)))); c.Place(x, y); }
     internal static void Validate(double min, double max, int steps) { if (!double.IsFinite(min) || !double.IsFinite(max) || max <= min) throw new ArgumentOutOfRangeException(nameof(max)); ArgumentOutOfRangeException.ThrowIfNegative(steps); }
@@ -179,7 +189,8 @@ public sealed class MaterialRangeSliderNode : Layout
     private double Separation => _steps == 0 ? 0 : (_maximum - _minimum) / (_steps + 1);
     private void SetStart(double value) { _setStart(Math.Clamp(value, _minimum, Math.Max(_minimum, High - Separation))); }
     private void SetEnd(double value) { _setEnd(Math.Clamp(value, Math.Min(_maximum, Low + Separation), _maximum)); }
-    private void Changed() { if (IsMounted) InvalidateOwnLayout(); }
+    /// <summary>Lays the handles out again and repaints the track, whose segments follow both values.</summary>
+    private void Changed() { if (IsMounted) { InvalidateOwnLayout(); _track.InvalidatePaint(); } }
     private float Axis(double fraction) => MaterialSliderGeometry.Along((float)Math.Clamp(fraction, 0, 1), _steps, _travel);
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
@@ -214,7 +225,14 @@ public sealed class MaterialRangeSliderNode : Layout
         else { InvalidateOwnLayout(); }
     }
     private double PointFraction(float x) { double f = Math.Clamp((x - (MaterialSliderStyles.HandleWidth / 2)) / MathF.Max(_travel, 1), 0, 1); return IsRightToLeft ? 1 - f : f; }
-    private void Move(double f) { double v = _minimum + (Math.Clamp(f, 0, 1) * (_maximum - _minimum)); if (_dragStart) SetStart(SliderMath.Snap(v, _minimum, _maximum, _steps)); else SetEnd(SliderMath.Snap(v, _minimum, _maximum, _steps)); InvalidateOwnLayout(); }
+    private void Move(double f)
+    {
+        double v = _minimum + (Math.Clamp(f, 0, 1) * (_maximum - _minimum));
+        if (_dragStart) SetStart(SliderMath.Snap(v, _minimum, _maximum, _steps));
+        else SetEnd(SliderMath.Snap(v, _minimum, _maximum, _steps));
+        InvalidateOwnLayout();
+        _track.InvalidatePaint();
+    }
     private static void Place(LayoutChild c, float x, float y, float w, float h) { c.Measure(Constraints.Tight(new Size(MathF.Max(0, w), MathF.Max(0, h)))); c.Place(x, y); }
 }
 
