@@ -449,23 +449,6 @@ public sealed class MaterialSliderTests
         ui.Window.Up(UITest.CenterOf(slider.EndThumb)); ui.RunUntilIdle();
     }
 
-    private static int RunLength(Image shot, int centre, int row, Pixel colour)
-    {
-        int count = 0;
-        for (int x = centre - 4; x <= centre + 4; x++)
-            if (Pixel.Distance(colour, shot[x, row]) <= 2)
-                count++;
-        return count;
-    }
-
-    private static float TrackTop(Rect slider) =>
-        slider.Y + ((MaterialSliderStyles.TargetHeight - MaterialSliderStyles.TrackHeight) / 2);
-
-    private static float TrackMiddle(Rect slider) => TrackTop(slider) + (MaterialSliderStyles.TrackHeight / 2);
-
-    private static void AssertSameColour(Pixel expected, Pixel actual, string message) =>
-        Assert.IsLessThan(3, Pixel.Distance(expected, actual), message);
-
     [TestMethod]
     public void SliderTokensUseMaterialRolesAndSystemColoursInHighContrast()
     {
@@ -535,5 +518,22 @@ public sealed class MaterialSliderTests
         ui.Window.Move(left); ui.Window.Down(left); ui.RunUntilIdle();
         ui.Window.Move(outwardLeft); ui.RunUntilIdle(); ui.Window.Up(outwardLeft); ui.RunUntilIdle();
         Assert.IsTrue(end.Value > 0.68, $"left thumb should update end: {start.Value}, {end.Value}");
+    }
+
+    private static float TrackTop(Rect slider) =>
+        slider.Y + ((MaterialSliderStyles.TargetHeight - MaterialSliderStyles.TrackHeight) / 2);
+
+    private static float TrackMiddle(Rect slider) => TrackTop(slider) + (MaterialSliderStyles.TrackHeight / 2);
+
+    private static void AssertSameColour(Pixel expected, Pixel actual, string message) =>
+        Assert.IsLessThan(3, Pixel.Distance(expected, actual), message);
+
+    private static int RunLength(Image shot, int centre, int row, Pixel colour)
+    {
+        int count = 0;
+        for (int x = centre - 4; x <= centre + 4; x++)
+            if (Pixel.Distance(colour, shot[x, row]) <= 2)
+                count++;
+        return count;
     }
 }

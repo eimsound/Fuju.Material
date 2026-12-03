@@ -15,8 +15,9 @@ The geometry follows [Material slider specs](https://m3.material.io/components/s
   corner (`TrackInsideCornerSize`) at an end that faces a handle;
 - the inactive track breaks off 8 dp — half a handle plus the 6 dp `ActiveHandleLeadingSpace` gap — either side of a
   handle, so the surface shows through the gap rather than the track colour;
-- a 4 by 44 dp pill handle, 2 dp wide while pressed, keyboard-held or visibly focused, the way Compose's default thumb
-  swaps its size (there, and here, without an animation);
+- a 4 by 44 dp pill handle, 2 dp wide while pressed, keyboard-held or visibly focused. It swaps that width with no
+  animation because the reference has none: Compose Material 3 1.5.0's `Slider.kt` holds no `animate*`, `Animatable`,
+  `tween` or `spring`, and `SliderDefaults.Thumb` sizes a spacer to half the width while an interaction is on;
 - 4 dp stop marks at the ends of the track, one corner size (8 dp) inside, and for a range slider at the start too;
 - discrete ticks spread over the track inside its corners, skipping the ticks the stop marks stand at and the ticks in
   the gaps beside a thumb, drawn in the role Compose gives the stop of an active (inactive container) or an inactive
@@ -42,3 +43,6 @@ quads and shared theme roles; the track, its stop marks and its ticks are painte
 palette; Fuju maps active roles to system highlight colors and disabled roles to GrayText. Disabled opacity values use
 the baseline light and dark OnSurface colors, as Fuju tokens cannot alias another role with alpha; app overrides of
 OnSurface therefore do not change disabled slider colours.
+
+Sliders animate nothing: there is no handle-width, track, tick or state transition in the reference, so a press, a
+keyboard step and a pointer drag all repaint immediately. Motion here would be an addition rather than a specification.
