@@ -4,6 +4,7 @@ using Fuju.Accessibility;
 using System.Numerics;
 using Fuju.Animation;
 using Fuju.Graphics;
+using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Styling;
 using Fuju.Theming;
@@ -127,12 +128,16 @@ public static class MaterialNavigationBar
             float indicatorHeight = position == MaterialNavigationIconPosition.Start ? 40 : 32;
             StackLayout indicator = Stack().Width(56).Height(indicatorHeight).AlignItems(Align.Center);
             indicator.Add(indicators[index] = new MaterialNavigationBarIndicatorNode(motion, indicatorHeight, index));
+            // NavigationBar.kt's IndicatorRipple: the indication is clipped to the 56 by 32 indicator, while the whole
+            // item stays the click target, so the ripple and the focus ring are the pill rather than the item.
             var ripple = new MaterialRipple(MaterialNavigationBarStyles.SelectedColor, MaterialShapes.Full)
             {
                 ContentColorSource = () => selected() == index ? MaterialNavigationBarStyles.SelectedColor : MaterialNavigationBarStyles.InactiveColor,
-                FocusIndicator = MaterialFocusIndicator.Opacity,
             };
-            indicator.Add(Stack(icon).AlignItems(Align.Center).Width(56).Height(indicatorHeight));
+            Node iconBox = Stack(icon).AlignItems(Align.Center).Width(56).Height(indicatorHeight);
+            var shell = Stack();
+            Node surface = ripple.Wrap(iconBox, shell);
+            indicator.Add(surface);
             if (!alwaysLabel && position == MaterialNavigationIconPosition.Top)
                 indicator.Translate(() => new Point(0, 12 * (1 - Math.Clamp(motion.Progress.Value.X, 0, 1))));
             if (alwaysLabel) label.Opacity(1);
@@ -140,15 +145,16 @@ public static class MaterialNavigationBar
             Node content = position == MaterialNavigationIconPosition.Top
                 ? Column(indicator, label).AlignItems(Align.Center).Gap(6).Padding(4)
                 : Row(indicator, label).AlignItems(Align.Center).Gap(4).Padding(new Insets(8, 12));
-            // The ripple surface is the destination's actual click/focus target, so its built-in
-            // press handling owns the ripple lifecycle while the indicator animates underneath it.
-            Node item = ripple.Wrap(content)
+            shell.Add(content);
+            Node item = shell
                 .MinHeight(64)
                 .Foreground(selected() == index ? MaterialNavigationBarStyles.SelectedColor : MaterialNavigationBarStyles.InactiveColor)
                 .Selectable(() => selected() == index, () => Select(index), enterSelects: true).Enabled(entry.IsEnabled)
-                .Style(() => MaterialNavigationBarStyles.StateLayerFor(selected() == index))
                 .Style(MaterialNavigationBarStyles.Disabled)
                 .Role(SemanticRole.Tab).Semantics(s => s.Name(entry.Label));
+            var press = new MaterialNavigationBarRipplePress(item, surface, ripple);
+            item.OnPointerPressed(press.PointerPressed);
+            item.AddInteractionFollower(press);
             item.TestId($"navigation-item-{index}");
             if (!shortBar || arrangement == MaterialShortNavigationArrangement.EqualWeight) item.Grow(1);
             items.Add(group.Add(item, () => selected() == index, () => Select(index), isEnabled: () => entry.IsEnabled));
@@ -274,6 +280,47 @@ internal sealed class MaterialNavigationBarMotionHost : Layout, IAnimator
             indicator.RefreshLayout();
         InvalidateLayout();
         InvalidatePaint();
+    }
+}
+
+/// <summary>Drives the indicator's ripple from the item's own press and keyboard state, as the rail does.</summary>
+internal sealed class MaterialNavigationBarRipplePress(Node item, Node surface, MaterialRipple ripple) : Node
+{
+    private Point? _origin;
+    private bool _pressed;
+
+    internal void PointerPressed(PointerEventArgs e)
+    {
+        if (e.Handled || e.Button != PointerButton.Primary)
+            return;
+        Point origin = e.Position;
+        for (Node? current = surface; current is not null && current != item; current = current.Parent)
+            origin = new Point(origin.X - current.Bounds.X, origin.Y - current.Bounds.Y);
+        _origin = origin;
+    }
+
+    protected override void OnStateSourceChanged()
+    {
+        NodeInteraction state = item.GetInteraction();
+        bool pressed = item.IsEffectivelyEnabled && state.IsPressed;
+        if (pressed == _pressed)
+            return;
+        _pressed = pressed;
+        if (pressed)
+        {
+            Point centre = new(surface.Bounds.Width / 2, surface.Bounds.Height / 2);
+            ripple.Press(state.IsKeyPressed ? centre : _origin ?? centre);
+        }
+        else if (item.IsEffectivelyEnabled)
+        {
+            ripple.Release();
+        }
+        else
+        {
+            ripple.Cancel();
+        }
+
+        _origin = null;
     }
 }
 

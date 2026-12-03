@@ -153,6 +153,74 @@ public sealed class MaterialNavigationTests
     }
 
     [TestMethod]
+    public void DrawerItemIsTheIndicatorAndKeepsItsLabelInsideTheDrawer()
+    {
+        var selected = new Signal<int>(0);
+        Node drawer = MaterialNavigationDrawer.CreatePermanent(() => selected.Value, i => selected.Value = i,
+            Entries(), Text("Page"));
+        using UITest ui = UITest.Mount(() => Row(drawer), new Size(900, 500));
+        Rect sheet = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Navigation, "Primary navigation").Node!);
+        Rect first = UITest.BoundsOf(ui.FindByTestId("navigation-drawer-entry-0"));
+        Rect label = UITest.BoundsOf(ui.FindByText(Entries()[0].Label));
+
+        Assert.AreEqual(MaterialNavigationDrawerStyles.ContainerWidth - 24, first.Width, 0.5f,
+            "the item is the pill: the container's width less a 12 pixel inset on each side");
+        Assert.AreEqual(MaterialNavigationDrawerStyles.IndicatorHeight, first.Height, 0.5f);
+        Assert.IsLessThanOrEqualTo(sheet.Right, label.Right, "the label stays inside the drawer");
+        Assert.IsGreaterThanOrEqualTo(first.X, label.X, "and inside the item");
+    }
+
+    [TestMethod]
+    public void DrawerRoundsItsEndCornersOnly()
+    {
+        var selected = new Signal<int>(0);
+        Node drawer = MaterialNavigationDrawer.CreatePermanent(() => selected.Value, i => selected.Value = i,
+            Entries(), Text("Page"));
+        using UITest ui = UITest.Mount(() => Row(drawer).Theme(MaterialTheme.Light), new Size(900, 500));
+        Image shot = ui.Capture();
+        Rect sheet = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Navigation, "Primary navigation").Node!);
+        Pixel page = shot[(int)sheet.Right + 12, (int)sheet.Y + 12];
+        Pixel drawerSurface = shot[(int)sheet.X + 20, (int)sheet.Bottom - 6];
+
+        Assert.IsGreaterThan(6, Pixel.Distance(drawerSurface, page), "the drawer is not the page");
+        Assert.IsLessThan(6, Pixel.Distance(shot[(int)sheet.X + 1, (int)sheet.Y + 1], drawerSurface),
+            "the drawer's start corners stay square");
+        Assert.IsLessThan(6, Pixel.Distance(shot[(int)sheet.Right - 1, (int)sheet.Y + 1], page),
+            "the drawer's end corners are rounded by 16");
+        Assert.IsLessThan(6, Pixel.Distance(shot[(int)sheet.Right - 1, (int)sheet.Y + 30], drawerSurface),
+            "and the rest of the end edge is the drawer's surface");
+    }
+
+    [TestMethod]
+    public void BarIndicationStaysInsideTheIndicatorRatherThanTheWholeItem()
+    {
+        var selected = new Signal<int>(0);
+        using var ui = UITest.Mount(() => Column(MaterialNavigationBar.Create(() => selected.Value, i => selected.Value = i,
+                Entries()).Width(360)).Theme(MaterialTheme.Light), new Size(380, 120));
+        ui.RunUntilIdle();
+        Rect item = UITest.BoundsOf(ui.FindByTestId("navigation-item-1"));
+        Image resting = ui.Capture();
+        Pixel labelArea = resting[(int)item.X + 6, (int)item.Bottom - 6];
+
+        Point overLabel = new(item.X + (item.Width / 2), item.Bottom - 6);
+        ui.Window.Move(overLabel);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(150));
+        Image hovered = ui.Capture();
+        Assert.AreEqual(labelArea, hovered[(int)item.X + 6, (int)item.Bottom - 6],
+            "hovering the label draws no state layer over the item");
+
+        ui.Window.Down(overLabel);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(90));
+        Image pressed = ui.Capture();
+        Assert.IsGreaterThan(0, ImageComparison.Compare(hovered, pressed, 0).DifferentPixels,
+            "the press is still shown, inside the indicator");
+        Assert.AreEqual(labelArea, pressed[(int)item.X + 6, (int)item.Bottom - 6],
+            "and not over the item's label area");
+        ui.Window.Up(overLabel);
+        ui.RunUntilIdle();
+    }
+
+    [TestMethod]
     public void ModalDrawerMovesFocusTrapsTabBlocksBackgroundAndRestoresFocusOnDismissal()
     {
         var open = new Signal<bool>(false);

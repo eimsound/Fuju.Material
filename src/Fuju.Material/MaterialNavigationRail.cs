@@ -168,7 +168,9 @@ public static class MaterialNavigationRailStyles
 
     private static Style BuildItem(bool selected, bool expanded)
     {
-        ColorToken content = selected ? expanded ? ExpandedActiveContent : ActiveContent : InactiveContent;
+        // NavigationRailColorTokens: the active label is secondary in both modes and the active icon onSecondaryContainer,
+        // so the parts set their own colour and the item keeps the inactive one for anything else.
+        ColorToken content = InactiveContent;
         var style = new Style()
             .Foreground(content)
             .CornerRadius(IndicatorRadius)
@@ -269,7 +271,9 @@ public static class MaterialNavigationRail
             : UI.Stack().Width(MaterialNavigationRailStyles.IconSize).Height(MaterialNavigationRailStyles.IconSize);
         TextNode label = UI.Text(entry.Label)
             .TextStyle(expanded ? MaterialTypography.LabelLarge : MaterialTypography.LabelMedium)
+            .Foreground(() => Selected() ? MaterialNavigationRailStyles.ActiveContent : MaterialNavigationRailStyles.InactiveContent)
             .MaxLines(1);
+        icon.Foreground(() => Selected() ? MaterialNavigationRailStyles.ExpandedActiveContent : MaterialNavigationRailStyles.InactiveContent);
         bool Selected() => selectedIndex() == index;
         ColorToken ContentColor() => Selected()
             ? expanded ? MaterialNavigationRailStyles.ExpandedActiveContent : MaterialNavigationRailStyles.ActiveContent

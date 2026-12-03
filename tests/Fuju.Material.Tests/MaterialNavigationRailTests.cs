@@ -52,6 +52,22 @@ public sealed class MaterialNavigationRailTests
     }
 
     [TestMethod]
+    public void RailActiveLabelIsSecondaryAndItsIconOnSecondaryContainer()
+    {
+        // NavigationRailColorTokens: ItemActiveLabelText is secondary in the collapsed and the expanded form, and
+        // ItemActiveIcon is onSecondaryContainer; both hover and press layers are onSecondaryContainer.
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.Secondary), MaterialTheme.Light.Get(MaterialNavigationRailStyles.ActiveContent));
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.OnSecondaryContainer), MaterialTheme.Light.Get(MaterialNavigationRailStyles.ExpandedActiveContent));
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.OnSurfaceVariant), MaterialTheme.Light.Get(MaterialNavigationRailStyles.InactiveContent));
+
+        Color hover = MaterialTheme.Light.Get(MaterialNavigationRailStyles.HoverLayer);
+        Assert.AreEqual(Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Hover), hover,
+            "the inactive hover layer is onSecondaryContainer, as the rail's colour tokens say");
+        Color pressed = MaterialTheme.Light.Get(MaterialNavigationRailStyles.PressedLayer);
+        Assert.AreEqual(Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Pressed), pressed);
+    }
+
+    [TestMethod]
     public void RailExposesNamedSelectedDestinationsAndNavigatesByKeyboard()
     {
         var selected = new Signal<int>(0);

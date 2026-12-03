@@ -33,12 +33,12 @@ public static class MaterialNavigationDrawerStyles
     public static readonly ColorToken InactiveContent = MaterialColors.OnSurfaceVariant;
     /// <summary>Modal light-dismiss scrim.</summary>
     public static readonly ColorToken Scrim = MaterialColors.Scrim;
-    /// <summary>Inactive destination hover layer.</summary>
-    // Source: ColorLightTokens.kt and ColorDarkTokens.kt OnSurfaceVariant; StateTokens.kt defines 0.08.
-    public static readonly ColorToken HoverLayer = ColorToken.Define(Color.Hex(0x49454F).WithAlpha(MaterialStateLayer.Hover), Color.Hex(0xCAC4D0).WithAlpha(MaterialStateLayer.Hover), HighContrastRole.Transparent);
-    /// <summary>Inactive destination pressed layer.</summary>
-    // Source: ColorLightTokens.kt and ColorDarkTokens.kt OnSurfaceVariant; StateTokens.kt defines 0.10.
-    public static readonly ColorToken PressedLayer = ColorToken.Define(Color.Hex(0x49454F).WithAlpha(MaterialStateLayer.Pressed), Color.Hex(0xCAC4D0).WithAlpha(MaterialStateLayer.Pressed), HighContrastRole.Transparent);
+    // Source: NavigationDrawerTokens.kt, inactive hover icons and labels onSurface; StateTokens.kt defines 0.08.
+    /// <summary>Inactive destination hover layer, in NavigationDrawerTokens' inactive hover colour.</summary>
+    public static readonly ColorToken HoverLayer = ColorToken.Define(Color.Hex(0x1D1B20).WithAlpha(MaterialStateLayer.Hover), Color.Hex(0xE6E0E9).WithAlpha(MaterialStateLayer.Hover), HighContrastRole.Transparent);
+    // Source: NavigationDrawerTokens.kt, inactive pressed icons and labels onSurface; StateTokens.kt defines 0.10.
+    /// <summary>Inactive destination pressed layer, in NavigationDrawerTokens' inactive pressed colour.</summary>
+    public static readonly ColorToken PressedLayer = ColorToken.Define(Color.Hex(0x1D1B20).WithAlpha(MaterialStateLayer.Pressed), Color.Hex(0xE6E0E9).WithAlpha(MaterialStateLayer.Pressed), HighContrastRole.Transparent);
     /// <summary>Active destination hover layer.</summary>
     // Source: ColorLightTokens.kt and ColorDarkTokens.kt OnSecondaryContainer; StateTokens.kt defines 0.08.
     public static readonly ColorToken ActiveHoverLayer = ColorToken.Define(Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Hover), Color.Hex(0xE8DEF8).WithAlpha(MaterialStateLayer.Hover), HighContrastRole.Transparent);
@@ -47,7 +47,10 @@ public static class MaterialNavigationDrawerStyles
     public static readonly ColorToken ActivePressedLayer = ColorToken.Define(Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Pressed), Color.Hex(0xE8DEF8).WithAlpha(MaterialStateLayer.Pressed), HighContrastRole.Transparent);
     private static Style? s_indicator;
     private static Style? s_disabled;
-    private static Style? s_activeItem, s_item;
+    private static Style? s_activeItem, s_item, s_container;
+
+    /// <summary>The drawer's container shape: <c>CornerLargeEnd</c>, the end corners rounded by 16.</summary>
+    public static Style Container => s_container ??= Freeze(new Style().CornerRadius(RelativeCornerRadii.End(16)));
     /// <summary>Active pill indicator.</summary>
     public static Style Indicator => s_indicator ??= Freeze(new Style().Background(ActiveIndicator).CornerRadius(MaterialShapes.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault));
@@ -55,7 +58,8 @@ public static class MaterialNavigationDrawerStyles
     public static Style Disabled => s_disabled ??= Freeze(new Style().Disabled(static s => s.Opacity(MaterialStateLayer.Disabled)));
     /// <summary>Destination pill hover and pressed treatment for the current selection state.</summary>
     public static Style Item(bool selected) => selected
-        ? s_activeItem ??= Freeze(new Style().CornerRadius(MaterialShapes.Full).Transition(StyleProperties.Background, MaterialMotion.EffectsDefault)
+        ? s_activeItem ??= Freeze(new Style().Background(ActiveIndicator).CornerRadius(MaterialShapes.Full)
+            .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault)
             .Hover(s => s.Background(ActiveHoverLayer)).Pressed(s => s.Background(ActivePressedLayer)))
         : s_item ??= Freeze(new Style().CornerRadius(MaterialShapes.Full).Transition(StyleProperties.Background, MaterialMotion.EffectsDefault)
             .Hover(s => s.Background(HoverLayer)).Pressed(s => s.Background(PressedLayer)));
@@ -86,17 +90,17 @@ public static class MaterialNavigationDrawer
     {
         ArgumentNullException.ThrowIfNull(selected); ArgumentNullException.ThrowIfNull(select); ArgumentNullException.ThrowIfNull(entries); ArgumentException.ThrowIfNullOrWhiteSpace(name);
         RadioGroup group = RadioGroup.Vertical();
-        ColumnLayout body = Column().AlignItems(Align.Stretch).Padding(new Insets(0, 12));
+        ColumnLayout body = Column().AlignItems(Align.Stretch).Padding(new Insets(12, 0));
         if (header is not null) body.Add(header.Padding(new Insets(16, 12)));
         for (int i = 0; i < entries.Length; i++)
         {
             MaterialNavigationEntry entry = entries[i] ?? throw new ArgumentException("Destinations cannot be null.", nameof(entries));
             int index = i;
             Node icon = entry.Icon is { } path ? Icon(path).Width(MaterialNavigationDrawerStyles.IconSize).Height(MaterialNavigationDrawerStyles.IconSize) : Stack().Width(MaterialNavigationDrawerStyles.IconSize).Height(MaterialNavigationDrawerStyles.IconSize);
-            StackLayout active = Stack().Width(MaterialNavigationDrawerStyles.IndicatorWidth).Height(MaterialNavigationDrawerStyles.IndicatorHeight).Style(() => selected() == index ? MaterialNavigationDrawerStyles.Indicator : null);
-            active.Add(icon.AlignSelf(Align.Start).Padding(new Insets(0, 16)));
-            RowLayout row = Row(active, Text(entry.Label).TextStyle(MaterialTypography.LabelLarge).Grow())
-                .AlignItems(Align.Center).Gap(12).Padding(new Insets(16, 0)).MinHeight(MaterialNavigationDrawerStyles.IndicatorHeight)
+            // NavigationDrawer.kt: the item is the indicator — a full-width pill at least 56 tall, 16 from the icon and
+            // 24 after the label — rather than a fixed-width pill beside the label.
+            RowLayout row = Row(icon, Text(entry.Label).TextStyle(MaterialTypography.LabelLarge).Grow())
+                .AlignItems(Align.Center).Gap(12).Padding(new Insets(16, 0, 24, 0)).MinHeight(MaterialNavigationDrawerStyles.IndicatorHeight)
                 .Foreground(selected() == index ? MaterialNavigationDrawerStyles.ActiveContent : MaterialNavigationDrawerStyles.InactiveContent)
                 .Selectable(() => selected() == index, () => select(index), enterSelects: true).Enabled(entry.IsEnabled)
                 .Style(() => MaterialNavigationDrawerStyles.Item(selected() == index))
@@ -110,7 +114,10 @@ public static class MaterialNavigationDrawer
         ScrollViewNode scroll = ScrollView(body, ScrollAxes.Vertical).ScrollBars(false);
         scroll.Focusable(false);
         return Column(scroll).AlignItems(Align.Stretch).Width(MaterialNavigationDrawerStyles.ContainerWidth)
+            .Style(MaterialNavigationDrawerStyles.Container)
             .Background(modal ? MaterialNavigationDrawerStyles.ModalContainer : MaterialNavigationDrawerStyles.PermanentContainer)
+            // The container's end corners hold for its content too, as a Compose surface clips to its shape.
+            .Clip()
             .Role(SemanticRole.Navigation).Semantics(s => s.Name(name));
     }
 }
