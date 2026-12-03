@@ -341,7 +341,7 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
-    public void APressAwayFromTheHandleTakesItThereAndTheDragContinuesFromThePointer()
+    public void ADragFollowsThePointerFromWhereItWasPressed()
     {
         Signal<double> value = new(0.9);
         MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
@@ -352,16 +352,76 @@ public sealed class MaterialSliderTests
         Point press = new(pressX, bounds.Y + (bounds.Height / 2));
 
         ui.Window.Move(press); ui.Window.Down(press); ui.RunUntilIdle();
-        Assert.AreEqual(0.2, value.Value, 0.01, "a press takes the handle to the pointer");
+        Assert.AreEqual(0.9, value.Value, 0.01, "a press alone changes nothing");
 
         ui.Window.Move(new(press.X + 10, press.Y)); ui.RunUntilIdle();
-        Assert.AreEqual(0.2 + (10 / travel), value.Value, 0.01, "the handle follows the pointer from there");
+        Assert.AreEqual(0.2 + (10 / travel), value.Value, 0.01, "the drag starts at the press and follows the pointer");
 
         ui.Window.Move(new(press.X + 40, press.Y)); ui.RunUntilIdle();
         Assert.AreEqual(0.2 + (40 / travel), value.Value, 0.01, "and keeps following it");
         Assert.AreEqual(bounds.X + (MaterialSliderStyles.HandleWidth / 2) + ((0.2f + (40 / travel)) * travel),
             UITest.CenterOf(slider.Thumb).X, 0.5f, "the handle sits under the pointer");
         ui.Window.Up(new(press.X + 40, press.Y)); ui.RunUntilIdle();
+    }
+
+    [TestMethod]
+    public void AClickTakesTheValueAtOnceAndTheHandleMovesOverToIt()
+    {
+        Signal<double> value = new(0.2);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light).Padding(40), new Size(300, 120));
+        ui.RunUntilIdle();
+        ui.Window.TestRenderer!.KeepsPresentedFrame = true;
+        Rect bounds = UITest.BoundsOf(slider);
+        float travel = bounds.Width - MaterialSliderStyles.HandleWidth;
+        float clickX = bounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.8f * travel);
+        int row = (int)TrackMiddle(bounds);
+
+        Point click = new(clickX, bounds.Y + bounds.Height - 4);
+        ui.Window.Move(click); ui.Window.Down(click); ui.Window.Up(click);
+        Assert.AreEqual(0.8, value.Value, 0.01, "a click takes the value at once");
+
+        float oldX = bounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.2f * travel);
+        var painted = new List<float>();
+        for (int frame = 0; frame < 6; frame++)
+        {
+            ui.Window.Frame(TimeSpan.FromMilliseconds(24));
+            painted.Add(PaintedHandleX(ui, row, bounds));
+        }
+
+        string seen = string.Join(", ", painted.Select(x => x.ToString("0.0")));
+        Assert.IsTrue(painted.Any(x => x > oldX + 3 && x < clickX - 4),
+            $"the handle is seen between where it was and the click: {seen}");
+        Assert.IsGreaterThan(oldX, painted[^1], $"and it moved: {seen}");
+
+        ui.RunAnimations();
+        Assert.AreEqual(clickX, PaintedHandleX(ui, row, bounds), 1f, "the handle settles where the click landed");
+    }
+
+    [TestMethod]
+    public void AReducedMotionClickPutsTheHandleThereWithoutTheGlide()
+    {
+        AppTheme.ReducesMotion = true;
+        try
+        {
+            Signal<double> value = new(0.2);
+            MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+            using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light).Padding(40), new Size(300, 120));
+            ui.RunUntilIdle();
+            Rect bounds = UITest.BoundsOf(slider);
+            float travel = bounds.Width - MaterialSliderStyles.HandleWidth;
+            float clickX = bounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.8f * travel);
+
+            Point click = new(clickX, bounds.Y + bounds.Height - 4);
+            ui.Window.Move(click); ui.Window.Down(click); ui.Window.Up(click);
+            ui.RunAnimations();
+            Assert.AreEqual(0.8, value.Value, 0.01);
+            Assert.AreEqual(clickX, PaintHandle(ui, bounds), 1f, "reduced motion skips the glide");
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = null;
+        }
     }
 
     [TestMethod]
@@ -377,11 +437,11 @@ public sealed class MaterialSliderTests
         Point press = new(pressX, bounds.Y + bounds.Height - 4);
 
         ui.Window.Move(press); ui.Window.Down(press); ui.RunUntilIdle();
-        Assert.AreEqual(0.4, start.Value, 0.01, "the nearer handle goes to the pointer");
-        Assert.AreEqual(0.9, end.Value, 0.001, "and the other one stays");
+        Assert.AreEqual(0.1, start.Value, 0.01, "a press alone changes nothing");
+        Assert.AreEqual(0.9, end.Value, 0.001);
 
         ui.Window.Move(new(press.X + 40, press.Y)); ui.RunUntilIdle();
-        Assert.AreEqual(0.4 + (40 / travel), start.Value, 0.01, "the dragged handle follows the pointer");
+        Assert.AreEqual(0.4 + (40 / travel), start.Value, 0.01, "the nearer handle follows the pointer from the press");
         Assert.AreEqual(0.9, end.Value, 0.001);
         ui.Window.Up(new(press.X + 40, press.Y)); ui.RunUntilIdle();
     }
@@ -535,5 +595,27 @@ public sealed class MaterialSliderTests
             if (Pixel.Distance(colour, shot[x, row]) <= 2)
                 count++;
         return count;
+    }
+
+    /// <summary>The middle of the painted handle across a row: the only active run with the background on both sides.</summary>
+    private static float PaintedHandleX(UITest ui, int row, Rect bounds) => PaintedHandleX(ui.Capture(), row, bounds);
+
+    /// <summary>The same for a slider mounted without the Material theme around it.</summary>
+    private static float PaintHandle(UITest ui, Rect bounds) => PaintedHandleX(ui.Capture(), (int)TrackMiddle(bounds), bounds);
+
+    private static float PaintedHandleX(Image shot, int row, Rect bounds)
+    {
+        Pixel surface = shot[(int)bounds.X + 1, (int)bounds.Y + 1];
+        Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
+        for (int x = (int)bounds.X + 2; x < (int)bounds.Right - 6; x++)
+        {
+            if (Pixel.Distance(active, shot[x, row]) <= 2 &&
+                Pixel.Distance(surface, shot[x - 1, row]) <= 2 &&
+                Pixel.Distance(surface, shot[x - 2, row]) <= 2 &&
+                Pixel.Distance(surface, shot[x + 4, row]) <= 2)
+                return x + 1.5f;
+        }
+
+        return -1;
     }
 }

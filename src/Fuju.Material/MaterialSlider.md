@@ -27,6 +27,11 @@ The geometry follows [Material slider specs](https://m3.material.io/components/s
 - a horizontal slider is 48 dp tall and as wide as its parent allows; a vertical one is 44 dp wide and grows downwards
   by default (`topToBottom: true`), upwards when that is `false`.
 
+A click on the track takes the value at once and then moves the handle over to it on the expressive spatial spring
+(`Ours:` Compose's `onTap` sets the value and the handle appears there; the glide is this package's) — reduced motion
+puts the handle there at once. A drag never animates: the handle follows the pointer from where it was pressed, and a
+press alone changes nothing. Jumping with the keyboard and setting the value from code are immediate too.
+
 Fuju applies desktop pointer, keyboard and accessibility input through its public `Draggable` and `Adjustable`
 behaviours. `Adjustable` gives the arrow keys, `Home` and `End` WinUI's slider semantics — the step counted from zero,
 and `Page Up`/`Page Down` left alone — where Compose moves the value by a step and pages through a tenth of the steps.
@@ -44,5 +49,5 @@ palette; Fuju maps active roles to system highlight colors and disabled roles to
 the baseline light and dark OnSurface colors, as Fuju tokens cannot alias another role with alpha; app overrides of
 OnSurface therefore do not change disabled slider colours.
 
-Sliders animate nothing: there is no handle-width, track, tick or state transition in the reference, so a press, a
-keyboard step and a pointer drag all repaint immediately. Motion here would be an addition rather than a specification.
+The handle's width is not animated: the reference swaps it, and so does this package. The click glide is the one motion
+here, and it is this package's addition.
