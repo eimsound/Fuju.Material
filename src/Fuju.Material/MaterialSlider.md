@@ -29,8 +29,9 @@ The geometry follows [Material slider specs](https://m3.material.io/components/s
 
 A click on the track takes the value at once and then moves the handle over to it on the expressive spatial spring
 (`Ours:` Compose's `onTap` sets the value and the handle appears there; the glide is this package's) — reduced motion
-puts the handle there at once. A drag never animates: the handle follows the pointer from where it was pressed, and a
-press alone changes nothing. Jumping with the keyboard and setting the value from code are immediate too.
+puts the handle there at once. Any other change of the value moves the handle over the same way — a keyboard step, a
+slider sharing the value with this one, or the application setting it — while a drag never animates: the handle follows
+the pointer from where it was pressed, and a press alone changes nothing.
 
 Fuju applies desktop pointer, keyboard and accessibility input through its public `Draggable` and `Adjustable`
 behaviours. `Adjustable` gives the arrow keys, `Home` and `End` WinUI's slider semantics — the step counted from zero,

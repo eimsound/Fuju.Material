@@ -284,6 +284,8 @@ public sealed class MaterialSliderTests
 
         value.Value = 0.75;
         ui.RunUntilIdle();
+        ui.RunAnimations();
+        ui.RunUntilIdle();
         AssertSingleTrackFollowsHandle(ui, slider, "after a programmatic change");
 
         Point thumb = UITest.CenterOf(slider.Thumb);
@@ -306,9 +308,13 @@ public sealed class MaterialSliderTests
 
         start.Value = 0.5;
         ui.RunUntilIdle();
+        ui.RunAnimations();
+        ui.RunUntilIdle();
         AssertRangeTrackFollowsHandles(ui, slider, "after the start value changed");
 
         end.Value = 0.9;
+        ui.RunUntilIdle();
+        ui.RunAnimations();
         ui.RunUntilIdle();
         AssertRangeTrackFollowsHandles(ui, slider, "after the end value changed");
     }
@@ -395,6 +401,7 @@ public sealed class MaterialSliderTests
         Assert.IsGreaterThan(oldX, painted[^1], $"and it moved: {seen}");
 
         ui.RunAnimations();
+        ui.RunUntilIdle();
         Assert.AreEqual(clickX, PaintedHandleX(ui, row, bounds), 1f, "the handle settles where the click landed");
     }
 
@@ -415,6 +422,7 @@ public sealed class MaterialSliderTests
             Point click = new(clickX, bounds.Y + bounds.Height - 4);
             ui.Window.Move(click); ui.Window.Down(click); ui.Window.Up(click);
             ui.RunAnimations();
+        ui.RunUntilIdle();
             Assert.AreEqual(0.8, value.Value, 0.01);
             Assert.AreEqual(clickX, PaintHandle(ui, bounds), 1f, "reduced motion skips the glide");
         }
@@ -595,6 +603,41 @@ public sealed class MaterialSliderTests
             if (Pixel.Distance(colour, shot[x, row]) <= 2)
                 count++;
         return count;
+    }
+
+    [TestMethod]
+    public void ASliderSharingItsValueMovesOverWhenAnotherChangedIt()
+    {
+        Signal<double> shared = new(0.2);
+        MaterialSliderNode first = MaterialSlider.Create(() => shared.Value, v => shared.Value = v);
+        MaterialSliderNode second = MaterialSlider.Create(() => shared.Value, v => shared.Value = v, name: "Second");
+        using var ui = UITest.Mount(() => Column(first, second).Gap(12).Theme(MaterialTheme.Light), new Size(240, 150));
+        ui.RunUntilIdle();
+        ui.Window.TestRenderer!.KeepsPresentedFrame = true;
+
+        Rect bounds = UITest.BoundsOf(first);
+        Rect secondBounds = UITest.BoundsOf(second);
+        float travel = bounds.Width - MaterialSliderStyles.HandleWidth;
+        float clickX = bounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.8f * travel);
+        float oldX = secondBounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.2f * travel);
+        float targetX = secondBounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.8f * travel);
+        int row = (int)TrackMiddle(secondBounds);
+
+        Point click = new(clickX, bounds.Y + bounds.Height - 4);
+        ui.Window.Move(click); ui.Window.Down(click); ui.Window.Up(click);
+        var painted = new List<float>();
+        for (int frame = 0; frame < 6; frame++)
+        {
+            ui.Window.Frame(TimeSpan.FromMilliseconds(24));
+            painted.Add(PaintedHandleX(ui, row, secondBounds));
+        }
+
+        string seen = string.Join(", ", painted.Select(x => x.ToString("0.0")));
+        Assert.IsTrue(painted.Any(x => x > oldX + 3 && x < targetX - 4),
+            $"the second slider's handle is seen between the two values: {seen}");
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(targetX, PaintedHandleX(ui, row, secondBounds), 1f, "and it arrives at the shared value");
     }
 
     /// <summary>The middle of the painted handle across a row: the only active run with the background on both sides.</summary>

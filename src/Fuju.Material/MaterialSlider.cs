@@ -1,3 +1,4 @@
+using System.Numerics;
 using Fuju.Animation;
 using Fuju.Accessibility;
 using Fuju.Graphics;
@@ -56,6 +57,7 @@ public sealed class MaterialSliderNode : Layout
     private readonly MaterialSliderTrack _track;
     private readonly Node _thumb;
     private float _travel;
+    private float _painted = float.NaN;
     private double _dragFraction;
     private double _pressFraction;
     private bool _dragged;
@@ -98,7 +100,28 @@ public sealed class MaterialSliderNode : Layout
     /// Lays the handle out again and repaints the track: its segments follow the value, and a child whose bounds do not
     /// change is not repainted by the parent's own invalidation.
     /// </summary>
-    private void Changed() { if (IsMounted) { InvalidateOwnLayout(); _track.InvalidatePaint(); } }
+    /// <summary>
+    /// Lays the handle out again and repaints the track, and moves the handle over when the value changed from
+    /// somewhere else: another control sharing the value, the keyboard, or the application. A drag of this slider is
+    /// the one change that is drawn where it is, since the handle has to follow the pointer.
+    /// </summary>
+    private void Changed()
+    {
+        if (!IsMounted)
+            return;
+        InvalidateOwnLayout();
+        _track.InvalidatePaint();
+
+        float fraction = (float)CurrentFraction;
+        if (!_dragged)
+        {
+            float from = _track.Painted(first: true, _painted);
+            if (float.IsFinite(from) && MathF.Abs(fraction - from) > 0.0005f)
+                _track.Glide(first: true, from, fraction);
+        }
+
+        _painted = fraction;
+    }
 
     /// <summary>
     /// Where a fraction sits along the axis in this node's own, unmirrored coordinates: on the discrete
@@ -122,6 +145,9 @@ public sealed class MaterialSliderNode : Layout
             ? new Size(MaterialSliderStyles.HandleHeight, extent)
             : new Size(extent, MaterialSliderStyles.TargetHeight));
         _travel = MathF.Max(0, (vertical ? own.Height : own.Width) - MaterialSliderStyles.HandleWidth);
+        // The first layout fixes where the handle is, so that a later change of the value has somewhere to glide from.
+        if (!float.IsFinite(_painted))
+            _painted = (float)CurrentFraction;
         float along = (MaterialSliderStyles.HandleWidth / 2) + Axis(CurrentFraction);
         for (int i = 0; i < children.Count; i++)
         {
@@ -177,11 +203,8 @@ public sealed class MaterialSliderNode : Layout
     /// </summary>
     private void Click()
     {
-        float from = (float)CurrentFraction;
         double fraction = Math.Clamp(_pressFraction, 0, 1);
-        double value = Snap(_minimum + (fraction * (_maximum - _minimum)));
-        _set(value);
-        _track.Glide(first: true, from, (float)((_maximum > _minimum) ? (value - _minimum) / (_maximum - _minimum) : 0));
+        _set(Snap(_minimum + (fraction * (_maximum - _minimum))));
     }
 
     private double PointFraction(Point p)
@@ -212,6 +235,7 @@ public sealed class MaterialRangeSliderNode : Layout
     private readonly MaterialSliderTrack _track;
     private readonly Node _startThumb, _endThumb;
     private float _travel; private bool _dragStart; private bool dragging; private double _dragFraction;
+    private float _paintedLow = float.NaN, _paintedHigh = float.NaN;
     private double _pressFraction; private bool _dragged;
     internal MaterialRangeSliderNode(Func<double> start, Action<double> setStart, Func<double> end, Action<double> setEnd, double minimum, double maximum, int steps, string? startName, string? endName)
     {
@@ -247,14 +271,42 @@ public sealed class MaterialRangeSliderNode : Layout
     private double Separation => _steps == 0 ? 0 : (_maximum - _minimum) / (_steps + 1);
     private void SetStart(double value) { _setStart(Math.Clamp(value, _minimum, Math.Max(_minimum, High - Separation))); }
     private void SetEnd(double value) { _setEnd(Math.Clamp(value, Math.Min(_maximum, Low + Separation), _maximum)); }
-    /// <summary>Lays the handles out again and repaints the track, whose segments follow both values.</summary>
-    private void Changed() { if (IsMounted) { InvalidateOwnLayout(); _track.InvalidatePaint(); } }
+    /// <summary>
+    /// Lays the handles out again, repaints the track, and moves a handle over when its value changed from somewhere
+    /// else; a drag of this slider is drawn where it is so that the handle follows the pointer.
+    /// </summary>
+    private void Changed()
+    {
+        if (!IsMounted)
+            return;
+        InvalidateOwnLayout();
+        _track.InvalidatePaint();
+
+        float low = (float)LowFraction, high = (float)HighFraction;
+        if (!dragging)
+        {
+            float fromLow = _track.Painted(first: true, _paintedLow);
+            float fromHigh = _track.Painted(first: false, _paintedHigh);
+            if (float.IsFinite(fromLow) && MathF.Abs(low - fromLow) > 0.0005f)
+                _track.Glide(first: true, fromLow, low);
+            if (float.IsFinite(fromHigh) && MathF.Abs(high - fromHigh) > 0.0005f)
+                _track.Glide(first: false, fromHigh, high);
+        }
+
+        _paintedLow = low;
+        _paintedHigh = high;
+    }
     private float Axis(double fraction) => MaterialSliderGeometry.Along((float)Math.Clamp(fraction, 0, 1), _steps, _travel);
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         Size own = constraints.Constrain(new Size(constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderStyles.DefaultLength, MaterialSliderStyles.TargetHeight));
         _travel = MathF.Max(0, own.Width - MaterialSliderStyles.HandleWidth);
+        // The first layout fixes where the handles are, so that a later change of a value has somewhere to glide from.
+        if (!float.IsFinite(_paintedLow))
+            _paintedLow = (float)LowFraction;
+        if (!float.IsFinite(_paintedHigh))
+            _paintedHigh = (float)HighFraction;
         float low = (MaterialSliderStyles.HandleWidth / 2) + Axis(LowFraction);
         float high = (MaterialSliderStyles.HandleWidth / 2) + Axis(HighFraction);
         for (int i = 0; i < children.Count; i++)
@@ -309,12 +361,9 @@ public sealed class MaterialRangeSliderNode : Layout
     /// </summary>
     private void Click(bool start)
     {
-        float from = (float)(start ? LowFraction : HighFraction);
         double fraction = Math.Clamp(_pressFraction, 0, 1);
         double value = SliderMath.Snap(_minimum + (fraction * (_maximum - _minimum)), _minimum, _maximum, _steps);
-        float shown = (float)((_maximum > _minimum) ? (value - _minimum) / (_maximum - _minimum) : 0);
         if (start) SetStart(value); else SetEnd(value);
-        _track.Glide(start, from, shown);
     }
 
     private void Move(double f)
@@ -376,7 +425,7 @@ internal static class MaterialSliderGeometry
 /// Paints the track the way Compose Material 3 1.5.0's default track does: the inactive track breaks off 8 dp short of
 /// each thumb, so the surface shows through the gap, and its ends facing a thumb take the 2 dp inside corner.
 /// </summary>
-internal sealed class MaterialSliderTrack : Node
+internal sealed class MaterialSliderTrack : Node, IAnimator
 {
     private readonly Func<(double Low, double High)> _fractions;
     private readonly Func<int> _steps;
@@ -389,8 +438,6 @@ internal sealed class MaterialSliderTrack : Node
         _fractions = fractions; _steps = steps; _range = range; _vertical = vertical; _topToBottom = topToBottom;
         // The click glide, set up the way MaterialProgressNode sets its wave: a signal says where a handle should go,
         // a binding starts the spring on the window clock, and another repaints the track on every frame of it.
-        Binding<Point>.Start(this, () => _glideFirstTo.Value, static (n, reach) => ((MaterialSliderTrack)n).StartGlide(first: true, reach));
-        Binding<Point>.Start(this, () => _glideSecondTo.Value, static (n, reach) => ((MaterialSliderTrack)n).StartGlide(first: false, reach));
     }
 
 
@@ -402,12 +449,11 @@ internal sealed class MaterialSliderTrack : Node
     /// <summary>Whether a second handle is drawn for the other end.</summary>
     public bool PaintsSecond { get; set; }
 
-    private Animated<float>? _glideFirst;
-    private Animated<float>? _glideSecond;
-    // From and to a handle's fraction; a NaN "from" means no glide has been asked for yet, which is the state the
-    // bindings see when they run once at construction.
-    private readonly Signal<Point> _glideFirstTo = new(new Point(float.NaN, 0));
-    private readonly Signal<Point> _glideSecondTo = new(new Point(float.NaN, 0));
+    // One spring per handle, advanced by this node's frame callback with nothing allocated: what a node that animates
+    // its own drawing keeps, as MaterialProgressNode does for its wave.
+    private Track _glideFirst;
+    private Track _glideSecond;
+    private AnimationClock? _clock;
 
     /// <summary>
     /// Moves a handle over to a fraction instead of putting it there: a clicked slider glides, a dragged one follows the
@@ -415,33 +461,41 @@ internal sealed class MaterialSliderTrack : Node
     /// </summary>
     public void Glide(bool first, float from, float to)
     {
-        if (first) _glideFirstTo.Value = new Point(from, to);
-        else _glideSecondTo.Value = new Point(from, to);
+        if (first) Glide(ref _glideFirst, from, to);
+        else Glide(ref _glideSecond, from, to);
+        InvalidatePaint();
     }
 
-    private void StartGlide(bool first, Point reach)
+    private void Glide(ref Track glide, float from, float to)
     {
-        if (WindowHost is not { } host || !float.IsFinite(reach.X))
-            return;
-
-        Animated<float> glide = first
-            ? _glideFirst ??= Glide(reach.X, host)
-            : _glideSecond ??= Glide(reach.X, host);
-        if (!glide.IsRunning)
-            glide.SnapTo(reach.X);
-        _ = glide.AnimateTo(reach.Y, MaterialMotion.SpatialDefault);
+        glide.StartSpring(new Vector4(from, 0, 0, 0), new Vector4(to, 0, 0, 0), MaterialMotion.SpatialDefault);
+        if (WindowHost is { } host)
+        {
+            _clock ??= host.Clock;
+            if (!_clock.IsAnimating(this))
+                _clock.Add(this);
+        }
     }
 
-    /// <summary>A glide value, owned by the window's clock so that it runs frame by frame, and one that repaints the track.</summary>
-    private Animated<float> Glide(float fraction, WindowHost host)
+    /// <summary>A frame of the click glide: the handles are drawn again where the springs put them.</summary>
+    bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
     {
-        Animated<float> glide = Animated.Create(fraction, host.Clock);
-        Binding<float>.Start(this, () => glide.Value, static (n, _) => ((Node)n).InvalidatePaint());
-        return glide;
+        bool first = _glideFirst.Advance(now, reduceMotion);
+        bool second = _glideSecond.Advance(now, reduceMotion);
+        InvalidatePaint();
+        if (first || second)
+            return true;
+
+        _clock?.Remove(this);
+        return false;
     }
 
     /// <summary>The fraction a handle is painted at: a glide under way, else the value's own.</summary>
-    private static float Shown(Animated<float>? glide, float value) => glide is { IsRunning: true } ? glide.Value : value;
+    private static float Shown(ref Track glide, float value) => glide.IsActive ? glide.Value.X : value;
+
+    /// <summary>The fraction a handle is painted at now, for a change that has to glide from where it shows.</summary>
+    public float Painted(bool first, float fraction) =>
+        first ? Shown(ref _glideFirst, fraction) : Shown(ref _glideSecond, fraction);
 
     /// <summary>Whether the first handle is drawn in its narrow pressed or focused form.</summary>
     public Func<bool> FirstNarrowed { get; set; } = static () => false;
@@ -479,9 +533,9 @@ internal sealed class MaterialSliderTrack : Node
         float gap = (MaterialSliderStyles.HandleWidth / 2) + MaterialSliderStyles.ThumbTrackGap;
 
         // A glide animates a fraction, so it is applied before the axis mapping.
-        float lowX = Position(Shown(_glideFirst, (float)low), steps, length, vertical, topToBottom, mirrored);
+        float lowX = Position(Shown(ref _glideFirst, (float)low), steps, length, vertical, topToBottom, mirrored);
         float highX = range
-            ? Position(Shown(_glideSecond, (float)high), steps, length, vertical, topToBottom, mirrored)
+            ? Position(Shown(ref _glideSecond, (float)high), steps, length, vertical, topToBottom, mirrored)
             : lowX;
         float first = MathF.Min(lowX, highX), second = MathF.Max(lowX, highX);
         float origin = Position(0, steps, length, vertical, topToBottom, mirrored);
