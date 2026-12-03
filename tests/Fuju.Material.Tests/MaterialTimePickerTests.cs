@@ -192,16 +192,159 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    public void InputMatchesPinnedGeometryAndUpdatedToggleColorsWithRadioArrowSelection()
+    {
+        foreach (Theme theme in new[] { MaterialTheme.Light, MaterialTheme.Dark })
+        {
+            var state = new MaterialTimePickerState(new TimeOnly(9, 30), false);
+            MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+            using UITest ui = UITest.Mount(() => Column(picker).Theme(theme), new Size(400, 360));
+            picker.Mode = MaterialTimePickerDisplayMode.Input;
+            ui.RunAnimations();
+
+            Rect hour = UITest.BoundsOf(picker.HourInput);
+            Rect minute = UITest.BoundsOf(picker.MinuteInput);
+            Rect separator = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-input-separator"));
+            Node amButton = ui.FindByTestId<Node>("time-picker-period-input-am");
+            Node pmButton = ui.FindByTestId<Node>("time-picker-period-input-pm");
+            Rect am = UITest.BoundsOf(amButton);
+            Rect pm = UITest.BoundsOf(pmButton);
+            Rect amVisual = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-period-input-visual-am"));
+            Rect pmVisual = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-period-input-visual-pm"));
+            Assert.AreEqual((96f, 72f), (hour.Width, hour.Height), "input mode uses TimeInputTokens field metrics, distinct from 80dp dial selectors");
+            Assert.AreEqual((96f, 72f), (minute.Width, minute.Height));
+            Assert.AreEqual((24f, 72f), (separator.Width, separator.Height), "the display separator has the pinned 24dp slot");
+            Assert.AreEqual((52f, 48f), (am.Width, am.Height), "each AM/PM button has an independent 48dp square minimum target");
+            Assert.AreEqual((52f, 48f), (pm.Width, pm.Height));
+            Assert.AreEqual(4f, pm.Y - am.Bottom, "the 48dp hit rectangles do not overlap");
+            Assert.AreEqual(100f, pm.Bottom - am.Y, "the input period hit group grows independently of its 72dp visual group");
+            Assert.AreEqual(34f, amVisual.Height);
+            Assert.AreEqual(34f, pmVisual.Height);
+            Assert.AreEqual(am.Bottom, amVisual.Bottom, "AM visual is anchored to the lower edge of its expanded target");
+            Assert.AreEqual(pm.Y, pmVisual.Y, "PM visual is anchored to the upper edge of its expanded target");
+            Assert.AreEqual(4f, pmVisual.Y - amVisual.Bottom, "the visible AM/PM group retains the 4dp token gap");
+            Assert.AreEqual(72f, pmVisual.Bottom - amVisual.Y, "visible input period group remains 52x72");
+            Assert.AreEqual(amVisual.Y, hour.Y, "the hour field centers vertically on the restored 72dp visual group");
+            Assert.AreEqual(amVisual.Y, minute.Y);
+
+            Image shot = ui.Capture();
+            Pixel selected = Pixel.Of(theme.Get(Material3TimePickerTokens.PeriodSelected));
+            Pixel unselected = Pixel.Of(theme.Get(Material3TimePickerTokens.PeriodUnselected));
+            Assert.IsLessThan(3, Pixel.Distance(selected, shot[(int)(am.X + 4), (int)(am.Y + am.Height / 2)]), "AM uses updated selected container role");
+            Assert.IsLessThan(3, Pixel.Distance(unselected, shot[(int)(pm.X + 4), (int)(pm.Y + pm.Height / 2)]), "PM uses updated unselected container role");
+
+            Assert.IsTrue(ui.Focus(amButton));
+            ui.Window.Click(new Point(am.X + am.Width / 2, am.Bottom - 1));
+            Assert.AreEqual(9, state.Time.Hour, "the bottom edge of the AM hit target receives the pointer");
+            ui.Window.Click(new Point(pm.X + pm.Width / 2, pm.Y));
+            Assert.AreEqual(21, state.Time.Hour, "the top edge of the adjacent PM hit target receives the pointer independently");
+            ui.Window.Press(Key.FromNamed(NamedKey.ArrowRight));
+            Assert.AreEqual(21, state.Time.Hour, "arrow navigation between period radios selects PM");
+            Assert.IsTrue(ui.FindAccessible(SemanticRole.RadioButton, "PM").Toggled);
+            ui.Window.Press(Key.FromNamed(NamedKey.ArrowLeft));
+            Assert.AreEqual(9, state.Time.Hour, "reverse arrow navigation selects AM");
+            Assert.IsTrue(ui.FindAccessible(SemanticRole.RadioButton, "AM").Toggled);
+
+            picker.Mode = MaterialTimePickerDisplayMode.Clock;
+            ui.RunAnimations();
+            Rect clockAm = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-period-clock-am"));
+            Rect clockPm = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-period-clock-pm"));
+            Rect clockAmVisual = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-period-clock-visual-am"));
+            Rect clockPmVisual = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-period-clock-visual-pm"));
+            Assert.AreEqual((52f, 48f), (clockAm.Width, clockAm.Height));
+            Assert.AreEqual((52f, 48f), (clockPm.Width, clockPm.Height));
+            Assert.AreEqual(4f, clockPm.Y - clockAm.Bottom);
+            Assert.AreEqual(38f, clockAmVisual.Height);
+            Assert.AreEqual(38f, clockPmVisual.Height);
+            Assert.AreEqual(clockAm.Bottom, clockAmVisual.Bottom);
+            Assert.AreEqual(clockPm.Y, clockPmVisual.Y);
+            Assert.AreEqual(4f, clockPmVisual.Y - clockAmVisual.Bottom);
+            Assert.AreEqual(80f, clockPmVisual.Bottom - clockAmVisual.Y);
+        }
+    }
+
+    [TestMethod]
+    public void PeriodTargetsStaySeparateAndClickableInRtlAndCompactLayouts()
+    {
+        foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
+        foreach (Size viewport in new[] { new Size(420, 480), new Size(220, 300) })
+        {
+            var state = new MaterialTimePickerState(new TimeOnly(9, 30), false);
+            MaterialTimePickerNode picker = MaterialTimePicker.Create(state).Direction(direction);
+            using UITest ui = UITest.Mount(() => Column(picker), viewport);
+            for (int mode = 0; mode < 2; mode++)
+            {
+                if (mode == 1)
+                {
+                    picker.Mode = MaterialTimePickerDisplayMode.Input;
+                    ui.RunAnimations();
+                }
+                string prefix = mode == 0 ? "clock" : "input";
+                Rect am = UITest.BoundsOf(ui.FindByTestId<Node>($"time-picker-period-{prefix}-am"));
+                Rect pm = UITest.BoundsOf(ui.FindByTestId<Node>($"time-picker-period-{prefix}-pm"));
+                Assert.AreEqual((52f, 48f), (am.Width, am.Height), $"AM target in {direction}, {viewport}, {prefix}");
+                Assert.AreEqual((52f, 48f), (pm.Width, pm.Height), $"PM target in {direction}, {viewport}, {prefix}");
+                Assert.AreEqual(4f, pm.Y - am.Bottom, $"targets stay adjacent and non-overlapping in {direction}, {viewport}, {prefix}");
+                Assert.IsTrue(am.X >= 0 && am.Right <= viewport.Width && pm.X >= 0 && pm.Right <= viewport.Width,
+                    $"period targets fit viewport {viewport}: AM={am}, PM={pm}");
+                ui.Window.Click(new Point(am.X + am.Width / 2, am.Bottom - 1));
+                Assert.AreEqual(9, state.Time.Hour, $"AM bottom-edge click in {direction}, {viewport}, {prefix}");
+                ui.Window.Click(new Point(pm.X + pm.Width / 2, pm.Y + 1));
+                Assert.AreEqual(21, state.Time.Hour, $"PM top-edge click in {direction}, {viewport}, {prefix}; AM=({am.X},{am.Y},{am.Width},{am.Height}), PM=({pm.X},{pm.Y},{pm.Width},{pm.Height}), result={state.Time:HH:mm}");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void TwelveHourDialDoesNotPaintInactiveLabelsOverSelectorCenter()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(12, 0), false);
+        MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+        using UITest ui = UITest.Mount(() => Column(picker).Theme(MaterialTheme.Light), new Size(400, 480));
+        ui.RunUntilIdle();
+
+        Rect dial = UITest.BoundsOf(picker.ClockFace);
+        Image image = ui.Capture();
+        Pixel dialColor = Pixel.Of(MaterialTheme.Light.Get(Material3TimePickerTokens.Dial));
+        int cx = (int)(dial.X + dial.Width / 2), cy = (int)(dial.Y + dial.Height / 2);
+        int strayInk = 0;
+        // The 12 o'clock hand runs upward from the center. This lower-right sample lies beyond the
+        // 8dp center dot and away from the hand, where only the dial surface should be visible.
+        for (int y = cy + 5; y <= cy + 14; y++)
+            for (int x = cx + 5; x <= cx + 14; x++)
+                if (Pixel.Distance(dialColor, image[x, y]) > 3)
+                    strayInk++;
+        Assert.AreEqual(0, strayInk, "inactive 12-hour labels must not collapse and paint on the dial center");
+    }
+
+    [TestMethod]
     public void ClockAndInputAdaptInCompactLandscapeAndRtlWithoutReversingClockwiseDial()
     {
         var state12 = new MaterialTimePickerState(new TimeOnly(10, 15), false);
         MaterialTimePickerNode compact = MaterialTimePicker.Create(state12);
-        using (UITest ui = UITest.Mount(() => Column(compact), new Size(220, 300)))
+        using (UITest ui = UITest.Mount(() => Column(compact.Width(220).Height(300)), new Size(220, 300)))
         {
             Assert.IsTrue(UITest.BoundsOf(compact.ClockFace).Width <= 220, "compact dial fits the available width");
             Assert.IsTrue(UITest.BoundsOf(compact.ClockFace).Width < Material3TimePickerTokens.DialSize,
                 "compact dial scales below its token diameter");
             Assert.AreEqual(10, state12.Time.Hour);
+            Node toInput = ui.FindByTestId<Node>("time-picker-mode-toggle-input");
+            Rect toggleBounds = UITest.BoundsOf(toInput);
+            Assert.IsTrue(toggleBounds.Right <= 220 && toggleBounds.Bottom <= 300,
+                $"compact toggle remains inside 220x300 parent: x={toggleBounds.X}, y={toggleBounds.Y}, w={toggleBounds.Width}, h={toggleBounds.Height}");
+            ui.Window.Click(new Point(toggleBounds.X + 1, toggleBounds.Bottom - 1));
+            ui.RunAnimations();
+            Assert.AreEqual(MaterialTimePickerDisplayMode.Input, compact.Mode);
+            Node toClock = ui.FindByTestId<Node>("time-picker-mode-toggle-clock");
+            Rect inputToggleBounds = UITest.BoundsOf(toClock);
+            Assert.IsTrue(inputToggleBounds.Right <= 220 && inputToggleBounds.Bottom <= 300,
+                $"compact input toggle remains inside 220x300 parent: {inputToggleBounds}");
+            Assert.IsTrue(ui.Focus(toClock));
+            ui.Window.Press(Key.Tab);
+            Assert.IsNotNull(ui.FindAccessible(SemanticRole.TextInput, "Hour"), "Tab order retains reachable hour input");
+            ui.Window.Click(new Point(inputToggleBounds.Right - 1, inputToggleBounds.Bottom - 1));
+            ui.RunAnimations();
+            Assert.AreEqual(MaterialTimePickerDisplayMode.Clock, compact.Mode);
         }
 
         var state24 = new MaterialTimePickerState(new TimeOnly(22, 45), true);
@@ -231,17 +374,28 @@ public sealed class MaterialTimePickerTests
         MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
         using UITest ui = UITest.Mount(() => Column(picker), new Size(420, 480));
 
-        Assert.AreEqual("⌨", ui.FindByTestId<TextNode>("time-picker-mode-toggle-input").Content);
-        AccessibleElement toInput = ui.FindAccessible(SemanticRole.Button, "Switch to text input");
-        Assert.IsTrue(ui.PerformAccessibilityAction(toInput, SemanticAction.Click));
+        Node toInputButton = ui.FindByTestId<Node>("time-picker-mode-toggle-input");
+        Rect inputButtonBounds = UITest.BoundsOf(toInputButton);
+        Assert.AreEqual(48f, inputButtonBounds.Height, 0.01f, "the button exposes the Material minimum interactive target");
+        Assert.AreEqual(48f, inputButtonBounds.Width, 0.01f, "the uniform button exposes a square interactive target");
+        Image clockFrame = ui.Capture();
+        Assert.IsTrue(ui.Focus(toInputButton), "the mode button can receive keyboard focus");
+        Assert.IsTrue(toInputButton.IsFocused);
+        ui.Window.Click(new Point(inputButtonBounds.X + 1, inputButtonBounds.Y + 1));
         ui.RunUntilIdle();
         Assert.AreEqual(MaterialTimePickerDisplayMode.Input, picker.Mode);
-        Assert.AreEqual("◷", ui.FindByTestId<TextNode>("time-picker-mode-toggle-clock").Content);
+        ui.RunAnimations();
+        Node toClockButton = ui.FindByTestId<Node>("time-picker-mode-toggle-clock");
+        Rect clockButtonBounds = UITest.BoundsOf(toClockButton);
+        Assert.AreEqual(48f, clockButtonBounds.Height, 0.01f, "the mode button keeps the minimum target height in input mode");
+        Assert.AreEqual(48f, clockButtonBounds.Width, 0.01f, "the mode button keeps a 48px interactive width");
+        CollectionAssert.AreNotEqual(clockFrame.Bytes, ui.Capture().Bytes, "the mode switch replaces the rendered icon and content");
         AccessibleElement toClock = ui.FindAccessible(SemanticRole.Button, "Switch to clock input");
-        Assert.IsTrue(ui.PerformAccessibilityAction(toClock, SemanticAction.Click));
+        Rect clockBefore = UITest.BoundsOf(toClock.Node!);
+        ui.Window.Click(new Point(clockBefore.Right - 1, clockBefore.Bottom - 1));
         ui.RunUntilIdle();
         Assert.AreEqual(MaterialTimePickerDisplayMode.Clock, picker.Mode);
-        Assert.AreEqual("⌨", ui.FindByTestId<TextNode>("time-picker-mode-toggle-input").Content);
+        Assert.IsNotNull(ui.FindByTestId<Node>("time-picker-mode-toggle-input"));
     }
 
     [TestMethod]

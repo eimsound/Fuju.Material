@@ -292,10 +292,10 @@ public sealed class MaterialFoundationTests
         ui.RunUntilIdle();
 
         ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
-        Assert.AreEqual(212, ui.Capture()[40, 24].G, 1, "the main core keeps touch hover active under the full press ripple");
+        Assert.AreEqual(230, ui.Capture()[40, 24].G, 2, "the full press ripple remains visible after touch release, with no stale mouse-hover layer");
 
         ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
-        Assert.AreEqual(223, ui.Capture()[40, 24].G, 2, "the ripple fades while the core's touch hover remains");
+        Assert.AreEqual(242, ui.Capture()[40, 24].G, 2, "the released ripple fades over its own lifecycle");
     }
 
     [TestMethod]

@@ -212,6 +212,7 @@ public static class MaterialDatePicker
                 _ = state.Revision;
                 if (!state.TryGetCalendarDate(cell, out var d)) return DayStyle;
                 if (state.SelectedDate == d) return SelectedDayStyle;
+                if (d == DateOnly.FromDateTime(DateTime.Today)) return TodayStyle;
                 return d.Month == state.DisplayedMonth.Month ? DayStyle : AdjacentDayStyle;
             });
             grid.Add(button);
@@ -240,12 +241,14 @@ public static class MaterialDatePicker
         return ScrollView(years, ScrollAxes.Vertical).MaxHeight(288);
     }
 
-    private static Style? s_dayStyle, s_selectedDayStyle, s_adjacentDayStyle;
+    private static Style? s_dayStyle, s_selectedDayStyle, s_todayStyle, s_adjacentDayStyle;
     private static Style? s_yearStyle, s_selectedYearStyle;
     private static Style DayStyle => s_dayStyle ??= new Style().Foreground(MaterialColors.OnSurface).CornerRadius(MaterialShapes.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
     private static Style SelectedDayStyle => s_selectedDayStyle ??= new Style().Background(MaterialColors.Primary).Foreground(MaterialColors.OnPrimary).CornerRadius(MaterialShapes.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
+    // Source: DatePickerModalTokens.DateTodayContainerOutlineColor/Width and DateTodayLabelTextColor.
+    private static Style TodayStyle => s_todayStyle ??= new Style().Foreground(MaterialColors.Primary).Border(1, MaterialColors.Primary).CornerRadius(MaterialShapes.Full);
     private static Style AdjacentDayStyle => s_adjacentDayStyle ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialShapes.Full);
     private static Style YearStyle => s_yearStyle ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialShapes.Full);
     private static Style SelectedYearStyle => s_selectedYearStyle ??= new Style().Background(MaterialColors.Primary).Foreground(MaterialColors.OnPrimary).CornerRadius(MaterialShapes.Full)

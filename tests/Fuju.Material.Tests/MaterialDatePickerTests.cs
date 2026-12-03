@@ -11,6 +11,27 @@ namespace Fuju.Material.Tests;
 public sealed class MaterialDatePickerTests
 {
     [TestMethod]
+    public void TodayHasItsOutlinedTokenTreatmentUntilItBecomesSelected()
+    {
+        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        var state = new MaterialDatePickerState(culture: CultureInfo.InvariantCulture);
+        state.DisplayedMonth = today;
+        using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)), new Size(360, 568));
+        int cellIndex = ((int)today.DayOfWeek - (int)state.FirstDayOfWeek + 7) % 7 + (today.Day - 1);
+        Node todayCell = ui.FindByTestId($"date-cell-{cellIndex}");
+        Node ordinaryCell = ui.FindByTestId($"date-cell-{(cellIndex == 0 ? 1 : 0)}");
+        Rect todayBounds = UITest.BoundsOf(todayCell);
+        Assert.AreEqual(40f, todayBounds.Height, 0.1f);
+        Image outlinedToday = ui.Capture();
+        state.SelectedDate = today;
+        ui.RunAnimations();
+        Assert.AreEqual(today, state.SelectedDate);
+        CollectionAssert.AreNotEqual(outlinedToday.Bytes, ui.Capture().Bytes,
+            "selecting today replaces the primary outline treatment with the selected primary fill");
+        Assert.IsTrue(UITest.BoundsOf(ordinaryCell).Width > 0);
+    }
+
+    [TestMethod]
     public void CalendarRendersSevenColumnsAndDisabledDatesCannotBeChosen()
     {
         var selected = new DateOnly(2024, 3, 10); // A US daylight-saving transition date.

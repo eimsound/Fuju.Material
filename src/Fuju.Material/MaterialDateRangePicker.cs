@@ -260,16 +260,26 @@ public static class MaterialDateRangePicker
         for (int i = 0; i < 42; i++)
         {
             int cell = i;
-            Node button = PickerButton(
-                () => { _ = state.Revision; return state.TryGetCalendarDate(cell, out var d) ? d.Day.ToString(state.DateFormat) : string.Empty; },
-                () => { if (state.TryGetCalendarDate(cell, out var d) && d.Month == state.DisplayedMonth.Month) { keyboardDate.Value = d; state.Select(d); } },
-                () =>
+            Node label = Text(() => { _ = state.Revision; return state.TryGetCalendarDate(cell, out var d) ? d.Day.ToString(state.DateFormat) : string.Empty; })
+                .TextStyle(MaterialTypography.LabelLarge).TextAlign(TextAlignment.Center);
+            Node todayOutline = Stack().Width(40).Height(40)
+                .Style(TodayOutlineStyle)
+                .Visible(() =>
+                {
+                    _ = state.Revision;
+                    return state.TryGetCalendarDate(cell, out var d) && d == DateOnly.FromDateTime(DateTime.Today) &&
+                        d != state.SelectedStartDate && d != state.SelectedEndDate;
+                });
+            Node button = Stack(label, todayOutline).MinHeight(40).AlignItems(Align.Center)
+                .Clickable(() => { if (state.TryGetCalendarDate(cell, out var d) && d.Month == state.DisplayedMonth.Month) { keyboardDate.Value = d; state.Select(d); } })
+                .ClicksOnEnter().Role(SemanticRole.Button)
+                .AccessibleName(() =>
                 {
                     _ = state.Revision;
                     if (!state.TryGetCalendarDate(cell, out var d)) return "Unavailable date";
                     string prefix = d == state.SelectedStartDate ? "Start date" : d == state.SelectedEndDate ? "End date" : IsInRange(state, d) ? "Date in selected range" : "Date";
                     return $"{prefix}, {d.ToString("D", state.DateFormat)}";
-                }).MinHeight(40).TestId($"range-date-cell-{cell}");
+                }).TestId($"range-date-cell-{cell}");
             button.OnFocusChanged(focused => { if (focused && state.TryGetCalendarDate(cell, out var date)) keyboardDate.Value = date; });
             Binding<bool>.Start(button, () =>
             {
@@ -282,6 +292,7 @@ public static class MaterialDateRangePicker
                 if (!state.TryGetCalendarDate(cell, out var d)) return RangeDayStyle;
                 if (d == state.SelectedStartDate || d == state.SelectedEndDate) return RangeEndpointStyle;
                 if (IsInRange(state, d)) return RangeFillStyle;
+                if (d == DateOnly.FromDateTime(DateTime.Today)) return RangeTodayStyle;
                 return d.Month == state.DisplayedMonth.Month ? RangeDayStyle : RangeAdjacentStyle;
             });
             dates.Add(button);
@@ -314,13 +325,17 @@ public static class MaterialDateRangePicker
         state.SelectedStartDate is { } start && state.SelectedEndDate is { } end && date >= start && date <= end;
 
     private static DateOnly FirstMonth(DateOnly date) => new(date.Year, date.Month, 1);
-    private static Style? s_rangeDay, s_rangeEndpoint, s_rangeAdjacent, s_rangeFill, s_year, s_selectedYear;
+    private static Style? s_rangeDay, s_rangeEndpoint, s_rangeAdjacent, s_rangeFill, s_rangeToday, s_year, s_selectedYear;
     private static Style RangeDayStyle => s_rangeDay ??= new Style().Foreground(MaterialColors.OnSurface).CornerRadius(MaterialShapes.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
     private static Style RangeAdjacentStyle => s_rangeAdjacent ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialShapes.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
     private static Style RangeEndpointStyle => s_rangeEndpoint ??= new Style().Background(MaterialColors.SecondaryContainer).Foreground(MaterialColors.OnSecondaryContainer).CornerRadius(MaterialShapes.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
+    // Source: DatePickerModalTokens.DateTodayContainerOutlineColor/Width and DateTodayLabelTextColor.
+    private static Style RangeTodayStyle => s_rangeToday ??= new Style().Foreground(MaterialColors.Primary).CornerRadius(MaterialShapes.Full);
+    private static Style? s_todayOutline;
+    private static Style TodayOutlineStyle => s_todayOutline ??= new Style().Border(1, MaterialColors.Primary).CornerRadius(MaterialShapes.Full);
     private static Style RangeFillStyle => s_rangeFill ??= new Style().Background(MaterialColors.SecondaryContainer).Foreground(MaterialColors.OnSecondaryContainer).CornerRadius(0)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
     private static Style YearStyle => s_year ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialShapes.Full);

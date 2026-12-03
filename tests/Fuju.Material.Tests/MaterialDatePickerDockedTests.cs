@@ -1,5 +1,6 @@
 using Fuju;
 using Fuju.Accessibility;
+using Fuju.Graphics;
 using Fuju.Testing;
 using static Fuju.UI;
 
@@ -28,6 +29,12 @@ public sealed class MaterialDatePickerDockedTests
 
         ui.Click(anchor!);
         Assert.AreEqual(1, ui.Window.Popups.Count);
+        Rect anchorBounds = UITest.BoundsOf(anchor!);
+        Rect popupSurfaceBounds = ui.Window.Popups[0].Placement.Bounds;
+        Assert.IsTrue(popupSurfaceBounds.Y >= anchorBounds.Bottom - 1,
+            $"docked popup opens below its anchor: anchor=({anchorBounds.X},{anchorBounds.Y},{anchorBounds.Width},{anchorBounds.Height}), popup=({popupSurfaceBounds.X},{popupSurfaceBounds.Y},{popupSurfaceBounds.Width},{popupSurfaceBounds.Height})");
+        Assert.IsTrue(popupSurfaceBounds.Width <= 480 && popupSurfaceBounds.Height <= 720,
+            $"docked popup fits the 480x720 host: {popupSurfaceBounds}");
         ui.Click(ui.FindByTestId("date-cell-15")); // March 11.
         Assert.AreEqual(new DateOnly(2024, 3, 11), state.SelectedDate);
         Assert.AreEqual(1, ui.Window.Popups.Count, "a date pointer action inside the popup is not light dismissal");

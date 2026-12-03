@@ -9,6 +9,9 @@ namespace Fuju.Material.Tests;
 [TestClass]
 public sealed class MaterialSearchBarTests
 {
+    [TestCleanup]
+    public void Cleanup() => AppTheme.ReducesMotion = null;
+
     [TestMethod]
     public void DockedResultsFadeWhileLeavingTheOwnerFieldFocused()
     {
@@ -19,22 +22,33 @@ public sealed class MaterialSearchBarTests
                 () => Text("Result").Padding(24));
             using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 280));
             Assert.IsTrue(ui.Focus(search.Field));
-            TestWindow popup = ui.Window.Popups[0];
+            var popup = ui.Window.Popups[0];
             ui.AdvanceTime(TimeSpan.FromMilliseconds(180));
+            float enteringHeight = popup.Placement.Bounds.Height;
             var entering = popup.TestRenderer.Capture()[8, 20];
             ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+            float expandedHeight = popup.Placement.Bounds.Height;
             var entered = popup.TestRenderer.Capture()[8, 20];
             Assert.AreNotEqual(entered, entering);
             Assert.IsTrue(entering.A > 0, "the popup is partway through its fade");
+            Assert.IsTrue(enteringHeight > 0 && enteringHeight < expandedHeight,
+                $"the docked surface expands vertically ({enteringHeight:0.##} to {expandedHeight:0.##} px)");
+            Assert.IsLessThanOrEqualTo(140f, expandedHeight,
+                $"the 280 px owner window applies the pinned one-half-height maximum (actual {expandedHeight:0.##} px)");
 
             Assert.IsTrue(ui.Press(Key.Escape));
             Assert.IsFalse(search.IsExpanded);
             Assert.IsTrue(search.Field.IsFocused);
             Assert.IsFalse(popup.IsClosed);
             ui.AdvanceTime(TimeSpan.FromMilliseconds(145));
-            var exiting = popup.TestRenderer.Capture()[8, 20];
+            float exitingHeight = popup.Placement.Bounds.Height;
+            Image exitingFrame = popup.TestRenderer.Capture();
+            Assert.IsTrue(exitingFrame.Width > 0 && exitingFrame.Height > 0,
+                $"the popup keeps a measurable exit viewport ({exitingFrame.Width}×{exitingFrame.Height})");
+            var exiting = exitingFrame[exitingFrame.Width / 2, exitingFrame.Height / 2];
             Assert.AreNotEqual(entered, exiting);
             Assert.IsTrue(exiting.A > 0, "the closing popup is still painting");
+            Assert.IsTrue(exitingHeight < expandedHeight, "the docked surface shrinks while its exit fade runs");
             ui.AdvanceTime(TimeSpan.FromMilliseconds(450));
             Assert.IsTrue(popup.IsClosed);
         }
@@ -144,7 +158,7 @@ public sealed class MaterialSearchBarTests
                 MaterialButton.Text($"Result {index}", () => activated = $"Result {index}")).ToArray()));
         using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 280));
         Assert.IsTrue(ui.Focus(search.Field));
-        var viewport = (ScrollViewNode)search.Popup.Popup!.Root!;
+        var viewport = Descendant<ScrollViewNode>(search.Popup.Popup!.Root!);
         Assert.AreEqual(0f, viewport.ScrollOffset.Y);
         Assert.IsTrue(ui.Press(Key.ArrowUp), "up wraps from the field to the last result");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
@@ -173,6 +187,7 @@ public sealed class MaterialSearchBarTests
         Assert.IsLessThanOrEqualTo(340f, bounds.Right, "the field stays within its constrained desktop window");
         Assert.IsTrue(ui.Focus(search.Field));
         Assert.IsTrue(search.IsExpanded);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(700));
         Assert.AreEqual(LayoutDirection.RightToLeft, search.Field.IsRightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
         Rect fieldBounds = UITest.BoundsOf(search.Field);
         Rect popupBounds = ui.Window.Popups[0].Placement.Bounds;
@@ -190,5 +205,97 @@ public sealed class MaterialSearchBarTests
         search.Expand();
         Assert.IsFalse(search.IsExpanded, "a disabled search control cannot expand programmatically");
         Assert.IsTrue(ui.FindAccessible(SemanticRole.SearchInput, "Search").IsDisabled);
+    }
+
+    [TestMethod]
+    public void DockedResultsRetargetTheirScreenRatioAfterOwnerResizeWithReducedMotion()
+    {
+        AppTheme.ReducesMotion = true;
+        string query = string.Empty;
+        MaterialSearchBarNode search = null!;
+        using UITest ui = UITest.Mount(
+            () => Column(search = MaterialSearchBar.Create(() => query, value => query = value, "Search", static _ => { },
+                    () => Column(Enumerable.Range(1, 36).Select(index => Text($"Result {index}").MinHeight(36)).ToArray())))
+                .Theme(MaterialTheme.Light),
+            new Size(420, 280));
+        TextEditorNode field = search.Field;
+        Assert.IsTrue(ui.Focus(field));
+        ui.Type("palette");
+        Assert.AreEqual("palette", query);
+        var popup = ui.Window.Popups[0];
+        Assert.AreEqual(140f, popup.Placement.Bounds.Height, 0.5f, "280 px owner height gives a 140 px maximum");
+
+        ui.Size = new Size(420, 800);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.IsTrue(popup.Placement.Bounds.Height > 140,
+            $"expanded owner retargets the existing results surface after resize (owner {search.WindowHost?.Size.Height:0.##}, actual {popup.Placement.Bounds.Height:0.##} px)");
+        Assert.IsLessThanOrEqualTo(400f, popup.Placement.Bounds.Height, "800 px owner height caps results at 400 px");
+        ui.Size = new Size(420, 280);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(140f, popup.Placement.Bounds.Height, 0.5f, "shrinking the owner restores the 140 px cap");
+        Assert.AreSame(field, search.Field, "resize preserves the caller-owned field node identity");
+        Assert.IsTrue(field.IsFocused, "resize preserves editing focus");
+        Assert.AreEqual("palette", field.Text, "resize preserves the query value");
+        Assert.IsFalse(ui.Window.FramePending, "reduced motion snaps resize retargets to a steady frame");
+        AppTheme.ReducesMotion = null;
+    }
+
+    [TestMethod]
+    public void DockedResultsRapidCollapseAndReopenKeepsFieldAndQueryStable()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            string query = string.Empty;
+            MaterialSearchBarNode search = null!;
+            using UITest ui = UITest.Mount(
+                () => Column(search = MaterialSearchBar.Create(() => query, value => query = value, "Search", static _ => { },
+                        () => Column(Enumerable.Range(1, 24).Select(index => Text($"Result {index}").MinHeight(32)).ToArray())))
+                    .Theme(MaterialTheme.Light),
+                new Size(420, 280));
+            TextEditorNode field = search.Field;
+            Assert.IsTrue(ui.Focus(field));
+            ui.Type("keep me");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(140));
+            Assert.IsTrue(ui.Press(Key.Escape));
+            Assert.IsFalse(search.IsExpanded);
+            search.Expand();
+            Assert.IsTrue(search.IsExpanded);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+            Assert.IsTrue(field.IsFocused, "a rapid close/reopen does not replace or blur the field");
+            Assert.AreSame(field, search.Field);
+            Assert.AreEqual("keep me", field.Text);
+            Assert.AreEqual("keep me", query);
+            Assert.AreEqual(140f, ui.Window.Popups[^1].Placement.Bounds.Height, 0.5f,
+                "the reopened results settle at the current 280 px screen-ratio cap");
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = null;
+        }
+    }
+
+    private static T Descendant<T>(Node node) where T : Node
+    {
+        if (node is T match)
+            return match;
+        foreach (Node child in node.Children)
+            if (TryDescendant(child, out T? found))
+                return found!;
+        throw new AssertFailedException($"No {typeof(T).Name} descendant found below {node.GetType().Name}.");
+    }
+
+    private static bool TryDescendant<T>(Node node, out T? found) where T : Node
+    {
+        if (node is T match)
+        {
+            found = match;
+            return true;
+        }
+        foreach (Node child in node.Children)
+            if (TryDescendant(child, out found))
+                return true;
+        found = null;
+        return false;
     }
 }

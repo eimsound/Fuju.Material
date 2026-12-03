@@ -13,6 +13,112 @@ namespace Fuju.Material.Tests;
 public sealed class MaterialDateRangePickerTests
 {
     [TestMethod]
+    public void TodayInsideRangeRetainsRangeFillAndOverlaysPrimaryOutlineInLightAndDark()
+    {
+        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        foreach (Theme theme in new[] { MaterialTheme.Light, MaterialTheme.Dark })
+        {
+            var state = new MaterialDateRangePickerState(today.AddDays(-2), today.AddDays(2),
+                culture: CultureInfo.InvariantCulture, firstDayOfWeek: DayOfWeek.Sunday);
+            state.DisplayedMonth = today;
+            Rect bounds, previousBounds, nextBounds;
+            Image frame;
+            using (var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)).Theme(theme), new Size(400, 650)))
+            {
+                string todayName = $"Date in selected range, {today.ToString("D", state.DateFormat)}";
+                AccessibleElement todayElement = ui.FindAccessible(SemanticRole.Button, todayName);
+                Assert.IsNotNull(todayElement, $"today is exposed with its full date semantics in {theme.Variant}");
+                bounds = UITest.BoundsOf(todayElement.Node!);
+                AccessibleElement previous = ui.FindAccessible(SemanticRole.Button,
+                    $"Date in selected range, {today.AddDays(-1).ToString("D", state.DateFormat)}");
+                AccessibleElement next = ui.FindAccessible(SemanticRole.Button,
+                    $"Date in selected range, {today.AddDays(1).ToString("D", state.DateFormat)}");
+                previousBounds = UITest.BoundsOf(previous.Node!);
+                nextBounds = UITest.BoundsOf(next.Node!);
+                frame = ui.Capture();
+            }
+            Pixel expected = Pixel.Of(theme.Get(MaterialColors.Primary));
+            int outlinePixels = 0;
+            for (int y = (int)bounds.Y; y < (int)bounds.Bottom; y++)
+            for (int x = (int)bounds.X; x < (int)bounds.Right; x++)
+                if (Pixel.Distance(expected, frame[x, y]) <= 12) outlinePixels++;
+            Assert.IsTrue(outlinePixels >= 20, $"today's border uses Primary in {theme.Variant}; found {outlinePixels} matching pixels");
+            Pixel fill = frame[(int)(bounds.X + bounds.Width / 2), (int)(bounds.Y + 4)];
+            Assert.IsTrue(Pixel.Distance(Pixel.Of(theme.Get(MaterialColors.SecondaryContainer)), fill) <= 1,
+                "today inside the range retains the range fill below its outline");
+                Assert.AreEqual(previousBounds.Right, bounds.X, 0.1f, "previous day and today occupy touching tracks");
+                Assert.AreEqual(bounds.Right, nextBounds.X, 0.1f, "today and next day occupy touching tracks");
+                Pixel leftSeam = frame[(int)bounds.X + 1, (int)bounds.Y + 4];
+                Pixel rightSeam = frame[(int)bounds.Right - 2, (int)bounds.Y + 4];
+                Assert.IsTrue(Pixel.Distance(Pixel.Of(theme.Get(MaterialColors.SecondaryContainer)), leftSeam) <= 1,
+                    "the range band remains filled at today's left shared edge");
+                Assert.IsTrue(Pixel.Distance(Pixel.Of(theme.Get(MaterialColors.SecondaryContainer)), rightSeam) <= 1,
+                    "the range band remains filled at today's right shared edge");
+            Pixel circleCorner = frame[(int)bounds.X + 2, (int)bounds.Y + 2];
+            Assert.IsTrue(Pixel.Distance(expected, circleCorner) > 12,
+                "the day-state decoration leaves the square cell corner free of the circular Primary stroke");
+
+            var endpointState = new MaterialDateRangePickerState(today, today.AddDays(2),
+                culture: CultureInfo.InvariantCulture, firstDayOfWeek: DayOfWeek.Sunday);
+            endpointState.DisplayedMonth = today;
+            using var endpointUi = UITest.Mount(() => Column(MaterialDateRangePicker.Create(endpointState)).Theme(theme), new Size(400, 650));
+            AccessibleElement endpoint = endpointUi.FindAccessible(SemanticRole.Button,
+                $"Start date, {today.ToString("D", endpointState.DateFormat)}");
+            Rect endpointBounds = UITest.BoundsOf(endpoint.Node!);
+            Image endpointFrame = endpointUi.Capture();
+            Pixel endpointFill = endpointFrame[(int)(endpointBounds.X + endpointBounds.Width / 2), (int)(endpointBounds.Y + 4)];
+            Assert.IsTrue(Pixel.Distance(Pixel.Of(theme.Get(MaterialColors.SecondaryContainer)), endpointFill) <= 1,
+                "a today endpoint retains the selected endpoint fill instead of the today outline treatment");
+            int endpointPrimaryPixels = 0;
+            for (int y = (int)endpointBounds.Y; y < (int)endpointBounds.Bottom; y++)
+            for (int x = (int)endpointBounds.X; x < (int)endpointBounds.Right; x++)
+                if (Pixel.Distance(expected, endpointFrame[x, y]) <= 1) endpointPrimaryPixels++;
+            Assert.IsTrue(endpointPrimaryPixels < 20,
+                $"selected endpoint wins over the today's outline in {theme.Variant}; found {endpointPrimaryPixels} Primary pixels");
+        }
+    }
+
+    [TestMethod]
+    public void TodayOutlineTracksRangeEndpointChangesWithoutReplacingTheButton()
+    {
+        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        var state = new MaterialDateRangePickerState(today.AddDays(-2), today.AddDays(2),
+            culture: CultureInfo.InvariantCulture, firstDayOfWeek: DayOfWeek.Sunday);
+        state.DisplayedMonth = today;
+        using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
+        AccessibleElement middle = ui.FindAccessible(SemanticRole.Button,
+            $"Date in selected range, {today.ToString("D", state.DateFormat)}");
+        Node button = middle.Node!;
+        Assert.IsTrue(ui.Focus(button));
+        Rect bounds = UITest.BoundsOf(button);
+        int CountOutline() => CountPrimary(ui.Capture(), bounds, MaterialTheme.Light.Get(MaterialColors.Primary));
+        Assert.IsTrue(CountOutline() >= 20, "in-range today has a circular outline");
+
+        state.SetSelection(today, today.AddDays(2));
+        ui.RunAnimations();
+        Assert.IsTrue(button.IsFocused, "changing the range does not move focus from the day button");
+        Assert.IsTrue(CountOutline() < 20, "today as a range endpoint suppresses its outline");
+
+        state.SetSelection(today.AddDays(-2), today.AddDays(2));
+        ui.RunAnimations();
+        Assert.IsTrue(button.IsFocused);
+        Assert.IsTrue(CountOutline() >= 20, "removing today from the endpoint restores its outline reactively");
+        ui.Click(button);
+        Assert.AreEqual(today, state.SelectedStartDate, "the decoration does not steal the day button's click");
+        Assert.IsTrue(button.IsFocused);
+    }
+
+    private static int CountPrimary(Image image, Rect bounds, Color color)
+    {
+        Pixel expected = Pixel.Of(color);
+        int count = 0;
+        for (int y = (int)bounds.Y; y < (int)bounds.Bottom; y++)
+        for (int x = (int)bounds.X; x < (int)bounds.Right; x++)
+            if (Pixel.Distance(expected, image[x, y]) <= 12) count++;
+        return count;
+    }
+
+    [TestMethod]
     public void StateValidatesPairsAndEarlierCalendarChoiceRestartsRange()
     {
         var state = NewState(new DateOnly(2024, 3, 20), new DateOnly(2024, 3, 29));
@@ -85,6 +191,41 @@ public sealed class MaterialDateRangePickerTests
         ui.Press(Key.Enter);
         Assert.AreEqual(new DateOnly(2024, 4, 4), state.SelectedStartDate);
         Assert.IsNull(state.SelectedEndDate);
+    }
+
+    [TestMethod]
+    public void RangeAcrossTwoWeeksUsesSemanticEndpointsAndContinuousRtlFill()
+    {
+        var startDate = new DateOnly(2024, 3, 6); // Wednesday.
+        var endDate = new DateOnly(2024, 3, 12); // Tuesday of the following week.
+        var state = new MaterialDateRangePickerState(startDate, endDate,
+            culture: CultureInfo.InvariantCulture, firstDayOfWeek: DayOfWeek.Sunday);
+        state.DisplayedMonth = startDate;
+        using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state).Direction(LayoutDirection.RightToLeft)
+            .Theme(MaterialTheme.Light)), new Size(400, 650));
+        AccessibleElement start = ui.FindAccessible(SemanticRole.Button, $"Start date, {startDate:D}");
+        AccessibleElement end = ui.FindAccessible(SemanticRole.Button, $"End date, {endDate:D}");
+        AccessibleElement firstWeekTail = ui.FindAccessible(SemanticRole.Button, $"Date in selected range, {new DateOnly(2024, 3, 9):D}");
+        AccessibleElement secondWeekStart = ui.FindAccessible(SemanticRole.Button, $"Date in selected range, {new DateOnly(2024, 3, 10):D}");
+        Rect startBounds = UITest.BoundsOf(start.Node!), endBounds = UITest.BoundsOf(end.Node!);
+        Rect tailBounds = UITest.BoundsOf(firstWeekTail.Node!), secondBounds = UITest.BoundsOf(secondWeekStart.Node!);
+        Assert.IsTrue(startBounds.X > tailBounds.X, "RTL reverses the first week's start-to-end direction");
+        Assert.IsTrue(secondBounds.X > endBounds.X, "RTL reverses the second week's start-to-end direction");
+        Image frame = ui.Capture();
+        Pixel band = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SecondaryContainer));
+        foreach (Rect bounds in new[] { startBounds, tailBounds, secondBounds, endBounds })
+        {
+            Pixel sample = frame[(int)(bounds.X + bounds.Width / 2), (int)(bounds.Y + 4)];
+            Assert.IsTrue(Pixel.Distance(band, sample) <= 1, $"range fill reaches the semantic day cell at x={bounds.X}, y={bounds.Y}");
+        }
+        AccessibleElement beforeRange = ui.FindAccessible(SemanticRole.Button, $"Date, {new DateOnly(2024, 3, 5):D}");
+        AccessibleElement afterRange = ui.FindAccessible(SemanticRole.Button, $"Date, {new DateOnly(2024, 3, 13):D}");
+        foreach (AccessibleElement outside in new[] { beforeRange, afterRange })
+        {
+            Rect bounds = UITest.BoundsOf(outside.Node!);
+            Pixel sample = frame[(int)(bounds.X + bounds.Width / 2), (int)(bounds.Y + 4)];
+            Assert.IsTrue(Pixel.Distance(band, sample) > 1, "days outside the selected range have no range fill");
+        }
     }
 
     [TestMethod]

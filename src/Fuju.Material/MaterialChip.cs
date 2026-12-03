@@ -135,8 +135,9 @@ public static class MaterialChip
     {
         RowLayout content = Content(label, leadingIcon, null, Kind.Input, false, isSelected);
         Node? body;
-        Node remove = UI.Icon(removeIcon).Width(IconSize).Height(IconSize)
-            .Style(() => MaterialChipStyles.Trailing(Kind.Input, false, isSelected()))
+        Node remove = UI.Stack(UI.Icon(removeIcon).Width(IconSize).Height(IconSize)
+                .Style(() => MaterialChipStyles.Trailing(Kind.Input, false, isSelected())))
+            .Width(IconSize).MinHeight(48).AlignItems(Align.Center)
             .Clickable(onRemove).Role(SemanticRole.Button).AccessibleName("Remove " + label);
         bool initialSelected = isSelected();
         // Source: pinned ChipsTokens.kt maps the default Input shape to CornerMedium and selected to CornerFull.
@@ -152,18 +153,18 @@ public static class MaterialChip
         };
         body = bodyRipple.Wrap(content).Checkable(isSelected, onSelectedChange, keypad: false)
             .Role(SemanticRole.CheckBox).AccessibleName(label);
+        Node surface = UI.Stack().AlignSelf(Align.Stretch).MinHeight(Height)
+            .Style(() =>
+        {
+            bool current = isSelected();
+            morph.SetSelected(current);
+            return MaterialChipStyles.For(Kind.Input, false, current);
+        }).CornerRadius(() => radii.Value).MinHeight(Height);
         Node row = UI.Row(body, remove)
             .AlignItems(Align.Center)
-            .Style(() =>
-            {
-                bool current = isSelected();
-                morph.SetSelected(current);
-                return MaterialChipStyles.For(Kind.Input, false, current);
-            })
-            .CornerRadius(() => radii.Value)
-            .MinHeight(Height);
+            .MinHeight(48);
         body.AddInteractionFollower(new ChipStateObserver(body, morph));
-        return row;
+        return UI.Stack(surface, row).AlignItems(Align.Center);
     }
 
     private static RowLayout Content(string label, VectorPath? leadingIcon, VectorPath? trailingIcon, Kind kind, bool elevated, Func<bool>? isSelected)

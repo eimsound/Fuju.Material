@@ -116,9 +116,14 @@ public sealed class MaterialChipTests
         Node input = MaterialChip.Input("File", () => selected.Value,
             value => { bodyCalls++; selected.Value = value; }, () => removeCalls++, Glyphs.Checkmark);
         using var ui = UITest.Mount(() => Column(input).Padding(16), new Size(300, 120));
-        Node remove = input.Children[1];
+        Node remove = input.Children[1].Children[1];
 
-        ui.Click(remove);
+        Rect target = UITest.BoundsOf(remove);
+        Assert.AreEqual(MaterialChip.IconSize, target.Width, 0.01f);
+        Assert.AreEqual(48, target.Height, 0.01f);
+
+        Point edge = new(target.Right - 1, target.Bottom - 1);
+        ui.Window.Move(edge); ui.Window.Down(edge); ui.Window.Up(edge); ui.RunUntilIdle();
         Assert.AreEqual(1, removeCalls);
         Assert.AreEqual(0, bodyCalls);
         Assert.IsFalse(selected.Value);
@@ -195,9 +200,25 @@ public sealed class MaterialChipTests
         Node input = MaterialChip.Input("Recipient", () => selected.Value, value => selected.Value = value,
             () => removes++, Glyphs.Checkmark);
         using var ui = UITest.Mount(() => Column(input).Padding(16), new Size(320, 120));
-        Node remove = input.Children[1];
+        Node surface = input.Children[0];
+        Node interactionRow = input.Children[1];
+        Node remove = interactionRow.Children[1];
         Rect initialInputBounds = UITest.BoundsOf(input);
         Rect initialRemoveBounds = UITest.BoundsOf(remove);
+        Rect surfaceBounds = UITest.BoundsOf(surface);
+        Assert.AreEqual(32, surfaceBounds.Height, 0.01f, "the shared fill and outline remain a 32 px capsule");
+        Assert.AreEqual(initialInputBounds.Width, surfaceBounds.Width, 0.01f, "the capsule spans the action slot without a trailing width gap");
+        Rect bodyBounds = UITest.BoundsOf(interactionRow.Children[0]);
+        Assert.IsTrue(surfaceBounds.Left <= bodyBounds.Left && surfaceBounds.Right >= bodyBounds.Right);
+        Assert.IsTrue(surfaceBounds.Left <= initialRemoveBounds.Left && surfaceBounds.Right >= initialRemoveBounds.Right);
+        Rect removeIconBounds = UITest.BoundsOf(interactionRow.Children[1].Children[0]);
+        Assert.AreEqual(initialRemoveBounds.X + (initialRemoveBounds.Width / 2), removeIconBounds.X + (removeIconBounds.Width / 2), 0.01f,
+            "the 18 px icon remains centered in its pinned trailing visual slot");
+        bool hasUnselectedSurface = false;
+        foreach (Quad quad in ui.Scene.Quads)
+            hasUnselectedSurface |= quad.Background == MaterialTheme.Light.Get(MaterialColors.Surface)
+                && Near(quad.Bounds, surfaceBounds);
+        Assert.IsTrue(hasUnselectedSurface, "the rear, non-interactive layer paints the capsule behind both hit targets");
 
         selected.Value = true;
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
@@ -227,7 +248,7 @@ public sealed class MaterialChipTests
         Node input = MaterialChip.Input("Recipient", () => selected.Value, value => selected.Value = value,
             static () => { }, Glyphs.Checkmark, Glyphs.ChevronStart);
         using var inputUi = UITest.Mount(() => Column(input).Padding(16).Direction(LayoutDirection.RightToLeft), new Size(300, 120));
-        Node body = input.Children[0];
+        Node body = input.Children[1].Children[0];
         Node inputContent = body.Children[1];
         Assert.IsTrue(inputContent.Children[0].Bounds.X > inputContent.Children[1].Bounds.X, "the input leading icon mirrors to the right");
     }

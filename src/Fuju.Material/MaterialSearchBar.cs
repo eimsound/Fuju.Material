@@ -42,12 +42,14 @@ public sealed class MaterialSearchBarNode : Layout
 {
     private static readonly Motion ResultsFadeIn = new(MaterialMotion.Long4, MaterialMotion.EmphasizedDecelerate);
     private static readonly Motion ResultsFadeOut = new(MaterialMotion.Medium3, Easing.CubicBezier(0, 1, 0, 1)); // Source: SearchBar.kt, AnimationExitEasing.
+    private static readonly WindowExtensionSlot<SearchWindowResizeExtension> s_resizeExtension = new();
 
     private readonly Action<string> _onQueryChanged;
     private readonly Action<string> _onSubmit;
     private readonly Func<Node> _results;
     private readonly Signal<bool> _expanded = new(false);
     private readonly Signal<string> _boundQuery;
+    private SearchResultsViewport? _resultsViewport;
     private Node? _activeResult;
     private bool _pushing;
 
@@ -73,27 +75,34 @@ public sealed class MaterialSearchBarNode : Layout
         _boundQuery = new Signal<string>(query() ?? string.Empty);
         Binding<string>.Start(this, query, static (node, value) => ((MaterialSearchBarNode)node).SetBoundQuery(value));
 
-        Popup = ShowPopup(() => _expanded.Value, () => ScrollView(Column(_results())
-                .Padding(MaterialSearchBarTokens.ResultsPadding)
-                .AlignItems(Align.Stretch))
-            .ScrollBars(true)
-            .Focusable(false)
-            .Background(MaterialColors.SurfaceContainerHigh)
-            .Foreground(MaterialColors.OnSurface)
-            .CornerRadius(MaterialSearchBarTokens.ResultsRadius)
-            .Elevation(MaterialSearchBarTokens.ResultsElevation)
-            // Source: SearchBar.kt, DockedEnterTransition and DockedExitTransition. Keep native popup bounds fixed.
+        Popup = ShowPopup(() => _expanded.Value, () =>
+        {
+            _resultsViewport = new SearchResultsViewport(this,
+                ScrollView(Column(_results())
+                    .Padding(MaterialSearchBarTokens.ResultsPadding)
+                    .AlignItems(Align.Stretch))
+                .ScrollBars(true)
+                .Focusable(false)
+                .Background(MaterialColors.SurfaceContainerHigh)
+                .Foreground(MaterialColors.OnSurface)
+                .CornerRadius(MaterialSearchBarTokens.ResultsRadius)
+                .Elevation(MaterialSearchBarTokens.ResultsElevation));
+            return _resultsViewport
+            // Source: SearchBar.kt, DockedEnterTransition and DockedExitTransition. The viewport animates size;
+            // the popup's own style supplies the paired fade while preserving native placement/light-dismiss.
             .Enter(static style => style.Opacity(0))
             .EnterTiming(StyleProperties.Opacity, ResultsFadeIn, MaterialMotion.Short2)
             .Exit(static style => style.Opacity(0))
-            .ExitTiming(StyleProperties.Opacity, ResultsFadeOut, MaterialMotion.Short2), new PopupOptions
+            .ExitTiming(StyleProperties.Opacity, ResultsFadeOut, MaterialMotion.Short2);
+        }, new PopupOptions
         {
             Anchor = Field,
             Direction = PopupDirection.Below,
             Align = PopupAlign.Start,
             Gap = MaterialSearchBarTokens.ResultsGap,
             MatchesAnchorWidth = true,
-            MaxSize = new Size(float.PositiveInfinity, MaterialSearchBarTokens.ResultsMaxHeight),
+            // The results viewport applies the pinned screen-height ratio against its owning window.
+            MaxSize = new Size(float.PositiveInfinity, float.PositiveInfinity),
             Adjustments = PopupAdjustments.All,
             LightDismiss = true,
             TakesKeyboard = false,
@@ -111,11 +120,17 @@ public sealed class MaterialSearchBarNode : Layout
     /// <summary>Whether the results popup is expanded.</summary>
     public bool IsExpanded => _expanded.Value;
 
+    /// <inheritdoc/>
+    protected override void OnMount() => WindowHost?.GetOrCreateExtension(s_resizeExtension, static () => new SearchWindowResizeExtension()).Add(this);
+
     /// <summary>Expands the results surface when the field is focused.</summary>
     public void Expand()
     {
         if (IsEffectivelyEnabled && IsMounted)
+        {
             _expanded.Value = true;
+            _resultsViewport?.SetExpanded(true);
+        }
     }
 
     /// <summary>Collapses the results surface without changing the query.</summary>
@@ -123,6 +138,7 @@ public sealed class MaterialSearchBarNode : Layout
     {
         _activeResult = null;
         _expanded.Value = false;
+        _resultsViewport?.SetExpanded(false);
     }
 
     /// <summary>Clears the query and notifies the caller that owns it.</summary>
@@ -148,7 +164,10 @@ public sealed class MaterialSearchBarNode : Layout
     protected override void OnUnmount()
     {
         Collapse();
+        WindowHost?.GetExtension(s_resizeExtension)?.Remove(this);
     }
+
+    private void OwnerResized(Size size) => _resultsViewport?.RetargetOwnerHeight(size.Height);
 
     private void OnFieldChanged(string value)
     {
@@ -157,6 +176,7 @@ public sealed class MaterialSearchBarNode : Layout
         _boundQuery.Value = value;
         _onQueryChanged(value);
         _expanded.Value = IsEffectivelyEnabled && IsFieldFocused;
+        _resultsViewport?.SetExpanded(_expanded.Value);
     }
 
     private bool IsFieldFocused => Field.IsFocused;
@@ -252,6 +272,25 @@ public sealed class MaterialSearchBarNode : Layout
                 return true;
         return false;
     }
+
+    private sealed class SearchWindowResizeExtension : WindowExtension
+    {
+        private readonly List<MaterialSearchBarNode> _searchBars = [];
+
+        internal void Add(MaterialSearchBarNode searchBar)
+        {
+            if (!_searchBars.Contains(searchBar))
+                _searchBars.Add(searchBar);
+        }
+
+        internal void Remove(MaterialSearchBarNode searchBar) => _searchBars.Remove(searchBar);
+
+        public override void OnResized(Size size)
+        {
+            foreach (MaterialSearchBarNode searchBar in _searchBars)
+                searchBar.OwnerResized(size);
+        }
+    }
 }
 
 internal static class MaterialSearchBarTokens
@@ -260,8 +299,10 @@ internal static class MaterialSearchBarTokens
     internal const float FieldHeight = 56;
     // Source: androidx.compose.material3 1.5.0 SearchBarDefaults.dockedDropdownGapSize.
     internal const float ResultsGap = 2;
-    // Package choice: bound the dropdown on desktop; PopupOptions applies further shrinking for short windows.
-    internal const float ResultsMaxHeight = 360;
+    // Source: Search.kt DockedExpandedWithGapTableMaxHeightScreenRatio (gap is 2 dp).
+    internal const float ResultsMaxHeightScreenRatio = 0.5f;
+    // Source: Search.kt DockedExpandedTableMinHeight.
+    internal const float ResultsMinHeight = 240;
     // Source: androidx.compose.material3 1.5.0 SearchBarDefaults.dockedDropdownShape is RoundedCornerShape(12.dp).
     internal const float ResultsRadius = 12;
     // Package choice: keep results content inset from the desktop dropdown edge.
@@ -270,4 +311,97 @@ internal static class MaterialSearchBarTokens
     // Fuju uses its shadow recipe at that depth; it does not model Material tonal elevation overlays.
     internal static readonly ElevationToken ResultsElevation = ElevationToken.Define(
         Elevation.ForDepth(6, dark: false), Elevation.ForDepth(6, dark: true), default);
+}
+
+/// <summary>Anchored results viewport whose height follows the docked SearchBar size transition.</summary>
+internal sealed class SearchResultsViewport : Layout, IAnimator
+{
+    private static readonly Easing EnterEasing = MaterialMotion.EmphasizedDecelerate;
+    private static readonly Easing ExitEasing = Easing.CubicBezier(0, 1, 0, 1); // Source: SearchBar.kt AnimationExitEasing.
+    private readonly MaterialSearchBarNode _owner;
+    private AnimationClock? _clock;
+    private float _height = 1;
+    private float _from = 1;
+    private float _to;
+    private long _start = -1;
+    private long _duration;
+    private long _delay;
+    private Easing _easing;
+
+    internal SearchResultsViewport(MaterialSearchBarNode owner, Node content)
+    {
+        _owner = owner;
+        AddChild(content);
+    }
+
+    internal float CurrentHeight => _height;
+
+    internal void RetargetOwnerHeight(float ownerHeight) => SetExpanded(_owner.IsExpanded, ownerHeight);
+
+    protected override void OnMount()
+    {
+        _clock = WindowHost?.Clock;
+        SetExpanded(_owner.IsExpanded);
+    }
+
+    protected override void OnUnmount()
+    {
+        _clock?.Remove(this);
+        _clock = null;
+        _start = -1;
+    }
+
+    internal void SetExpanded(bool expanded, float? ownerHeight = null)
+    {
+        float maxHeight = (ownerHeight ?? _owner.WindowHost?.Size.Height ?? MaterialSearchBarTokens.ResultsMinHeight) *
+            MaterialSearchBarTokens.ResultsMaxHeightScreenRatio;
+        float target = expanded ? maxHeight : 0;
+        bool snap = _clock is null || _clock.ReducesMotion;
+        if (MathF.Abs(target - _to) < 0.01f && (!snap || MathF.Abs(target - _height) < 0.01f))
+            return;
+        if (snap)
+        {
+            _clock?.Remove(this);
+            _height = _to = target;
+            _start = -1;
+            InvalidateLayout();
+            return;
+        }
+        _from = _height;
+        _to = target;
+        _duration = (expanded ? MaterialMotion.Long4 : MaterialMotion.Medium3).Ticks;
+        _delay = MaterialMotion.Short2.Ticks;
+        _easing = expanded ? EnterEasing : ExitEasing;
+        _start = -1;
+        _clock!.Add(this);
+    }
+
+    bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
+    {
+        if (reduceMotion)
+        {
+            _height = _to;
+            InvalidateLayout();
+            return false;
+        }
+        if (_start < 0)
+            _start = now.Ticks;
+        long elapsed = Math.Max(0, now.Ticks - _start - _delay);
+        float progress = _duration <= 0 ? 1 : Math.Clamp(elapsed / (float)_duration, 0, 1);
+        _height = _from + (_to - _from) * _easing.Evaluate(progress);
+        InvalidateLayout();
+        return progress < 1;
+    }
+
+    protected override Size Arrange(LayoutChildren children, Constraints constraints)
+    {
+        float screenLimit = _owner.WindowHost is { } ownerHost
+            ? ownerHost.Size.Height * MaterialSearchBarTokens.ResultsMaxHeightScreenRatio
+            : MaterialSearchBarTokens.ResultsMinHeight;
+        float heightLimit = Math.Clamp(_height, 0, MathF.Min(constraints.MaxHeight, screenLimit));
+        float minHeight = MathF.Min(MaterialSearchBarTokens.ResultsMinHeight, heightLimit);
+        Size size = children[0].Measure(new Constraints(constraints.MinWidth, constraints.MaxWidth, minHeight, heightLimit));
+        children[0].Place(0, 0);
+        return constraints.Constrain(new Size(size.Width, size.Height));
+    }
 }

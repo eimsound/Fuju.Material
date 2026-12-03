@@ -26,7 +26,13 @@ public sealed class MaterialDatePickerDialogTests
         Assert.IsTrue(ui.Focus(open));
         ui.Click(open);
         Assert.IsTrue(session!.IsOpen);
-        Assert.IsNotNull(ui.FindByTestId("date-picker-dialog"));
+        Node surface = ui.FindByTestId("date-picker-dialog").Children[1];
+        Rect surfaceBounds = UITest.BoundsOf(surface);
+        Assert.AreEqual(360f, surfaceBounds.Width, 0.1f, "modal width matches DatePickerModalTokens.ContainerWidth");
+        Assert.IsTrue(surfaceBounds.Height <= 568f, $"modal height is capped by ContainerHeight: {surfaceBounds}");
+        Pixel surfacePixel = ui.Capture()[(int)(surfaceBounds.X + 12), (int)(surfaceBounds.Y + 12)];
+        Assert.IsTrue(Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHigh)), surfacePixel) <= 1,
+            "modal surface resolves DatePickerModalTokens.ContainerColor");
         ui.Click(ui.FindByTestId("date-cell-15")); // March 11.
         Assert.AreEqual(new DateOnly(2024, 3, 11), state.SelectedDate);
         session.Cancel();

@@ -773,7 +773,10 @@ public sealed class MaterialButtonTests
         Point touchPoint = new(center, middle - (MaterialButton.TouchTargetSize / 2) + 0.5f);
         Touch(ui, touchPoint);
         Assert.AreEqual(2, clicks, "a touch inside the 48-pixel target activates");
-        Assert.IsTrue(button.IsHovered, "the core touch input leaves the hover state active");
+        Assert.IsFalse(button.IsHovered, "touch activation does not leave a mouse-hover state behind");
+
+        ui.Window.Move(new Point(center, middle));
+        Assert.IsTrue(button.IsHovered, "a real mouse move still enters the hover state");
 
         Rect after = UITest.BoundsOf(button);
         Assert.AreEqual(before, after, "switching inputs does not reflow the button");

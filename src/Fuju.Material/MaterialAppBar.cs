@@ -1,4 +1,5 @@
 using Fuju.Accessibility;
+using Fuju.Animation;
 using Fuju.Input;
 using Fuju.Styling;
 using Fuju.Theming;
@@ -50,6 +51,7 @@ public sealed class MaterialAppBarScrollBehavior
 /// <summary>Material 3 top app bar factories. Slots are caller-owned Fuju nodes.</summary>
 public static class MaterialAppBar
 {
+    private static readonly Easing TopTitleAlphaEasing = Easing.CubicBezier(0.8f, 0, 0.8f, 0.15f); // Source: pinned AppBar.kt.
     /// <summary>Creates the 64-pixel small app bar with navigation, actions, and a title that an optional search field replaces.</summary>
     public static Node Small(Node title, Node? navigation = null, Node? actions = null, Node? search = null,
         string accessibleName = "App bar") => Build(title, navigation, actions, search, 64, 64, null, accessibleName);
@@ -64,12 +66,26 @@ public static class MaterialAppBar
         MaterialAppBarScrollBehavior? scrollBehavior = null, string accessibleName = "App bar") =>
         Build(title, navigation, actions, null, 64, subtitle is null ? 120 : 152, scrollBehavior, accessibleName, subtitle);
 
+    /// <summary>Creates a medium flexible app bar with caller-owned expanded and compact title slots.</summary>
+    public static Node MediumFlexibleWithTitles(Node expandedTitle, Node compactTitle, Node? navigation = null,
+        Node? actions = null, Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null,
+        string accessibleName = "App bar") =>
+        Build(expandedTitle, navigation, actions, null, 64, subtitle is null ? 112 : 136,
+            scrollBehavior, accessibleName, subtitle, compactTitle);
+
+    /// <summary>Creates a large flexible app bar with caller-owned expanded and compact title slots.</summary>
+    public static Node LargeFlexibleWithTitles(Node expandedTitle, Node compactTitle, Node? navigation = null,
+        Node? actions = null, Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null,
+        string accessibleName = "App bar") =>
+        Build(expandedTitle, navigation, actions, null, 64, subtitle is null ? 120 : 152,
+            scrollBehavior, accessibleName, subtitle, compactTitle);
+
     /// <summary>Creates a compact search app bar with caller-provided search field and optional navigation/actions.</summary>
     public static Node Search(Node searchField, Node? navigation = null, Node? actions = null,
         string accessibleName = "Search app bar") => Build(searchField, navigation, actions, null, 64, 64, null, accessibleName);
 
     private static Node Build(Node title, Node? navigation, Node? actions, Node? search, float collapsed, float expanded,
-        MaterialAppBarScrollBehavior? behavior, string name, Node? subtitle = null)
+        MaterialAppBarScrollBehavior? behavior, string name, Node? subtitle = null, Node? compactTitle = null)
     {
         ArgumentNullException.ThrowIfNull(title);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -78,7 +94,7 @@ public static class MaterialAppBar
         Node root = expanded == collapsed
             ? Row(navigation ?? Spacer().Width(0), (search ?? title).Grow(), actions ?? Spacer().Width(0))
                 .AlignItems(Align.Center).Gap(8).Padding(start: 16, end: 16).MinHeight(collapsed)
-            : new FlexibleLayout(title, navigation, actions, subtitle, collapsed, expanded, behavior).Clip();
+            : new FlexibleLayout(title, navigation, actions, subtitle, collapsed, expanded, behavior, compactTitle).Clip();
         return root
             .Background(MaterialColors.Surface).Foreground(MaterialColors.OnSurface)
             .Role(SemanticRole.Toolbar).AccessibleName(name);
@@ -89,22 +105,54 @@ public static class MaterialAppBar
         private readonly float _collapsed, _expanded;
         private readonly MaterialAppBarScrollBehavior? _behavior;
         private readonly bool _hasNavigation, _hasActions;
+        private readonly Node? _expandedTitle, _compactTitle;
+        private readonly Node? _subtitle;
 
         internal FlexibleLayout(Node title, Node? navigation, Node? actions, Node? subtitle,
-            float collapsed, float expanded, MaterialAppBarScrollBehavior? behavior)
+            float collapsed, float expanded, MaterialAppBarScrollBehavior? behavior, Node? compactTitle)
         {
             _collapsed = collapsed;
             _expanded = expanded;
             _behavior = behavior;
+            _expandedTitle = title;
+            _compactTitle = compactTitle;
+            _subtitle = subtitle;
             _hasNavigation = navigation is not null;
             _hasActions = actions is not null;
             AddChild(navigation is null ? Spacer().Width(0) : Stack(navigation).AlignItems(Align.Start));
             AddChild(actions is null ? Spacer().Width(0) : Stack(actions).AlignItems(Align.Start));
-            AddChild(Stack(title).AlignItems(Align.Start));
-            if (subtitle is not null)
+            if (compactTitle is null)
+                AddChild(Stack(title).AlignItems(Align.Start));
+            else
+            {
+                compactTitle.AccessibilityHidden(true);
+                compactTitle.Opacity(() => TopTitleAlphaEasing.Evaluate(_behavior?.CollapseFraction ?? 0));
+                title.AccessibilityHidden(false);
+                title.Opacity(() => 1 - (_behavior?.CollapseFraction ?? 0));
+                subtitle?.Opacity(() => 1 - (_behavior?.CollapseFraction ?? 0));
+                AddChild(Stack(compactTitle).AlignItems(Align.Start));
+                AddChild(new ExpandedTitleViewport(title, subtitle, _expanded - _collapsed).Clip()
+                    .TestId("appbar-expanded-title-viewport"));
+                UpdateTitleSemantics();
+            }
+            if (subtitle is not null && compactTitle is null)
                 AddChild(subtitle.Visible(() => behavior is null || behavior.CollapseFraction < 1));
             if (behavior is not null)
-                Binding<float>.Start(this, () => behavior.CollapseFraction, static (node, _) => ((FlexibleLayout)node).InvalidateLayout());
+                Binding<float>.Start(this, () => behavior.CollapseFraction, static (node, _) =>
+                {
+                    var layout = (FlexibleLayout)node;
+                    layout.UpdateTitleSemantics();
+                    layout.InvalidateLayout();
+                });
+        }
+
+        private void UpdateTitleSemantics()
+        {
+            if (_compactTitle is null || _expandedTitle is null) return;
+            bool compact = (_behavior?.CollapseFraction ?? 0) >= 0.5f;
+            _expandedTitle.AccessibilityHidden(compact);
+            _compactTitle.AccessibilityHidden(!compact);
+            _subtitle?.AccessibilityHidden(compact);
         }
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
@@ -125,10 +173,23 @@ public static class MaterialAppBar
             float titleEnd = inset + (compactEnd - inset) * progress;
             float titleLimit = Math.Max(0, constraints.MaxWidth - titleStart - titleEnd);
             float compactTitleLimit = Math.Max(0, constraints.MaxWidth - compactStart - compactEnd);
-            titleLimit = Math.Min(titleLimit, compactTitleLimit + (titleLimit - compactTitleLimit) * (1 - progress));
-            Size title = children[2].Measure(new Constraints(0, titleLimit, 0, _collapsed));
-            Size subtitle = children.Count > 3
-                ? children[3].Measure(new Constraints(0, titleLimit, 0, _collapsed))
+            bool dualTitle = _compactTitle is not null;
+            if (dualTitle)
+            {
+                titleStart = inset;
+                titleLimit = available;
+                compactTitleLimit = Math.Max(0, constraints.MaxWidth - compactStart - compactEnd);
+            }
+            else
+                titleLimit = Math.Min(titleLimit, compactTitleLimit + (titleLimit - compactTitleLimit) * (1 - progress));
+            int titleIndex = dualTitle ? 2 : 2;
+            int lowerIndex = 3;
+            int subtitleIndex = 3;
+            Size title = dualTitle
+                ? children[titleIndex].Measure(new Constraints(0, compactTitleLimit, 0, _collapsed))
+                : children[titleIndex].Measure(new Constraints(0, titleLimit, 0, _collapsed));
+            Size subtitle = !dualTitle && children.Count > subtitleIndex
+                ? children[subtitleIndex].Measure(new Constraints(0, titleLimit, 0, _collapsed))
                 : default;
             float h = _expanded - (_expanded - _collapsed) * progress;
             float naturalWidth = Math.Max(title.Width + titleStart + titleEnd, navigation.Width + actions.Width + 2 * inset);
@@ -139,18 +200,52 @@ public static class MaterialAppBar
             // instead moves between the same two layout regions and remains one accessibility element.
             float compactY = Math.Max(0, (_collapsed - title.Height) / 2);
             float expandedY = Math.Max(_collapsed, _expanded - title.Height - subtitle.Height - inset);
-            float titleY = expandedY + (compactY - expandedY) * progress;
+            float titleY = dualTitle ? expandedY : expandedY + (compactY - expandedY) * progress;
             children[0].Place(inset, Math.Max(0, (_collapsed - navigation.Height) / 2));
             children[1].Place(Math.Max(inset, size.Width - inset - actions.Width), Math.Max(0, (_collapsed - actions.Height) / 2));
-            children[2].Place(titleStart, titleY);
-            if (children.Count > 3)
+            if (dualTitle)
             {
-                // The legacy single-title API has no separate compact/expanded title nodes to
-                // crossfade. Keep its subtitle in the expanded row and remove it before that row
-                // clips against the collapsing viewport.
-                children[3].Place(titleStart, progress < 0.5f ? titleY + title.Height : size.Height);
+                float compactTitleY = Math.Max(0, (_collapsed - title.Height) / 2);
+                children[2].Place(compactStart, compactTitleY);
+                float lowerHeight = _expanded - _collapsed - ((_expanded - _collapsed) * progress);
+                children[lowerIndex].Measure(Constraints.Tight(new Size(titleLimit, lowerHeight)));
+                children[lowerIndex].Place(inset, _collapsed);
+            }
+            else
+            {
+                children[2].Place(titleStart, titleY);
+                if (children.Count > subtitleIndex)
+                    children[subtitleIndex].Place(titleStart, progress < 0.5f ? titleY + title.Height : size.Height);
             }
             return size;
+        }
+    }
+
+    private sealed class ExpandedTitleViewport : Layout
+    {
+        private readonly float _fullHeight;
+
+        internal ExpandedTitleViewport(Node title, Node? subtitle, float fullHeight)
+        {
+            _fullHeight = fullHeight;
+            AddChild(title);
+            if (subtitle is not null) AddChild(subtitle);
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            Size titleSize = children[0].Measure(new Constraints(0, constraints.MaxWidth, 0, _fullHeight));
+            Size subtitleSize = children.Count > 1
+                ? children[1].Measure(new Constraints(0, constraints.MaxWidth, 0, _fullHeight))
+                : default;
+            float viewportHeight = MathF.Min(_fullHeight, constraints.MaxHeight);
+            Size result = constraints.Constrain(new Size(constraints.MaxWidth, viewportHeight));
+            // Match TopAppBarLayout's bottom arrangement. Its subtitle participates in the same
+            // alpha/layout column, and Compose only applies bottom padding to the title baseline.
+            float y = viewportHeight - titleSize.Height - subtitleSize.Height;
+            children[0].Place(0, y);
+            if (children.Count > 1) children[1].Place(0, y + titleSize.Height);
+            return result;
         }
     }
 }

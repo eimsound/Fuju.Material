@@ -40,7 +40,8 @@ public sealed class MaterialProgressTests
         Assert.AreEqual(new Size(240, 10), wavy.Bounds.Size, "wavy linear container token geometry");
         Assert.AreEqual(new Size(48, 48), wavyCircle.Bounds.Size, "wavy circular container token size");
         Color primary = MaterialTheme.Light.Get(MaterialColors.Primary);
-        Assert.IsTrue(ui.Scene.MonoSprites.ToArray().Any(sprite => sprite.Color == primary), "the active path uses the primary token");
+        Assert.IsTrue(HasColor(ui.Capture(), linear.Bounds, primary) || HasColor(ui.Capture(), circle.Bounds, primary) ||
+            HasColor(ui.Capture(), wavy.Bounds, primary) || HasColor(ui.Capture(), wavyCircle.Bounds, primary), "the active path uses the primary token");
 
         AccessibleElement linearSemantics = ui.AccessibleElementOf(linear)!;
         Assert.AreEqual(SemanticRole.ProgressIndicator, linearSemantics.Role);
@@ -87,6 +88,134 @@ public sealed class MaterialProgressTests
     }
 
     [TestMethod]
+    public void CircularWavyIndeterminateAdvancesTwoPhasesThenSettlesWithoutReducedMotionAllocations()
+    {
+        AppTheme.ReducesMotion = false;
+        MaterialProgressNode node = null!;
+        using UITest ui = UITest.Mount(
+            () => Column(node = MaterialProgress.CircularWavy()).Theme(MaterialTheme.Light),
+            new Size(100, 100));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(420));
+        Image first = ui.Capture();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(760));
+        Image second = ui.Capture();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1320));
+        Image third = ui.Capture();
+        Assert.IsFalse(first.Bytes.SequenceEqual(second.Bytes), "first indeterminate sweep/rotation phase changes the pixels");
+        Assert.IsFalse(second.Bytes.SequenceEqual(third.Bytes), "a later rotation phase changes the pixels again");
+
+        AppTheme.ReducesMotion = true;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Image settled = ui.Capture();
+        for (int i = 0; i < 4; i++) ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.IsTrue(settled.Bytes.SequenceEqual(ui.Capture().Bytes), "reduced motion holds one deterministic frame");
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 8; i++) ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before, "reduced-motion steady frames allocate nothing");
+        Assert.IsFalse(ui.Window.FramePending);
+    }
+
+    [TestMethod]
+    public void CircularWavyDeterminateArcLengthTrimHandlesZeroPartialAndOneProgress()
+    {
+        var model = new Model { Progress = 0 };
+        MaterialProgressNode node = null!;
+        using UITest ui = UITest.Mount(
+            () => Column(node = MaterialProgress.CircularWavy(() => model.Progress)).Theme(MaterialTheme.Light),
+            new Size(100, 100));
+        Rect bounds = UITest.BoundsOf(node);
+        Color primary = MaterialTheme.Light.Get(MaterialColors.Primary);
+        int Count(Color color)
+        {
+            Image image = ui.Capture();
+            int count = 0;
+            for (int y = (int)bounds.Top; y < (int)bounds.Bottom; y++)
+                for (int x = (int)bounds.Left; x < (int)bounds.Right; x++)
+                    if (Pixel.Distance(image[x, y], Pixel.Of(color)) <= 2) count++;
+            return count;
+        }
+
+        int zero = Count(primary);
+        Assert.AreEqual(0, zero, "zero progress has no active path");
+        (float zeroMin, float zeroMax) = ContourRadii(node);
+        Assert.IsLessThan(0.01f, zeroMax - zeroMin, "zero amplitude is a circular contour");
+        model.Progress = 0.5;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        int partial = Count(primary);
+        Assert.IsTrue(partial > 0, "partial progress renders the active arc");
+        (float waveMin, float waveMax) = ContourRadii(node);
+        Assert.AreEqual(0.75f, waveMin / waveMax, 0.03f, "the normalized star reaches its .75 inner radius");
+        Point activeStart = Diagnostic<Point>(node, "LastCircularActiveStart");
+        Point activeEnd = Diagnostic<Point>(node, "LastCircularActiveEnd");
+        Point trackStart = Diagnostic<Point>(node, "LastCircularTrackStart");
+        Point trackEnd = Diagnostic<Point>(node, "LastCircularTrackEnd");
+        Assert.AreEqual(8, Diagnostic<float>(node, "LastCircularTrackGapLength"), 0.05f, "track PathMeasure leaves gap plus two round-cap radii");
+        Assert.AreEqual(Diagnostic<float>(node, "LastCircularProgressContourLength") * 0.5f,
+            Diagnostic<float>(node, "LastCircularProgressLength"), 0.08f,
+            "the active endpoint is trimmed at half of the independently measured morph contour");
+        float trackLength = MathF.Tau * (bounds.Width - 4) / 2;
+        Assert.AreEqual(8, Diagnostic<float>(node, "LastCircularTrackStartDistance") - trackLength * 0.5f, 0.08f,
+            "the leading track omission is measured from half of the circular track plus the cap-inclusive spacing");
+        Assert.AreEqual(8, trackLength - Diagnostic<float>(node, "LastCircularTrackEndDistance"), 0.08f,
+            "the closing track omission is measured from the circular track end");
+        Assert.AreEqual((bounds.Width - 4) / 2, Distance(trackStart, bounds), 0.03f,
+            "the track endpoint lies on the ordinary circular track path");
+        Assert.IsGreaterThan(4f, DistanceBetween(activeEnd, trackStart),
+            "the active and track round-cap centers leave a visible endpoint gap");
+        Assert.IsGreaterThan(4f, DistanceBetween(activeStart, trackEnd),
+            "the active and track round-cap centers leave a visible wraparound gap");
+        Assert.IsTrue(float.IsFinite(activeStart.X) && float.IsFinite(activeEnd.X));
+        Image partialShot = ui.Capture();
+        Rect nodeBounds = UITest.BoundsOf(node);
+        Point endpointGapMid = Midpoint(activeEnd, trackStart);
+        Assert.IsLessThan(3, Pixel.Distance(partialShot[0, 0], partialShot[(int)MathF.Round(endpointGapMid.X), (int)MathF.Round(endpointGapMid.Y)]),
+            "the scene pixel midway between active and track cap centers is transparent");
+        Point wrapGapMid = Midpoint(activeStart, trackEnd);
+        Assert.IsLessThan(3, Pixel.Distance(partialShot[0, 0], partialShot[(int)MathF.Round(wrapGapMid.X), (int)MathF.Round(wrapGapMid.Y)]),
+            "the scene pixel midway across the circular wraparound gap is transparent");
+        model.Progress = 1;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        int full = Count(primary);
+        Assert.IsTrue(full > 0, "one progress renders an active path through the endpoint");
+        Assert.AreNotEqual(partial, full, $"endpoint and partial render different active coverage (partial {partial}, full {full})");
+    }
+
+    private static (float Min, float Max) ContourRadii(MaterialProgressNode node)
+    {
+        Point[] points = (Point[])typeof(MaterialProgressNode).GetField("_circularSamples", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(node)!;
+        Rect bounds = UITest.BoundsOf(node);
+        float cx = bounds.X + bounds.Width / 2, cy = bounds.Y + bounds.Height / 2;
+        float min = float.PositiveInfinity, max = 0;
+        foreach (Point p in points)
+        {
+            float dx = p.X - cx, dy = p.Y - cy;
+            float radius = MathF.Sqrt(dx * dx + dy * dy);
+            min = MathF.Min(min, radius);
+            max = MathF.Max(max, radius);
+        }
+        return (min, max);
+    }
+
+    private static float Distance(Point point, Rect bounds)
+    {
+        float dx = point.X - (bounds.X + bounds.Width / 2), dy = point.Y - (bounds.Y + bounds.Height / 2);
+        return MathF.Sqrt(dx * dx + dy * dy);
+    }
+
+    private static T Diagnostic<T>(MaterialProgressNode node, string name) =>
+        (T)typeof(MaterialProgressNode).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(node)!;
+
+    private static float DistanceBetween(Point a, Point b)
+    {
+        float dx = a.X - b.X, dy = a.Y - b.Y;
+        return MathF.Sqrt(dx * dx + dy * dy);
+    }
+
+    private static Point Midpoint(Point a, Point b) => new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+
+    [TestMethod]
     public void DeterminateWavyAmplitudeTransitionsFromItsCurrentValueAndSnapsForReducedMotion()
     {
         var model = new Model { Progress = 0.5 };
@@ -95,12 +224,12 @@ public sealed class MaterialProgressTests
             () => Column(node = MaterialProgress.LinearWavy(() => model.Progress)).Theme(MaterialTheme.Light),
             new Size(300, 80));
         Assert.IsFalse(ui.Host.Clock.ReducesMotion);
-        float fullHeight = PrimaryHeight(ui);
+        float fullHeight = PrimaryHeight(ui, node!);
 
         model.Progress = 0.05;
         ui.RunUntilIdle();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
-        float midwayHeight = PrimaryHeight(ui);
+        float midwayHeight = PrimaryHeight(ui, node!);
         Assert.IsTrue(midwayHeight < fullHeight, $"the 500 ms decrease is in flight (full {fullHeight}, midway {midwayHeight})");
         Assert.IsTrue(midwayHeight > 4, "the intermediate amplitude remains visible");
         float midwayAmplitude = CurrentAmplitude(node!);
@@ -109,7 +238,7 @@ public sealed class MaterialProgressTests
         ui.RunUntilIdle();
         Assert.AreEqual(midwayAmplitude, CurrentAmplitude(node!), 0.001f, "an interrupted transition starts at its current amplitude");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
-        Assert.IsTrue(PrimaryHeight(ui) > midwayHeight, "the replacement transition animates from the interrupted value");
+        Assert.IsTrue(PrimaryHeight(ui, node!) > midwayHeight, "the replacement transition animates from the interrupted value");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
         for (int i = 0; i < 6; i++)
             ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
@@ -128,27 +257,43 @@ public sealed class MaterialProgressTests
         model.Progress = 0.05;
         ui.RunUntilIdle();
         Assert.AreEqual(0, CurrentAmplitude(node!), 0.001f, "reduced motion snaps the amplitude to zero");
-        Assert.IsTrue(PrimaryHeight(ui) < midwayHeight, "reduced motion snaps the amplitude to zero");
+        Assert.IsTrue(PrimaryHeight(ui, node!) < midwayHeight, "reduced motion snaps the amplitude to zero");
         Assert.IsFalse(ui.Window.FramePending, "the snapped determinate indicator has no animation frame pending");
     }
 
     private static float CurrentAmplitude(MaterialProgressNode node) =>
         ((Animated<float>)typeof(MaterialProgressNode).GetField("_waveAmplitude", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(node)!).Value;
 
-    private static float PrimaryHeight(UITest ui)
+    private static float PrimaryHeight(UITest ui, MaterialProgressNode node)
     {
         Color primary = MaterialTheme.Light.Get(MaterialColors.Primary);
-        MonoSprite[] sprites = ui.Scene.MonoSprites.ToArray();
+        Image image = ui.Capture();
+        Rect bounds = node.Bounds;
+        int left = Math.Max(0, (int)MathF.Floor(bounds.Left)), topBound = Math.Max(0, (int)MathF.Floor(bounds.Top));
+        int right = Math.Min(image.Width, (int)MathF.Ceiling(bounds.Right)), bottomBound = Math.Min(image.Height, (int)MathF.Ceiling(bounds.Bottom));
         float top = float.PositiveInfinity, bottom = float.NegativeInfinity;
-        foreach (MonoSprite sprite in sprites)
-        {
-            if (sprite.Color != primary)
-                continue;
-            top = MathF.Min(top, sprite.Bounds.Top);
-            bottom = MathF.Max(bottom, sprite.Bounds.Bottom);
-        }
+        Pixel expected = Pixel.Of(primary);
+        for (int y = topBound; y < bottomBound; y++)
+            for (int x = left; x < right; x++)
+                if (Pixel.Distance(image[x, y], expected) <= 12)
+                {
+                    top = MathF.Min(top, y);
+                    bottom = MathF.Max(bottom, y + 1);
+                }
         Assert.IsTrue(float.IsFinite(top) && float.IsFinite(bottom), "active progress has visible sprites");
         return bottom - top;
+    }
+
+    private static bool HasColor(Image image, Rect bounds, Color color)
+    {
+        int left = Math.Max(0, (int)MathF.Floor(bounds.Left)), top = Math.Max(0, (int)MathF.Floor(bounds.Top));
+        int right = Math.Min(image.Width, (int)MathF.Ceiling(bounds.Right)), bottom = Math.Min(image.Height, (int)MathF.Ceiling(bounds.Bottom));
+        Pixel expected = Pixel.Of(color);
+        for (int y = top; y < bottom; y++)
+            for (int x = left; x < right; x++)
+                if (Pixel.Distance(image[x, y], expected) <= 4)
+                    return true;
+        return false;
     }
 
     [TestMethod]

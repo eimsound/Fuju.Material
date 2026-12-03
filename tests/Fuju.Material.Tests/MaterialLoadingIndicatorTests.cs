@@ -68,13 +68,14 @@ public sealed class MaterialLoadingIndicatorTests
     {
         foreach (Theme theme in new[] { MaterialTheme.Light, MaterialTheme.Dark, MaterialTheme.HighContrast })
         {
+            MaterialLoadingIndicatorNode node = null!;
             using UITest ui = UITest.Mount(
-                () => MaterialLoadingIndicator.ContainedDeterminate(static () => .5).Theme(theme),
+                () => node = MaterialLoadingIndicator.ContainedDeterminate(static () => .5).Theme(theme),
                 new Size(80, 80));
-            ui.Capture();
-            MonoSprite[] sprites = ui.Scene.MonoSprites.ToArray();
-            Assert.IsTrue(sprites.Any(sprite => sprite.Color == theme.Get(MaterialColors.PrimaryContainer)), $"{theme} container color is painted");
-            Assert.IsTrue(sprites.Any(sprite => sprite.Color == theme.Get(MaterialColors.OnPrimaryContainer)), $"{theme} indicator color is painted");
+            Image image = ui.Capture();
+            Rect bounds = node.Bounds;
+            Assert.IsTrue(HasColor(image, bounds, theme.Get(MaterialColors.PrimaryContainer)), $"{theme} container color is painted");
+            Assert.IsTrue(HasColor(image, bounds, theme.Get(MaterialColors.OnPrimaryContainer)), $"{theme} indicator color is painted");
         }
     }
 
@@ -128,8 +129,9 @@ public sealed class MaterialLoadingIndicatorTests
         using UITest ui = UITest.Mount(
             () => Column(node = MaterialLoadingIndicator.ContainedIndeterminate()).Theme(MaterialTheme.Light),
             new Size(100, 100));
-        MonoSprite[] initialSprites = ui.Scene.MonoSprites.ToArray();
-        Assert.IsTrue(initialSprites.Any(s => s.Color == MaterialTheme.Light.Get(MaterialColors.OnPrimaryContainer)), "the active shape is painted over the container");
+        Rect bounds = node.Bounds;
+        Image initialFrame = ui.Capture();
+        Assert.IsTrue(HasColor(initialFrame, bounds, MaterialTheme.Light.Get(MaterialColors.OnPrimaryContainer)), "the active shape is painted over the container");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(50));
         double first = node.MorphFraction;
         Image firstFrame = ui.Capture();
@@ -155,4 +157,16 @@ public sealed class MaterialLoadingIndicatorTests
 
     [TestCleanup]
     public void Cleanup() => AppTheme.ReducesMotion = null;
+
+    private static bool HasColor(Image image, Rect bounds, Color color)
+    {
+        int left = Math.Max(0, (int)MathF.Floor(bounds.Left)), top = Math.Max(0, (int)MathF.Floor(bounds.Top));
+        int right = Math.Min(image.Width, (int)MathF.Ceiling(bounds.Right)), bottom = Math.Min(image.Height, (int)MathF.Ceiling(bounds.Bottom));
+        Pixel expected = Pixel.Of(color);
+        for (int y = top; y < bottom; y++)
+            for (int x = left; x < right; x++)
+                if (Pixel.Distance(image[x, y], expected) <= 4)
+                    return true;
+        return false;
+    }
 }

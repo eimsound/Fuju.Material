@@ -5,6 +5,9 @@ public APIs; it has no dependency on Fuju.Fluent. Material design values and ups
 [`src/Fuju.Material/MaterialTokens.md`](src/Fuju.Material/MaterialTokens.md) and
 [`src/Fuju.Material/THIRD-PARTY-NOTICES.md`](src/Fuju.Material/THIRD-PARTY-NOTICES.md).
 
+When changing a component, consult the [Material Design reference audit](src/Fuju.Material/MaterialDesignReference.md)
+for official variants, interaction and accessibility guidance, then compare pinned Compose behavior with recorded Fuju test evidence.
+
 ## Use the package
 
 Reference `Fuju.Material` at a version available from your configured package source. Replace the example `1.0.0`
@@ -28,7 +31,7 @@ MaterialDesign.Install();
 
 ## Build and verify
 
-The repository targets .NET 11. `global.json` configures `Fuju.Sdk` at `0.1.0-preview.1`; `Fuju` and `Fuju.Testing`
+The repository targets .NET 11. `global.json` configures `Fuju.Sdk` at `0.1.0-preview.8`; `Fuju` and `Fuju.Testing`
 use that same version from `Directory.Build.props`. These are NuGet dependency coordinates, not a statement that the
 packages are available on nuget.org or another feed. Restore uses the sources configured on your machine. Restore
 dependencies, build the library, run its tests, or start the native gallery:

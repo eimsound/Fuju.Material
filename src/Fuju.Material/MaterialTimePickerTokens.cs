@@ -20,10 +20,24 @@ public static class Material3TimePickerTokens
     public const float TimeSegmentWidth = 96;
     /// <summary>Time segment height in logical pixels.</summary>
     public const float TimeSegmentHeight = 80;
+    /// <summary>Input time field height from TimeInputTokens.kt.</summary>
+    public const float TimeInputFieldHeight = 72;
+    /// <summary>Input field separator width from TimePicker.kt.</summary>
+    public const float DisplaySeparatorWidth = 24;
+    /// <summary>Period choice interactive target height required by Time pickers accessibility.</summary>
+    public const float PeriodHitTargetHeight = 48;
+    /// <summary>Input period selector's outer interactive height for two disjoint minimum targets.</summary>
+    public const float PeriodInputHeight = 100;
+    /// <summary>Input period selector visual height from TimeInputTokens.kt.</summary>
+    public const float PeriodInputVisualHeight = 72;
+    /// <summary>Updated AM/PM toggle item spacing from TimePicker.kt.</summary>
+    public const float PeriodToggleGap = 4;
     /// <summary>Vertical AM/PM selector width in logical pixels.</summary>
     public const float PeriodWidth = 52;
-    /// <summary>Vertical AM/PM selector height in logical pixels.</summary>
-    public const float PeriodHeight = 80;
+    /// <summary>Vertical AM/PM selector outer interactive height for two disjoint minimum targets.</summary>
+    public const float PeriodHeight = 100;
+    /// <summary>Vertical AM/PM selector visual height from TimePickerTokens.kt.</summary>
+    public const float PeriodVisualHeight = 80;
     /// <summary>Horizontal AM/PM selector width in logical pixels.</summary>
     public const float PeriodHorizontalWidth = 216;
     /// <summary>Horizontal AM/PM selector height in logical pixels.</summary>
@@ -53,9 +67,13 @@ public static class Material3TimePickerTokens
     /// <summary>Selected hour and minute segment foreground role.</summary>
     public static readonly ColorToken SegmentSelectedText = ColorToken.DefineAlias(MaterialColors.OnPrimaryContainer, HighContrastRole.HighlightText);
     /// <summary>Selected AM/PM background role.</summary>
-    public static readonly ColorToken PeriodSelected = ColorToken.DefineAlias(MaterialColors.TertiaryContainer, HighContrastRole.Highlight);
+    public static readonly ColorToken PeriodSelected = ColorToken.DefineAlias(MaterialColors.PrimaryContainer, HighContrastRole.Highlight);
     /// <summary>Selected AM/PM foreground role.</summary>
-    public static readonly ColorToken PeriodSelectedText = ColorToken.DefineAlias(MaterialColors.OnTertiaryContainer, HighContrastRole.HighlightText);
+    public static readonly ColorToken PeriodSelectedText = ColorToken.DefineAlias(MaterialColors.OnPrimaryContainer, HighContrastRole.HighlightText);
+    /// <summary>Unselected AM/PM background role for the updated timepicker toggle.</summary>
+    public static readonly ColorToken PeriodUnselected = ColorToken.DefineAlias(MaterialColors.SurfaceContainerLowest, HighContrastRole.ButtonFace);
+    /// <summary>Unselected AM/PM text role for the updated timepicker toggle.</summary>
+    public static readonly ColorToken PeriodUnselectedText = ColorToken.DefineAlias(MaterialColors.OnSurfaceVariant, HighContrastRole.WindowText);
     /// <summary>Time picker container role.</summary>
     public static readonly ColorToken Surface = ColorToken.DefineAlias(MaterialColors.SurfaceContainerHigh, HighContrastRole.Window);
 }

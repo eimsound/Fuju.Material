@@ -363,12 +363,6 @@ sealed partial class TimePickerPage : Component
                 MaterialButton.FilledTonalToggle("12 hour", () => !Use24Hour, value => SetHourFormat(!value)),
                 MaterialButton.FilledTonalToggle("24 hour", () => Use24Hour, value => SetHourFormat(value)))
                 .Gap(8).AlignItems(Align.Center),
-            Row(
-                MaterialButton.FilledTonalToggle("Clock", () => ActiveState.Mode == MaterialTimePickerDisplayMode.Clock,
-                    value => ActiveState.Mode = value ? MaterialTimePickerDisplayMode.Clock : MaterialTimePickerDisplayMode.Input),
-                MaterialButton.FilledTonalToggle("Input", () => ActiveState.Mode == MaterialTimePickerDisplayMode.Input,
-                    value => ActiveState.Mode = value ? MaterialTimePickerDisplayMode.Input : MaterialTimePickerDisplayMode.Clock))
-                .Gap(8).AlignItems(Align.Center),
             Show(() => Use24Hour,
                 () => MaterialTimePicker.Create(_state24).TestId("time-picker-inline"),
                 () => MaterialTimePicker.Create(_state12).TestId("time-picker-inline")),
@@ -382,16 +376,17 @@ sealed partial class TimePickerPage : Component
 
 sealed partial class DatePickerPage : Component
 {
-    private static readonly DateOnly Initial = new(2025, 6, 15);
+    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.Today);
+    private static readonly DateOnly Initial = new(Today.Year, Today.Month, Today.Day == 15 ? 16 : 15);
     private readonly MaterialDatePickerState _single = new(Initial);
-    private readonly MaterialDateRangePickerState _range = new(new DateOnly(2025, 6, 10), new DateOnly(2025, 6, 16));
+    private readonly MaterialDateRangePickerState _range = CreateRange();
     private readonly MaterialDatePickerState _docked = new(Initial);
     private readonly MaterialDatePickerState _modal = new(Initial);
     [State] private partial bool DockedOpen { get; set; }
     [State] private partial bool RightToLeft { get; set; }
-    [State] private partial string Result { get; set; } = "No date confirmed";
-    [State] private partial string SingleSelection { get; set; } = "Selected: June 15, 2025";
-    [State] private partial string RangeSelection { get; set; } = "Range: 6/10/2025 – 6/16/2025";
+    [State] private partial string Result { get; set; } = "Initial date: " + Initial.ToString("D");
+    [State] private partial string SingleSelection { get; set; } = "Selected: " + Initial.ToString("D");
+    [State] private partial string RangeSelection { get; set; } = $"Range: {Today.AddDays(-3).ToString("d")} – {Today.AddDays(4).ToString("d")}";
 
     public DatePickerPage()
     {
@@ -404,6 +399,14 @@ sealed partial class DatePickerPage : Component
             ? "Cancelled: draft restored"
             : "Draft: " + (date?.ToString("D", _docked.DateFormat) ?? "none");
     }
+
+    private static MaterialDateRangePickerState CreateRange()
+        => Reactive.Untracked(() =>
+        {
+            var state = new MaterialDateRangePickerState(Today.AddDays(-3), Today.AddDays(4));
+            state.DisplayedMonth = Today;
+            return state;
+        });
 
     private void OpenModal()
     {
@@ -699,8 +702,12 @@ sealed partial class AppBarsPage : Component
             Example("Small app bar",
                 Column(MaterialAppBar.Small(Text("Inbox").TextStyle(MaterialTypography.TitleLarge),
                     actions: MaterialButton.Text("Save", () => Saves++)), Text(() => $"Saved: {Saves}"))),
-            Example("Medium flexible app bar",
-                Column(MaterialAppBar.MediumFlexible(Text("Library").TextStyle(MaterialTypography.HeadlineSmall),
+            Example("Medium flexible app bar with two title slots",
+                Column(MaterialAppBar.MediumFlexibleWithTitles(
+                        Text("Library collection").TextStyle(MaterialTypography.HeadlineSmall),
+                        Text("Library").TextStyle(MaterialTypography.TitleLarge),
+                        navigation: MaterialIconButton.Standard("Back", Icons.ArrowBack, () => { }),
+                        actions: MaterialIconButton.Standard("More", Icons.MoreVert, () => { }),
                         subtitle: Text("Scroll the list to collapse the bar."), scrollBehavior: behavior),
                     behavior.Bind(ScrollView(Column(Enumerable.Range(1, 12)
                         .Select(i => Text($"Collection {i}").Padding(16, 8)).ToArray())).Height(140)))

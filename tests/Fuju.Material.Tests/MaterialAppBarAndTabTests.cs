@@ -169,8 +169,74 @@ public sealed class MaterialAppBarAndTabTests
         Assert.IsLessThan(restoredBar.Bottom, restored.Bottom, "expanding again brings the subtitle back");
     }
 
+    [TestMethod]
+    public void DualTitleAppBarKeepsSlotsSeparateAndSwitchesOneAccessibleTitleAtHalfCollapse()
+    {
+        foreach (float width in new[] { 240f, 280f })
+        foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
+        {
+            var behavior = new MaterialAppBarScrollBehavior();
+            Node bar = null!;
+            Node scrollHost = null!;
+            using UITest ui = UITest.Mount(() => Column(
+                    bar = MaterialAppBar.MediumFlexibleWithTitles(
+                        Text("A very long expanded library title").TextStyle(MaterialTypography.HeadlineSmall).AccessibleName("Expanded title"),
+                        Text("Library").TextStyle(MaterialTypography.TitleLarge).AccessibleName("Compact title"),
+                        navigation: Text("Nav"), actions: Text("Actions"),
+                        subtitle: Text("Long descriptive subtitle").AccessibleName("Subtitle"), scrollBehavior: behavior),
+                    scrollHost = behavior.Bind(ScrollView(Column(Enumerable.Range(0, 20).Select(i => Text($"Row {i}")).ToArray()).Height(120)))
+                ).AlignItems(Align.Stretch).Direction(direction), new Size(width, 300));
+
+            Node expandedTitle = ui.FindByText("A very long expanded library title");
+            Node compactTitle = ui.FindByText("Library");
+            Node subtitle = ui.FindByText("Long descriptive subtitle");
+            Node navigation = ui.FindByText("Nav");
+            Node actions = ui.FindByText("Actions");
+            Assert.IsNotNull(ui.FindAccessible(SemanticRole.Label, "Expanded title"));
+            Assert.IsTrue(HasAccessible(ui, "Subtitle"), "the expanded title group initially exposes its subtitle");
+            Assert.IsFalse(HasAccessible(ui, "Compact title"));
+            int step = 0;
+            foreach (float delta in new[] { 18f, 18f, 18f, 18f })
+            {
+                ui.Scroll(scrollHost, 0, delta);
+                ui.RunUntilIdle();
+                step++;
+                Assert.AreEqual(step * 0.25f, behavior.CollapseFraction, 0.02f, $"collapse fraction at step {step}");
+                Assert.IsTrue(UITest.BoundsOf(bar).Height <= 136.01f);
+                Rect compact = UITest.BoundsOf(compactTitle);
+                Rect nav = UITest.BoundsOf(navigation);
+                Rect action = UITest.BoundsOf(actions);
+                Assert.IsFalse(Overlaps(compact, nav) || Overlaps(compact, action), $"compact title overlaps slots at {width}px, {direction}");
+                if (step == 3)
+                {
+                    Rect expanded = UITest.BoundsOf(expandedTitle);
+                    Rect subtitleBounds = UITest.BoundsOf(subtitle);
+                    Rect lowerViewport = UITest.BoundsOf(ui.FindByTestId("appbar-expanded-title-viewport"));
+                    Assert.IsTrue(lowerViewport.Y >= nav.Bottom - 0.01f, "expanded content is clipped to the lower row below navigation/actions");
+                    Assert.IsTrue(Overlaps(subtitleBounds, lowerViewport), "subtitle remains in the clipped lower row as title fades");
+                    Assert.IsTrue(expanded.Y < lowerViewport.Bottom && expanded.Bottom > lowerViewport.Y,
+                        "expanded title remains in its lower row; pixels outside this viewport are clipped");
+                    Assert.IsTrue(lowerViewport.Height < subtitleBounds.Height + expanded.Height, "the lower title row clips its shared title/subtitle column");
+                }
+                Assert.AreEqual(step < 2, HasAccessible(ui, "Expanded title"), "the compact/expanded title semantics switch at 0.5");
+                Assert.AreEqual(step < 2, HasAccessible(ui, "Subtitle"), "subtitle semantics follow the expanded title row");
+                Assert.AreEqual(step >= 2, HasAccessible(ui, "Compact title"), "only one title remains in the semantic tree");
+            }
+            Assert.IsTrue(behavior.CollapseFraction >= 0.5f);
+            Assert.IsFalse(HasAccessible(ui, "Expanded title"));
+            Assert.IsTrue(HasAccessible(ui, "Compact title"));
+            Assert.IsNotNull(expandedTitle);
+        }
+    }
+
     private static bool Overlaps(Rect a, Rect b) =>
         a.X < b.Right - 0.01f && b.X < a.Right - 0.01f && a.Y < b.Bottom - 0.01f && b.Y < a.Bottom - 0.01f;
+
+    private static bool HasAccessible(UITest ui, string name)
+    {
+        try { _ = ui.FindAccessible(SemanticRole.Label, name); return true; }
+        catch (UITestException) { return false; }
+    }
 
     [TestMethod]
     public void ScrollableSecondaryIndicatorAnimatesItsPositionAndWidthAndHonorsReducedMotion()
