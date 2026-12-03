@@ -405,6 +405,59 @@ public sealed class MaterialSliderTests
         }
     }
 
+    [TestMethod]
+    public void TheHandleIsPaintedWithItsTrackAndNarrowsWhilePressed()
+    {
+        Signal<double> value = new(0.5);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
+        Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
+        int row = (int)TrackMiddle(UITest.BoundsOf(slider));
+        int centre = (int)UITest.CenterOf(slider.Thumb).X;
+
+        Assert.AreEqual(4, RunLength(ui.Capture(), centre, row, active), "the handle is drawn four pixels wide at rest");
+
+        Point thumb = UITest.CenterOf(slider.Thumb);
+        ui.Window.Move(thumb); ui.Window.Down(thumb); ui.RunUntilIdle();
+        Assert.AreEqual(2, RunLength(ui.Capture(), centre, row, active), "a pressed handle narrows to two pixels");
+        ui.Window.Up(thumb); ui.RunUntilIdle();
+        Assert.AreEqual(4, RunLength(ui.Capture(), centre, row, active), "and widens again on release");
+    }
+
+    [TestMethod]
+    public void RangeHandlesFollowTheirOwnValuesInRightToLeftToo()
+    {
+        Signal<double> start = new(0.2), end = new(0.7);
+        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+            () => end.Value, v => end.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Direction(LayoutDirection.RightToLeft).Theme(MaterialTheme.Light), new Size(240, 80));
+        Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
+        int row = (int)TrackMiddle(UITest.BoundsOf(slider));
+        int low = (int)UITest.CenterOf(slider.StartThumb).X;
+        int high = (int)UITest.CenterOf(slider.EndThumb).X;
+
+        Image shot = ui.Capture();
+        Assert.AreEqual(4, RunLength(shot, low, row, active), "the start handle is drawn where its value is");
+        Assert.AreEqual(4, RunLength(shot, high, row, active), "and so is the end handle");
+        Assert.IsGreaterThan(high, low, "right-to-left puts the start value on the right");
+
+        ui.Window.Move(UITest.CenterOf(slider.EndThumb));
+        ui.Window.Down(UITest.CenterOf(slider.EndThumb)); ui.RunUntilIdle();
+        shot = ui.Capture();
+        Assert.AreEqual(2, RunLength(shot, high, row, active), "the pressed end handle narrows");
+        Assert.AreEqual(4, RunLength(shot, low, row, active), "and the other one keeps its width");
+        ui.Window.Up(UITest.CenterOf(slider.EndThumb)); ui.RunUntilIdle();
+    }
+
+    private static int RunLength(Image shot, int centre, int row, Pixel colour)
+    {
+        int count = 0;
+        for (int x = centre - 4; x <= centre + 4; x++)
+            if (Pixel.Distance(colour, shot[x, row]) <= 2)
+                count++;
+        return count;
+    }
+
     private static float TrackTop(Rect slider) =>
         slider.Y + ((MaterialSliderStyles.TargetHeight - MaterialSliderStyles.TrackHeight) / 2);
 

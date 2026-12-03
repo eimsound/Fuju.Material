@@ -26,6 +26,14 @@ public static class MaterialSlider
         double maximum = 1, int steps = 0, string? name = null, bool topToBottom = true) =>
         new(value, setValue, minimum, maximum, steps, name, Orientation.Vertical, topToBottom);
 
+    /// <summary>
+    /// Whether a handle draws its narrow form: its own press, held key or visible focus, or the drag of the slider it
+    /// belongs to, which the core reports on the control rather than on the part.
+    /// </summary>
+    internal static bool IsNarrowed(Node slider, Node thumb, bool dragging) =>
+        thumb.GetInteraction() is { IsPressed: true } or { IsKeyPressed: true } or { IsFocusVisible: true } ||
+        (dragging && slider.GetInteraction() is { IsPressed: true } or { IsKeyPressed: true });
+
     /// <summary>Creates a horizontal range slider with two ordered thumbs and a non-crossing minimum separation.</summary>
     public static MaterialRangeSliderNode Range(Func<double> start, Action<double> setStart, Func<double> end, Action<double> setEnd,
         double minimum = 0, double maximum = 1, int steps = 0, string? startName = "Start", string? endName = "End") =>
@@ -63,7 +71,11 @@ public sealed class MaterialSliderNode : Layout
         if (name is not null) this.AccessibleName(name);
         _track = new MaterialSliderTrack(() => (CurrentFraction, CurrentFraction), () => _steps, () => false,
             () => _orientation == Orientation.Vertical, () => _topToBottom);
-        _thumb = new MaterialSliderThumb(this, vertical).Style(MaterialSliderStyles.Thumb);
+        _thumb = new MaterialSliderThumb(vertical).Style(MaterialSliderStyles.Thumb);
+        _track.PaintsFirst = true;
+        _track.FirstNarrowed = () => MaterialSlider.IsNarrowed(this, _thumb, dragging: true);
+        this.AddInteractionFollower(_track);
+        _thumb.AddInteractionFollower(_track);
         AddChild(_track); AddChild(_thumb);
         this.Style(MaterialSliderStyles.Root).Cursor(CursorShape.PointingHand).Draggable(OnDrag);
         Binding<double>.Start(this, value, static (n, _) => ((MaterialSliderNode)n).Changed());
@@ -165,16 +177,25 @@ public sealed class MaterialRangeSliderNode : Layout
     private readonly double _minimum, _maximum; private readonly int _steps;
     private readonly MaterialSliderTrack _track;
     private readonly Node _startThumb, _endThumb;
-    private float _travel; private bool _dragStart; private double _dragFraction;
+    private float _travel; private bool _dragStart; private bool dragging; private double _dragFraction;
     internal MaterialRangeSliderNode(Func<double> start, Action<double> setStart, Func<double> end, Action<double> setEnd, double minimum, double maximum, int steps, string? startName, string? endName)
     {
         ArgumentNullException.ThrowIfNull(start); ArgumentNullException.ThrowIfNull(setStart); ArgumentNullException.ThrowIfNull(end); ArgumentNullException.ThrowIfNull(setEnd);
         MaterialSliderNode.Validate(minimum, maximum, steps);
         _start = start; _end = end; _setStart = setStart; _setEnd = setEnd; _minimum = minimum; _maximum = maximum; _steps = steps;
         double separation = steps == 0 ? 0 : (maximum - minimum) / (steps + 1);
-        _startThumb = new MaterialSliderThumb(this, false).Adjustable(start, v => SetStart(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum, Math.Max(separation, (maximum - minimum) / 100), Math.Max(separation, (maximum - minimum) / 10)).AccessibleName(startName ?? "Start");
-        _endThumb = new MaterialSliderThumb(this, false).Adjustable(end, v => SetEnd(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum, Math.Max(separation, (maximum - minimum) / 100), Math.Max(separation, (maximum - minimum) / 10)).AccessibleName(endName ?? "End");
-        _track = new MaterialSliderTrack(() => (LowFraction, HighFraction), () => _steps, () => true, () => false, () => true);
+        _startThumb = new MaterialSliderThumb(false).Adjustable(start, v => SetStart(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum, Math.Max(separation, (maximum - minimum) / 100), Math.Max(separation, (maximum - minimum) / 10)).AccessibleName(startName ?? "Start");
+        _endThumb = new MaterialSliderThumb(false).Adjustable(end, v => SetEnd(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum, Math.Max(separation, (maximum - minimum) / 100), Math.Max(separation, (maximum - minimum) / 10)).AccessibleName(endName ?? "End");
+        _track = new MaterialSliderTrack(() => (LowFraction, HighFraction), () => _steps, () => true, () => false, () => true)
+        {
+            PaintsFirst = true,
+            PaintsSecond = true,
+            FirstNarrowed = () => MaterialSlider.IsNarrowed(this, _startThumb, dragging && _dragStart),
+            SecondNarrowed = () => MaterialSlider.IsNarrowed(this, _endThumb, dragging && !_dragStart),
+        };
+        this.AddInteractionFollower(_track);
+        _startThumb.AddInteractionFollower(_track);
+        _endThumb.AddInteractionFollower(_track);
         AddChild(_track); AddChild(_startThumb); AddChild(_endThumb);
         this.Cursor(CursorShape.PointingHand).Draggable(OnDrag);
         Binding<double>.Start(this, start, static (n, _) => ((MaterialRangeSliderNode)n).Changed());
@@ -222,11 +243,12 @@ public sealed class MaterialRangeSliderNode : Layout
             float b = (MaterialSliderStyles.HandleWidth / 2) + (float)HighFraction * _travel;
             if (IsRightToLeft) { a = Bounds.Size.Width - a; b = Bounds.Size.Width - b; }
             _dragStart = MathF.Abs(x - a) <= MathF.Abs(x - b);
+            dragging = true;
             _dragFraction = PointFraction(x);
             Move(_dragFraction);
         }
         else if (e.Phase == DragPhase.Moved) Move(_dragFraction + (IsRightToLeft ? -e.Total.X : e.Total.X) / MathF.Max(_travel, 1));
-        else { InvalidateOwnLayout(); }
+        else { dragging = false; InvalidateOwnLayout(); }
     }
     private double PointFraction(float x) { double f = Math.Clamp((x - (MaterialSliderStyles.HandleWidth / 2)) / MathF.Max(_travel, 1), 0, 1); return IsRightToLeft ? 1 - f : f; }
     private void Move(double f)
@@ -301,6 +323,18 @@ internal sealed class MaterialSliderTrack : Node
         _fractions = fractions; _steps = steps; _range = range; _vertical = vertical; _topToBottom = topToBottom;
     }
 
+    /// <summary>Whether the first handle is drawn for its value's end of the range.</summary>
+    public bool PaintsFirst { get; set; }
+
+    /// <summary>Whether a second handle is drawn for the other end.</summary>
+    public bool PaintsSecond { get; set; }
+
+    /// <summary>Whether the first handle is drawn in its narrow pressed or focused form.</summary>
+    public Func<bool> FirstNarrowed { get; set; } = static () => false;
+
+    /// <summary>Whether the second handle is drawn in its narrow pressed or focused form.</summary>
+    public Func<bool> SecondNarrowed { get; set; } = static () => false;
+
     protected override Size MeasureContent(LayoutPass pass, in Constraints constraints, in Edges padding) => constraints.Min;
 
     protected override void PaintContent(PaintContext context)
@@ -365,6 +399,13 @@ internal sealed class MaterialSliderTrack : Node
                 PaintDot(context, x, selected ? activeTick : inactiveTick, region);
             }
         }
+
+        // The handles are painted here, with the segments they sit in, so that the two cannot be drawn from different
+        // values: one picture, one paint.
+        Color handle = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledHandle : MaterialSliderTokens.Active);
+        // Each handle follows its own value, whichever side of the track right-to-left layout puts it on.
+        if (PaintsFirst) PaintHandle(context, lowX, FirstNarrowed(), handle, region);
+        if (PaintsSecond) PaintHandle(context, highX, SecondNarrowed(), handle, region);
     }
 
     /// <summary>Where a tick sits along the axis in drawing order, mirrored for right-to-left layout.</summary>
@@ -403,6 +444,16 @@ internal sealed class MaterialSliderTrack : Node
             MaterialSliderGeometry.Radii(start <= 0.01f, end >= region.Length - 0.01f, rect.Width, rect.Height, region.Vertical));
     }
 
+    private static void PaintHandle(PaintContext context, float along, bool narrowed, Color color, in Segment region)
+    {
+        float thickness = narrowed ? MaterialSliderStyles.FocusHandleWidth : MaterialSliderStyles.HandleWidth;
+        float length = MaterialSliderStyles.HandleHeight;
+        Rect rect = region.Vertical
+            ? new Rect(region.Cross + ((region.Thickness - length) / 2), region.Offset + along - (thickness / 2), length, thickness)
+            : new Rect(region.Offset + along - (thickness / 2), region.Cross + ((region.Thickness - length) / 2), thickness, length);
+        context.FillQuad(rect, color, default, default, new CornerRadii(thickness / 2));
+    }
+
     private static void PaintDot(PaintContext context, float along, Color color, in Segment region)
     {
         const float size = MaterialSliderStyles.StopSize;
@@ -413,25 +464,17 @@ internal sealed class MaterialSliderTrack : Node
     }
 }
 
-/// <summary>The pill handle, narrowed while pressed or keyboard-focused as SliderTokens specifies.</summary>
-internal sealed class MaterialSliderThumb(Node owner, bool vertical) : Node
+/// <summary>
+/// The handle's hit area, focus ring and semantics. The pill itself is painted by the track node, with the segments
+/// that break off around it, so a frame cannot show a handle and a track taken from different values.
+/// </summary>
+internal sealed class MaterialSliderThumb(bool vertical) : Node
 {
+    /// <summary>Whether the handle runs down the slider rather than across it.</summary>
+    public bool IsVertical { get; } = vertical;
+
     protected override Size MeasureContent(LayoutPass pass, in Constraints constraints, in Edges padding) =>
-        constraints.Constrain(vertical
+        constraints.Constrain(IsVertical
             ? new Size(MaterialSliderStyles.HandleHeight, MaterialSliderStyles.HandleWidth)
             : new Size(MaterialSliderStyles.HandleWidth, MaterialSliderStyles.HandleHeight));
-
-    protected override void PaintContent(PaintContext context)
-    {
-        NodeInteraction interaction = GetInteraction();
-        NodeInteraction ownerInteraction = owner.GetInteraction();
-        bool narrowed = interaction.IsPressed || interaction.IsKeyPressed || interaction.IsFocusVisible ||
-            ownerInteraction.IsPressed || ownerInteraction.IsKeyPressed || ownerInteraction.IsFocusVisible;
-        float thickness = narrowed ? MaterialSliderStyles.FocusHandleWidth : MaterialSliderStyles.HandleWidth;
-        Color color = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledHandle : MaterialSliderTokens.Active);
-        Rect rect = vertical
-            ? new Rect(0, (Bounds.Size.Height - thickness) / 2, Bounds.Size.Width, thickness)
-            : new Rect((Bounds.Size.Width - thickness) / 2, 0, thickness, Bounds.Size.Height);
-        context.FillQuad(rect, color, default, default, new CornerRadii(thickness / 2));
-    }
 }
