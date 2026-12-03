@@ -568,13 +568,23 @@ sealed partial class RailPage : Component
 {
     [State] private partial int Selection { get; set; }
 
-    protected override Node Build() => Example("Expanded rail",
-        Row(MaterialNavigationRail.Create(() => Selection, value => Selection = value,
-                [MaterialNavigationRailEntry.Destination("Inbox", Icons.Inbox),
-                 MaterialNavigationRailEntry.Destination("Archive", Icons.Archive)],
-                MaterialNavigationRailMode.Expanded).Height(180).Padding(0),
-            Text(() => Selection == 0 ? "Inbox" : "Archive").Wrap().Grow())
-            .Gap(12).AlignItems(Align.Center));
+    private static readonly MaterialNavigationRailEntry[] Entries =
+    [
+        MaterialNavigationRailEntry.Destination("Inbox", Icons.Inbox),
+        MaterialNavigationRailEntry.Destination("Archive", Icons.Archive),
+        MaterialNavigationRailEntry.Destination("Drafts", Icons.Edit),
+    ];
+
+    protected override Node Build() => Sections(
+        Example("Collapsed rail",
+            Row(MaterialNavigationRail.Create(() => Selection, value => Selection = value, Entries).Height(300).Padding(0),
+                Text(() => Entries[Selection].Label).Wrap().Grow())
+                .Gap(12).AlignItems(Align.Center)),
+        Example("Expanded rail",
+            Row(MaterialNavigationRail.Create(() => Selection, value => Selection = value, Entries,
+                    MaterialNavigationRailMode.Expanded).Height(280).Padding(0),
+                Text(() => Entries[Selection].Label).Wrap().Grow())
+                .Gap(12).AlignItems(Align.Center)));
 }
 
 sealed partial class NavigationBarPage : Component
@@ -635,6 +645,11 @@ sealed partial class NavigationBarPage : Component
                 Text(() => "Selected destination: " + Entries[Selection].Label).TestId("navigation-bar-selection"),
                 MaterialButton.Text("Set selection to Saved", () => Selection = 2))
                 .Gap(6).AlignItems(Align.Start))
+            .Gap(12).AlignItems(Align.Start)),
+        Example("Labels shown for the selection only", Column(
+            MaterialNavigationBar.Create(() => Selection, value => Selection = value, Entries, alwaysShowLabel: false)
+                .Width(420),
+            Text(() => "Selected destination: " + Entries[Selection].Label))
             .Gap(12).AlignItems(Align.Start)));
 }
 
