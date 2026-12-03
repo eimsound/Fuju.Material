@@ -53,6 +53,17 @@ public static class MaterialNavigationBarStyles
     public const float ShortContainerHeight = 64;
     /// <summary>Bar container surface role.</summary>
     public static readonly ColorToken ContainerColor = MaterialColors.SurfaceContainer;
+
+    // Source: NavigationBarTokens.ContainerElevation, ElevationTokens.Level2. Ours: Fuju's two soft layers approximate
+    // the platform shadow at that elevation, as the cards and buttons do.
+    private static readonly Elevation Level2 = new(
+        new Shadow(0, 2, new Color(0, 0, 0, 0.30f)),
+        new Shadow(2, 6, new Color(0, 0, 0, 0.15f)));
+
+    private static Style? s_container;
+
+    /// <summary>The bar's container: the container role, elevated by Level2.</summary>
+    public static Style Container => s_container ??= Freeze(new Style().Background(ContainerColor).Shadow(Level2));
     /// <summary>Selected icon indicator color.</summary>
     public static readonly ColorToken IndicatorColor = MaterialColors.SecondaryContainer;
     /// <summary>Selected icon color.</summary>
@@ -161,7 +172,7 @@ public static class MaterialNavigationBar
         }
         float barHeight = shortBar ? MaterialNavigationBarStyles.ShortContainerHeight : MaterialNavigationBarStyles.ContainerHeight;
         RowLayout row = Row(items.ToArray()).AlignItems(Align.Center).MinHeight(barHeight)
-            .Background(MaterialNavigationBarStyles.ContainerColor);
+            .Style(MaterialNavigationBarStyles.Container);
         bool centered = shortBar && arrangement == MaterialShortNavigationArrangement.Centered;
         if (!centered) row.Width(float.PositiveInfinity);
         row.OnControlKeyDown(e =>
@@ -184,7 +195,7 @@ public static class MaterialNavigationBar
         }, first: true);
         Node bar = centered
             ? Stack(row).AlignItems(Align.Center).Width(float.PositiveInfinity).MinHeight(barHeight)
-                .Background(MaterialNavigationBarStyles.ContainerColor)
+                .Style(MaterialNavigationBarStyles.Container)
             : row;
         motionHost = new MaterialNavigationBarMotionHost(bar, motions, indicators, selected);
         return motionHost.Role(SemanticRole.Navigation).Semantics(s => s.Name(name));

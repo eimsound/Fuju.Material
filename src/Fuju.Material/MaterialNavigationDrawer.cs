@@ -51,6 +51,18 @@ public static class MaterialNavigationDrawerStyles
 
     /// <summary>The drawer's container shape: <c>CornerLargeEnd</c>, the end corners rounded by 16.</summary>
     public static Style Container => s_container ??= Freeze(new Style().CornerRadius(RelativeCornerRadii.End(16)));
+
+    // Source: NavigationDrawerTokens.ModalContainerElevation, ElevationTokens.Level1. Ours: Fuju's two soft layers
+    // approximate the platform shadow at that elevation, as the cards and buttons do.
+    private static readonly Elevation ModalLevel1 = new(
+        new Shadow(0, 2, new Color(0, 0, 0, 0.30f)),
+        new Shadow(1, 3, new Color(0, 0, 0, 0.15f)));
+
+    private static Style? s_modalContainer;
+
+    /// <summary>The modal sheet's container: the end corners, and the Level1 elevation only a modal drawer has.</summary>
+    public static Style ModalContainerElevation => s_modalContainer ??=
+        Freeze(new Style().CornerRadius(RelativeCornerRadii.End(16)).Shadow(ModalLevel1));
     /// <summary>Active pill indicator.</summary>
     public static Style Indicator => s_indicator ??= Freeze(new Style().Background(ActiveIndicator).CornerRadius(MaterialShapes.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault));
@@ -114,10 +126,9 @@ public static class MaterialNavigationDrawer
         ScrollViewNode scroll = ScrollView(body, ScrollAxes.Vertical).ScrollBars(false);
         scroll.Focusable(false);
         return Column(scroll).AlignItems(Align.Stretch).Width(MaterialNavigationDrawerStyles.ContainerWidth)
-            .Style(MaterialNavigationDrawerStyles.Container)
+            .Style(modal ? MaterialNavigationDrawerStyles.ModalContainerElevation : MaterialNavigationDrawerStyles.Container)
             .Background(modal ? MaterialNavigationDrawerStyles.ModalContainer : MaterialNavigationDrawerStyles.PermanentContainer)
-            // The container's end corners hold for its content too, as a Compose surface clips to its shape.
-            .Clip()
+
             .Role(SemanticRole.Navigation).Semantics(s => s.Name(name));
     }
 }

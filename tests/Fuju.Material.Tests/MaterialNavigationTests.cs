@@ -221,6 +221,22 @@ public sealed class MaterialNavigationTests
     }
 
     [TestMethod]
+    public void TheBarCastsItsContainerElevation()
+    {
+        var selected = new Signal<int>(0);
+        using UITest bar = UITest.Mount(() => Column(Spacer().Grow(),
+                MaterialNavigationBar.Create(() => selected.Value, i => selected.Value = i, Entries()).Width(360),
+                Spacer().Height(40))
+            .Theme(MaterialTheme.Light), new Size(380, 200));
+        Image shot = bar.Capture();
+        Rect item = UITest.BoundsOf(bar.FindByTestId("navigation-item-0"));
+        Pixel above = shot[(int)item.X + 4, (int)item.Y - 8];
+        Pixel below = shot[(int)item.X + 4, (int)item.Bottom + 8];
+        Assert.IsGreaterThan(6, Pixel.Distance(above, below),
+            "NavigationBarTokens.ContainerElevation is Level2, so the bar casts a shadow below itself");
+    }
+
+    [TestMethod]
     public void ModalDrawerMovesFocusTrapsTabBlocksBackgroundAndRestoresFocusOnDismissal()
     {
         var open = new Signal<bool>(false);
