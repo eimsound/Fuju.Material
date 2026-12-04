@@ -116,6 +116,18 @@ change, not as a separate example.
   border, the pairing table, a clickable button's semantics and press indication, a selectable surface's state, and the
   empty-name guards. The Gallery's new Surfaces page shows all four forms.
 
+### [ ] Card built on the surface
+- Tried: `MaterialCard`'s hand-painted feedback (ripple, state layer, focus ring, ~250 lines) replaced by wrapping the
+  card in the shared `MaterialRipple`, which is how buttons, toggle pills and the exposed dropdown get their feedback.
+- Result: reverted. A clickable card must keep a nested interactive child working — `MaterialCardTests` asserts that a
+  click on the child inside a clickable card activates the child and not the card — and a wrapped ripple puts its
+  canvases above the content, so `ui.Click(nestedChild)` fails with "the node's centre is covered by another node
+  (CanvasNode)". Fuju's overlay API has no hit-test-transparent node, which is exactly why the card paints its feedback
+  in `PaintChildren` after the content without joining hit testing.
+- Unblocked by: a hit-test-transparent node in Fuju core (then `MaterialRipple` can sit over content), or a
+  paint-only feedback path in the ripple that a host node can drive without a node in the hit path. Until then the card
+  keeps its own feedback, the surface serves controls without nested interactive content, and its docs say so.
+
 ### [ ] `MaterialScaffold`
 - Reference: `Scaffold.kt:87` (top bar, bottom bar, FAB, snackbar host, insets).
 - Plan: content + slots with the placement rules the snackbar and FAB guidance assume (snackbar above FAB and docked

@@ -9,6 +9,12 @@ namespace Fuju.Material;
 /// A Material surface: the background role it paints, the content role it hands to everything inside, its shape, and the
 /// optional tonal elevation, shadow and border. Surface.kt's passive overload, as a node.
 /// </summary>
+/// <remarks>
+/// A clickable or selectable surface puts the package's shared ripple over its content, so it takes content without
+/// independently interactive children: the core has no hit-test-transparent node, and the ripple's canvases would receive
+/// the press first. <see cref="MaterialCard"/> paints its feedback after its children without joining hit testing for
+/// exactly that reason, and is the form to use when the content has its own controls.
+/// </remarks>
 /// <example>
 /// <code>
 /// MaterialSurface.Create(card).Fill(MaterialColors.SurfaceContainerLow).Corner(MaterialShapes.Large);
