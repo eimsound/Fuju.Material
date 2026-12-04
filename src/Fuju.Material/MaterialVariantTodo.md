@@ -155,6 +155,10 @@ change, not as a separate example.
   way it went, otherwise on a **VelocityThreshold of 125 dp/s**, otherwise back at the stop it started from, and the
   modal sheet dismisses on the same two thresholds. The peek stop is **SheetPeekHeight 56 dp**, not a share of the
   panel. `MaterialBottomSheetState` exposes `PeekHeight` and both constants.
+- **The standard sheet is freely resizable** (ours, on the user's direction, against the reference): Compose settles a
+  released drag on the nearest anchor, so a sheet is always fully peeking or fully expanded. Here the drag leaves the
+  sheet at the height it was released at and it stays there, so a sheet can rest part way open; a tap, Space or Enter
+  still switches between the two stops, and the modal sheet keeps the reference's dismissal thresholds.
 - Gestures: the standard sheet's height follows the drag — the state carries a **fraction** between its two stops
   (`SetFraction`, `Fraction`, `IsExpanded` being "past half way") and the layout draws it, so pulling the handle resizes
   the sheet continuously and a release settles on the nearer stop, while a tap, Space or Enter switches stops. One

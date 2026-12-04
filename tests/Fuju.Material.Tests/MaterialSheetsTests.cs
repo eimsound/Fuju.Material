@@ -457,7 +457,7 @@ public sealed class MaterialSheetsTests
     }
 
     [TestMethod]
-    public void DraggingTheStandardSheetsHandleChangesItsHeightAndSettles()
+    public void DraggingTheStandardSheetsHandleLeavesItAtTheHeightItWasReleasedAt()
     {
         var state = new MaterialBottomSheetState();
         Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16),
@@ -470,24 +470,28 @@ public sealed class MaterialSheetsTests
         Rect peek = UITest.BoundsOf(panel);
         Rect h = UITest.BoundsOf(handle);
 
-        // Hold the handle and pull it up: the sheet is as tall as the fraction the drag reaches, not the near stop.
+        // Hold the handle and pull it up: the sheet follows the pointer, part way between its stops, and stays there
+        // when it is released instead of jumping to a stop.
         ui.Window.Down(new Point(h.X + 20, h.Y + 20));
         ui.Window.Move(new Point(h.X + 20, h.Y + 10));
-        ui.Window.Move(new Point(h.X + 20, h.Y - 200));
+        ui.Window.Move(new Point(h.X + 20, h.Y - 60));
         ui.RunAnimations();
         Rect pulled = UITest.BoundsOf(panel);
         Assert.IsTrue(pulled.Height > peek.Height, "a drag makes the sheet taller while it is held");
-        Assert.IsTrue(state.Fraction > 0 && state.Fraction < 1, "and it is between the stops");
+        Assert.IsTrue(state.Fraction > 0.05f && state.Fraction < 0.95f, $"and it is between the stops ({state.Fraction})");
 
-        ui.Window.Up(new Point(h.X + 20, h.Y - 200));
+        ui.Window.Up(new Point(h.X + 20, h.Y - 60));
         ui.RunAnimations();
-        Assert.IsTrue(state.IsExpanded, "a pull past half way settles on the expanded stop");
-        Assert.IsTrue(UITest.BoundsOf(panel).Height > pulled.Height, "and the sheet finishes growing");
+        Assert.AreEqual(pulled.Height, UITest.BoundsOf(panel).Height, 1f, "the sheet keeps the height it was released at");
+        Assert.IsTrue(!state.IsExpanded && state.Fraction > 0.05f, "a sheet can rest part way open");
 
         // A tap still switches stops.
         ui.Click(handle);
         ui.RunAnimations();
-        Assert.IsFalse(state.IsExpanded, "a tap on the handle switches back to the peek stop");
+        Assert.IsTrue(state.IsExpanded, "a tap on the handle expands the sheet");
+        ui.Click(handle);
+        ui.RunAnimations();
+        Assert.IsFalse(state.IsExpanded, "and another collapses it");
     }
 
     [TestMethod]

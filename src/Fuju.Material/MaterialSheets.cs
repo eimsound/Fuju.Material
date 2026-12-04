@@ -176,16 +176,19 @@ public sealed class MaterialBottomSheetState
 
     private float _fraction;
 
-    /// <summary>How far the sheet is between its peek stop (0) and its expanded stop (1).</summary>
+    /// <summary>
+    /// How far the sheet is between its peek stop (0) and its expanded stop (1). A drag leaves it wherever it is
+    /// released, so this is not always 0 or 1.
+    /// </summary>
     public float Fraction => _fraction;
 
-    /// <summary>Whether the sheet is nearer its expanded stop than its peek stop.</summary>
+    /// <summary>Whether the sheet is nearer its expanded stop than its peek stop, which decides what a tap does.</summary>
     public bool IsExpanded => _fraction >= 0.5f;
 
     /// <summary>Runs whenever <see cref="Fraction"/> changes, for the height the sheet draws while it is dragged.</summary>
     internal event Action<float>? FractionChanged;
 
-    /// <summary>Moves the sheet to a fraction of the way between its stops, as a drag does.</summary>
+    /// <summary>Moves the sheet to a fraction of the way between its stops, which is how a drag resizes it.</summary>
     /// <param name="fraction">0 at the peek stop, 1 at the expanded one.</param>
     public void SetFraction(float fraction)
     {
@@ -209,18 +212,15 @@ public sealed class MaterialBottomSheetState
 /// fast it was moving at the last step, and which stop that settles on.
 /// </summary>
 /// <remarks>
-/// Both the standard sheet's handle and the modal sheet's surface drag through this, so the two settle alike: the
-/// pinned source settles on SheetDefaults' positional threshold, then its velocity threshold, and otherwise returns to
-/// the stop the drag started from.
+/// Both the standard sheet's handle and the modal sheet's surface drag through this. The modal sheet dismisses past
+/// SheetDefaults' positional threshold or on a flick past its velocity threshold; the standard sheet keeps whatever
+/// height the drag reached, which is ours rather than the reference's anchor settling.
 /// </remarks>
 internal sealed class SheetDrag
 {
     private float _startPosition;
     private float _lastPosition;
     private TimeSpan _lastAt;
-
-    /// <summary>The fraction of the way from the peek stop to the expanded one that the drag started at.</summary>
-    public float StartFraction { get; private set; }
 
     /// <summary>How far the pointer has pulled the sheet away from its edge, in logical pixels.</summary>
     public float Travel { get; private set; }
@@ -235,21 +235,11 @@ internal sealed class SheetDrag
     public bool Dismisses => Travel > MaterialBottomSheetState.PositionalThreshold
         || Speed >= MaterialBottomSheetState.VelocityThreshold;
 
-    /// <summary>Whether a released drag settles on the expanded stop, or returns to the one it started from.</summary>
-    public bool SettlesExpanded
-    {
-        get
-        {
-            if (MathF.Abs(Travel) >= MaterialBottomSheetState.PositionalThreshold)
-                return Travel < 0;
-            if (MathF.Abs(Speed) >= MaterialBottomSheetState.VelocityThreshold)
-                return Speed < 0;
-            return StartFraction >= 0.5f;
-        }
-    }
+    /// <summary>The fraction of the way from the peek stop to the expanded one that the drag started at.</summary>
+    public float StartFraction { get; private set; }
 
     /// <summary>Begins a drag.</summary>
-    /// <param name="fraction">The fraction the sheet is at now.</param>
+    /// <param name="fraction">The fraction the sheet is at now, which a resize measures its movement against.</param>
     /// <param name="position">The pointer, measured away from the sheet's edge.</param>
     /// <param name="now">The clock's time, for the speed.</param>
     public void Start(float fraction, float position, TimeSpan now)
@@ -310,8 +300,8 @@ internal sealed class MaterialStandardBottomLayout : Layout
     }
 
     /// <summary>
-    /// Dragging the handle changes the sheet's height as the pointer moves, between the two stops, and the release
-    /// settles it through <see cref="SheetDrag"/>; a press that stays on the handle switches stops instead.
+    /// Dragging the handle resizes the sheet as the pointer moves and leaves it at the height it was released at, so a
+    /// sheet can rest part way open; a press that stays on the handle switches between the two stops instead.
     /// </summary>
     private void AttachHandleDrag(Node handle)
     {
@@ -332,14 +322,14 @@ internal sealed class MaterialStandardBottomLayout : Layout
                     break;
                 case DragPhase.Ended:
                     _dragging = false;
-                    if (drag.Moved)
-                        _state.SetExpanded(drag.SettlesExpanded);
-                    else
+                    // Ours, against the reference: Compose settles a released drag on its nearest anchor; here the sheet
+                    // keeps the height it was dragged to, so a sheet can be left part way open. A press that never moved
+                    // is still a tap that switches stops.
+                    if (!drag.Moved)
                         _state.Toggle();
                     break;
                 case DragPhase.Cancelled:
                     _dragging = false;
-                    _state.SetExpanded(drag.SettlesExpanded);
                     break;
             }
         });

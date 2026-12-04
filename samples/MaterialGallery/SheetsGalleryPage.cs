@@ -44,7 +44,7 @@ sealed partial class BottomSheetPage : Component
     protected override Node Build() => Sections(
         Example("Standard bottom sheet", Column(
             MaterialButton.Outlined("Toggle standard sheet", () => StandardOpen = !StandardOpen).TestId("toggle-standard-sheet"),
-            Text("Drag the handle to resize the sheet between its stops; a click, Space or Enter switches them.").Wrap(),
+            Text("Drag the handle to resize the sheet: it stays at the height you leave it. A click, Space or Enter switches its stops.").Wrap(),
             Dynamic(() =>
             {
                 Node main = Column(Text("Primary content stays available above a standard bottom sheet."),
