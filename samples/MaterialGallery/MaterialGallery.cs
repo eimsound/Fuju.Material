@@ -163,14 +163,16 @@ sealed partial class Gallery : Component
             .Foreground(MaterialColors.OnSurface)
             .CornerRadius(MaterialShapes.Full)
             .TextStyle(MaterialTypography.BodyMedium)
-            .Padding(14, 11).Height(44).MinHeight(44).MinWidth(140).MaxWidth(340).Grow()
+            .Padding(14, 11).Height(44).MinHeight(44).MinWidth(96).MaxWidth(340).Grow()
             .TestId("search");
         _search.OnControlKeyDown(OnSearchKey, first: true);
 
         return Column(
                 TitleBar(),
                 Row(
-                    Dynamic(() => Navigation(Expanded, Query)),
+                    // Composed keeps a permanent rail at expanded widths and collapses it on compact windows: a 256 px
+                    // rail beside a page leaves too little room for the examples below about 720 px.
+                    Dynamic(() => Navigation(Expanded && WindowWidth() >= CompactBreakpoint, Query)),
                     _pageHost.Grow()
                         .AlignItems(Align.Stretch).Clip()
                         .Background(MaterialColors.Surface)
@@ -193,8 +195,11 @@ sealed partial class Gallery : Component
                 Row(
                     MaterialIconButton.Standard("Back", Icons.ArrowBack, GoBack).Enabled(() => CanGoBack),
                     MaterialIconButton.Standard("Toggle navigation", Icons.Menu, () => Expanded = !Expanded),
-                    Icon(Icons.Widgets).Width(22).Height(22).Color(MaterialColors.Primary),
-                    Text("Material Gallery").TextStyle(MaterialTypography.TitleMedium).MaxLines(1),
+                    // A compact window has no room for the wordmark beside the search field; the icon keeps the identity.
+                    Show(() => WindowWidth() >= CompactBreakpoint, () => Icon(Icons.Widgets).Width(22).Height(22)
+                        .Color(MaterialColors.Primary)),
+                    Show(() => WindowWidth() >= CompactBreakpoint, () => Text("Material Gallery")
+                        .TextStyle(MaterialTypography.TitleMedium).MaxLines(1)),
                     Spacer().MinWidth(8).Grow(),
                     _search,
                     Spacer().MinWidth(8).Grow())
@@ -214,6 +219,12 @@ sealed partial class Gallery : Component
             .AlignItems(Align.Center).CornerRadius(MaterialShapes.Medium)
             .Hover(s => s.Background(MaterialColors.SurfaceContainerHighest))
             .WindowButton(role).AccessibleName(label);
+
+    /// <summary>The width below which the gallery collapses its navigation, from the compact breakpoint.</summary>
+    private const float CompactBreakpoint = 720;
+
+    /// <summary>The window's content width, tracked: a resize lays the navigation out again.</summary>
+    private static float WindowWidth() => AppWindow.Current.Size.Width;
 
     private Node Navigation(bool expanded, string query)
     {

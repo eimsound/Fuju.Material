@@ -36,7 +36,7 @@ sealed partial class ScaffoldPage : Component
             Example("Bars, content, FAB and snackbar", Column(
                 MaterialButton.FilledTonal("Toggle snackbar", () => ShowSnackbar = !ShowSnackbar)
                     .TestId("scaffold-snackbar-toggle"),
-                Stack(scaffold).Width(560).Height(320).TestId("scaffold-frame"))
+                Stack(scaffold).MaxWidth(560).Height(340).TestId("scaffold-frame"))
                 .Gap(12).AlignItems(Align.Start)));
     }
 }

@@ -382,32 +382,32 @@ sealed partial class FieldsPage : Component
     protected override Node Build() => Sections(
         Example("Filled text field",
             MaterialTextField.Filled(() => Name, value => Name = value).Label("Your name")
-                .Supporting("Enter the name you want to display.").MaxWidth(320)),
+                .Supporting("Enter the name you want to display.").MaxWidth(480)),
         Example("Outlined with adornments",
             MaterialTextField.Outlined("").Label("Website").Placeholder("example.com").Prefix("https://").Suffix("↗")
-                .Rounded().Tonal().MaxWidth(320)),
+                .Rounded().Tonal().MaxWidth(480)),
         Example("Error message",
-            MaterialTextField.Outlined("not-an-email").Label("Email").Error("Enter a valid email address").MaxWidth(320)),
+            MaterialTextField.Outlined("not-an-email").Label("Email").Error("Enter a valid email address").MaxWidth(480)),
         Example("Multiline, read-only and counter", Column(
             MaterialTextField.Outlined(() => Notes, value => Notes = value, multiline: true)
-                .Label("Notes").MaxWidth(320).MinHeight(120),
-            MaterialTextField.Filled("Read-only value").Label("Identifier").ReadOnly(true).MaxWidth(320),
-            MaterialTextField.Outlined(() => Handle, value => Handle = value).Label("Handle").MaxLength(12).MaxWidth(320))
+                .Label("Notes").MaxWidth(480).MinHeight(120),
+            MaterialTextField.Filled("Read-only value").Label("Identifier").ReadOnly(true).MaxWidth(480),
+            MaterialTextField.Outlined(() => Handle, value => Handle = value).Label("Handle").MaxLength(12).MaxWidth(480))
             .Gap(12).AlignItems(Align.Start)),
         Example("Label above the container", Column(
             MaterialTextField.Outlined(() => Above, value => Above = value)
-                .Label("Label above", MaterialTextFieldLabelPosition.Above).MaxWidth(320),
-            MaterialTextField.Filled(() => Above, value => Above = value).LabelAbove().MaxWidth(320))
+                .Label("Label above", MaterialTextFieldLabelPosition.Above).MaxWidth(480),
+            MaterialTextField.Filled(() => Above, value => Above = value).LabelAbove().MaxWidth(480))
             .Gap(16).AlignItems(Align.Start)),
         Example("Secure field", Column(
             MaterialTextField.OutlinedPassword(() => Password, value => Password = value)
-                .Label("Password").MaxWidth(320),
+                .Label("Password").MaxWidth(480),
             Text(() => Password.Length == 0 ? "Hold the reveal button to read it" : $"Reveal length {Password.Length}")
                 .TextStyle(MaterialTypography.BodySmall)).Gap(12).AlignItems(Align.Start)),
         Example("Exposed dropdown",
             Column(
                 MaterialExposedDropdownMenu.Outlined(() => Repeat, value => Repeat = value, RepeatOptions, "Repeat")
-                    .MaxWidth(320).TestId("fields-exposed-dropdown"),
+                    .MaxWidth(480).TestId("fields-exposed-dropdown"),
                 Text(() => "Repeats " + RepeatOptions[Repeat].ToLowerInvariant()).TextStyle(MaterialTypography.BodyMedium))
                 .Gap(8).AlignItems(Align.Start)));
 }
@@ -648,13 +648,13 @@ sealed partial class SlidersPage : Component
     protected override Node Build() => Sections(
         Example("Continuous",
             Column(MaterialSlider.Create(() => Level, value => Level = value, name: "Volume"), Text(() => $"{Level:P0}"))
-                .MaxWidth(380).Gap(8)),
+                .MaxWidth(560).Gap(8)),
         Example("Discrete",
             Column(MaterialSlider.Create(() => Step, value => Step = value, steps: 3, name: "Brightness"), Text(() => $"{Step:P0}"))
-                .MaxWidth(380).Gap(8)),
+                .MaxWidth(560).Gap(8)),
         Example("Range",
             Column(MaterialSlider.Range(() => Start, value => Start = value, () => End, value => End = value),
-                Text(() => $"{Start:P0} – {End:P0}")).MaxWidth(380).Gap(8)),
+                Text(() => $"{Start:P0} – {End:P0}")).MaxWidth(560).Gap(8)),
         Example("A geometry of the caller's own", Column(
             Text("A size gives a whole set of measurements; a slider can take that set and change one. Drag the two probes: "
                 + "the handle's length and the track's thickness move independently, and every other measurement stays the "
@@ -675,16 +675,16 @@ sealed partial class SlidersPage : Component
                 .InsetIconForValue(value => value <= 0.001 ? Icons.VolumeOff : value < 0.5 ? Icons.VolumeDown : Icons.VolumeUp),
             MaterialSlider.Create(() => Level, value => Level = value, name: "Volume with label", size: MaterialSliderSize.Large)
                 .InsetIconForValue(value => value <= 0.001 ? Icons.VolumeOff : value < 0.5 ? Icons.VolumeDown : Icons.VolumeUp)
-                .ValueLabel(() => $"{Level:P0}")).MaxWidth(380).Gap(16)),
+                .ValueLabel(() => $"{Level:P0}")).MaxWidth(560).Gap(16)),
         Example("Sizes", Column(
             Sized(0.6, MaterialSliderSize.XSmall, "XS"),
             Sized(0.6, MaterialSliderSize.Small, "S"),
             Sized(0.6, MaterialSliderSize.Medium, "M"),
             Sized(0.6, MaterialSliderSize.Large, "L"),
-            Sized(0.6, MaterialSliderSize.XLarge, "XL")).MaxWidth(420).Gap(4)),
+            Sized(0.6, MaterialSliderSize.XLarge, "XL")).MaxWidth(560).Gap(4)),
         Example("Centered", Column(
             MaterialSlider.Centered(() => Balance, value => Balance = value, name: "Balance"),
-            Text(() => Balance.ToString("0.00", CultureInfo.CurrentCulture))).MaxWidth(380).Gap(8)),
+            Text(() => Balance.ToString("0.00", CultureInfo.CurrentCulture))).MaxWidth(560).Gap(8)),
         Example("Vertical",
             Row(
                 Column(MaterialSlider.CreateVertical(() => Upright, value => Upright = value, name: "Height").Height(160),
