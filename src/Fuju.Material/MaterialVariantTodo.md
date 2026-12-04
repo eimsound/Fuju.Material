@@ -49,13 +49,18 @@ change, not as a separate example.
 
 ## Phase 2 — Slider
 
-### [ ] Slider size family XS–XL
-- Reference: `Slider.kt` size tokens (track 16/24/40/56/96, handle 44/44/52/68/108, stops per size).
-- Today: one 16 px track.
-- Plan: `MaterialSliderSize` enum + metrics table, threaded through track, handle, stops, state layer and vertical mode.
-- Files: `MaterialSlider.cs`, `MaterialSliderTokens.cs`, new `MaterialSliderSize.cs`.
-- Tests: each size's track/handle bounds; stop mark inset scales; vertical sizes; a shared keyboard/drag test to prove
-  input is unchanged.
+### [x] Slider size family XS–XL
+- Reference: the pinned 1.5.0 source ships one size (`SliderTokens`: 16 dp track, 44×4 dp handle, 8 dp full corner);
+  the larger sizes follow the official sliders spec's Expressive values — track 16/24/40/56/96 dp, handle
+  44/44/52/68/108 dp, track corner 8/8/12/16/28 dp.
+- Landed: `MaterialSliderSize` with `MaterialSliderMetrics` (track height, handle length, track corner, plus the shared
+  4 dp handle width, 2 dp narrow width, 6 dp gap, 4 dp stop and 2 dp inside corner), a `size` argument on `Create`,
+  `Centered`, `CreateVertical` and `Range`, and the metrics threaded through layout, painting, stops, ticks and the
+  discrete grid. `MaterialSlider.cs` was rewritten in the same change: the three near-identical arrange/drag blocks were
+  brought to one style, the packed declarations expanded, and the geometry helpers now take the corner instead of
+  reading a constant.
+- Tests: `TheSizeScaleSetsTheTrackHandleAndHeight` and `AVerticalSliderTakesTheSizeAcrossItsAxis` measure every size's
+  painted band, handle bounds and target height; the 27 existing slider tests pass unchanged.
 
 ### [ ] Inset icon and value label
 - Reference: `Slider.kt` `InsetIcon`, value label on `inverseSurface`.
@@ -199,7 +204,7 @@ is built; this list is what to add to the Gallery once it exists.
 | Segmented | single choice, multiple choices | — |
 | Choice controls (checkbox, radio, switch) | two-state, mixed, disabled, switch icons | checkbox error state (not implemented) |
 | Chips | assist, suggestion, filter, removable input, elevated three | — |
-| Sliders | continuous, discrete, range, vertical, centered | sizes, inset icon, value label (not implemented) |
+| Sliders | continuous, discrete, range, vertical, centered, XS–XL sizes | inset icon, value label (not implemented) |
 | Text fields | filled, outlined with adornments, error, multiline, read-only, counter, label above, secure field, exposed dropdown | — |
 | Search | docked suggestions, full-screen | docked/top bars, contained expanded (not implemented) |
 | Time picker | clock and input in 12/24 hour, dialog draft | scroll picker (not implemented) |

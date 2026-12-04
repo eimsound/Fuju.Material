@@ -743,4 +743,56 @@ public sealed class MaterialSliderTests
 
         return -1;
     }
+
+    [TestMethod]
+    public void TheSizeScaleSetsTheTrackHandleAndHeight()
+    {
+        foreach (MaterialSliderSize size in Enum.GetValues<MaterialSliderSize>())
+        {
+            MaterialSliderMetrics metrics = MaterialSliderMetrics.For(size);
+            var value = new Signal<double>(0);
+            MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume", size: size);
+            using UITest ui = UITest.Mount(
+                () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+                new Size(320, 200));
+            ui.RunUntilIdle();
+
+            Rect bounds = UITest.BoundsOf(slider);
+            Rect thumb = UITest.BoundsOf(slider.Thumb);
+            Assert.AreEqual(metrics.TargetHeight, bounds.Height, 0.01f, $"{size}: the slider is the size's target height");
+            Assert.AreEqual(metrics.HandleLength, thumb.Height, 0.01f, $"{size}: the handle is the size's length");
+            Assert.AreEqual(MaterialSliderMetrics.HandleWidth, thumb.Width, 0.01f, $"{size}: the handle stays 4 px thick");
+
+            // The inactive track is painted across the whole slider at the value 0, so a column through it is its thickness.
+            Image shot = ui.Capture();
+            int band = 0;
+            int column = (int)(bounds.X + (bounds.Width / 2));
+            for (int y = (int)bounds.Y; y < (int)bounds.Bottom; y++)
+                if (Pixel.Distance(shot[column, y], shot[column, (int)bounds.Y]) > 2)
+                    continue;
+                else
+                    band++;
+            int painted = (int)bounds.Height - band;
+            Assert.AreEqual((int)metrics.TrackHeight, painted, $"{size}: the track is {metrics.TrackHeight} px thick");
+        }
+    }
+
+    [TestMethod]
+    public void AVerticalSliderTakesTheSizeAcrossItsAxis()
+    {
+        foreach (MaterialSliderSize size in Enum.GetValues<MaterialSliderSize>())
+        {
+            MaterialSliderMetrics metrics = MaterialSliderMetrics.For(size);
+            var value = new Signal<double>(0);
+            MaterialSliderNode slider = MaterialSlider.CreateVertical(() => value.Value, v => value.Value = v, name: "Volume", size: size);
+            using UITest ui = UITest.Mount(() => Row(slider).Padding(20), new Size(320, 240));
+            ui.RunUntilIdle();
+
+            Rect bounds = UITest.BoundsOf(slider);
+            Rect thumb = UITest.BoundsOf(slider.Thumb);
+            Assert.AreEqual(metrics.HandleLength, bounds.Width, 0.01f, $"{size}: a vertical slider is a handle long across");
+            Assert.AreEqual(metrics.HandleLength, thumb.Width, 0.01f, $"{size}: the handle runs across it");
+            Assert.AreEqual(MaterialSliderMetrics.HandleWidth, thumb.Height, 0.01f, $"{size}: and stays 4 px thick");
+        }
+    }
 }

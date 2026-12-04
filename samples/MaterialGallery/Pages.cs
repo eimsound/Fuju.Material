@@ -625,6 +625,11 @@ sealed partial class SlidersPage : Component
     [State] private partial double Upright { get; set; } = 0.4;
     [State] private partial double Balance { get; set; }
 
+    private static Node Sized(double value, MaterialSliderSize size, string label) =>
+        Row(Text(label).Width(28).TextStyle(MaterialTypography.LabelMedium),
+            MaterialSlider.Create(() => value, static _ => { }, name: $"{label} slider", size: size).Grow())
+            .Gap(12).AlignItems(Align.Center);
+
     protected override Node Build() => Sections(
         Example("Continuous",
             Column(MaterialSlider.Create(() => Level, value => Level = value, name: "Volume"), Text(() => $"{Level:P0}"))
@@ -635,6 +640,12 @@ sealed partial class SlidersPage : Component
         Example("Range",
             Column(MaterialSlider.Range(() => Start, value => Start = value, () => End, value => End = value),
                 Text(() => $"{Start:P0} – {End:P0}")).MaxWidth(380).Gap(8)),
+        Example("Sizes", Column(
+            Sized(0.6, MaterialSliderSize.XSmall, "XS"),
+            Sized(0.6, MaterialSliderSize.Small, "S"),
+            Sized(0.6, MaterialSliderSize.Medium, "M"),
+            Sized(0.6, MaterialSliderSize.Large, "L"),
+            Sized(0.6, MaterialSliderSize.XLarge, "XL")).MaxWidth(420).Gap(4)),
         Example("Centered", Column(
             MaterialSlider.Centered(() => Balance, value => Balance = value, name: "Balance"),
             Text(() => Balance.ToString("0.00", CultureInfo.CurrentCulture))).MaxWidth(380).Gap(8)),
