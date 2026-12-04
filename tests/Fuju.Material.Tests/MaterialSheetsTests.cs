@@ -30,12 +30,17 @@ public sealed class MaterialSheetsTests
         ui.Click(trigger);
         Assert.AreSame(action, ui.Host.FocusedNode, "opening automatically focuses the first interactive sheet item");
         Assert.IsNotNull(ui.FindAccessible(SemanticRole.Dialog, "Options").Node);
+        // The reference's close action is the scrim, described as "Close Options": it is inside the modal's focus scope
+        // and a screen reader can reach it, while Escape stays the keyboard's way out.
+        Node scrim = ui.FindByTestId("material-sheet-scrim");
         ui.Press(Key.Tab);
-        Assert.AreSame(ui.FindByTestId("material-sheet-close"), ui.Host.FocusedNode, "Tab advances to the visible close action inside the modal");
+        Assert.AreSame(scrim, ui.Host.FocusedNode, "Tab advances to the sheet's close action, the scrim");
+        Assert.IsNotNull(ui.FindAccessible(SemanticRole.Button, "Close Options").Node, "and it is described as closing the sheet");
+        Assert.AreSame(scrim, ui.FindAccessible(SemanticRole.Button, "Close Options").Node);
         ui.Press(Key.Tab);
         Assert.AreSame(action, ui.Host.FocusedNode, "Tab wraps inside the modal focus scope");
         ui.Window.Press(Key.Tab, KeyModifiers.Shift);
-        Assert.AreSame(ui.FindByTestId("material-sheet-close"), ui.Host.FocusedNode, "Shift+Tab wraps backward inside the modal focus scope");
+        Assert.AreSame(scrim, ui.Host.FocusedNode, "Shift+Tab wraps backward inside the modal focus scope");
         ui.Press(Key.Escape);
         Assert.IsFalse(sheet!.IsOpen, "Escape dismisses the modal sheet");
         Assert.IsTrue(trigger.IsFocused, "Escape returns focus to the opener");
@@ -149,18 +154,15 @@ public sealed class MaterialSheetsTests
     [TestMethod]
     public void StandardBottomSheetReservesContentAndAttachesPanelToBottom()
     {
-        int closed = 0;
         Node body = Stack(Text("Main")).Width(300).Height(100);
         Node sheet = Stack(Text("Sheet")).Width(200).Height(80);
-        Node root = MaterialBottomSheet.Standard(body, sheet, () => closed++);
+        Node root = MaterialBottomSheet.Standard(body, sheet);
         using var ui = UITest.Mount(() => root, new Size(480, 300));
         Rect bodyBounds = UITest.BoundsOf(body), sheetBounds = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
         Assert.AreEqual(0f, bodyBounds.Y, .1f);
         Assert.AreEqual(300f, bodyBounds.Height, .1f);
         Assert.AreEqual(300f, sheetBounds.Bottom, .1f);
         Assert.AreEqual(480f, sheetBounds.Width, .1f, "surface width follows viewport constraints");
-        ui.Click(ui.FindByTestId("material-sheet-close"));
-        Assert.AreEqual(1, closed);
         Assert.IsNotNull(ui.FindAccessible(SemanticRole.Dialog, "Bottom sheet").Node);
     }
 
@@ -170,7 +172,7 @@ public sealed class MaterialSheetsTests
         var state = new MaterialBottomSheetState();
         Node body = Stack(Text("Main")).Width(300).Height(100);
         Node sheet = Stack(Text("Sheet")).Width(200).Height(500);
-        using var ui = UITest.Mount(() => MaterialBottomSheet.Standard(body, sheet, () => { }, state), new Size(800, 600));
+        using var ui = UITest.Mount(() => MaterialBottomSheet.Standard(body, sheet, state), new Size(800, 600));
         ui.Host.Clock.ReducesMotion = false;
         Rect initial = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
         Assert.AreEqual(640f, initial.Width, .1f);
@@ -198,7 +200,7 @@ public sealed class MaterialSheetsTests
         var narrowState = new MaterialBottomSheetState();
         Node narrowBody = Stack(Text("Main"));
         Node narrowSheet = Stack(Text("Sheet"));
-        using var narrow = UITest.Mount(() => MaterialBottomSheet.Standard(narrowBody, narrowSheet, () => { }, narrowState), new Size(320, 240));
+        using var narrow = UITest.Mount(() => MaterialBottomSheet.Standard(narrowBody, narrowSheet, narrowState), new Size(320, 240));
         Rect narrowPanel = UITest.BoundsOf(narrow.FindByTestId("material-sheet-surface"));
         Assert.AreEqual(0f, narrowPanel.X, .1f);
         Assert.AreEqual(320f, narrowPanel.Width, .1f);
@@ -321,11 +323,13 @@ public sealed class MaterialSheetsTests
     public void StandardSideSheetCloseInvokesCallerAndPanelActivationDoesNotDismissModal()
     {
         int standardCloses = 0;
-        Node panel = MaterialSideSheet.Standard(Stack(Text("Body")), Stack(Text("Side")), () => standardCloses++);
+        Node panel = MaterialSideSheet.Standard(Stack(Text("Body")),
+            Column(Text("Side"), MaterialButton.Text("Close", () => standardCloses++).TestId("side-close")));
         using (var standard = UITest.Mount(() => panel, new Size(480, 300)))
         {
-            standard.Click(standard.FindByTestId("material-sheet-close"));
-            Assert.AreEqual(1, standardCloses, "standard side sheet close button calls the supplied callback");
+            standard.Click(standard.FindByTestId("side-close"));
+            Assert.AreEqual(1, standardCloses, "a close action in the sheet's own content calls the caller");
+            Assert.IsNull(standard.TryFind(n => n.TestIdentifier == "material-sheet-close"), "and the sheet adds no close button of its own");
         }
         MaterialSheetSession? modal = null;
         int insideClicks = 0;
@@ -359,7 +363,7 @@ public sealed class MaterialSheetsTests
     {
         Node content = Stack(Text("Content")).Width(200).Height(100);
         Node sheet = Stack(Text("Panel")).Width(100).Height(100);
-        using (var ui = UITest.Mount(() => MaterialSideSheet.Standard(content, sheet, () => { }, rightToLeft), new Size(400, 200)))
+        using (var ui = UITest.Mount(() => MaterialSideSheet.Standard(content, sheet, rightToLeft), new Size(400, 200)))
         {
             Rect body = UITest.BoundsOf(content), panel = UITest.BoundsOf(sheet);
             Assert.IsTrue(expectedTrailing ? panel.X > body.X : panel.X < body.X, $"side position must mirror: body=({body.X},{body.Y},{body.Width},{body.Height}), panel=({panel.X},{panel.Y},{panel.Width},{panel.Height})");
@@ -367,7 +371,7 @@ public sealed class MaterialSheetsTests
         }
         content = Stack(Text("Content")).Width(200).Height(100);
         sheet = Stack(Text("Panel")).Width(100).Height(100);
-        using var narrow = UITest.Mount(() => MaterialSideSheet.Standard(content, sheet, () => { }, rightToLeft), new Size(240, 200));
+        using var narrow = UITest.Mount(() => MaterialSideSheet.Standard(content, sheet, rightToLeft), new Size(240, 200));
         Rect c = UITest.BoundsOf(content), s = UITest.BoundsOf(sheet);
         Assert.IsTrue(c.X >= 0 && s.X >= 0 && c.Right <= 240 && s.Right <= 240, $"narrow standard sheet does not overflow: content={c}, sheet={s}");
     }
@@ -489,7 +493,7 @@ public sealed class MaterialSheetsTests
     {
         var state = new MaterialBottomSheetState();
         Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16),
-            Column(Text("Body")).Padding(16), () => { }, state).Height(400);
+            Column(Text("Body")).Padding(16), state).Height(400);
         using var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460));
         ui.RunUntilIdle();
 
@@ -523,7 +527,7 @@ public sealed class MaterialSheetsTests
     }
 
     [TestMethod]
-    public void TheSheetHeaderLeavesTheSpaceBetweenItsControlsToTheSheet()
+    public void TheModalSheetHeaderHoldsOnlyItsDragHandle()
     {
         MaterialSheetSession? sheet = null;
         Node trigger = Trigger("Open", () => sheet = MaterialBottomSheet.Show(WindowHost.Current!, Column(Text("Result")).Padding(16)));
@@ -532,50 +536,45 @@ public sealed class MaterialSheetsTests
         ui.RunAnimations();
 
         Node panel = ui.FindByTestId("material-bottom-sheet");
-        Node close = ui.FindByTestId("material-sheet-close");
         Node handle = ui.FindByTestId("material-sheet-drag-handle");
-        Rect p = UITest.BoundsOf(panel), c = UITest.BoundsOf(close), h = UITest.BoundsOf(handle);
+        Rect p = UITest.BoundsOf(panel), h = UITest.BoundsOf(handle);
         Assert.AreEqual(p.X + p.Width / 2, h.X + h.Width / 2, 1f, "the handle is centred on the sheet");
-        Assert.IsTrue(c.Width < 120, $"the close button is as wide as its label, not the sheet ({c.Width})");
-        Assert.AreEqual(p.X + p.Width - 16, c.X + c.Width, 1f, "and it sits at the sheet's trailing edge");
+        Assert.IsNull(ui.TryFind(n => n.TestIdentifier == "material-sheet-close"),
+            "the sheet adds no close button: a caller puts one in the content, where the reference leaves it");
 
-        // The space between the two controls belongs to the sheet, so a press there must not dismiss it.
-        var between = new Point(p.X + 20, c.Y + c.Height / 2);
-        ui.Window.Down(between);
-        ui.Window.Up(between);
+        // The rest of the header belongs to the sheet, so a press there moves nothing and dismisses nothing.
+        var beside = new Point(p.X + 20, h.Y + h.Height / 2);
+        ui.Window.Down(beside);
+        ui.Window.Up(beside);
         ui.RunAnimations();
-        Assert.IsTrue(sheet!.IsOpen, "a press between the handle and the close button is not a dismissal");
+        Assert.IsTrue(sheet!.IsOpen, "a press beside the handle is not a dismissal");
 
-        ui.Click(close);
+        ui.Click(ui.FindByTestId("material-sheet-scrim"));
         ui.RunAnimations();
-        Assert.IsFalse(sheet.IsOpen, "the close button itself still dismisses the sheet");
+        Assert.IsFalse(sheet.IsOpen, "the scrim is the sheet's close action");
     }
 
     [TestMethod]
-    public void TheStandardSheetHeaderCentresItsHandleAndEndsWithItsCloseButton()
+    public void TheStandardSheetHeaderCentresItsHandle()
     {
-        int closed = 0;
         var state = new MaterialBottomSheetState();
         Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16),
-            Column(Text("Body")).Padding(16), () => closed++, state).Height(400);
+            Column(Text("Body")).Padding(16), state).Height(400);
         using var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460));
         ui.RunUntilIdle();
 
         Node panel = ui.FindByTestId("material-sheet-surface");
         Node handle = ui.FindByTestId("material-bottom-sheet-handle");
-        Node close = ui.FindByTestId("material-sheet-close");
-        Rect p = UITest.BoundsOf(panel), h = UITest.BoundsOf(handle), c = UITest.BoundsOf(close);
+        Rect p = UITest.BoundsOf(panel), h = UITest.BoundsOf(handle);
         Assert.AreEqual(p.X + p.Width / 2, h.X + h.Width / 2, 1f, "the handle is centred on the panel");
-        Assert.IsTrue(c.Width < 120, $"the close button is as wide as its label, not half the panel ({c.Width})");
-        Assert.AreEqual(p.X + p.Width - 16, c.X + c.Width, 1f, "and it sits at the panel's trailing edge");
+        Assert.IsNull(ui.TryFind(n => n.TestIdentifier == "material-sheet-close"), "the sheet adds no close button of its own");
 
-        // A press between them belongs to the sheet: it neither closes it nor switches its stop.
-        var between = new Point(p.X + 20, h.Y + h.Height / 2);
-        ui.Window.Down(between);
-        ui.Window.Up(between);
+        // The strip beside the handle belongs to the sheet: a press there switches nothing.
+        var beside = new Point(p.X + 20, h.Y + h.Height / 2);
+        ui.Window.Down(beside);
+        ui.Window.Up(beside);
         ui.RunAnimations();
-        Assert.AreEqual(0, closed, "a press between the controls does not close the sheet");
-        Assert.IsFalse(state.IsExpanded, "and does not switch its stop");
+        Assert.IsFalse(state.IsExpanded, "a press beside the handle is not a tap on it");
     }
 
     [TestMethod]
@@ -589,8 +588,7 @@ public sealed class MaterialSheetsTests
 
         // A standard sheet with a taller peek stop.
         var state = new MaterialBottomSheetState();
-        Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16), Column(Text("Body")).Padding(16),
-            () => { }, state, metrics).Height(400);
+        Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16), Column(Text("Body")).Padding(16), state, metrics).Height(400);
         using (var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460)))
         {
             ui.RunUntilIdle();
@@ -626,7 +624,7 @@ public sealed class MaterialSheetsTests
     {
         var state = new MaterialBottomSheetState();
         Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16),
-            Column(Text("Body")).Padding(16), () => { }, state).Height(400);
+            Column(Text("Body")).Padding(16), state).Height(400);
         using var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460));
         ui.RunUntilIdle();
 

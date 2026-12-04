@@ -193,6 +193,10 @@ change, not as a separate example.
 - Ours, on the free-resize decision: `PartiallyExpanded` means "anywhere between the peek height and the expanded stop"
   rather than one fixed anchor, so a drag can leave the sheet at 62 % and report a partial stop; the peek stop is
   `MaterialSheetMetrics.PeekHeight` (56 dp) and the expanded one `ExpandedShare` of the height the sheet is given.
+- **No built-in close button** (ours, on the user's direction; the reference has none either): the modal sheet's scrim
+  is its close action — described "Close <name>", from `Strings.CloseSheet` — and a sheet that wants a visible button
+  puts one in its own content, which is what the gallery's standard and side sheet examples now do. `Standard(...)` takes
+  no close callback; a standard sheet closes through its stops, the page around it, or the caller's own button.
 - Ours: `Hidden` collapses the height and the panel is clipped, rather than sliding a `HiddenShape` docked container below
   the edge; a hidden sheet takes no height, no input and no focus, and `Toggle` brings it back expanded.
 - Tests: `TheStandardSheetSettlesOnTheStopsTheReferenceNames` (peek/expanded/hidden, the height each takes, a hidden

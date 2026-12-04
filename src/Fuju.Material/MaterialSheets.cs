@@ -56,12 +56,12 @@ public static class MaterialBottomSheet
     /// </remarks>
     /// <param name="content">The page the sheet rises over.</param>
     /// <param name="sheet">The sheet's own content, which scrolls inside it.</param>
-    /// <param name="onClose">Closes the sheet.</param>
+
     /// <param name="state">The sheet's stop and height, if the caller keeps it; a new one otherwise.</param>
     /// <param name="metrics">How tall each stop is; the Material measurements when omitted.</param>
-    public static Node Standard(Node content, Node sheet, Action onClose, MaterialBottomSheetState? state = null, MaterialSheetMetrics? metrics = null)
+    public static Node Standard(Node content, Node sheet, MaterialBottomSheetState? state = null, MaterialSheetMetrics? metrics = null)
     {
-        ArgumentNullException.ThrowIfNull(content); ArgumentNullException.ThrowIfNull(sheet); ArgumentNullException.ThrowIfNull(onClose);
+        ArgumentNullException.ThrowIfNull(content); ArgumentNullException.ThrowIfNull(sheet);
         state ??= new MaterialBottomSheetState();
         metrics ??= MaterialSheetMetrics.Default;
         // Ours: the shared handle is the button that cycles the sheet's stops, so the resize affordance has a keyboard
@@ -70,15 +70,12 @@ public static class MaterialBottomSheet
         // own, which would fire on the release of a drag and undo it.
         Node handle = MaterialSheetSession.DragHandle().Focusable().Role(SemanticRole.Button)
             .AccessibleName("Expand bottom sheet").TestId("material-bottom-sheet-handle");
-        Node close = Stack(Text("Close").TextStyle(MaterialTypography.LabelLarge)).MinHeight(SheetMetrics.HandleSize)
-            .Padding(new Insets(12, 8)).Clickable(onClose)
-            .Focusable().Role(SemanticRole.Button).AccessibleName("Close Bottom sheet").TestId("material-sheet-close");
         // The body scrolls inside the sheet, so what a peek stop hides can be reached and nothing spills past the
         // panel's own edge — Material's standard sheet scrolls its content the same way.
         Node body = ScrollView(sheet, ScrollAxes.Vertical).ScrollBars(false).TestId("material-standard-sheet-scroll");
         // Clipped: the panel is as tall as its stop, and a hidden sheet takes no height at all, so without the clip the
         // top of its header kept painting where the panel used to begin.
-        var panel = new MaterialStandardBottomPanel(body, handle, close, state)
+        var panel = new MaterialStandardBottomPanel(body, handle, state)
             .Background(MaterialColors.SurfaceContainerLow)
             .CornerRadius(new RelativeCornerRadii(SheetMetrics.CornerRadius, SheetMetrics.CornerRadius, 0, 0))
             .Clip().TestId("material-sheet-surface");
@@ -100,14 +97,13 @@ public static class MaterialBottomSheet
 
 internal sealed class MaterialStandardBottomPanel : Layout
 {
-    private const int HandleIndex = 0, CloseIndex = 1, BodyIndex = 2;
+    private const int HandleIndex = 0, BodyIndex = 1;
     private readonly MaterialBottomSheetState _state;
 
-    public MaterialStandardBottomPanel(Node body, Node handle, Node close, MaterialBottomSheetState state)
+    public MaterialStandardBottomPanel(Node body, Node handle, MaterialBottomSheetState state)
     {
         _state = state;
         AddChild(handle);
-        AddChild(close);
         AddChild(body);
         handle.OnControlKeyDown(OnHandleKey, first: true);
         handle.TestId("material-bottom-sheet-handle");
@@ -154,13 +150,11 @@ internal sealed class MaterialStandardBottomPanel : Layout
         float width = constraints.HasBoundedWidth ? constraints.MaxWidth : body.Width;
         float height = constraints.HasBoundedHeight ? Math.Min(constraints.MaxHeight, naturalHeight) : naturalHeight;
         Size size = constraints.Constrain(new Size(width, height));
-        // The handle is a centred square target and the close button hugs its label at the trailing edge, so a press
-        // between them is a press on the sheet rather than on either control.
+        // The handle is a centred square target, and the strip beside it belongs to the sheet: a caller that wants a
+        // close action puts one in the content, where the reference leaves it too.
         rowHeight = Math.Min(SheetMetrics.HandleSize, height);
         children[HandleIndex].Measure(Constraints.Tight(new Size(Math.Min(SheetMetrics.HandleSize, width), rowHeight)));
         children[HandleIndex].Place((width - children[HandleIndex].Size.Width) / 2, 0);
-        children[CloseIndex].Measure(new Constraints(0, Math.Max(0, width - 2 * SheetMetrics.EdgeInset - SheetMetrics.HandleSize), 0, rowHeight));
-        children[CloseIndex].Place(width - SheetMetrics.EdgeInset - children[CloseIndex].Size.Width, 0);
         float bodyHeight = Math.Max(0, height - rowHeight);
         children[BodyIndex].Measure(new Constraints(width, width, 0, bodyHeight));
         children[BodyIndex].Place(0, rowHeight);
@@ -471,10 +465,10 @@ public static class MaterialSideSheet
     /// <summary>Maximum width of a side sheet.</summary>
     public const float MaximumWidth = 400;
     /// <summary>Creates a standard side sheet alongside the caller's content.</summary>
-    public static Node Standard(Node content, Node sheet, Action onClose, bool? rightToLeft = null)
+    public static Node Standard(Node content, Node sheet, bool? rightToLeft = null)
     {
-        ArgumentNullException.ThrowIfNull(content); ArgumentNullException.ThrowIfNull(sheet); ArgumentNullException.ThrowIfNull(onClose);
-        Node panel = MaterialSheetSession.Surface(sheet, MaximumWidth, "Side sheet", onClose, SheetEdge.Side, rightToLeft);
+        ArgumentNullException.ThrowIfNull(content); ArgumentNullException.ThrowIfNull(sheet);
+        Node panel = MaterialSheetSession.Surface(sheet, MaximumWidth, "Side sheet", null, SheetEdge.Side, rightToLeft);
         panel.Role(SemanticRole.Dialog).Semantics(s => s.Name("Side sheet").Modal(false));
         var layout = new MaterialStandardSideLayout(content, panel, MaximumWidth, rightToLeft);
         if (rightToLeft is { } rtl) layout.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
@@ -530,8 +524,10 @@ public sealed class MaterialSheetSession : IDisposable
         MaterialSheetSession? session = null;
         var transition = new MaterialModalSheetLayout(edge,
             edge == SheetEdge.Bottom ? MaterialBottomSheet.MaximumWidth : MaterialSideSheet.MaximumWidth, rightToLeft, host);
+        // The reference's scrim is the sheet's close action and is described as one: "Close sheet", Strings.CloseSheet.
         Node scrim = Stack().Background(MaterialColors.Scrim).Opacity(() => transition.Progress.Value * .32f)
-            .Clickable(() => session?.Close()).Focusable(false).TabStop(false).AccessibilityHidden().TestId("material-sheet-scrim");
+            .Clickable(() => session?.Close()).Focusable().Role(SemanticRole.Button)
+            .AccessibleName("Close " + name).TestId("material-sheet-scrim");
         ScrollViewNode scroll = ScrollView(content, ScrollAxes.Vertical);
         Node panel = Surface(content, edge == SheetEdge.Bottom ? MaterialBottomSheet.MaximumWidth : MaterialSideSheet.MaximumWidth, name, () => session?.Close(), edge, rightToLeft, scroll, new MaterialSheetDrag(transition), sheetMetrics)
             .TestId(edge == SheetEdge.Bottom ? "material-bottom-sheet" : "material-side-sheet");
@@ -576,7 +572,7 @@ public sealed class MaterialSheetSession : IDisposable
         Node close = Stack(Text("Close").TextStyle(MaterialTypography.LabelLarge)).MinHeight(48).Padding(new Insets(12, 8)).Clickable(dismiss ?? (() => { }))
             .Focusable().Role(SemanticRole.Button).AccessibleName("Close " + name).TestId("material-sheet-close");
         Node? handle = drag is not null && edge == SheetEdge.Bottom ? DragHandle() : null;
-        Node surface = new MaterialSheetSurfaceLayout(close, scroll, handle, maxWidth)
+        Node surface = new MaterialSheetSurfaceLayout(scroll, handle, maxWidth)
             .Background(MaterialColors.SurfaceContainerLow)
             .CornerRadius(edge == SheetEdge.Bottom
                 ? new RelativeCornerRadii(SheetMetrics.CornerRadius, SheetMetrics.CornerRadius, 0, 0)
@@ -635,14 +631,13 @@ public sealed class MaterialSheetSession : IDisposable
 
 internal sealed class MaterialSheetSurfaceLayout : Layout
 {
-    private const int CloseIndex = 0, ScrollIndex = 1, HandleIndex = 2;
+    private const int ScrollIndex = 0, HandleIndex = 1;
     private readonly float _maxWidth;
     private readonly bool _hasHandle;
-    public MaterialSheetSurfaceLayout(Node close, ScrollViewNode scroll, Node? handle, float maxWidth)
+    public MaterialSheetSurfaceLayout(ScrollViewNode scroll, Node? handle, float maxWidth)
     {
         _maxWidth = maxWidth;
         _hasHandle = handle is not null;
-        AddChild(close);
         AddChild(scroll);
         if (handle is not null)
             AddChild(handle);
@@ -652,14 +647,10 @@ internal sealed class MaterialSheetSurfaceLayout : Layout
         float width = Math.Min(_maxWidth, constraints.HasBoundedWidth ? constraints.MaxWidth : _maxWidth);
         float maxHeight = Math.Min(SheetMetrics.MaximumHeight, constraints.HasBoundedHeight ? constraints.MaxHeight : SheetMetrics.MaximumHeight);
         float insideWidth = Math.Max(0, width - 2 * SheetMetrics.EdgeInset);
-        float rowHeight = Math.Min(SheetMetrics.HandleSize, maxHeight);
-        float handleHeight = _hasHandle ? rowHeight : 0;
-        // The close button is as wide as its own label and sits at the trailing edge: a full-width row made a press
-        // anywhere across the sheet's top band close it, whether the reader meant to drag or not.
-        children[CloseIndex].Measure(new Constraints(0, insideWidth, 0, rowHeight));
-        float scrollHeight = Math.Max(0, maxHeight - rowHeight - handleHeight - 2 * SheetMetrics.EdgeInset);
+        float handleHeight = _hasHandle ? Math.Min(SheetMetrics.HandleSize, maxHeight) : 0;
+        float scrollHeight = Math.Max(0, maxHeight - handleHeight - 2 * SheetMetrics.EdgeInset);
         children[ScrollIndex].Measure(new Constraints(insideWidth, insideWidth, 0, scrollHeight));
-        float height = Math.Min(maxHeight, rowHeight + handleHeight + children[ScrollIndex].Size.Height + 2 * SheetMetrics.EdgeInset);
+        float height = Math.Min(maxHeight, handleHeight + children[ScrollIndex].Size.Height + 2 * SheetMetrics.EdgeInset);
         Size size = constraints.Constrain(new Size(width, height));
         if (_hasHandle)
         {
@@ -667,9 +658,7 @@ internal sealed class MaterialSheetSurfaceLayout : Layout
             children[HandleIndex].Place((width - children[HandleIndex].Size.Width) / 2, 0);
         }
 
-        children[CloseIndex].Place(width - SheetMetrics.EdgeInset - children[CloseIndex].Size.Width,
-            Math.Min(handleHeight + SheetMetrics.EdgeInset, Math.Max(0, size.Height - rowHeight)));
-        children[ScrollIndex].Place(SheetMetrics.EdgeInset, Math.Min(size.Height, SheetMetrics.EdgeInset + handleHeight + rowHeight));
+        children[ScrollIndex].Place(SheetMetrics.EdgeInset, Math.Min(size.Height, SheetMetrics.EdgeInset + handleHeight));
         return size;
     }
 }

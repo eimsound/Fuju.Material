@@ -61,8 +61,11 @@ sealed partial class BottomSheetPage : Component
                     Text("Secondary content that coexists with the page.")).Gap(8).Padding(16);
                 // The sheet expands into the height it is given: without one it can only be as tall as its own content,
                 // so a drag would have nowhere to go.
-                return MaterialBottomSheet.Standard(main, sheet, () => { StandardOpen = false; Result = "Standard sheet closed."; },
-                        _stopState).Height(360);
+                Node content = Column(sheet,
+                    MaterialButton.Text("Close standard sheet",
+                        () => { StandardOpen = false; Result = "Standard sheet closed."; }).TestId("standard-sheet-close"))
+                    .Gap(8).Padding(16);
+                return MaterialBottomSheet.Standard(main, content, _stopState).Height(360);
             })).Gap(12)),
         Example("Modal bottom sheet", Column(
         MaterialButton.Filled("Open bottom sheet", () =>
@@ -72,7 +75,7 @@ sealed partial class BottomSheetPage : Component
             _session = MaterialBottomSheet.Show(WindowHost.Current!, content, "Example bottom sheet", () => Result = "Bottom sheet dismissed.");
             Result = "Bottom sheet opened.";
         }).TestId("open-bottom-sheet"),
-        Text("Drag the sheet down to rest it lower, or most of the way down to dismiss it. Escape, the Close button and the scrim dismiss it too."),
+        Text("Drag the sheet down to rest it lower, or most of the way down to dismiss it. Escape and the scrim dismiss it too; a sheet that wants a visible close action puts one in its own content."),
         Text(() => Result).TestId("bottom-sheet-result")).Gap(12)),
         Example("Configured sheet", Column(
             Text("A sheet's measurements are a MaterialSheetMetrics: this one leaves 120 dp peeking, expands to 70 % of its height, and is thrown away once a drag retracts half of it."),
@@ -85,9 +88,11 @@ sealed partial class BottomSheetPage : Component
                 Node body = Column(Text("Configured sheet").TextStyle(MaterialTypography.TitleMedium),
                     Text("Peek 120 dp, expanded 70 %, retract 50 %.")).Gap(8).Padding(16);
                 var metrics = new MaterialSheetMetrics(peekHeight: 120, expandedShare: .7f, retractShare: .5f);
-                return MaterialBottomSheet.Standard(main, body,
-                        () => { ConfiguredOpen = false; ConfiguredResult = "Configured sheet closed."; }, metrics: metrics)
-                    .Height(360);
+                Node content = Column(body,
+                    MaterialButton.Text("Close configured sheet",
+                        () => { ConfiguredOpen = false; ConfiguredResult = "Configured sheet closed."; }).TestId("configured-sheet-close"))
+                    .Gap(8).Padding(16);
+                return MaterialBottomSheet.Standard(main, content, metrics: metrics).Height(360);
             })).Gap(12)));
 }
 
@@ -107,7 +112,7 @@ sealed partial class SideSheetsPage : Component
                 Node panel = Column(Text("Standard sheet").TextStyle(MaterialTypography.TitleMedium),
                     MaterialButton.Text("Close standard sheet", () => { StandardOpen = false; Result = "Standard sheet closed."; }).TestId("standard-sheet-close"))
                     .Gap(12).Padding(16);
-                return MaterialSideSheet.Standard(main, panel, () => { StandardOpen = false; Result = "Standard sheet closed."; });
+                return MaterialSideSheet.Standard(main, panel);
             })).Gap(12)),
         Example("Modal side sheet", Column(MaterialButton.Filled("Open modal side sheet", () =>
         {
