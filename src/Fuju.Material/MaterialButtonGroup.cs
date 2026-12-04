@@ -323,26 +323,31 @@ public static class MaterialButtonGroup
                 }
             }
 
-            // Hidden actions, and the overflow trigger when the row needs none, are placed past the group's own width:
-            // the group clips them, so they are neither seen nor reachable, and a trigger that is not needed can no
-            // longer be drawn over the first button at a stale position.
+            // The actions in the row first, so that the row's width is known, then whatever it does not show — the
+            // actions that moved into the menu, and the trigger when the row needs none — past that width, where the
+            // group's clip hides them. Nothing hidden is therefore drawn over the row.
             float x = 0;
-            float hiddenX = 0;
             for (int i = 0; i < count; i++)
             {
                 Size child = children[i].Measure(new Constraints(widths[i], widths[i], constraints.MinHeight, constraints.MaxHeight));
                 height = MathF.Max(height, child.Height);
-                if (i < visibleCount)
-                {
-                    children[i].Place(x, 0);
-                    x += widths[i] + (i + 1 < visibleCount || overflowShown ? _gap : 0);
-                }
-                else
-                {
-                    children[i].Place(hiddenX, 0);
-                    hiddenX += widths[i] + _gap;
-                }
+                if (i >= visibleCount)
+                    continue;
+                children[i].Place(x, 0);
+                x += widths[i] + (i + 1 < visibleCount || overflowShown ? _gap : 0);
             }
+
+            // Past the row and past the room the group was given, so that a group wider than its content — one given a
+            // fixed width, as the gallery's narrow example is — still clips what it does not show.
+            float hiddenX = float.IsPositiveInfinity(constraints.MaxWidth)
+                ? x + _gap
+                : MathF.Max(x, constraints.MaxWidth) + _gap;
+            for (int i = visibleCount; i < count; i++)
+            {
+                children[i].Place(hiddenX, 0);
+                hiddenX += widths[i] + _gap;
+            }
+
             if (_overflow is not null)
             {
                 if (overflowShown)
@@ -353,7 +358,7 @@ public static class MaterialButtonGroup
                 }
                 else
                 {
-                    children[count].Place(MathF.Max(x, hiddenX) + _gap, 0);
+                    children[count].Place(MathF.Max(x, hiddenX), 0);
                 }
             }
             float naturalWidth = _overflow is null ? total + _gap * (count - 1) : x;
