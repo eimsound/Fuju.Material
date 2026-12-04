@@ -712,8 +712,11 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
     /// <summary>The inset icon's side, in logical pixels: the official spec's 24 dp inset icon.</summary>
     private const float IconSize = 24;
 
-    /// <summary>The inset icon's inset from the track's leading end, in logical pixels.</summary>
+    /// <summary>The inset icon's margin from the track's ends and edges, in logical pixels.</summary>
     private const float IconInset = 4;
+
+    /// <summary>The smallest inset icon worth drawing; below it the track cannot hold one.</summary>
+    private const float IconMinimumSize = 12;
 
     private readonly Func<(double Low, double High)> _fractions;
     private readonly Func<int> _steps;
@@ -897,23 +900,6 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         bool nearMark = (range || _centered()) && nearInactive > corner;
         bool farMark = farInactive > corner;
 
-        // An inset icon sits inside the track at its own leading end — the end the value grows from — 4 dp in at 24 dp
-        // square, drawn over the track in whichever role contrasts with what is under it. The handle and its gap hide it
-        // once they reach it; the far end never affects it.
-        if (_insetIcon() is { } icon && !range && !_centered() && first - gap > IconInset)
-        {
-            float direction = origin <= 0.01f ? 1 : -1;
-            float edge = origin + (direction * IconInset);
-            float left = MathF.Min(edge, edge + (direction * IconSize));
-            float across = cross + ((thickness - IconSize) / 2);
-            bool overActive = first - gap >= IconInset + (IconSize / 2);
-            ColorToken ink = context.IsDisabled
-                ? MaterialSliderTokens.DisabledInactive
-                : overActive ? MaterialColors.OnPrimary : MaterialColors.OnSecondaryContainer;
-            context.FillPath(icon, vertical ? new Point(across, left) : new Point(left, across),
-                IconSize / 24f, context.Theme.Get(ink));
-        }
-
         // A stop mark sits a corner's width inside the track's own end it belongs to.
         if (farMark)
             PaintDot(context, length - corner, active, region);
@@ -944,6 +930,29 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
             PaintHandle(context, lowAlong, FirstNarrowed(), handle, region, metrics);
         if (PaintsSecond)
             PaintHandle(context, highAlong, SecondNarrowed(), handle, region, metrics);
+
+        // An inset icon sits inside the track at its own leading end, with a margin from the track's edges. The official
+        // sliders spec gives it to the medium, large and extra-large sizes, whose track can hold a 24 dp glyph with that
+        // margin; it is drawn last so a handle arriving at that end passes under it rather than hiding it, and it takes
+        // the role that contrasts with whatever is under it.
+        if (_insetIcon() is { } inset && !range && !_centered())
+        {
+            float size = MathF.Min(IconSize, thickness - (2 * IconInset));
+            if (size >= IconMinimumSize)
+            {
+                float direction = origin <= 0.01f ? 1 : -1;
+                float edge = origin + (direction * IconInset);
+                float left = MathF.Min(edge, edge + (direction * size));
+                float across = cross + ((thickness - size) / 2);
+                bool overHandle = MathF.Abs(lowAlong - edge) < (size / 2) + MaterialSliderMetrics.HandleWidth;
+                bool overActive = lowAlong - gap >= IconInset + (size / 2);
+                ColorToken ink = context.IsDisabled
+                    ? MaterialSliderTokens.DisabledInactive
+                    : overHandle || overActive ? MaterialColors.OnPrimary : MaterialColors.OnSecondaryContainer;
+                context.FillPath(inset, vertical ? new Point(across, left) : new Point(left, across),
+                    size / IconSize, context.Theme.Get(ink));
+            }
+        }
     }
 
     /// <summary>Where a tick sits along the axis in drawing order, mirrored for right-to-left layout.</summary>

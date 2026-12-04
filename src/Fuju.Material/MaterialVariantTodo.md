@@ -73,14 +73,18 @@ change, not as a separate example.
 - The **stop mark** belongs to the inactive track: `Slider.kt` draws each stop indicator inside the branch that paints
   the inactive segment it marks, so a handle at an end takes the mark away. The marks are therefore drawn only while
   their end is longer than the corner inset.
-- The **inset icon** sits inside the track at its own **leading** end (the end the value grows from), 4 dp in at 24 dp
-  square — the anatomy the official sliders spec's inset-icon configuration shows, a volume glyph at the low end. It is
-  drawn over the track in `OnPrimary` when the active track has reached it and `OnSecondaryContainer` while it sits on
-  the inactive one, so it stays readable either way. The handle and its 8 dp gap hide it once they reach that end; the
-  far end never affects it, so it cannot meet the far stop mark.
-- Tests: `AnInsetIconSitsInsideTheTrackAtItsLeadingEnd` (painted inside its 24 px box and nowhere else),
-  `TheInsetIconIsHiddenWhileTheHandleCoversItsEnd`, `ARangeSliderMarksBothEndsWhereTheTrackIsInactive` (a mark in the
-  active role at each end, the inactive role between them) and `TheValueLabelAppearsWhileTheSliderIsPressed`.
+- The **inset icon** sits inside the track at its own **leading** end (the end the value grows from), with a 4 dp margin
+  from the track's end and edges at 24 dp square — the anatomy the official sliders spec's inset-icon configuration
+  shows, a volume glyph at the low end. It is drawn **last**, above the handles, so a handle arriving at that end passes
+  under it instead of hiding it, and it takes the role that contrasts with what is under it (`OnPrimary` over the active
+  track or a handle, `OnSecondaryContainer` over the inactive one). The far end never affects it, so it cannot meet the
+  far stop mark.
+- The icon is scaled to the track when that leaves it at least 12 dp, and omitted when it would not: the official
+  spec gives it to the medium, large and extra-large sizes, and an XS track cannot hold a glyph with a margin.
+- Tests: `AnInsetIconSitsInsideTheTrackAtItsLeadingEndWithAMargin` (painted inside its 24 px box with its margin and
+  nowhere else), `TheInsetIconStaysAtTheEndTheHandleReaches` (a handle at 3 percent does not hide it),
+  `ARangeSliderMarksBothEndsWhereTheTrackIsInactive` (a mark in the active role at each end, the inactive role between
+  them) and `TheValueLabelAppearsWhileTheSliderIsPressed`.
 
 ### [ ] Custom thumb/track hooks
 - Reference: `SliderDefaults.Thumb`, `SliderDefaults.Track`.

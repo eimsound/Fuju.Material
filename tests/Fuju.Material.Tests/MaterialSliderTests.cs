@@ -797,28 +797,29 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
-    public void AnInsetIconSitsInsideTheTrackAtItsLeadingEnd()
+    public void AnInsetIconSitsInsideTheTrackAtItsLeadingEndWithAMargin()
     {
         var value = new Signal<double>(0.75);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume");
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+            size: MaterialSliderSize.Medium);
         using UITest ui = UITest.Mount(
             () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
-            new Size(320, 120));
+            new Size(320, 140));
         ui.RunUntilIdle();
         Rect bounds = UITest.BoundsOf(slider);
-        Image plain = ui.Capture().Crop(0, 0, 320, 120);
+        Image plain = ui.Capture().Crop(0, 0, 320, 140);
 
         slider.InsetIcon(Glyphs.Checkmark);
         ui.RunUntilIdle();
-        Image withIcon = ui.Capture().Crop(0, 0, 320, 120);
+        Image withIcon = ui.Capture().Crop(0, 0, 320, 140);
 
-        // The icon is 24 px square, 4 px inside the end the value grows from, centred in the track's thickness.
+        // The icon is 24 px square, 4 px in from the leading end and from the track's edges.
         int left = (int)(bounds.X + 4);
-        int top = (int)(bounds.Y + ((bounds.Height - 24) / 2));
+        int top = (int)(bounds.Y + 4);
         int changed = 0;
         int elsewhere = 0;
         for (int x = 0; x < 320; x++)
-            for (int y = 0; y < 120; y++)
+            for (int y = 0; y < 140; y++)
             {
                 if (Pixel.Distance(plain[x, y], withIcon[x, y]) <= 2)
                     continue;
@@ -828,31 +829,32 @@ public sealed class MaterialSliderTests
                     elsewhere++;
             }
 
-        Assert.IsGreaterThan(0, changed, "the icon paints inside its 24 px box at the leading end");
-        Assert.AreEqual(0, elsewhere, "and nothing is painted anywhere else, so it cannot meet the far stop mark");
+        Assert.IsGreaterThan(0, changed, "the icon paints inside its 24 px box with a margin from the track's edges");
+        Assert.AreEqual(0, elsewhere, "and nowhere else, so it cannot meet the far stop mark");
     }
 
     [TestMethod]
-    public void TheInsetIconIsHiddenWhileTheHandleCoversItsEnd()
+    public void TheInsetIconStaysAtTheEndTheHandleReaches()
     {
         var value = new Signal<double>(0.03);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume");
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+            size: MaterialSliderSize.Medium);
         using UITest ui = UITest.Mount(
             () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
-            new Size(320, 120));
+            new Size(320, 140));
         ui.RunUntilIdle();
-        Image plain = ui.Capture().Crop(0, 0, 320, 120);
+        Image plain = ui.Capture().Crop(0, 0, 320, 140);
         slider.InsetIcon(Glyphs.Checkmark);
         ui.RunUntilIdle();
-        Image withIcon = ui.Capture().Crop(0, 0, 320, 120);
+        Image withIcon = ui.Capture().Crop(0, 0, 320, 140);
 
         int changed = 0;
         for (int x = 0; x < 320; x++)
-            for (int y = 0; y < 120; y++)
+            for (int y = 0; y < 140; y++)
                 if (Pixel.Distance(plain[x, y], withIcon[x, y]) > 2)
                     changed++;
 
-        Assert.AreEqual(0, changed, "the handle and its gap hide the icon at the end they have reached");
+        Assert.IsGreaterThan(0, changed, "the handle passes under the icon rather than hiding it");
     }
 
     [TestMethod]
