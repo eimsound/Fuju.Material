@@ -76,10 +76,12 @@ public static class MaterialBottomSheet
         // The body scrolls inside the sheet, so what a peek stop hides can be reached and nothing spills past the
         // panel's own edge — Material's standard sheet scrolls its content the same way.
         Node body = ScrollView(sheet, ScrollAxes.Vertical).ScrollBars(false).TestId("material-standard-sheet-scroll");
+        // Clipped: the panel is as tall as its stop, and a hidden sheet takes no height at all, so without the clip the
+        // top of its header kept painting where the panel used to begin.
         var panel = new MaterialStandardBottomPanel(body, handle, close, state)
             .Background(MaterialColors.SurfaceContainerLow)
             .CornerRadius(new RelativeCornerRadii(SheetMetrics.CornerRadius, SheetMetrics.CornerRadius, 0, 0))
-            .TestId("material-sheet-surface");
+            .Clip().TestId("material-sheet-surface");
         panel.Role(SemanticRole.Dialog).Semantics(s => s.Name("Bottom sheet").Modal(false));
         return new MaterialStandardBottomLayout(content, panel, MaximumWidth, state, handle, metrics.Value);
     }
@@ -170,6 +172,23 @@ internal sealed class MaterialStandardBottomPanel : Layout
 public sealed class MaterialBottomSheetState
 {
     private float _fraction;
+    private bool _hidden;
+
+    /// <summary>Creates the state of a standard sheet.</summary>
+    /// <param name="allowHidden">
+    /// Whether the sheet may be <see cref="MaterialSheetValue.Hidden"/>, which the reference calls
+    /// <c>skipHiddenState</c> the other way round: <see langword="true"/> unless a sheet is never out of the way.
+    /// </param>
+    public MaterialBottomSheetState(bool allowHidden = true) => AllowHidden = allowHidden;
+
+    /// <summary>Whether <see cref="MaterialSheetValue.Hidden"/> is one of this sheet's stops.</summary>
+    public bool AllowHidden { get; }
+
+    /// <summary>Where the sheet rests: hidden, somewhere between its peek height and its expanded stop, or fully open.</summary>
+    public MaterialSheetValue Value =>
+        _hidden ? MaterialSheetValue.Hidden
+        : _fraction >= 1 - 0.0005f ? MaterialSheetValue.Expanded
+        : MaterialSheetValue.PartiallyExpanded;
 
     /// <summary>
     /// How far the sheet is between its peek stop (0) and its expanded stop (1). A drag leaves it wherever it is
@@ -178,10 +197,13 @@ public sealed class MaterialBottomSheetState
     public float Fraction => _fraction;
 
     /// <summary>Whether the sheet is nearer its expanded stop than its peek stop, which decides what a tap does.</summary>
-    public bool IsExpanded => _fraction >= 0.5f;
+    public bool IsExpanded => !_hidden && _fraction >= 0.5f;
 
     /// <summary>Runs whenever <see cref="Fraction"/> changes, for the height the sheet draws while it is dragged.</summary>
     internal event Action<float>? FractionChanged;
+
+    /// <summary>Runs when the sheet leaves for, or returns from, being out of the way.</summary>
+    internal event Action<bool>? HiddenChanged;
 
     /// <summary>Moves the sheet to a fraction of the way between its stops, which is how a drag resizes it.</summary>
     /// <param name="fraction">0 at the peek stop, 1 at the expanded one.</param>
@@ -194,12 +216,46 @@ public sealed class MaterialBottomSheetState
         FractionChanged?.Invoke(fraction);
     }
 
+    /// <summary>
+    /// Moves the sheet to a named stop: hidden takes it out of the way, partially expanded returns it to its peek height,
+    /// and expanded opens it fully. Each is animated, and the stops are the anchors the reference names.
+    /// </summary>
+    /// <param name="value">The stop to rest at.</param>
+    /// <returns><see langword="false"/> when the stop is hidden and <see cref="AllowHidden"/> is false.</returns>
+    public bool SetValue(MaterialSheetValue value)
+    {
+        switch (value)
+        {
+            case MaterialSheetValue.Hidden:
+                if (!AllowHidden)
+                    return false;
+                SetHidden(true);
+                return true;
+            case MaterialSheetValue.Expanded:
+                SetHidden(false);
+                SetFraction(1);
+                return true;
+            default:
+                SetHidden(false);
+                SetFraction(0);
+                return true;
+        }
+    }
+
     /// <summary>Changes the selected stop.</summary>
     /// <param name="expanded">Whether the sheet settles at its expanded stop.</param>
-    public void SetExpanded(bool expanded) => SetFraction(expanded ? 1 : 0);
+    public void SetExpanded(bool expanded) => SetValue(expanded ? MaterialSheetValue.Expanded : MaterialSheetValue.PartiallyExpanded);
 
-    /// <summary>Switches between peek and expanded stops.</summary>
-    public void Toggle() => SetExpanded(!IsExpanded);
+    /// <summary>Switches between the peek and expanded stops, returning a hidden sheet to its expanded stop.</summary>
+    public void Toggle() => SetExpanded(_hidden || !IsExpanded);
+
+    private void SetHidden(bool hidden)
+    {
+        if (_hidden == hidden)
+            return;
+        _hidden = hidden;
+        HiddenChanged?.Invoke(hidden);
+    }
 }
 
 /// <summary>
@@ -257,6 +313,9 @@ internal sealed class MaterialStandardBottomLayout : Layout
     private float _heightProgress;
     private Animated<float>? _height;
     private Effect? _heightEffect;
+    private float _hiddenProgress;
+    private Animated<float>? _hidden;
+    private Effect? _hiddenEffect;
     private bool _dragging;
     private float _peek;
     private float _expanded;
@@ -314,13 +373,51 @@ internal sealed class MaterialStandardBottomLayout : Layout
     {
         _heightProgress = _state.Fraction;
         _height = Animated.Create(_heightProgress, WindowHost?.Clock);
+        _hiddenProgress = _state.Value == MaterialSheetValue.Hidden ? 1 : 0;
+        _hidden = Animated.Create(_hiddenProgress, WindowHost?.Clock);
         _state.FractionChanged += SetFraction;
+        _state.HiddenChanged += SetHidden;
         _heightEffect = Effect.Start(() => { _heightProgress = _height!.Value; InvalidateLayout(); });
+        _hiddenEffect = Effect.Start(() => { _hiddenProgress = _hidden!.Value; InvalidateLayout(); });
     }
+
     protected override void OnUnmount()
     {
-        _state.FractionChanged -= SetFraction; _heightEffect?.Dispose(); _heightEffect = null;
-        _height?.Stop(); _height = null;
+        _state.FractionChanged -= SetFraction;
+        _state.HiddenChanged -= SetHidden;
+        _heightEffect?.Dispose();
+        _heightEffect = null;
+        _hiddenEffect?.Dispose();
+        _hiddenEffect = null;
+        _height?.Stop();
+        _height = null;
+        _hidden?.Stop();
+        _hidden = null;
+    }
+
+    /// <summary>
+    /// Takes the sheet out of the way, or brings it back, by animating the height it takes: the reference slides a hidden
+    /// sheet below the edge, which leaves the same nothing behind.
+    /// </summary>
+    private void SetHidden(bool hidden)
+    {
+        float target = hidden ? 1 : 0;
+        if (_hidden is null)
+        {
+            _hiddenProgress = target;
+            InvalidateLayout();
+            return;
+        }
+
+        if (WindowHost?.Clock.ReducesMotion == true)
+        {
+            _hidden.SnapTo(target);
+            _hiddenProgress = target;
+            InvalidateLayout();
+            return;
+        }
+
+        _ = _hidden.AnimateTo(target, MaterialMotion.SpatialDefault);
     }
 
     /// <summary>
@@ -360,7 +457,8 @@ internal sealed class MaterialStandardBottomLayout : Layout
         float peekHeight = Math.Min(expandedHeight, Math.Max(0, _metrics.PeekHeight));
         _expanded = expandedHeight;
         _peek = peekHeight;
-        float panelHeight = peekHeight + (expandedHeight - peekHeight) * Math.Clamp(_heightProgress, 0, 1);
+        float panelHeight = (peekHeight + (expandedHeight - peekHeight) * Math.Clamp(_heightProgress, 0, 1))
+            * (1 - Math.Clamp(_hiddenProgress, 0, 1));
         children[1].Measure(Constraints.Tight(new Size(panelWidth, panelHeight)));
         children[1].Place((size.Width - panelWidth) / 2, Math.Max(0, size.Height - panelHeight));
         return size;

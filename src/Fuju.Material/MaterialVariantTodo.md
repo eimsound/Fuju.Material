@@ -183,9 +183,20 @@ change, not as a separate example.
   was placed outside the window, leaving the page blank. It is content-sized now (up to its 720 px maximum), and its body
   scrolls inside the panel instead of spilling past a peek stop.
 
-### [ ] Sheet anchor API
-- Reference: `SheetState` anchors, `skipPartiallyExpanded`.
-- Plan: expose the two stops as a small state object instead of only a caller bool.
+### [x] Sheet anchor API
+- Reference: `SheetDefaults.kt` — `SheetValue { Hidden, PartiallyExpanded, Expanded }`, `enabledValues` from
+  `skipPartiallyExpanded`/`skipHiddenState`, `rememberStandardBottomSheetState`; the peek anchor is `SheetPeekHeight`,
+  the maximum width `SheetMaxWidth` (640 dp).
+- Landed: `MaterialSheetValue` with the reference's three names, `MaterialBottomSheetState.Value` reporting where the
+  sheet rests, `SetValue(...)` moving it there (animated), `AllowHidden` as the inverse of `skipHiddenState`, and
+  `Toggle`/`SetExpanded` kept for the tap and keyboard paths.
+- Ours, on the free-resize decision: `PartiallyExpanded` means "anywhere between the peek height and the expanded stop"
+  rather than one fixed anchor, so a drag can leave the sheet at 62 % and report a partial stop; the peek stop is
+  `MaterialSheetMetrics.PeekHeight` (56 dp) and the expanded one `ExpandedShare` of the height the sheet is given.
+- Ours: `Hidden` collapses the height and the panel is clipped, rather than sliding a `HiddenShape` docked container below
+  the edge; a hidden sheet takes no height, no input and no focus, and `Toggle` brings it back expanded.
+- Tests: `TheStandardSheetSettlesOnTheStopsTheReferenceNames` (peek/expanded/hidden, the height each takes, a hidden
+  sheet toggling open, and a sheet refusing to hide when `allowHidden` is false).
 
 ### [ ] Menu groups, supporting text, trailing text
 - Reference: `Menu.kt` `DropdownMenuGroup`, `DropdownMenuItem` trailing text and supporting text.

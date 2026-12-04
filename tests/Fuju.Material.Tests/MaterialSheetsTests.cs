@@ -620,4 +620,44 @@ public sealed class MaterialSheetsTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSheetMetrics(expandedShare: 1.5f));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSheetMetrics(peekHeight: -1));
     }
+
+    [TestMethod]
+    public void TheStandardSheetSettlesOnTheStopsTheReferenceNames()
+    {
+        var state = new MaterialBottomSheetState();
+        Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16),
+            Column(Text("Body")).Padding(16), () => { }, state).Height(400);
+        using var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460));
+        ui.RunUntilIdle();
+
+        Node panel = ui.FindByTestId("material-sheet-surface");
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, state.Value, "a standard sheet starts at its peek height");
+        float peek = UITest.BoundsOf(panel).Height;
+
+        Assert.IsTrue(state.SetValue(MaterialSheetValue.Expanded), "expanded is one of this sheet's stops");
+        ui.RunAnimations();
+        float expanded = UITest.BoundsOf(panel).Height;
+        Assert.AreEqual(MaterialSheetValue.Expanded, state.Value);
+        Assert.IsTrue(expanded > peek, "expanded is taller than the peek height");
+
+        state.SetValue(MaterialSheetValue.PartiallyExpanded);
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, state.Value);
+        Assert.AreEqual(peek, UITest.BoundsOf(panel).Height, 1f, "and it returns to the peek height");
+
+        Assert.IsTrue(state.SetValue(MaterialSheetValue.Hidden), "hidden is one of this sheet's stops");
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.Hidden, state.Value);
+        Assert.AreEqual(0f, UITest.BoundsOf(panel).Height, 1f, "a hidden sheet takes no height");
+
+        // A hidden sheet toggles back open rather than to its peek height.
+        state.Toggle();
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.Expanded, state.Value, "a tap on a hidden sheet opens it");
+
+        // A sheet that is never out of the way refuses the stop.
+        var fixedState = new MaterialBottomSheetState(allowHidden: false);
+        Assert.IsFalse(fixedState.SetValue(MaterialSheetValue.Hidden), "a sheet may refuse to hide");
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, fixedState.Value);
+    }
 }

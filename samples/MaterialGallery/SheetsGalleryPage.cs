@@ -41,11 +41,16 @@ sealed partial class BottomSheetPage : Component
     [State] private partial string Result { get; set; } = "No sheet action yet.";
     [State] private partial bool StandardOpen { get; set; } = true;
     [State] private partial bool ConfiguredOpen { get; set; } = true;
+    private readonly MaterialBottomSheetState _stopState = new();
     [State] private partial string ConfiguredResult { get; set; } = "Nothing configured yet.";
     private MaterialSheetSession? _session;
     protected override Node Build() => Sections(
         Example("Standard bottom sheet", Column(
-            MaterialButton.Outlined("Toggle standard sheet", () => StandardOpen = !StandardOpen).TestId("toggle-standard-sheet"),
+            Row(
+                MaterialButton.Outlined("Toggle standard sheet", () => StandardOpen = !StandardOpen).TestId("toggle-standard-sheet"),
+                MaterialButton.Text("Peek", () => _stopState.SetValue(MaterialSheetValue.PartiallyExpanded)).TestId("sheet-value-peek"),
+                MaterialButton.Text("Expanded", () => _stopState.SetValue(MaterialSheetValue.Expanded)).TestId("sheet-value-expanded"),
+                MaterialButton.Text("Hide", () => _stopState.SetValue(MaterialSheetValue.Hidden)).TestId("sheet-value-hidden")).Gap(8),
             Text("Drag the handle to resize the sheet: it stays at the height you leave it. A click, Space or Enter switches its stops.").Wrap(),
             Dynamic(() =>
             {
@@ -56,8 +61,8 @@ sealed partial class BottomSheetPage : Component
                     Text("Secondary content that coexists with the page.")).Gap(8).Padding(16);
                 // The sheet expands into the height it is given: without one it can only be as tall as its own content,
                 // so a drag would have nowhere to go.
-                return MaterialBottomSheet.Standard(main, sheet, () => { StandardOpen = false; Result = "Standard sheet closed."; })
-                    .Height(360);
+                return MaterialBottomSheet.Standard(main, sheet, () => { StandardOpen = false; Result = "Standard sheet closed."; },
+                        _stopState).Height(360);
             })).Gap(12)),
         Example("Modal bottom sheet", Column(
         MaterialButton.Filled("Open bottom sheet", () =>
