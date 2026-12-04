@@ -1,0 +1,187 @@
+# Variant work backlog
+
+The actionable list behind [MaterialVariantCoverage.md](MaterialVariantCoverage.md). Items are ordered by
+"how often the form is needed" against "how contained the change is"; each one names the pinned reference it
+follows, the Fuju files it touches, and the test that proves it. Nothing here is scheduled — an item is done only
+when its test passes and its row in the coverage page moves to ✔.
+
+Status: `[ ]` not started · `[~]` in progress · `[x]` done. Keep this page in the same commit as the code that
+changes an item's status.
+
+## Phase 1 — form fields
+
+### [ ] `MaterialExposedDropdownMenu` (select field)
+- Reference: `ExposedDropdownMenu.kt:137,267,345` (`ExposedDropdownMenuBox`, `menuAnchor`, `ExposedDropdownMenu`).
+- Today: no select/combobox control; callers combine `MaterialMenus` with a text field by hand.
+- Plan: a text-field-shaped anchor that opens the existing flyout menu below it, with a rotating trailing icon,
+  read-only value display, keyboard type-ahead, and `AccessibleName`/`SemanticRole.ComboBox`.
+- Files: new `MaterialExposedDropdownMenu.cs`, reuse `MaterialTextField` shell and `MaterialMenus`.
+- Tests: opens with Space/Enter/click; the anchor stays focused; selection writes the value once; Escape and outside
+  press close and restore focus; RTL mirrors the trailing icon; the popup width matches the anchor.
+- Risk: popup placement near the window edge (the menu already owns shifting).
+
+### [ ] Text field: label above the container
+- Reference: 1.5.0 `TextFieldLabelPosition.Above` (`TextField.kt`, `TextFieldDefaults.kt`).
+- Today: inside/floating label only.
+- Plan: `.LabelAbove()` modifier (or a `MaterialTextFieldLabelPosition` argument on the factory) that moves the label
+  into its own row above the field, keeps the 4 dp gap, and stops the label from floating.
+- Files: `MaterialTextField*.cs` (layout + modifiers + styles), `MaterialTextFieldTokens.cs`.
+- Tests: label sits above the container at rest and while focused; the field keeps its 56 px height; the label is the
+  field's accessible name in both positions; pixel test that no label is painted inside the container.
+
+### [ ] Secure text field
+- Reference: `SecureTextField.kt:128` (`TextObfuscationMode`, reveal affordance).
+- Today: the core editor is available but has no Material styling or reveal button.
+- Plan: `.Secure(...)` on the text-field factories: obfuscated rendering, a trailing reveal icon button whose name
+  switches between "Show password"/"Hide password", and the same state roles as a normal field.
+- Files: `MaterialTextField*.cs`, `MaterialTextFieldStyles.cs`.
+- Tests: characters are obfuscated until revealed; the reveal button does not change the accessible name of the field;
+  reveal reverts on blur if the reference does; the caret/selection still work while obfuscated.
+
+## Phase 2 — Slider
+
+### [ ] Slider size family XS–XL
+- Reference: `Slider.kt` size tokens (track 16/24/40/56/96, handle 44/44/52/68/108, stops per size).
+- Today: one 16 px track.
+- Plan: `MaterialSliderSize` enum + metrics table, threaded through track, handle, stops, state layer and vertical mode.
+- Files: `MaterialSlider.cs`, `MaterialSliderTokens.cs`, new `MaterialSliderSize.cs`.
+- Tests: each size's track/handle bounds; stop mark inset scales; vertical sizes; a shared keyboard/drag test to prove
+  input is unchanged.
+
+### [ ] Inset icon and value label
+- Reference: `Slider.kt` `InsetIcon`, value label on `inverseSurface`.
+- Today: neither.
+- Plan: `.InsetIcon(path)` drawn inside the inactive end (only Standard M/L/XL per official guidance) and a value label
+  shown while dragging or focused, hidden under reduced motion.
+- Tests: the icon is inset 4 dp from the track end and hidden below M; the label appears on press/drag, shows the value
+  with its token formatting, and disappears on release.
+
+### [ ] Custom thumb/track hooks
+- Reference: `SliderDefaults.Thumb`, `SliderDefaults.Track`.
+- Plan: expose the two canvas painters as optional callbacks so a caller can draw a stop-dot track or a custom thumb.
+- Tests: a custom painter receives the documented geometry and is called once per frame.
+
+## Phase 3 — primitives
+
+### [ ] `MaterialSurface`
+- Reference: `Surface.kt:100,202,335,470` (clickable, selectable, shadow, border, shape, content colour).
+- Plan: the primitive the rest of the package can be built on: background/border/radius/elevation, clickable and
+  selectable forms, tonal elevation, ripple and focus ring, `contentColorFor`-style token resolution.
+- Tests: elevation levels paint the token's tint; clickable shows ripple + focus ring; selectable toggles semantics.
+
+### [ ] `MaterialScaffold`
+- Reference: `Scaffold.kt:87` (top bar, bottom bar, FAB, snackbar host, insets).
+- Plan: content + slots with the placement rules the snackbar and FAB guidance assume (snackbar above FAB and docked
+  toolbar; bottom bar shifts content).
+- Tests: FAB and snackbar offsets change when a bottom bar is present; content insets match the bars.
+
+## Phase 4 — sheets and menus
+
+### [ ] Sheet drag handle
+- Reference: `SheetDefaults.kt`, `DragHandle.kt` (48 dp, Button role, Space/Enter cycles stops).
+- Plan: an optional handle node the bottom and side sheets place at their top/edge, keyboard-operable, named
+  "Resize"/"Expand".
+- Tests: the handle is a 48 dp focusable button that cycles peek/expanded; the panel still drags; RTL mirrors placement.
+
+### [ ] Sheet anchor API
+- Reference: `SheetState` anchors, `skipPartiallyExpanded`.
+- Plan: expose the two stops as a small state object instead of only a caller bool.
+
+### [ ] Menu groups, supporting text, trailing text
+- Reference: `Menu.kt` `DropdownMenuGroup`, `DropdownMenuItem` trailing text and supporting text.
+- Plan: `MenuEntry.Group(heading)`, `MenuEntry.Item(..., supporting:, trailingText:)`, heading row styled with the
+  label role and skipped by keyboard traversal.
+- Tests: heading is not focusable; supporting text wraps to two lines without changing the row's minimum height;
+  trailing text aligns at the logical end and mirrors in RTL.
+
+## Phase 5 — navigation and bars
+
+### [ ] Wide navigation rail
+- Reference: `WideNavigationRail.kt`, `WideNavigationRailState.kt`.
+- Today: `CreateAnimated` interpolates the width of the collapsed rail; it is not the wide layout.
+- Plan: the wide rail's destination row (indicator + icon + label column, group headings, trailing menu) and a modal
+  wide rail with scrim and predictive-back-style dismissal.
+- Tests: row geometry at 220/300/360 px, label truncation, RTL, modal entry/exit focus ownership.
+
+### [ ] App bar: centred small title
+- Reference: `AppBar.kt` `CenterAlignedTopAppBar`.
+- Plan: `MaterialAppBar.SmallCentered(...)`; title centred between navigation and actions, collapsing behaviour
+  unchanged.
+- Tests: the title stays centred when the leading slot's width changes; RTL mirrors the slots.
+
+### [ ] App bar row/column
+- Reference: `AppBarRow.kt`, `AppBarColumn.kt`, `AppBarDsl.kt`.
+- Plan: a two-row app bar whose rows each carry independent slots, with the Expressive collapse behaviour.
+- Tests: rows keep their own heights; the collapse only affects the flexible row; semantics expose both rows' titles.
+
+## Phase 6 — search
+
+### [ ] Docked search bar and top search bar
+- Reference: `SearchBar.kt` `DockedSearchBar`, `TopSearchBar`, `ExpandedDockedSearchBar`,
+  `ExpandedFullScreenContainedSearchBar`.
+- Today: an unfocused bar and a full-screen expanded overlay.
+- Plan: the docked (bounded 240 px, half-height cap) and top (inside the app bar) forms, plus the contained expanded
+  style. Reuse `MaterialSearchBar`'s field and result list.
+- Tests: docked height/width caps; top bar collapses into the app bar; contained style's surface roles.
+
+## Phase 7 — small isolated fixes
+
+### [ ] Progress indicator variable thickness
+- Reference: `ProgressIndicator.kt` thickness parameter; Expressive variable-thickness configuration.
+- Tests: a thickness of 8 px paints 8 px for linear (with the stop inset adjusted) and scales the circular stroke.
+
+### [ ] Badge four-character cap
+- Reference: `Badge.kt`; official maximum is four characters including `+`.
+- Plan: truncate to three digits plus `+` once the count exceeds it, or a `MaxLength`-style option.
+
+### [ ] List item single-choice mode
+- Reference: `ListItem.kt` selectable/checkable variants (radio vs checkbox role).
+- Plan: `MaterialListItem.Radio(...)` or a role argument so single-choice lists announce RadioButton.
+
+### [ ] Checkbox error state
+- Reference: `Checkbox.kt` error tokens; official Specs add an error state.
+- Plan: `.Invalid()` modifier that paints the box/icon in `MaterialColors.Error`.
+
+## Phase 8 — shape family
+
+### [ ] `MaterialShapes` polygon family
+- Reference: `MaterialShapes.kt` — 28 `RoundedPolygon` shapes plus `Cookie4/6/7/9/12Sided` and `transformed`.
+- Today: corner-radius tokens only; `MaterialLoadingIndicator` recomputes the seven shapes it needs internally.
+- Plan: the public polygon family (vertex data or a construction helper), morphing between two polygons, and a
+  `shape:` parameter on the components that take a radius today (FAB, card, sheet, toggle).
+- Tests: each shape's bounds/vertex count; a morph's midpoint lies between the two shapes; the loading indicator draws
+  the same geometry as the public family.
+- Risk: largest single item; vertex data needs the same pinned provenance comments as the icons.
+
+## Phase 9 — motion
+
+### [ ] Carousel parallax
+- Reference: `carousel/CarouselParallaxScrollEffect.kt`.
+- Plan: item-scale parallax while scrolling, disabled under reduced motion.
+
+### [ ] `SwipeToDismissBox`
+- Reference: `SwipeToDismissBox.kt` anchors and background slots.
+- Plan: a swipeable row with start/end anchors, keyboard alternative, and the dismiss callback fired once.
+
+### [ ] FAB ↔ extended transform on scroll
+- Reference: `FloatingActionButton.kt` `Modifier.animateFloatingActionButton`.
+- Plan: icon/label fade plus shape transform tied to a scroll behaviour, in place of the current width-only expansion.
+
+### [ ] Time picker scroll selector
+- Reference: `TimePicker.kt` `TimeScroll`, `ScrollField.kt` (cyclic pages).
+- Plan: the scroll variant beside dial and input, with cyclic snapping and the same draft/confirm behaviour.
+- Risk: needs `ScrollField`-style cyclic snapping; treat as its own component.
+
+## Decisions on record
+
+These are deliberate and should not be "fixed" by a future item:
+
+- **Chip input width floor is 96 px**, above the official 88 dp, so the remove action keeps its own 48×48 target
+  (recorded in `MaterialDesignReference.md`).
+- **Text field label transition swaps text styles** instead of interpolating glyph metrics, because the core exposes no
+  letter-spacing API.
+- **Toggle button container colour crossfades** on `EffectsDefault` although `ToggleButton.kt` swaps it in one frame —
+  a deliberate, documented deviation (`MaterialToggleButton` remarks).
+- **Typography keeps size/line height/weight** without Compose letter spacing.
+- **Per-component colour hooks** stay token/theme based except where a look struct exists
+  (`MaterialToggleButtonLook`); adding `colors:`-style parameters is not on this list until a caller needs one.

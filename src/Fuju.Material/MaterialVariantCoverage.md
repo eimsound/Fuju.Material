@@ -4,7 +4,8 @@
 answers a narrower question: **for every form the pinned Compose Material3 1.5.0 source offers, does Fuju render that
 form, and if not, what is missing?** Evidence is the pinned tree under
 `.md3-reference/maven/material3-1.5.0/commonMain/androidx/compose/material3/`, read against the public factories in
-`src/Fuju.Material/`. A row is only listed when the gap was checked in both places.
+`src/Fuju.Material/`. A row is only listed when the gap was checked in both places. The ordered, actionable version of this page is
+[MaterialVariantTodo.md](MaterialVariantTodo.md).
 
 Legend: **✔** implemented and covered by tests; **◐** partially (a narrower form exists); **✘** absent.
 
@@ -129,7 +130,8 @@ is also stale (`StandardWithOverflow` exists).
 
 ## 8. Suggested order of work
 
-Ranked by how often a form is needed against how contained the change is.
+Ranked by how often a form is needed against how contained the change is; each item's reference files, plan and
+test live in [MaterialVariantTodo.md](MaterialVariantTodo.md).
 
 1. **Exposed dropdown (select)** — `MaterialExposedDropdownMenu`; needed by every form. Builds on the core flyout and
    the existing text field.
