@@ -1000,4 +1000,58 @@ public sealed class MaterialSliderTests
         ui.RunAnimations();
         Assert.AreEqual(resting.Height, UITest.BoundsOf(slider).Height, 0.01f, "releasing takes the row away again");
     }
+
+    [TestMethod]
+    public void TheInsetIconMarginMovesItWithoutShrinkingIt()
+    {
+        var value = new Signal<double>(0.7);
+        Image Shot(MaterialSliderNode slider, UITest ui)
+        {
+            ui.RunUntilIdle();
+            Rect bounds = UITest.BoundsOf(slider);
+            return ui.Capture().Crop((int)bounds.X, (int)bounds.Y, (int)bounds.Width, (int)bounds.Height);
+        }
+
+        (int Left, int Top, int Right, int Bottom) Ink(Image plain, Image withIcon)
+        {
+            int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
+            for (int x = 0; x < plain.Width; x++)
+                for (int y = 0; y < plain.Height; y++)
+                {
+                    if (Pixel.Distance(plain[x, y], withIcon[x, y]) <= 2)
+                        continue;
+                    left = Math.Min(left, x);
+                    top = Math.Min(top, y);
+                    right = Math.Max(right, x);
+                    bottom = Math.Max(bottom, y);
+                }
+            return (left, top, right, bottom);
+        }
+
+        (int Left, int Top, int Right, int Bottom) Measure(float margin)
+        {
+            MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+                size: MaterialSliderSize.Medium);
+            using UITest ui = UITest.Mount(
+                () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+                new Size(320, 140));
+            ui.RunUntilIdle();
+            Image plain = Shot(slider, ui);
+            slider.InsetIcon(Glyphs.ValidationSuccess, margin);
+            Image withIcon = Shot(slider, ui);
+            return Ink(plain, withIcon);
+        }
+
+        (int Left, int Top, int Right, int Bottom) near = Measure(MaterialSliderStyles.InsetIconMargin);
+        (int Left, int Top, int Right, int Bottom) far = Measure(MaterialSliderStyles.InsetIconMargin + 8);
+
+        Assert.AreEqual(near.Left + 8, far.Left, 1, "a larger margin moves the glyph eight pixels in");
+        Assert.AreEqual(near.Right - near.Left, far.Right - far.Left, 1, "and leaves its size alone");
+        Assert.AreEqual(near.Top, far.Top, 1, "the vertical margin does not change with it");
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
+        {
+            MaterialSliderNode slider = MaterialSlider.Create(static () => 0.5, static _ => { }, name: "Volume");
+            slider.InsetIcon(Glyphs.ValidationSuccess, margin: -1);
+        });
+    }
 }

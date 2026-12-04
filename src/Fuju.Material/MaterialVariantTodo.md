@@ -79,12 +79,15 @@ change, not as a separate example.
   muted, low, high as the value crosses a stage. It never hides and never moves: it keeps its place at the leading end,
   and a handle that arrives passes under it, where the role switches (`OnPrimary` over the fill or the handle,
   `OnSecondaryContainer` on the inactive track — the reference images show the glyph light on the filled track and dark
-  on the unfilled one). Its box keeps an 8 dp margin from the track's end and edges, so the track's own colour shows all
-  around it, and the far end keeps its stop mark, since the icon lives at the other end.
+  on the unfilled one). Its margin from the track's end is `InsetIcon(..., margin:)`, defaulting to
+  `MaterialSliderStyles.InsetIconMargin` (8 dp), and the glyph keeps a 4 dp margin from the track's edges — the two are
+  separate so a wider end margin moves the icon without shrinking it. The far end keeps its stop mark, since the icon
+  lives at the other end.
 - The icon is scaled to the track when that leaves it at least 12 dp, and omitted when it would not: an XS track cannot
   hold a glyph with a margin.
 - Tests: `AnInsetIconSitsInsideTheLeadingEndWithAMargin` (painted inside its 24 px box, nothing else changes, the margin
-  keeps the track's colour, the far stop mark intact), `TheInsetIconDoesNotMoveWhenTheHandlePassesIt` (same box at 75 %
+  keeps the track's colour, the far stop mark intact), `TheInsetIconMarginMovesItWithoutShrinkingIt` (eight pixels
+  further in with the same size and vertical margin; a negative margin throws), `TheInsetIconDoesNotMoveWhenTheHandlePassesIt` (same box at 75 %
   and at a value that puts the handle inside it, inverting in place), `TheInsetIconChangesWhenTheValueCrossesAStage`,
   `TheInsetIconInvertsOverTheActiveTrack`, `ARangeSliderMarksBothEndsWhereTheTrackIsInactive` and
   `TheValueLabelAppearsWhileTheSliderIsPressed`.

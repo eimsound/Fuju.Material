@@ -30,6 +30,13 @@ public static class MaterialSliderStyles
     /// <summary>The gap between a value label and the track, in logical pixels.</summary>
     public const float ValueLabelGap = 4;
 
+    /// <summary>
+    /// The default margin around an inset icon, in logical pixels: the distance from the track's end and from the track's
+    /// edges. <c>InsetIcon(..., margin:)</c> overrides it per slider; a larger margin shrinks the glyph to keep it inside
+    /// the track.
+    /// </summary>
+    public const float InsetIconMargin = 8;
+
     private static Style? s_root, s_thumb, s_valueLabel;
 
     // Source: SliderTokens.kt, FocusHandleWidth and PressedHandleWidth (2 dp); HoverHandleWidth and HandleWidth (4 dp).

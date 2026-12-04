@@ -95,6 +95,7 @@ public sealed class MaterialSliderNode : Layout
     private readonly MaterialSliderTrack _track;
     private readonly Node _thumb;
     private Func<double, VectorPath?>? _insetIcon;
+    private float _insetIconMargin = MaterialSliderStyles.InsetIconMargin;
     private Node? _valueLabel;
     private Func<string>? _valueFormat;
 
@@ -132,7 +133,7 @@ public sealed class MaterialSliderNode : Layout
         _thumb.Style(MaterialSliderStyles.Thumb);
         _track = new MaterialSliderTrack(() => (CurrentFraction, CurrentFraction), () => _steps, () => false,
             () => _orientation == Orientation.Vertical, () => _topToBottom, () => _centered, () => _metrics,
-            () => _insetIcon?.Invoke(CurrentValue))
+            () => _insetIcon?.Invoke(CurrentValue), () => _insetIconMargin)
         {
             PaintsFirst = true,
             FirstNarrowed = () => MaterialSlider.IsNarrowed(this, _thumb, dragging: true),
@@ -165,7 +166,9 @@ public sealed class MaterialSliderNode : Layout
     /// sliders spec's inset-icon configuration. A range or centered slider has no single inactive end, so it draws none.
     /// </summary>
     /// <param name="icon">The icon, such as a volume glyph on a volume slider, or <see langword="null"/> for none.</param>
-    public MaterialSliderNode InsetIcon(VectorPath? icon) => InsetIcon(icon is null ? null : _ => icon);
+    /// <param name="margin">The margin from the track's end and edges, in logical pixels.</param>
+    public MaterialSliderNode InsetIcon(VectorPath? icon, float margin = MaterialSliderStyles.InsetIconMargin) =>
+        InsetIcon(icon is null ? null : _ => icon, margin);
 
     /// <summary>
     /// Draws the icon a value asks for inside the inactive end of the track, 4 dp in from its end and from the track's
@@ -174,9 +177,14 @@ public sealed class MaterialSliderNode : Layout
     /// takes the OnPrimary role, over the inactive track OnSecondaryContainer.
     /// </summary>
     /// <param name="iconForValue">Reads the icon for the current value, or <see langword="null"/> for none.</param>
-    public MaterialSliderNode InsetIcon(Func<double, VectorPath?>? iconForValue)
+    /// <param name="margin">The margin from the track's end and edges, in logical pixels.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="margin"/> is negative.</exception>
+    public MaterialSliderNode InsetIcon(Func<double, VectorPath?>? iconForValue,
+        float margin = MaterialSliderStyles.InsetIconMargin)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(margin);
         _insetIcon = iconForValue;
+        _insetIconMargin = margin;
         _track.InvalidatePaint();
         return this;
     }
@@ -477,7 +485,7 @@ public sealed class MaterialRangeSliderNode : Layout
             .AccessibleName(endName ?? "End");
 
         _track = new MaterialSliderTrack(() => (LowFraction, HighFraction), () => _steps, () => true, () => false,
-            () => true, null, () => _metrics, static () => null)
+            () => true, null, () => _metrics, static () => null, static () => 0)
         {
             PaintsFirst = true,
             PaintsSecond = true,
@@ -721,11 +729,11 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
     /// <summary>The inset icon's side, in logical pixels: the official spec's 24 dp inset icon.</summary>
     private const float IconSize = 24;
 
-    /// <summary>The inset icon's margin from the track's end and edges, in logical pixels.</summary>
-    private const float IconInset = 8;
-
     /// <summary>The smallest inset icon worth drawing; below it the track cannot hold one.</summary>
     private const float IconMinimumSize = 12;
+
+    /// <summary>The margin between an inset icon and the track's edges, in logical pixels.</summary>
+    private const float IconEdgeMargin = 4;
 
     private readonly Func<(double Low, double High)> _fractions;
     private readonly Func<int> _steps;
@@ -735,15 +743,17 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
     private readonly Func<bool> _centered;
     private readonly Func<MaterialSliderMetrics> _metrics;
     private readonly Func<VectorPath?> _insetIconForCurrentValue;
+    private readonly Func<float> _iconMargin;
     private Track _glideFirst;
     private Track _glideSecond;
     private AnimationClock? _clock;
 
     public MaterialSliderTrack(Func<(double Low, double High)> fractions, Func<int> steps, Func<bool> range,
         Func<bool> vertical, Func<bool> topToBottom, Func<bool>? centered, Func<MaterialSliderMetrics> metrics,
-        Func<VectorPath?> insetIcon)
+        Func<VectorPath?> insetIcon, Func<float> iconMargin)
     {
         _insetIconForCurrentValue = insetIcon;
+        _iconMargin = iconMargin;
         _fractions = fractions;
         _steps = steps;
         _range = range;
@@ -947,11 +957,14 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         // active track has reached it, OnSecondaryContainer while it sits on the inactive track.
         if (InsetIconFor(low) is { } inset && !range && !_centered())
         {
-            float size = MathF.Min(IconSize, thickness - (2 * IconInset));
+            float margin = _iconMargin();
+            // The caller's margin is the distance from the track's own end; the glyph keeps a smaller margin from the
+            // track's edges so that a large end margin moves the icon without shrinking it.
+            float size = MathF.Min(IconSize, thickness - (2 * IconEdgeMargin));
             if (size >= IconMinimumSize)
             {
                 float direction = origin <= 0.01f ? 1 : -1;
-                float startEdge = origin + (direction * IconInset);
+                float startEdge = origin + (direction * margin);
                 float left = MathF.Min(startEdge, startEdge + (direction * size));
                 float across = cross + ((thickness - size) / 2);
                 float middle = left + (size / 2);
