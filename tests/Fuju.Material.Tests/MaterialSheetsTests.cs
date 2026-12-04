@@ -428,4 +428,31 @@ public sealed class MaterialSheetsTests
         Assert.IsTrue(bar != Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerLow)),
             "and is not the sheet's own fill");
     }
+
+    [TestMethod]
+    public void ADraggedModalSheetFollowsThePointerAndSpringsBack()
+    {
+        MaterialSheetSession? sheet = null;
+        Node trigger = Trigger("Open", () => sheet = MaterialBottomSheet.Show(WindowHost.Current!, Stack(Text("No controls")).MinHeight(200)));
+        using var ui = UITest.Mount(() => Column(trigger), new Size(480, 640));
+        ui.Click(trigger);
+        ui.RunAnimations();
+
+        Node panel = ui.FindByTestId("material-bottom-sheet");
+        float restingY = UITest.BoundsOf(panel).Y;
+        Rect bounds = UITest.BoundsOf(panel);
+        Point start = new(bounds.X + bounds.Width / 2, bounds.Y + 20);
+        ui.Window.Down(start);
+
+        // A drag short of the dismiss distance moves the sheet with the pointer while the button is held.
+        ui.Window.Move(new Point(start.X, start.Y + 60));
+        ui.RunAnimations();
+        float pulledY = UITest.BoundsOf(panel).Y;
+        Assert.AreEqual(restingY + 60, pulledY, 2f, "the sheet follows the pointer while it is held");
+
+        ui.Window.Up(new Point(start.X, start.Y + 60));
+        ui.RunAnimations();
+        Assert.AreEqual(restingY, UITest.BoundsOf(panel).Y, 1f, "and springs back when it is released short");
+        Assert.IsTrue(sheet!.IsOpen, "a short drag does not dismiss the sheet");
+    }
 }

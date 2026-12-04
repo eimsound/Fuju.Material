@@ -58,6 +58,9 @@ internal sealed class MaterialStandardBottomPanel : Layout
     /// <summary>The tallest a standard sheet grows, in logical pixels.</summary>
     private const float MaxPanelHeight = 720;
 
+    /// <summary>How far the handle moves before it is a drag rather than a tap, in logical pixels.</summary>
+    private const float DragThreshold = 8;
+
     public MaterialStandardBottomPanel(Node body, Node handle, Node close, MaterialBottomSheetState state, float maxWidth)
     {
         _state = state; AddChild(handle); AddChild(close); AddChild(body);
@@ -67,10 +70,23 @@ internal sealed class MaterialStandardBottomPanel : Layout
             if (e.Key.Named is NamedKey.ArrowUp or NamedKey.ArrowDown or NamedKey.Enter || e.Key == Key.Space)
             { _state.SetExpanded(e.Key.Named == NamedKey.ArrowUp || !_state.IsExpanded && e.Key.Named != NamedKey.ArrowDown); e.Handled = true; }
         }, first: true);
+        bool dragged = false;
         handle.Draggable(e =>
         {
-            if (e.Phase == DragPhase.Moved && Math.Abs(e.Total.Y) >= 24) _state.SetExpanded(e.Total.Y < 0);
-        });
+            switch (e.Phase)
+            {
+                case DragPhase.Started:
+                    dragged = false;
+                    break;
+                case DragPhase.Moved:
+                    dragged = true;
+                    if (Math.Abs(e.Total.Y) >= DragThreshold) _state.SetExpanded(e.Total.Y < 0);
+                    break;
+                case DragPhase.Ended when !dragged:
+                    _state.Toggle();
+                    break;
+            }
+        }, threshold: DragThreshold);
         handle.TestId("material-bottom-sheet-handle");
     }
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
@@ -217,7 +233,7 @@ public sealed class MaterialSheetSession : IDisposable
         Node scrim = Stack().Background(MaterialColors.Scrim).Opacity(() => transition.Progress.Value * .32f)
             .Clickable(() => session?.Close()).Focusable(false).TabStop(false).AccessibilityHidden().TestId("material-sheet-scrim");
         ScrollViewNode scroll = ScrollView(content, ScrollAxes.Vertical);
-        Node panel = Surface(content, edge == SheetEdge.Bottom ? MaterialBottomSheet.MaximumWidth : MaterialSideSheet.MaximumWidth, name, () => session?.Close(), edge, rightToLeft, scroll, allowDrag: true, dragHandle: true)
+        Node panel = Surface(content, edge == SheetEdge.Bottom ? MaterialBottomSheet.MaximumWidth : MaterialSideSheet.MaximumWidth, name, () => session?.Close(), edge, rightToLeft, scroll, allowDrag: true, dragHandle: true, hostLayout: transition)
             .TestId(edge == SheetEdge.Bottom ? "material-bottom-sheet" : "material-side-sheet");
         transition.SetChildren(scrim, panel);
         Node overlay = transition;
@@ -248,10 +264,14 @@ public sealed class MaterialSheetSession : IDisposable
         Node bar = Stack().Width(32).Height(4).CornerRadius(MaterialShapes.Full).Background(MaterialColors.OnSurfaceVariant)
             .AccessibilityHidden();
         return Stack(bar).MinHeight(48).MinWidth(48).AlignItems(Align.Center)
+            .Cursor(CursorShape.ResizeUpDown)
             .AccessibleName("Drag handle").TestId("material-sheet-drag-handle");
     }
 
-    internal static Node Surface(Node content, float maxWidth, string name, Action? dismiss = null, SheetEdge edge = SheetEdge.Side, bool? rightToLeft = null, ScrollViewNode? scroll = null, bool allowDrag = false, bool dragHandle = false)
+    /// <summary>How far a sheet is dragged before it is dismissed on release, in logical pixels.</summary>
+    internal const float DismissDistance = 96;
+
+    internal static Node Surface(Node content, float maxWidth, string name, Action? dismiss = null, SheetEdge edge = SheetEdge.Side, bool? rightToLeft = null, ScrollViewNode? scroll = null, bool allowDrag = false, bool dragHandle = false, MaterialModalSheetLayout? hostLayout = null)
     {
         scroll ??= ScrollView(content, ScrollAxes.Vertical);
         scroll.Focusable(false).TestId("material-sheet-scroll");
@@ -264,10 +284,25 @@ public sealed class MaterialSheetSession : IDisposable
             .Focusable().TabStop(false).TestId("material-sheet-surface");
         if (allowDrag && dismiss is not null) surface.Draggable(e =>
         {
-            if (e.Phase != DragPhase.Moved) return;
             bool rtl = rightToLeft ?? surface.IsRightToLeft;
-            bool outward = edge == SheetEdge.Bottom ? e.Total.Y > 96 : rtl ? e.Total.X < -96 : e.Total.X > 96;
-            if (outward) dismiss();
+            float outward = edge == SheetEdge.Bottom ? e.Total.Y : rtl ? -e.Total.X : e.Total.X;
+            switch (e.Phase)
+            {
+                case DragPhase.Moved:
+                    // The sheet follows the pointer, damped as Material's is, so a drag shows its progress instead of
+                    // looking dead until the release.
+                    if (outward > 0)
+                        hostLayout?.PullTo(outward, animate: false);
+
+                    break;
+                case DragPhase.Ended:
+                    hostLayout?.PullTo(0, animate: true);
+                    if (outward > DismissDistance) dismiss();
+                    break;
+                case DragPhase.Cancelled:
+                    hostLayout?.PullTo(0, animate: true);
+                    break;
+            }
         });
         return surface;
     }
@@ -331,8 +366,29 @@ internal sealed class MaterialModalSheetLayout : Layout
 {
     private readonly SheetEdge _edge; private readonly float _maxWidth; private readonly WindowHost _host;
     public readonly Animated<float> Progress;
+
+    /// <summary>How far the sheet is pulled from its edge while a drag holds it, in logical pixels.</summary>
+    public readonly Animated<float> Pull;
+
+    /// <summary>
+    /// Pulls the sheet to a distance from its edge: a drag follows the pointer exactly, and a release springs it back,
+    /// as a dragged sheet does in Material.
+    /// </summary>
+    /// <param name="offset">The distance in logical pixels; zero is the sheet's own place.</param>
+    /// <param name="animate">Whether to spring there instead of snapping.</param>
+    public void PullTo(float offset, bool animate)
+    {
+        if (animate)
+        {
+            _ = Pull.AnimateTo(offset, MaterialMotion.SpatialFast);
+            return;
+        }
+
+        Pull.SnapTo(offset);
+        InvalidateOwnLayout();
+    }
     public MaterialModalSheetLayout(SheetEdge edge, float maxWidth, bool? rightToLeft, WindowHost host)
-    { _edge = edge; _maxWidth = maxWidth; _host = host; Progress = Animated.Create(0, host.Clock); if (rightToLeft is { } rtl) this.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight); Binding<float>.Start(this, () => Progress.Value, static (node, _) => ((MaterialModalSheetLayout)node).InvalidateLayout()); }
+    { _edge = edge; _maxWidth = maxWidth; _host = host; Progress = Animated.Create(0, host.Clock); Pull = Animated.Create(0, host.Clock); if (rightToLeft is { } rtl) this.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight); Binding<float>.Start(this, () => Progress.Value, static (node, _) => ((MaterialModalSheetLayout)node).InvalidateLayout()); Binding<float>.Start(this, () => Pull.Value, static (node, _) => ((MaterialModalSheetLayout)node).InvalidateLayout()); }
     public void SetChildren(Node scrim, Node panel) { AddChild(scrim); AddChild(panel); }
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
@@ -345,10 +401,13 @@ internal sealed class MaterialModalSheetLayout : Layout
         children[1].Measure(new Constraints(panelWidth, panelWidth, 0, panelHeight));
         panelHeight = children[1].Size.Height;
         float progress = Math.Clamp(Progress.Value, 0, 1);
-        if (_edge == SheetEdge.Bottom) children[1].Place((size.Width - panelWidth) / 2, size.Height - panelHeight + size.Height * (1 - progress));
+        float pull = MathF.Max(0, Pull.Value);
+        if (_edge == SheetEdge.Bottom)
+            children[1].Place((size.Width - panelWidth) / 2,
+                size.Height - panelHeight + size.Height * (1 - progress) + pull);
         else
         {
-            float x = size.Width - panelWidth + panelWidth * (1 - progress);
+            float x = size.Width - panelWidth + panelWidth * (1 - progress) + (IsRightToLeft ? -pull : pull);
             children[1].Place(x, (size.Height - panelHeight) / 2);
         }
         return size;
