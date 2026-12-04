@@ -358,7 +358,7 @@ public static class MaterialDateRangePicker
     private static Node PickerButton(Func<string> text, Action click, Func<string> name)
     {
         StackLayout visual = Stack(Text(text).TextStyle(MaterialTypography.LabelLarge).TextAlign(TextAlignment.Center))
-            .MinHeight(40).AlignItems(Align.Center);
+            .MinHeight(40).AlignItems(Align.Center).CornerRadius(MaterialShapes.Full);
         var ripple = new MaterialRipple(MaterialColors.OnSurface);
         return ripple.Wrap(visual).Clickable(click).ClicksOnEnter().Role(SemanticRole.Button).AccessibleName(name);
     }

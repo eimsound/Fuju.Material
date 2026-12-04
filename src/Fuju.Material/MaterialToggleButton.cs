@@ -148,7 +148,9 @@ public static class MaterialToggleButton
         Align visualAlignment)
     {
         MaterialToggleButtonLook look = lookOverride ?? MaterialToggleButtonStyles.Look(size, height);
-        var ripple = new MaterialRipple(look.UncheckedContent)
+        // The indication is clipped to the checked shape the pill settles into: a bare Full clip would round the state
+        // layer into a stadium and hide the shape morph underneath it.
+        var ripple = new MaterialRipple(look.UncheckedContent, new CornerRadii(look.CheckedCorner))
         {
             ContentColorSource = () => isChecked() ? look.CheckedContent : look.UncheckedContent,
             DisabledFill = MaterialColors.OnSurface,

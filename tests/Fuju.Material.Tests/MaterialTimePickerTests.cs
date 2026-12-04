@@ -259,6 +259,25 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    public void AHoveredSegmentDrawsItsStateLayerInsideItsOwnCorners()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 25));
+        MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+        using UITest ui = UITest.Mount(() => Column(picker).Theme(MaterialTheme.Light), new Size(420, 480));
+        ui.RunUntilIdle();
+        Node minute = ui.FindByTestId("time-picker-segment-minute");
+        Rect bounds = UITest.BoundsOf(minute);
+        Pixel rest = ui.Capture()[(int)bounds.X + 6, (int)bounds.Y + 2];
+        ui.Hover(minute);
+        ui.RunAnimations();
+        Pixel hovered = ui.Capture()[(int)bounds.X + 6, (int)bounds.Y + 2];
+
+        // The selector's Surface clips to its own rounded container; a stadium clip would stop short of this point, which
+        // sits just inside the segment's corner and far outside a pill's arc — the state layer must follow the corners.
+        Assert.IsGreaterThan(1, Pixel.Distance(rest, hovered), "the hover layer reaches into the segment's corner");
+    }
+
+    [TestMethod]
     public void TimePickerTokensResolveToMaterialRolesAndSystemHighContrast()
     {
         Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHighest), MaterialTheme.Light.Get(Material3TimePickerTokens.Dial));

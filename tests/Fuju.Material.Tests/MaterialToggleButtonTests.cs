@@ -10,6 +10,29 @@ namespace Fuju.Material.Tests;
 public sealed class MaterialToggleButtonTests
 {
     [TestMethod]
+    public void TheStateLayerFollowsTheCheckedCorner()
+    {
+        bool on = true;
+        Node content = Stack(Text("AM")).Width(52).Height(38).AlignItems(Align.Center);
+        var look = new MaterialToggleButtonLook(
+            MaterialColors.SurfaceContainerHighest, MaterialColors.OnSurface,
+            MaterialColors.Primary, MaterialColors.OnPrimary,
+            uncheckedCorner: 19, checkedCorner: 12, pressedCorner: 12);
+        Node toggle = MaterialToggleButton.Create(content, () => on, value => on = value, name: "AM", look: look, height: 38);
+        using UITest ui = UITest.Mount(() => Column(toggle).Padding(10).Theme(MaterialTheme.Light), new Size(200, 140));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(content);
+        Pixel rest = ui.Capture()[(int)bounds.X + 6, (int)bounds.Y + 2];
+        ui.Hover(toggle);
+        ui.RunAnimations();
+        Pixel hovered = ui.Capture()[(int)bounds.X + 6, (int)bounds.Y + 2];
+
+        // A bare stadium clip (the unchecked corner) would stop short of this point; the checked corner carries it, so
+        // the indication matches the pill it settles on instead of rounding into a bobble over it.
+        Assert.IsGreaterThan(1, Pixel.Distance(rest, hovered), "the state layer reaches into the checked pill's corner");
+    }
+
+    [TestMethod]
     public void CheckedContainerAndContentFollowTheToggleDefaults()
     {
         var on = new Signal<bool>(false);

@@ -436,11 +436,14 @@ public sealed class MaterialTimePickerNode : Layout
     {
         StackLayout visual = Stack(text).AlignItems(Align.Center).Width(96).Height(80)
             .Style(() => Segment == part ? MaterialTimePickerStyles.Segment : MaterialTimePickerStyles.UnselectedSegment);
-        var ripple = new MaterialRipple(Material3TimePickerTokens.Selected)
+        // The selector's Surface clips to its own shape; a Full clip would draw the state layer as a stadium over the
+        // rounded container and read as a shadow.
+        var ripple = new MaterialRipple(Material3TimePickerTokens.Selected, MaterialShapes.Small)
         {
             ContentColorSource = () => Segment == part ? Material3TimePickerTokens.SelectedText : Material3TimePickerTokens.UnselectedText,
         };
-        return ripple.Wrap(visual).Clickable(() => Select(part)).AccessibleName(name).Role(SemanticRole.RadioButton);
+        return ripple.Wrap(visual).Clickable(() => Select(part)).AccessibleName(name).Role(SemanticRole.RadioButton)
+            .TestId(part == MaterialTimePickerPart.Hour ? "time-picker-segment-hour" : "time-picker-segment-minute");
     }
 
     private void ValidateInput()

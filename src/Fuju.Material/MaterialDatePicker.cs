@@ -294,7 +294,7 @@ public static class MaterialDatePicker
     private static Node Button(Func<string> label, Action onClick, Func<string> accessibleName)
     {
         StackLayout visual = Stack(Text(label).TextStyle(MaterialTypography.LabelLarge).TextAlign(TextAlignment.Center))
-            .MinHeight(40).AlignItems(Align.Center);
+            .MinHeight(40).AlignItems(Align.Center).CornerRadius(MaterialShapes.Full);
         var ripple = new MaterialRipple(MaterialColors.OnSurface);
         return ripple.Wrap(visual).Clickable(onClick).ClicksOnEnter()
             .Role(SemanticRole.Button).AccessibleName(accessibleName);

@@ -165,6 +165,17 @@ public sealed class MaterialRipple
         _focusRing = Animated.Create(0);
     }
 
+    /// <summary>Creates a ripple clipped to corners written out as values, such as a pill that settles into a rounded square.</summary>
+    /// <param name="color">The component's content colour.</param>
+    /// <param name="cornerRadii">The corners the control's style uses.</param>
+    /// <exception cref="ArgumentException"><paramref name="color"/> is not a defined token.</exception>
+    public MaterialRipple(ColorToken color, CornerRadii cornerRadii)
+        : this(color, MaterialShapes.Full, cornerRadii, fixedCornerRadii: true)
+    {
+        if (!color.IsDefined)
+            throw new ArgumentException("The colour must be a defined token.", nameof(color));
+    }
+
     /// <summary>
     /// Creates a ripple clipped to corners written out as values, for a shape that rounds only some corners, such as the
     /// filled text field's rounded top.
