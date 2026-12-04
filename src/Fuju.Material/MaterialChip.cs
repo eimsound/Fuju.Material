@@ -66,6 +66,7 @@ public static class MaterialChip
     /// <param name="onRemove">Called only by the trailing remove button.</param>
     /// <param name="removeIcon">The visible glyph for the independent remove button.</param>
     /// <param name="leadingIcon">Optional leading icon.</param>
+    /// <remarks>The body and remove actions each reserve a separate 48×48 target, so the label-free minimum width is 96 px. The label and optional leading slot add to that width; use a horizontally scrollable or otherwise sufficiently wide container when needed.</remarks>
     public static Node Input(string label, Func<bool> isSelected, Action<bool> onSelectedChange, Action onRemove, VectorPath removeIcon, VectorPath? leadingIcon = null)
     {
         ArgumentNullException.ThrowIfNull(isSelected);
@@ -133,17 +134,28 @@ public static class MaterialChip
     private static Node BuildInput(string label, VectorPath? leadingIcon, VectorPath removeIcon, Func<bool> isSelected,
         Action<bool> onSelectedChange, Action onRemove)
     {
-        RowLayout content = Content(label, leadingIcon, null, Kind.Input, false, isSelected);
-        Node? body;
-        Node remove = UI.Stack(UI.Icon(removeIcon).Width(IconSize).Height(IconSize)
-                .Style(() => MaterialChipStyles.Trailing(Kind.Input, false, isSelected())))
-            .Width(IconSize).MinHeight(48).AlignItems(Align.Center)
-            .Clickable(onRemove).Role(SemanticRole.Button).AccessibleName("Remove " + label);
+        RowLayout content = Content(label, leadingIcon, null, Kind.Input, false, isSelected, separateTrailingAction: true);
         bool initialSelected = isSelected();
         // Source: pinned ChipsTokens.kt maps the default Input shape to CornerMedium and selected to CornerFull.
         var radii = Animated.Create(new CornerRadii(initialSelected ? FullRadius : MediumRadius));
         var morph = new ChipMorph(radii, initialSelected);
-        // The body ripple and the whole Input surface follow one tracked shape; the remove button remains a sibling.
+        InputChipLayout? layout = null;
+
+        InputChipHitTarget remove = new(centerVisual: true);
+        Node removeGlyph = UI.Icon(removeIcon).Width(IconSize).Height(IconSize).TestId("input-remove-icon")
+            .Style(() => MaterialChipStyles.InputTrailing(isSelected(), layout?.IsEnabled ?? true));
+        Node removeContent = UI.Stack(removeGlyph).Width(32).Height(32).AlignItems(Align.Center);
+        MaterialRipple removeRipple = new(MaterialColors.OnSurfaceVariant, MaterialShapes.Full)
+        {
+            Shape = () => radii.Value,
+            ContentColorSource = () => isSelected() ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurfaceVariant,
+        };
+        Node removeVisual = removeRipple.Wrap(removeContent, remove);
+        removeVisual.InteractionStateFrom(remove);
+        remove.SetVisual(removeVisual);
+        remove.Clickable(onRemove).Role(SemanticRole.Button).AccessibleName("Remove " + label).TestId("input-remove-target");
+
+        // Keep the painted/ripple surface at chip height while the independently focusable action owns a 48 px target.
         MaterialRipple bodyRipple = new(MaterialChipStyles.Content(Kind.Input, false, initialSelected))
         {
             Shape = () => radii.Value,
@@ -151,7 +163,11 @@ public static class MaterialChip
             DisabledFill = MaterialChipStyles.DisabledFill(Kind.Input, false, initialSelected),
             DisabledFillOpacity = MaterialChipStyles.DisabledFillOpacity(Kind.Input, false, initialSelected),
         };
-        body = bodyRipple.Wrap(content).Checkable(isSelected, onSelectedChange, keypad: false)
+        InputChipHitTarget body = new(centerVisual: false);
+        Node bodyVisual = bodyRipple.Wrap(content, body);
+        bodyVisual.InteractionStateFrom(body);
+        body.SetVisual(bodyVisual);
+        body.Checkable(isSelected, onSelectedChange, keypad: false)
             .Role(SemanticRole.CheckBox).AccessibleName(label);
         Node surface = UI.Stack().AlignSelf(Align.Stretch).MinHeight(Height)
             .Style(() =>
@@ -160,14 +176,73 @@ public static class MaterialChip
             morph.SetSelected(current);
             return MaterialChipStyles.For(Kind.Input, false, current);
         }).CornerRadius(() => radii.Value).MinHeight(Height);
-        Node row = UI.Row(body, remove)
-            .AlignItems(Align.Center)
-            .MinHeight(48);
         body.AddInteractionFollower(new ChipStateObserver(body, morph));
-        return UI.Stack(surface, row).AlignItems(Align.Center);
+        layout = new InputChipLayout(surface, body, remove);
+        return layout;
     }
 
-    private static RowLayout Content(string label, VectorPath? leadingIcon, VectorPath? trailingIcon, Kind kind, bool elevated, Func<bool>? isSelected)
+    /// <summary>A passive 32 px capsule behind two separate 48×48 interactive targets.</summary>
+    private sealed class InputChipLayout : Layout
+    {
+        private const float TargetSize = 48;
+
+        public InputChipLayout(Node surface, InputChipHitTarget body, InputChipHitTarget remove)
+        {
+            AddChild(surface);
+            AddChild(body);
+            AddChild(remove);
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            float minBodyWidth = Math.Max(TargetSize, constraints.MinWidth - TargetSize);
+            float maxBodyWidth = float.IsFinite(constraints.MaxWidth)
+                ? Math.Max(minBodyWidth, constraints.MaxWidth - TargetSize)
+                : float.PositiveInfinity;
+            Size bodySize = children[1].Measure(new Constraints(minBodyWidth, maxBodyWidth, TargetSize, TargetSize));
+            Size removeSize = children[2].Measure(Constraints.Tight(new Size(TargetSize, TargetSize)));
+            float width = Math.Max(constraints.MinWidth, bodySize.Width + removeSize.Width);
+            float height = Math.Max(TargetSize, constraints.MinHeight);
+            if (float.IsFinite(constraints.MaxWidth) && constraints.MaxWidth >= 2 * TargetSize)
+                width = Math.Min(width, constraints.MaxWidth);
+            if (float.IsFinite(constraints.MaxHeight) && constraints.MaxHeight >= TargetSize)
+                height = Math.Min(height, constraints.MaxHeight);
+
+            children[0].Measure(Constraints.Tight(new Size(width, Height)));
+            children[0].Place(0, (height - Height) / 2);
+            // Layout places in logical start-to-end coordinates; Fuju mirrors these child positions for RTL.
+            children[1].Place(0, (height - bodySize.Height) / 2);
+            children[2].Place(bodySize.Width, (height - removeSize.Height) / 2);
+            // Below 96 px available width, keep the two non-overlapping targets intact and let the parent scroll/clip
+            // the component; shrinking either semantic target would violate the documented Input-chip contract.
+            return new Size(width, height);
+        }
+    }
+
+    /// <summary>Separates the 48 px hit/semantic bounds from a 32 px visual and ripple child.</summary>
+    private sealed class InputChipHitTarget(bool centerVisual) : Layout
+    {
+        private const float TargetSize = 48;
+
+        public void SetVisual(Node visual)
+        {
+            AddChild(visual);
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            Size visual = children[0].Measure(new Constraints(0, constraints.MaxWidth, 0, Math.Min(Height, constraints.MaxHeight)));
+            float width = Math.Max(TargetSize, visual.Width);
+            float height = Math.Max(TargetSize, visual.Height);
+            Size size = constraints.Constrain(new Size(width, height));
+            float x = centerVisual ? (size.Width - visual.Width) / 2 : 0;
+            children[0].Place(x, (size.Height - visual.Height) / 2);
+            return size;
+        }
+    }
+
+    private static RowLayout Content(string label, VectorPath? leadingIcon, VectorPath? trailingIcon, Kind kind, bool elevated,
+        Func<bool>? isSelected, bool separateTrailingAction = false)
     {
         Node text = UI.Text(label).TextStyle(MaterialTypography.LabelLarge);
         bool selected = isSelected?.Invoke() ?? false;
@@ -203,7 +278,7 @@ public static class MaterialChip
         return UI.Row(children)
             .Gap((leadingIcon is not null || trailingIcon is not null) ? IconGap : 0)
             .AlignItems(Align.Center)
-            .Padding(new Insets(HorizontalInset, 0))
+            .Padding(new Insets(HorizontalInset, 0, separateTrailingAction ? 0 : HorizontalInset, 0))
             .MinHeight(Height);
     }
 

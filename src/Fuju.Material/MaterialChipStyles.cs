@@ -10,6 +10,7 @@ internal static class MaterialChipStyles
     private static readonly Style?[] s_styles = new Style?[16];
     private static readonly Style?[] s_leading = new Style?[16];
     private static readonly Style?[] s_trailing = new Style?[16];
+    private static readonly Style?[] s_inputTrailing = new Style?[4];
 
     // Ours: Compose elevation is handed to the mobile platform shadow. Fuju draws two desktop shadow layers.
     private static readonly Elevation Level1 = new(new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), new Shadow(1, 3, new Color(0, 0, 0, 0.15f))); // Ours: desktop shadow approximation of Compose ElevationTokens.Level1.
@@ -34,6 +35,14 @@ internal static class MaterialChipStyles
             ? MaterialColors.OnSecondaryContainer
             : MaterialColors.OnSurfaceVariant;
         return s_trailing[index] ??= IconStyle(color);
+    }
+
+    public static Style InputTrailing(bool selected, bool enabled)
+    {
+        int index = (enabled ? 0 : 2) + (selected ? 1 : 0);
+        return s_inputTrailing[index] ??= enabled
+            ? IconStyle(selected ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurfaceVariant)
+            : DisabledIconStyle();
     }
 
     public static Style For(MaterialChip.Kind kind, bool elevated, bool selected)
@@ -91,6 +100,13 @@ internal static class MaterialChipStyles
     private static Style IconStyle(ColorToken color)
     {
         var style = new Style().Foreground(color);
+        style.Freeze();
+        return style;
+    }
+
+    private static Style DisabledIconStyle()
+    {
+        var style = new Style().Foreground(MaterialColors.OnSurface).Opacity(0.38f);
         style.Freeze();
         return style;
     }

@@ -319,6 +319,7 @@ public static class MaterialButton
     private sealed class MaterialButtonTarget : Layout, IMaterialShapeHost, IMaterialSplitButtonTarget
     {
         private Node? _visual;
+        public bool HasExternallyControlledShape { get; private set; }
 
         /// <summary>Called after the drawn surface is measured, to keep the rest radius in step with its height.</summary>
         public Action<Size>? VisualMeasured { get; set; }
@@ -335,6 +336,7 @@ public static class MaterialButton
         public void SetMaterialShape(Func<CornerRadii> shape)
         {
             if (_visual is null) return;
+            HasExternallyControlledShape = true;
             _visual.CornerRadius(shape);
             if (_shapeOverride is not null) _shapeOverride(shape);
         }
@@ -441,7 +443,8 @@ public static class MaterialButton
         public void Attach(Action onClick)
         {
             root.VisualMeasured = OnVisualMeasured;
-            root.Cursor(CursorShape.Arrow);
+            // Source: Ours. Desktop pointer affordance; Material's touch guidance has no cursor concept.
+            root.Cursor(CursorShape.PointingHand);
             if (toggle)
             {
                 root.Clickable(() => onCheckedChange!(!isChecked!()));
@@ -500,7 +503,7 @@ public static class MaterialButton
             if (pressed)
             {
                 _pressed = true;
-                morph.Press();
+                if (!root.HasExternallyControlledShape) morph.Press();
                 bool keyboard = _keyboardPress;
                 _keyboardPress = false;
                 Point origin = !keyboard && _hasPointerOrigin
@@ -514,7 +517,7 @@ public static class MaterialButton
                 _pressed = false;
                 _keyboardPress = false;
                 _hasPointerOrigin = false;
-                morph.Release();
+                if (!root.HasExternallyControlledShape) morph.Release();
                 ripple.Release();
             }
         }

@@ -168,15 +168,20 @@ sealed partial class ButtonGroupsPage : Component
 
     protected override Node Build() => Sections(
         Example("Standard group",
-            Column(MaterialButtonGroup.Standard(
-                    MaterialButton.Filled("Copy", () => LastAction = "Copied"),
-                    MaterialButton.FilledTonal("Paste", () => LastAction = "Pasted"),
-                    MaterialButton.Outlined("Cut", () => LastAction = "Cut")),
+            Column(StandardActions(),
+                Text(() => LastAction)).Gap(12)),
+        Example("Standard group at narrow width (overflow)",
+            Column(StandardActions().Width(180),
                 Text(() => LastAction)).Gap(12)),
         Example("Connected toggles",
             MaterialButtonGroup.ConnectedToggle(
                 new MaterialButtonGroupItem(MaterialButton.FilledToggle("Bold", () => Bold, value => Bold = value), () => Bold),
                 new MaterialButtonGroupItem(MaterialButton.FilledToggle("Italic", () => Italic, value => Italic = value), () => Italic))));
+
+    private Node StandardActions() => MaterialButtonGroup.StandardWithOverflow(
+        new MaterialButtonGroupAction(MaterialButton.Filled("Copy", () => LastAction = "Copied"), "Copy", () => LastAction = "Copied"),
+        new MaterialButtonGroupAction(MaterialButton.FilledTonal("Paste", () => LastAction = "Pasted"), "Paste", () => LastAction = "Pasted"),
+        new MaterialButtonGroupAction(MaterialButton.Outlined("Cut", () => LastAction = "Cut"), "Cut", () => LastAction = "Cut"));
 }
 
 sealed partial class SplitButtonsPage : Component
@@ -332,8 +337,8 @@ sealed partial class TimePickerPage : Component
     [State] private partial bool Use24Hour { get; set; }
     [State] private partial string Result { get; set; } = "No time confirmed";
     private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
-    private readonly MaterialTimePickerState _state12 = new(new TimeOnly(9, 30));
-    private readonly MaterialTimePickerState _state24 = new(new TimeOnly(9, 30), use24HourClock: true);
+    private readonly MaterialTimePickerState _state12 = new(new TimeOnly(9, 30)) { Mode = MaterialTimePickerDisplayMode.Input };
+    private readonly MaterialTimePickerState _state24 = new(new TimeOnly(9, 30), use24HourClock: true) { Mode = MaterialTimePickerDisplayMode.Input };
     private MaterialTimePickerState ActiveState => Use24Hour ? _state24 : _state12;
 
     private void SetHourFormat(bool use24Hour)

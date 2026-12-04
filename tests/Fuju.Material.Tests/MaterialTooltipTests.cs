@@ -1,0 +1,110 @@
+using Fuju.Accessibility;
+using Fuju.Testing;
+using Fuju.Theming;
+using static Fuju.UI;
+
+namespace Fuju.Material.Tests;
+
+[TestClass]
+public sealed class MaterialTooltipTests
+{
+    private Design _previousDesign = null!;
+
+    [TestInitialize]
+    public void Initialize()
+    {
+        _previousDesign = AppTheme.Design;
+        MaterialDesign.Install();
+    }
+
+    [TestCleanup]
+    public void Cleanup()
+    {
+        AppTheme.ReducesMotion = null;
+        AppTheme.Design = _previousDesign;
+    }
+
+    [TestMethod]
+    public void HoverOpensAfterDelayAndLeavingClosesTooltip()
+    {
+        Node owner = null!;
+        using UITest ui = UITest.Mount(() => Column(Spacer().Height(40), owner = MaterialButton.Text("Tip", () => { }).ToolTip("A helpful label"))
+            .Theme(MaterialTheme.Light), new Size(360, 180));
+
+        Point center = UITest.CenterOf(owner);
+        ui.Window.Move(center);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(799));
+        Assert.IsEmpty(ui.Window.Popups);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        ToolTipBehaviour behavior = ToolTipBehaviour.Of(owner)!;
+        Assert.IsTrue(behavior.IsOpen);
+        Assert.HasCount(1, ui.Window.Popups);
+        Assert.AreEqual(SemanticRole.Tooltip, ui.FindAccessible(SemanticRole.Tooltip).Role);
+        Rect bounds = ui.Window.Popups[0].Placement.Bounds;
+        Assert.IsGreaterThanOrEqualTo(40, bounds.Width);
+        Assert.IsGreaterThanOrEqualTo(20, bounds.Height);
+        Assert.IsLessThanOrEqualTo(200, bounds.Width);
+
+        ui.Window.Move(new Point(350, 170));
+        ui.RunUntilIdle();
+        Assert.IsFalse(behavior.IsOpen);
+        Assert.IsEmpty(ui.Window.Popups);
+    }
+
+    [TestMethod]
+    public void KeyboardFocusOpensTooltipWithoutTakingFocusInRtlNarrowWindow()
+    {
+        Node owner = null!;
+        using UITest ui = UITest.Mount(() => Column(owner = MaterialButton.Text("Tip", () => { }).ToolTip("A long helpful label that wraps at the viewport edge"))
+            .Direction(LayoutDirection.RightToLeft).Theme(MaterialTheme.Light), new Size(112, 120));
+
+        Assert.IsTrue(ui.Window.Tab());
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(900));
+        ToolTipBehaviour behavior = ToolTipBehaviour.Of(owner)!;
+        Assert.IsTrue(behavior.IsOpen);
+        Assert.HasCount(1, ui.Window.Popups);
+        Assert.IsTrue(ReferenceEquals(owner, ui.Host.FocusedNode));
+        Assert.IsFalse(ui.Press(Key.Escape), "the current Tooltip behavior does not handle Escape");
+        Assert.IsTrue(behavior.IsOpen, "Escape currently leaves the tooltip open");
+    }
+
+    [TestMethod]
+    public void ReducedMotionTooltipSurfaceHasMaterialSizeAndInverseSurfacePixelsInBothThemes()
+    {
+        AppTheme.ReducesMotion = true;
+        AssertSurface(MaterialTheme.Light, "Tip", 40, 200);
+        AssertSurface(MaterialTheme.Light, "A deliberately long tooltip label that must wrap and stay within the Material plain tooltip maximum width", 40, 200);
+        AssertSurface(MaterialTheme.Dark, "Tip", 40, 200);
+        AssertSurface(MaterialTheme.Dark, "A deliberately long tooltip label that must wrap and stay within the Material plain tooltip maximum width", 40, 200);
+    }
+
+    private static void AssertSurface(Theme theme, string text, float minWidth, float maxWidth)
+    {
+        Node owner = null!;
+        using UITest ui = UITest.Mount(() => Column(owner = MaterialButton.Text("Tip", () => { }).ToolTip(text))
+            .Theme(theme), new Size(360, 180));
+        Point center = UITest.CenterOf(owner);
+        ui.Window.Move(center);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(900));
+        ToolTipBehaviour behavior = ToolTipBehaviour.Of(owner)!;
+        Assert.IsInstanceOfType(AppTheme.Design.Popups, typeof(MaterialPopupPresenter));
+        Assert.IsTrue(behavior.IsOpen);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500)); // settle any tooltip entry transform
+        WindowHost popupHost = behavior.Popup.Popup!;
+        Node surface = popupHost.Root!;
+        Rect surfaceBounds = UITest.BoundsOf(surface);
+        Assert.IsGreaterThanOrEqualTo(minWidth, surfaceBounds.Width);
+        Assert.IsGreaterThanOrEqualTo(24, surfaceBounds.Height);
+        Assert.IsLessThanOrEqualTo(maxWidth, surfaceBounds.Width);
+
+        Image capture = ui.Window.Popups[0].TestRenderer.Capture();
+        Pixel expected = Pixel.Of(theme.Get(MaterialColors.InverseSurface));
+        int matchingPixels = 0;
+        for (int y = 0; y < capture.Height; y++)
+            for (int x = 0; x < capture.Width; x++)
+                if (capture[x, y] == expected)
+                    matchingPixels++;
+        Assert.IsGreaterThan(0, matchingPixels, $"surface pixel {expected} should appear in tooltip capture");
+    }
+
+}

@@ -153,8 +153,9 @@ public sealed class MaterialTimePickerNode : Layout
     private readonly Layout _face; private readonly MaterialTimePickerDial _dial; private readonly TextNode[] _labels = new TextNode[24]; private readonly int[] _values = new int[24];
     private readonly CanvasNode _selector; private readonly Node _hour, _minute; private readonly TextNode _hourText, _minuteText;
     private readonly TextEditorNode _hourField, _minuteField;
+    private readonly MaterialTimePickerCenteredEditor _hourInputFrame, _minuteInputFrame;
     private readonly Signal<string> _hourDraft, _minuteDraft;
-    private bool _inputValid=true;
+    private readonly Signal<bool> _inputValid = new(true);
 
     internal MaterialTimePickerNode(MaterialTimePickerState state, string name) : this(() => state.Time, t => state.Time = t, state.Use24HourClock, state.Culture, state.TimeFormat, name, state) { }
     internal MaterialTimePickerNode(Func<TimeOnly> get, Action<TimeOnly> set, bool use24, CultureInfo culture, DateTimeFormatInfo timeFormat, string name, MaterialTimePickerState? state = null)
@@ -177,20 +178,48 @@ public sealed class MaterialTimePickerNode : Layout
         _face=_dial.Style(MaterialTimePickerStyles.Dial);
         _hourDraft=new(_state?.HourText ?? HourString());
         _minuteDraft=new(_state?.MinuteText ?? FormatDigits(_get().Minute, 2));
+        TextNode hourMetric = Text(() => _hourDraft.Value).TextStyle(MaterialTypography.DisplayMedium).MaxLines(1)
+            .Foreground(Color.Transparent).AccessibilityHidden().TestId("time-picker-hour-metric");
+        TextNode minuteMetric = Text(() => _minuteDraft.Value).TextStyle(MaterialTypography.DisplayMedium).MaxLines(1)
+            .Foreground(Color.Transparent).AccessibilityHidden().TestId("time-picker-minute-metric");
+        var hourTextWidth = new Signal<float>(0);
+        var minuteTextWidth = new Signal<float>(0);
         _hourField = TextField(() => _hourDraft.Value, OnHourInput).AccessibleName("Hour").MaxLength(2).ClearButton(false)
             .TextStyle(MaterialTypography.DisplayMedium)
             .Width(Material3TimePickerTokens.TimeSegmentWidth).Height(Material3TimePickerTokens.TimeInputFieldHeight);
         _minuteField = TextField(() => _minuteDraft.Value, OnMinuteInput).AccessibleName("Minute").MaxLength(2).ClearButton(false)
             .TextStyle(MaterialTypography.DisplayMedium)
             .Width(Material3TimePickerTokens.TimeSegmentWidth).Height(Material3TimePickerTokens.TimeInputFieldHeight);
+        _hourField.Padding(() => CenterTextInsets(hourTextWidth.Value))
+            .Background(Color.Transparent).Border(0, Color.Transparent)
+            .Hover(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
+            .Hover(static s => s.Background(Color.Transparent))
+            .Focused(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
+            .Focused(static s => s.Background(Color.Transparent))
+            .FocusVisible(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
+            .FocusVisible(static s => s.Background(Color.Transparent));
+        _minuteField.Padding(() => CenterTextInsets(minuteTextWidth.Value))
+            .Background(Color.Transparent).Border(0, Color.Transparent)
+            .Hover(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
+            .Hover(static s => s.Background(Color.Transparent))
+            .Focused(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
+            .Focused(static s => s.Background(Color.Transparent))
+            .FocusVisible(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
+            .FocusVisible(static s => s.Background(Color.Transparent));
+        _hourInputFrame = new MaterialTimePickerCenteredEditor(_hourField, hourMetric, hourTextWidth);
+        _minuteInputFrame = new MaterialTimePickerCenteredEditor(_minuteField, minuteMetric, minuteTextWidth);
+        _hourField.OnFocusChanged(_ => UpdateInputAppearance());
+        _minuteField.OnFocusChanged(_ => UpdateInputAppearance());
+        UpdateInputAppearance();
         Node header = new MaterialTimePickerClockHeaderLayout(_hour, _minute, _24 ? null : BuildPeriodToggle());
         Node clockToggle = BuildModeToggle(MaterialTimePickerDisplayMode.Input);
         Node inputToggle = BuildModeToggle(MaterialTimePickerDisplayMode.Clock);
         var clock = new MaterialTimePickerAdaptiveLayout(header, _face, clockToggle);
-        Node input = new MaterialTimePickerInputLayout(_hourField,
+        Node input = new MaterialTimePickerInputLayout(
+                _hourInputFrame,
                 Text(":").TestId("time-picker-input-separator").TextStyle(MaterialTypography.DisplayLarge).TextAlign(TextAlignment.Center)
                     .Width(Material3TimePickerTokens.DisplaySeparatorWidth).Height(Material3TimePickerTokens.TimeInputFieldHeight),
-                _minuteField, _24 ? null : BuildPeriodToggle(input: true), inputToggle)
+                _minuteInputFrame, _24 ? null : BuildPeriodToggle(input: true), inputToggle)
             .Enter(static s => s.Opacity(0), Material3TimePickerTokens.ModeTransition)
             .EnterTiming(StyleProperties.Opacity, Material3TimePickerTokens.ModeTransitionEnter)
             .Exit(static s => s.Opacity(0), Material3TimePickerTokens.ModeTransition)
@@ -217,7 +246,7 @@ public sealed class MaterialTimePickerNode : Layout
     /// <summary>Minute editor, exposed for automation and focus integration.</summary>
     public TextEditorNode MinuteInput => _minuteField;
     /// <summary>Whether keyboard input currently parses to an in-range hour and minute.</summary>
-    public bool IsInputValid => _state?.IsInputValid ?? _inputValid;
+    public bool IsInputValid => _state?.IsInputValid ?? _inputValid.Value;
     /// <summary>Currently selected hand.</summary>
     public MaterialTimePickerPart Segment { get => _state?.Segment ?? (MaterialTimePickerPart)_segment.Value; set { if(_state is not null)_state.Segment=value; _segment.Value=(byte)value; Refresh(); } }
     /// <summary>Clock or text input mode.</summary>
@@ -239,7 +268,7 @@ public sealed class MaterialTimePickerNode : Layout
         _set(value);
         _hourDraft.Value = FormatHour(value);
         _minuteDraft.Value = FormatDigits(value.Minute, 2);
-        _inputValid = true;
+        _inputValid.Value = true;
         Refresh();
     }
     /// <summary>Toggles between dial and keyboard entry, moving focus to the new mode's first control.</summary>
@@ -259,6 +288,28 @@ public sealed class MaterialTimePickerNode : Layout
     private string HourString() => _state?.HourText ?? FormatHour(_get());
     private string FormatHour(TimeOnly time) => MaterialTimePickerState.FormatWithDigits(_24 ? time.Hour : (time.Hour % 12 == 0 ? 12 : time.Hour % 12), _24 ? 2 : 1, _culture.NumberFormat.NativeDigits);
     private string FormatDigits(int value, int digits) => MaterialTimePickerState.FormatWithDigits(value, digits, _culture.NumberFormat.NativeDigits);
+    private static Insets CenterTextInsets(float textWidth)
+    {
+        float inset = MathF.Max(0, (Material3TimePickerTokens.TimeSegmentWidth - textWidth) / 2);
+        return new Insets(inset, 0, inset, 0);
+    }
+    private bool IsHourInputValid() => MaterialTimePickerState.TryParseDigits(_hourDraft.Value, out int hour) && hour >= (_24 ? 0 : 1) && hour <= (_24 ? 23 : 12);
+    private bool IsMinuteInputValid() => MaterialTimePickerState.TryParseDigits(_minuteDraft.Value, out int minute) && minute is >= 0 and <= 59;
+
+    private void UpdateInputAppearance()
+    {
+        _hourInputFrame?.Style(MaterialTimePickerStyles.InputField(IsHourInputValid(), _hourField.IsFocused));
+        ApplyInputAppearance(_hourField, IsHourInputValid());
+        _minuteInputFrame?.Style(MaterialTimePickerStyles.InputField(IsMinuteInputValid(), _minuteField.IsFocused));
+        ApplyInputAppearance(_minuteField, IsMinuteInputValid());
+    }
+
+    private static void ApplyInputAppearance(TextEditorNode field, bool valid)
+    {
+        bool focused = field.IsFocused;
+        ColorToken foreground = !valid ? MaterialColors.Error : focused ? MaterialColors.OnPrimaryContainer : MaterialColors.OnSurface;
+        field.Foreground(foreground).Background(Color.Transparent).Border(0, Color.Transparent);
+    }
     private Node BuildPeriodToggle(bool input = false)
     {
         string am = AmDesignator, pm = PmDesignator;
@@ -359,13 +410,14 @@ public sealed class MaterialTimePickerNode : Layout
     }
     private void ValidateInput()
     {
-        if(_state is not null){_state.SetInput(_hourDraft.Value,_minuteDraft.Value);_inputValid=_state.IsInputValid;}
+        if(_state is not null){_state.SetInput(_hourDraft.Value,_minuteDraft.Value);_inputValid.Value=_state.IsInputValid;}
         else
         {
             bool hourOk=MaterialTimePickerState.TryParseDigits(_hourDraft.Value,out int h), minuteOk=MaterialTimePickerState.TryParseDigits(_minuteDraft.Value,out int m);
-            _inputValid=hourOk&&minuteOk&&h>=(_24?0:1)&&h<=(_24?23:12)&&m is >=0 and <=59;
-            if(_inputValid){int h24=_24?h:(h%12)+(_get().Hour>=12?12:0);_set(new TimeOnly(h24,m));}
+            _inputValid.Value=hourOk&&minuteOk&&h>=(_24?0:1)&&h<=(_24?23:12)&&m is >=0 and <=59;
+            if(_inputValid.Value){int h24=_24?h:(h%12)+(_get().Hour>=12?12:0);_set(new TimeOnly(h24,m));}
         }
+        UpdateInputAppearance();
     }
     private void Refresh()
     {
@@ -653,6 +705,30 @@ internal sealed class MaterialTimePickerAdaptiveLayout : Layout
     }
 }
 
+internal sealed class MaterialTimePickerCenteredEditor : Layout
+{
+    private readonly Signal<float> _textWidth;
+
+    public MaterialTimePickerCenteredEditor(TextEditorNode editor, TextNode metric, Signal<float> textWidth)
+    {
+        AddChild(metric);
+        _textWidth = textWidth;
+        AddChild(editor);
+    }
+
+    protected override Size Arrange(LayoutChildren children, Constraints constraints)
+    {
+        Size size = constraints.Constrain(new Size(Material3TimePickerTokens.TimeSegmentWidth, Material3TimePickerTokens.TimeInputFieldHeight));
+        LayoutChild metric = children[0], editor = children[1];
+        metric.Measure(Constraints.Loose(size));
+        _textWidth.Value = metric.Size.Width;
+        metric.Place(0, 0);
+        editor.Measure(Constraints.Tight(size));
+        editor.Place(0, 0);
+        return size;
+    }
+}
+
 internal sealed class MaterialTimePickerInputLayout : Layout
 {
     private readonly Node _hour, _separator, _minute, _period, _toggle;
@@ -804,7 +880,7 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
 /// <summary>Lazy shared styles for Material time selection.</summary>
 public static class MaterialTimePickerStyles
 {
-    private static Style? s_dial,s_segment,s_unselectedSegment,s_period,s_selectedPeriod;
+    private static Style? s_dial,s_segment,s_unselectedSegment,s_period,s_selectedPeriod,s_input,s_inputFocused,s_inputError;
     /// <summary>256 dp high-contrast aware clock face.</summary>
     public static Style Dial=>s_dial??=Freeze(new Style().Background(Material3TimePickerTokens.Dial).CornerRadius(MaterialShapes.Full));
     /// <summary>80 dp time segment selected with the primary container.</summary>
@@ -815,5 +891,11 @@ public static class MaterialTimePickerStyles
     public static Style UnselectedPeriod=>s_period??=Freeze(new Style().Background(Material3TimePickerTokens.PeriodUnselected).Foreground(Material3TimePickerTokens.PeriodUnselectedText).CornerRadius(MaterialShapes.Full));
     /// <summary>Selected AM/PM selector.</summary>
     public static Style SelectedPeriod=>s_selectedPeriod??=Freeze(new Style().Background(Material3TimePickerTokens.PeriodSelected).Foreground(Material3TimePickerTokens.PeriodSelectedText).CornerRadius(MaterialShapes.Medium));
+    /// <summary>Input time field colors and outline for normal, focused, and invalid entry.</summary>
+    public static Style InputField(bool isValid, bool isFocused) => !isValid
+        ? s_inputError ??= Freeze(new Style().Background(MaterialColors.ErrorContainer).Foreground(MaterialColors.OnErrorContainer).BorderWidth(2).BorderColor(MaterialColors.Error).CornerRadius(MaterialShapes.Small))
+        : isFocused
+            ? s_inputFocused ??= Freeze(new Style().Background(Material3TimePickerTokens.SegmentSelected).Foreground(Material3TimePickerTokens.SegmentSelectedText).BorderWidth(2).BorderColor(MaterialColors.Primary).CornerRadius(MaterialShapes.Small))
+            : s_input ??= Freeze(new Style().Background(MaterialColors.SurfaceContainerHighest).Foreground(MaterialColors.OnSurface).BorderWidth(1).BorderColor(MaterialColors.Outline).CornerRadius(MaterialShapes.Small));
     private static Style Freeze(Style s){s.Freeze();return s;}
 }

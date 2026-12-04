@@ -175,11 +175,17 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
 
     private void InvalidateMenuLayout()
     {
-        ReadOnlySpan<Node> children = _menu.Children;
-        for (int i = 0; i < children.Length; i++)
-            if (children[i] is ProgressiveMenuItems items)
-                items.RefreshLayout();
+        RefreshMenuTree(_menu);
         InvalidateLayout();
+    }
+
+    private static void RefreshMenuTree(Node node)
+    {
+        if (node is ProgressiveMenuItems items)
+            items.RefreshLayout();
+        ReadOnlySpan<Node> children = node.Children;
+        for (int i = 0; i < children.Length; i++)
+            RefreshMenuTree(children[i]);
     }
 
     private Node CreateMenuContent()
@@ -199,7 +205,8 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
                 .ExitTiming(StyleProperties.Translation, new Motion(enterMotion, MaterialMotion.StandardAccelerate), TimeSpan.FromTicks(i * Stagger.Ticks));
         }
 
-        return new ProgressiveMenuItems(this, nodes).Clip()
+        return ScrollView(new ProgressiveMenuItems(this, nodes), ScrollAxes.Vertical)
+            .ScrollBars(false).Clip()
             .Enter(s => s.Opacity(0)).Exit(s => s.Opacity(0))
             .EnterTiming(StyleProperties.Opacity, new Motion(MaterialMotion.Medium1, MaterialMotion.EmphasizedDecelerate))
             .ExitTiming(StyleProperties.Opacity, new Motion(MaterialMotion.Medium1 + stagger, MaterialMotion.StandardAccelerate));
@@ -249,8 +256,21 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
         }
         else if (!e.Handled && IsExpanded && ReferenceEquals(e.Target, Toggle) &&
             (e.Key.Named == NamedKey.ArrowDown || (e.Key.Named == NamedKey.Tab && (e.Modifiers & KeyModifiers.Shift) == 0)) &&
-            _menu.Children.Length > 0 && _menu.Children[0].Children.Length > 0 && _menu.Children[0].Children[0].Focus())
+            FocusFirstMenuItem(_menu))
             e.Handled = true;
+    }
+
+    private static bool FocusFirstMenuItem(Node node)
+    {
+        ReadOnlySpan<Node> children = node.Children;
+        for (int i = 0; i < children.Length; i++)
+        {
+            if (FocusFirstMenuItem(children[i]))
+                return true;
+            if (children[i].IsFocusable && children[i].Focus())
+                return true;
+        }
+        return false;
     }
 
     /// <inheritdoc/>
@@ -264,7 +284,20 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
         }
         if (toggleIndex < 0) return default;
         Size fab = children[toggleIndex].Measure(constraints);
-        Size menu = menuIndex >= 0 ? children[menuIndex].Measure(constraints) : default;
+        float availableMenuHeight = float.IsPositiveInfinity(constraints.MaxHeight)
+            ? float.PositiveInfinity
+            : MathF.Max(0, constraints.MaxHeight - fab.Height - 24);
+        // A root Column may measure its children with an unbounded height. In that case the viewport still
+        // has to fit the window: the node has 16 px outer padding at each end, plus an 8 px gap and 16 px
+        // bottom space after the 56 px toggle.
+        if (WindowHost is { } host)
+        {
+            float windowLimit = MathF.Max(0, host.Size.Height - fab.Height - 56);
+            availableMenuHeight = MathF.Min(availableMenuHeight, windowLimit);
+        }
+        Size menu = menuIndex >= 0
+            ? children[menuIndex].Measure(new Constraints(constraints.MinWidth, constraints.MaxWidth, 0, availableMenuHeight))
+            : default;
         float width = MathF.Max(fab.Width, menu.Width);
         float height = fab.Height + 16 + (menu.Height > 0 ? 8 + menu.Height : 0);
         Size size = constraints.Constrain(new Size(width, height));

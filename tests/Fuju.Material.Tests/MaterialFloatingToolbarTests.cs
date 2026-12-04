@@ -86,6 +86,74 @@ public sealed class MaterialFloatingToolbarTests
     }
 
     [TestMethod]
+    public void FabMenuScrollsAllActionsIntoReachAtCompactWindowHeights()
+    {
+        AppTheme.ReducesMotion = true;
+        foreach (float windowHeight in new[] { 180f, 240f })
+        {
+            bool expanded = true;
+            int lastActionCalls = 0;
+            MaterialFabMenuNode menu = MaterialFabMenu.Create(() => expanded, value => expanded = value,
+                "More", Glyphs.Add, Glyphs.Close,
+                MaterialFabMenu.Item("Action 1", Glyphs.Add, static () => { }),
+                MaterialFabMenu.Item("Action 2", Glyphs.Add, static () => { }),
+                MaterialFabMenu.Item("Action 3", Glyphs.Add, static () => { }),
+                MaterialFabMenu.Item("Action 4", Glyphs.Add, static () => { }),
+                MaterialFabMenu.Item("Action 5", Glyphs.Add, static () => { }),
+                MaterialFabMenu.Item("Action 6", Glyphs.Add, () => lastActionCalls++));
+            using var ui = UITest.Mount(() => Column(menu), new Size(300, windowHeight));
+            Node last = ui.FindAccessible(SemanticRole.Button, "Action 6").Node!;
+            ScrollViewNode scroll = (ScrollViewNode)menu.Children[0].Children[0];
+            Assert.AreEqual(windowHeight - 112, scroll.Bounds.Height, 1,
+                "the viewport reserves the toggle, its spacing, and the menu's outer padding");
+            Assert.IsGreaterThan(scroll.Bounds.Bottom, last.Bounds.Bottom,
+                "the final action begins outside the compact viewport before scrolling");
+
+            ui.Scroll(scroll, 0, 400);
+            ui.RunUntilIdle();
+            Assert.IsGreaterThan(0, scroll.ScrollOffset.Y, "wheel input advances the menu scroll offset");
+            float visibleY = last.Bounds.Y - scroll.ScrollOffset.Y;
+            Assert.IsTrue(visibleY < scroll.Bounds.Bottom && visibleY + last.Bounds.Height > scroll.Bounds.Y,
+                $"scrolling brings the final action into the visible viewport; offset={scroll.ScrollOffset.Y}, visibleY={visibleY:0}, viewport={scroll.Bounds.Y:0}..{scroll.Bounds.Bottom:0}");
+            ui.Click(last);
+            Assert.AreEqual(1, lastActionCalls, "the final action remains pointer selectable after scrolling");
+            Assert.IsFalse(menu.IsExpanded);
+            Assert.AreSame(menu.Toggle, menu.Toggle.WindowHost?.FocusedNode);
+        }
+    }
+
+    [TestMethod]
+    public void FabMenuTabTraversalScrollsTrailingActionIntoView()
+    {
+        AppTheme.ReducesMotion = true;
+        bool expanded = true;
+        int lastActionCalls = 0;
+        MaterialFabMenuNode menu = MaterialFabMenu.Create(() => expanded, value => expanded = value,
+            "More", Glyphs.Add, Glyphs.Close,
+            MaterialFabMenu.Item("Action 1", Glyphs.Add, static () => { }),
+            MaterialFabMenu.Item("Action 2", Glyphs.Add, static () => { }),
+            MaterialFabMenu.Item("Action 3", Glyphs.Add, static () => { }),
+            MaterialFabMenu.Item("Action 4", Glyphs.Add, static () => { }),
+            MaterialFabMenu.Item("Action 5", Glyphs.Add, static () => { }),
+            MaterialFabMenu.Item("Action 6", Glyphs.Add, () => lastActionCalls++));
+        using var ui = UITest.Mount(() => Column(menu), new Size(300, 180));
+        Node last = ui.FindAccessible(SemanticRole.Button, "Action 6").Node!;
+        ScrollViewNode scroll = (ScrollViewNode)menu.Children[0].Children[0];
+        menu.Toggle.Focus();
+        Assert.IsTrue(ui.Press(Key.ArrowDown), "ArrowDown moves from the FAB toggle into the first menu action");
+        for (int i = 0; i < 5; i++)
+            Assert.IsTrue(ui.Press(Key.Tab), $"Tab advances through menu action {i + 2}");
+        Assert.IsTrue(last.IsFocused, "the final action remains reachable by keyboard");
+        float visibleY = last.Bounds.Y - scroll.ScrollOffset.Y;
+        Assert.IsTrue(visibleY < scroll.Bounds.Bottom && visibleY + last.Bounds.Height > scroll.Bounds.Y,
+            "focus traversal scrolls the final action into the viewport");
+        Assert.IsTrue(ui.Press(Key.Space));
+        Assert.AreEqual(1, lastActionCalls);
+        Assert.IsFalse(menu.IsExpanded);
+        Assert.AreSame(menu.Toggle, menu.Toggle.WindowHost?.FocusedNode);
+    }
+
+    [TestMethod]
     public void FabMenuSnapsUnderReducedMotionAndOutsideFocusDismissalKeepsTargetActivation()
     {
         AppTheme.ReducesMotion = true;

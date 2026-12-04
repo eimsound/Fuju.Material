@@ -1,4 +1,6 @@
 using Fuju.Animation;
+using Fuju.Accessibility;
+using static Fuju.UI;
 
 namespace Fuju.Material;
 
@@ -27,12 +29,33 @@ public readonly struct MaterialButtonGroupItem : IEquatable<MaterialButtonGroupI
     public override int GetHashCode() => HashCode.Combine(Button, IsSelected);
 }
 
+/// <summary>A visible button and its caller-supplied equivalent action when a narrow group overflows.</summary>
+public readonly struct MaterialButtonGroupAction
+{
+    /// <summary>Associates the button shown inline with the action shown in the overflow menu.</summary>
+    public MaterialButtonGroupAction(Node button, string overflowLabel, Action onOverflow)
+    {
+        Button = button ?? throw new ArgumentNullException(nameof(button));
+        ArgumentException.ThrowIfNullOrWhiteSpace(overflowLabel);
+        OverflowLabel = overflowLabel;
+        OnOverflow = onOverflow ?? throw new ArgumentNullException(nameof(onOverflow));
+    }
+
+    /// <summary>The button shown while space permits.</summary>
+    public Node Button { get; }
+    /// <summary>The accessible label of the action in the overflow menu.</summary>
+    public string OverflowLabel { get; }
+    /// <summary>The action invoked from the overflow menu.</summary>
+    public Action OnOverflow { get; }
+}
+
 /// <summary>The standard or connected horizontal Material 3 button group.</summary>
 /// <remarks>
 /// Standard groups use the pinned 12 px gap and animate the pressed item's width by 15%, compressing its neighbours
 /// by the same growth amount up to the 16 px content-padding limit. Connected groups use their 2 px gap and
 /// asymmetric outer/inner corners; their interior corners morph from 8 px to 4 px while pressed. Standard bump uses
-/// FastSpatial and snaps when the window reduces motion. Overflow is not part of this API.
+/// FastSpatial and snaps when the window reduces motion. Use <see cref="StandardWithOverflow"/> when the caller
+/// can provide an explicit menu action for each button that may move out of the visible row.
 /// Source: androidx.compose.material3 1.5.0 ButtonGroup.kt, ButtonGroupSmallTokens.kt,
 /// ConnectedButtonGroupSmallTokens.kt, ButtonDefaults.ContentPadding and FastSpatial motion.
 /// </remarks>
@@ -40,6 +63,27 @@ public static class MaterialButtonGroup
 {
     /// <summary>Builds a standard group with token spacing and the pressed-width bump.</summary>
     public static Node Standard(params Node[] buttons) => Create(false, MaterialButtonSize.Small, buttons);
+
+    /// <summary>
+    /// Builds a Small standard group that moves trailing actions into a keyboard-operable menu when the row is too
+    /// narrow. Each descriptor explicitly supplies the menu equivalent; the library never guesses an action from a Node.
+    /// </summary>
+    public static Node StandardWithOverflow(params MaterialButtonGroupAction[] actions)
+    {
+        ArgumentNullException.ThrowIfNull(actions);
+        if (actions.Length < 2) throw new ArgumentException("A button group needs at least two actions.", nameof(actions));
+        var buttons = new Node[actions.Length];
+        var seen = new HashSet<Node>(ReferenceEqualityComparer.Instance);
+        for (int i = 0; i < actions.Length; i++)
+        {
+            buttons[i] = actions[i].Button ?? throw new ArgumentNullException(nameof(actions), "Each action needs a button.");
+            if (actions[i].OverflowLabel is null || actions[i].OnOverflow is null)
+                throw new ArgumentException("Each action needs a menu label and callback.", nameof(actions));
+            if (!seen.Add(buttons[i]))
+                throw new ArgumentException("Each action needs its own button node.", nameof(actions));
+        }
+        return new GroupLayout(buttons, connected: false, MaterialButtonSize.Small, selected: null, overflowActions: actions).Clip();
+    }
 
     /// <summary>Builds a connected group at Small height.</summary>
     public static Node Connected(params Node[] buttons) => Create(true, MaterialButtonSize.Small, buttons);
@@ -77,22 +121,35 @@ public static class MaterialButtonGroup
     private sealed class GroupLayout : Layout
     {
         private readonly Node[] _buttons;
+        private readonly ActionSlot[] _slots;
         private readonly Animated<float>[] _bump;
         private readonly float[] _widths;
         private readonly bool _connected;
         private readonly float _gap;
+        private readonly Node? _overflow;
+        private readonly bool[] _shown;
+        private readonly bool[] _wasFocusable;
+        private readonly MaterialButtonGroupAction[]? _overflowActions;
+        private int _focusReturnIndex = -1;
+        private int _visibleCount = -1;
 
-        public GroupLayout(Node[] buttons, bool connected, MaterialButtonSize size, Func<bool>[]? selected)
+        public GroupLayout(Node[] buttons, bool connected, MaterialButtonSize size, Func<bool>[]? selected,
+            MaterialButtonGroupAction[]? overflowActions = null)
         {
             _buttons = buttons;
+            _slots = new ActionSlot[buttons.Length];
             _connected = connected;
             _gap = connected ? MaterialButtonGroupTokens.ConnectedGap : MaterialButtonGroupTokens.StandardGap;
             _widths = new float[buttons.Length];
+            _shown = Enumerable.Repeat(true, buttons.Length).ToArray();
+            _wasFocusable = new bool[buttons.Length];
+            _overflowActions = overflowActions;
             MaterialButtonMetrics metrics = MaterialButtonMetrics.For(size);
             _bump = new Animated<float>[buttons.Length];
             for (int i = 0; i < buttons.Length; i++)
             {
-                AddChild(buttons[i]);
+                _slots[i] = new ActionSlot(buttons[i]);
+                AddChild(_slots[i]);
                 _bump[i] = Animated.Create(0f);
                 int index = i;
                 Binding<float>.Start(this, () => _bump[index].Value, static (node, _) => ((GroupLayout)node).InvalidateLayout());
@@ -107,7 +164,32 @@ public static class MaterialButtonGroup
                 }
                 buttons[i].AddInteractionFollower(new InteractionObserver(buttons[i], pressed => Pressed(index, pressed)));
             }
+            if (overflowActions is { Length: > 0 })
+            {
+                _overflow = MaterialIconButton.Standard("More actions", Glyphs.More, static () => { })
+                    .MenuFlyout(CreateOverflowEntries)
+                    .Focusable(false)
+                    .AccessibilityHidden();
+                AddChild(_overflow);
+            }
         }
+
+        private MenuEntry[] CreateOverflowEntries()
+        {
+            MaterialButtonGroupAction[]? actions = _overflowActions;
+            if (actions is null) return [];
+            List<MenuEntry> entries = [];
+            for (int i = 0; i < actions.Length; i++)
+            {
+                if (_shown[i]) continue;
+                int index = i;
+                entries.Add(MenuFlyoutItem(actions[index].OverflowLabel, actions[index].OnOverflow,
+                    default, string.Empty, () => _buttons[index].IsEnabled));
+            }
+            return entries.ToArray();
+        }
+
+        private bool _overflowShown;
 
         private void Pressed(int index, bool pressed)
         {
@@ -121,7 +203,7 @@ public static class MaterialButtonGroup
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
-            int count = children.Count;
+            int count = _buttons.Length;
             float[] widths = _widths;
             float total = 0;
             float height = 0;
@@ -133,14 +215,94 @@ public static class MaterialButtonGroup
                 height = MathF.Max(height, natural.Height);
             }
 
+            int visibleCount = count;
+            Size overflowSize = default;
+            if (_overflow is not null)
+            {
+                overflowSize = children[count].Measure(new Constraints(0, constraints.MaxWidth, constraints.MinHeight, constraints.MaxHeight));
+                float maxWidth = constraints.MaxWidth;
+                if (!float.IsPositiveInfinity(maxWidth))
+                {
+                    float required = total + _gap * Math.Max(0, count - 1);
+                    if (required > maxWidth)
+                    {
+                        visibleCount = 0;
+                        float used = overflowSize.Width;
+                        while (visibleCount < count)
+                        {
+                            float next = widths[visibleCount] + _gap;
+                            if (used + next > maxWidth) break;
+                            used += next;
+                            visibleCount++;
+                        }
+                    }
+                }
+            }
+            bool overflowShown = visibleCount < count;
+            bool hiddenSetChanged = _visibleCount != visibleCount;
+            _visibleCount = visibleCount;
+            bool returnFromOverflow = !overflowShown && _overflow is { IsFocused: true };
+            if (_overflowShown != overflowShown)
+            {
+                _overflowShown = overflowShown;
+                if (overflowShown)
+                    _overflow?.Focusable(true).AccessibilityHidden(false);
+            }
+            for (int i = 0; i < count; i++)
+            {
+                bool shown = i < visibleCount;
+                if (_shown[i] != shown)
+                {
+                    _shown[i] = shown;
+                    if (!shown)
+                    {
+                        _wasFocusable[i] = _buttons[i].IsFocusable;
+                        if (_buttons[i].IsFocused && _overflow is { IsFocusable: true })
+                        {
+                            _focusReturnIndex = i;
+                            _overflow.Focus();
+                        }
+                        _buttons[i].Focusable(false);
+                        _slots[i].SetHidden(true);
+                    }
+                    else
+                    {
+                        _buttons[i].Focusable(_wasFocusable[i]);
+                        _slots[i].SetHidden(false);
+                        if (_overflow is { IsFocused: true } && _focusReturnIndex == i)
+                        {
+                            _buttons[i].Focus();
+                            _focusReturnIndex = -1;
+                        }
+                    }
+                }
+            }
+
+            if (!overflowShown)
+            {
+                if (returnFromOverflow && _overflow is { IsFocused: true })
+                {
+                    int restoreIndex = _focusReturnIndex >= 0 && _focusReturnIndex < count
+                        ? _focusReturnIndex
+                        : Array.FindIndex(_buttons, static button => button.IsFocusable);
+                    if (restoreIndex >= 0) _buttons[restoreIndex].Focus();
+                    _focusReturnIndex = -1;
+                }
+                _overflow?.Focusable(false).AccessibilityHidden(true);
+            }
+
+            if (hiddenSetChanged)
+                CloseOverflowMenuIfOpen();
+
             if (!_connected)
             {
-                for (int i = 0; i < count; i++)
+                int bumpCount = overflowShown ? visibleCount : count;
+                for (int i = 0; i < bumpCount; i++)
                 {
                     float progress = _bump[i].Value;
                     if (progress <= 0) continue;
                     float growth;
-                    if (i > 0 && i < count - 1)
+                    if (i > 0 && i < bumpCount - 1)
                     {
                         growth = progress * MathF.Min(MaterialButtonGroupTokens.ExpandedRatio * widths[i] / 2,
                             MathF.Min(MaterialButtonGroupTokens.CompressionLimit,
@@ -152,6 +314,7 @@ public static class MaterialButtonGroup
                     }
                     else
                     {
+                        if (bumpCount < 2) continue;
                         int neighbor = i == 0 ? 1 : i - 1;
                         growth = progress * MathF.Min(MaterialButtonGroupTokens.ExpandedRatio * widths[i], MathF.Min(MaterialButtonGroupTokens.CompressionLimit, MathF.Max(0, widths[neighbor] - MaterialButton.TouchTargetSize)));
                         widths[neighbor] -= growth;
@@ -165,10 +328,38 @@ public static class MaterialButtonGroup
             {
                 Size child = children[i].Measure(new Constraints(widths[i], widths[i], constraints.MinHeight, constraints.MaxHeight));
                 height = MathF.Max(height, child.Height);
-                children[i].Place(x, 0);
-                x += widths[i] + (i + 1 < count ? _gap : 0);
+                if (i < visibleCount)
+                {
+                    children[i].Place(x, 0);
+                    x += widths[i] + (i + 1 < visibleCount || overflowShown ? _gap : 0);
+                }
+                else
+                {
+                    children[i].Place(MathF.Max(x, constraints.MaxWidth) + _gap, 0);
+                }
             }
-            return constraints.Constrain(new Size(MathF.Max(x, total + _gap * (count - 1)), height));
+            if (overflowShown)
+            {
+                children[count].Measure(new Constraints(overflowSize.Width, overflowSize.Width, constraints.MinHeight, constraints.MaxHeight));
+                children[count].Place(x, 0);
+                x += overflowSize.Width;
+                height = MathF.Max(height, overflowSize.Height);
+            }
+            float naturalWidth = _overflow is null ? total + _gap * (count - 1) : x;
+            return constraints.Constrain(new Size(MathF.Max(x, naturalWidth), height));
+        }
+
+        private void CloseOverflowMenuIfOpen()
+        {
+            if (_overflow is null || WindowHost is not { } host) return;
+            ISemanticBehaviour? behavior = _overflow.SemanticBehaviour;
+            if (behavior is null) return;
+            foreach (WindowHost popupHost in host.OpenPopupHosts.ToArray())
+            {
+                PopupNode? popup = popupHost.Root is { } root ? PopupNode.Of(root) : null;
+                if (popup is not null && ReferenceEquals(popup.Behaviour, behavior))
+                    popup.Close();
+            }
         }
 
         private static Action<bool>? InstallConnectedCorners(Node button, int index, int count, float height, Func<bool>? isSelected)
@@ -242,6 +433,21 @@ public static class MaterialButtonGroup
         private sealed class ShapeObserver(Action changed) : Node
         {
             protected override void OnStateSourceChanged() => changed();
+        }
+
+        private sealed class ActionSlot : Layout
+        {
+            public ActionSlot(Node button) => AddChild(button);
+
+            public void SetHidden(bool hidden) => this.AccessibilityHidden(hidden);
+
+            protected override Size Arrange(LayoutChildren children, Constraints constraints)
+            {
+                if (children.Count == 0) return default;
+                Size size = children[0].Measure(constraints);
+                children[0].Place(0, 0);
+                return size;
+            }
         }
     }
 }

@@ -1,3 +1,4 @@
+using Fuju.Animation;
 using Fuju.Accessibility;
 using Fuju.Graphics;
 using Fuju.Input;
@@ -21,10 +22,52 @@ public static class MaterialFab
     public static Node Extended(string label, VectorPath icon, Action onClick)
     {
         Validate(label, icon, onClick);
-        Node content = new ExtendedContent(
-            UI.Icon(icon).Width(24).Height(24),
-            UI.Text(label).TextStyle(MaterialTypography.LabelLarge));
+        Node content = new ExtendedContent(UI.Icon(icon).Width(24).Height(24), UI.Text(label).TextStyle(MaterialTypography.LabelLarge), 16, 12, 56, 20, minWidth: 80);
         return Build(label, content, onClick, 80, 56, 3);
+    }
+
+    /// <summary>An expressive Extended FAB with a leading icon and visible label.</summary>
+    public static Node Extended(string label, VectorPath icon, Action onClick, ExtendedFabSize size)
+        => Extended(label, icon, onClick, size, static () => true);
+
+    /// <summary>An observable expansion state suitable for controlling an Extended FAB.</summary>
+    public sealed class ExtendedFabExpansion : Observable
+    {
+        private bool _expanded = true;
+        /// <summary>Whether the label is expanded.</summary>
+        public bool Expanded { get => Get(ref _expanded); set => Set(ref _expanded, value); }
+    }
+
+    /// <summary>An expressive Extended FAB controlled by observable expansion state.</summary>
+    public static Node Extended(string label, VectorPath icon, Action onClick, ExtendedFabSize size, ExtendedFabExpansion expansion)
+    {
+        ArgumentNullException.ThrowIfNull(expansion);
+        return Extended(label, icon, onClick, size, () => expansion.Expanded);
+    }
+
+    /// <summary>An expressive Extended FAB whose label expands and collapses with the supplied state.</summary>
+    /// <remarks><paramref name="expanded"/> must read observable state so changes can be tracked while mounted.</remarks>
+    public static Node Extended(string label, VectorPath icon, Action onClick, ExtendedFabSize size, Func<bool> expanded)
+    {
+        Validate(label, icon, onClick);
+        ArgumentNullException.ThrowIfNull(expanded);
+        (float height, float iconSize, float inset, float gap, float endInset, int styleIndex) = size switch
+        {
+            ExtendedFabSize.Small => (56, 24, 16, 8, 16, 3),
+            ExtendedFabSize.Medium => (80, 28, 26, 16, 26, 4),
+            ExtendedFabSize.Large => (96, 32, 28, 20, 28, 5),
+            _ => throw new ArgumentOutOfRangeException(nameof(size)),
+        };
+        var typography = size switch
+        {
+            ExtendedFabSize.Small => MaterialTypography.TitleMedium,
+            ExtendedFabSize.Medium => MaterialTypography.TitleLarge,
+            _ => MaterialTypography.HeadlineSmall,
+        };
+        Node content = new ExtendedContent(
+            UI.Icon(icon).Width(iconSize).Height(iconSize),
+            UI.Text(label).TextStyle(typography), inset, gap, height, endInset, expanded);
+        return Build(label, content, onClick, height, height, styleIndex);
     }
 
     private static Node Icon(string name, VectorPath icon, Action onClick, float side, float iconSide)
@@ -46,6 +89,7 @@ public static class MaterialFab
     {
         Node body = UI.Stack(content).MinWidth(width).MinHeight(height).AlignItems(Align.Center)
             .Style(MaterialFabStyles.For(styleIndex));
+        body.ClipsContent = true;
         var ripple = new MaterialRipple(MaterialColors.OnPrimaryContainer, MaterialFabStyles.ShapeFor(styleIndex))
         {
             DisabledFill = MaterialColors.OnSurface,
@@ -86,18 +130,85 @@ public static class MaterialFab
         }
     }
 
-    /// <summary>Regular Extended FAB content: 16 px start, 20 px end, 12 px icon-label space.</summary>
+    /// <summary>Expressive Extended FAB dimensions.</summary>
+    public enum ExtendedFabSize
+    {
+        /// <summary>56 px high, with a 24 px icon.</summary>
+        Small,
+        /// <summary>80 px high, with a 28 px icon.</summary>
+        Medium,
+        /// <summary>96 px high, with a 32 px icon.</summary>
+        Large,
+    }
+
     private sealed class ExtendedContent : Layout
     {
         private readonly Node _icon;
         private readonly Node _text;
+        private readonly float _inset, _gap, _height, _endInset;
+        private Animated<float>? _widthProgress;
+        private Animated<float>? _labelAlpha;
+        private float _widthValue = 1, _alphaValue = 1;
+        private bool _expanded;
+        private readonly Func<bool>? _expandedSource;
+        private Effect? _expandedEffect, _widthEffect, _alphaEffect;
 
-        public ExtendedContent(Node icon, Node text)
+        public ExtendedContent(Node icon, Node text, float inset, float gap, float height, float endInset, Func<bool>? expanded = null, float minWidth = 0)
         {
             _icon = icon;
             _text = text;
+            _inset = inset; _gap = gap; _height = height; _endInset = endInset; _minWidth = minWidth;
             AddChild(icon);
             AddChild(text);
+            _expandedSource = expanded;
+        }
+
+        private readonly float _minWidth;
+
+        protected override void OnMount()
+        {
+            if (_expandedSource is null || _widthProgress is not null) return;
+            _expanded = _expandedSource();
+            _widthValue = _alphaValue = _expanded ? 1 : 0;
+            _text.Opacity(_alphaValue);
+            _widthProgress = Animated.Create(_widthValue, WindowHost?.Clock);
+            _labelAlpha = Animated.Create(_alphaValue, WindowHost?.Clock);
+            _expandedEffect = Effect.Start(() => SetExpanded(_expandedSource()));
+            _widthEffect = Effect.Start(() => { _widthValue = _widthProgress.Value; InvalidateLayout(); });
+            _alphaEffect = Effect.Start(() => { _alphaValue = _labelAlpha.Value; _text.Opacity(_alphaValue); });
+        }
+
+        protected override void OnUnmount()
+        {
+            _expandedEffect?.Dispose(); _expandedEffect = null;
+            _widthEffect?.Dispose(); _widthEffect = null;
+            _alphaEffect?.Dispose(); _alphaEffect = null;
+            _widthProgress?.Stop(); _widthProgress = null;
+            _labelAlpha?.Stop(); _labelAlpha = null;
+        }
+
+        private void SetExpanded(bool expanded)
+        {
+            if (_expanded == expanded) return;
+            _expanded = expanded;
+            float target = expanded ? 1 : 0;
+            if (_widthProgress is null || _labelAlpha is null)
+            {
+                _widthValue = _alphaValue = target;
+                InvalidateLayout(); InvalidatePaint();
+                return;
+            }
+            if (WindowHost?.Clock.ReducesMotion == true)
+            {
+                _widthProgress!.SnapTo(target);
+                _labelAlpha!.SnapTo(target);
+            }
+            else
+            {
+                _ = _widthProgress!.AnimateTo(target, MaterialMotion.SpatialFast);
+                _ = _labelAlpha!.AnimateTo(target, MaterialMotion.EffectsFast);
+            }
+            InvalidateLayout();
         }
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
@@ -108,15 +219,21 @@ public static class MaterialFab
             {
                 LayoutChild child = children[i];
                 if (ReferenceEquals(child.Node, _icon)) iconSize = child.Measure(constraints);
-                else if (ReferenceEquals(child.Node, _text)) textSize = child.Measure(constraints);
             }
-
+            float availableLabelWidth = float.IsPositiveInfinity(constraints.MaxWidth)
+                ? float.PositiveInfinity
+                : MathF.Max(0, constraints.MaxWidth - _inset - iconSize.Width - _gap - _endInset);
+            Constraints textConstraints = new(0, availableLabelWidth, 0, constraints.MaxHeight);
+            for (int i = 0; i < children.Count; i++)
+                if (ReferenceEquals(children[i].Node, _text)) textSize = children[i].Measure(textConstraints);
+            float progress = _widthProgress?.Value ?? _widthValue;
+            float expandedWidth = MathF.Max(MathF.Max(_height, _minWidth), _inset + iconSize.Width + _gap + textSize.Width + _endInset);
             Size size = constraints.Constrain(new Size(
-                MathF.Max(80, 16 + iconSize.Width + 12 + textSize.Width + 20),
-                MathF.Max(56, MathF.Max(iconSize.Height, textSize.Height))));
+                MathF.Max(MathF.Max(_height, _minWidth), MathF.Max(_height, _minWidth) + (expandedWidth - MathF.Max(_height, _minWidth)) * progress),
+                MathF.Max(_height, MathF.Max(iconSize.Height, textSize.Height))));
             // LayoutChild.Place uses logical start coordinates and mirrors them for RTL.
-            const float iconX = 16;
-            float textX = iconX + iconSize.Width + 12;
+            float iconX = _inset + ((_height - iconSize.Width) / 2 - _inset) * (1 - progress);
+            float textX = _inset + iconSize.Width + _gap;
             for (int i = 0; i < children.Count; i++)
             {
                 LayoutChild child = children[i];
@@ -125,6 +242,7 @@ public static class MaterialFab
             }
             return size;
         }
+
     }
 
     private sealed class FabBehavior(FabTarget root, Node visual, MaterialRipple ripple)

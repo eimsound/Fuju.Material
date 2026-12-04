@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Fuju.Accessibility;
 using Fuju;
 using Fuju.Input;
+using Fuju.Graphics;
 using Fuju.Platform;
 using Fuju.Testing;
 using Fuju.Theming;
@@ -19,6 +20,88 @@ public sealed class MaterialTimePickerTests
         return ((float)dialType.GetProperty("HandIndex")!.GetValue(picker.ClockFace)!,
             (float)dialType.GetProperty("HandRadius")!.GetValue(picker.ClockFace)!,
             (float)dialType.GetProperty("HandTargetRadius")!.GetValue(picker.ClockFace)!);
+    }
+
+    [TestMethod]
+    public void InputEditorLocalAppearanceTracksFocusAndInvalidState()
+    {
+        static void AssertBorder(Image image, Rect bounds, Color expected, string state, float inset = 1.5f)
+        {
+            (string Side, int X, int Y)[] points =
+            [
+                ("top", (int)(bounds.X + bounds.Width / 2), (int)MathF.Floor(bounds.Y + inset)),
+                ("right", (int)MathF.Floor(bounds.Right - inset), (int)(bounds.Y + bounds.Height / 2)),
+                ("bottom", (int)(bounds.X + bounds.Width / 2), (int)MathF.Floor(bounds.Bottom - inset)),
+                ("left", (int)MathF.Floor(bounds.X + inset), (int)(bounds.Y + bounds.Height / 2)),
+            ];
+            foreach (var (side, x, y) in points)
+            {
+                Pixel actual = image[x, y];
+                Console.WriteLine($"BORDER {state} {side} ({x},{y}) bounds X={bounds.X} Y={bounds.Y} W={bounds.Width} H={bounds.Height} rgba={actual}");
+                Assert.IsLessThanOrEqualTo(18, Pixel.Distance(Pixel.Of(expected), actual),
+                    $"{state} {side} border at ({x},{y}), editor bounds X={bounds.X}, Y={bounds.Y}, W={bounds.Width}, H={bounds.Height}: expected {expected}, got {actual}");
+            }
+        }
+
+        static int Count(Image image, Rect bounds, Color color)
+        {
+            Pixel expected = Pixel.Of(color);
+            int count = 0;
+            for (int y = (int)bounds.Y + 2; y < (int)bounds.Bottom - 2; y++)
+            for (int x = (int)bounds.X + 2; x < (int)bounds.Right - 2; x++)
+                if (Pixel.Distance(expected, image[x, y]) <= 12) count++;
+            return count;
+        }
+
+        var state = new MaterialTimePickerState(new TimeOnly(9, 5), false) { Mode = MaterialTimePickerDisplayMode.Input };
+        MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+        using UITest ui = UITest.Mount(() => Column(picker).Theme(MaterialTheme.Light), new Size(420, 340));
+        Rect hourBounds = UITest.BoundsOf(picker.HourInput);
+        Rect minuteBounds = UITest.BoundsOf(picker.MinuteInput);
+
+        Assert.IsTrue(ui.Focus(picker.HourInput));
+        ui.Window.Press(Key.End);
+        ui.RunUntilIdle(); ui.RunAnimations(); ui.RunUntilIdle();
+        Assert.AreEqual("9", picker.HourInput.Text);
+        Assert.IsTrue(picker.HourInput.IsFocused);
+        Assert.AreEqual(picker.HourInput.Selection.Caret, picker.HourInput.Selection.Anchor);
+        Image focused = ui.Capture();
+        AssertBorder(focused, hourBounds, MaterialTheme.Light.Get(MaterialColors.Primary), "focused valid");
+        Assert.IsGreaterThan(100, Count(focused, hourBounds, MaterialTheme.Light.Get(MaterialColors.PrimaryContainer)));
+        Assert.IsGreaterThan(0, Count(focused, hourBounds, MaterialTheme.Light.Get(MaterialColors.OnPrimaryContainer)));
+
+        ui.Window.Click(new Point(minuteBounds.X + minuteBounds.Width / 2, minuteBounds.Y + minuteBounds.Height / 2));
+        ui.Window.Press(Key.End);
+        ui.RunUntilIdle(); ui.RunAnimations(); ui.RunUntilIdle();
+        Image unfocused = ui.Capture();
+        Assert.IsFalse(picker.HourInput.IsFocused);
+        Assert.IsGreaterThan(100, Count(unfocused, hourBounds, MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHighest)));
+        Assert.IsGreaterThan(0, Count(unfocused, hourBounds, MaterialTheme.Light.Get(MaterialColors.OnSurface)));
+
+        ui.PressShortcut(Key.FromCodePoint('A'));
+        ui.Type("80");
+        ui.Window.Press(Key.End);
+        ui.RunUntilIdle(); ui.RunAnimations(); ui.RunUntilIdle();
+        Assert.IsFalse(picker.IsInputValid);
+        Assert.AreEqual(new TimeOnly(9, 8), state.Time, "the canonical state retains per-keystroke valid updates");
+        Image error = ui.Capture();
+        AssertBorder(error, minuteBounds, MaterialTheme.Light.Get(MaterialColors.Error), "focused invalid");
+        Assert.IsGreaterThan(100, Count(error, minuteBounds, MaterialTheme.Light.Get(MaterialColors.ErrorContainer)));
+        Assert.IsGreaterThan(0, Count(error, minuteBounds, MaterialTheme.Light.Get(MaterialColors.Error)));
+
+        AssertBorder(error, minuteBounds, MaterialTheme.Light.Get(MaterialColors.Error), "focused invalid");
+        ui.PressShortcut(Key.FromCodePoint('A'));
+        ui.Type("05");
+        ui.Window.Press(Key.End);
+        ui.RunUntilIdle(); ui.RunAnimations(); ui.RunUntilIdle();
+        Assert.IsTrue(picker.IsInputValid);
+        AssertBorder(ui.Capture(), minuteBounds, MaterialTheme.Light.Get(MaterialColors.Primary), "focused recovered");
+
+        ui.Window.Click(new Point(hourBounds.X + hourBounds.Width / 2, hourBounds.Y + hourBounds.Height / 2));
+        ui.RunUntilIdle(); ui.RunAnimations(); ui.RunUntilIdle();
+        Assert.IsTrue(picker.HourInput.IsFocused);
+        Assert.IsFalse(picker.MinuteInput.IsFocused);
+        AssertBorder(ui.Capture(), minuteBounds, MaterialTheme.Light.Get(MaterialColors.Outline), "blurred", 0.5f);
     }
 
     [TestMethod]

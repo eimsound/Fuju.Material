@@ -238,6 +238,8 @@ public static class MaterialIconButton
         public void Attach(string name, Action? onClick)
         {
             root.VisualMeasured = size => morph.Layout(size);
+            // Source: Ours. Desktop pointer affordance; Material's touch guidance has no cursor concept.
+            root.Cursor(CursorShape.PointingHand);
             root.AccessibleName(name);
             if (toggle)
             {

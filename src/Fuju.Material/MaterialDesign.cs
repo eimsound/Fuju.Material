@@ -125,6 +125,34 @@ public class MaterialPopupPresenter : PopupPresenter
         .BackgroundInsideBorder()
         .CornerRadius(MaterialShapes.Small)
         .Elevation(ThemeElevation.Popup));
+
+    /// <inheritdoc/>
+    public override Node ToolTip(Node content) => MaterialTooltipStyles.Plain(content);
+}
+
+/// <summary>The shared, frozen plain tooltip style and its content surface.</summary>
+internal static class MaterialTooltipStyles
+{
+    private static readonly Style s_plain = CreatePlainStyle();
+
+    private static Style CreatePlainStyle()
+    {
+        var style = new Style()
+        .Background(MaterialColors.InverseSurface)
+        .Foreground(MaterialColors.InverseOnSurface)
+        .CornerRadius(MaterialShapes.ExtraSmall)
+        .TextStyle(MaterialTypography.BodySmall);
+        style.Freeze();
+        return style;
+    }
+
+    internal static Node Plain(Node content) => UI.Stack(content)
+        .Padding(8, 4, 8, 4)
+        .Style(s_plain)
+        .MinWidth(40)
+        .MinHeight(24)
+        // Source: androidx.compose.material3 TooltipDefaults.plainTooltipMaxWidth (Tooltip.kt), 200.dp.
+        .MaxWidth(200);
 }
 
 /// <summary>Material-sized rows using the core menu's keyboard, accessibility and item structure.</summary>

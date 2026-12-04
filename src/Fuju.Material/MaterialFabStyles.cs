@@ -9,7 +9,7 @@ namespace Fuju.Material;
 /// <remarks>Compose FABs use ElevationTokens.Level3 (6 px) at rest and Level4 (8 px) while hovered. Ours: shadow layer offsets and opacity approximate the platform shadow.</remarks>
 internal static class MaterialFabStyles
 {
-    private static readonly Style?[] s_styles = new Style?[4];
+    private static readonly Style?[] s_styles = new Style?[6];
     private static readonly Motion ElevationIn = Motion.Milliseconds(120, MaterialMotion.Legacy); // Source: internal/Elevation.kt, DefaultIncomingSpec.
     private static readonly Motion ElevationOut = Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0, 0.60f, 1)); // Source: internal/Elevation.kt, DefaultOutgoingSpec.
 
@@ -29,9 +29,10 @@ internal static class MaterialFabStyles
 
     public static MetricToken ShapeFor(int index)
     {
-        // Source: FabSmallTokens CornerMedium (12), FabBaselineTokens CornerLarge (16), FabLargeTokens
-        // CornerExtraLarge (28), and ExtendedFabPrimaryTokens CornerLarge (16).
-        return index switch { 1 => MaterialShapes.Medium, 2 => MaterialShapes.ExtraLarge, _ => MaterialShapes.Large };
+        // Pinned ExtendedFabSmallTokens/ExtendedFabPrimaryTokens use CornerLarge (16). ExtendedFabMediumTokens
+        // names CornerLargeIncreased but keeps it commented as unavailable; use the available CornerLarge token.
+        // ExtendedFabLargeTokens uses CornerExtraLarge (28). Icon FABs use FabSmall/large tokens as below.
+        return index switch { 1 => MaterialShapes.Medium, 2 => MaterialShapes.ExtraLarge, 5 => MaterialShapes.ExtraLarge, _ => MaterialShapes.Large };
     }
 
     private static Style Build(int index)

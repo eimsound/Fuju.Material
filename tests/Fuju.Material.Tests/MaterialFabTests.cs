@@ -2,6 +2,8 @@ using Fuju.Accessibility;
 using Fuju.Graphics;
 using Fuju.Testing;
 using Fuju.Theming;
+using System.Reflection;
+using System.Diagnostics.CodeAnalysis;
 using static Fuju.UI;
 
 namespace Fuju.Material.Tests;
@@ -72,6 +74,171 @@ public sealed class MaterialFabTests
         Assert.AreEqual(16, iconBounds.X - bodyBounds.X, .5f, "regular extended FAB start padding");
         Assert.AreEqual(12, textBounds.X - iconBounds.Right, .5f, "icon-label spacing");
         Assert.AreEqual(20, bodyBounds.Right - textBounds.Right, .5f, "regular extended FAB end padding");
+    }
+
+    [TestMethod]
+    public void ExpressiveExtendedFabVariantsUsePinnedDimensionsAndTypographyMetrics()
+    {
+        (MaterialFab.ExtendedFabSize Size, float Height, float Icon, float Inset, float Gap, float TypeHeight)[] variants =
+        [
+            (MaterialFab.ExtendedFabSize.Small, 56, 24, 16, 8, 24),
+            (MaterialFab.ExtendedFabSize.Medium, 80, 28, 26, 16, 28),
+            (MaterialFab.ExtendedFabSize.Large, 96, 32, 28, 20, 32),
+        ];
+        foreach (var v in variants)
+        {
+            Node fab = MaterialFab.Extended("Create", Glyphs.Add, static () => { }, v.Size);
+            using var ui = UITest.Mount(() => Column(fab), new Size(320, 140));
+            Node body = fab.Children[0].Children[1];
+            Node icon = body.Children[0].Children[0];
+            Node text = body.Children[0].Children[1];
+            Assert.AreEqual(v.Height, body.Bounds.Height, .01f);
+            Assert.IsGreaterThanOrEqualTo(v.Height, body.Bounds.Width);
+            Assert.AreEqual(v.Icon, icon.Bounds.Width, .01f);
+            Assert.AreEqual(v.Icon, icon.Bounds.Height, .01f);
+            Assert.AreEqual(v.Inset, icon.Bounds.X - body.Bounds.X, .5f);
+            Assert.AreEqual(v.Gap, text.Bounds.X - icon.Bounds.Right, .5f);
+            Assert.IsTrue(text.Bounds.Height <= v.TypeHeight, $"text role line height should fit expected token for {v.Size}");
+            Assert.AreEqual(SemanticRole.Button, ui.FindAccessible(SemanticRole.Button, "Create").Role);
+        }
+    }
+
+    [TestMethod]
+    public void ControlledExtendedFabAnimatesAndReversesContinuously()
+    {
+        AppTheme.ReducesMotion = false;
+        var expansion = new MaterialFab.ExtendedFabExpansion();
+        int calls = 0;
+        Node fab = MaterialFab.Extended("Create", Glyphs.Add, () => calls++, MaterialFab.ExtendedFabSize.Small, expansion);
+        using var ui = UITest.Mount(() => Column(fab), new Size(220, 100));
+        Node body = fab.Children[0].Children[1];
+        Node label = body.Children[0].Children[1];
+        float fullWidth = body.Bounds.Width;
+        Assert.AreEqual(1, Opacity(label), .01f);
+        expansion.Expanded = false;
+        ui.Window.Frame();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(8));
+        float collapsedMid = body.Bounds.Width;
+        float collapseAlpha = Opacity(label);
+        Assert.IsTrue(collapsedMid < fullWidth && collapsedMid > 56, $"collapse first sample {collapsedMid}");
+        Assert.IsTrue(collapseAlpha > 0 && collapseAlpha < 1, $"collapse alpha {collapseAlpha}");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(8));
+        float collapsedLater = body.Bounds.Width;
+        Assert.IsTrue(collapsedLater < collapsedMid && collapsedLater > 56, $"collapse later sample {collapsedLater}");
+        float atReverse = body.Bounds.Width;
+        float alphaAtReverse = Opacity(label);
+        expansion.Expanded = true;
+        Assert.AreEqual(atReverse, body.Bounds.Width, .1f, "reversal begins at current width");
+        Assert.AreEqual(alphaAtReverse, Opacity(label), .01f, "label alpha is continuous at reversal");
+        ui.Window.Frame();
+        List<float> reverseSamples = [];
+        List<float> reverseAlphas = [];
+        foreach (int ms in new[] { 8, 24, 48, 80, 120, 160 })
+        {
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(ms));
+            reverseSamples.Add(body.Bounds.Width);
+            reverseAlphas.Add(Opacity(label));
+        }
+        Assert.IsTrue(reverseSamples.Any(w => w > 56 && w < fullWidth), $"reverse samples: {string.Join(",", reverseSamples)}");
+        Assert.IsTrue(reverseAlphas.Any(a => a > 0 && a < 1), $"reverse alpha samples: {string.Join(",", reverseAlphas)}");
+        Assert.IsTrue(reverseSamples.Skip(4).Any(w => w > collapsedLater), $"reverse should recover after spring inertia: {string.Join(",", reverseSamples)}");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        Assert.AreEqual(fullWidth, body.Bounds.Width, .1f);
+        Assert.AreEqual(1, Opacity(label), .01f);
+    }
+
+    [TestMethod]
+    public void ControlledExtendedFabKeepsKeyboardFocusAndActivation()
+    {
+        var expansion = new MaterialFab.ExtendedFabExpansion(); int calls = 0;
+        Node fab = MaterialFab.Extended("Create", Glyphs.Add, () => calls++, MaterialFab.ExtendedFabSize.Small, expansion);
+        using var ui = UITest.Mount(() => Column(fab), new Size(220, 100));
+        Assert.IsTrue(ui.Tab()); expansion.Expanded = false; ui.RunUntilIdle();
+        Assert.IsTrue(fab.IsFocused);
+        ui.Window.KeyDown(Fuju.Key.Enter); ui.Window.KeyUp(Fuju.Key.Enter);
+        Assert.AreEqual(1, calls);
+        Assert.AreEqual(SemanticRole.Button, ui.FindAccessible(SemanticRole.Button, "Create").Role);
+    }
+
+    [TestMethod]
+    public void ControlledExtendedFabReducedMotionSnapsToCollapsedEndpoint()
+    {
+        AppTheme.ReducesMotion = true;
+        var expansion = new MaterialFab.ExtendedFabExpansion();
+        Node fab = MaterialFab.Extended("Create", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small, expansion);
+        using var ui = UITest.Mount(() => Column(fab), new Size(220, 100)); Node body = fab.Children[0].Children[1];
+        expansion.Expanded = false; ui.RunUntilIdle(); ui.Window.Frame();
+        Assert.AreEqual(56, body.Bounds.Width, .1f);
+        Assert.AreEqual(0, Opacity(body.Children[0].Children[1]), .01f);
+    }
+
+    [TestMethod]
+    public void ControlledExtendedFabTracksScrollAndMirrorsInRtl()
+    {
+        var expansion = new MaterialFab.ExtendedFabExpansion();
+        AppTheme.ReducesMotion = true;
+        ScrollViewNode scroll = ScrollView(Column(Enumerable.Range(0, 20).Select(i => Text($"Line {i}")).ToArray()), ScrollAxes.Vertical).Height(100);
+        Node fab = MaterialFab.Extended("Create", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small, expansion);
+        using (var ui = UITest.Mount(() => Column(fab, scroll), new Size(220, 220)))
+        {
+            scroll.OnScroll(e => expansion.Expanded = e.DeltaY < 0);
+            Assert.IsTrue(ui.Focus(fab));
+            float expandedWidth = fab.Children[0].Children[1].Bounds.Width;
+            ui.Scroll(scroll, 0, 48); ui.RunUntilIdle();
+            Assert.IsGreaterThan(0, scroll.ScrollOffset.Y);
+            Assert.IsFalse(expansion.Expanded);
+            Assert.AreEqual(56, fab.Children[0].Children[1].Bounds.Width, .1f);
+            Assert.AreEqual(0, Opacity(fab.Children[0].Children[1].Children[0].Children[1]), .01f);
+            Assert.IsTrue(fab.IsFocused);
+            ui.Scroll(scroll, 0, -48); ui.RunUntilIdle();
+            Assert.AreEqual(0, scroll.ScrollOffset.Y, .1f);
+            Assert.IsTrue(expansion.Expanded);
+            Assert.AreEqual(expandedWidth, fab.Children[0].Children[1].Bounds.Width, .1f);
+            Assert.AreEqual(1, Opacity(fab.Children[0].Children[1].Children[0].Children[1]), .01f);
+            Assert.IsTrue(fab.IsFocused);
+        }
+
+        using var rtl = UITest.Mount(() => Column(MaterialFab.Extended("Create", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small).Direction(LayoutDirection.RightToLeft)), new Size(220, 100));
+        Node bodyRtl = rtl.Root.Children[0].Children[0].Children[1];
+        Rect bounds = UITest.BoundsOf(bodyRtl), icon = UITest.BoundsOf(bodyRtl.Children[0].Children[0]);
+        Assert.AreEqual(16, bounds.Right - icon.Right, .5f);
+    }
+
+    [TestMethod]
+    public void ControlledExtendedFabUnmountsSubscriptionsAndRemountsAtLatestTarget()
+    {
+        var expansion = new Signal<bool>(true);
+        var mounted = new Signal<bool>(true);
+        Node fab = MaterialFab.Extended("Create", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small, () => expansion.Value);
+        using var ui = UITest.Mount(() => Column(Dynamic(() => mounted.Value ? fab : Spacer().Width(1).Height(1))), new Size(220, 100));
+        mounted.Value = false; ui.RunUntilIdle();
+        expansion.Value = false; ui.RunUntilIdle();
+        mounted.Value = true; ui.RunUntilIdle();
+        Node body = fab.Children[0].Children[1];
+        Assert.AreEqual(56, body.Bounds.Width, .1f);
+        Assert.AreEqual(0, Opacity(body.Children[0].Children[1]), .01f);
+    }
+
+    [TestMethod]
+    public void NarrowExpressiveLabelsStayWithinRoundedClippedSurfaceInBothDirections()
+    {
+        foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
+        {
+            Node fab = MaterialFab.Extended("A label that cannot fit", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small).Direction(direction);
+            using var ui = UITest.Mount(() => Column(fab), new Size(84, 90));
+            Node body = fab.Children[0].Children[1];
+            Assert.IsTrue(body.ClipsContent);
+            Assert.IsLessThanOrEqualTo(84, body.Bounds.Width);
+            Rect b = UITest.BoundsOf(body), t = UITest.BoundsOf(body.Children[0].Children[1]);
+            Assert.IsTrue(t.X >= b.X - .1f && t.Right <= b.Right + .1f, $"label bounds {t}, surface {b}, direction {direction}");
+        }
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The untrimmed headless test inspects Fuju's internal resolved style opacity.")]
+    private static float Opacity(Node node)
+    {
+        object style = typeof(Node).GetMethod("PeekStyle", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(node, null)!;
+        return (float)style.GetType().GetField("Opacity")!.GetValue(style)!;
     }
 
     [TestMethod]
