@@ -1,10 +1,14 @@
-/// <summary>How a sheet measures itself, and how far a drag retracts it before it is thrown away.</summary>
+/// <summary>
+/// A sheet's measurements: the height it leaves visible at its peek stop, the share of the height its expanded stop
+/// takes, and the share of it a drag must retract before it is thrown away.
+/// </summary>
 /// <remarks>
-/// The peek height is the reference's <c>SheetDefaults.SheetPeekHeight</c>. The two shares are ours: the pinned source
-/// settles a released drag on its anchors instead of letting a sheet rest part way open, so this package states its own
-/// numbers and lets a caller set them.
+/// Measurements, in the same sense as <c>MaterialSliderMetrics</c>, not switches: everything here is a length or a share
+/// of the sheet's own size, so a caller changes how the sheet measures itself without changing what it does. The peek height is
+/// the reference's <c>SheetDefaults.SheetPeekHeight</c>; the two shares are ours, because the pinned source settles a
+/// released drag on its anchors instead of letting a sheet rest part way open.
 /// </remarks>
-public readonly struct MaterialSheetOptions : IEquatable<MaterialSheetOptions>
+public readonly struct MaterialSheetMetrics : IEquatable<MaterialSheetMetrics>
 {
     /// <summary>The height a sheet leaves visible at its peek stop, in logical pixels, from <c>SheetPeekHeight</c>.</summary>
     public const float DefaultPeekHeight = 56;
@@ -24,7 +28,7 @@ public readonly struct MaterialSheetOptions : IEquatable<MaterialSheetOptions>
     /// <param name="expandedShare">The share of the height the expanded stop takes, from .1 to 1.</param>
     /// <param name="retractShare">The share of a modal sheet a drag must retract to dismiss it, from .1 to 1.</param>
     /// <exception cref="ArgumentOutOfRangeException">A measurement is not a finite length, or a share is outside .1 to 1.</exception>
-    public MaterialSheetOptions(float? peekHeight = null, float? expandedShare = null, float? retractShare = null)
+    public MaterialSheetMetrics(float? peekHeight = null, float? expandedShare = null, float? retractShare = null)
     {
         _peekHeight = peekHeight ?? DefaultPeekHeight;
         _expandedShare = expandedShare ?? DefaultExpandedShare;
@@ -38,7 +42,7 @@ public readonly struct MaterialSheetOptions : IEquatable<MaterialSheetOptions>
     }
 
     /// <summary>The measurements a sheet uses when a caller names none.</summary>
-    public static MaterialSheetOptions Default { get; } = new(DefaultPeekHeight, DefaultExpandedShare, DefaultRetractShare);
+    public static MaterialSheetMetrics Default { get; } = new(DefaultPeekHeight, DefaultExpandedShare, DefaultRetractShare);
 
     /// <summary>The height a sheet leaves visible at its peek stop, in logical pixels.</summary>
     public float PeekHeight => _peekHeight;
@@ -55,23 +59,23 @@ public readonly struct MaterialSheetOptions : IEquatable<MaterialSheetOptions>
     /// <param name="peekHeight">The height left visible at the peek stop, or <see langword="null"/> to keep it.</param>
     /// <param name="expandedShare">The share of the height the expanded stop takes, or <see langword="null"/> to keep it.</param>
     /// <param name="retractShare">The share a drag must retract, or <see langword="null"/> to keep it.</param>
-    public MaterialSheetOptions With(float? peekHeight = null, float? expandedShare = null, float? retractShare = null) =>
+    public MaterialSheetMetrics With(float? peekHeight = null, float? expandedShare = null, float? retractShare = null) =>
         new(peekHeight ?? PeekHeight, expandedShare ?? ExpandedShare, retractShare ?? RetractShare);
 
     /// <inheritdoc/>
-    public bool Equals(MaterialSheetOptions other) =>
+    public bool Equals(MaterialSheetMetrics other) =>
         PeekHeight.Equals(other.PeekHeight) && ExpandedShare.Equals(other.ExpandedShare)
         && RetractShare.Equals(other.RetractShare);
 
     /// <inheritdoc/>
-    public override bool Equals(object? obj) => obj is MaterialSheetOptions other && Equals(other);
+    public override bool Equals(object? obj) => obj is MaterialSheetMetrics other && Equals(other);
 
     /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(PeekHeight, ExpandedShare, RetractShare);
 
     /// <summary>Whether two sets of measurements are the same.</summary>
-    public static bool operator ==(MaterialSheetOptions left, MaterialSheetOptions right) => left.Equals(right);
+    public static bool operator ==(MaterialSheetMetrics left, MaterialSheetMetrics right) => left.Equals(right);
 
     /// <summary>Whether two sets of measurements differ.</summary>
-    public static bool operator !=(MaterialSheetOptions left, MaterialSheetOptions right) => !left.Equals(right);
+    public static bool operator !=(MaterialSheetMetrics left, MaterialSheetMetrics right) => !left.Equals(right);
 }

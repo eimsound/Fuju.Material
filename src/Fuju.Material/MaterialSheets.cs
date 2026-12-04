@@ -48,8 +48,8 @@ public static class MaterialBottomSheet
     /// <summary>Creates a standard bottom sheet alongside the caller's content.</summary>
     /// <remarks>
     /// The sheet's stops are measured against the height it is given: its peek stop is <see
-    /// cref="MaterialSheetOptions.PeekHeight"/> (56 dp, SheetDefaults' SheetPeekHeight) and its expanded stop is <see
-    /// cref="MaterialSheetOptions.ExpandedShare"/> of it, so give it a bounded height (<c>.Height(360)</c>, a stretched
+    /// cref="MaterialSheetMetrics.PeekHeight"/> (56 dp, SheetDefaults' SheetPeekHeight) and its expanded stop is <see
+    /// cref="MaterialSheetMetrics.ExpandedShare"/> of it, so give it a bounded height (<c>.Height(360)</c>, a stretched
     /// row, a window-sized region). In an unbounded column it can only be as tall as its own content and the stops
     /// coincide, so the handle has nothing to move. Dragging the handle resizes the sheet freely and leaves it where it
     /// is released, so it can rest part way open; a tap switches between the two stops.
@@ -58,12 +58,12 @@ public static class MaterialBottomSheet
     /// <param name="sheet">The sheet's own content, which scrolls inside it.</param>
     /// <param name="onClose">Closes the sheet.</param>
     /// <param name="state">The sheet's stop and height, if the caller keeps it; a new one otherwise.</param>
-    /// <param name="options">How tall each stop is; the Material measurements when omitted.</param>
-    public static Node Standard(Node content, Node sheet, Action onClose, MaterialBottomSheetState? state = null, MaterialSheetOptions? options = null)
+    /// <param name="metrics">How tall each stop is; the Material measurements when omitted.</param>
+    public static Node Standard(Node content, Node sheet, Action onClose, MaterialBottomSheetState? state = null, MaterialSheetMetrics? metrics = null)
     {
         ArgumentNullException.ThrowIfNull(content); ArgumentNullException.ThrowIfNull(sheet); ArgumentNullException.ThrowIfNull(onClose);
         state ??= new MaterialBottomSheetState();
-        options ??= MaterialSheetOptions.Default;
+        metrics ??= MaterialSheetMetrics.Default;
         // Ours: the shared handle is the button that cycles the sheet's stops, so the resize affordance has a keyboard
         // alternative, which the accessibility guidance asks for. One gesture carries it — the layout below turns a
         // press that stays put into a stop change and a press that moves into a resize — so it carries no click of its
@@ -81,18 +81,18 @@ public static class MaterialBottomSheet
             .CornerRadius(new RelativeCornerRadii(SheetMetrics.CornerRadius, SheetMetrics.CornerRadius, 0, 0))
             .TestId("material-sheet-surface");
         panel.Role(SemanticRole.Dialog).Semantics(s => s.Name("Bottom sheet").Modal(false));
-        return new MaterialStandardBottomLayout(content, panel, MaximumWidth, state, handle, options.Value);
+        return new MaterialStandardBottomLayout(content, panel, MaximumWidth, state, handle, metrics.Value);
     }
     /// <summary>Shows a modal bottom sheet over the current window and returns a handle to close it.</summary>
     /// <param name="host">The window to show it over.</param>
     /// <param name="content">The sheet's content, which scrolls inside it.</param>
     /// <param name="accessibleName">The dialog's name.</param>
     /// <param name="onDismiss">Runs once the sheet has closed.</param>
-    /// <param name="options">How far a drag must retract the sheet to dismiss it; the Material measurements when omitted.</param>
-    public static MaterialSheetSession Show(WindowHost host, Node content, string accessibleName = "Bottom sheet", Action? onDismiss = null, MaterialSheetOptions? options = null)
+    /// <param name="metrics">How far a drag must retract the sheet to dismiss it; the Material measurements when omitted.</param>
+    public static MaterialSheetSession Show(WindowHost host, Node content, string accessibleName = "Bottom sheet", Action? onDismiss = null, MaterialSheetMetrics? metrics = null)
     {
         ArgumentNullException.ThrowIfNull(host); ArgumentNullException.ThrowIfNull(content);
-        return MaterialSheetSession.Show(host, content, SheetEdge.Bottom, accessibleName, onDismiss, options: options);
+        return MaterialSheetSession.Show(host, content, SheetEdge.Bottom, accessibleName, onDismiss, metrics: metrics);
     }
 }
 
@@ -253,7 +253,7 @@ internal sealed class MaterialStandardBottomLayout : Layout
 
     private readonly float _maxWidth;
     private readonly MaterialBottomSheetState _state;
-    private readonly MaterialSheetOptions _options;
+    private readonly MaterialSheetMetrics _metrics;
     private float _heightProgress;
     private Animated<float>? _height;
     private Effect? _heightEffect;
@@ -264,11 +264,11 @@ internal sealed class MaterialStandardBottomLayout : Layout
     /// <summary>How tall the sheet is between its two stops, which is what a drag's travel is a share of.</summary>
     private float Range => MathF.Max(1, _expanded - _peek);
 
-    public MaterialStandardBottomLayout(Node content, Node panel, float maxWidth, MaterialBottomSheetState state, Node handle, MaterialSheetOptions options)
+    public MaterialStandardBottomLayout(Node content, Node panel, float maxWidth, MaterialBottomSheetState state, Node handle, MaterialSheetMetrics metrics)
     {
         _maxWidth = maxWidth;
         _state = state;
-        _options = options;
+        _metrics = metrics;
         AddChild(content);
         AddChild(panel);
         AttachHandleDrag(handle);
@@ -356,8 +356,8 @@ internal sealed class MaterialStandardBottomLayout : Layout
         float panelWidth = Math.Min(size.Width, _maxWidth);
         children[0].Measure(new Constraints(size.Width, size.Width, size.Height, size.Height));
         children[0].Place(0, 0);
-        float expandedHeight = Math.Min(size.Height, Math.Max(MinimumExpanded, size.Height * _options.ExpandedShare));
-        float peekHeight = Math.Min(expandedHeight, Math.Max(0, _options.PeekHeight));
+        float expandedHeight = Math.Min(size.Height, Math.Max(MinimumExpanded, size.Height * _metrics.ExpandedShare));
+        float peekHeight = Math.Min(expandedHeight, Math.Max(0, _metrics.PeekHeight));
         _expanded = expandedHeight;
         _peek = peekHeight;
         float panelHeight = peekHeight + (expandedHeight - peekHeight) * Math.Clamp(_heightProgress, 0, 1);
@@ -383,10 +383,10 @@ public static class MaterialSideSheet
         return layout;
     }
     /// <summary>Shows a modal side sheet over the current window.</summary>
-    public static MaterialSheetSession ShowModal(WindowHost host, Node content, string accessibleName = "Side sheet", Action? onDismiss = null, bool? rightToLeft = null, MaterialSheetOptions? options = null)
+    public static MaterialSheetSession ShowModal(WindowHost host, Node content, string accessibleName = "Side sheet", Action? onDismiss = null, bool? rightToLeft = null, MaterialSheetMetrics? metrics = null)
     {
         ArgumentNullException.ThrowIfNull(host); ArgumentNullException.ThrowIfNull(content);
-        return MaterialSheetSession.Show(host, content, SheetEdge.Side, accessibleName, onDismiss, rightToLeft, options);
+        return MaterialSheetSession.Show(host, content, SheetEdge.Side, accessibleName, onDismiss, rightToLeft, metrics);
     }
 }
 
@@ -425,9 +425,9 @@ public sealed class MaterialSheetSession : IDisposable
         if (_returnFocus is { IsMounted: true, IsFocusable: true }) _returnFocus.Focus();
         if (notify) _onDismiss?.Invoke();
     }
-    internal static MaterialSheetSession Show(WindowHost host, Node content, SheetEdge edge, string name, Action? onDismiss, bool? rightToLeft = null, MaterialSheetOptions? options = null)
+    internal static MaterialSheetSession Show(WindowHost host, Node content, SheetEdge edge, string name, Action? onDismiss, bool? rightToLeft = null, MaterialSheetMetrics? metrics = null)
     {
-        MaterialSheetOptions sheetOptions = options ?? MaterialSheetOptions.Default;
+        MaterialSheetMetrics sheetMetrics = metrics ?? MaterialSheetMetrics.Default;
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         MaterialSheetSession? session = null;
         var transition = new MaterialModalSheetLayout(edge,
@@ -435,7 +435,7 @@ public sealed class MaterialSheetSession : IDisposable
         Node scrim = Stack().Background(MaterialColors.Scrim).Opacity(() => transition.Progress.Value * .32f)
             .Clickable(() => session?.Close()).Focusable(false).TabStop(false).AccessibilityHidden().TestId("material-sheet-scrim");
         ScrollViewNode scroll = ScrollView(content, ScrollAxes.Vertical);
-        Node panel = Surface(content, edge == SheetEdge.Bottom ? MaterialBottomSheet.MaximumWidth : MaterialSideSheet.MaximumWidth, name, () => session?.Close(), edge, rightToLeft, scroll, new MaterialSheetDrag(transition), sheetOptions)
+        Node panel = Surface(content, edge == SheetEdge.Bottom ? MaterialBottomSheet.MaximumWidth : MaterialSideSheet.MaximumWidth, name, () => session?.Close(), edge, rightToLeft, scroll, new MaterialSheetDrag(transition), sheetMetrics)
             .TestId(edge == SheetEdge.Bottom ? "material-bottom-sheet" : "material-side-sheet");
         transition.SetChildren(scrim, panel);
         Node overlay = transition;
@@ -470,9 +470,9 @@ public sealed class MaterialSheetSession : IDisposable
             .AccessibleName("Drag handle").TestId("material-sheet-drag-handle");
     }
 
-    internal static Node Surface(Node content, float maxWidth, string name, Action? dismiss = null, SheetEdge edge = SheetEdge.Side, bool? rightToLeft = null, ScrollViewNode? scroll = null, MaterialSheetDrag? drag = null, MaterialSheetOptions? options = null)
+    internal static Node Surface(Node content, float maxWidth, string name, Action? dismiss = null, SheetEdge edge = SheetEdge.Side, bool? rightToLeft = null, ScrollViewNode? scroll = null, MaterialSheetDrag? drag = null, MaterialSheetMetrics? metrics = null)
     {
-        options ??= MaterialSheetOptions.Default;
+        metrics ??= MaterialSheetMetrics.Default;
         scroll ??= ScrollView(content, ScrollAxes.Vertical);
         scroll.Focusable(false).TestId("material-sheet-scroll");
         Node close = Stack(Text("Close").TextStyle(MaterialTypography.LabelLarge)).MinHeight(48).Padding(new Insets(12, 8)).Clickable(dismiss ?? (() => { }))
@@ -498,7 +498,7 @@ public sealed class MaterialSheetSession : IDisposable
             // Ours: the reference settles a released drag back on its anchors, which only ever leaves a modal sheet fully
             // open or gone. Here it rests where it is left, and only a drag that has retracted the share the caller
             // chose throws it away, so a small pull down does not dismiss a sheet the reader meant to nudge.
-            float retractDistance = (bottomsEdge ? surface.Bounds.Height : surface.Bounds.Width) * options.Value.RetractShare;
+            float retractDistance = (bottomsEdge ? surface.Bounds.Height : surface.Bounds.Width) * metrics.Value.RetractShare;
             // Measured away from the edge the sheet is anchored to, which is down for a bottom sheet and towards the
             // trailing edge for a side sheet.
             float position = bottomsEdge ? e.WindowPosition.Y : rightToLeftSurface ? -e.WindowPosition.X : e.WindowPosition.X;

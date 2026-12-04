@@ -475,7 +475,7 @@ public sealed class MaterialSheetsTests
 
         Node panel = ui.FindByTestId("material-bottom-sheet");
         Rect resting = UITest.BoundsOf(panel);
-        float retract = resting.Height * MaterialSheetOptions.DefaultRetractShare + 8;
+        float retract = resting.Height * MaterialSheetMetrics.DefaultRetractShare + 8;
         Point start = new(resting.X + resting.Width / 2, resting.Y + 20);
         ui.Window.Down(start);
         ui.Window.Move(new Point(start.X, start.Y + retract));
@@ -579,29 +579,29 @@ public sealed class MaterialSheetsTests
     }
 
     [TestMethod]
-    public void SheetOptionsSetEachStopAndTheRetractDistance()
+    public void SheetMetricsSetEachStopAndTheRetractDistance()
     {
-        var options = new MaterialSheetOptions(peekHeight: 96, expandedShare: .8f, retractShare: .3f);
-        Assert.AreEqual(96f, options.PeekHeight);
-        Assert.AreEqual(.8f, options.ExpandedShare);
-        Assert.AreEqual(.3f, options.RetractShare);
-        Assert.AreEqual(MaterialSheetOptions.Default, MaterialSheetOptions.Default.With(), "With keeps what it is not given");
+        var metrics = new MaterialSheetMetrics(peekHeight: 96, expandedShare: .8f, retractShare: .3f);
+        Assert.AreEqual(96f, metrics.PeekHeight);
+        Assert.AreEqual(.8f, metrics.ExpandedShare);
+        Assert.AreEqual(.3f, metrics.RetractShare);
+        Assert.AreEqual(MaterialSheetMetrics.Default, MaterialSheetMetrics.Default.With(), "With keeps what it is not given");
 
         // A standard sheet with a taller peek stop.
         var state = new MaterialBottomSheetState();
         Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16), Column(Text("Body")).Padding(16),
-            () => { }, state, options).Height(400);
+            () => { }, state, metrics).Height(400);
         using (var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460)))
         {
             ui.RunUntilIdle();
             Assert.AreEqual(96f, UITest.BoundsOf(ui.FindByTestId("material-sheet-surface")).Height, 1f,
-                "the peek stop is the height the options name");
+                "the peek stop is the height the metrics name");
         }
 
         // A modal sheet that a short pull dismisses, because its retract share is small.
         MaterialSheetSession? modal = null;
         Node trigger = Trigger("Open", () => modal = MaterialBottomSheet.Show(WindowHost.Current!,
-            Stack(Text("No controls")).MinHeight(200), options: options));
+            Stack(Text("No controls")).MinHeight(200), metrics: metrics));
         using (var ui = UITest.Mount(() => Column(trigger), new Size(480, 640)))
         {
             ui.Click(trigger);
@@ -616,8 +616,8 @@ public sealed class MaterialSheetsTests
             Assert.IsFalse(modal!.IsOpen, $"a {pull} px pull dismisses a sheet whose retract share is .3");
         }
 
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSheetOptions(retractShare: 0));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSheetOptions(expandedShare: 1.5f));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSheetOptions(peekHeight: -1));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSheetMetrics(retractShare: 0));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSheetMetrics(expandedShare: 1.5f));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSheetMetrics(peekHeight: -1));
     }
 }
