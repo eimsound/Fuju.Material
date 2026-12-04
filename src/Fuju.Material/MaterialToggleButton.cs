@@ -21,6 +21,74 @@ namespace Fuju.Material;
 /// primary pair; its shapes are <c>ContainerShapeRound</c> (full), <c>PressedContainerShape</c> (corner small) and
 /// <c>SelectedContainerShapeSquare</c> (corner medium), which are the button sizes' own corner values.
 /// </remarks>
+/// <summary>
+/// The colour roles and corner rule of one toggle button: the reference lets a caller replace
+/// <c>ToggleButtonDefaults.colors</c> and <c>ToggleButtonShapes</c>, and so do the package's own complex controls — the
+/// time picker's period pills keep the picker's roles while using the shared toggle shell for its press indication,
+/// focus ring and shape transition.
+/// </summary>
+/// <remarks>The roles and corners a caller may replace, as <c>ToggleButtonDefaults</c> allows.</remarks>
+public readonly struct MaterialToggleButtonLook : IEquatable<MaterialToggleButtonLook>
+{
+    /// <summary>Creates a look from its roles and corners.</summary>
+    /// <inheritdoc cref="MaterialToggleButtonLook"/>
+    public MaterialToggleButtonLook(ColorToken uncheckedContainer, ColorToken uncheckedContent,
+        ColorToken checkedContainer, ColorToken checkedContent,
+        float uncheckedCorner, float checkedCorner, float pressedCorner)
+    {
+        UncheckedContainer = uncheckedContainer;
+        UncheckedContent = uncheckedContent;
+        CheckedContainer = checkedContainer;
+        CheckedContent = checkedContent;
+        UncheckedCorner = uncheckedCorner;
+        CheckedCorner = checkedCorner;
+        PressedCorner = pressedCorner;
+    }
+
+    /// <summary>The container role when unchecked.</summary>
+    public ColorToken UncheckedContainer { get; }
+    /// <summary>The content role when unchecked.</summary>
+    public ColorToken UncheckedContent { get; }
+    /// <summary>The container role when checked.</summary>
+    public ColorToken CheckedContainer { get; }
+    /// <summary>The content role when checked.</summary>
+    public ColorToken CheckedContent { get; }
+    /// <summary>The container's corner radius when unchecked, in logical pixels.</summary>
+    public float UncheckedCorner { get; }
+    /// <summary>The container's corner radius when checked, in logical pixels.</summary>
+    public float CheckedCorner { get; }
+    /// <summary>The container's corner radius while pressed, in logical pixels.</summary>
+    public float PressedCorner { get; }
+
+    /// <inheritdoc/>
+    public bool Equals(MaterialToggleButtonLook other) =>
+        UncheckedContainer.Equals(other.UncheckedContainer) &&
+        UncheckedContent.Equals(other.UncheckedContent) &&
+        CheckedContainer.Equals(other.CheckedContainer) &&
+        CheckedContent.Equals(other.CheckedContent) &&
+        UncheckedCorner.Equals(other.UncheckedCorner) &&
+        CheckedCorner.Equals(other.CheckedCorner) &&
+        PressedCorner.Equals(other.PressedCorner);
+
+    /// <inheritdoc/>
+    public override bool Equals(object? obj) => obj is MaterialToggleButtonLook other && Equals(other);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() =>
+        HashCode.Combine(UncheckedContainer, UncheckedContent, CheckedContainer, CheckedContent, UncheckedCorner, CheckedCorner, PressedCorner);
+
+    /// <summary>Whether two looks are equal.</summary>
+    public static bool operator ==(MaterialToggleButtonLook left, MaterialToggleButtonLook right) => left.Equals(right);
+
+    /// <summary>Whether two looks differ.</summary>
+    public static bool operator !=(MaterialToggleButtonLook left, MaterialToggleButtonLook right) => !left.Equals(right);
+}
+
+/// <summary>
+/// A Material 3 Expressive toggle button: presses like a button, keeps a checked state, and morphs its container between
+/// the unselected circle and the checked square corner. The reference's base for the toggle-shaped parts of its own
+/// complex controls, and this package's.
+/// </summary>
 public static class MaterialToggleButton
 {
     /// <summary>Creates a toggle button with a label and an optional leading icon.</summary>
@@ -32,9 +100,13 @@ public static class MaterialToggleButton
     /// <param name="name">The accessible name; defaults to <paramref name="label"/>.</param>
     /// <param name="height">A height other than the size's own, for a control that gives its toggles a bespoke height.</param>
     /// <param name="labelStyle">A label style other than the size's own; tracked when it reads state.</param>
+    /// <param name="look">The container roles and corners, when they are not <see cref="MaterialToggleButtonStyles.Look"/>'s.</param>
+    /// <param name="role">The accessibility role, a check box as ToggleButton.kt sets.</param>
+    /// <param name="visualAlignment">Where the container sits in its at-least-48-pixel target.</param>
     public static Node Create(Func<bool> isChecked, Action<bool> onCheckedChange, string label,
         MaterialButtonSize size = MaterialButtonSize.Small, VectorPath? icon = null, string? name = null,
-        float? height = null, Func<TextStyleToken>? labelStyle = null)
+        float? height = null, Func<TextStyleToken>? labelStyle = null, MaterialToggleButtonLook? look = null,
+        SemanticRole role = SemanticRole.CheckBox, Align visualAlignment = Align.Center)
     {
         ArgumentNullException.ThrowIfNull(isChecked);
         ArgumentNullException.ThrowIfNull(onCheckedChange);
@@ -47,7 +119,7 @@ public static class MaterialToggleButton
         content.AlignItems(Align.Center).Justify(Justify.Center)
             .Padding(new Insets(metrics.HorizontalInset, metrics.VerticalInset))
             .MinHeight(height ?? metrics.Height);
-        return Build(content, isChecked, onCheckedChange, size, name ?? label, height ?? metrics.Height);
+        return Build(content, isChecked, onCheckedChange, size, name ?? label, height ?? metrics.Height, look, role, visualAlignment);
     }
 
     /// <summary>Creates a toggle button around content of the caller's own, such as a clock's hour and minute readout.</summary>
@@ -57,39 +129,44 @@ public static class MaterialToggleButton
     /// <param name="size">The button size, from the shared button sizes.</param>
     /// <param name="name">The accessible name.</param>
     /// <param name="height">The container height; the size's own when omitted.</param>
+    /// <param name="look">The container roles and corners, when they are not <see cref="MaterialToggleButtonStyles.Look"/>'s.</param>
+    /// <param name="role">The accessibility role, a check box as ToggleButton.kt sets.</param>
+    /// <param name="visualAlignment">Where the container sits in its at-least-48-pixel target.</param>
     public static Node Create(Node content, Func<bool> isChecked, Action<bool> onCheckedChange,
-        MaterialButtonSize size = MaterialButtonSize.Small, string? name = null, float? height = null)
+        MaterialButtonSize size = MaterialButtonSize.Small, string? name = null, float? height = null,
+        MaterialToggleButtonLook? look = null, SemanticRole role = SemanticRole.CheckBox, Align visualAlignment = Align.Center)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(isChecked);
         ArgumentNullException.ThrowIfNull(onCheckedChange);
         MaterialButtonMetrics metrics = MaterialButtonMetrics.For(size);
-        return Build(content, isChecked, onCheckedChange, size, name, height ?? metrics.Height);
+        return Build(content, isChecked, onCheckedChange, size, name, height ?? metrics.Height, look, role, visualAlignment);
     }
 
     private static Node Build(Node content, Func<bool> isChecked, Action<bool> onCheckedChange,
-        MaterialButtonSize size, string? name, float height)
+        MaterialButtonSize size, string? name, float height, MaterialToggleButtonLook? lookOverride, SemanticRole role,
+        Align visualAlignment)
     {
-        MaterialButtonMetrics metrics = MaterialButtonMetrics.For(size);
-        var ripple = new MaterialRipple(MaterialToggleButtonStyles.Content(isChecked()))
+        MaterialToggleButtonLook look = lookOverride ?? MaterialToggleButtonStyles.Look(size, height);
+        var ripple = new MaterialRipple(look.UncheckedContent)
         {
-            ContentColorSource = () => MaterialToggleButtonStyles.Content(isChecked()),
+            ContentColorSource = () => isChecked() ? look.CheckedContent : look.UncheckedContent,
             DisabledFill = MaterialColors.OnSurface,
             DisabledFillOpacity = MaterialStateLayer.DisabledContainer,
         };
 
-        var target = new Target();
+        var target = new Target(visualAlignment);
         Node visual = ripple.Wrap(content, target)
-            .Style(() => MaterialToggleButtonStyles.For(size, height, isChecked()));
+            .Style(() => MaterialToggleButtonStyles.For(look, isChecked()));
         target.SetVisual(visual);
-        target.Checkable(isChecked, onCheckedChange).Role(SemanticRole.Button);
+        target.Checkable(isChecked, onCheckedChange).Role(role);
         if (name is not null)
             target.AccessibleName(name);
         return target;
     }
 
     /// <summary>The clickable, focusable target: the container centred in a square at least 48 pixels on each side.</summary>
-    private sealed class Target : Layout
+    private sealed class Target(Align alignment) : Layout
     {
         private Node? _visual;
 
@@ -115,9 +192,15 @@ public static class MaterialToggleButton
                 MathF.Max(visual.Height, MaterialButton.TouchTargetSize)));
             if (_visual is { } node && children.Count > 0)
             {
+                float y = alignment switch
+                {
+                    Align.Start => 0,
+                    Align.End => own.Height - visual.Height,
+                    _ => (own.Height - visual.Height) / 2,
+                };
                 for (int i = 0; i < children.Count; i++)
                     if (ReferenceEquals(children[i].Node, node))
-                        children[i].Place((own.Width - visual.Width) / 2, (own.Height - visual.Height) / 2);
+                        children[i].Place((own.Width - visual.Width) / 2, y);
             }
 
             return own;
@@ -125,49 +208,46 @@ public static class MaterialToggleButton
     }
 }
 
-/// <summary>The toggle button's container and content in each state, from ToggleButtonDefaults.</summary>
+/// <summary>The toggle button's container in each state, from ToggleButtonDefaults: the roles and corners a look names.</summary>
 public static class MaterialToggleButtonStyles
 {
-    // Source: ToggleButtonDefaults.colors, FilledButtonTokens.UnselectedContainerColor and SelectedContainerColor, with
-    // the shared disabled container and label opacities; the shapes come from the button size's own corner values.
-    private static readonly Dictionary<(bool Checked, int Height, int State), Style> s_byShape = [];
+    private static readonly Dictionary<(MaterialToggleButtonLook Look, bool Checked), Style> s_cache = [];
 
     /// <summary>
-    /// The container style of a state: the surface container role with on-surface content unchecked, the primary pair
-    /// checked, the size's own square corner when checked and half the height when not, and the pressed corner while
-    /// pressed. The corner radii morph on <see cref="MaterialMotion.SpatialFast"/>, as ToggleButton's animated shape does;
-    /// the colours swap at once, as the reference's do.
+    /// The reference's look: the surface container role with on-surface content unchecked, the primary pair checked, the
+    /// unselected circle and the size's own square corner, with the size's pressed corner between them.
     /// </summary>
-    public static Style For(MaterialButtonSize size, float height, bool isChecked)
+    public static MaterialToggleButtonLook Look(MaterialButtonSize size, float height)
     {
         MaterialButtonMetrics metrics = MaterialButtonMetrics.For(size);
-        return StyleFor(isChecked, metrics, height);
+        return new MaterialToggleButtonLook(
+            MaterialColors.SurfaceContainer, MaterialColors.OnSurface,
+            MaterialColors.Primary, MaterialColors.OnPrimary,
+            MathF.Min(height, height) / 2, metrics.SquareCorner, metrics.PressedCorner);
     }
 
-    private static Style StyleFor(bool isChecked, MaterialButtonMetrics metrics, float height)
+    /// <summary>
+    /// The container style of a state. The corner radii morph on <see cref="MaterialMotion.SpatialFast"/>, as
+    /// ToggleButton's animated shape does; the colours swap at once, as the reference's do.
+    /// </summary>
+    public static Style For(MaterialToggleButtonLook look, bool isChecked)
     {
-        int h = (int)MathF.Round(height);
-        if (s_byShape.TryGetValue((isChecked, h, 0), out Style? rest))
-            return rest;
-        float unselected = MathF.Min(height, height) / 2;
+        if (s_cache.TryGetValue((look, isChecked), out Style? cached))
+            return cached;
         Style built = new Style()
-            .Background(isChecked ? MaterialColors.Primary : MaterialColors.SurfaceContainer)
-            .Foreground(isChecked ? MaterialColors.OnPrimary : MaterialColors.OnSurface)
-            .CornerRadius(isChecked ? metrics.SquareCorner : unselected)
+            .Background(isChecked ? look.CheckedContainer : look.UncheckedContainer)
+            .Foreground(isChecked ? look.CheckedContent : look.UncheckedContent)
+            .CornerRadius(isChecked ? look.CheckedCorner : look.UncheckedCorner)
             .Transition(StyleProperties.CornerRadii, MaterialMotion.SpatialFast)
-            .Pressed(s => s.CornerRadius(metrics.PressedCorner).Transition(StyleProperties.CornerRadii, MaterialMotion.SpatialFast))
+            .Pressed(s => s.CornerRadius(look.PressedCorner).Transition(StyleProperties.CornerRadii, MaterialMotion.SpatialFast))
             .Disabled(static s => s.Opacity(MaterialStateLayer.Disabled))
             .FocusVisible(static s => s.FocusVisual());
-        s_byShape[(isChecked, h, 0)] = Freeze(built);
+        built.Freeze();
+        s_cache[(look, isChecked)] = built;
         return built;
     }
 
-    /// <summary>The content colour of a state, which the shared ripple draws its state layer and ripple in.</summary>
-    public static ColorToken Content(bool isChecked) => isChecked ? MaterialColors.OnPrimary : MaterialColors.OnSurface;
-
-    private static Style Freeze(Style style)
-    {
-        style.Freeze();
-        return style;
-    }
+    /// <summary>The content role of a state, which the shared ripple draws its state layer and ripple in.</summary>
+    public static ColorToken Content(MaterialToggleButtonLook look, bool isChecked) =>
+        isChecked ? look.CheckedContent : look.UncheckedContent;
 }

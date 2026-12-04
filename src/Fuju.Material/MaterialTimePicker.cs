@@ -163,8 +163,8 @@ public sealed class MaterialTimePickerNode : Layout
         _get=get; _set=set; _24=use24; _culture=culture; _timeFormat=(DateTimeFormatInfo)timeFormat.Clone(); _state=state;
         _hourText=Text(() => HourString()).FontSize(48).MaxLines(1);
         _minuteText=Text(() => FormatDigits(_get().Minute, 2)).FontSize(48).MaxLines(1);
-        _hour=Stack(_hourText).AlignItems(Align.Center).Width(96).Height(80).Style(()=>Segment==MaterialTimePickerPart.Hour?MaterialTimePickerStyles.Segment:MaterialTimePickerStyles.UnselectedSegment).Clickable(()=>Select(MaterialTimePickerPart.Hour)).AccessibleName("Hour");
-        _minute=Stack(_minuteText).AlignItems(Align.Center).Width(96).Height(80).Style(()=>Segment==MaterialTimePickerPart.Minute?MaterialTimePickerStyles.Segment:MaterialTimePickerStyles.UnselectedSegment).Clickable(()=>Select(MaterialTimePickerPart.Minute)).AccessibleName("Minute");
+        _hour=BuildSegment(_hourText, MaterialTimePickerPart.Hour, "Hour");
+        _minute=BuildSegment(_minuteText, MaterialTimePickerPart.Minute, "Minute");
         _selector=Canvas(c=>PaintSelector(c));
         for(int i=0;i<24;i++)
         {
@@ -324,30 +324,39 @@ public sealed class MaterialTimePickerNode : Layout
     private Node BuildPeriodToggle(bool input = false)
     {
         string am = AmDesignator, pm = PmDesignator;
-        TextNode amText = Text(am).TextStyle(() => _get().Hour < 12 ? MaterialTypography.TitleMediumEmphasized : MaterialTypography.TitleMedium);
-        TextNode pmText = Text(pm).TextStyle(() => _get().Hour >= 12 ? MaterialTypography.TitleMediumEmphasized : MaterialTypography.TitleMedium);
         float visualHeight = input ? Material3TimePickerTokens.PeriodInputVisualHeight : Material3TimePickerTokens.PeriodVisualHeight;
-        float visualItemHeight = (visualHeight - Material3TimePickerTokens.PeriodToggleGap) / 2;
-        Node amVisual = Stack(amText).AlignItems(Align.Center).Width(Material3TimePickerTokens.PeriodWidth).Height(visualItemHeight)
-            .TestId(input ? "time-picker-period-input-visual-am" : "time-picker-period-clock-visual-am")
-            .Style(() => MaterialTimePickerStyles.Period(_get().Hour < 12, visualItemHeight / 2));
-        Node pmVisual = Stack(pmText).AlignItems(Align.Center).Width(Material3TimePickerTokens.PeriodWidth).Height(visualItemHeight)
-            .TestId(input ? "time-picker-period-input-visual-pm" : "time-picker-period-clock-visual-pm")
-            .Style(() => MaterialTimePickerStyles.Period(_get().Hour >= 12, visualItemHeight / 2));
-        Node amButton = new MaterialTimePickerPeriodTarget(amVisual, alignVisualToBottom: true, visualHeight: visualItemHeight)
-            .Width(Material3TimePickerTokens.PeriodWidth).Height(Material3TimePickerTokens.PeriodHitTargetHeight)
-            .Selectable(() => _get().Hour < 12, () => SetPeriod(false)).AccessibleName(am)
-            .TestId(input ? "time-picker-period-input-am" : "time-picker-period-clock-am")
+        float itemHeight = (visualHeight - Material3TimePickerTokens.PeriodToggleGap) / 2;
+        // TimePicker.kt: each period is a ToggleButton — the picker's own roles on the shared toggle shell, so the pill
+        // gets the package's press indication, focus ring and shape morph. Its container sits against the gap the pair
+        // shares, which keeps the visible group at the token's 72 or 80 pixels.
+        var look = new MaterialToggleButtonLook(
+            Material3TimePickerTokens.PeriodUnselected, Material3TimePickerTokens.PeriodUnselectedText,
+            Material3TimePickerTokens.PeriodSelected, Material3TimePickerTokens.PeriodSelectedText,
+            uncheckedCorner: itemHeight / 2,
+            checkedCorner: 12,     // Source: TimePicker.kt, the updated toggle's RoundedCornerShape(12.dp).
+            pressedCorner: 12);
+        string suffix = input ? "input" : "clock";
+
+        Node Period(bool morning, string label) => MaterialToggleButton.Create(
+                Stack(Text(label).TextStyle(() => (morning ? _get().Hour < 12 : _get().Hour >= 12)
+                        ? MaterialTypography.TitleMediumEmphasized : MaterialTypography.TitleMedium))
+                    .AlignItems(Align.Center).Width(Material3TimePickerTokens.PeriodWidth).Height(itemHeight)
+                    .TestId($"time-picker-period-{suffix}-visual-{(morning ? "am" : "pm")}"),
+                () => morning ? _get().Hour < 12 : _get().Hour >= 12,
+                _ => SetPeriod(!morning),
+                name: label,
+                height: itemHeight,
+                look: look,
+                role: SemanticRole.RadioButton,
+                visualAlignment: morning ? Align.End : Align.Start)
+            .TestId($"time-picker-period-{suffix}-{(morning ? "am" : "pm")}")
             .OnControlKeyDown(OnPeriodKeyDown);
-        Node pmButton = new MaterialTimePickerPeriodTarget(pmVisual, alignVisualToBottom: false, visualHeight: visualItemHeight)
-            .Width(Material3TimePickerTokens.PeriodWidth).Height(Material3TimePickerTokens.PeriodHitTargetHeight)
-            .Selectable(() => _get().Hour >= 12, () => SetPeriod(true)).AccessibleName(pm)
-            .TestId(input ? "time-picker-period-input-pm" : "time-picker-period-clock-pm")
-            .OnControlKeyDown(OnPeriodKeyDown);
-        return Column(amButton, pmButton).Gap(Material3TimePickerTokens.PeriodToggleGap)
+
+        return Column(Period(true, am), Period(false, pm)).Gap(Material3TimePickerTokens.PeriodToggleGap)
             .Width(Material3TimePickerTokens.PeriodWidth)
             .Height(input ? Material3TimePickerTokens.PeriodInputHeight : Material3TimePickerTokens.PeriodHeight);
     }
+
     private Node BuildModeToggle(MaterialTimePickerDisplayMode targetMode)
     {
         bool toInput = targetMode == MaterialTimePickerDisplayMode.Input;
@@ -419,6 +428,21 @@ public sealed class MaterialTimePickerNode : Layout
         SetPeriod(e.Key.Named is NamedKey.ArrowDown or NamedKey.ArrowRight);
         e.Handled = true;
     }
+    /// <summary>
+    /// One of the clock's two selectable readouts: TimePicker.kt's TimeSelector is a Surface with its own container role,
+    /// so it keeps the picker's styles and takes the package's shared ripple for its press indication and focus ring.
+    /// </summary>
+    private Node BuildSegment(TextNode text, MaterialTimePickerPart part, string name)
+    {
+        StackLayout visual = Stack(text).AlignItems(Align.Center).Width(96).Height(80)
+            .Style(() => Segment == part ? MaterialTimePickerStyles.Segment : MaterialTimePickerStyles.UnselectedSegment);
+        var ripple = new MaterialRipple(Material3TimePickerTokens.Selected)
+        {
+            ContentColorSource = () => Segment == part ? Material3TimePickerTokens.SelectedText : Material3TimePickerTokens.UnselectedText,
+        };
+        return ripple.Wrap(visual).Clickable(() => Select(part)).AccessibleName(name).Role(SemanticRole.RadioButton);
+    }
+
     private void ValidateInput()
     {
         if(_state is not null){_state.SetInput(_hourDraft.Value,_minuteDraft.Value);_inputValid.Value=_state.IsInputValid;}
@@ -795,36 +819,6 @@ internal sealed class MaterialTimePickerInputLayout : Layout
         hour.Place(hourX, fieldY);
         separator.Place(separatorX, fieldY);
         minute.Place(minuteX, fieldY);
-        return size;
-    }
-}
-
-internal sealed class MaterialTimePickerPeriodTarget : Layout
-{
-    private readonly Node _hitArea;
-    private readonly Node _visual;
-    private readonly bool _alignVisualToBottom;
-    private readonly float _visualHeight;
-
-    public MaterialTimePickerPeriodTarget(Node visual, bool alignVisualToBottom, float visualHeight)
-    {
-        _hitArea = Spacer().Width(Material3TimePickerTokens.PeriodWidth).Height(Material3TimePickerTokens.PeriodHitTargetHeight);
-        _visual = visual;
-        _alignVisualToBottom = alignVisualToBottom;
-        _visualHeight = visualHeight;
-        AddChild(_hitArea);
-        AddChild(visual);
-    }
-
-    protected override Size Arrange(LayoutChildren children, Constraints constraints)
-    {
-        Size size = constraints.Constrain(new Size(Material3TimePickerTokens.PeriodWidth,
-            Material3TimePickerTokens.PeriodHitTargetHeight));
-        LayoutChild hitArea = children[0], visual = children[1];
-        hitArea.Measure(Constraints.Tight(size));
-        hitArea.Place(0, 0);
-        visual.Measure(Constraints.Loose(new Size(size.Width, MathF.Min(size.Height, _visualHeight))));
-        visual.Place(0, _alignVisualToBottom ? size.Height - visual.Size.Height : 0);
         return size;
     }
 }

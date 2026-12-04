@@ -17,7 +17,7 @@ public sealed class MaterialToggleButtonTests
         using var ui = UITest.Mount(() => Column(toggle).Theme(MaterialTheme.Light), new Size(240, 160));
         ui.RunUntilIdle();
 
-        AccessibleElement element = ui.FindAccessible(SemanticRole.Button, "Bold");
+        AccessibleElement element = ui.FindAccessible(SemanticRole.CheckBox, "Bold");
         Assert.IsFalse(element.Toggled);
         Rect bounds = UITest.BoundsOf(toggle);
         Image uncheckedShot = ui.Capture();
@@ -27,7 +27,7 @@ public sealed class MaterialToggleButtonTests
 
         on.Value = true;
         ui.RunAnimations();
-        Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "Bold").Toggled);
+        Assert.IsTrue(ui.FindAccessible(SemanticRole.CheckBox, "Bold").Toggled);
         Image checkedShot = ui.Capture();
         Pixel checkedFill = checkedShot[(int)(bounds.X + (bounds.Width / 2)), (int)(bounds.Y + 4)];
         Assert.IsLessThan(3, Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary)), checkedFill),
@@ -79,6 +79,6 @@ public sealed class MaterialToggleButtonTests
         Rect bounds = UITest.BoundsOf(toggle);
         Assert.AreEqual(96, bounds.Width, 0.5f, "a custom content sets the container's width");
         Assert.AreEqual(80, bounds.Height, 0.5f, "the height the caller asked for");
-        Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "Hour").Toggled);
+        Assert.IsTrue(ui.FindAccessible(SemanticRole.CheckBox, "Hour").Toggled);
     }
 }
