@@ -229,6 +229,36 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    public void SwitchingThePeriodMorphsTheSelectorPill()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 25));
+        MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+        using UITest ui = UITest.Mount(() => Column(picker), new Size(420, 480));
+        ui.RunUntilIdle();
+        Node am = ui.FindByTestId("time-picker-period-clock-visual-am");
+        Node pm = ui.FindByTestId("time-picker-period-clock-visual-pm");
+        Rect amBounds = UITest.BoundsOf(am), pmBounds = UITest.BoundsOf(pm);
+        int x = (int)MathF.Min(amBounds.X, pmBounds.X) - 2;
+        int y = (int)MathF.Min(amBounds.Y, pmBounds.Y) - 2;
+        int w = (int)MathF.Max(amBounds.Right, pmBounds.Right) - x + 2;
+        int h = (int)MathF.Max(amBounds.Bottom, pmBounds.Bottom) - y + 2;
+        Image Period(Image shot) => shot.Crop(x, y, w, h);
+
+        Image before = Period(ui.Capture());
+        ui.Click(ui.FindByTestId("time-picker-period-clock-pm"));
+        for (int frame = 0; frame < 4; frame++)
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Image middle = Period(ui.Capture());
+        ui.RunAnimations();
+        Image after = Period(ui.Capture());
+
+        Assert.IsGreaterThanOrEqualTo(12, state.Time.Hour, "the click selects PM");
+        CollectionAssert.AreNotEqual(before.Bytes, middle.Bytes, "the selected pill changes at once");
+        CollectionAssert.AreNotEqual(middle.Bytes, after.Bytes,
+            "the period pill's corners are still morphing after the colours have swapped");
+    }
+
+    [TestMethod]
     public void TimePickerTokensResolveToMaterialRolesAndSystemHighContrast()
     {
         Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHighest), MaterialTheme.Light.Get(Material3TimePickerTokens.Dial));

@@ -330,10 +330,10 @@ public sealed class MaterialTimePickerNode : Layout
         float visualItemHeight = (visualHeight - Material3TimePickerTokens.PeriodToggleGap) / 2;
         Node amVisual = Stack(amText).AlignItems(Align.Center).Width(Material3TimePickerTokens.PeriodWidth).Height(visualItemHeight)
             .TestId(input ? "time-picker-period-input-visual-am" : "time-picker-period-clock-visual-am")
-            .Style(() => _get().Hour < 12 ? MaterialTimePickerStyles.SelectedPeriod : MaterialTimePickerStyles.UnselectedPeriod);
+            .Style(() => MaterialTimePickerStyles.Period(_get().Hour < 12, visualItemHeight / 2));
         Node pmVisual = Stack(pmText).AlignItems(Align.Center).Width(Material3TimePickerTokens.PeriodWidth).Height(visualItemHeight)
             .TestId(input ? "time-picker-period-input-visual-pm" : "time-picker-period-clock-visual-pm")
-            .Style(() => _get().Hour >= 12 ? MaterialTimePickerStyles.SelectedPeriod : MaterialTimePickerStyles.UnselectedPeriod);
+            .Style(() => MaterialTimePickerStyles.Period(_get().Hour >= 12, visualItemHeight / 2));
         Node amButton = new MaterialTimePickerPeriodTarget(amVisual, alignVisualToBottom: true, visualHeight: visualItemHeight)
             .Width(Material3TimePickerTokens.PeriodWidth).Height(Material3TimePickerTokens.PeriodHitTargetHeight)
             .Selectable(() => _get().Hour < 12, () => SetPeriod(false)).AccessibleName(am)
@@ -891,7 +891,7 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
 /// <summary>Lazy shared styles for Material time selection.</summary>
 public static class MaterialTimePickerStyles
 {
-    private static Style? s_dial,s_segment,s_unselectedSegment,s_period,s_selectedPeriod,s_input,s_inputFocused,s_inputError;
+    private static Style? s_dial,s_segment,s_unselectedSegment,s_period,s_selectedPeriod,s_periodInput,s_periodInputSelected,s_input,s_inputFocused,s_inputError;
     /// <summary>256 dp high-contrast aware clock face.</summary>
     public static Style Dial=>s_dial??=Freeze(new Style().Background(Material3TimePickerTokens.Dial).CornerRadius(MaterialShapes.Full));
     /// <summary>80 dp time segment selected with the primary container.</summary>
@@ -899,9 +899,28 @@ public static class MaterialTimePickerStyles
     /// <summary>Unselected hour/minute selector surface.</summary>
     public static Style UnselectedSegment=>s_unselectedSegment??=Freeze(new Style().Background(Material3TimePickerTokens.Dial).Foreground(Material3TimePickerTokens.UnselectedText).CornerRadius(MaterialShapes.Small));
     /// <summary>Unselected AM/PM selector.</summary>
-    public static Style UnselectedPeriod=>s_period??=Freeze(new Style().Background(Material3TimePickerTokens.PeriodUnselected).Foreground(Material3TimePickerTokens.PeriodUnselectedText).CornerRadius(MaterialShapes.Full));
+    public static Style UnselectedPeriod=>Period(false, 19);
     /// <summary>Selected AM/PM selector.</summary>
-    public static Style SelectedPeriod=>s_selectedPeriod??=Freeze(new Style().Background(Material3TimePickerTokens.PeriodSelected).Foreground(Material3TimePickerTokens.PeriodSelectedText).CornerRadius(MaterialShapes.Medium));
+    public static Style SelectedPeriod=>Period(true, 19);
+
+    /// <summary>
+    /// The AM/PM selector's resting or selected style. TimePicker.kt's period toggle is two ToggleButtons whose shape
+    /// morphs on MotionSchemeKeyTokens.FastSpatial between the unselected circle — half the pill's height — and the
+    /// checked 12 dp rounded corner; the colours themselves swap at once, as its colours carry no animation.
+    /// </summary>
+    public static Style Period(bool selected, float unselectedRadius) => (selected, unselectedRadius == 17) switch
+    {
+        (true, true) => s_periodInputSelected ??= BuildPeriod(true, unselectedRadius),
+        (false, true) => s_periodInput ??= BuildPeriod(false, unselectedRadius),
+        (true, false) => s_selectedPeriod ??= BuildPeriod(true, unselectedRadius == 17 ? unselectedRadius : 19),
+        _ => s_period ??= BuildPeriod(false, unselectedRadius == 17 ? unselectedRadius : 19),
+    };
+
+    private static Style BuildPeriod(bool selected, float unselectedRadius) => Freeze(new Style()
+        .Background(selected ? Material3TimePickerTokens.PeriodSelected : Material3TimePickerTokens.PeriodUnselected)
+        .Foreground(selected ? Material3TimePickerTokens.PeriodSelectedText : Material3TimePickerTokens.PeriodUnselectedText)
+        .CornerRadius(selected ? 12f : unselectedRadius)
+        .Transition(StyleProperties.CornerRadii, MaterialMotion.SpatialFast));
     /// <summary>Input time field colors and outline for normal, focused, and invalid entry.</summary>
     public static Style InputField(bool isValid, bool isFocused) => !isValid
         ? s_inputError ??= Freeze(new Style().Background(MaterialColors.ErrorContainer).Foreground(MaterialColors.OnErrorContainer).BorderWidth(2).BorderColor(MaterialColors.Error).CornerRadius(MaterialShapes.Small))
