@@ -179,9 +179,12 @@ sealed partial class ButtonGroupsPage : Component
                 new MaterialButtonGroupItem(MaterialButton.FilledToggle("Italic", () => Italic, value => Italic = value), () => Italic))));
 
     private Node StandardActions() => MaterialButtonGroup.StandardWithOverflow(
-        new MaterialButtonGroupAction(MaterialButton.Filled("Copy", () => LastAction = "Copied"), "Copy", () => LastAction = "Copied"),
-        new MaterialButtonGroupAction(MaterialButton.FilledTonal("Paste", () => LastAction = "Pasted"), "Paste", () => LastAction = "Pasted"),
-        new MaterialButtonGroupAction(MaterialButton.Outlined("Cut", () => LastAction = "Cut"), "Cut", () => LastAction = "Cut"));
+        [
+            new MaterialButtonGroupAction(MaterialButton.Filled("Copy", () => LastAction = "Copied"), "Copy", () => LastAction = "Copied"),
+            new MaterialButtonGroupAction(MaterialButton.FilledTonal("Paste", () => LastAction = "Pasted"), "Paste", () => LastAction = "Pasted"),
+            new MaterialButtonGroupAction(MaterialButton.Outlined("Cut", () => LastAction = "Cut"), "Cut", () => LastAction = "Cut"),
+        ],
+        Icons.MoreVert);
 }
 
 sealed partial class SplitButtonsPage : Component

@@ -280,9 +280,38 @@ public sealed class MaterialButtonGroupTests
         Assert.IsGreaterThanOrEqualTo(group.Bounds.Right, trigger.Bounds.X,
             "a trigger the row does not need is placed past the group's edge, where the group clips it");
         Assert.IsFalse(trigger.IsFocusable, "and it cannot be reached");
-        Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "More actions"));
+        Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "More options"));
         Assert.IsTrue(a.Bounds.Right <= group.Bounds.Right && c.Bounds.Right <= group.Bounds.Right,
             "every action stays in the row");
+    }
+
+    [TestMethod]
+    public void OverflowTriggerIsTheFilledMoreOptionsButtonUnderAPlainTooltip()
+    {
+        Node a = MaterialButton.Filled("Copy", static () => { });
+        Node b = MaterialButton.FilledTonal("Paste", static () => { });
+        Node group = MaterialButtonGroup.StandardWithOverflow(
+            [
+                new MaterialButtonGroupAction(a, "Copy", static () => { }),
+                new MaterialButtonGroupAction(b, "Paste", static () => { }),
+            ]).Width(120);
+        using var ui = UITest.Mount(() => Column(group).Theme(MaterialTheme.Light), new Size(300, 160));
+        ui.RunUntilIdle();
+
+        // ButtonGroupDefaults.OverflowIndicator: a filled icon button whose content description is the "More options"
+        // string, inside a plain tooltip that says the same.
+        Node trigger = ui.FindAccessible(SemanticRole.Button, MaterialButtonGroup.OverflowName).Node!;
+        Image shot = ui.Capture();
+        Rect bounds = UITest.BoundsOf(trigger);
+        Pixel primary = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary));
+        Assert.IsLessThan(6, Pixel.Distance(primary, shot[(int)bounds.X + 5, (int)(bounds.Y + (bounds.Height / 2))]),
+            "the trigger's container is filled with the primary role");
+
+        Point centre = UITest.CenterOf(trigger);
+        ui.Window.Move(centre);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(900));
+        Assert.IsNotNull(ToolTipBehaviour.Of(trigger), "the trigger carries a tooltip");
+        Assert.IsNotNull(ui.FindByText(MaterialButtonGroup.OverflowName), "and it reads More options");
     }
 
     [TestMethod]
@@ -296,7 +325,7 @@ public sealed class MaterialButtonGroupTests
             new MaterialButtonGroupAction(b, "B", static () => { }),
             new MaterialButtonGroupAction(c, "C", static () => { }));
         using var ui = UITest.Mount(() => Column(group), new Size(190, 120));
-        Node overflow = ui.FindAccessible(SemanticRole.Button, "More actions").Node!;
+        Node overflow = ui.FindAccessible(SemanticRole.Button, "More options").Node!;
         Assert.IsNotNull(ui.FindAccessible(SemanticRole.Button, "B"),
             $"the boundary fixture must expose A and B before C overflows; A={a.Bounds.Width}, B={b.Bounds.Width}, trigger={overflow.Bounds.Width}");
         Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "C"));
@@ -350,7 +379,7 @@ public sealed class MaterialButtonGroupTests
         }).ToArray();
         Node group = MaterialButtonGroup.StandardWithOverflow(actions);
         using var ui = UITest.Mount(() => Column(group), new Size(180, 120));
-        Node overflow = ui.FindAccessible(SemanticRole.Button, "More actions").Node!;
+        Node overflow = ui.FindAccessible(SemanticRole.Button, "More options").Node!;
 
         Assert.IsLessThanOrEqualTo(180, UITest.BoundsOf(group).Width);
         Assert.IsTrue(UITest.BoundsOf(overflow).Right <= 180);
@@ -382,7 +411,7 @@ public sealed class MaterialButtonGroupTests
         ui.RunUntilIdle();
         Assert.AreEqual(0, ui.Host.OpenPopupHosts.Count,
             "resizing while the flyout is open closes its snapshot before the hidden set changes");
-        overflow = ui.FindAccessible(SemanticRole.Button, "More actions").Node!;
+        overflow = ui.FindAccessible(SemanticRole.Button, "More options").Node!;
         ui.Click(overflow);
         Assert.IsNotNull(ui.FindAccessible(SemanticRole.MenuItem, "Action 1"),
             "reopening after resize regenerates entries from the current hidden set");
@@ -398,7 +427,7 @@ public sealed class MaterialButtonGroupTests
 
         ui.Size = new Size(500, 120);
         ui.RunUntilIdle();
-        Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "More actions"));
+        Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "More options"));
         Assert.IsNotNull(ui.FindAccessible(SemanticRole.Button, "Action 4"), "widening restores the original button");
         Assert.IsTrue(actions[0].Button.IsFocused, "widening returns focus from the disappearing overflow trigger");
     }
@@ -415,7 +444,7 @@ public sealed class MaterialButtonGroupTests
         }).ToArray();
         Node group = MaterialButtonGroup.StandardWithOverflow(actions);
         using var ui = UITest.Mount(() => Column(group), new Size(500, 120));
-        Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "More actions"));
+        Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "More options"));
         Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "Wide 0").Bounds.X < ui.FindAccessible(SemanticRole.Button, "Wide 1").Bounds.X,
             "wide LTR resize preserves logical action order");
         Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "Wide 0").Bounds.Width >= MaterialButton.TouchTargetSize);
@@ -428,7 +457,7 @@ public sealed class MaterialButtonGroupTests
 
         ui.Size = new Size(120, 120);
         ui.RunUntilIdle();
-        Node overflow = ui.FindAccessible(SemanticRole.Button, "More actions").Node!;
+        Node overflow = ui.FindAccessible(SemanticRole.Button, "More options").Node!;
         Assert.IsTrue(UITest.BoundsOf(overflow).Width > 0);
         ui.Click(overflow);
         Assert.IsTrue(ui.FindAccessible(SemanticRole.MenuItem, "Wide 2").IsDisabled,
@@ -450,7 +479,7 @@ public sealed class MaterialButtonGroupTests
         }).ToArray();
         Node group = MaterialButtonGroup.StandardWithOverflow(actions);
         using var ui = UITest.Mount(() => Column(group).Direction(LayoutDirection.RightToLeft), new Size(180, 120));
-        Node overflow = ui.FindAccessible(SemanticRole.Button, "More actions").Node!;
+        Node overflow = ui.FindAccessible(SemanticRole.Button, "More options").Node!;
         Node first = ui.FindAccessible(SemanticRole.Button, "RTL 0").Node!;
         Assert.IsTrue(UITest.BoundsOf(overflow).X < UITest.BoundsOf(first).X,
             $"the RTL trigger is physically before the first action at logical trailing edge: trigger={UITest.BoundsOf(overflow).X}, first={UITest.BoundsOf(first).X}");
@@ -466,14 +495,14 @@ public sealed class MaterialButtonGroupTests
         }).ToArray();
         Node group = MaterialButtonGroup.StandardWithOverflow(actions);
         using var ui = UITest.Mount(() => Column(group), new Size(180, 120));
-        Node overflow = ui.FindAccessible(SemanticRole.Button, "More actions").Node!;
+        Node overflow = ui.FindAccessible(SemanticRole.Button, "More options").Node!;
         Node first = ui.FindAccessible(SemanticRole.Button, "LTR 0").Node!;
         Assert.IsTrue(first.Bounds.Right < overflow.Bounds.X,
             $"LTR actions lead the trigger: first={first.Bounds.X}..{first.Bounds.Right}, trigger={overflow.Bounds.X}..{overflow.Bounds.Right}");
 
         ui.Size = new Size(500, 120);
         ui.RunUntilIdle();
-        Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "More actions"));
+        Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "More options"));
         Assert.IsTrue(UITest.BoundsOf(actions[0].Button).X < UITest.BoundsOf(actions[1].Button).X,
             $"wide LTR resize restores natural start-to-end order: first={UITest.BoundsOf(actions[0].Button)}, second={UITest.BoundsOf(actions[1].Button)}, group={UITest.BoundsOf(group)}");
     }

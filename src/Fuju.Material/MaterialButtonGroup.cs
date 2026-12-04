@@ -54,7 +54,7 @@ public readonly struct MaterialButtonGroupAction
 /// Standard groups use the pinned 12 px gap and animate the pressed item's width by 15%, compressing its neighbours
 /// by the same growth amount up to the 16 px content-padding limit. Connected groups use their 2 px gap and
 /// asymmetric outer/inner corners; their interior corners morph from 8 px to 4 px while pressed. Standard bump uses
-/// FastSpatial and snaps when the window reduces motion. Use <see cref="StandardWithOverflow"/> when the caller
+/// FastSpatial and snaps when the window reduces motion. Use <see cref="StandardWithOverflow(MaterialButtonGroupAction[])"/> when the caller
 /// can provide an explicit menu action for each button that may move out of the visible row.
 /// Source: androidx.compose.material3 1.5.0 ButtonGroup.kt, ButtonGroupSmallTokens.kt,
 /// ConnectedButtonGroupSmallTokens.kt, ButtonDefaults.ContentPadding and FastSpatial motion.
@@ -68,7 +68,18 @@ public static class MaterialButtonGroup
     /// Builds a Small standard group that moves trailing actions into a keyboard-operable menu when the row is too
     /// narrow. Each descriptor explicitly supplies the menu equivalent; the library never guesses an action from a Node.
     /// </summary>
-    public static Node StandardWithOverflow(params MaterialButtonGroupAction[] actions)
+    public static Node StandardWithOverflow(params MaterialButtonGroupAction[] actions) =>
+        StandardWithOverflow(actions, overflowIcon: null);
+
+    /// <summary>The overflow trigger's content description, as <c>Strings.ButtonGroupMoreOptions</c> reads.</summary>
+    public const string OverflowName = "More options";
+
+    /// <summary>
+    /// Builds a Small standard group that moves trailing actions into a keyboard-operable menu when the row is too
+    /// narrow, drawing the trigger with <paramref name="overflowIcon"/> — Compose's default is <c>Icons.Filled.MoreVert</c>
+    /// — or with the core's own dots when none is given.
+    /// </summary>
+    public static Node StandardWithOverflow(MaterialButtonGroupAction[] actions, VectorPath? overflowIcon)
     {
         ArgumentNullException.ThrowIfNull(actions);
         if (actions.Length < 2) throw new ArgumentException("A button group needs at least two actions.", nameof(actions));
@@ -82,7 +93,8 @@ public static class MaterialButtonGroup
             if (!seen.Add(buttons[i]))
                 throw new ArgumentException("Each action needs its own button node.", nameof(actions));
         }
-        return new GroupLayout(buttons, connected: false, MaterialButtonSize.Small, selected: null, overflowActions: actions).Clip();
+        return new GroupLayout(buttons, connected: false, MaterialButtonSize.Small, selected: null, overflowActions: actions,
+            overflowIcon: overflowIcon).Clip();
     }
 
     /// <summary>Builds a connected group at Small height.</summary>
@@ -134,7 +146,7 @@ public static class MaterialButtonGroup
         private int _visibleCount = -1;
 
         public GroupLayout(Node[] buttons, bool connected, MaterialButtonSize size, Func<bool>[]? selected,
-            MaterialButtonGroupAction[]? overflowActions = null)
+            MaterialButtonGroupAction[]? overflowActions = null, VectorPath? overflowIcon = null)
         {
             _buttons = buttons;
             _slots = new ActionSlot[buttons.Length];
@@ -166,8 +178,12 @@ public static class MaterialButtonGroup
             }
             if (overflowActions is { Length: > 0 })
             {
-                _overflow = MaterialIconButton.Standard("More actions", Glyphs.More, static () => { })
+                // ButtonGroupDefaults.OverflowIndicator: a filled icon button whose content description is the
+                // "More options" string, inside a plain tooltip with that text. The reference draws Icons.Filled.MoreVert;
+                // the icon is a caller's choice here, so that this package need not depend on an icon set.
+                _overflow = MaterialIconButton.Filled(OverflowName, overflowIcon ?? Glyphs.More, static () => { })
                     .MenuFlyout(CreateOverflowEntries)
+                    .ToolTip(OverflowName)
                     .Focusable(false)
                     .AccessibilityHidden();
                 AddChild(_overflow);
