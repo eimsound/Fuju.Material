@@ -75,7 +75,7 @@ sealed partial class Gallery : Component
     [State] private partial string Query { get; set; } = "";
     [State] private partial bool Dark { get; set; }
     [State] private partial bool FollowsSystem { get; set; } = true;
-    [State] private partial bool DynamicColor { get; set; }
+    [State] private partial bool DynamicColor { get; set; } = true;
     [State] private partial bool Expanded { get; set; } = true;
     [State] private partial bool ShowsCode { get; set; } = true;
     [State] private partial bool CanGoBack { get; set; }
@@ -83,7 +83,6 @@ sealed partial class Gallery : Component
     internal static readonly ContextKey<Func<bool>> ShowCode = new(() => true);
 
     private readonly Stack<string> _history = new();
-    private readonly Dictionary<string, Node> _pages = new();
     private TextEditorNode _search = null!;
 
     /// <summary>The seed the dynamic themes were last generated from, so that they are made once per accent.</summary>
@@ -130,6 +129,7 @@ sealed partial class Gallery : Component
             return;
         _themeScope = new Scope(Scope.Current, this);
         _themeScope.Run(() => Effect.Start(ApplyTheme));
+        _themeScope.Run(() => Effect.Start(ShowPage));
     }
 
     protected override void OnUnmount()
@@ -158,13 +158,7 @@ sealed partial class Gallery : Component
                 TitleBar(),
                 Row(
                     Dynamic(() => Navigation(Expanded, Query)),
-                    Stack(Dynamic(() =>
-                        {
-                            // The route is the one thing the page host follows; a page is made once and kept, so that
-                            // its controls keep their state and their animations when they change it themselves.
-                            string route = Current;
-                            return Reactive.Untracked(() => PageFor(route));
-                        })).Grow()
+                    _pageHost.Grow()
                         .AlignItems(Align.Stretch).Clip()
                         .Background(MaterialColors.Surface)
                         .Border(new Insets(1, 1, 0, 0), MaterialColors.OutlineVariant)
@@ -240,9 +234,28 @@ sealed partial class Gallery : Component
             .Padding(0).Background(MaterialColors.SurfaceContainerLow).TestId("navigation");
     }
 
-    /// <summary>The page's node, made on first visit and kept, so that a page keeps its state and its controls' nodes.</summary>
+    /// <summary>
+    /// The page host and the pages made so far: a page is made on its first visit, kept, and put into the host, so it
+    /// keeps its state, its scroll position and its controls' nodes. The host is part of <see cref="Build"/>, and the
+    /// pages are made by the effect below, never inside a Dynamic run, whose nodes are disposed with that run.
+    /// </summary>
+    private readonly StackLayout _pageHost = Stack().AlignItems(Align.Stretch);
+    private readonly Dictionary<string, Node> _pages = new();
+    private Node? _shownPage;
+
     private Node PageFor(string id) =>
         _pages.TryGetValue(id, out Node? page) ? page : _pages[id] = PageView(FindPage(id));
+
+    /// <summary>Puts the page for the current route into the host, when the route changes.</summary>
+    private void ShowPage()
+    {
+        string route = Current;
+        Node page = PageFor(route);
+        if (ReferenceEquals(page, _shownPage))
+            return;
+        _pageHost.ReplaceChildren([page]);
+        _shownPage = page;
+    }
 
     private Node PageView(CatalogPage page)
     {
