@@ -83,6 +83,7 @@ sealed partial class Gallery : Component
     internal static readonly ContextKey<Func<bool>> ShowCode = new(() => true);
 
     private readonly Stack<string> _history = new();
+    private readonly Dictionary<string, Node> _pages = new();
     private TextEditorNode _search = null!;
 
     /// <summary>The seed the dynamic themes were last generated from, so that they are made once per accent.</summary>
@@ -116,9 +117,31 @@ sealed partial class Gallery : Component
         AppTheme.Mode = FollowsSystem ? ThemeMode.System : Dark ? ThemeMode.Dark : ThemeMode.Light;
     }
 
+    private Scope? _themeScope;
+
+    /// <summary>
+    /// Applies the theme from an effect of its own, started on the first build and living as long as the gallery does:
+    /// reading it from Build would read the settings once and never again, since Build runs once, and a subtree that
+    /// rebuilds on the switch that toggled it leaves the switch landing on its target instead of animating there.
+    /// </summary>
+    private void StartThemeEffect()
+    {
+        if (_themeScope is not null)
+            return;
+        _themeScope = new Scope(Scope.Current, this);
+        _themeScope.Run(() => Effect.Start(ApplyTheme));
+    }
+
+    protected override void OnUnmount()
+    {
+        _themeScope?.Dispose();
+        _themeScope = null;
+        base.OnUnmount();
+    }
+
     protected override Node Build()
     {
-        ApplyTheme();
+        StartThemeEffect();
         _search = TextField(() => Query, value => Query = value)
             .Placeholder("Search controls")
             .AccessibleName("Search controls")
@@ -135,7 +158,13 @@ sealed partial class Gallery : Component
                 TitleBar(),
                 Row(
                     Dynamic(() => Navigation(Expanded, Query)),
-                    Stack(Dynamic(() => PageView(FindPage(Current)))).Grow()
+                    Stack(Dynamic(() =>
+                        {
+                            // The route is the one thing the page host follows; a page is made once and kept, so that
+                            // its controls keep their state and their animations when they change it themselves.
+                            string route = Current;
+                            return Reactive.Untracked(() => PageFor(route));
+                        })).Grow()
                         .AlignItems(Align.Stretch).Clip()
                         .Background(MaterialColors.Surface)
                         .Border(new Insets(1, 1, 0, 0), MaterialColors.OutlineVariant)
@@ -210,6 +239,10 @@ sealed partial class Gallery : Component
                 expandedWidth: 256, header: header, footer: footer, accessibleName: "Gallery pages")
             .Padding(0).Background(MaterialColors.SurfaceContainerLow).TestId("navigation");
     }
+
+    /// <summary>The page's node, made on first visit and kept, so that a page keeps its state and its controls' nodes.</summary>
+    private Node PageFor(string id) =>
+        _pages.TryGetValue(id, out Node? page) ? page : _pages[id] = PageView(FindPage(id));
 
     private Node PageView(CatalogPage page)
     {
