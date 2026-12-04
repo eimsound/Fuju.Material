@@ -907,8 +907,7 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         float nearInactive = first - gap;
         float farInactive = length - (second + gap);
         bool nearMark = (range || _centered()) && nearInactive > corner;
-        bool hasIcon = InsetIconFor(low) is not null && !range && !_centered();
-        bool farMark = farInactive > corner && !hasIcon;
+        bool farMark = farInactive > corner;
 
         // A stop mark sits a corner's width inside the track's own end it belongs to.
         if (farMark)
@@ -941,26 +940,35 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         if (PaintsSecond)
             PaintHandle(context, highAlong, SecondNarrowed(), handle, region, metrics);
 
-        // An inset icon sits inside the inactive end of the track, with a 4 dp margin from its end and the track's edges.
-        // It reports the value's stage (the caller picks the glyph) and never hides: drawn last, above the handles, in
-        // OnPrimary once the active track or a handle is under it and OnSecondaryContainer while it sits on the
-        // inactive track. The end it occupies is the end of the track, so no stop mark is drawn there as well.
+        // An inset icon sits inside the track at the end the value grows from, with a margin from the track's own end
+        // and edges: a volume glyph at a slider's low end, as the official sliders page shows it. It reports the value's
+        // stage (the caller picks the glyph) and never hides. The handle never covers it — the icon steps past the handle
+        // when the value would put them in the same place — and its role follows what it lies on: OnPrimary once the
+        // active track has reached it, OnSecondaryContainer while it sits on the inactive track.
         if (InsetIconFor(low) is { } inset && !range && !_centered())
         {
             float size = MathF.Min(IconSize, thickness - (2 * IconInset));
             if (size >= IconMinimumSize)
             {
                 float direction = origin <= 0.01f ? 1 : -1;
-                float edge = origin + (direction * (length - IconInset));
-                float left = MathF.Min(edge, edge - (direction * size));
+                float startEdge = origin + (direction * IconInset);
+                float left = MathF.Min(startEdge, startEdge + (direction * size));
+                // Step past a handle that would sit on the icon, so the two never share a place.
+                float handleNear = MathF.Min(lowAlong, highAlong);
+                float handleFar = MathF.Max(lowAlong, highAlong);
+                if (handleNear < left + size && handleFar > left)
+                {
+                    float shifted = direction > 0 ? handleFar + IconInset : handleNear - IconInset - size;
+                    left = Math.Clamp(shifted, 0, MathF.Max(0, length - size));
+                }
+
                 float across = cross + ((thickness - size) / 2);
-                float iconMiddle = left + (size / 2);
+                float middle = left + (size / 2);
                 float fillReach = direction > 0 ? MathF.Max(lowAlong, highAlong) + gap : MathF.Min(lowAlong, highAlong) - gap;
-                bool underFill = direction > 0 ? fillReach >= iconMiddle : fillReach <= iconMiddle;
-                bool underHandle = MathF.Abs(lowAlong - iconMiddle) <= (size / 2) + (MaterialSliderMetrics.HandleWidth / 2);
+                bool underFill = direction > 0 ? fillReach >= middle : fillReach <= middle;
                 ColorToken ink = context.IsDisabled
                     ? MaterialSliderTokens.DisabledInactive
-                    : underFill || underHandle ? MaterialColors.OnPrimary : MaterialColors.OnSecondaryContainer;
+                    : underFill ? MaterialColors.OnPrimary : MaterialColors.OnSecondaryContainer;
                 context.FillPath(inset, vertical ? new Point(across, left) : new Point(left, across),
                     size / IconSize, context.Theme.Get(ink));
             }
