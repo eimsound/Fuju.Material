@@ -153,6 +153,9 @@ change, not as a separate example.
   sheets carry none, as the reference's side sheets do not.
 - Tests: `TheModalBottomSheetShowsItsDragHandleAboveTheContent` (48 px target, centred, above the content, painted in the
   on-surface-variant role) and the existing standard-sheet handle tests.
+- Also found: the standard sheet's two stops are shares of the height it is given, so in the Gallery's unbounded column
+  they coincided and dragging its handle (which reached the handler — verified with a temporary trace) had nothing to
+  move. The example now gives it a bounded height, and the factory's remarks say what it needs.
 - Found and fixed while checking the Gallery's own page: the standard sheet read `constraints.MaxHeight` without asking
   whether its height was bounded, so in an unbounded column — the Gallery page — it measured itself infinitely tall and
   was placed outside the window, leaving the page blank. It is content-sized now (up to its 720 px maximum), and its body

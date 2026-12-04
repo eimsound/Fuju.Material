@@ -15,6 +15,11 @@ public static class MaterialBottomSheet
     /// <summary>Maximum width of a modal bottom sheet.</summary>
     public const float MaximumWidth = 640;
     /// <summary>Creates a standard bottom sheet alongside the caller's content.</summary>
+    /// <remarks>
+    /// The sheet's two stops are shares of the height it is given — 90 % expanded, 32 % peeking — so give it a bounded
+    /// one (<c>.Height(360)</c>, a stretched row, a window-sized region). In an unbounded column it can only be as tall as
+    /// its own content, and the stops coincide: dragging or pressing the handle then has nothing to move.
+    /// </remarks>
     public static Node Standard(Node content, Node sheet, Action onClose, MaterialBottomSheetState? state = null)
     {
         ArgumentNullException.ThrowIfNull(content); ArgumentNullException.ThrowIfNull(sheet); ArgumentNullException.ThrowIfNull(onClose);
@@ -23,7 +28,9 @@ public static class MaterialBottomSheet
         // alternative, which the accessibility guidance asks for.
         // Ours: the shared handle is the button that cycles the sheet's stops, so the resize affordance has a keyboard
         // alternative, which the accessibility guidance asks for.
-        Node handle = MaterialSheetSession.DragHandle().Clickable(state.Toggle).Focusable().Role(SemanticRole.Button)
+        Node handle0 = MaterialSheetSession.DragHandle();
+        handle0.Clickable(state.Toggle);
+        Node handle = handle0.Focusable().Role(SemanticRole.Button)
             .AccessibleName("Expand bottom sheet").TestId("material-bottom-sheet-handle");
         Node close = Stack(Text("Close").TextStyle(MaterialTypography.LabelLarge)).MinHeight(48).Padding(new Insets(12, 8)).Clickable(onClose)
             .Focusable().Role(SemanticRole.Button).AccessibleName("Close Bottom sheet").TestId("material-sheet-close");

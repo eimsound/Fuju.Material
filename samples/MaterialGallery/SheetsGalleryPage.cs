@@ -52,7 +52,10 @@ sealed partial class BottomSheetPage : Component
                 if (!StandardOpen) return main;
                 Node sheet = Column(Text("Standard sheet").TextStyle(MaterialTypography.TitleMedium),
                     Text("Secondary content that coexists with the page.")).Gap(8).Padding(16);
-                return MaterialBottomSheet.Standard(main, sheet, () => { StandardOpen = false; Result = "Standard sheet closed."; });
+                // The sheet expands into the height it is given: without one it can only be as tall as its own content,
+                // so a drag would have nowhere to go.
+                return MaterialBottomSheet.Standard(main, sheet, () => { StandardOpen = false; Result = "Standard sheet closed."; })
+                    .Height(360);
             })).Gap(12)),
         Example("Modal bottom sheet", Column(
         MaterialButton.Filled("Open bottom sheet", () =>
