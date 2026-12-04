@@ -143,11 +143,16 @@ change, not as a separate example.
 
 ## Phase 4 — sheets and menus
 
-### [ ] Sheet drag handle
-- Reference: `SheetDefaults.kt`, `DragHandle.kt` (48 dp, Button role, Space/Enter cycles stops).
-- Plan: an optional handle node the bottom and side sheets place at their top/edge, keyboard-operable, named
-  "Resize"/"Expand".
-- Tests: the handle is a 48 dp focusable button that cycles peek/expanded; the panel still drags; RTL mirrors placement.
+### [x] Sheet drag handle
+- Reference: `SheetDefaults.DragHandle` (SheetBottomTokens: a 32 by 4 dp pill in OnSurfaceVariant, `extraLarge` shape,
+  22 dp above and below it in `SheetDefaults`), and the accessibility guidance that a resize affordance needs a
+  non-touch alternative.
+- Landed: one shared handle (`MaterialSheetSession.DragHandle()`) drawing that pill inside a 48 dp target and named
+  "Drag handle". The modal bottom sheet shows it above its close action and content, as Compose does; the standard sheet
+  wraps the same pill in the button that cycles its stops, which keeps the keyboard alternative it already had. Side
+  sheets carry none, as the reference's side sheets do not.
+- Tests: `TheModalBottomSheetShowsItsDragHandleAboveTheContent` (48 px target, centred, above the content, painted in the
+  on-surface-variant role) and the existing standard-sheet handle tests.
 
 ### [ ] Sheet anchor API
 - Reference: `SheetState` anchors, `skipPartiallyExpanded`.

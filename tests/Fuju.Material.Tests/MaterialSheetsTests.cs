@@ -395,4 +395,37 @@ public sealed class MaterialSheetsTests
     }
 
     private static Node Trigger(string label, Action click) => Stack(Text(label)).MinHeight(48).Clickable(click).Focusable().Role(SemanticRole.Button).AccessibleName(label);
+
+    [TestMethod]
+    public void TheModalBottomSheetShowsItsDragHandleAboveTheContent()
+    {
+        WindowHost host = null!;
+        using UITest ui = UITest.Mount(() => { host = WindowHost.Current!; return Column(); }, new Size(420, 640));
+        ui.RunUntilIdle();
+
+        using var session = MaterialBottomSheet.Show(host, Column(Text("Sheet content")).Padding(16));
+        ui.RunAnimations();
+
+        Node handle = ui.FindByTestId("material-sheet-drag-handle");
+        Rect handleBounds = UITest.BoundsOf(handle);
+        Rect surface = UITest.BoundsOf(ui.FindByTestId("material-bottom-sheet"));
+        Rect scroll = UITest.BoundsOf(ui.FindByTestId("material-sheet-scroll"));
+
+        Assert.AreEqual(48f, handleBounds.Height, 0.01f, "the handle's target is 48 px high");
+        Assert.AreEqual(surface.X + (surface.Width / 2), handleBounds.X + (handleBounds.Width / 2), 0.01f,
+            "centred across the sheet");
+        Assert.IsTrue(handleBounds.Bottom <= scroll.Y, "and above the sheet's content");
+
+        // The bar inside the target is the token's 32 by 4, in the on-surface-variant role.
+        Image shot = ui.Capture();
+        Pixel bar = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnSurfaceVariant));
+        int painted = 0;
+        for (int x = (int)handleBounds.X; x < (int)handleBounds.Right; x++)
+            for (int y = (int)handleBounds.Y; y < (int)handleBounds.Bottom; y++)
+                if (Pixel.Distance(shot[x, y], bar) <= 2)
+                    painted++;
+        Assert.IsGreaterThan(0, painted, "the handle is drawn in the on-surface-variant role");
+        Assert.IsTrue(bar != Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerLow)),
+            "and is not the sheet's own fill");
+    }
 }

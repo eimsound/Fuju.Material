@@ -19,9 +19,10 @@ public static class MaterialBottomSheet
     {
         ArgumentNullException.ThrowIfNull(content); ArgumentNullException.ThrowIfNull(sheet); ArgumentNullException.ThrowIfNull(onClose);
         state ??= new MaterialBottomSheetState();
-        Node handle = Stack(Text("━").TextStyle(MaterialTypography.LabelLarge)).MinHeight(48).Padding(new Insets(12, 8))
-            .Clickable(state.Toggle).Focusable().Role(SemanticRole.Button).AccessibleName("Expand bottom sheet")
-            .TestId("material-bottom-sheet-handle");
+        // Ours: the shared handle is the button that cycles the sheet's stops, so the resize affordance has a keyboard
+        // alternative, which the accessibility guidance asks for.
+        Node handle = MaterialSheetSession.DragHandle().Clickable(state.Toggle).Focusable().Role(SemanticRole.Button)
+            .AccessibleName("Expand bottom sheet").TestId("material-bottom-sheet-handle");
         Node close = Stack(Text("Close").TextStyle(MaterialTypography.LabelLarge)).MinHeight(48).Padding(new Insets(12, 8)).Clickable(onClose)
             .Focusable().Role(SemanticRole.Button).AccessibleName("Close Bottom sheet").TestId("material-sheet-close");
         var panel = new MaterialStandardBottomPanel(sheet, handle, close, state, MaximumWidth)
@@ -194,7 +195,7 @@ public sealed class MaterialSheetSession : IDisposable
         Node scrim = Stack().Background(MaterialColors.Scrim).Opacity(() => transition.Progress.Value * .32f)
             .Clickable(() => session?.Close()).Focusable(false).TabStop(false).AccessibilityHidden().TestId("material-sheet-scrim");
         ScrollViewNode scroll = ScrollView(content, ScrollAxes.Vertical);
-        Node panel = Surface(content, edge == SheetEdge.Bottom ? MaterialBottomSheet.MaximumWidth : MaterialSideSheet.MaximumWidth, name, () => session?.Close(), edge, rightToLeft, scroll, allowDrag: true)
+        Node panel = Surface(content, edge == SheetEdge.Bottom ? MaterialBottomSheet.MaximumWidth : MaterialSideSheet.MaximumWidth, name, () => session?.Close(), edge, rightToLeft, scroll, allowDrag: true, dragHandle: true)
             .TestId(edge == SheetEdge.Bottom ? "material-bottom-sheet" : "material-side-sheet");
         transition.SetChildren(scrim, panel);
         Node overlay = transition;
@@ -214,13 +215,28 @@ public sealed class MaterialSheetSession : IDisposable
         }
         return session;
     }
-    internal static Node Surface(Node content, float maxWidth, string name, Action? dismiss = null, SheetEdge edge = SheetEdge.Side, bool? rightToLeft = null, ScrollViewNode? scroll = null, bool allowDrag = false)
+    /// <summary>
+    /// The drag handle a bottom sheet shows at its top edge: a 32 by 4 dp pill in OnSurfaceVariant, with SheetDefaults'
+    /// 22 dp above and below it, so the target is the 48 dp the accessibility guidance asks for. Composed draws it as a
+    /// decoration with a "Drag handle" description; the standard sheet makes it the button that cycles the sheet's
+    /// stops, which is the keyboard alternative that guidance asks for.
+    /// </summary>
+    internal static Node DragHandle()
+    {
+        Node bar = Stack().Width(32).Height(4).CornerRadius(MaterialShapes.Full).Background(MaterialColors.OnSurfaceVariant)
+            .AccessibilityHidden();
+        return Stack(bar).MinHeight(48).MinWidth(48).AlignItems(Align.Center)
+            .AccessibleName("Drag handle").TestId("material-sheet-drag-handle");
+    }
+
+    internal static Node Surface(Node content, float maxWidth, string name, Action? dismiss = null, SheetEdge edge = SheetEdge.Side, bool? rightToLeft = null, ScrollViewNode? scroll = null, bool allowDrag = false, bool dragHandle = false)
     {
         scroll ??= ScrollView(content, ScrollAxes.Vertical);
         scroll.Focusable(false).TestId("material-sheet-scroll");
         Node close = Stack(Text("Close").TextStyle(MaterialTypography.LabelLarge)).MinHeight(48).Padding(new Insets(12, 8)).Clickable(dismiss ?? (() => { }))
             .Focusable().Role(SemanticRole.Button).AccessibleName("Close " + name).TestId("material-sheet-close");
-        Node surface = new MaterialSheetSurfaceLayout(close, scroll, maxWidth)
+        Node? handle = dragHandle && edge == SheetEdge.Bottom ? DragHandle() : null;
+        Node surface = new MaterialSheetSurfaceLayout(close, scroll, handle, maxWidth)
             .Background(MaterialColors.SurfaceContainerLow)
             .CornerRadius(edge == SheetEdge.Bottom ? new RelativeCornerRadii(28, 28, 0, 0) : new RelativeCornerRadii(16))
             .Focusable().TabStop(false).TestId("material-sheet-surface");
@@ -246,7 +262,16 @@ internal sealed class MaterialSheetSurfaceLayout : Layout
 {
     private const float Inset = 16, CloseHeight = 48, MaxHeight = 720;
     private readonly float _maxWidth;
-    public MaterialSheetSurfaceLayout(Node close, ScrollViewNode scroll, float maxWidth) { _maxWidth = maxWidth; AddChild(close); AddChild(scroll); }
+    private readonly Node? _handle;
+    public MaterialSheetSurfaceLayout(Node close, ScrollViewNode scroll, Node? handle, float maxWidth)
+    {
+        _maxWidth = maxWidth;
+        _handle = handle;
+        AddChild(close);
+        AddChild(scroll);
+        if (handle is not null)
+            AddChild(handle);
+    }
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         float width = Math.Min(_maxWidth, constraints.HasBoundedWidth ? constraints.MaxWidth : _maxWidth);
@@ -254,12 +279,28 @@ internal sealed class MaterialSheetSurfaceLayout : Layout
         float insideWidth = Math.Max(0, width - 2 * Inset);
         float closeHeight = Math.Min(CloseHeight, maxHeight);
         children[0].Measure(Constraints.Tight(new Size(insideWidth, closeHeight)));
-        float scrollHeight = Math.Max(0, maxHeight - closeHeight - 2 * Inset);
+        float handleHeight = 0;
+        if (_handle is { } handle)
+        {
+            handleHeight = Math.Min(48, maxHeight);
+            for (int i = 0; i < children.Count; i++)
+                if (ReferenceEquals(children[i].Node, handle))
+                    children[i].Measure(Constraints.Tight(new Size(insideWidth, handleHeight)));
+        }
+
+        float scrollHeight = Math.Max(0, maxHeight - closeHeight - handleHeight - 2 * Inset);
         children[1].Measure(new Constraints(insideWidth, insideWidth, 0, scrollHeight));
-        float height = Math.Min(maxHeight, closeHeight + children[1].Size.Height + 2 * Inset);
+        float height = Math.Min(maxHeight, closeHeight + handleHeight + children[1].Size.Height + 2 * Inset);
         Size size = constraints.Constrain(new Size(width, height));
-        children[0].Place(Inset, Math.Min(Inset, Math.Max(0, size.Height - closeHeight)));
-        children[1].Place(Inset, Math.Min(size.Height, Inset + closeHeight));
+        if (_handle is { } placed)
+        {
+            for (int i = 0; i < children.Count; i++)
+                if (ReferenceEquals(children[i].Node, placed))
+                    children[i].Place(Inset, Math.Min(0, Math.Max(0, size.Height - height)));
+        }
+
+        children[0].Place(Inset, Math.Min(handleHeight + Inset, Math.Max(0, size.Height - closeHeight)));
+        children[1].Place(Inset, Math.Min(size.Height, Inset + handleHeight + closeHeight));
         return size;
     }
 }
