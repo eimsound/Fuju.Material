@@ -156,8 +156,21 @@ sealed partial class ButtonsPage : Component
                     MaterialButton.Outlined("Outlined", () => Clicks++),
                     MaterialButton.Text("Text", () => Clicks++)).Gap(8),
                 Text(() => $"Button actions: {Clicks}")).Gap(12)),
+        Example("Sizes",
+            Column(Wrap(
+                MaterialButton.Filled("XS", () => Clicks++, size: MaterialButtonSize.XSmall),
+                MaterialButton.Filled("Small", () => Clicks++, size: MaterialButtonSize.Small),
+                MaterialButton.Filled("Medium", () => Clicks++, size: MaterialButtonSize.Medium),
+                MaterialButton.Filled("Large", () => Clicks++, size: MaterialButtonSize.Large),
+                MaterialButton.Filled("XL", () => Clicks++, size: MaterialButtonSize.XLarge)).Gap(8).AlignItems(Align.Center)).Gap(12)),
+        Example("Square shape",
+            Wrap(MaterialButton.Filled("Square", () => Clicks++, shape: MaterialButtonShape.Square),
+                MaterialButton.Outlined("Square outlined", () => Clicks++, shape: MaterialButtonShape.Square)).Gap(8)),
         Example("Disabled button", MaterialButton.Filled("Disabled", static () => { }).Enabled(false).AlignSelf(Align.Start)),
-        Example("Toggle button", MaterialButton.FilledToggle("Favorite", () => Favorite, value => Favorite = value).AlignSelf(Align.Start)));
+        Example("Toggle button",
+            Wrap(MaterialButton.FilledToggle("Favorite", () => Favorite, value => Favorite = value),
+                MaterialButton.FilledTonalToggle("Favorite (tonal)", () => Favorite, value => Favorite = value),
+                MaterialButton.OutlinedToggle("Favorite (outlined)", () => Favorite, value => Favorite = value)).Gap(8)));
 }
 
 sealed partial class ButtonGroupsPage : Component
@@ -202,7 +215,12 @@ sealed partial class SplitButtonsPage : Component
         Example("Controlled trailing action",
             Column(MaterialSplitButton.Outlined("Share", () => LastAction = "Shared",
                     "Share options", Icons.ExpandMore, () => Expanded, value => Expanded = value),
-                Show(() => Expanded, () => Text("Share options are open"))).Gap(12)));
+                Show(() => Expanded, () => Text("Share options are open"))).Gap(12)),
+        Example("Sizes",
+            Wrap(Enumerable.Range(0, 5).Select(i => (MaterialButtonSize)i).Reverse()
+                .Select(size => (Node)MaterialSplitButton.CreateMenu(MaterialButtonVariant.FilledTonal,
+                    size.ToString(), () => LastAction = "Primary " + size, "Options", Icons.ExpandMore,
+                    [MenuFlyoutItem("Option", () => LastAction = "Option")], size)).ToArray()).Gap(8).AlignItems(Align.Center)));
 }
 
 sealed partial class IconButtonsPage : Component
@@ -217,9 +235,22 @@ sealed partial class IconButtonsPage : Component
                     MaterialIconButton.Filled("Add item (filled)", Icons.Add, () => Count++),
                     MaterialIconButton.Outlined("Add item (outlined)", Icons.Add, () => Count++)).Gap(8),
                 Text(() => $"Items added: {Count}")).Gap(12)),
+        Example("Sizes",
+            Wrap(MaterialIconButton.Filled("XS", Icons.Add, () => Count++, MaterialIconButtonSize.XSmall),
+                MaterialIconButton.Filled("Small", Icons.Add, () => Count++, MaterialIconButtonSize.Small),
+                MaterialIconButton.Filled("Medium", Icons.Add, () => Count++, MaterialIconButtonSize.Medium),
+                MaterialIconButton.Filled("Large", Icons.Add, () => Count++, MaterialIconButtonSize.Large),
+                MaterialIconButton.Filled("XL", Icons.Add, () => Count++, MaterialIconButtonSize.XLarge))
+                .Gap(8).AlignItems(Align.Center)),
+        Example("Widths and square shape",
+            Wrap(MaterialIconButton.Outlined("Narrow", Icons.Add, () => Count++, width: MaterialIconButtonWidth.Narrow),
+                MaterialIconButton.Outlined("Uniform", Icons.Add, () => Count++),
+                MaterialIconButton.Outlined("Wide", Icons.Add, () => Count++, width: MaterialIconButtonWidth.Wide),
+                MaterialIconButton.Outlined("Square", Icons.Add, () => Count++, shape: MaterialIconButtonShape.Square))
+                .Gap(8)),
         Example("Toggle icon",
-            MaterialIconButton.FilledTonalToggle("Pin item", Icons.Keep, () => Pinned, value => Pinned = value)
-                .AlignSelf(Align.Start)));
+            Wrap(MaterialIconButton.FilledTonalToggle("Pin item", Icons.Keep, () => Pinned, value => Pinned = value),
+                MaterialIconButton.OutlinedToggle("Pin (outlined)", Icons.Keep, () => Pinned, value => Pinned = value)).Gap(8)));
 }
 
 sealed partial class FabPage : Component
@@ -342,6 +373,8 @@ sealed partial class FieldsPage : Component
 {
     private static readonly string[] RepeatOptions = ["Never", "Daily", "Weekly", "Monthly"];
     [State] private partial string Name { get; set; } = "";
+    [State] private partial string Notes { get; set; } = "";
+    [State] private partial string Handle { get; set; } = "";
     [State] private partial int Repeat { get; set; }
 
     protected override Node Build() => Sections(
@@ -353,6 +386,12 @@ sealed partial class FieldsPage : Component
                 .Rounded().Tonal().MaxWidth(320)),
         Example("Error message",
             MaterialTextField.Outlined("not-an-email").Label("Email").Error("Enter a valid email address").MaxWidth(320)),
+        Example("Multiline, read-only and counter", Column(
+            MaterialTextField.Outlined(() => Notes, value => Notes = value, multiline: true)
+                .Label("Notes").MaxWidth(320).MinHeight(120),
+            MaterialTextField.Filled("Read-only value").Label("Identifier").ReadOnly(true).MaxWidth(320),
+            MaterialTextField.Outlined(() => Handle, value => Handle = value).Label("Handle").MaxLength(12).MaxWidth(320))
+            .Gap(12).AlignItems(Align.Start)),
         Example("Exposed dropdown",
             Column(
                 MaterialExposedDropdownMenu.Outlined(() => Repeat, value => Repeat = value, RepeatOptions, "Repeat")
@@ -554,6 +593,10 @@ sealed partial class ChipsPage : Component
                 Wrap(MaterialChip.Assist("Download", () => Status = "Download requested.", Icons.Download),
                     MaterialChip.Suggestion("Try again", () => Status = "Retry requested.")).Gap(8),
                 Text(() => Status)).Gap(12)),
+        Example("Elevated chips", Wrap(
+            MaterialChip.ElevatedAssist("Add to note", () => { }, Icons.Add),
+            MaterialChip.ElevatedFilter("Elevated filter", () => !Filtered, value => Filtered = value),
+            MaterialChip.ElevatedSuggestion("Try a suggestion", () => { })).Gap(8)),
         Example("Filter and removable input chips",
             Wrap(MaterialChip.Filter("Unread", () => Filtered, value => Filtered = value),
                 Show(() => HasInput,
@@ -568,6 +611,7 @@ sealed partial class SlidersPage : Component
     [State] private partial double Start { get; set; } = 0.25;
     [State] private partial double End { get; set; } = 0.75;
     [State] private partial double Upright { get; set; } = 0.4;
+    [State] private partial double Balance { get; set; }
 
     protected override Node Build() => Sections(
         Example("Continuous",
@@ -579,6 +623,9 @@ sealed partial class SlidersPage : Component
         Example("Range",
             Column(MaterialSlider.Range(() => Start, value => Start = value, () => End, value => End = value),
                 Text(() => $"{Start:P0} – {End:P0}")).MaxWidth(380).Gap(8)),
+        Example("Centered", Column(
+            MaterialSlider.Centered(() => Balance, value => Balance = value, name: "Balance"),
+            Text(() => Balance.ToString("0.00", CultureInfo.CurrentCulture))).MaxWidth(380).Gap(8)),
         Example("Vertical",
             Row(
                 Column(MaterialSlider.CreateVertical(() => Upright, value => Upright = value, name: "Height").Height(160),
@@ -805,7 +852,11 @@ sealed partial class TabsPage : Component
             Column(MaterialTabRow.Create(() => Secondary, value => Secondary = value,
                     [new("Recent"), new("Collections"), new("Favorites"), new("Archived"), new("Unavailable", IsEnabled: false)],
                     MaterialTabKind.Secondary, MaterialTabLayout.Scrollable).Width(320))
-                .AlignItems(Align.Start)));
+                .AlignItems(Align.Start)),
+        Example("Icon and label tabs",
+            MaterialTabRow.Create(() => Primary, value => Primary = value,
+                [new("Photos", Icon(Icons.Image)), new("Audio", Icon(Icons.MusicNote)),
+                 new("Files", Icon(Icons.Description)), new("Off", Icon(Icons.Block), IsEnabled: false)])));
 }
 
 sealed partial class CardsPage : Component

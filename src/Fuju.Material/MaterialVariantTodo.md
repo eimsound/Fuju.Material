@@ -8,6 +8,12 @@ when its test passes and its row in the coverage page moves to ✔.
 Status: `[ ]` not started · `[~]` in progress · `[x]` done. Keep this page in the same commit as the code that
 changes an item's status.
 
+**Definition of done.** A form counts as implemented only when the Gallery shows it. Every variant a factory can
+produce gets an example on its family's page, so a reader can see the whole family without reading the source — and so
+the next variant gap is visible. The exceptions are the two decisions on record below (a look that is only reachable
+through a token override, and motion that only appears under interaction) — those are shown through the state they
+change, not as a separate example.
+
 ## Phase 1 — form fields
 
 ### [x] `MaterialExposedDropdownMenu` (select field)
@@ -173,6 +179,43 @@ changes an item's status.
 - Reference: `TimePicker.kt` `TimeScroll`, `ScrollField.kt` (cyclic pages).
 - Plan: the scroll variant beside dial and input, with cyclic snapping and the same draft/confirm behaviour.
 - Risk: needs `ScrollField`-style cyclic snapping; treat as its own component.
+
+## Gallery coverage
+
+What each family's page demonstrates today, and what it still owes. An item's own row above is where the missing form
+is built; this list is what to add to the Gallery once it exists.
+
+| Page | Shown | Still owed |
+|---|---|---|
+| Buttons | five treatments, disabled, toggle, XS–XL sizes, square shape | — |
+| Button groups | standard, standard with overflow, connected toggles | connected overflow (not implemented) |
+| Split buttons | menu, controlled trailing action, five sizes | — |
+| Icon buttons | standard/filled/outlined, toggle, XS–XL sizes, narrow/uniform/wide, square | — |
+| FAB | small/standard/medium/large, primary/secondary/tertiary presets, extended sizes, collapse | scroll-driven transform (not implemented) |
+| FAB menu | expandable menu, controlled state | — |
+| Menus | baseline dropdown, vibrant, checkable rows | group headings (not implemented) |
+| Toolbars | docked standard/vibrant, floating horizontal/vertical, with-FAB, scroll collapse | — |
+| Segmented | single choice, multiple choices | — |
+| Choice controls (checkbox, radio, switch) | two-state, mixed, disabled, switch icons | checkbox error state (not implemented) |
+| Chips | assist, suggestion, filter, removable input, elevated three | — |
+| Sliders | continuous, discrete, range, vertical, centered | sizes, inset icon, value label (not implemented) |
+| Text fields | filled, outlined with adornments, error, multiline, read-only, counter, exposed dropdown | label above, secure field (not implemented) |
+| Search | docked suggestions, full-screen | docked/top bars, contained expanded (not implemented) |
+| Time picker | clock and input in 12/24 hour, dialog draft | scroll picker (not implemented) |
+| Date picker | single and range, text input, docked, modal | range text input, full-screen dialog |
+| Navigation bar | standard and short, labels-for-selection, responsive arrangements | — |
+| Navigation rail | collapsed, animated, expanded, modal expanded | wide rail (not implemented) |
+| Navigation drawer | permanent, dismissible, modal | drag gestures |
+| App bars | small, medium flexible with two titles, large flexible, search | centred small, row/column (not implemented) |
+| Tabs | primary fixed and scrollable secondary, icon and label | — |
+| Dividers, badges, cards, lists | every form the factories produce | — |
+| Progress | determinate/indeterminate, linear/circular, wavy | variable thickness (not implemented) |
+| Loading indicator | contained/uncontained, determinate/indeterminate | — |
+| Tooltips | plain, rich with action | — |
+| Snackbar | timed, action, dismiss | — |
+| Dialogs | basic, full-screen | unsaved-changes guard |
+| Sheets | standard bottom sheet, modal bottom sheet, standard side sheet, modal side sheet | drag handle on the modal sheet |
+| Carousel | snap, uncontained, multi-browse, centered hero, narrow viewport | parallax, mixed-aspect, full-screen (not implemented) |
 
 ## Decisions on record
 

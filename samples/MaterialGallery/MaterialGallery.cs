@@ -68,6 +68,7 @@ sealed partial class Gallery : Component
         new("cards", "Cards", "Surfaces", "Elevated, filled, outlined and interactive surfaces.", () => Icons.ViewAgenda, () => new CardsPage()),
         new("progress", "Progress indicators", "Feedback", "Linear and circular progress in straight and wavy styles.", () => Icons.LinearScale, () => new ProgressPage()),
         new("loading-indicator", "Loading indicators", "Feedback", "Contained and uncontained shape-morphing indicators with determinate progress or continuous motion.", () => Icons.Refresh, () => new LoadingIndicatorPage(), "loading progress indeterminate determinate shape morph rotate"),
+        new("tooltips", "Tooltips", "Feedback", "Plain labels for icon actions and rich tooltips with context and one action.", () => Icons.Info, () => new TooltipsPage(), "tooltip plain rich hover escape dismiss"),
         new("snackbar", "Snackbar", "Feedback", "Temporary messages with an optional action and dismiss button.", () => Icons.Notifications, () => new SnackbarPage()),
     ];
 

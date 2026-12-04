@@ -19,6 +19,18 @@ sealed class CarouselPage : Component
             Example("Horizontal snap carousel", Column(
                 Text("Equal-width cards snap to each item. Use the horizontal scroll area or arrow keys to reach the last card; the next card peeks into view when space allows."),
                 MaterialCarousel.Horizontal(Cards("Collection", 6, 210), 210, "Gallery cards", 12).TestId("gallery-carousel")).Gap(12)),
+            Example("Uncontained free scroll", Column(
+                Text("Items keep their own offsets instead of snapping to a grid; keyboard reveal still brings a clipped card into view."),
+                MaterialCarousel.HorizontalUncontained(Cards("Free", 6, 180), 180, "Free cards", 8)
+                    .TestId("gallery-carousel-uncontained")).Gap(12)),
+            Example("Multi-browse", Column(
+                Text("One focal card with compact neighbours; the strip interpolates as it scrolls."),
+                MaterialCarousel.HorizontalMultiBrowse(Cards("Browse", 6, 240), 240, 88, "Browse cards", 8)
+                    .TestId("gallery-carousel-browse")).Gap(12)),
+            Example("Centered hero", Column(
+                Text("Each snapped card is centered with symmetric edge space, so the focal item is never clipped."),
+                MaterialCarousel.HorizontalHero(Cards("Hero", 5, 260), 260, 96, "Hero cards", 8)
+                    .TestId("gallery-carousel-hero")).Gap(12)),
             Example("Narrow viewport", MaterialCarousel.Horizontal(Cards("Narrow", 4, 190), 190, "Narrow cards").Width(336).MinHeight(190)))
             .Gap(16);
     }
@@ -27,8 +39,22 @@ sealed class CarouselPage : Component
 sealed partial class BottomSheetPage : Component
 {
     [State] private partial string Result { get; set; } = "No sheet action yet.";
+    [State] private partial bool StandardOpen { get; set; } = true;
     private MaterialSheetSession? _session;
-    protected override Node Build() => Example("Modal bottom sheet", Column(
+    protected override Node Build() => Sections(
+        Example("Standard bottom sheet", Column(
+            MaterialButton.Outlined("Toggle standard sheet", () => StandardOpen = !StandardOpen).TestId("toggle-standard-sheet"),
+            Text("The handle is a 48 px button: Space, Enter, or a click cycles its two stops.").Wrap(),
+            Dynamic(() =>
+            {
+                Node main = Column(Text("Primary content stays available above a standard bottom sheet."),
+                    Text(() => Result).TestId("standard-sheet-result")).Gap(8).Padding(16);
+                if (!StandardOpen) return main;
+                Node sheet = Column(Text("Standard sheet").TextStyle(MaterialTypography.TitleMedium),
+                    Text("Secondary content that coexists with the page.")).Gap(8).Padding(16);
+                return MaterialBottomSheet.Standard(main, sheet, () => { StandardOpen = false; Result = "Standard sheet closed."; });
+            })).Gap(12)),
+        Example("Modal bottom sheet", Column(
         MaterialButton.Filled("Open bottom sheet", () =>
         {
             Node content = Column(Enumerable.Range(1, 24).Select(i =>
@@ -37,7 +63,7 @@ sealed partial class BottomSheetPage : Component
             Result = "Bottom sheet opened.";
         }).TestId("open-bottom-sheet"),
         Text("Escape, the Close button, or the scrim dismisses the sheet; reopen it to try again."),
-        Text(() => Result).TestId("bottom-sheet-result")).Gap(12));
+        Text(() => Result).TestId("bottom-sheet-result")).Gap(12)));
 }
 
 sealed partial class SideSheetsPage : Component

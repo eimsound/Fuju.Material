@@ -1,0 +1,38 @@
+using Fuju;
+using Fuju.Material;
+using static Fuju.UI;
+using static MaterialGallery.Examples;
+using Icons = Fuju.MaterialIcons.Outlined;
+
+namespace MaterialGallery;
+
+/// <summary>Plain and rich tooltips, the two forms the tooltip family provides.</summary>
+sealed partial class TooltipsPage : Component
+{
+    private readonly MaterialRichTooltipState _rich = new();
+
+    protected override Node Build()
+    {
+        // A plain tooltip is the core's presenter styled by Material, so any control given one has the plain form.
+        Node plain = MaterialButton.Outlined("Hover for a plain tooltip", static () => { }, Icons.Info)
+            .ToolTip("Saves the current draft");
+
+        Node rich = MaterialButton.Filled("Open a rich tooltip", () => _rich.Open(), Icons.Info)
+            .TestId("open-rich-tooltip");
+        MaterialRichTooltip.Create(rich, _rich, () => MaterialRichTooltip.Surface(
+            Text("Rich tooltip"),
+            Text("Holds a short explanation, and may offer one action beside the close control.").Wrap(),
+            MaterialButton.Text("Learn more", () => _rich.Close()),
+            () => _rich.Close()));
+
+        return Sections(
+            Example("Plain tooltip", Column(
+                Text("The plain form names an action on hover or focus: inverse-surface container, on-inverse-surface label.").Wrap(),
+                plain).Gap(12).AlignItems(Align.Start)),
+            Example("Rich tooltip", Column(
+                Text("Hover, focus, or the button opens the rich form; Escape and outside presses dismiss it.").Wrap(),
+                rich,
+                Text(() => _rich.IsOpen ? "Rich tooltip open" : "Rich tooltip closed").TestId("rich-tooltip-state"))
+                .Gap(12).AlignItems(Align.Start)));
+    }
+}

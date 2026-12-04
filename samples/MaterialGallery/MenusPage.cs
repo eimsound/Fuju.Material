@@ -6,10 +6,12 @@ using Icons = Fuju.MaterialIcons.Outlined;
 
 namespace MaterialGallery;
 
-/// <summary>Standalone baseline menu example, awaiting registration in the shared Gallery catalog.</summary>
+/// <summary>Baseline and expressive menu examples.</summary>
 sealed partial class MenusPage : Component
 {
     [State] private partial string Selection { get; set; } = "No action selected";
+    [State] private partial bool Grid { get; set; } = true;
+    [State] private partial int Density { get; set; }
 
     protected override Node Build() => Sections(
         Example("Baseline dropdown menu",
@@ -24,5 +26,28 @@ sealed partial class MenusPage : Component
                         MaterialMenus.Item("Archive", () => Selection = "Archived", Icons.Archive),
                         MaterialMenus.Item("Delete", () => Selection = "Deleted", Icons.Delete, static () => false),
                     ]),
-                Text(() => Selection)).Gap(12).AlignItems(Align.Start)));
+                Text(() => Selection)).Gap(12).AlignItems(Align.Start)),
+        Example("Expressive vibrant menu",
+            Column(
+                MaterialMenus.Attach(
+                    MaterialButton.Filled("More actions", static () => { }, Icons.MoreVert),
+                    () =>
+                    [
+                        MaterialMenus.Item("Rename", () => Selection = "Renamed", Icons.Edit),
+                        MaterialMenus.Item("Share", () => Selection = "Shared", Icons.ContentCopy),
+                        MaterialMenus.Separator(),
+                        MaterialMenus.Item("Delete", () => Selection = "Deleted", Icons.Delete),
+                    ], MaterialMenus.Variant.Vibrant),
+                Text(() => Selection)).Gap(12).AlignItems(Align.Start)),
+        Example("Checkable rows",
+            Column(
+                MaterialMenus.Attach(
+                    MaterialButton.Outlined("View options", static () => { }, Icons.MoreVert),
+                    () =>
+                    [
+                        MaterialMenus.Toggle("Show grid", () => Grid, value => Grid = value, Icons.ViewColumn),
+                        MaterialMenus.Radio("Comfortable", () => Density == 0, () => Density = 0),
+                        MaterialMenus.Radio("Compact", () => Density == 1, () => Density = 1),
+                    ]),
+                Text(() => $"Grid {Grid}, density {Density}")).Gap(12).AlignItems(Align.Start)));
 }
