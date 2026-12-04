@@ -215,11 +215,15 @@ public sealed class MaterialTimePickerNode : Layout
         Node clockToggle = BuildModeToggle(MaterialTimePickerDisplayMode.Input);
         Node inputToggle = BuildModeToggle(MaterialTimePickerDisplayMode.Clock);
         var clock = new MaterialTimePickerAdaptiveLayout(header, _face, clockToggle);
-        Node input = new MaterialTimePickerInputLayout(
+        Node inputRow = new MaterialTimePickerInputLayout(
                 _hourInputFrame,
                 Text(":").TestId("time-picker-input-separator").TextStyle(MaterialTypography.DisplayLarge).TextAlign(TextAlignment.Center)
                     .Width(Material3TimePickerTokens.DisplaySeparatorWidth).Height(Material3TimePickerTokens.TimeInputFieldHeight),
-                _minuteInputFrame, _24 ? null : BuildPeriodToggle(input: true), inputToggle)
+                _minuteInputFrame, _24 ? null : BuildPeriodToggle(input: true), inputToggle);
+        TextNode inputError = Text(() => InputErrorText()).MaxLines(2).TextStyle(MaterialTypography.BodySmall)
+            .Foreground(MaterialColors.Error).Visible(() => !IsInputValid).Semantics(s => s.LiveRegion(LiveRegion.Polite, atomic: true))
+            .AccessibleName(() => InputErrorText()).TestId("time-picker-input-error").Width(280);
+        Node input = Column(inputRow, inputError).AlignItems(Align.Center)
             .Enter(static s => s.Opacity(0), Material3TimePickerTokens.ModeTransition)
             .EnterTiming(StyleProperties.Opacity, Material3TimePickerTokens.ModeTransitionEnter)
             .Exit(static s => s.Opacity(0), Material3TimePickerTokens.ModeTransition)
@@ -295,6 +299,13 @@ public sealed class MaterialTimePickerNode : Layout
     }
     private bool IsHourInputValid() => MaterialTimePickerState.TryParseDigits(_hourDraft.Value, out int hour) && hour >= (_24 ? 0 : 1) && hour <= (_24 ? 23 : 12);
     private bool IsMinuteInputValid() => MaterialTimePickerState.TryParseDigits(_minuteDraft.Value, out int minute) && minute is >= 0 and <= 59;
+
+    private string InputErrorText()
+    {
+        if (!IsHourInputValid()) return $"Enter an hour from {(_24 ? "0–23" : "1–12")}.";
+        if (!IsMinuteInputValid()) return "Enter minutes from 0–59.";
+        return string.Empty;
+    }
 
     private void UpdateInputAppearance()
     {
@@ -485,7 +496,7 @@ public static class MaterialTimePickerDialog
         ArgumentNullException.ThrowIfNull(state);ArgumentNullException.ThrowIfNull(onConfirm);ArgumentNullException.ThrowIfNull(onCancel);
         var draft=new MaterialTimePickerState(state.Time,state.Use24HourClock,state.Culture,state.TimeFormat);
         var picker=MaterialTimePicker.Create(draft,title);
-        Node confirm=Text("OK").Clickable(()=>{if(!picker.IsInputValid)return;state.SetTime(draft.Time);onConfirm(draft.Time);}).Role(SemanticRole.Button).AccessibleName("Confirm time");
+        Node confirm=Text("OK").Clickable(()=>{if(!picker.IsInputValid)return;state.SetTime(draft.Time);onConfirm(draft.Time);}).Role(SemanticRole.Button).AccessibleName("Confirm time").Enabled(()=>picker.IsInputValid);
         Node cancel=Text("Cancel").Clickable(onCancel).Role(SemanticRole.Button).AccessibleName("Cancel time");
         return Column(Text(title).FontSize(20),picker,Row(Spacer().Grow(),cancel,confirm).AlignItems(Align.Center).Gap(16))
             .AlignItems(Align.Center).Gap(16).Padding(24).Background(Material3TimePickerTokens.Surface).CornerRadius(28)
@@ -525,7 +536,7 @@ public sealed class MaterialTimePickerDialogSession : IDisposable
         _previousFocus = host.FocusedNode ?? host.LastFocused;
         Draft = new MaterialTimePickerState(target.Time, target.Use24HourClock, target.Culture, target.TimeFormat);
         Picker = MaterialTimePicker.Create(Draft, title);
-        Node confirm = Text("OK").Clickable(Confirm).Role(SemanticRole.Button).AccessibleName("Confirm time");
+        Node confirm = Text("OK").Clickable(Confirm).Role(SemanticRole.Button).AccessibleName("Confirm time").Enabled(() => Picker.IsInputValid);
         Node cancel = Text("Cancel").Clickable(Cancel).Role(SemanticRole.Button).AccessibleName("Cancel time");
         _root = Column(Text(title).FontSize(20), Picker, Row(Spacer().Grow(), cancel, confirm)
                 .AlignItems(Align.Center).Gap(16))

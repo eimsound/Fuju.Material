@@ -1,4 +1,5 @@
 using Fuju.Accessibility;
+using Fuju.Animation;
 using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Platform;
@@ -53,9 +54,7 @@ public static class MaterialSegmentedButton
             MaterialSegmentedButtonItem item = items[i] ?? throw new ArgumentException("Items cannot contain null.", nameof(items));
             Func<bool> selected = multiChoice ? () => selectedIndices!().Contains(index) : () => selectedIndex() == index;
 
-            Node content = Show(selected,
-                () => Content(item.SelectedIcon ?? Glyphs.Checkmark, item.Label),
-                () => Content(item.Icon, item.Label));
+            Node content = new SegmentContent(item, selected);
             RowLayout visualContent = Row(content).AlignItems(Align.Center).Justify(Justify.Center)
                 .Padding(new Fuju.Insets(HorizontalInset, 0)).MinWidth(MinimumWidth).MinHeight(Height);
 
@@ -95,23 +94,109 @@ public static class MaterialSegmentedButton
         return row;
     }
 
-    private static RowLayout Content(VectorPath? icon, string label)
+    private sealed class SegmentContent : Layout
     {
-        RowLayout row = Row().AlignItems(Align.Center).Justify(Justify.Center);
-        if (icon is not null)
+        private const float Slot = IconSize + IconGap;
+        private readonly Func<bool> _selected;
+        private readonly TextNode _label;
+        private readonly Node _active;
+        private readonly Node? _inactive;
+        private readonly Signal<float> _glyphOpacity;
+        private readonly Signal<float> _glyphScale;
+        private Animated<float>? _spatial, _effects;
+        private Effect? _effect;
+        private float _target;
+
+        internal SegmentContent(MaterialSegmentedButtonItem item, Func<bool> selected)
         {
-            row.Add(Icon(icon).Width(IconSize).Height(IconSize).AccessibilityHidden());
-            row.Spacing = IconGap;
+            _selected = selected;
+            _target = selected() ? 1 : 0;
+            _glyphOpacity = new(_target);
+            _glyphScale = new(_target);
+            _label = Text(item.Label).TextStyle(MaterialTypography.LabelLarge);
+            VectorPath activePath = item.SelectedIcon ?? Glyphs.Checkmark;
+            _active = Icon(activePath).Width(IconSize).Height(IconSize).AccessibilityHidden()
+                .TestId("segmented-active-glyph").Opacity(_glyphOpacity);
+            AddChild(_active);
+            if (item.Icon is { } path)
+            {
+                _inactive = Icon(path).Width(IconSize).Height(IconSize).AccessibilityHidden()
+                    .TestId("segmented-inactive-glyph").Opacity(() => 1 - _glyphOpacity.Value);
+                AddChild(_inactive);
+            }
+            else
+                _active.Scale(_glyphScale);
+            AddChild(_label);
         }
-        else
+
+        protected override void OnMount()
         {
-            float centeredSlot = (IconSize + IconGap) / 2;
-            row.Add(Spacer().Width(centeredSlot).Height(IconSize));
+            AnimationClock? clock = WindowHost?.Clock;
+            _target = _selected() ? 1 : 0;
+            Animated<float>? spatial = _inactive is null ? Animated.Create(_target, clock) : null;
+            Animated<float> effects = Animated.Create(_target, clock);
+            _spatial = spatial;
+            _effects = effects;
+            _effect = Effect.Start(() =>
+            {
+                bool selected = _selected();
+                float target = selected ? 1 : 0;
+                if (target != _target)
+                {
+                    _target = target;
+                    if (clock?.ReducesMotion == true)
+                    {
+                        spatial?.SnapTo(target);
+                        effects.SnapTo(target);
+                    }
+                    else
+                    {
+                        _ = spatial?.AnimateTo(target, MaterialMotion.SpatialFast);
+                        if (selected || _inactive is not null)
+                            _ = effects.AnimateTo(target, MaterialMotion.EffectsDefault);
+                        else
+                            effects.SnapTo(0);
+                    }
+                }
+                _glyphOpacity.Value = Math.Clamp(effects.Value, 0, 1);
+                if (spatial is not null)
+                {
+                    _glyphScale.Value = Math.Clamp(spatial.Value, 0, 1);
+                    InvalidateLayout();
+                }
+            });
         }
-        row.Add(Text(label).TextStyle(MaterialTypography.LabelLarge));
-        if (icon is null)
-            row.Add(Spacer().Width((IconSize + IconGap) / 2).Height(IconSize));
-        return row;
+
+        protected override void OnUnmount()
+        {
+            _effect?.Dispose();
+            _effect = null;
+            _spatial?.Stop();
+            _spatial = null;
+            _effects?.Stop();
+            _effects = null;
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            Size glyph = children[0].Measure(Constraints.Tight(new Size(IconSize, IconSize)));
+            int labelIndex;
+            if (_inactive is not null)
+            {
+                children[1].Measure(Constraints.Tight(new Size(IconSize, IconSize)));
+                labelIndex = 2;
+            }
+            else labelIndex = 1;
+            float maxContentWidth = Math.Max(0, constraints.MaxWidth - Slot);
+            Size label = children[labelIndex].Measure(new Constraints(0, maxContentWidth, 0, constraints.MaxHeight));
+            float width = Math.Min(constraints.MaxWidth, Slot + label.Width);
+            float labelX = _inactive is null ? Slot / 2 * (1 + _glyphScale.Value) : Slot;
+            float height = Math.Max(glyph.Height, label.Height);
+            children[0].Place(0, (height - glyph.Height) / 2);
+            if (_inactive is not null) children[1].Place(0, (height - glyph.Height) / 2);
+            children[labelIndex].Place(labelX, (height - label.Height) / 2);
+            return constraints.Constrain(new Size(width, height));
+        }
     }
 
     /// <summary>The focusable and hittable target around the smaller drawn segmented surface.</summary>

@@ -2,6 +2,7 @@ using Fuju;
 using Fuju.Accessibility;
 using Fuju.Graphics;
 using Fuju.Testing;
+using Fuju.Theming;
 using static Fuju.UI;
 
 namespace Fuju.Material.Tests;
@@ -9,12 +10,24 @@ namespace Fuju.Material.Tests;
 [TestClass]
 public sealed class MaterialDialogTests
 {
+    private bool? _previousReducedMotion;
+
+    [TestInitialize]
+    public void SaveMotionSetting()
+    {
+        _previousReducedMotion = AppTheme.ReducesMotion;
+        AppTheme.ReducesMotion = true;
+    }
+
+    [TestCleanup]
+    public void RestoreMotionSetting() => AppTheme.ReducesMotion = _previousReducedMotion;
+
     [TestMethod]
     public void BasicDialogHasMaterialBoundsModalKeyboardDismissalAndFocusRestore()
     {
         int backgroundClicks = 0, dismissals = 0;
         MaterialDialogSession? session = null;
-        Node confirm = Stack(Text("OK")).MinHeight(40).Clickable(() => session!.Close()).Role(SemanticRole.Button).AccessibleName("Confirm");
+        Node confirm = MaterialButton.Filled("OK", () => session!.Close());
         var opener = Stack(Text("Open")).MinHeight(48).Clickable(() => session = MaterialDialog.Show(WindowHost.Current!, "Confirm", Text("Continue?"),
             confirm,
             Stack(Text("Cancel")).MinHeight(40).Clickable(() => session!.Close()).Role(SemanticRole.Button).AccessibleName("Cancel"),
@@ -40,6 +53,130 @@ public sealed class MaterialDialogTests
         session.Dismiss();
         Assert.AreEqual(1, dismissals, "dismiss callback is once-only");
     }
+
+    [TestMethod]
+    public void BasicDialogAnimatesScrimAndKeepsModalUntilExitCompletes()
+    {
+        AppTheme.ReducesMotion = false;
+        int backgroundClicks = 0, dismissals = 0;
+        MaterialDialogSession? session = null;
+        Node confirm = MaterialButton.Filled("Confirm action", static () => { });
+        Node marker = Stack().Width(240).Height(24).Background(Color.Hex(0xFFFF00FF)).TestId("dialog-marker");
+        Node trigger = Stack(Text("Open")).MinHeight(48).Focusable().TabStop(true).Clickable(() => session = MaterialDialog.Show(
+            WindowHost.Current!, "Confirm", Column(Text("Continue?"), marker), confirm, onDismiss: () => dismissals++));
+        Node background = Stack(Text("Background")).MinHeight(48).Clickable(() => backgroundClicks++);
+        using var ui = UITest.Mount(() => Column(trigger, background).Theme(MaterialTheme.Light), new Size(640, 480));
+        ui.Focus(trigger); ui.Click(trigger);
+        Node surface = ui.FindByTestId("material-dialog-surface");
+        float startOpacity = surface.GroupOpacity;
+        Assert.IsTrue(startOpacity < .1f, $"surface entry starts transparent: {startOpacity}");
+        Pixel start = ui.Capture()[10, 220];
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        float opacity16 = surface.GroupOpacity;
+        int width16 = MarkerWidth(ui.Capture());
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        float opacity32 = surface.GroupOpacity;
+        int width32 = MarkerWidth(ui.Capture());
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        float opacity48 = surface.GroupOpacity;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        float middleOpacity = surface.GroupOpacity;
+        int width64 = MarkerWidth(ui.Capture());
+        Pixel middle = ui.Capture()[10, 220];
+        Assert.IsTrue(new[] { opacity16, opacity32, opacity48, middleOpacity }.Any(x => x > .1f && x < .99f), $"opacity samples={opacity16}, {opacity32}, {opacity48}, {middleOpacity}");
+        Assert.IsTrue(width64 > width32 && width32 >= width16, $"marker width follows scale: {width16}, {width32}, {width64}");
+        Assert.AreNotEqual(start, middle, "scrim alpha changes during entry");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+        Assert.AreEqual(1f, surface.GroupOpacity, .01f);
+        session!.Dismiss();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Assert.IsTrue(session.IsOpen == false, "IsOpen becomes false as closing begins");
+        Rect b = UITest.BoundsOf(background);
+        ui.Window.Click(new Point(b.X + b.Width / 2, b.Y + b.Height / 2));
+        Assert.AreEqual(0, backgroundClicks, "modal ownership blocks background input during exit");
+        Assert.AreEqual(0, dismissals, "dismiss callback waits until removal and focus restoration");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+        Assert.IsTrue(trigger.IsFocused);
+        Assert.AreEqual(1, dismissals);
+    }
+
+    [TestMethod]
+    public void FullScreenDialogMovesVisibleMarkerFromBelowAndBackOnExit()
+    {
+        AppTheme.ReducesMotion = false;
+        MaterialDialogSession? session = null;
+        Node marker = Stack().Width(180).Height(18).Background(Color.Hex(0xFFFF00FF));
+        Node trigger = Stack(Text("Open")).MinHeight(48).Focusable().TabStop(true).Clickable(() => session = MaterialDialog.ShowFullScreen(
+            WindowHost.Current!, "Full screen", Column(marker), MaterialButton.Filled("Save", static () => { })));
+        using var ui = UITest.Mount(() => trigger.Theme(MaterialTheme.Light), new Size(420, 420));
+        ui.Focus(trigger); ui.Click(trigger);
+        Image image = ui.Capture();
+        int y0 = MarkerTop(image);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(80)); int y80 = MarkerTop(ui.Capture());
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(80)); int y160 = MarkerTop(ui.Capture());
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(800)); int yEnd = MarkerTop(ui.Capture());
+        Assert.IsTrue(y0 < 0 || y0 > y80, $"initial marker starts below/invisible: {y0}, then {y80}");
+        Assert.IsTrue(y80 >= 0 && y160 >= 0 && yEnd >= 0 && yEnd < y160 && y160 <= y80, $"marker travels upward: {y80}, {y160}, {yEnd}");
+        session!.Close(); ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        int yExit = MarkerTop(ui.Capture());
+        Assert.IsTrue(yExit > yEnd, $"marker moves down on exit: {yEnd} -> {yExit}");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(800)); Assert.IsTrue(trigger.IsFocused);
+    }
+
+    [TestMethod]
+    public void FirstCloseRequestWinsReopenCancelsDismissAndDisposeCompletesAcceptedDismiss()
+    {
+        AppTheme.ReducesMotion = false;
+        int notices = 0; MaterialDialogSession? session = null; Fuju.WindowHost? host = null;
+        Node trigger = Stack(Text("Open")).MinHeight(48).Focusable().TabStop(true).Clickable(() => session = MaterialDialog.Show(
+            host ??= WindowHost.Current!, "Dialog", Text("Body"), MaterialButton.Filled("OK", static () => { }), onDismiss: () => notices++));
+        using var ui = UITest.Mount(() => trigger, new Size(420, 320)); ui.Focus(trigger); ui.Click(trigger);
+        session!.Close();
+        ui.Press(Key.Escape);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+        Assert.AreEqual(0, notices, "Escape cannot upgrade the first programmatic Close");
+        Assert.IsTrue(trigger.IsFocused);
+        session = MaterialDialog.Show(host!, "Dialog", Text("Body"), MaterialButton.Filled("OK", static () => { }), onDismiss: () => notices++);
+        Node overlay = ui.FindByTestId("material-dialog");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+        session.Dismiss();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        float exitOpacity = ui.FindByTestId("material-dialog-surface").GroupOpacity;
+        Assert.IsTrue(exitOpacity > 0 && exitOpacity < 1, $"in-flight exit opacity: {exitOpacity}");
+        session.Reopen();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(900));
+        Assert.IsTrue(session.IsOpen); Assert.AreEqual(0, notices); Assert.AreSame(overlay, ui.FindByTestId("material-dialog"));
+        session.Dismiss(); session.Dispose();
+        Assert.AreEqual(1, notices, "Dispose immediately completes a pending accepted dismiss once");
+        Assert.IsTrue(trigger.IsFocused); Assert.IsFalse(session.IsOpen);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+        Assert.AreEqual(1, notices, "the interrupted animation cannot notify twice");
+    }
+
+    private static int MarkerWidth(Image image)
+    {
+        int best = 0;
+        for (int y = 0; y < image.Height; y++)
+        {
+            int count = 0;
+            for (int x = 0; x < image.Width; x++)
+            {
+                count = IsMarker(image[x, y]) ? count + 1 : 0;
+                best = Math.Max(best, count);
+            }
+        }
+        return best;
+    }
+
+    private static int MarkerTop(Image image)
+    {
+        for (int y = 0; y < image.Height; y++)
+        for (int x = 0; x < image.Width; x++)
+            if (IsMarker(image[x, y])) return y;
+        return -1;
+    }
+
+    private static bool IsMarker(Pixel pixel) => pixel.R > 120 && pixel.B > 120 && pixel.G < 150;
 
     [TestMethod]
     public void CustomFocusIsInDialogTreeTabCyclesEscapeRestoresAndDialogCanReopen()

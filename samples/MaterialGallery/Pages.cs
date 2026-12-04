@@ -222,6 +222,7 @@ sealed partial class IconButtonsPage : Component
 sealed partial class FabPage : Component
 {
     [State] private partial int Count { get; set; }
+    [State] private partial bool Extended { get; set; } = true;
 
     protected override Node Build() => Sections(
         Example("Small, standard and large FABs",
@@ -230,7 +231,18 @@ sealed partial class FabPage : Component
                     MaterialFab.Standard("Add", Icons.Add, () => Count++),
                     MaterialFab.Large("Add (large)", Icons.Add, () => Count++)).Gap(16).AlignItems(Align.Center),
                 Text(() => $"Items added: {Count}")).Gap(12)),
-        Example("Extended FAB", MaterialFab.Extended("Create", Icons.Add, () => Count++).AlignSelf(Align.Start)));
+        Example("Medium and preset FABs", Wrap(
+            MaterialFab.Medium("Add (medium)", Icons.Add, () => Count++),
+            MaterialFab.Standard("Secondary", Icons.Add, () => Count++, MaterialFab.ColorPreset.Secondary),
+            MaterialFab.Standard("Tertiary", Icons.Add, () => Count++, MaterialFab.ColorPreset.Tertiary)).Gap(12)),
+        Example("Extended FAB sizes", Wrap(
+            MaterialFab.Extended("Create small", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Small),
+            MaterialFab.Extended("Create medium", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Medium),
+            MaterialFab.Extended("Create large", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Large)).Gap(12)),
+        Example("Extended FAB collapse", Column(
+            MaterialButton.FilledTonalToggle("Extended", () => Extended, value => Extended = value),
+            MaterialFab.Extended("Create", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Medium,
+                () => Extended)).Gap(12)));
 }
 
 sealed partial class FabMenuPage : Component
@@ -271,6 +283,12 @@ sealed partial class FloatingToolbarPage : Component
         toolbar.BindScrollHost(document);
 
         return Sections(
+            Example("Docked standard toolbar (scroll to more actions)", MaterialDockedToolbar.Standard(
+                Enumerable.Range(1, 8).Select(i => MaterialIconButton.Standard($"Action {i}", i == 1 ? Icons.Add : Icons.ContentCopy,
+                    () => LastAction = $"Standard action {i}")).ToArray()).Width(260)),
+            Example("Docked vibrant toolbar (scroll to more actions)", MaterialDockedToolbar.Vibrant(
+                Enumerable.Range(1, 8).Select(i => MaterialIconButton.Standard($"Action {i}", i == 1 ? Icons.Add : Icons.ContentCopy,
+                    () => LastAction = $"Vibrant action {i}")).ToArray()).Width(260)),
             Example("Standard horizontal toolbar", MaterialFloatingToolbar.Horizontal(
                 MaterialIconButton.Standard("Undo", Icons.ContentCopy, () => LastAction = "Undo"),
                 MaterialIconButton.Standard("Add", Icons.Add, () => LastAction = "Added item"))),
@@ -564,12 +582,25 @@ sealed partial class SearchPage : Component
     [State] private partial string Query { get; set; } = "";
     [State] private partial string Selected { get; set; } = "";
 
-    protected override Node Build() => Example("Docked suggestions",
+    private MaterialFullScreenSearchSession? _fullScreenSession;
+
+    protected override Node Build() => Sections(Example("Docked suggestions",
         Column(MaterialSearchBar.Create(() => Query, value => Query = value, "Search example", value => Selected = value,
                 () => Dynamic(() => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
                     .Select(name => MaterialButton.Text(name, () => Selected = name)).ToArray())))
                 .Width(320),
-            Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}")).Gap(12));
+            Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}")).Gap(12)),
+        Example("Full-screen search", MaterialButton.Filled("Open full-screen search", () =>
+        {
+            if (_fullScreenSession is { IsOpen: true }) return;
+            _fullScreenSession = MaterialFullScreenSearch.Show(WindowHost.Current!, () => Query, value => Query = value,
+                () => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
+                    .Select(name => MaterialButton.Text(name, () =>
+                    {
+                        Selected = name;
+                        _fullScreenSession?.Close();
+                    })).ToArray()));
+        })));
 }
 
 sealed partial class RailPage : Component

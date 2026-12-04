@@ -11,8 +11,28 @@ namespace Fuju.Material;
 /// <remarks>Sizes, shapes, roles and elevation follow AndroidX Compose Material 3 1.5.0 FloatingActionButton.kt and FabBaselineTokens, FabSmallTokens, FabLargeTokens, and ExtendedFabPrimaryTokens at revision 919e948eaa351c590e7e6fc89d4014fad7a6e78c.</remarks>
 public static class MaterialFab
 {
+    /// <summary>Container/content color roles for an icon FAB.</summary>
+    public enum ColorPreset
+    {
+        /// <summary>Primary container and on-primary-container content.</summary>
+        Primary,
+        /// <summary>Secondary container and on-secondary-container content.</summary>
+        Secondary,
+        /// <summary>Tertiary container and on-tertiary-container content.</summary>
+        Tertiary,
+    }
     /// <summary>A standard 56 px icon FAB.</summary>
     public static Node Standard(string name, VectorPath icon, Action onClick) => Icon(name, icon, onClick, 56, 24);
+    /// <summary>An 80 px medium icon FAB with a 28 px icon.</summary>
+    public static Node Medium(string name, VectorPath icon, Action onClick) => Icon(name, icon, onClick, 80, 28);
+    /// <summary>A standard icon FAB using the selected color preset.</summary>
+    public static Node Standard(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 56, 24, preset);
+    /// <summary>A small icon FAB using the selected color preset.</summary>
+    public static Node Small(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 40, 24, preset);
+    /// <summary>A medium icon FAB using the selected color preset.</summary>
+    public static Node Medium(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 80, 28, preset);
+    /// <summary>A large icon FAB using the selected color preset.</summary>
+    public static Node Large(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 96, 32, preset);
     /// <summary>A small 40 px icon FAB.</summary>
     public static Node Small(string name, VectorPath icon, Action onClick) => Icon(name, icon, onClick, 40, 24);
     /// <summary>A large 96 px icon FAB.</summary>
@@ -71,11 +91,14 @@ public static class MaterialFab
     }
 
     private static Node Icon(string name, VectorPath icon, Action onClick, float side, float iconSide)
+        => Icon(name, icon, onClick, side, iconSide, ColorPreset.Primary);
+
+    private static Node Icon(string name, VectorPath icon, Action onClick, float side, float iconSide, ColorPreset preset)
     {
         Validate(name, icon, onClick);
         Node content = UI.Stack(UI.Icon(icon).Width(iconSide).Height(iconSide)).AlignItems(Align.Center);
-        int styleIndex = side switch { 40 => 1, 56 => 0, _ => 2 };
-        return Build(name, content, onClick, side, side, styleIndex);
+        int styleIndex = side switch { 40 => 1, 56 => 0, 80 => 6, _ => 2 };
+        return Build(name, content, onClick, side, side, styleIndex, preset);
     }
 
     private static void Validate(string name, VectorPath icon, Action onClick)
@@ -85,12 +108,12 @@ public static class MaterialFab
         ArgumentNullException.ThrowIfNull(onClick);
     }
 
-    private static Node Build(string name, Node content, Action onClick, float width, float height, int styleIndex)
+    private static Node Build(string name, Node content, Action onClick, float width, float height, int styleIndex, ColorPreset preset = ColorPreset.Primary)
     {
         Node body = UI.Stack(content).MinWidth(width).MinHeight(height).AlignItems(Align.Center)
-            .Style(MaterialFabStyles.For(styleIndex));
+            .Style(MaterialFabStyles.For(styleIndex, preset));
         body.ClipsContent = true;
-        var ripple = new MaterialRipple(MaterialColors.OnPrimaryContainer, MaterialFabStyles.ShapeFor(styleIndex))
+        var ripple = new MaterialRipple(MaterialFabStyles.ContentFor(preset), MaterialFabStyles.ShapeFor(styleIndex))
         {
             DisabledFill = MaterialColors.OnSurface,
             DisabledFillOpacity = 0.10f,

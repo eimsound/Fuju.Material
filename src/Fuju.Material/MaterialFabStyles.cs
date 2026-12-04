@@ -9,7 +9,7 @@ namespace Fuju.Material;
 /// <remarks>Compose FABs use ElevationTokens.Level3 (6 px) at rest and Level4 (8 px) while hovered. Ours: shadow layer offsets and opacity approximate the platform shadow.</remarks>
 internal static class MaterialFabStyles
 {
-    private static readonly Style?[] s_styles = new Style?[6];
+    private static readonly Style?[] s_styles = new Style?[21];
     private static readonly Motion ElevationIn = Motion.Milliseconds(120, MaterialMotion.Legacy); // Source: internal/Elevation.kt, DefaultIncomingSpec.
     private static readonly Motion ElevationOut = Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0, 0.60f, 1)); // Source: internal/Elevation.kt, DefaultOutgoingSpec.
 
@@ -21,10 +21,28 @@ internal static class MaterialFabStyles
         new Shadow(0, 3, new Color(0, 0, 0, 0.30f)), // Ours: ambient shadow opacity for Fuju's two-layer approximation.
         new Shadow(3, 8, new Color(0, 0, 0, 0.15f))); // Ours: directional shadow opacity for Fuju's approximation.
 
-    public static Style For(int index)
+    public static Fuju.Theming.ColorToken ContentFor(MaterialFab.ColorPreset preset) => preset switch
     {
-        if ((uint)index >= (uint)s_styles.Length) throw new ArgumentOutOfRangeException(nameof(index));
-        return s_styles[index] ??= Build(index);
+        MaterialFab.ColorPreset.Primary => MaterialColors.OnPrimaryContainer,
+        MaterialFab.ColorPreset.Secondary => MaterialColors.OnSecondaryContainer,
+        MaterialFab.ColorPreset.Tertiary => MaterialColors.OnTertiaryContainer,
+        _ => throw new ArgumentOutOfRangeException(nameof(preset)),
+    };
+
+    private static Fuju.Theming.ColorToken ContainerFor(MaterialFab.ColorPreset preset) => preset switch
+    {
+        MaterialFab.ColorPreset.Primary => MaterialColors.PrimaryContainer,
+        MaterialFab.ColorPreset.Secondary => MaterialColors.SecondaryContainer,
+        MaterialFab.ColorPreset.Tertiary => MaterialColors.TertiaryContainer,
+        _ => throw new ArgumentOutOfRangeException(nameof(preset)),
+    };
+
+    public static Style For(int index, MaterialFab.ColorPreset preset)
+    {
+        if ((uint)index >= 7) throw new ArgumentOutOfRangeException(nameof(index));
+        if (!Enum.IsDefined(preset)) throw new ArgumentOutOfRangeException(nameof(preset));
+        int key = (int)preset * 7 + index;
+        return s_styles[key] ??= Build(index, preset);
     }
 
     public static MetricToken ShapeFor(int index)
@@ -35,9 +53,9 @@ internal static class MaterialFabStyles
         return index switch { 1 => MaterialShapes.Medium, 2 => MaterialShapes.ExtraLarge, 5 => MaterialShapes.ExtraLarge, _ => MaterialShapes.Large };
     }
 
-    private static Style Build(int index)
+    private static Style Build(int index, MaterialFab.ColorPreset preset)
     {
-        var style = new Style().Background(MaterialColors.PrimaryContainer).Foreground(MaterialColors.OnPrimaryContainer)
+        var style = new Style().Background(ContainerFor(preset)).Foreground(ContentFor(preset))
             .CornerRadius(ShapeFor(index)).Shadow(Level3)
             .Transition(StyleProperties.Shadow, ElevationOut)
             .Hover(static s => s.Shadow(Level4).Transition(StyleProperties.Shadow, ElevationIn))

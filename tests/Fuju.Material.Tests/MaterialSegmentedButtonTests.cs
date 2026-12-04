@@ -98,8 +98,11 @@ public sealed class MaterialSegmentedButtonTests
             Assert.AreEqual(MaterialSegmentedButton.TouchTargetHeight, target.Bounds.Height, 0.01f);
 
             selected.Value = 1;
-            ltr.RunUntilIdle();
-            Assert.AreSame(Glyphs.Search, Find<IconNode>(target, "").IconPath, "The custom inactive icon returns when unselected.");
+            ltr.AdvanceTime(TimeSpan.FromMilliseconds(500));
+            IconNode inactive = ltr.FindByTestId<IconNode>("segmented-inactive-glyph");
+            Assert.AreSame(Glyphs.Search, inactive.IconPath);
+            Assert.AreEqual(1, inactive.GroupOpacity, 0.01f);
+            Assert.AreEqual(0, icon.GroupOpacity, 0.01f);
         }
         Node rtlGroup = MaterialSegmentedButton.SingleChoice(() => 0, _ => { },
             new MaterialSegmentedButtonItem("Find", icon: Glyphs.Search, selectedIcon: Glyphs.Checkmark),
@@ -130,6 +133,98 @@ public sealed class MaterialSegmentedButtonTests
         selected.Value = 0;
         ui.RunUntilIdle();
         Assert.AreEqual(width, target.Bounds.Width, 0.01f, "Selecting replaces the reserved slot with a checkmark without resizing the segment.");
+    }
+
+    [TestMethod]
+    public void LabelOnlySelectionMovesLabelThroughAnAnimatedMiddleFrameWithoutResizing()
+    {
+        var selected = new Signal<int>(-1);
+        Node group = MaterialSegmentedButton.SingleChoice(() => selected.Value, value => selected.Value = value,
+            new MaterialSegmentedButtonItem("Sort"));
+        using var ui = UITest.Mount(() => Column(group).Padding(8), new Size(180, 100));
+        Node target = group.Children[0];
+        Node glyph = ui.FindByTestId("segmented-active-glyph");
+        float width = target.Bounds.Width;
+        float travel = (MaterialSegmentedButton.IconSize + MaterialSegmentedButton.IconGap) / 2;
+        float start = UITest.BoundsOf(Find<TextNode>(target, "Sort")).X;
+        Assert.AreEqual(0, glyph.GroupOpacity, 0.01f);
+        selected.Value = 0;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(60));
+        float middle = UITest.BoundsOf(Find<TextNode>(target, "Sort")).X;
+        Assert.IsTrue(middle > start && middle < start + travel, $"label position during entry: {middle}");
+        Assert.IsTrue(glyph.GroupOpacity > 0 && glyph.GroupOpacity < 1);
+        Assert.AreEqual(width, target.Bounds.Width, 0.01f);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        float end = UITest.BoundsOf(Find<TextNode>(target, "Sort")).X;
+        Assert.AreEqual(start + travel, end, 0.1f);
+        Assert.AreEqual(1, glyph.GroupOpacity, 0.01f);
+        Assert.AreEqual(width, target.Bounds.Width, 0.01f);
+    }
+
+    [TestMethod]
+    public void CustomGlyphsCrossfadeInPlaceAndReverseFromTheirCurrentProgress()
+    {
+        var selected = new Signal<int>(-1);
+        Node group = MaterialSegmentedButton.SingleChoice(() => selected.Value, value => selected.Value = value,
+            new MaterialSegmentedButtonItem("Find", icon: Glyphs.Search, selectedIcon: Glyphs.Checkmark));
+        using var ui = UITest.Mount(() => Column(group).Padding(8), new Size(220, 100));
+        Node active = ui.FindByTestId("segmented-active-glyph"), inactive = ui.FindByTestId("segmented-inactive-glyph");
+        TextNode label = Find<TextNode>(group.Children[0], "Find");
+        float startX = label.Bounds.X, width = group.Children[0].Bounds.Width;
+        selected.Value = 0;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(60));
+        Assert.IsTrue(active.GroupOpacity > 0 && active.GroupOpacity < 1);
+        float beforeReverse = active.GroupOpacity;
+        Assert.AreEqual(1 - active.GroupOpacity, inactive.GroupOpacity, 0.01f);
+        Assert.AreEqual(UITest.BoundsOf(active), UITest.BoundsOf(inactive), "both glyphs occupy the same slot");
+        Assert.AreEqual(startX, label.Bounds.X, 0.01f, "An inactive glyph keeps the label at the end of its leading slot.");
+        Assert.AreEqual(width, group.Children[0].Bounds.Width, 0.01f);
+        selected.Value = -1;
+        ui.RunUntilIdle();
+        Assert.AreEqual(beforeReverse, active.GroupOpacity, 0.01f, "reversal starts from the current visual progress");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        Assert.IsTrue(active.GroupOpacity > 0 && active.GroupOpacity < beforeReverse, "reversal has an intermediate frame");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        Assert.AreEqual(0, active.GroupOpacity, 0.01f);
+        Assert.AreEqual(1, inactive.GroupOpacity, 0.01f);
+        Assert.AreEqual(startX, label.Bounds.X, 0.01f);
+        Assert.AreEqual(width, group.Children[0].Bounds.Width, 0.01f);
+    }
+
+    [TestMethod]
+    public void RtlSelectionAndDeselectionMirrorLabelMotionAndReducedMotionSnaps()
+    {
+        var selected = new Signal<int>(1);
+        Node group = MaterialSegmentedButton.SingleChoice(() => selected.Value, value => selected.Value = value,
+            new("Sort"), new("Other", icon: Glyphs.Search));
+        using var ui = UITest.Mount(() => Column(group).Padding(8).Direction(LayoutDirection.RightToLeft), new Size(300, 100));
+        ui.Host.Clock.ReducesMotion = false;
+        Node target = group.Children[0], sibling = group.Children[1];
+        TextNode label = Find<TextNode>(target, "Sort");
+        float start = UITest.BoundsOf(label).X;
+        Rect siblingBounds = UITest.BoundsOf(sibling);
+        float end = start - (MaterialSegmentedButton.IconSize + MaterialSegmentedButton.IconGap) / 2;
+
+        ui.Click(target);
+        Assert.AreEqual(0, selected.Value);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(60));
+        float middle = UITest.BoundsOf(label).X;
+        Assert.IsTrue(middle < start && middle > end, $"RTL label moves left in the middle frame: {middle}");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        Assert.AreEqual(end, UITest.BoundsOf(label).X, 0.1f);
+
+        ui.Click(sibling);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(60));
+        middle = UITest.BoundsOf(label).X;
+        Assert.IsTrue(middle > end && middle < start, $"deselection moves the RTL label back: {middle}");
+        Assert.AreSame(label, Find<TextNode>(target, "Sort"));
+        Assert.AreEqual(siblingBounds, UITest.BoundsOf(sibling), "the neighboring segment stays in place");
+
+        ui.Host.Clock.ReducesMotion = true;
+        ui.Click(target);
+        Assert.AreEqual(end, UITest.BoundsOf(label).X, 0.1f, "reduced motion reaches the selected position without a time step");
+        Node inactive = ui.FindByTestId("segmented-inactive-glyph");
+        Assert.AreEqual(1, inactive.GroupOpacity, 0.01f, "the other segment also snaps its glyph to the deselected state");
     }
 
     [TestMethod]

@@ -17,7 +17,7 @@ public sealed class MaterialFabTests
     [TestMethod]
     public void IconFabsUsePinnedSizesAccessibleButtonSemanticsAndPointerActivation()
     {
-        (float Side, float Icon)[] cases = [(56, 24), (40, 24), (96, 32)];
+        (float Side, float Icon)[] cases = [(56, 24), (40, 24), (80, 28), (96, 32)];
         foreach ((float side, float expectedIcon) in cases)
         {
             int calls = 0;
@@ -25,6 +25,7 @@ public sealed class MaterialFabTests
             {
                 56 => MaterialFab.Standard("Create", Glyphs.Add, () => calls++),
                 40 => MaterialFab.Small("Create", Glyphs.Add, () => calls++),
+                80 => MaterialFab.Medium("Create", Glyphs.Add, () => calls++),
                 _ => MaterialFab.Large("Create", Glyphs.Add, () => calls++),
             };
             using var ui = UITest.Mount(() => Column(fab), new Size(180, 150));
@@ -39,6 +40,53 @@ public sealed class MaterialFabTests
             Assert.AreEqual(expectedIcon, icon.Bounds.Height, .01f);
             ui.Click(fab);
             Assert.AreEqual(1, calls);
+        }
+    }
+
+    [TestMethod]
+    public void IconFabPresetsPaintTheirContainerAndKeepItDuringHoverAndPress()
+    {
+        foreach (Theme theme in new[] { MaterialTheme.Light, MaterialTheme.Dark })
+        foreach (MaterialFab.ColorPreset preset in Enum.GetValues<MaterialFab.ColorPreset>())
+        {
+            Color fill = theme.Get(preset switch
+            {
+                MaterialFab.ColorPreset.Primary => MaterialColors.PrimaryContainer,
+                MaterialFab.ColorPreset.Secondary => MaterialColors.SecondaryContainer,
+                _ => MaterialColors.TertiaryContainer,
+            });
+            Color content = theme.Get(preset switch
+            {
+                MaterialFab.ColorPreset.Primary => MaterialColors.OnPrimaryContainer,
+                MaterialFab.ColorPreset.Secondary => MaterialColors.OnSecondaryContainer,
+                _ => MaterialColors.OnTertiaryContainer,
+            });
+            Node fab = MaterialFab.Standard("Action", Glyphs.Add, static () => { }, preset);
+            using var ui = UITest.Mount(() => Column(fab).Padding(16).Theme(theme), new Size(120, 100));
+            Rect body = UITest.BoundsOf(fab.Children[0].Children[1]);
+            Rect icon = UITest.BoundsOf(fab.Children[0].Children[1].Children[0].Children[0]);
+            Point sample = new(body.X + 4, body.Y + body.Height / 2);
+            Pixel rest = ui.Capture()[(int)sample.X, (int)sample.Y];
+            Assert.IsLessThan(3, Pixel.Distance(Pixel.Of(fill), rest), $"{theme.Variant} {preset} resting container");
+            Image initial = ui.Capture();
+            int contentPixels = 0;
+            for (int y = (int)icon.Y; y < (int)icon.Bottom; y++)
+                for (int x = (int)icon.X; x < (int)icon.Right; x++)
+                    if (Pixel.Distance(Pixel.Of(content), initial[x, y]) < 4) contentPixels++;
+            Assert.IsGreaterThan(8, contentPixels, $"{theme.Variant} {preset} icon uses paired content color in world bounds {icon}");
+            Point center = new(body.X + body.Width / 2, body.Y + body.Height / 2);
+            ui.Window.Move(center);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+            Pixel hover = ui.Capture()[(int)sample.X, (int)sample.Y];
+            Assert.IsLessThan(18, Pixel.Distance(Pixel.Of(fill), hover), $"{theme.Variant} {preset} hover retains its color group");
+            ui.Window.Down(center);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(45));
+            Pixel held = ui.Capture()[(int)sample.X, (int)sample.Y];
+            Assert.IsLessThan(40, Pixel.Distance(Pixel.Of(fill), held), $"{theme.Variant} {preset} press retains its color group");
+            ui.Window.Up(center);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(45));
+            Pixel releaseMid = ui.Capture()[(int)sample.X, (int)sample.Y];
+            Assert.IsLessThan(40, Pixel.Distance(Pixel.Of(fill), releaseMid), $"{theme.Variant} {preset} ripple release midpoint");
         }
     }
 

@@ -13,6 +13,63 @@ namespace Fuju.Material.Tests;
 [TestClass]
 public sealed class MaterialTimePickerTests
 {
+    [TestMethod]
+    public void InvalidHourShowsAccessibleRangeErrorAndCanBeCorrectedWithoutLosingEditorFocus()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 15), false);
+        using UITest ui = UITest.Mount(() => Column(Text("Open").Clickable(() => { }).Role(SemanticRole.Button).AccessibleName("Open")), new Size(640, 560));
+        MaterialTimePickerDialogSession session = MaterialTimePickerDialog.Show(ui.Host, state);
+        session.Picker.Mode = MaterialTimePickerDisplayMode.Input;
+        ui.RunUntilIdle();
+        ui.Focus(session.Picker.HourInput);
+        ui.PressShortcut(Key.FromCodePoint('A'));
+        ui.Type("13");
+        ui.RunUntilIdle();
+        Assert.IsFalse(session.Picker.IsInputValid);
+        Assert.AreSame(session.Picker.HourInput, ui.FocusedNode, "invalid hour keeps focus in the editable field");
+        Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "Confirm time").IsDisabled);
+        AccessibleElement error = ui.FindAccessible(SemanticRole.Label, "Enter an hour from 1–12.");
+        Assert.IsNotNull(error.Node, "invalid hour guidance is exposed to accessibility");
+        Assert.IsTrue(error.Node!.IsMounted);
+        Assert.AreEqual("13", session.Picker.HourInput.Text);
+        ui.PressShortcut(Key.FromCodePoint('A'));
+        ui.Type("1"); ui.Type("2");
+        ui.RunUntilIdle();
+        Assert.IsTrue(session.Picker.IsInputValid);
+        Assert.AreSame(session.Picker.MinuteInput, ui.FocusedNode, "a valid two digit hour advances to minutes");
+        Assert.IsTrue(IsMissingAccessible(ui, SemanticRole.Label, "Enter an hour from 1–12."), "valid input removes the stale error announcement");
+        Assert.AreEqual(new TimeOnly(0, 15), session.Draft.Time, "12 AM maps to canonical midnight");
+        ui.Click(ui.FindAccessible(SemanticRole.Button, "Confirm time").Node!);
+        Assert.IsTrue(session.IsClosed);
+        Assert.AreEqual(new TimeOnly(0, 15), state.Time);
+    }
+
+    [TestMethod]
+    public void InvalidMinuteShowsRangeErrorAndCorrectedInputConfirms()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 15), true);
+        using UITest ui = UITest.Mount(() => Column(Text("Open").Clickable(() => { }).Role(SemanticRole.Button).AccessibleName("Open")), new Size(640, 560));
+        MaterialTimePickerDialogSession session = MaterialTimePickerDialog.Show(ui.Host, state);
+        session.Picker.Mode = MaterialTimePickerDisplayMode.Input;
+        ui.RunUntilIdle();
+        ui.Focus(session.Picker.MinuteInput);
+        ui.PressShortcut(Key.FromCodePoint('A'));
+        ui.Type("60");
+        ui.RunUntilIdle();
+        Assert.IsFalse(session.Picker.IsInputValid);
+        Assert.AreSame(session.Picker.MinuteInput, ui.FocusedNode);
+        Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "Confirm time").IsDisabled);
+        Assert.AreEqual("Enter minutes from 0–59.", ui.FindAccessible(SemanticRole.Label, "Enter minutes from 0–59.").Name);
+        ui.PressShortcut(Key.FromCodePoint('A'));
+        ui.Type("4"); ui.Type("5");
+        ui.RunUntilIdle();
+        Assert.IsTrue(session.Picker.IsInputValid);
+        Assert.AreSame(session.Picker.MinuteInput, ui.FocusedNode);
+        ui.Click(ui.FindAccessible(SemanticRole.Button, "Confirm time").Node!);
+        Assert.IsTrue(session.IsClosed);
+        Assert.AreEqual(new TimeOnly(9, 45), state.Time);
+    }
+
     [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The headless test inspects diagnostic properties on the untrimmed internal dial node.")]
     private static (float Index, float Radius, float TargetRadius) DialHand(MaterialTimePickerNode picker)
     {
@@ -84,24 +141,26 @@ public sealed class MaterialTimePickerTests
         ui.RunUntilIdle(); ui.RunAnimations(); ui.RunUntilIdle();
         Assert.IsFalse(picker.IsInputValid);
         Assert.AreEqual(new TimeOnly(9, 8), state.Time, "the canonical state retains per-keystroke valid updates");
+        Rect invalidMinuteBounds = UITest.BoundsOf(picker.MinuteInput);
         Image error = ui.Capture();
-        AssertBorder(error, minuteBounds, MaterialTheme.Light.Get(MaterialColors.Error), "focused invalid");
-        Assert.IsGreaterThan(100, Count(error, minuteBounds, MaterialTheme.Light.Get(MaterialColors.ErrorContainer)));
-        Assert.IsGreaterThan(0, Count(error, minuteBounds, MaterialTheme.Light.Get(MaterialColors.Error)));
+        AssertBorder(error, invalidMinuteBounds, MaterialTheme.Light.Get(MaterialColors.Error), "focused invalid");
+        Assert.IsGreaterThan(100, Count(error, invalidMinuteBounds, MaterialTheme.Light.Get(MaterialColors.ErrorContainer)));
+        Assert.IsGreaterThan(0, Count(error, invalidMinuteBounds, MaterialTheme.Light.Get(MaterialColors.Error)));
 
-        AssertBorder(error, minuteBounds, MaterialTheme.Light.Get(MaterialColors.Error), "focused invalid");
         ui.PressShortcut(Key.FromCodePoint('A'));
         ui.Type("05");
         ui.Window.Press(Key.End);
         ui.RunUntilIdle(); ui.RunAnimations(); ui.RunUntilIdle();
         Assert.IsTrue(picker.IsInputValid);
-        AssertBorder(ui.Capture(), minuteBounds, MaterialTheme.Light.Get(MaterialColors.Primary), "focused recovered");
+        Rect recoveredMinuteBounds = UITest.BoundsOf(picker.MinuteInput);
+        AssertBorder(ui.Capture(), recoveredMinuteBounds, MaterialTheme.Light.Get(MaterialColors.Primary), "focused recovered");
 
         ui.Window.Click(new Point(hourBounds.X + hourBounds.Width / 2, hourBounds.Y + hourBounds.Height / 2));
         ui.RunUntilIdle(); ui.RunAnimations(); ui.RunUntilIdle();
         Assert.IsTrue(picker.HourInput.IsFocused);
         Assert.IsFalse(picker.MinuteInput.IsFocused);
-        AssertBorder(ui.Capture(), minuteBounds, MaterialTheme.Light.Get(MaterialColors.Outline), "blurred", 0.5f);
+        Rect blurredMinuteBounds = UITest.BoundsOf(picker.MinuteInput);
+        AssertBorder(ui.Capture(), blurredMinuteBounds, MaterialTheme.Light.Get(MaterialColors.Outline), "blurred", 0.5f);
     }
 
     [TestMethod]
