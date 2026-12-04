@@ -182,6 +182,21 @@ public sealed class MaterialFoundationTests
     }
 
     [TestMethod]
+    public void PressRippleGeometryFollowsRippleAnimation()
+    {
+        // material3-ripple 1.5.0, RippleAnimation.kt: a bounded press grows from 30% of the surface's largest dimension
+        // to half its diagonal plus BoundedRippleExtraRadius, over 225 ms on FastOutSlowIn, its centre reaching the
+        // shape's centre over the same time on a linear curve, fading in over 75 ms and out over 150 ms. The press layer
+        // is the ripple alone: the uniform state layer covers hover, focus and drag, not press.
+        Assert.AreEqual(0.3f, MaterialRipple.StartRadiusRatio);
+        Assert.AreEqual(10f, MaterialRipple.BoundedExtraRadius);
+        Assert.AreEqual(0.08f, MaterialStateLayer.Hover);
+        Assert.AreEqual(0.1f, MaterialStateLayer.Focus);
+        Assert.AreEqual(0.1f, MaterialStateLayer.Pressed);
+        Assert.AreEqual(0.16f, MaterialStateLayer.Dragged);
+    }
+
+    [TestMethod]
     public void MaterialThemeRoleOverridesReachCoreAliasesWithoutInstallingTheDesign()
     {
         Design installed = AppTheme.Design;

@@ -95,8 +95,11 @@ public sealed class MaterialRipple
     private static readonly Spring FocusRingIn = MaterialMotion.SpatialFast;
     private static readonly Spring FocusRingOut = MaterialMotion.EffectsFast;
 
-    // Source: androidx.compose.material3 1.5.0, RippleAnimation.kt's BoundedRippleExtraRadius, 10.dp.
-    private const float BoundedRippleExtraRadius = 10;
+    // Source: androidx.compose.material3 1.5.0, material3-ripple's RippleAnimation.kt.
+    /// <summary>How much further than half the diagonal a bounded ripple grows, in logical pixels.</summary>
+    public const float BoundedExtraRadius = 10;
+    /// <summary>The radius a press starts at, as a fraction of the pressed surface's largest dimension.</summary>
+    public const float StartRadiusRatio = 0.3f;
 
     // Source: androidx.compose.material3 1.5.0, material3/src/commonMain/.../Ripple.kt,
     // RippleDefaults.InsetFocusRingThemeConfiguration: outer stroke at 0 dp, 2 dp wide; inner stroke at 1 dp, 3 dp wide;
@@ -422,21 +425,19 @@ public sealed class MaterialRipple
         for (int i = _ripples.Count - 1; i >= 0; i--)
         {
             PressState old = _ripples[i];
-            if (!old.Alpha.IsRunning && old.Alpha.Value <= 0 && !old.Radius.IsRunning)
+            if (!old.Alpha.IsRunning && old.Alpha.Value <= 0 && !old.RadiusPercent.IsRunning)
                 _ripples.RemoveAt(i);
         }
 
-        float start = MathF.Max(width, height) * 0.3f;
-        float end = EndRadius(width, height);
         var press = new PressState(
             new Point(
                 Math.Clamp(origin.X, 0, width),
                 Math.Clamp(origin.Y, 0, height)),
             control.WindowHost?.Clock);
-        press.Radius.AnimateTo(end, RadiusMotion);
+        press.RadiusPercent.AnimateTo(1, RadiusMotion);
         press.Center.AnimateTo(1, CenterMotion);
         press.Alpha.AnimateTo(1, FadeInMotion);
-        press.StartedAt = press.Radius.Clock?.Now ?? default;
+        press.StartedAt = press.RadiusPercent.Clock?.Now ?? default;
         _ripples.Add(press);
     }
 
@@ -455,7 +456,7 @@ public sealed class MaterialRipple
     private static void End(PressState press)
     {
         press.Released = true;
-        TimeSpan elapsed = press.Radius.Clock is { } clock ? clock.Now - press.StartedAt : RadiusMotion.Duration;
+        TimeSpan elapsed = press.RadiusPercent.Clock is { } clock ? clock.Now - press.StartedAt : RadiusMotion.Duration;
         if (elapsed < TimeSpan.Zero)
             elapsed = TimeSpan.Zero;
 
@@ -514,7 +515,10 @@ public sealed class MaterialRipple
     private static void DrawRipple(CanvasContext canvas, Rect bounds, CornerRadii radii, Color color, Size size, PressState press)
     {
         float alpha = press.Alpha.Value;
-        float radius = press.Radius.Value;
+        // RippleAnimation.kt: the radius grows from 30% of the surface's largest dimension to half its diagonal plus the
+        // bounded extra radius, on the animated percentage, so a press starts at a visible size rather than at a point.
+        float start = MathF.Max(size.Width, size.Height) * StartRadiusRatio;
+        float radius = start + ((EndRadius(size.Width, size.Height) - start) * Math.Clamp(press.RadiusPercent.Value, 0, 1));
         if (!(alpha > 0) || !(radius > 0))
             return;
         float t = Math.Clamp(press.Center.Value, 0, 1);
@@ -583,7 +587,7 @@ public sealed class MaterialRipple
     }
 
     private static float EndRadius(float width, float height) =>
-        (MathF.Sqrt((width * width) + (height * height)) / 2) + BoundedRippleExtraRadius;
+        (MathF.Sqrt((width * width) + (height * height)) / 2) + BoundedExtraRadius;
 
     private static CornerRadii Deflate(CornerRadii radii, float amount, Size size) =>
         Clamp(
@@ -614,7 +618,7 @@ public sealed class MaterialRipple
     private sealed class PressState(Point origin, AnimationClock? clock)
     {
         public readonly Animated<float> Alpha = Animated.Create(0, clock);
-        public readonly Animated<float> Radius = Animated.Create(0, clock);
+        public readonly Animated<float> RadiusPercent = Animated.Create(0, clock);
         public readonly Animated<float> Center = Animated.Create(0, clock);
         public Point Origin = origin;
         public TimeSpan StartedAt;
