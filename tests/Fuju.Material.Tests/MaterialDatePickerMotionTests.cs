@@ -25,6 +25,7 @@ public sealed class MaterialDatePickerMotionTests
         ui.Click(next);
         ui.Window.Frame(TimeSpan.FromMilliseconds(16));
         Pixel middle = ui.Capture()[x, y];
+        ui.Window.Move(new Point(4, 4));
         ui.RunAnimations();
         Pixel settled = ui.Capture()[x, y];
         Assert.AreNotEqual(before, middle, "the selected-container token begins transitioning in the first frame");
@@ -41,9 +42,11 @@ public sealed class MaterialDatePickerMotionTests
         Node next = ui.FindByTestId("date-cell-29");
         Rect bounds = UITest.BoundsOf(next);
         ui.Click(next);
+        ui.Window.Move(new Point(4, 4));
         ui.RunUntilIdle();
         Pixel selected = ui.Capture()[(int)(bounds.X + bounds.Width / 2), (int)(bounds.Y + 4)];
-        Assert.IsTrue(Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary)), selected) <= 1);
+        Assert.IsTrue(Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary)), selected) <= 1,
+            "with the pointer away, the selected cell shows the primary container alone");
     }
 
     [TestMethod]
@@ -99,7 +102,7 @@ public sealed class MaterialDatePickerMotionTests
     {
         var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10));
         using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
-        ui.Click(ui.FindByText("March 2024"));
+        ui.Click(ui.FindByTestId("date-month"));
         ui.Window.Frame(TimeSpan.FromMilliseconds(16));
         Image middle = ui.Capture();
         ui.RunAnimations();
@@ -107,7 +110,7 @@ public sealed class MaterialDatePickerMotionTests
         Assert.IsTrue(DifferentPixels(middle, years) > 0, "year list entry settles after a spatial transition");
 
         AppTheme.ReducesMotion = true;
-        ui.Click(ui.FindByText("March 2024"));
+        ui.Click(ui.FindByTestId("date-month"));
         Image calendar = ui.Capture();
         ui.RunAnimations();
         Assert.AreEqual(0, DifferentPixels(calendar, ui.Capture()), "reduced motion snaps year/calendar switching");

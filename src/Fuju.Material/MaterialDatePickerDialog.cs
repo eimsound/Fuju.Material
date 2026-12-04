@@ -156,7 +156,6 @@ public static class MaterialDatePickerDialog
         }
     }
 
-    private static Node Button(string text, Action click) => Stack(Text(text).TextStyle(MaterialTypography.LabelLarge).TextAlign(TextAlignment.Center))
-        .MinHeight(40).MinWidth(64).Padding(new Insets(8, 0, 8, 0)).AlignItems(Align.Center)
-        .Clickable(click).ClicksOnEnter().Role(SemanticRole.Button).AccessibleName(text);
+    // DatePickerDialog's actions are TextButtons in the reference, so they are the package's own text button here.
+    private static Node Button(string text, Action click) => MaterialButton.Text(text, click);
 }

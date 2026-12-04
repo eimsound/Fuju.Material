@@ -40,14 +40,14 @@ public sealed class MaterialDateRangePickerMotionTests
         var state = new MaterialDateRangePickerState(new DateOnly(2024, 3, 10), minimumDate: new DateOnly(2024, 1, 1),
             maximumDate: new DateOnly(2025, 12, 31), firstDayOfWeek: DayOfWeek.Sunday);
         using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
-        ui.Click(ui.FindByText("March 2024"));
+        ui.Click(ui.FindByTestId("range-month"));
         ui.Window.Frame(TimeSpan.FromMilliseconds(40));
         Image middle = ui.Capture();
         ui.RunAnimations();
         Image settled = ui.Capture();
         Assert.IsNotNull(ui.FindByTestId("range-year-2025"));
         Assert.IsTrue(DifferentPixels(middle, settled) > 0);
-        ui.Click(ui.FindByText("March 2024"));
+        ui.Click(ui.FindByTestId("range-month"));
         ui.RunAnimations();
         Assert.IsNotNull(ui.FindByTestId("range-date-cell-14"));
     }

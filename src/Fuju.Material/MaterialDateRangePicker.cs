@@ -161,7 +161,7 @@ public static class MaterialDateRangePicker
         root.Add(Row(
             NavButton(state, "‹", "Previous month", () => Navigate(-1, () => state.MoveMonth(-1)), () => state.MinimumDate is null || state.DisplayedMonth > FirstMonth(state.MinimumDate.Value)),
             NavButton(state, "−", "Previous year", () => Navigate(-1, () => state.ShowYear(state.DisplayedMonth.Year - 1)), () => state.MinimumDate is null || state.DisplayedMonth.Year > state.MinimumDate.Value.Year),
-            PickerButton(() => { _ = state.Revision; return state.DisplayedMonth.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", state.DateFormat); }, () => yearMode.Value = !yearMode.Value, () => "Choose year"),
+            PickerButton(() => { _ = state.Revision; return state.DisplayedMonth.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", state.DateFormat); }, () => yearMode.Value = !yearMode.Value, () => "Choose year").TestId("range-month"),
             NavButton(state, "+", "Next year", () => Navigate(1, () => state.ShowYear(state.DisplayedMonth.Year + 1)), () => state.MaximumDate is null || state.DisplayedMonth.Year < state.MaximumDate.Value.Year),
             NavButton(state, "›", "Next month", () => Navigate(1, () => state.MoveMonth(1)), () => state.MaximumDate is null || state.DisplayedMonth < FirstMonth(state.MaximumDate.Value))).Gap(4).AlignItems(Align.Center));
         if (showModeToggle)
@@ -351,7 +351,16 @@ public static class MaterialDateRangePicker
 
     private static Node PickerButton(string text, Action click) => PickerButton(() => text, click, () => text);
     private static Node PickerButton(string text, Action click, Func<string> name) => PickerButton(() => text, click, name);
-    private static Node PickerButton(Func<string> text, Action click, Func<string> name) => Stack(Text(text).TextStyle(MaterialTypography.LabelLarge).TextAlign(TextAlignment.Center))
-        .MinHeight(40).AlignItems(Align.Center).Clickable(click).ClicksOnEnter().Role(SemanticRole.Button).AccessibleName(name);
+    /// <summary>
+    /// A minimal calendar button: its own geometry, with the package's shared press indication and focus ring rather than
+    /// a bare clickable surface, so the range calendar answers a press like every other control.
+    /// </summary>
+    private static Node PickerButton(Func<string> text, Action click, Func<string> name)
+    {
+        StackLayout visual = Stack(Text(text).TextStyle(MaterialTypography.LabelLarge).TextAlign(TextAlignment.Center))
+            .MinHeight(40).AlignItems(Align.Center);
+        var ripple = new MaterialRipple(MaterialColors.OnSurface);
+        return ripple.Wrap(visual).Clickable(click).ClicksOnEnter().Role(SemanticRole.Button).AccessibleName(name);
+    }
 
 }

@@ -160,7 +160,7 @@ public sealed class MaterialDatePickerTests
     {
         var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10), new DateOnly(2024, 3, 1), new DateOnly(2025, 12, 31));
         using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)), new Size(320, 620));
-        ui.Click(ui.FindByText("March 2024"));
+        ui.Click(ui.FindByTestId("date-month"));
         ui.Click(ui.FindByTestId("date-year-2025"));
         Assert.AreEqual(new DateOnly(2025, 3, 1), state.DisplayedMonth);
         Rect surface = UITest.BoundsOf(ui.FindByTestId("date-picker-inline"));

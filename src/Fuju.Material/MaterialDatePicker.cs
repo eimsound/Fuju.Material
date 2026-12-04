@@ -144,11 +144,15 @@ public static class MaterialDatePicker
         root.Add(Row(
             BoundButton(state, "‹", "Previous month", () => Navigate(-1, () => state.MoveMonth(-1)), () => state.MinimumDate is null || state.DisplayedMonth > new DateOnly(state.MinimumDate.Value.Year, state.MinimumDate.Value.Month, 1)),
             BoundButton(state, "−", "Previous year", () => Navigate(-1, () => state.ShowYear(state.DisplayedMonth.Year - 1)), () => state.MinimumDate is null || state.DisplayedMonth.Year > state.MinimumDate.Value.Year),
-            Button(() => { _ = state.Revision; return state.DisplayedMonth.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", state.DateFormat); }, () => yearMode.Value = !yearMode.Value, () => "Choose year"),
+            Button(() => { _ = state.Revision; return state.DisplayedMonth.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", state.DateFormat); }, () => yearMode.Value = !yearMode.Value, () => "Choose year").TestId("date-month"),
             BoundButton(state, "+", "Next year", () => Navigate(1, () => state.ShowYear(state.DisplayedMonth.Year + 1)), () => state.MaximumDate is null || state.DisplayedMonth.Year < state.MaximumDate.Value.Year),
             BoundButton(state, "›", "Next month", () => Navigate(1, () => state.MoveMonth(1)), () => state.MaximumDate is null || state.DisplayedMonth < new DateOnly(state.MaximumDate.Value.Year, state.MaximumDate.Value.Month, 1))).Gap(4).AlignItems(Align.Center));
         if (showToggle)
-            root.Add(Button(() => inputMode.Value ? "Show calendar" : "Enter date", () => { inputMode.Value = !inputMode.Value; error.Value = false; }, () => inputMode.Value ? "Show calendar" : "Enter date").TestId("date-mode-toggle"));
+            // DatePicker.kt's DisplayModeToggleButton: the icon button of the mode the picker is not in, with the plain
+            // tooltip that names it.
+            root.Add(Show(() => inputMode.Value,
+                () => ModeButton("Switch to calendar mode", MaterialDatePickerIcons.Calendar, inputMode, error),
+                () => ModeButton("Switch to input mode", MaterialDatePickerIcons.Input, inputMode, error)));
         root.Add(Show(() => inputMode.Value,
             () => AnimatedMode(InputForm(state, inputMode, input, error), enterFrom: 48, exitTo: 48),
             () => Show(() => yearMode.Value,
@@ -272,16 +276,29 @@ public static class MaterialDatePicker
 
     private static Node Button(string label, Action onClick) => Button(() => label, onClick, () => label);
     private static Node Button(string label, Action onClick, Func<string> accessibleName) => Button(() => label, onClick, accessibleName);
+    private static Node ModeButton(string name, VectorPath icon, Signal<bool> inputMode, Signal<bool> error) =>
+        MaterialIconButton.Standard(name, icon, () => { inputMode.Value = !inputMode.Value; error.Value = false; })
+            .ToolTip(name)
+            .TestId("date-mode-toggle");
+
     private static Node BoundButton(MaterialDatePickerState state, string label, string name, Action action, Func<bool> enabled)
     {
         Node button = Button(label, action).AccessibleName(name).TestId($"date-nav-{name.Replace(' ', '-').ToLowerInvariant()}");
         Binding<bool>.Start(button, () => { _ = state.Revision; return enabled(); }, static (node, value) => ((Node)node).IsEnabled = value);
         return button;
     }
-    private static Node Button(Func<string> label, Action onClick, Func<string> accessibleName) => Stack(Text(label)
-            .TextStyle(MaterialTypography.LabelLarge).TextAlign(TextAlignment.Center))
-        .MinHeight(40).AlignItems(Align.Center).Clickable(onClick).ClicksOnEnter()
-        .Role(SemanticRole.Button).AccessibleName(accessibleName);
+    /// <summary>
+    /// A minimal calendar button: its own geometry, with the package's shared press indication and focus ring rather than
+    /// a bare clickable surface, so a calendar answers a press like every other control.
+    /// </summary>
+    private static Node Button(Func<string> label, Action onClick, Func<string> accessibleName)
+    {
+        StackLayout visual = Stack(Text(label).TextStyle(MaterialTypography.LabelLarge).TextAlign(TextAlignment.Center))
+            .MinHeight(40).AlignItems(Align.Center);
+        var ripple = new MaterialRipple(MaterialColors.OnSurface);
+        return ripple.Wrap(visual).Clickable(onClick).ClicksOnEnter()
+            .Role(SemanticRole.Button).AccessibleName(accessibleName);
+    }
 
     private static void HandleKey(MaterialDatePickerState state, KeyEventArgs e, bool isRightToLeft,
         Signal<DateOnly?> keyboardDate, List<Node> cells, Action<int, Action> navigate)

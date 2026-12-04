@@ -70,7 +70,6 @@ public static class MaterialDatePickerDocked
         Column(picker, Row(cancel, Spacer(), confirm).Gap(8).Padding(8))
             .Background(MaterialColors.SurfaceContainerHigh).CornerRadius(16).TestId(testId);
 
-    private static Node ActionButton(string label, Action click) => Stack(Text(label).TextStyle(MaterialTypography.LabelLarge)
-        .TextAlign(TextAlignment.Center)).MinHeight(40).MinWidth(64).Padding(new Insets(8, 0, 8, 0))
-        .AlignItems(Align.Center).Clickable(click).ClicksOnEnter().Role(SemanticRole.Button).AccessibleName(label);
+    // The docked picker's actions are TextButtons in the reference, so they are the package's own text button here.
+    private static Node ActionButton(string label, Action click) => MaterialButton.Text(label, click);
 }

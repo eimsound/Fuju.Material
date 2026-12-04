@@ -296,7 +296,7 @@ public sealed class MaterialDateRangePickerTests
         var state = new MaterialDateRangePickerState(new DateOnly(2024, 3, 10), null, new DateOnly(2024, 3, 1), new DateOnly(2025, 12, 31),
             firstDayOfWeek: DayOfWeek.Sunday, dateFormat: new DateTimeFormatInfo { ShortDatePattern = "MM/dd/yyyy", FirstDayOfWeek = DayOfWeek.Sunday });
         using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)), new Size(400, 650));
-        ui.Click(ui.FindByText("March 2024"));
+        ui.Click(ui.FindByTestId("range-month"));
         ui.Click(ui.FindByTestId("range-year-2025"));
         Assert.AreEqual(new DateOnly(2025, 3, 1), state.DisplayedMonth);
         Assert.AreEqual(new DateOnly(2024, 3, 10), state.SelectedStartDate);
