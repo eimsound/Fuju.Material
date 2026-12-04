@@ -8,6 +8,31 @@ namespace Fuju.Material;
 /// <summary>Material 3 Expressive checkbox, including its three-state parent form.</summary>
 public static class MaterialCheckbox
 {
+    // Source: androidx.compose.material3 1.5.0, tokens/CheckboxTokens.kt and Checkbox.kt: the container, its
+    // indication, stroke, corner, target and the check path's proportions.
+    // The measurements a caller reads off the control, kept here rather than in the styles, which draw with them
+    // and declare no constants of their own.
+    /// <summary>The visible container side.</summary>
+    public const float BoxSize = 18;
+    /// <summary>The unbounded indication diameter.</summary>
+    public const float StateLayerSize = 40;
+    /// <summary>The checkbox stroke width.</summary>
+    public const float StrokeWidth = 2;
+    /// <summary>The checkbox's rounded corner size.</summary>
+    public const float CornerRadius = 2;
+    /// <summary>The minimum interactive target side.</summary>
+    public const float TouchTargetSize = 48;
+    /// <summary>The disabled selected container opacity.</summary>
+    public const float DisabledContainerOpacity = 0.38f;
+    /// <summary>The disabled outline opacity.</summary>
+    public const float DisabledContentOpacity = 0.38f;
+    /// <summary>The checked path's cross point y fraction.</summary>
+    public const float CheckCrossY = 0.65f;
+    /// <summary>The checked path's start x fraction.</summary>
+    public const float CheckLeftX = 0.25f;
+    /// <summary>The checked path's end x fraction.</summary>
+    public const float CheckRightX = 0.75f;
+
     /// <summary>Creates a two-state checkbox with an optional label.</summary>
     public static RowLayout Create(Func<bool> isChecked, Action<bool> setChecked, string? label = null)
     {
@@ -26,21 +51,21 @@ public static class MaterialCheckbox
 
     private static RowLayout Build(Func<bool?> state, string? label)
     {
-        RowLayout target = Row().MinWidth(MaterialCheckboxStyles.TouchTargetSize)
-            .MinHeight(MaterialCheckboxStyles.TouchTargetSize).AlignItems(Align.Center)
+        RowLayout target = Row().MinWidth(MaterialCheckbox.TouchTargetSize)
+            .MinHeight(MaterialCheckbox.TouchTargetSize).AlignItems(Align.Center)
             .Style(MaterialCheckboxStyles.Root).Role(SemanticRole.CheckBox);
         if (label is not null)
             target.AccessibleName(label);
 
         var indicator = new MaterialCheckboxIndicator(state)
-            .Width(MaterialCheckboxStyles.StateLayerSize).Height(MaterialCheckboxStyles.StateLayerSize);
+            .Width(MaterialCheckbox.StateLayerSize).Height(MaterialCheckbox.StateLayerSize);
         var ripple = new MaterialRipple(MaterialColors.Primary, MaterialShapes.Full)
         {
             Shape = () => new CornerRadii(10),
             ContentColorSource = () => state() == true || state() is null ? MaterialColors.Primary : MaterialColors.OnSurface,
         };
         Node indication = ripple.Wrap(indicator, target);
-        target.Add(Stack(indication).Width(MaterialCheckboxStyles.TouchTargetSize).Height(MaterialCheckboxStyles.TouchTargetSize).AlignItems(Align.Center));
+        target.Add(Stack(indication).Width(MaterialCheckbox.TouchTargetSize).Height(MaterialCheckbox.TouchTargetSize).AlignItems(Align.Center));
         if (label is not null)
             target.Add(Text(label).Padding(start: 8));
         return target;
@@ -49,9 +74,9 @@ public static class MaterialCheckbox
     internal static void Paint(CanvasContext context, Func<bool?> state, float progress, float centerShift)
     {
         bool? value = state();
-        float left = (context.Size.Width - MaterialCheckboxStyles.BoxSize) / 2;
-        float top = (context.Size.Height - MaterialCheckboxStyles.BoxSize) / 2;
-        var bounds = new Rect(left, top, MaterialCheckboxStyles.BoxSize, MaterialCheckboxStyles.BoxSize);
+        float left = (context.Size.Width - MaterialCheckbox.BoxSize) / 2;
+        float top = (context.Size.Height - MaterialCheckbox.BoxSize) / 2;
+        var bounds = new Rect(left, top, MaterialCheckbox.BoxSize, MaterialCheckbox.BoxSize);
         bool disabled = context.IsDisabled;
         Color surface = context.Resolve(MaterialColors.Surface);
         Color outline = context.Resolve(disabled ? MaterialColors.OnSurface : MaterialColors.OnSurfaceVariant);
@@ -59,23 +84,23 @@ public static class MaterialCheckbox
         Color mark = progress > 0 ? context.Resolve(disabled ? MaterialColors.Surface : MaterialColors.OnPrimary) : Color.Transparent;
         if (disabled)
         {
-            box = box.WithAlpha(box.A * MaterialCheckboxStyles.DisabledContainerOpacity);
-            outline = outline.WithAlpha(outline.A * MaterialCheckboxStyles.DisabledContentOpacity);
+            box = box.WithAlpha(box.A * MaterialCheckbox.DisabledContainerOpacity);
+            outline = outline.WithAlpha(outline.A * MaterialCheckbox.DisabledContentOpacity);
         }
 
         if (value == false || (disabled && value == false))
-            context.DrawRect(bounds, surface.WithAlpha(0), outline, MaterialCheckboxStyles.StrokeWidth, new CornerRadii(MaterialCheckboxStyles.CornerRadius));
+            context.DrawRect(bounds, surface.WithAlpha(0), outline, MaterialCheckbox.StrokeWidth, new CornerRadii(MaterialCheckbox.CornerRadius));
         else
-            context.FillRoundedRect(bounds, new CornerRadii(MaterialCheckboxStyles.CornerRadius), box);
+            context.FillRoundedRect(bounds, new CornerRadii(MaterialCheckbox.CornerRadius), box);
 
-        float crossX = left + Lerp(0.4f, 0.5f, centerShift) * MaterialCheckboxStyles.BoxSize;
-        float crossY = top + Lerp(MaterialCheckboxStyles.CheckCrossY, 0.5f, centerShift) * MaterialCheckboxStyles.BoxSize;
-        float leftX = left + MaterialCheckboxStyles.CheckLeftX * MaterialCheckboxStyles.BoxSize;
-        float leftY = top + 0.5f * MaterialCheckboxStyles.BoxSize;
-        float rightX = left + MaterialCheckboxStyles.CheckRightX * MaterialCheckboxStyles.BoxSize;
-        float rightY = top + Lerp(0.3f, 0.5f, centerShift) * MaterialCheckboxStyles.BoxSize;
+        float crossX = left + Lerp(0.4f, 0.5f, centerShift) * MaterialCheckbox.BoxSize;
+        float crossY = top + Lerp(MaterialCheckbox.CheckCrossY, 0.5f, centerShift) * MaterialCheckbox.BoxSize;
+        float leftX = left + MaterialCheckbox.CheckLeftX * MaterialCheckbox.BoxSize;
+        float leftY = top + 0.5f * MaterialCheckbox.BoxSize;
+        float rightX = left + MaterialCheckbox.CheckRightX * MaterialCheckbox.BoxSize;
+        float rightY = top + Lerp(0.3f, 0.5f, centerShift) * MaterialCheckbox.BoxSize;
         DrawFraction(context, new Point(leftX, leftY), new Point(crossX, crossY), new Point(rightX, rightY), mark,
-            MaterialCheckboxStyles.StrokeWidth, progress);
+            MaterialCheckbox.StrokeWidth, progress);
     }
 
     private static float Lerp(float from, float to, float amount) => from + ((to - from) * amount);
@@ -122,7 +147,7 @@ internal sealed class MaterialCheckboxIndicator : Layout
         _progress = Animated.Create(value == false ? 0 : 1);
         _centerShift = Animated.Create(value is null ? 1 : 0);
         CanvasNode canvas = Canvas(context => MaterialCheckbox.Paint(context, _state, _progress.Value, _centerShift.Value))
-            .Width(MaterialCheckboxStyles.StateLayerSize).Height(MaterialCheckboxStyles.StateLayerSize);
+            .Width(MaterialCheckbox.StateLayerSize).Height(MaterialCheckbox.StateLayerSize);
         AddChild(canvas);
         _offSnap = new DelayedOffSnap(this);
         Binding<bool?>.Start(this, state, static (node, value) => ((MaterialCheckboxIndicator)node).Retarget(value));
@@ -130,7 +155,7 @@ internal sealed class MaterialCheckboxIndicator : Layout
 
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        Size size = constraints.Constrain(new Size(MaterialCheckboxStyles.StateLayerSize, MaterialCheckboxStyles.StateLayerSize));
+        Size size = constraints.Constrain(new Size(MaterialCheckbox.StateLayerSize, MaterialCheckbox.StateLayerSize));
         children[0].Measure(Constraints.Tight(size));
         children[0].Place(0, 0);
         return size;

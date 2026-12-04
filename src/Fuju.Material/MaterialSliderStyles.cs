@@ -8,18 +8,6 @@ namespace Fuju.Material;
 /// </summary>
 public static class MaterialSliderStyles
 {
-    /// <summary>The gap between a value label and the track, in logical pixels.</summary>
-    public const float ValueLabelGap = 4;
-
-    /// <summary>
-    /// The default margin around an inset icon, in logical pixels: the distance from the track's end.
-    /// <c>InsetIcon(..., margin:)</c> overrides it per slider.
-    /// </summary>
-    public const float InsetIconMargin = 16;
-
-    /// <summary>The extent used when a slider has no bounded length, in logical pixels. Ours: 200.</summary>
-    public const float DefaultLength = 200;
-
     private static Style? s_root, s_thumb, s_valueLabel;
 
     /// <summary>The root focus indicator.</summary>

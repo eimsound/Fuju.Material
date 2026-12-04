@@ -115,7 +115,7 @@ public sealed class MaterialSliderNode : Layout
     private const float IconEdgeMargin = 4;
 
     private Func<double, VectorPath?>? _insetIcon;
-    private float _insetIconMargin = MaterialSliderStyles.InsetIconMargin;
+    private float _insetIconMargin = MaterialSliderMetrics.InsetIconMargin;
     private Node? _valueLabel;
     private Func<string>? _valueFormat;
 
@@ -187,7 +187,7 @@ public sealed class MaterialSliderNode : Layout
     /// <summary>Draws one icon at the slider's leading end, whatever the value.</summary>
     /// <param name="icon">The icon, such as a volume glyph on a volume slider, or <see langword="null"/> for none.</param>
     /// <param name="margin">The distance from the track's own end, in logical pixels.</param>
-    public MaterialSliderNode InsetIcon(VectorPath? icon, float margin = MaterialSliderStyles.InsetIconMargin) =>
+    public MaterialSliderNode InsetIcon(VectorPath? icon, float margin = MaterialSliderMetrics.InsetIconMargin) =>
         InsetIconForValue(icon is null ? null : _ => icon, margin);
 
     /// <summary>
@@ -201,7 +201,7 @@ public sealed class MaterialSliderNode : Layout
     /// <param name="margin">The distance from the track's own end, in logical pixels.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="margin"/> is negative or not finite.</exception>
     public MaterialSliderNode InsetIconForValue(Func<double, VectorPath?>? iconForValue,
-        float margin = MaterialSliderStyles.InsetIconMargin)
+        float margin = MaterialSliderMetrics.InsetIconMargin)
     {
         if (!float.IsFinite(margin) || margin < 0)
             throw new ArgumentOutOfRangeException(nameof(margin), margin, "The margin must be a finite, non-negative length.");
@@ -323,19 +323,19 @@ public sealed class MaterialSliderNode : Layout
     {
         bool vertical = _orientation == Orientation.Vertical;
         float extent = vertical
-            ? (constraints.HasBoundedHeight ? constraints.MaxHeight : MaterialSliderStyles.DefaultLength)
-            : (constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderStyles.DefaultLength);
+            ? (constraints.HasBoundedHeight ? constraints.MaxHeight : MaterialSliderMetrics.DefaultLength)
+            : (constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderMetrics.DefaultLength);
 
         // A value label needs its own row above the track; without one nothing is reserved.
         Size labelSize = default;
         if (_valueLabel is TextNode label)
         {
             label.Content = _valueFormat?.Invoke() ?? "";
-            float labelMax = constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderStyles.DefaultLength;
+            float labelMax = constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderMetrics.DefaultLength;
             labelSize = Measure(children, label, new Constraints(0, labelMax, 0, float.PositiveInfinity));
         }
 
-        float labelRow = labelSize.Height > 0 ? labelSize.Height + MaterialSliderStyles.ValueLabelGap : 0;
+        float labelRow = labelSize.Height > 0 ? labelSize.Height + MaterialSliderMetrics.ValueLabelGap : 0;
         Size own = constraints.Constrain(vertical
             ? new Size(MathF.Max(_metrics.HandleLength, MaterialSliderMetrics.MinimumTarget), extent)
             : new Size(extent, _metrics.TargetHeight + labelRow));
@@ -595,7 +595,7 @@ public sealed class MaterialRangeSliderNode : Layout
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         Size own = constraints.Constrain(new Size(
-            constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderStyles.DefaultLength,
+            constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderMetrics.DefaultLength,
             _metrics.TargetHeight));
         _travel = MathF.Max(0, own.Width - MaterialSliderMetrics.HandleWidth);
 

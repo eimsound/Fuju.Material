@@ -806,7 +806,7 @@ public sealed class MaterialSliderTests
     /// own end is its node's end) and centred in the track's thickness.
     /// </summary>
     private static Rect IconBox(Rect slider, MaterialSliderMetrics metrics) => new(
-        slider.X + MaterialSliderStyles.InsetIconMargin,
+        slider.X + MaterialSliderMetrics.InsetIconMargin,
         slider.Y + ((slider.Height - metrics.TrackHeight) / 2) + ((metrics.TrackHeight - 24) / 2),
         24, 24);
 
@@ -1061,8 +1061,8 @@ public sealed class MaterialSliderTests
             return Ink(plain, withIcon);
         }
 
-        (int Left, int Top, int Right, int Bottom) near = Measure(MaterialSliderStyles.InsetIconMargin);
-        (int Left, int Top, int Right, int Bottom) far = Measure(MaterialSliderStyles.InsetIconMargin + 8);
+        (int Left, int Top, int Right, int Bottom) near = Measure(MaterialSliderMetrics.InsetIconMargin);
+        (int Left, int Top, int Right, int Bottom) far = Measure(MaterialSliderMetrics.InsetIconMargin + 8);
 
         Assert.AreEqual(near.Left + 8, far.Left, 1, "a larger margin moves the glyph eight pixels in");
         Assert.AreEqual(near.Right - near.Left, far.Right - far.Left, 1, "and leaves its size alone");
