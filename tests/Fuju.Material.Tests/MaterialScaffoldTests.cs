@@ -1,0 +1,146 @@
+using Fuju.Styling;
+using Fuju.Testing;
+using Fuju.Theming;
+using static Fuju.UI;
+
+namespace Fuju.Material.Tests;
+
+/// <summary>
+/// The scaffold through a fake window: the rows its bars take, the space the content is given, and the placement of the
+/// floating action button and the snackbar in each applicable configuration.
+/// </summary>
+[TestClass]
+public sealed class MaterialScaffoldTests
+{
+    private const float Width = 400;
+    private const float Height = 320;
+
+    private static Node Bar(float height) => Stack().Height(height).Width(Width);
+
+    private static Node Fab() => Stack().Width(56).Height(56);
+
+    private static Node Snackbar() => Stack().Width(200).Height(48);
+
+    private static UITest Show(MaterialScaffoldNode scaffold) =>
+        UITest.Mount(() => scaffold, new Size((int)Width, (int)Height));
+
+    [TestMethod]
+    public void TheBarsTakeTheirRowsAndTheContentFillsBetweenThem()
+    {
+        Node content = Stack();
+        MaterialScaffoldNode scaffold = MaterialScaffold.Create(content)
+            .WithTopBar(Bar(64))
+            .WithBottomBar(Bar(80));
+        using UITest ui = Show(scaffold);
+        ui.RunUntilIdle();
+
+        Rect top = UITest.BoundsOf(scaffold.TopBar!);
+        Rect bottom = UITest.BoundsOf(scaffold.BottomBar!);
+        Rect body = UITest.BoundsOf(content);
+
+        Assert.AreEqual(new Rect(0, 0, Width, 64), top, "the top bar takes the window's first row");
+        Assert.AreEqual(new Rect(0, Height - 80, Width, 80), bottom, "the bottom bar closes the window");
+        Assert.AreEqual(new Rect(0, 64, Width, Height - 144), body, "the content fills what the bars leave");
+        Assert.AreEqual(new Insets(0, 64, 0, 80), scaffold.BarsPadding, "and the bars' heights are reported");
+    }
+
+    [TestMethod]
+    public void TheFabSitsAtTheLogicalEndAboveTheBottomBar()
+    {
+        MaterialScaffoldNode scaffold = MaterialScaffold.Create(Stack()).WithBottomBar(Bar(80)).WithFab(Fab());
+        using UITest ui = Show(scaffold);
+        ui.RunUntilIdle();
+
+        Rect fab = UITest.BoundsOf(scaffold.FloatingActionButton!);
+        Assert.AreEqual(Width - MaterialScaffold.FabSpacing - 56, fab.X, 0.01f, "16 px from the end");
+        Assert.AreEqual(Height - (80 + 56 + MaterialScaffold.FabSpacing), fab.Y, 0.01f,
+            "and above the bottom bar by its own height and the spacing");
+    }
+
+    [TestMethod]
+    public void EndOverlayPutsTheFabOverTheBottomBar()
+    {
+        MaterialScaffoldNode scaffold = MaterialScaffold.Create(Stack()).WithBottomBar(Bar(80))
+            .WithFab(Fab(), MaterialFabPosition.EndOverlay);
+        using UITest ui = Show(scaffold);
+        ui.RunUntilIdle();
+
+        Rect fab = UITest.BoundsOf(scaffold.FloatingActionButton!);
+        Assert.AreEqual(Height - (56 + MaterialScaffold.FabSpacing), fab.Y, 0.01f,
+            "an overlay FAB ignores the bar and keeps its 16 px from the bottom");
+    }
+
+    [TestMethod]
+    public void TheFabFollowsThePositionAndTheWindowDirection()
+    {
+        MaterialScaffoldNode start = MaterialScaffold.Create(Stack()).WithFab(Fab(), MaterialFabPosition.Start);
+        using (UITest ui = Show(start))
+        {
+            ui.RunUntilIdle();
+            Assert.AreEqual(MaterialScaffold.FabSpacing, UITest.BoundsOf(start.FloatingActionButton!).X, 0.01f,
+                "Start puts it 16 px from the logical start");
+        }
+
+        MaterialScaffoldNode centered = MaterialScaffold.Create(Stack()).WithFab(Fab(), MaterialFabPosition.Center);
+        using (UITest ui = Show(centered))
+        {
+            ui.RunUntilIdle();
+            Assert.AreEqual((Width - 56) / 2, UITest.BoundsOf(centered.FloatingActionButton!).X, 0.01f,
+                "Center centres it");
+        }
+
+        MaterialScaffoldNode mirrored = MaterialScaffold.Create(Stack().Direction(LayoutDirection.RightToLeft))
+            .WithFab(Fab());
+        using (UITest ui = Show(mirrored))
+        {
+            ui.RunUntilIdle();
+            Assert.AreEqual(Width - MaterialScaffold.FabSpacing - 56,
+                UITest.BoundsOf(mirrored.FloatingActionButton!).X, 0.01f,
+                "a right-to-left window mirrors the end position to the right");
+        }
+    }
+
+    [TestMethod]
+    public void TheSnackbarIsCentredAboveTheFabOrTheBar()
+    {
+        MaterialScaffoldNode aboveFab = MaterialScaffold.Create(Stack()).WithBottomBar(Bar(80)).WithFab(Fab())
+            .WithSnackbar(() => Snackbar());
+        using (UITest ui = Show(aboveFab))
+        {
+            ui.RunUntilIdle();
+            Rect snackbar = UITest.BoundsOf(aboveFab.ShownSnackbar!);
+            Assert.AreEqual((Width - 200) / 2, snackbar.X, 0.01f, "the snackbar is centred");
+            Assert.AreEqual(Height - (48 + 56 + MaterialScaffold.FabSpacing + 80), snackbar.Y, 0.01f,
+                "and sits above the FAB, which is above the bar");
+        }
+
+        MaterialScaffoldNode aboveBar = MaterialScaffold.Create(Stack()).WithBottomBar(Bar(80))
+            .WithSnackbar(() => Snackbar());
+        using (UITest ui = Show(aboveBar))
+        {
+            ui.RunUntilIdle();
+            Assert.AreEqual(Height - (48 + 80), UITest.BoundsOf(aboveBar.ShownSnackbar!).Y, 0.01f,
+                "without a FAB it sits on the bottom bar");
+        }
+    }
+
+    [TestMethod]
+    public void TheSnackbarSlotFollowsItsTrackedRead()
+    {
+        var shown = new Signal<bool>(false);
+        MaterialScaffoldNode scaffold = MaterialScaffold.Create(Stack()).WithBottomBar(Bar(80))
+            .WithSnackbar(() => shown.Value ? Snackbar() : null);
+        using UITest ui = Show(scaffold);
+        ui.RunUntilIdle();
+        Assert.IsNull(scaffold.ShownSnackbar, "nothing is shown at first");
+
+        shown.Value = true;
+        ui.RunUntilIdle();
+        Rect snackbar = UITest.BoundsOf(scaffold.ShownSnackbar!);
+        Assert.AreEqual(Height - (48 + 80), snackbar.Y, 0.01f, "showing it lays the scaffold out again");
+
+        shown.Value = false;
+        ui.RunUntilIdle();
+        Assert.IsNull(scaffold.ShownSnackbar, "and hiding it takes it away");
+    }
+}

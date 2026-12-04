@@ -66,7 +66,6 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 
 | Reference file | What it provides | Why it matters here |
 |---|---|---|
-| `Scaffold.kt` | Content + top bar + bottom bar + FAB + snackbar slots, insets | Composition root for app layouts (and the placement rules the snackbar and FAB guidance assume) |
 | `Scrollbar.kt`, `ScrollField.kt` | Scroll indicator; cyclic snapping field | Desktop scroll affordance; scroll picker needs `ScrollField` |
 | `SwipeToDismissBox.kt` | Swipe-to-dismiss with anchors, background slots | Lists and snackbar-style rows |
 | `SecureTextField.kt` | Password field with obfuscation and reveal | Forms |

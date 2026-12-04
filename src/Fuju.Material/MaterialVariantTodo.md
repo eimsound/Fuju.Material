@@ -128,11 +128,18 @@ change, not as a separate example.
   elevations, and the ~250 lines are gone; its 10 tests pass unchanged, nested child action included.
 - Also updated: the surface's remarks and the README no longer warn that a ripple cannot sit over interactive content.
 
-### [ ] `MaterialScaffold`
-- Reference: `Scaffold.kt:87` (top bar, bottom bar, FAB, snackbar host, insets).
-- Plan: content + slots with the placement rules the snackbar and FAB guidance assume (snackbar above FAB and docked
-  toolbar; bottom bar shifts content).
-- Tests: FAB and snackbar offsets change when a bottom bar is present; content insets match the bars.
+### [x] `MaterialScaffold`
+- Reference: `Scaffold.kt:87` and its `ScaffoldLayout`: the FAB 16 dp from the edge and above the bottom bar (or over it
+  for `EndOverlay`), the snackbar centred above whichever of the FAB and the bar comes last, and the bars' heights handed
+  to the content as padding.
+- Landed: `MaterialScaffold.Create(content)` with `WithTopBar`, `WithBottomBar`, `WithFab(position)`, `WithSnackbar` (a
+  tracked read, so a host that shows and hides one lays the scaffold out again) and `BarsPadding`.
+- Adaptation on record: the content is laid out *in the space the bars leave* rather than at the window origin with
+  padding, because these bars are opaque window furniture and Fuju clips a child to its parent. Compose's FAB and
+  snackbar geometry is otherwise followed exactly.
+- Tests: `MaterialScaffoldTests` — the bars' rows and the content box, the FAB at the end above the bar, `EndOverlay`
+  over it, `Start`/`Center`/right-to-left positions, the snackbar centred above the FAB or the bar, and the tracked
+  snackbar slot. The Gallery's new Scaffold page shows the whole thing.
 
 ## Phase 4 — sheets and menus
 
@@ -258,6 +265,7 @@ is built; this list is what to add to the Gallery once it exists.
 | Navigation rail | collapsed, animated, expanded, modal expanded | wide rail (not implemented) |
 | Navigation drawer | permanent, dismissible, modal | drag gestures |
 | App bars | small, medium flexible with two titles, large flexible, search | centred small, row/column (not implemented) |
+| Scaffold | app bar, content, bottom bar, FAB and a toggled snackbar laid out together | — |
 | Tabs | primary fixed and scrollable secondary, icon and label | — |
 | Dividers, badges, cards, lists | every form the factories produce | — |
 | Surfaces | fill and paired content role, three shapes and a border, tonal levels 1/3/5, clickable, selectable | — |

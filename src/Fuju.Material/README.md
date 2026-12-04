@@ -47,7 +47,7 @@ presenters when `MaterialDesign` is installed.
 | Actions | `MaterialButton`, `MaterialIconButton`, `MaterialToggleButton`, `MaterialFab`, `MaterialFabMenu`, `MaterialFloatingToolbar`, `MaterialDockedToolbar`, `MaterialButtonGroup`, `MaterialSplitButton` |
 | Selection | `MaterialCheckbox`, `MaterialRadioButton`, `MaterialSwitch`, `MaterialChip`, `MaterialSegmentedButton`, `MaterialSlider`, `MaterialListItem`, `MaterialTimePicker`, `MaterialDatePicker`, `MaterialDateRangePicker` |
 | Text and search | `MaterialTextField`, `MaterialExposedDropdownMenu`, `MaterialSearchBar`, `MaterialFullScreenSearch` |
-| Navigation | `MaterialNavigationBar`, `MaterialNavigationRail`, `MaterialNavigationDrawer`, `MaterialAppBar`, `MaterialTabRow` |
+| Navigation | `MaterialScaffold`, `MaterialNavigationBar`, `MaterialNavigationRail`, `MaterialNavigationDrawer`, `MaterialAppBar`, `MaterialTabRow` |
 | Surfaces and feedback | `MaterialSurface`, `MaterialCard`, `MaterialBadge`, `MaterialDivider`, `MaterialProgress`, `MaterialLoadingIndicator`, `MaterialSnackbar` and `MaterialSnackbarHost`, `MaterialRichTooltip` |
 | Overlays | `MaterialDialog`, `MaterialBottomSheet`, `MaterialSideSheet`, `MaterialDatePickerDialog`, `MaterialTimePickerDialog`, `MaterialCarousel`, `MaterialMenus` |
 

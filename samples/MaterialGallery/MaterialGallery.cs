@@ -61,6 +61,7 @@ sealed partial class Gallery : Component
         new("rail", "Navigation rail", "Navigation", "Collapsed, animated and expanded rails, plus a modal expanded rail.", () => Icons.Menu, () => new RailPage(), "modal expanded rail escape focus"),
         new("navigation-bar", "Navigation bar", "Navigation", "Standard and short bars with keyboard selection, external state, and responsive arrangements.", () => Icons.Tab, () => new NavigationBarPage(), "bottom navigation equal weight centered top start rtl selection indicator"),
         new("navigation-drawer", "Navigation drawer", "Navigation", "Permanent, dismissible and modal drawers with selection and dismissal.", () => Icons.Menu, () => new NavigationDrawerPage(), "modal permanent dismissible scrim escape focus overlay"),
+        new("scaffold", "Scaffold", "Navigation", "An app bar, content, a bottom bar, a floating action button and a snackbar placed over them.", () => Icons.Dashboard, () => new ScaffoldPage(), "scaffold app bar bottom bar fab snackbar layout"),
         new("app-bars", "App bars", "Navigation", "Top bars with navigation, actions, search and scroll-linked collapse.", () => Icons.WebAsset, () => new AppBarsPage()),
         new("tabs", "Tabs", "Navigation", "Fixed and scrollable tabs with a moving selection indicator.", () => Icons.Tab, () => new TabsPage()),
         new("dividers", "Dividers", "Navigation", "Horizontal and vertical rules with optional logical insets.", () => Icons.LinearScale, () => new DividersPage(), "divider horizontal vertical inset indented separator"),
