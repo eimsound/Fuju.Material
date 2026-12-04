@@ -40,6 +40,8 @@ sealed partial class BottomSheetPage : Component
 {
     [State] private partial string Result { get; set; } = "No sheet action yet.";
     [State] private partial bool StandardOpen { get; set; } = true;
+    [State] private partial bool ConfiguredOpen { get; set; } = true;
+    [State] private partial string ConfiguredResult { get; set; } = "Nothing configured yet.";
     private MaterialSheetSession? _session;
     protected override Node Build() => Sections(
         Example("Standard bottom sheet", Column(
@@ -66,7 +68,22 @@ sealed partial class BottomSheetPage : Component
             Result = "Bottom sheet opened.";
         }).TestId("open-bottom-sheet"),
         Text("Drag the sheet down to rest it lower, or most of the way down to dismiss it. Escape, the Close button and the scrim dismiss it too."),
-        Text(() => Result).TestId("bottom-sheet-result")).Gap(12)));
+        Text(() => Result).TestId("bottom-sheet-result")).Gap(12)),
+        Example("Configured sheet", Column(
+            Text("A sheet's measurements are options: this one leaves 120 dp peeking, expands to 70 % of its height, and is thrown away once a drag retracts half of it."),
+            MaterialButton.Outlined("Toggle configured sheet", () => ConfiguredOpen = !ConfiguredOpen).TestId("toggle-configured-sheet"),
+            Dynamic(() =>
+            {
+                Node main = Column(Text("The page keeps its own space while the sheet rests part way open."),
+                    Text(() => ConfiguredResult).TestId("configured-sheet-result")).Gap(8).Padding(16);
+                if (!ConfiguredOpen) return main;
+                Node body = Column(Text("Configured sheet").TextStyle(MaterialTypography.TitleMedium),
+                    Text("Peek 120 dp, expanded 70 %, retract 50 %.")).Gap(8).Padding(16);
+                var options = new MaterialSheetOptions(peekHeight: 120, expandedShare: .7f, retractShare: .5f);
+                return MaterialBottomSheet.Standard(main, body,
+                        () => { ConfiguredOpen = false; ConfiguredResult = "Configured sheet closed."; }, options: options)
+                    .Height(360);
+            })).Gap(12)));
 }
 
 sealed partial class SideSheetsPage : Component

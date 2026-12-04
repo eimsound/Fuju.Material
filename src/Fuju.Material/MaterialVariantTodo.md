@@ -151,8 +151,9 @@ change, not as a separate example.
   "Drag handle". The modal bottom sheet shows it above its close action and content, as Compose does; the standard sheet
   wraps the same pill in the button that cycles its stops, which keeps the keyboard alternative it already had. Side
   sheets carry none, as the reference's side sheets do not.
-- The peek stop is **SheetPeekHeight 56 dp** (`SheetDefaults.kt`), not a share of the panel; `MaterialBottomSheetState`
-  exposes it as `PeekHeight`.
+- The sheet's measurements are **options**: `MaterialSheetOptions(peekHeight:, expandedShare:, retractShare:)`, with the
+  Material numbers as its defaults (peek **SheetPeekHeight 56 dp** from `SheetDefaults.kt`, expanded .9, retract .65).
+  `MaterialBottomSheet.Standard` and `MaterialBottomSheet.Show` take them; `With(...)` replaces one at a time.
 - **Both sheets are freely resizable** (ours, on the user's direction, against the reference): Compose settles a
   released drag on its anchors — `PositionalThreshold 56 dp`, else `VelocityThreshold 125 dp/s`, else back where it
   started — so a sheet is always fully open or fully shut. Here a drag leaves the sheet at the height it was released

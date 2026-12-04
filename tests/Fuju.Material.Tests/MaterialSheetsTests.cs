@@ -475,7 +475,7 @@ public sealed class MaterialSheetsTests
 
         Node panel = ui.FindByTestId("material-bottom-sheet");
         Rect resting = UITest.BoundsOf(panel);
-        float retract = resting.Height * MaterialBottomSheet.RetractShare + 8;
+        float retract = resting.Height * MaterialSheetOptions.DefaultRetractShare + 8;
         Point start = new(resting.X + resting.Width / 2, resting.Y + 20);
         ui.Window.Down(start);
         ui.Window.Move(new Point(start.X, start.Y + retract));
@@ -576,5 +576,48 @@ public sealed class MaterialSheetsTests
         ui.RunAnimations();
         Assert.AreEqual(0, closed, "a press between the controls does not close the sheet");
         Assert.IsFalse(state.IsExpanded, "and does not switch its stop");
+    }
+
+    [TestMethod]
+    public void SheetOptionsSetEachStopAndTheRetractDistance()
+    {
+        var options = new MaterialSheetOptions(peekHeight: 96, expandedShare: .8f, retractShare: .3f);
+        Assert.AreEqual(96f, options.PeekHeight);
+        Assert.AreEqual(.8f, options.ExpandedShare);
+        Assert.AreEqual(.3f, options.RetractShare);
+        Assert.AreEqual(MaterialSheetOptions.Default, MaterialSheetOptions.Default.With(), "With keeps what it is not given");
+
+        // A standard sheet with a taller peek stop.
+        var state = new MaterialBottomSheetState();
+        Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16), Column(Text("Body")).Padding(16),
+            () => { }, state, options).Height(400);
+        using (var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460)))
+        {
+            ui.RunUntilIdle();
+            Assert.AreEqual(96f, UITest.BoundsOf(ui.FindByTestId("material-sheet-surface")).Height, 1f,
+                "the peek stop is the height the options name");
+        }
+
+        // A modal sheet that a short pull dismisses, because its retract share is small.
+        MaterialSheetSession? modal = null;
+        Node trigger = Trigger("Open", () => modal = MaterialBottomSheet.Show(WindowHost.Current!,
+            Stack(Text("No controls")).MinHeight(200), options: options));
+        using (var ui = UITest.Mount(() => Column(trigger), new Size(480, 640)))
+        {
+            ui.Click(trigger);
+            ui.RunAnimations();
+            Rect panel = UITest.BoundsOf(ui.FindByTestId("material-bottom-sheet"));
+            float pull = panel.Height * .3f + 8;
+            Point start = new(panel.X + panel.Width / 2, panel.Y + 20);
+            ui.Window.Down(start);
+            ui.Window.Move(new Point(start.X, start.Y + pull));
+            ui.Window.Up(new Point(start.X, start.Y + pull));
+            ui.RunAnimations();
+            Assert.IsFalse(modal!.IsOpen, $"a {pull} px pull dismisses a sheet whose retract share is .3");
+        }
+
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSheetOptions(retractShare: 0));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSheetOptions(expandedShare: 1.5f));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSheetOptions(peekHeight: -1));
     }
 }
