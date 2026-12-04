@@ -1,6 +1,6 @@
 # Material Gallery
 
-A native catalog for Fuju's Material 3 Expressive controls. The title bar has Back, a navigation toggle and search. The sidebar groups controls by category and filters as you type. The home page links to each group, and Settings contains the palette and default source visibility.
+A native catalog for Fuju's Material 3 Expressive controls. The title bar has Back, a navigation toggle and search. The sidebar groups controls by category and filters as you type.  The home page links to each group, and Settings decides whether the Gallery follows the system's light or dark appearance, whether its colour roles are generated from the system accent (dynamic colour) or stay on the baseline palette, and whether the source of each example starts visible.
 
 Each control page pairs a live example with the C# expression that builds it. Use **Code** to show or hide the expression and **Copy** to copy it. Press **Ctrl+F** (**Cmd+F** on macOS) to focus search, **Enter** to open the first match and **Escape** to clear the filter.
 

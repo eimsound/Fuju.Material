@@ -147,6 +147,41 @@ public sealed class MaterialFoundationTests
     }
 
     [TestMethod]
+    public void ThemesInstalledThroughAppThemeReachControlsAsTheSystemChanges()
+    {
+        ThemeMode mode = AppTheme.Mode;
+        Theme light = AppTheme.Light, dark = AppTheme.Dark;
+        Color seed = Color.Hex(0x1B6D3A);
+        try
+        {
+            // What an application does to follow the system with dynamic colour: install themes generated from the
+            // system's accent and let the window pick the variant.
+            AppTheme.Light = MaterialTheme.Expressive(seed, ThemeVariant.Light);
+            AppTheme.Dark = MaterialTheme.Expressive(seed, ThemeVariant.Dark);
+            AppTheme.Mode = ThemeMode.System;
+
+            Theme? windowTheme = null;
+            using UITest ui = UITest.Mount(() =>
+            {
+                windowTheme = AppWindow.Current.Theme;
+                return Text("Material").Foreground(MaterialColors.Primary);
+            }, new Size(200, 60));
+
+            Assert.IsNotNull(windowTheme);
+            MaterialColorScheme scheme = MaterialColorScheme.Expressive(seed, false);
+            Assert.AreEqual(scheme.Primary, windowTheme!.Get(MaterialColors.Primary),
+                "the window takes the installed theme's generated primary");
+            Assert.IsFalse(windowTheme.IsDark, "following the system starts from the platform's light appearance");
+        }
+        finally
+        {
+            AppTheme.Light = light;
+            AppTheme.Dark = dark;
+            AppTheme.Mode = mode;
+        }
+    }
+
+    [TestMethod]
     public void MaterialThemeRoleOverridesReachCoreAliasesWithoutInstallingTheDesign()
     {
         Design installed = AppTheme.Design;

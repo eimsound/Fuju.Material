@@ -2,6 +2,7 @@ using Fuju;
 using Fuju.Accessibility;
 using Fuju.Input;
 using Fuju.Material;
+using Fuju.Theming;
 using static Fuju.UI;
 using Icons = Fuju.MaterialIcons.Outlined;
 
@@ -13,6 +14,10 @@ sealed class MaterialGalleryApp : App
     protected override Window MainWindow()
     {
         MaterialDesign.Install();
+        AppTheme.Light = MaterialTheme.Light;
+        AppTheme.Dark = MaterialTheme.Dark;
+        AppTheme.HighContrast = MaterialTheme.HighContrast;
+        AppTheme.Mode = ThemeMode.System;
         return new Window("Material Gallery", new Size(1160, 780), () => new Gallery())
         {
             TitleBar = TitleBarStyle.Custom,
@@ -69,6 +74,8 @@ sealed partial class Gallery : Component
     [State] private partial string Current { get; set; } = "home";
     [State] private partial string Query { get; set; } = "";
     [State] private partial bool Dark { get; set; }
+    [State] private partial bool FollowsSystem { get; set; } = true;
+    [State] private partial bool DynamicColor { get; set; }
     [State] private partial bool Expanded { get; set; } = true;
     [State] private partial bool ShowsCode { get; set; } = true;
     [State] private partial bool CanGoBack { get; set; }
@@ -78,8 +85,40 @@ sealed partial class Gallery : Component
     private readonly Stack<string> _history = new();
     private TextEditorNode _search = null!;
 
+    /// <summary>The seed the dynamic themes were last generated from, so that they are made once per accent.</summary>
+    private static Color? s_dynamicSeed;
+
+    /// <summary>
+    /// Puts the settings into <see cref="AppTheme"/>: whether the window follows the system's light or dark appearance,
+    /// and whether its Material themes are generated from the system's accent colour instead of the baseline palette.
+    /// Reading the window's theme here follows the system: it carries the variant and the accent the platform reports.
+    /// </summary>
+    private void ApplyTheme()
+    {
+        Theme window = AppWindow.Current.Theme;
+        if (DynamicColor)
+        {
+            Color seed = window.Accent;
+            if (s_dynamicSeed != seed)
+            {
+                AppTheme.Light = MaterialTheme.Expressive(seed, ThemeVariant.Light);
+                AppTheme.Dark = MaterialTheme.Expressive(seed, ThemeVariant.Dark);
+                s_dynamicSeed = seed;
+            }
+        }
+        else if (s_dynamicSeed is not null)
+        {
+            AppTheme.Light = MaterialTheme.Light;
+            AppTheme.Dark = MaterialTheme.Dark;
+            s_dynamicSeed = null;
+        }
+
+        AppTheme.Mode = FollowsSystem ? ThemeMode.System : Dark ? ThemeMode.Dark : ThemeMode.Light;
+    }
+
     protected override Node Build()
     {
+        ApplyTheme();
         _search = TextField(() => Query, value => Query = value)
             .Placeholder("Search controls")
             .AccessibleName("Search controls")
@@ -105,7 +144,6 @@ sealed partial class Gallery : Component
                     .AlignItems(Align.Stretch).Grow())
             .AlignItems(Align.Stretch)
             .Background(MaterialColors.SurfaceContainerLow).Foreground(MaterialColors.OnSurface)
-            .Theme(() => Dark ? MaterialTheme.Dark : MaterialTheme.Light)
             .Provide(ShowCode, () => ShowsCode)
             .Shortcut(new KeyChord(Key.FromCodePoint('f'), KeyModifiers.Primary), () => _search.Focus())
             .Shortcut(new KeyChord(NamedKey.BrowserBack), GoBack)
@@ -179,8 +217,12 @@ sealed partial class Gallery : Component
         {
             "home" => CatalogHome(),
             "settings" => Column(
-                MaterialSwitch.Create(() => Dark, value => Dark = value, "Dark palette"),
-                MaterialSwitch.Create(() => ShowsCode, value => ShowsCode = value, "Show source by default")).Gap(16),
+                MaterialSwitch.Create(() => FollowsSystem, value => FollowsSystem = value, "Follow the system appearance"),
+                MaterialSwitch.Create(() => Dark, value => Dark = value, "Dark palette").Enabled(() => !FollowsSystem),
+                MaterialSwitch.Create(() => DynamicColor, value => DynamicColor = value, "Dynamic colour from the system accent"),
+                MaterialSwitch.Create(() => ShowsCode, value => ShowsCode = value, "Show source by default"),
+                Text(() => Appearance()).TextStyle(MaterialTypography.BodyMedium).Color(MaterialColors.OnSurfaceVariant))
+                .Gap(16).AlignItems(Align.Start),
             _ => page.Create!(),
         };
         return ScrollView(Column(
@@ -202,6 +244,15 @@ sealed partial class Gallery : Component
                     .AlignItems(Align.Stretch).Padding(12).Gap(8)).Width(228))
                 .ToArray()).Gap(12, 12))
             .Gap(12).AlignItems(Align.Stretch);
+
+    /// <summary>What the settings resolve to now, for the settings page to show.</summary>
+    private string Appearance()
+    {
+        Theme window = AppWindow.Current.Theme;
+        string variant = window.IsDark ? "dark" : "light";
+        string color = DynamicColor ? $"dynamic, from #{window.Accent.R:X2}{window.Accent.G:X2}{window.Accent.B:X2}" : "baseline palette";
+        return $"Now {(FollowsSystem ? "following the system" : "fixed")}: {variant}, {color}.";
+    }
 
     private static CatalogPage FindPage(string id) =>
         id == Settings.Id ? Settings : Components.FirstOrDefault(page => page.Id == id) ?? Home;
