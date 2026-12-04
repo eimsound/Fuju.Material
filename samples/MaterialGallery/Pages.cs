@@ -625,6 +625,12 @@ sealed partial class SlidersPage : Component
     [State] private partial double Upright { get; set; } = 0.4;
     [State] private partial double Balance { get; set; }
 
+    private Node Geometry(string label, MaterialSliderMetrics metrics) =>
+        Row(Text(label).Width(150).TextStyle(MaterialTypography.LabelMedium),
+                MaterialSlider.Create(() => Level, value => Level = value, name: label, metrics: metrics)
+                    .TestId($"slider-geometry-{metrics.HandleLength}-{metrics.TrackHeight}").Grow())
+            .Gap(12).AlignItems(Align.Center);
+
     private static Node Sized(double value, MaterialSliderSize size, string label) =>
         Row(Text(label).Width(28).TextStyle(MaterialTypography.LabelMedium),
             MaterialSlider.Create(() => value, static _ => { }, name: $"{label} slider", size: size).Grow())
@@ -641,10 +647,12 @@ sealed partial class SlidersPage : Component
             Column(MaterialSlider.Range(() => Start, value => Start = value, () => End, value => End = value),
                 Text(() => $"{Start:P0} – {End:P0}")).MaxWidth(380).Gap(8)),
         Example("A geometry of the caller's own", Column(
-            Text("A size gives a whole set of measurements; a slider can take that set and change one, keeping the rest.").Wrap(),
-            MaterialSlider.Create(() => Level, value => Level = value, name: "Custom handle",
-                    metrics: MaterialSliderMetrics.For(MaterialSliderSize.Medium).With(handleLength: 64))
-                .TestId("slider-custom-handle")).MaxWidth(380).Gap(12)),
+            Text("A size gives a whole set of measurements; a slider can take that set and change one. Both of these keep "
+                + "the Medium track and differ only in the handle's length.").Wrap(),
+            Geometry("Medium", MaterialSliderMetrics.For(MaterialSliderSize.Medium)),
+            Geometry("Medium, handle 72", MaterialSliderMetrics.For(MaterialSliderSize.Medium).With(handleLength: 72)),
+            Geometry("Medium, track 24", MaterialSliderMetrics.For(MaterialSliderSize.Medium).With(trackHeight: 24,
+                trackCorner: 8))).MaxWidth(420).Gap(10)),
         Example("Inset icon and value label", Column(
             Text("The icon reports the stage the value is in: muted, low or high, 16 dp in from the track's end."),
             MaterialSlider.Create(() => Level, value => Level = value, name: "Volume", size: MaterialSliderSize.Medium)
