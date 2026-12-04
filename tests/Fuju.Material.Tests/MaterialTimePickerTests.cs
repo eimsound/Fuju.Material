@@ -321,6 +321,14 @@ public sealed class MaterialTimePickerTests
         Assert.IsTrue(Pixel.Distance(onHandle, onPrimary) <= 2, "the selected number is drawn in the OnPrimary role");
         Assert.IsTrue(Pixel.Distance(handleFill, primary) <= 2, "under it is the primary handle");
         Assert.IsTrue(Pixel.Distance(twelve, onSurface) <= 2, "a number the hand is not on keeps the OnSurface role");
+
+        // The minute dial indexes its labels by fifths, so 30 is the label at the hand's sixth index, pointing down.
+        ui.Click(ui.FindByTestId("time-picker-segment-minute"));
+        ui.RunAnimations();
+        shot = ui.Capture();
+        (Pixel minuteOnHandle, Pixel minuteFill) = Box((int)cx, (int)(cy + 96));
+        Assert.IsTrue(Pixel.Distance(minuteFill, primary) <= 2, "the minute hand reaches its handle");
+        Assert.IsTrue(Pixel.Distance(minuteOnHandle, onPrimary) <= 2, "and the minute it points at is OnPrimary too");
     }
 
     [TestMethod]

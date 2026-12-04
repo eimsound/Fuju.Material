@@ -418,7 +418,7 @@ public sealed class MaterialTimePickerNode : Layout
     /// </summary>
     private bool IsDialLabelSelected(int value) => Segment == MaterialTimePickerPart.Hour
         ? value % 12 == _get().Hour % 12 && (!_24 || (value >= 12) == (_get().Hour >= 12))
-        : value == _get().Minute / 5 * 5;
+        : value % 12 == _get().Minute / 5; // a minute label's index is its fifth, as the hand's own index is
     private void Select(MaterialTimePickerPart value) { Segment=value; }
     private void SelectValue(int value)
     {
