@@ -14,8 +14,8 @@ sealed class MaterialGalleryApp : App
     protected override Window MainWindow()
     {
         MaterialDesign.Install();
-        AppTheme.Light = MaterialTheme.Light;
-        AppTheme.Dark = MaterialTheme.Dark;
+        AppTheme.Light = Gallery.MaterialLight;
+        AppTheme.Dark = Gallery.MaterialDark;
         AppTheme.HighContrast = MaterialTheme.HighContrast;
         AppTheme.Mode = ThemeMode.System;
         return new Window("Material Gallery", new Size(1160, 780), () => new Gallery())
@@ -85,6 +85,16 @@ sealed partial class Gallery : Component
     private readonly Stack<string> _history = new();
     private TextEditorNode _search = null!;
 
+    /// <summary>
+    /// Material 3's baseline primary, carried as the installed themes' accent: a desktop whose system publishes no accent
+    /// colour — the Linux platforms, and any system the user has not chosen one on — then seeds dynamic colour with
+    /// Material's own colour instead of the accent the core's Fluent themes fall back to (Windows' blue).
+    /// </summary>
+    internal static readonly Color Seed = Color.Hex(0x6750A4);
+
+    internal static readonly Theme MaterialLight = MaterialTheme.Light.WithAccent(Seed);
+    internal static readonly Theme MaterialDark = MaterialTheme.Dark.WithAccent(Seed);
+
     /// <summary>The seed the dynamic themes were last generated from, so that they are made once per accent.</summary>
     private static Color? s_dynamicSeed;
 
@@ -108,8 +118,8 @@ sealed partial class Gallery : Component
         }
         else if (s_dynamicSeed is not null)
         {
-            AppTheme.Light = MaterialTheme.Light;
-            AppTheme.Dark = MaterialTheme.Dark;
+            AppTheme.Light = MaterialLight;
+            AppTheme.Dark = MaterialDark;
             s_dynamicSeed = null;
         }
 
@@ -296,7 +306,11 @@ sealed partial class Gallery : Component
     {
         Theme window = AppWindow.Current.Theme;
         string variant = window.IsDark ? "dark" : "light";
-        string color = DynamicColor ? $"dynamic, from #{window.Accent.R:X2}{window.Accent.G:X2}{window.Accent.B:X2}" : "baseline palette";
+        Color accent = window.Accent;
+        string from = accent == Seed ? "Material's seed" : "the system accent";
+        string color = DynamicColor
+            ? $"dynamic, from {from} #{(byte)MathF.Round(accent.R * 255):X2}{(byte)MathF.Round(accent.G * 255):X2}{(byte)MathF.Round(accent.B * 255):X2}"
+            : "baseline palette";
         return $"Now {(FollowsSystem ? "following the system" : "fixed")}: {variant}, {color}.";
     }
 
