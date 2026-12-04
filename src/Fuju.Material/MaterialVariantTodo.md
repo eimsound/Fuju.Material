@@ -70,9 +70,12 @@ change, not as a separate example.
   track in InverseSurface/InverseOnSurface and shows it while the slider is pressed, dragged or the handle focused. The
   label's visibility is set outside the layout pass — a node measured while hidden keeps its zero size for the rest of
   that pass — and its row is what makes the slider grow.
-- Tests: `AnInsetIconIsDrawnInsideTheInactiveEndOfTheTrack` (the 24 px box at the far end changes, the other end does
-  not) and `TheValueLabelAppearsWhileTheSliderIsPressed` (row appears, inverse-surface pixels are painted, row goes away
-  on release).
+- Both belong to the **inactive** track: `Slider.kt` draws each stop indicator inside the branch that paints the
+  inactive segment it marks, so a handle at the end takes the mark away. The icon and the marks are therefore drawn only
+  when the inactive end is long enough to hold them — a handle dragged to an end leaves neither behind.
+- Tests: `AnInsetIconIsDrawnInsideTheInactiveEndOfTheTrack`, `TheInsetIconIsHiddenOnceTheHandleReachesItsEnd`
+  (no pixel changes at an end the handle has reached), `ARangeSliderMarksBothEndsWhereTheTrackIsInactive` (a mark in the
+  active role at each end, the inactive role between them) and `TheValueLabelAppearsWhileTheSliderIsPressed`.
 
 ### [ ] Custom thumb/track hooks
 - Reference: `SliderDefaults.Thumb`, `SliderDefaults.Track`.

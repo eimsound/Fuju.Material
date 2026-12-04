@@ -863,4 +863,56 @@ public sealed class MaterialSliderTests
         ui.RunAnimations();
         Assert.AreEqual(resting.Height, UITest.BoundsOf(slider).Height, 0.01f, "releasing takes the row away again");
     }
+
+    [TestMethod]
+    public void TheInsetIconIsHiddenOnceTheHandleReachesItsEnd()
+    {
+        var value = new Signal<double>(0.97);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume");
+        using UITest ui = UITest.Mount(
+            () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            new Size(320, 120));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(slider);
+        Image plain = ui.Capture().Crop(0, 0, 320, 120);
+        slider.InsetIcon(Glyphs.Checkmark);
+        ui.RunUntilIdle();
+        Image withIcon = ui.Capture().Crop(0, 0, 320, 120);
+
+        int changed = 0;
+        for (int x = 0; x < 320; x++)
+            for (int y = 0; y < 120; y++)
+                if (Pixel.Distance(plain[x, y], withIcon[x, y]) > 2)
+                    changed++;
+
+        Assert.AreEqual(0, changed,
+            "an icon only appears when the inactive end can hold it, so a handle at the end leaves nothing behind");
+    }
+
+    [TestMethod]
+    public void ARangeSliderMarksBothEndsWhereTheTrackIsInactive()
+    {
+        var start = new Signal<double>(0.2);
+        var end = new Signal<double>(0.8);
+        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+            () => end.Value, v => end.Value = v, startName: "Start", endName: "End");
+        Color surface = MaterialTheme.Light.Get(MaterialColors.Surface);
+        using UITest ui = UITest.Mount(() => Column(slider).Padding(20).Background(surface), new Size(320, 120));
+        ui.RunUntilIdle();
+
+        Rect bounds = UITest.BoundsOf(slider);
+        Image shot = ui.Capture();
+        Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
+        Pixel inactive = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Inactive));
+        int row = (int)(bounds.Y + (bounds.Height / 2));
+
+        // Each stop mark is a 4 px dot in the active role, a corner's width inside the track's own end.
+        int corner = (int)MaterialSliderMetrics.For(MaterialSliderSize.XSmall).TrackCorner;
+        Assert.IsTrue(Pixel.Distance(shot[(int)bounds.X + corner + 2, row], active) <= 2,
+            "the near end carries a stop mark in the active role");
+        Assert.IsTrue(Pixel.Distance(shot[(int)bounds.Right - 1 - corner - 2, row], active) <= 2,
+            "so does the far end");
+        Assert.IsTrue(Pixel.Distance(shot[(int)bounds.X + corner + 12, row], inactive) <= 2,
+            "between them the track is inactive inside the range's ends");
+    }
 }

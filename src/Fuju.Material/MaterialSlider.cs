@@ -882,22 +882,33 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
             PaintSegment(context, 0, first - gap, inactive, region, metrics);
         }
 
+        // The inactive track runs from the handle's gap to each end; a stop mark or an inset icon belongs to one of
+        // those ends and is drawn only when the end is long enough to hold it. Slider.kt draws each stop indicator
+        // inside the branch that paints the inactive segment it marks, so a handle at the end takes the mark away.
+        float nearInactive = first - gap;
+        float farInactive = length - (second + gap);
+        bool nearMark = (range || _centered()) && nearInactive > corner;
+        bool farMark = farInactive > corner;
+
         // An inset icon sits inside the inactive end of a single-value track, 4 dp in from its end at 24 dp square.
         if (_insetIcon() is { } icon && !range && !_centered())
         {
             const float IconSize = 24;
             const float IconInset = 4;
-            float across = cross + ((thickness - IconSize) / 2);
-            // The inactive end is the far one: a standard slider fills from its origin towards the handle.
-            float from = offset + length - IconInset - IconSize;
-            Color ink = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledInactive : MaterialColors.OnSecondaryContainer);
-            context.FillPath(icon, vertical ? new Point(across, from) : new Point(from, across), IconSize / 24f, ink);
+            if (farInactive >= IconSize + (2 * IconInset))
+            {
+                float across = cross + ((thickness - IconSize) / 2);
+                float from = offset + length - IconInset - IconSize;
+                Color ink = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledInactive : MaterialColors.OnSecondaryContainer);
+                context.FillPath(icon, vertical ? new Point(across, from) : new Point(from, across), IconSize / 24f, ink);
+            }
         }
 
-        // Stops mark the ends of the track, the far one always and the near one only when a handle can reach past it.
-        PaintDot(context, far <= 0.01f ? corner : length - corner, active, region);
-        if (range)
-            PaintDot(context, origin <= 0.01f ? corner : length - corner, active, region);
+        // A stop mark sits a corner's width inside the track's own end it belongs to.
+        if (farMark)
+            PaintDot(context, length - corner, active, region);
+        if (nearMark)
+            PaintDot(context, corner, active, region);
 
         // Ticks: the discrete grid inset by the corner, skipping the ends the stops stand at and the gaps beside a handle.
         if (steps > 0)
