@@ -41,7 +41,7 @@ public static class MaterialBottomSheet
             .Background(MaterialColors.SurfaceContainerLow)
             .CornerRadius(new RelativeCornerRadii(28, 28, 0, 0)).TestId("material-sheet-surface");
         panel.Role(SemanticRole.Dialog).Semantics(s => s.Name("Bottom sheet").Modal(false));
-        return new MaterialStandardBottomLayout(content, panel, MaximumWidth, state);
+        return new MaterialStandardBottomLayout(content, panel, MaximumWidth, state, handle);
     }
     /// <summary>Shows a modal bottom sheet over the current window and returns a handle to close it.</summary>
     public static MaterialSheetSession Show(WindowHost host, Node content, string accessibleName = "Bottom sheet", Action? onDismiss = null)
@@ -70,23 +70,6 @@ internal sealed class MaterialStandardBottomPanel : Layout
             if (e.Key.Named is NamedKey.ArrowUp or NamedKey.ArrowDown or NamedKey.Enter || e.Key == Key.Space)
             { _state.SetExpanded(e.Key.Named == NamedKey.ArrowUp || !_state.IsExpanded && e.Key.Named != NamedKey.ArrowDown); e.Handled = true; }
         }, first: true);
-        bool dragged = false;
-        handle.Draggable(e =>
-        {
-            switch (e.Phase)
-            {
-                case DragPhase.Started:
-                    dragged = false;
-                    break;
-                case DragPhase.Moved:
-                    dragged = true;
-                    if (Math.Abs(e.Total.Y) >= DragThreshold) _state.SetExpanded(e.Total.Y < 0);
-                    break;
-                case DragPhase.Ended when !dragged:
-                    _state.Toggle();
-                    break;
-            }
-        }, threshold: DragThreshold);
         handle.TestId("material-bottom-sheet-handle");
     }
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
@@ -111,14 +94,40 @@ internal sealed class MaterialStandardBottomPanel : Layout
 /// <summary>Observable two-stop state for a standard bottom sheet.</summary>
 public sealed class MaterialBottomSheetState
 {
-    private bool _expanded;
-    /// <summary>Whether the expanded stop is selected.</summary>
-    public bool IsExpanded => _expanded;
+    private float _fraction;
+
+    /// <summary>How far the sheet is between its peek stop (0) and its expanded stop (1).</summary>
+    public float Fraction => _fraction;
+
+    /// <summary>Whether the sheet is nearer its expanded stop than its peek stop.</summary>
+    public bool IsExpanded => _fraction >= 0.5f;
+
+    /// <summary>Runs whenever <see cref="Fraction"/> changes, for the height the sheet draws while it is dragged.</summary>
+    internal event Action<float>? FractionChanged;
+
+    /// <summary>Runs when the sheet settles on a different stop.</summary>
     internal event Action<bool>? Changed;
+
+    /// <summary>Moves the sheet to a fraction of the way between its stops, as a drag does.</summary>
+    /// <param name="fraction">0 at the peek stop, 1 at the expanded one.</param>
+    public void SetFraction(float fraction)
+    {
+        fraction = Math.Clamp(fraction, 0, 1);
+        if (MathF.Abs(fraction - _fraction) < 0.0005f)
+            return;
+        bool wasExpanded = IsExpanded;
+        _fraction = fraction;
+        FractionChanged?.Invoke(fraction);
+        if (wasExpanded != IsExpanded)
+            Changed?.Invoke(IsExpanded);
+    }
+
     /// <summary>Changes the selected stop.</summary>
-    public void SetExpanded(bool expanded) { if (_expanded == expanded) return; _expanded = expanded; Changed?.Invoke(expanded); }
+    /// <param name="expanded">Whether the sheet settles at its expanded stop.</param>
+    public void SetExpanded(bool expanded) => SetFraction(expanded ? 1 : 0);
+
     /// <summary>Switches between peek and expanded stops.</summary>
-    public void Toggle() => SetExpanded(!_expanded);
+    public void Toggle() => SetExpanded(!IsExpanded);
 }
 
 /// <summary>Reserves vertical room for a standard bottom sheet while keeping the primary content usable.</summary>
@@ -129,25 +138,94 @@ internal sealed class MaterialStandardBottomLayout : Layout
     private float _heightProgress;
     private Animated<float>? _height;
     private Effect? _heightEffect;
-    public MaterialStandardBottomLayout(Node content, Node panel, float maxWidth, MaterialBottomSheetState state) { _maxWidth = maxWidth; _state = state; AddChild(content); AddChild(panel); }
+    private readonly Node? _handle;
+    private bool _dragging;
+    private float _peek;
+    private float _expanded;
+    public MaterialStandardBottomLayout(Node content, Node panel, float maxWidth, MaterialBottomSheetState state, Node? handle = null)
+    {
+        _maxWidth = maxWidth;
+        _state = state;
+        _handle = handle;
+        AddChild(content);
+        AddChild(panel);
+        if (handle is not null)
+            AttachHandleDrag(handle);
+    }
+
+    /// <summary>
+    /// Dragging the handle changes the sheet's height as the pointer moves, between the two stops, and settles on the
+    /// nearer one on release; a press that stays on the handle switches stops instead.
+    /// </summary>
+    private void AttachHandleDrag(Node handle)
+    {
+        float start = 0;
+        bool moved = false;
+        handle.Draggable(e =>
+        {
+            switch (e.Phase)
+            {
+                case DragPhase.Started:
+                    start = _state.Fraction;
+                    moved = false;
+                    _dragging = true;
+                    break;
+                case DragPhase.Moved:
+                    moved = true;
+                    // The sheet is as tall as the stops allow, so a fraction of the way between them is the height the
+                    // drag asks for.
+                    float range = MathF.Max(1, _expanded - _peek);
+                    _state.SetFraction(start - (e.Total.Y / range));
+                    break;
+                case DragPhase.Ended:
+                    _dragging = false;
+                    if (moved)
+                        _state.SetExpanded(_state.Fraction >= 0.5f);
+                    else
+                        _state.Toggle();
+                    break;
+                case DragPhase.Cancelled:
+                    _dragging = false;
+                    _state.SetExpanded(_state.Fraction >= 0.5f);
+                    break;
+            }
+        }, threshold: 1);
+    }
     protected override void OnMount()
     {
-        _heightProgress = _state.IsExpanded ? 1 : 0;
+        _heightProgress = _state.Fraction;
         _height = Animated.Create(_heightProgress, WindowHost?.Clock);
-        _state.Changed += SetExpanded;
+        _state.FractionChanged += SetFraction;
         _heightEffect = Effect.Start(() => { _heightProgress = _height!.Value; InvalidateLayout(); });
     }
     protected override void OnUnmount()
     {
-        _state.Changed -= SetExpanded; _heightEffect?.Dispose(); _heightEffect = null;
+        _state.FractionChanged -= SetFraction; _heightEffect?.Dispose(); _heightEffect = null;
         _height?.Stop(); _height = null;
     }
-    private void SetExpanded(bool expanded)
+
+    /// <summary>
+    /// Draws the fraction the state now has: a drag follows it exactly, and a stop chosen by a tap, the keyboard or the
+    /// application springs to it.
+    /// </summary>
+    private void SetFraction(float fraction)
     {
-        float target = expanded ? 1 : 0;
-        if (_height is null) { _heightProgress = target; InvalidateLayout(); return; }
-        if (WindowHost?.Clock.ReducesMotion == true) { _height.SnapTo(target); _heightProgress = target; InvalidateLayout(); }
-        else _ = _height.AnimateTo(target, MaterialMotion.SpatialFast);
+        if (_height is null)
+        {
+            _heightProgress = fraction;
+            InvalidateLayout();
+            return;
+        }
+
+        if (_dragging || WindowHost?.Clock.ReducesMotion == true)
+        {
+            _height.SnapTo(fraction);
+            _heightProgress = fraction;
+            InvalidateLayout();
+            return;
+        }
+
+        _ = _height.AnimateTo(fraction, MaterialMotion.SpatialFast);
     }
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
@@ -159,6 +237,8 @@ internal sealed class MaterialStandardBottomLayout : Layout
         float maxPanelHeight = Math.Min(size.Height, 720);
         float expandedHeight = Math.Min(maxPanelHeight, Math.Max(144, size.Height * .9f));
         float peekHeight = Math.Min(expandedHeight, Math.Max(96, Math.Min(192, size.Height * .32f)));
+        _expanded = expandedHeight;
+        _peek = peekHeight;
         float panelHeight = peekHeight + (expandedHeight - peekHeight) * Math.Clamp(_heightProgress, 0, 1);
         children[1].Measure(Constraints.Tight(new Size(panelWidth, panelHeight)));
         children[1].Place((size.Width - panelWidth) / 2, Math.Max(0, size.Height - panelHeight));

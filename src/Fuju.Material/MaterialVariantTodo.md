@@ -151,13 +151,16 @@ change, not as a separate example.
   "Drag handle". The modal bottom sheet shows it above its close action and content, as Compose does; the standard sheet
   wraps the same pill in the button that cycles its stops, which keeps the keyboard alternative it already had. Side
   sheets carry none, as the reference's side sheets do not.
-- Gestures: the standard sheet's handle is one `Draggable`, not a click under a drag — a press that stays on the handle
-  toggles it and a press that moves sets the stop it moves towards, so a drag no longer ends in a click that undoes it.
+- Gestures: the standard sheet's height follows the drag — the state carries a **fraction** between its two stops
+  (`SetFraction`, `Fraction`, `IsExpanded` being "past half way") and the layout draws it, so pulling the handle resizes
+  the sheet continuously and a release settles on the nearer stop, while a tap, Space or Enter switches stops. One
+  `Draggable` does all of it, so a drag no longer ends in a click that undoes it.
   The modal sheet follows the pointer while it is pulled and springs back when released short of the dismiss distance,
   instead of looking dead until the release.
 - Tests: `TheModalBottomSheetShowsItsDragHandleAboveTheContent` (48 px target, centred, above the content, painted in the
-  on-surface-variant role), `ADraggedModalSheetFollowsThePointerAndSpringsBack`, and the existing standard-sheet handle
-  tests.
+  on-surface-variant role), `ADraggedModalSheetFollowsThePointerAndSpringsBack`,
+  `DraggingTheStandardSheetsHandleChangesItsHeightAndSettles` (a held drag grows the sheet between the stops, settles on
+  the nearer one, and a tap still switches), and the existing standard-sheet handle tests.
 - Also found: the standard sheet's two stops are shares of the height it is given, so in the Gallery's unbounded column
   they coincided and dragging its handle (which reached the handler — verified with a temporary trace) had nothing to
   move. The example now gives it a bounded height, and the factory's remarks say what it needs.

@@ -455,4 +455,38 @@ public sealed class MaterialSheetsTests
         Assert.AreEqual(restingY, UITest.BoundsOf(panel).Y, 1f, "and springs back when it is released short");
         Assert.IsTrue(sheet!.IsOpen, "a short drag does not dismiss the sheet");
     }
+
+    [TestMethod]
+    public void DraggingTheStandardSheetsHandleChangesItsHeightAndSettles()
+    {
+        var state = new MaterialBottomSheetState();
+        Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16),
+            Column(Text("Body")).Padding(16), () => { }, state).Height(400);
+        using var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460));
+        ui.RunUntilIdle();
+
+        Node handle = ui.FindByTestId("material-bottom-sheet-handle");
+        Node panel = ui.FindByTestId("material-sheet-surface");
+        Rect peek = UITest.BoundsOf(panel);
+        Rect h = UITest.BoundsOf(handle);
+
+        // Hold the handle and pull it up: the sheet is as tall as the fraction the drag reaches, not the near stop.
+        ui.Window.Down(new Point(h.X + 20, h.Y + 20));
+        ui.Window.Move(new Point(h.X + 20, h.Y + 10));
+        ui.Window.Move(new Point(h.X + 20, h.Y - 200));
+        ui.RunAnimations();
+        Rect pulled = UITest.BoundsOf(panel);
+        Assert.IsTrue(pulled.Height > peek.Height, "a drag makes the sheet taller while it is held");
+        Assert.IsTrue(state.Fraction > 0 && state.Fraction < 1, "and it is between the stops");
+
+        ui.Window.Up(new Point(h.X + 20, h.Y - 200));
+        ui.RunAnimations();
+        Assert.IsTrue(state.IsExpanded, "a pull past half way settles on the expanded stop");
+        Assert.IsTrue(UITest.BoundsOf(panel).Height > pulled.Height, "and the sheet finishes growing");
+
+        // A tap still switches stops.
+        ui.Click(handle);
+        ui.RunAnimations();
+        Assert.IsFalse(state.IsExpanded, "a tap on the handle switches back to the peek stop");
+    }
 }
