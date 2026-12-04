@@ -430,7 +430,7 @@ public sealed class MaterialSheetsTests
     }
 
     [TestMethod]
-    public void ADraggedModalSheetFollowsThePointerAndSpringsBack()
+    public void ADraggedModalSheetFollowsThePointerAndRestsWhereItIsLeft()
     {
         MaterialSheetSession? sheet = null;
         Node trigger = Trigger("Open", () => sheet = MaterialBottomSheet.Show(WindowHost.Current!, Stack(Text("No controls")).MinHeight(200)));
@@ -439,21 +439,49 @@ public sealed class MaterialSheetsTests
         ui.RunAnimations();
 
         Node panel = ui.FindByTestId("material-bottom-sheet");
-        float restingY = UITest.BoundsOf(panel).Y;
-        Rect bounds = UITest.BoundsOf(panel);
-        Point start = new(bounds.X + bounds.Width / 2, bounds.Y + 20);
+        Rect resting = UITest.BoundsOf(panel);
+        Point start = new(resting.X + resting.Width / 2, resting.Y + 20);
         ui.Window.Down(start);
 
-        // A drag short of the dismiss distance moves the sheet with the pointer while the button is held.
+        // A pull short of retracting most of the sheet moves it with the pointer and leaves it there, so a sheet can be
+        // nudged down without being thrown away.
         ui.Window.Move(new Point(start.X, start.Y + 40));
         ui.RunAnimations();
-        float pulledY = UITest.BoundsOf(panel).Y;
-        Assert.AreEqual(restingY + 40, pulledY, 2f, "the sheet follows the pointer while it is held");
+        Assert.AreEqual(resting.Y + 40, UITest.BoundsOf(panel).Y, 2f, "the sheet follows the pointer while it is held");
 
         ui.Window.Up(new Point(start.X, start.Y + 40));
         ui.RunAnimations();
-        Assert.AreEqual(restingY, UITest.BoundsOf(panel).Y, 1f, "and springs back when it is released short");
-        Assert.IsTrue(sheet!.IsOpen, "a short drag does not dismiss the sheet");
+        Assert.AreEqual(resting.Y + 40, UITest.BoundsOf(panel).Y, 2f, "and rests at the height it was released at");
+        Assert.IsTrue(sheet!.IsOpen, "a small pull does not dismiss the sheet");
+
+        // A second pull continues from where the sheet rests instead of snapping back to its edge first.
+        var resumed = new Point(start.X, UITest.BoundsOf(panel).Y + 20);
+        ui.Window.Down(resumed);
+        ui.Window.Move(new Point(resumed.X, resumed.Y + 40));
+        ui.Window.Up(new Point(resumed.X, resumed.Y + 40));
+        ui.RunAnimations();
+        Assert.AreEqual(resting.Y + 80, UITest.BoundsOf(panel).Y, 2f, "the next pull adds to the distance it already keeps");
+        Assert.IsTrue(sheet.IsOpen, "and it is still open");
+    }
+
+    [TestMethod]
+    public void AModalSheetIsThrownAwayOnceADragRetractsMostOfIt()
+    {
+        MaterialSheetSession? sheet = null;
+        Node trigger = Trigger("Open", () => sheet = MaterialBottomSheet.Show(WindowHost.Current!, Stack(Text("No controls")).MinHeight(200)));
+        using var ui = UITest.Mount(() => Column(trigger), new Size(480, 640));
+        ui.Click(trigger);
+        ui.RunAnimations();
+
+        Node panel = ui.FindByTestId("material-bottom-sheet");
+        Rect resting = UITest.BoundsOf(panel);
+        float retract = resting.Height * MaterialBottomSheet.RetractShare + 8;
+        Point start = new(resting.X + resting.Width / 2, resting.Y + 20);
+        ui.Window.Down(start);
+        ui.Window.Move(new Point(start.X, start.Y + retract));
+        ui.Window.Up(new Point(start.X, start.Y + retract));
+        ui.RunAnimations();
+        Assert.IsFalse(sheet!.IsOpen, $"a drag of {retract} px, most of the sheet's {resting.Height} px, dismisses it");
     }
 
     [TestMethod]

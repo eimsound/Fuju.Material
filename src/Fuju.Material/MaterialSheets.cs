@@ -45,6 +45,13 @@ public static class MaterialBottomSheet
 {
     /// <summary>Maximum width of a modal bottom sheet.</summary>
     public const float MaximumWidth = 640;
+
+    /// <summary>
+    /// How much of a modal sheet a drag has to retract before it is thrown away: the share of its own height, so a
+    /// sheet that is nudged down rests there and one that is pulled almost shut closes. Ours: the pinned source settles
+    /// on its anchors instead.
+    /// </summary>
+    public const float RetractShare = .65f;
     /// <summary>Creates a standard bottom sheet alongside the caller's content.</summary>
     /// <remarks>
     /// The sheet's stops are measured against the height it is given: its peek stop is <see
@@ -158,18 +165,6 @@ internal sealed class MaterialStandardBottomPanel : Layout
 public sealed class MaterialBottomSheetState
 {
     /// <summary>
-    /// How far a drag must travel before it settles on the next stop, in logical pixels: SheetDefaults'
-    /// PositionalThreshold, 56 dp.
-    /// </summary>
-    public const float PositionalThreshold = 56;
-
-    /// <summary>
-    /// The speed that settles a drag on the next stop even under the positional threshold, in logical pixels per
-    /// second: SheetDefaults' VelocityThreshold, 125 dp.
-    /// </summary>
-    public const float VelocityThreshold = 125;
-
-    /// <summary>
     /// How much of the sheet stays visible at its peek stop, in logical pixels: SheetDefaults' SheetPeekHeight, 56 dp.
     /// </summary>
     public float PeekHeight { get; set; } = 56;
@@ -208,32 +203,24 @@ public sealed class MaterialBottomSheetState
 }
 
 /// <summary>
-/// One drag of a sheet, measured along the axis it moves on: how far the pointer has pulled it away from the edge, how
-/// fast it was moving at the last step, and which stop that settles on.
+/// One drag of a sheet, measured along the axis it moves on: how far the pointer has pulled it away from the edge, and
+/// whether it moved at all.
 /// </summary>
 /// <remarks>
-/// Both the standard sheet's handle and the modal sheet's surface drag through this. The modal sheet dismisses past
-/// SheetDefaults' positional threshold or on a flick past its velocity threshold; the standard sheet keeps whatever
-/// height the drag reached, which is ours rather than the reference's anchor settling.
+/// Both the standard sheet's handle and the modal sheet's surface drag through this, and both keep the height they were
+/// released at instead of settling on a stop, which is ours rather than the reference's anchor settling. Neither reads
+/// the pointer's speed: the reference dismisses on its velocity threshold, but on a desktop mouse an ordinary drag
+/// passes 125 dp/s, which threw sheets away that were only being nudged.
 /// </remarks>
 internal sealed class SheetDrag
 {
     private float _startPosition;
-    private float _lastPosition;
-    private TimeSpan _lastAt;
 
     /// <summary>How far the pointer has pulled the sheet away from its edge, in logical pixels.</summary>
     public float Travel { get; private set; }
 
-    /// <summary>How fast the pointer was moving away from the edge, in logical pixels per second.</summary>
-    public float Speed { get; private set; }
-
     /// <summary>Whether the pointer moved at all, so a press that stayed put reads as a tap.</summary>
     public bool Moved { get; private set; }
-
-    /// <summary>Whether a released drag dismisses the sheet: far enough, or fast enough, away from the edge.</summary>
-    public bool Dismisses => Travel > MaterialBottomSheetState.PositionalThreshold
-        || Speed >= MaterialBottomSheetState.VelocityThreshold;
 
     /// <summary>The fraction of the way from the peek stop to the expanded one that the drag started at.</summary>
     public float StartFraction { get; private set; }
@@ -241,31 +228,20 @@ internal sealed class SheetDrag
     /// <summary>Begins a drag.</summary>
     /// <param name="fraction">The fraction the sheet is at now, which a resize measures its movement against.</param>
     /// <param name="position">The pointer, measured away from the sheet's edge.</param>
-    /// <param name="now">The clock's time, for the speed.</param>
-    public void Start(float fraction, float position, TimeSpan now)
+    public void Start(float fraction, float position)
     {
         StartFraction = fraction;
         _startPosition = position;
-        _lastPosition = position;
-        _lastAt = now;
         Travel = 0;
-        Speed = 0;
         Moved = false;
     }
 
     /// <summary>Takes the pointer's next position.</summary>
     /// <param name="position">The pointer, measured away from the sheet's edge.</param>
-    /// <param name="now">The clock's time, for the speed.</param>
-    public void Move(float position, TimeSpan now)
+    public void Move(float position)
     {
         Moved = true;
         Travel = position - _startPosition;
-        double seconds = (now - _lastAt).TotalSeconds;
-        if (seconds <= 0.001)
-            return;
-        Speed = (float)((position - _lastPosition) / seconds);
-        _lastPosition = position;
-        _lastAt = now;
     }
 }
 
@@ -311,11 +287,11 @@ internal sealed class MaterialStandardBottomLayout : Layout
             switch (e.Phase)
             {
                 case DragPhase.Started:
-                    drag.Start(_state.Fraction, e.WindowPosition.Y, WindowHost?.Clock.Now ?? default);
+                    drag.Start(_state.Fraction, e.WindowPosition.Y);
                     _dragging = true;
                     break;
                 case DragPhase.Moved:
-                    drag.Move(e.WindowPosition.Y, WindowHost?.Clock.Now ?? default);
+                    drag.Move(e.WindowPosition.Y);
                     // The sheet is as tall as its stops allow, so a fraction of the way between them is the height the
                     // drag asks for: pulling the handle up grows the sheet as the pointer moves.
                     _state.SetFraction(drag.StartFraction - (drag.Travel / Range));
@@ -511,29 +487,37 @@ public sealed class MaterialSheetSession : IDisposable
             return surface;
 
         var gesture = new SheetDrag();
+        // How far the sheet already rests from its edge, which a drag adds to rather than replaces: a sheet left part
+        // way down continues from there instead of jumping back up when it is grabbed again.
+        float resting = 0;
         surface.Draggable(e =>
         {
             bool rightToLeftSurface = rightToLeft ?? surface.IsRightToLeft;
             bool bottomsEdge = edge == SheetEdge.Bottom;
+            // Ours: the reference settles a released drag back on its anchors, which only ever leaves a modal sheet fully
+            // open or gone. Here it rests where it is left, and only a drag that has retracted most of it throws it
+            // away, so a small pull down does not dismiss a sheet the reader meant to nudge.
+            float retractDistance = bottomsEdge
+                ? surface.Bounds.Height * MaterialBottomSheet.RetractShare
+                : surface.Bounds.Width * MaterialBottomSheet.RetractShare;
             // Measured away from the edge the sheet is anchored to, which is down for a bottom sheet and towards the
             // trailing edge for a side sheet.
             float position = bottomsEdge ? e.WindowPosition.Y : rightToLeftSurface ? -e.WindowPosition.X : e.WindowPosition.X;
-            TimeSpan now = dragged.Host.Now;
             switch (e.Phase)
             {
                 case DragPhase.Started:
-                    gesture.Start(0, position, now);
+                    resting = dragged.Host.Pull.Value;
+                    gesture.Start(0, position);
                     break;
                 case DragPhase.Moved:
-                    gesture.Move(position, now);
+                    gesture.Move(position);
                     // The sheet follows the pointer, so a drag shows its progress instead of looking dead until the
                     // release.
-                    if (gesture.Travel > 0)
-                        dragged.Host.PullTo(gesture.Travel, animate: false);
+                    if (resting + gesture.Travel > 0)
+                        dragged.Host.PullTo(resting + gesture.Travel, animate: false);
                     break;
                 case DragPhase.Ended:
-                    dragged.Host.PullTo(0, animate: true);
-                    if (gesture.Dismisses)
+                    if (resting + gesture.Travel > retractDistance)
                         dismiss();
                     break;
                 case DragPhase.Cancelled:
@@ -600,9 +584,6 @@ internal sealed class MaterialModalSheetLayout : Layout
 
     /// <summary>How far the sheet is pulled from its edge while a drag holds it, in logical pixels.</summary>
     public readonly Animated<float> Pull;
-
-    /// <summary>The clock's time, which a drag measures its own speed against.</summary>
-    public TimeSpan Now => _host.Clock.Now;
 
     /// <summary>
     /// Pulls the sheet to a distance from its edge: a drag follows the pointer exactly, and a release springs it back,

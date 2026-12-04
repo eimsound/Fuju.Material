@@ -151,20 +151,20 @@ change, not as a separate example.
   "Drag handle". The modal bottom sheet shows it above its close action and content, as Compose does; the standard sheet
   wraps the same pill in the button that cycles its stops, which keeps the keyboard alternative it already had. Side
   sheets carry none, as the reference's side sheets do not.
-- Gestures follow the pinned source (`SheetDefaults.kt`): a released drag settles past **PositionalThreshold 56 dp** the
-  way it went, otherwise on a **VelocityThreshold of 125 dp/s**, otherwise back at the stop it started from, and the
-  modal sheet dismisses on the same two thresholds. The peek stop is **SheetPeekHeight 56 dp**, not a share of the
-  panel. `MaterialBottomSheetState` exposes `PeekHeight` and both constants.
-- **The standard sheet is freely resizable** (ours, on the user's direction, against the reference): Compose settles a
-  released drag on the nearest anchor, so a sheet is always fully peeking or fully expanded. Here the drag leaves the
-  sheet at the height it was released at and it stays there, so a sheet can rest part way open; a tap, Space or Enter
-  still switches between the two stops, and the modal sheet keeps the reference's dismissal thresholds.
+- The peek stop is **SheetPeekHeight 56 dp** (`SheetDefaults.kt`), not a share of the panel; `MaterialBottomSheetState`
+  exposes it as `PeekHeight`.
+- **Both sheets are freely resizable** (ours, on the user's direction, against the reference): Compose settles a
+  released drag on its anchors — `PositionalThreshold 56 dp`, else `VelocityThreshold 125 dp/s`, else back where it
+  started — so a sheet is always fully open or fully shut. Here a drag leaves the sheet at the height it was released
+  at and it stays there, so either sheet can rest part way. A tap, Space or Enter still switches the standard sheet's
+  stops, and a modal sheet is thrown away only once a drag has retracted **65 % of it** (`RetractShare`).
+- **Neither sheet reads the pointer's speed** (ours): the reference's velocity threshold is meant for touch, and with a
+  desktop mouse an ordinary drag passes 125 dp/s, which threw away sheets that were only being nudged.
 - Gestures: the standard sheet's height follows the drag — the state carries a **fraction** between its two stops
   (`SetFraction`, `Fraction`, `IsExpanded` being "past half way") and the layout draws it, so pulling the handle resizes
-  the sheet continuously and a release settles on the nearer stop, while a tap, Space or Enter switches stops. One
-  `Draggable` does all of it, so a drag no longer ends in a click that undoes it.
-  The modal sheet follows the pointer while it is pulled and springs back when released short of the dismiss distance,
-  instead of looking dead until the release.
+  the sheet continuously and keeps it at the height it was released at, while a tap, Space or Enter switches stops. One
+  `Draggable` does all of it, so a drag no longer ends in a click that undoes it. The modal sheet follows the pointer
+  the same way and rests where it is left.
 - Header layout: the drag handle is a centred 48 dp target and the close button hugs its own label at the trailing
   edge, in both the modal and the standard sheet. A full-width close row made a press anywhere across the sheet's top
   band dismiss it, so grabbing the sheet there and letting go looked like "a drag closes the sheet".

@@ -65,7 +65,7 @@ sealed partial class BottomSheetPage : Component
             _session = MaterialBottomSheet.Show(WindowHost.Current!, content, "Example bottom sheet", () => Result = "Bottom sheet dismissed.");
             Result = "Bottom sheet opened.";
         }).TestId("open-bottom-sheet"),
-        Text("Escape, the Close button, or the scrim dismisses the sheet; reopen it to try again."),
+        Text("Drag the sheet down to rest it lower, or most of the way down to dismiss it. Escape, the Close button and the scrim dismiss it too."),
         Text(() => Result).TestId("bottom-sheet-result")).Gap(12)));
 }
 
