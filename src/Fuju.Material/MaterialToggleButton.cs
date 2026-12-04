@@ -149,6 +149,8 @@ public static class MaterialToggleButton
         Align visualAlignment)
     {
         MaterialToggleButtonLook look = lookOverride ?? MaterialToggleButtonStyles.Look(size, height);
+        var target = new Target(visualAlignment);
+        var pill = new MaterialTogglePill(content, isChecked, look, target);
         // The indication is clipped to the checked shape the pill settles into: a bare Full clip would round the state
         // layer into a stadium and hide the shape morph underneath it.
         var ripple = new MaterialRipple(look.UncheckedContent, new CornerRadii(look.CheckedCorner))
@@ -157,85 +159,25 @@ public static class MaterialToggleButton
             DisabledFill = MaterialColors.OnSurface,
             DisabledFillOpacity = MaterialStateLayer.DisabledContainer,
         };
-
-        var target = new Target(visualAlignment, look, isChecked);
-        Node visual = ripple.Wrap(content, target);
-        visual.Style(() => MaterialToggleButtonStyles.For(look, isChecked()));
+        Node visual = ripple.Wrap(pill, target).Style(MaterialToggleButtonStyles.Frame);
         target.SetVisual(visual);
-        ripple.InteractionChanged = target.Retarget;
         target.Checkable(isChecked, onCheckedChange).Role(role);
-        Binding<bool>.Start(target, isChecked, static (n, _) => ((Target)n).Retarget());
+        ripple.InteractionChanged = pill.RetargetFromInteraction;
+        pill.Bind(isChecked);
         if (name is not null)
             target.AccessibleName(name);
         return target;
     }
 
     /// <summary>The clickable, focusable target: the container centred in a square at least 48 pixels on each side.</summary>
-    private sealed class Target(Align alignment, MaterialToggleButtonLook look, Func<bool> isChecked) : Layout, IAnimator
+    private sealed class Target(Align alignment) : Layout
     {
         private Node? _visual;
-        private Track _corner;
-        private float _cornerTarget;
-        private AnimationClock? _clock;
 
         internal void SetVisual(Node visual)
         {
             _visual = visual;
             AddChild(visual);
-            _cornerTarget = Corner(isChecked());
-            _corner.SnapTo(new Vector4(_cornerTarget, 0, 0, 0));
-            ApplyCorner();
-        }
-
-        /// <summary>Springs to the corner the state asks for, as rememberAnimatedShape does for ToggleButton.kt.</summary>
-        internal void Retarget()
-        {
-            bool pressed = GetInteraction() is { IsPressed: true } or { IsKeyPressed: true };
-            float target = pressed ? look.PressedCorner : Corner(isChecked());
-            AnimationClock? clock = WindowHost is { IsShowing: true } host ? host.Clock : null;
-            if (target == _cornerTarget)
-                return;
-            _cornerTarget = target;
-            var to = new Vector4(target, 0, 0, 0);
-            if (clock is null || clock.ReducesMotion)
-            {
-                _clock?.Remove(this);
-                _clock = null;
-                _corner.SnapTo(to);
-            }
-            else
-            {
-                _corner.StartSpring(_corner.Value, to, MaterialMotion.SpatialFast);
-                _clock = clock;
-                clock.Add(this);
-            }
-            ApplyCorner();
-        }
-
-        bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
-        {
-            bool running = _corner.Advance(now, reduceMotion);
-            ApplyCorner();
-            if (!running)
-                _clock = null;
-            return running;
-        }
-
-        protected override void OnUnmount()
-        {
-            _clock?.Remove(this);
-            _clock = null;
-            base.OnUnmount();
-        }
-
-        protected override void OnStateSourceChanged() => Retarget();
-
-        private float Corner(bool on) => on ? look.CheckedCorner : look.UncheckedCorner;
-
-        private void ApplyCorner()
-        {
-            _visual?.CornerRadius(new CornerRadii(_corner.Value.X));
-            InvalidatePaint();
         }
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
@@ -270,11 +212,115 @@ public static class MaterialToggleButton
     }
 }
 
+/// <summary>
+/// The toggle button's container: the pill ToggleButton.kt hands to a Surface, painted here so its corners can spring
+/// between the ones its look names — <c>rememberAnimatedShape</c>'s motion, which a style swap cannot carry.
+/// </summary>
+internal sealed class MaterialTogglePill : Layout, IAnimator
+{
+    private readonly Node _content;
+    private readonly Func<bool> _isChecked;
+    private readonly MaterialToggleButtonLook _look;
+    private readonly Node _interactionSource;
+    private readonly CanvasNode _container;
+    private Track _corner;
+    private float _cornerTarget;
+    private AnimationClock? _clock;
+
+    internal MaterialTogglePill(Node content, Func<bool> isChecked, MaterialToggleButtonLook look, Node interactionSource)
+    {
+        _content = content;
+        _isChecked = isChecked;
+        _look = look;
+        _interactionSource = interactionSource;
+        _cornerTarget = Corner(isChecked());
+        _corner.SnapTo(new Vector4(_cornerTarget, 0, 0, 0));
+        _container = UI.Canvas(PaintContainer);
+        AddChild(_container);
+        AddChild(content);
+        this.Foreground(Content());
+    }
+
+    /// <summary>Follows the checked state: each change repaints the colours and springs the corners.</summary>
+    internal void Bind(Func<bool> isChecked) =>
+        Binding<bool>.Start(this, isChecked, static (node, _) => ((MaterialTogglePill)node).Retarget());
+
+    /// <summary>Follows a press: ToggleButton.kt's pressed shape squares the corners while the press is held.</summary>
+    internal void RetargetFromInteraction() => Retarget();
+
+    private void Retarget()
+    {
+        this.Foreground(Content());
+        _container.InvalidatePaint();
+        bool pressed = _interactionSource.GetInteraction() is { IsPressed: true } or { IsKeyPressed: true };
+        float target = pressed ? _look.PressedCorner : Corner(_isChecked());
+        AnimationClock? clock = WindowHost is { IsShowing: true } host ? host.Clock : null;
+        if (target == _cornerTarget)
+            return;
+        _cornerTarget = target;
+        var to = new Vector4(target, 0, 0, 0);
+        if (clock is null || clock.ReducesMotion)
+        {
+            _clock?.Remove(this);
+            _clock = null;
+            _corner.SnapTo(to);
+        }
+        else
+        {
+            _corner.StartSpring(_corner.Value, to, MaterialMotion.SpatialFast);
+            _clock = clock;
+            clock.Add(this);
+        }
+
+        _container.InvalidatePaint();
+    }
+
+    bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
+    {
+        bool running = _corner.Advance(now, reduceMotion);
+        _container.InvalidatePaint();
+        if (!running)
+            _clock = null;
+        return running;
+    }
+
+    protected override void OnUnmount()
+    {
+        _clock?.Remove(this);
+        _clock = null;
+        base.OnUnmount();
+    }
+
+    protected override Size Arrange(LayoutChildren children, Constraints constraints)
+    {
+        Size size = constraints.Constrain(children[1].Measure(constraints));
+        children[0].Measure(Constraints.Tight(size));
+        children[0].Place(0, 0);
+        children[1].Measure(Constraints.Tight(size));
+        children[1].Place(0, 0);
+        return size;
+    }
+
+    private ColorToken Content() => _isChecked() ? _look.CheckedContent : _look.UncheckedContent;
+
+    private float Corner(bool on) => on ? _look.CheckedCorner : _look.UncheckedCorner;
+
+    private void PaintContainer(CanvasContext context)
+    {
+        Size size = context.Size;
+        if (!(size.Width > 0) || !(size.Height > 0))
+            return;
+        // The shared ripple paints the disabled fill over this container, as it does for the button's own shell.
+        Color fill = context.Resolve(_isChecked() ? _look.CheckedContainer : _look.UncheckedContainer);
+        if (fill.A == 0)
+            return;
+        context.FillRoundedRect(new Rect(0, 0, size.Width, size.Height), new CornerRadii(_corner.Value.X), fill);
+    }
+}
+
 /// <summary>The toggle button's container in each state, from ToggleButtonDefaults: the roles and corners a look names.</summary>
 public static class MaterialToggleButtonStyles
 {
-    private static readonly Dictionary<(MaterialToggleButtonLook Look, bool Checked), Style> s_cache = [];
-
     /// <summary>
     /// The reference's look: the surface container role with on-surface content unchecked, the primary pair checked, the
     /// unselected circle and the size's own square corner, with the size's pressed corner between them.
@@ -289,23 +335,18 @@ public static class MaterialToggleButtonStyles
     }
 
     /// <summary>
-    /// The container style of a state. The corner radii morph on <see cref="MaterialMotion.SpatialFast"/>, as
-    /// ToggleButton's animated shape does; the colours swap at once, as the reference's do.
+    /// The shell every state shares. The colours are painted by the pill itself, which reads them live, so nothing here
+    /// depends on a tracked read; what is left is the inset focus ring and the disabled opacity.
     /// </summary>
-    public static Style For(MaterialToggleButtonLook look, bool isChecked)
+    public static Style Frame { get; } = CreateFrame();
+
+    private static Style CreateFrame()
     {
-        if (s_cache.TryGetValue((look, isChecked), out Style? cached))
-            return cached;
-        // Colours only: ToggleButton.kt hands the container colour straight to its Surface and animates the shape with
-        // rememberAnimatedShape, which the target carries because a variant swap cannot animate a property.
-        Style built = new Style()
-            .Background(isChecked ? look.CheckedContainer : look.UncheckedContainer)
-            .Foreground(isChecked ? look.CheckedContent : look.UncheckedContent)
+        Style frame = new Style()
             .Disabled(static s => s.Opacity(MaterialStateLayer.Disabled))
             .FocusVisible(static s => s.FocusVisual());
-        built.Freeze();
-        s_cache[(look, isChecked)] = built;
-        return built;
+        frame.Freeze();
+        return frame;
     }
 
     /// <summary>The content role of a state, which the shared ripple draws its state layer and ripple in.</summary>
