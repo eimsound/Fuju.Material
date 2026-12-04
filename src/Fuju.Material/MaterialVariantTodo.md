@@ -153,6 +153,10 @@ change, not as a separate example.
   sheets carry none, as the reference's side sheets do not.
 - Tests: `TheModalBottomSheetShowsItsDragHandleAboveTheContent` (48 px target, centred, above the content, painted in the
   on-surface-variant role) and the existing standard-sheet handle tests.
+- Found and fixed while checking the Gallery's own page: the standard sheet read `constraints.MaxHeight` without asking
+  whether its height was bounded, so in an unbounded column — the Gallery page — it measured itself infinitely tall and
+  was placed outside the window, leaving the page blank. It is content-sized now (up to its 720 px maximum), and its body
+  scrolls inside the panel instead of spilling past a peek stop.
 
 ### [ ] Sheet anchor API
 - Reference: `SheetState` anchors, `skipPartiallyExpanded`.

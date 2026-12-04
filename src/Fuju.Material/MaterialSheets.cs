@@ -21,11 +21,16 @@ public static class MaterialBottomSheet
         state ??= new MaterialBottomSheetState();
         // Ours: the shared handle is the button that cycles the sheet's stops, so the resize affordance has a keyboard
         // alternative, which the accessibility guidance asks for.
+        // Ours: the shared handle is the button that cycles the sheet's stops, so the resize affordance has a keyboard
+        // alternative, which the accessibility guidance asks for.
         Node handle = MaterialSheetSession.DragHandle().Clickable(state.Toggle).Focusable().Role(SemanticRole.Button)
             .AccessibleName("Expand bottom sheet").TestId("material-bottom-sheet-handle");
         Node close = Stack(Text("Close").TextStyle(MaterialTypography.LabelLarge)).MinHeight(48).Padding(new Insets(12, 8)).Clickable(onClose)
             .Focusable().Role(SemanticRole.Button).AccessibleName("Close Bottom sheet").TestId("material-sheet-close");
-        var panel = new MaterialStandardBottomPanel(sheet, handle, close, state, MaximumWidth)
+        // The body scrolls inside the sheet, so what a peek stop hides can be reached and nothing spills past the
+        // panel's own edge — Material's standard sheet scrolls its content the same way.
+        Node body = ScrollView(sheet, ScrollAxes.Vertical).ScrollBars(false).TestId("material-standard-sheet-scroll");
+        var panel = new MaterialStandardBottomPanel(body, handle, close, state, MaximumWidth)
             .Background(MaterialColors.SurfaceContainerLow)
             .CornerRadius(new RelativeCornerRadii(28, 28, 0, 0)).TestId("material-sheet-surface");
         panel.Role(SemanticRole.Dialog).Semantics(s => s.Name("Bottom sheet").Modal(false));
@@ -42,6 +47,10 @@ public static class MaterialBottomSheet
 internal sealed class MaterialStandardBottomPanel : Layout
 {
     private readonly MaterialBottomSheetState _state;
+
+    /// <summary>The tallest a standard sheet grows, in logical pixels.</summary>
+    private const float MaxPanelHeight = 720;
+
     public MaterialStandardBottomPanel(Node body, Node handle, Node close, MaterialBottomSheetState state, float maxWidth)
     {
         _state = state; AddChild(handle); AddChild(close); AddChild(body);
@@ -59,8 +68,14 @@ internal sealed class MaterialStandardBottomPanel : Layout
     }
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        Size size = constraints.Constrain(constraints.HasBoundedWidth ? new Size(constraints.MaxWidth, constraints.MaxHeight) : children[2].Measure(constraints));
-        float width = size.Width, height = size.Height;
+        // The panel is content-sized when nothing bounds its height — a gallery column does not — and takes what it is
+        // given when something does, up to its own maximum. Reading MaxHeight without that check made the panel
+        // infinite in an unbounded column and pushed it out of the window.
+        Size body = children[2].Measure(constraints);
+        float naturalHeight = Math.Min(MaxPanelHeight, 48 + body.Height);
+        float width = constraints.HasBoundedWidth ? constraints.MaxWidth : body.Width;
+        float height = constraints.HasBoundedHeight ? Math.Min(constraints.MaxHeight, naturalHeight) : naturalHeight;
+        Size size = constraints.Constrain(new Size(width, height));
         float buttonWidth = Math.Min(width / 2, 180);
         children[0].Measure(Constraints.Tight(new Size(buttonWidth, Math.Min(48, height)))); children[0].Place(0, 0);
         children[1].Measure(Constraints.Tight(new Size(buttonWidth, Math.Min(48, height)))); children[1].Place(width - buttonWidth, 0);
