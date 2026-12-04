@@ -83,6 +83,12 @@ The standard Material buttons meet that constraint because their content is a la
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.
 
+`MaterialTextField` draws the label inside the container by default; `.LabelAbove()` (or the
+`MaterialTextFieldLabelPosition` argument) gives it its own row above the field. `FilledPassword`/`OutlinedPassword`
+build the secure field: the text is drawn as bullets, it is a password to assistive technology, and the core's hold-to-
+reveal button shows it while held — a desktop adaptation, since this package cannot reach the core editor's reveal
+state.
+
 `MaterialExposedDropdownMenu` is the select form: a read-only field whose value is the chosen option, opening the
 core flyout as radio rows. The docked search dropdown scrolls long result lists, including when arrow keys move the active result offscreen. It
 fades at a fixed popup size. While the dropdown is open, clicking the clear button first dismisses the dropdown and

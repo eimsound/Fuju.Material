@@ -23,6 +23,11 @@ internal static class MaterialTextFieldTokens
     internal const float SupportingGap = 4;
     internal const float CutoutPadding = 4;
 
+    // Source: androidx.compose.material3 1.5.0, internal/TextFieldImpl.kt: AboveLabelHorizontalPadding 4.dp beside the
+    // label's own row and AboveLabelBottomPadding 4.dp between it and the container.
+    internal const float AboveLabelInset = 4;
+    internal const float AboveLabelGap = 4;
+
     // Source: androidx.compose.material3 1.5.0, tokens/OutlinedTextFieldTokens.kt and internal/TextFieldImpl.kt: the
     // leading and trailing icons are 24.dp in the platform's minimum interactive component size of 48.dp. Filled and
     // outlined field tokens give the focused indicator and outline 2.dp, both resting at 1.dp.

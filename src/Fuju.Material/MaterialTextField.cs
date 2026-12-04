@@ -10,6 +10,20 @@ using Fuju.Typography;
 
 namespace Fuju.Material;
 
+/// <summary>
+/// Where a text field's label sits: inside the container as Material's default, floating to its top when the field is
+/// focused or filled, or in its own row above the container, where it never moves (1.5.0's
+/// <c>TextFieldLabelPosition.Above</c>).
+/// </summary>
+public enum MaterialTextFieldLabelPosition : byte
+{
+    /// <summary>The label sits in the input row and floats into the container's top edge (the default).</summary>
+    Inside = 0,
+
+    /// <summary>The label has its own row above the container and stays there.</summary>
+    Above = 1,
+}
+
 /// <summary>Which of Material 3's two text-field treatments a <see cref="MaterialTextFieldNode"/> draws.</summary>
 public enum MaterialTextFieldVariant : byte
 {
@@ -103,13 +117,16 @@ public sealed partial class MaterialTextFieldNode : Layout
     private float _labelWidth;
     private float _labelHeight;
     private bool _hasLabel;
+    private Signal<int> _labelPosition = new((int)MaterialTextFieldLabelPosition.Inside);
 
     internal MaterialTextFieldNode(MaterialTextFieldVariant variant, TextEditorNode editor)
     {
         Variant = variant;
         _editor = editor;
         _editor.Style(MaterialTextFieldStyles.Editor);
-        _editor.ShowsInnerButton = false; // The Fluent clear button is not Material's; a field adds one with TrailingIcon.
+        // The Fluent clear button is not Material's; a field adds one with TrailingIcon. A secure field keeps its reveal
+        // button, which the core shows while the box is focused and holds a password: holding it shows the text.
+        _editor.ShowsInnerButton = _editor.IsPassword;
         _editor.OnFocusChanged(OnEditorFocusChanged);
         _editor.Semantics(DescribeFieldSemantics);
 
@@ -155,6 +172,21 @@ public sealed partial class MaterialTextFieldNode : Layout
 
     /// <summary>Which treatment the field draws.</summary>
     public MaterialTextFieldVariant Variant { get; }
+
+    /// <summary>Where the label sits: inside the container, or in its own row above it.</summary>
+    public MaterialTextFieldLabelPosition LabelPosition
+    {
+        get => (MaterialTextFieldLabelPosition)_labelPosition.Value;
+        set
+        {
+            if (_labelPosition.Value == (int)value)
+                return;
+            _labelPosition.Value = (int)value;
+            UpdateFloatState();
+            _decoration.Invalidate();
+            InvalidateLayout();
+        }
+    }
 
     /// <summary>
     /// Whether the field uses Material's tonal colours: a SurfaceContainer fill with no indicator, or an OnPrimary fill
@@ -432,7 +464,9 @@ public sealed partial class MaterialTextFieldNode : Layout
     /// </summary>
     private void UpdateFloatState()
     {
-        bool floats = _labelText.Length == 0 || _editor.IsFocused || _editor.Text.Length > 0 || _editor.IsComposing;
+        // A label above the container never enters it, so nothing floats: no cutout, no placeholder shift.
+        bool floats = LabelPosition == MaterialTextFieldLabelPosition.Inside
+            && (_labelText.Length == 0 || _editor.IsFocused || _editor.Text.Length > 0 || _editor.IsComposing);
         _editor.PlaceholderText = floats ? _placeholder : "";
         if (_floats.Value == floats)
             return;

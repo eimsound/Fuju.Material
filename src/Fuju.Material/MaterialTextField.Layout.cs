@@ -49,10 +49,11 @@ public sealed partial class MaterialTextFieldNode
         float endInset = baseEnd + suffixBlock;
 
         _hasLabel = _label.IsVisible;
+        bool labelAbove = _hasLabel && LabelPosition == MaterialTextFieldLabelPosition.Above;
         Size labelSize = default;
         float progress = Math.Clamp(LabelProgress, 0, 1);
         float floatedHeight = 0;
-        if (_hasLabel)
+        if (_hasLabel && !labelAbove)
         {
             // Main has no public resolved-style API for custom layout. Switch roles at the transition midpoint and
             // derive Body Small's fixed 16/24 height ratio from the measured role, preserving system text scaling.
@@ -61,21 +62,29 @@ public sealed partial class MaterialTextFieldNode
             floatedHeight = _floats.Value ? labelSize.Height : labelSize.Height * (16f / 24f);
         }
 
-        float editorTop = _hasLabel
+        float editorTop = _hasLabel && !labelAbove
             ? Variant == MaterialTextFieldVariant.Filled
                 ? MaterialTextFieldTokens.FilledLabelTop + floatedHeight
                 : MathF.Max(MaterialTextFieldTokens.HorizontalPadding, floatedHeight / 2)
             : MaterialTextFieldTokens.HorizontalPadding;
-        float editorBottom = _hasLabel && Variant == MaterialTextFieldVariant.Filled
+        float editorBottom = _hasLabel && !labelAbove && Variant == MaterialTextFieldVariant.Filled
             ? MaterialTextFieldTokens.FilledLabelTop
             : MaterialTextFieldTokens.HorizontalPadding;
         var editorPadding = new Insets(startInset, editorTop, endInset, editorBottom);
         if (_editor.ContentPadding != editorPadding)
             _editor.Padding(editorPadding);
 
-        float labelBlock = _hasLabel ? labelRestX + labelSize.Width + endInset : 0;
+        float labelBlock = _hasLabel && !labelAbove ? labelRestX + labelSize.Width + endInset : 0;
         float affixBlock = baseStart + prefixBlock + suffixBlock + baseEnd;
         float width = constraints.Constrain(new Size(MathF.Max(labelBlock, affixBlock), 0)).Width;
+        // A label above the container has its own row: it wraps to the field's width instead of widening it.
+        float labelRow = 0;
+        if (labelAbove)
+        {
+            labelSize = Measure(children, _label, new Constraints(
+                0, MathF.Max(0, width - (2 * MaterialTextFieldTokens.AboveLabelInset)), 0, float.PositiveInfinity));
+            labelRow = labelSize.Height + MaterialTextFieldTokens.AboveLabelGap;
+        }
 
         // The supporting row takes its space first: the editor is capped by what is left.
         Size supportingSize = default;
@@ -105,20 +114,25 @@ public sealed partial class MaterialTextFieldNode
 
         _labelHeight = labelSize.Height;
 
-        Place(children, _decoration, 0, 0);
+        Place(children, _decoration, 0, labelRow);
         if (_leading is { } leading)
         {
             Measure(children, leading, Constraints.Tight(new Size(MaterialTextFieldTokens.IconSlot, MaterialTextFieldTokens.IconSlot)));
-            Place(children, leading, 0, (fieldHeight - MaterialTextFieldTokens.IconSlot) / 2);
+            Place(children, leading, 0, labelRow + ((fieldHeight - MaterialTextFieldTokens.IconSlot) / 2));
         }
 
         if (_trailing is { } trailing)
         {
             Measure(children, trailing, Constraints.Tight(new Size(MaterialTextFieldTokens.IconSlot, MaterialTextFieldTokens.IconSlot)));
-            Place(children, trailing, width - MaterialTextFieldTokens.IconSlot, (fieldHeight - MaterialTextFieldTokens.IconSlot) / 2);
+            Place(children, trailing, width - MaterialTextFieldTokens.IconSlot,
+                labelRow + ((fieldHeight - MaterialTextFieldTokens.IconSlot) / 2));
         }
 
-        if (_hasLabel)
+        if (labelAbove)
+        {
+            Place(children, _label, MaterialTextFieldTokens.AboveLabelInset, 0);
+        }
+        else if (_hasLabel)
         {
             float restingY = Variant == MaterialTextFieldVariant.Filled
                 ? MaterialTextFieldTokens.FilledLabelTop + (floatedHeight / 2)
@@ -138,19 +152,20 @@ public sealed partial class MaterialTextFieldNode
         float editorY = _editor.IsMultiline
             ? 0
             : MathF.Max(0, (fieldHeight - editorSize.Height) / 2);
-        Place(children, _editor, 0, editorY);
+        Place(children, _editor, 0, labelRow + editorY);
         if (prefixSize.Width > 0)
-            Place(children, _prefix, baseStart, editorTop);
+            Place(children, _prefix, baseStart, labelRow + editorTop);
         if (suffixSize.Width > 0)
-            Place(children, _suffix, width - baseEnd - suffixSize.Width, editorTop);
+            Place(children, _suffix, width - baseEnd - suffixSize.Width, labelRow + editorTop);
+        float supportingY = labelRow + fieldHeight + MaterialTextFieldTokens.SupportingGap;
         if (_error.IsVisible)
         {
-            Place(children, _error, MaterialTextFieldTokens.HorizontalPadding, fieldHeight + MaterialTextFieldTokens.SupportingGap);
+            Place(children, _error, MaterialTextFieldTokens.HorizontalPadding, supportingY);
             Place(children, _supporting, 0, 0);
         }
         else if (_supporting.IsVisible)
         {
-            Place(children, _supporting, MaterialTextFieldTokens.HorizontalPadding, fieldHeight + MaterialTextFieldTokens.SupportingGap);
+            Place(children, _supporting, MaterialTextFieldTokens.HorizontalPadding, supportingY);
             Place(children, _error, 0, 0);
         }
         else
@@ -159,7 +174,7 @@ public sealed partial class MaterialTextFieldNode
             Place(children, _error, 0, 0);
         }
 
-        return constraints.Constrain(new Size(width, fieldHeight + supportingBlock));
+        return constraints.Constrain(new Size(width, labelRow + fieldHeight + supportingBlock));
     }
 
     /// <summary>The inset beside a 48 px icon slot: 16 px less the slot's own 12 px padding.</summary>

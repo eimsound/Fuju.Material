@@ -10,10 +10,20 @@ public static partial class MaterialTextFieldModifiers
     /// focused or holds text. It is also the field's accessible name.
     /// </summary>
     [Modifier]
-    public static MaterialTextFieldNode Label(this MaterialTextFieldNode node, string text)
+    public static MaterialTextFieldNode Label(this MaterialTextFieldNode node, string text,
+        MaterialTextFieldLabelPosition position = MaterialTextFieldLabelPosition.Inside)
     {
         ArgumentNullException.ThrowIfNull(node);
         node.LabelText = text;
+        node.LabelPosition = position;
+        return node;
+    }
+
+    /// <summary>Puts the label in its own row above the container, where it stays while the field is focused or filled.</summary>
+    public static MaterialTextFieldNode LabelAbove(this MaterialTextFieldNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        node.LabelPosition = MaterialTextFieldLabelPosition.Above;
         return node;
     }
 

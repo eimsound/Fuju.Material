@@ -40,22 +40,35 @@ public static class MaterialTextField
     public static MaterialTextFieldNode Outlined(Func<string> text, Action<string> onChanged, bool multiline = false) =>
         Create(MaterialTextFieldVariant.Outlined, multiline, null, text, onChanged);
 
+    /// <summary>A filled secure field: its text is drawn as bullets and copied nowhere.</summary>
+    /// <param name="password">The tracked password.</param>
+    /// <param name="onChanged">Called with the new password after each change the user makes.</param>
+    public static MaterialTextFieldNode FilledPassword(Func<string> password, Action<string> onChanged) =>
+        Create(MaterialTextFieldVariant.Filled, multiline: false, text: null, boundText: password, onChanged, password: true);
+
+    /// <summary>An outlined secure field: its text is drawn as bullets and copied nowhere.</summary>
+    /// <param name="password">The tracked password.</param>
+    /// <param name="onChanged">Called with the new password after each change the user makes.</param>
+    public static MaterialTextFieldNode OutlinedPassword(Func<string> password, Action<string> onChanged) =>
+        Create(MaterialTextFieldVariant.Outlined, multiline: false, text: null, boundText: password, onChanged, password: true);
+
     private static MaterialTextFieldNode Create(
         MaterialTextFieldVariant variant,
         bool multiline,
         string? text,
         Func<string>? boundText,
-        Action<string>? onChanged)
+        Action<string>? onChanged,
+        bool password = false)
     {
         TextEditorNode editor;
         if (boundText is null)
         {
-            editor = multiline ? UI.TextArea(text ?? "") : UI.TextField(text ?? "");
+            editor = password ? UI.PasswordBox(text ?? "") : multiline ? UI.TextArea(text ?? "") : UI.TextField(text ?? "");
         }
         else
         {
             ArgumentNullException.ThrowIfNull(onChanged);
-            editor = multiline ? UI.TextArea(boundText, onChanged) : UI.TextField(boundText, onChanged);
+            editor = password ? UI.PasswordBox(boundText, onChanged) : multiline ? UI.TextArea(boundText, onChanged) : UI.TextField(boundText, onChanged);
         }
 
         return new MaterialTextFieldNode(variant, editor);

@@ -40,8 +40,8 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 
 | Family | Reference form | Where in the pinned source | Fuju state | Effect |
 |---|---|---|---|---|
-| Text field | **Label above the container** (`TextFieldLabelPosition.Above`) | `TextField.kt` (1.5.0 label position), `TextFieldDefaults.kt` | ✘ — only the inside/floating label exists | The 1.5.0 "label in its own row above the field" configuration cannot be built; every field reserves the label inside a 56 px box |
-| Text field | **Secure field** (`SecureTextField`, `TextObfuscationMode`, reveal affordance) | `SecureTextField.kt:128` | ✘ | Passwords have to be composed from the core editor; no Material styling, no reveal button |
+| Text field | **Label above the container** (`TextFieldLabelPosition.Above`) | `TextField.kt` (1.5.0 label position), `TextFieldDefaults.kt` | ✔ — `MaterialTextFieldLabelPosition.Above`, `.LabelAbove()` | — |
+| Text field | **Secure field** (`SecureTextField`, `TextObfuscationMode`, reveal affordance) | `SecureTextField.kt:128` | ◐ — `FilledPassword`/`OutlinedPassword`; reveal is the core's hold-to-reveal | A click-to-toggle reveal needs a public reveal setter in Fuju core |
 | Slider | **Size family XS–XL** (track 16/24/40/56/96, handle 44/44/52/68/108) | `Slider.kt`, `SliderTokens.kt` | ✘ — one 16 px track | Gallery shows one size; expressive XL hero sliders impossible |
 | Slider | **Inset icon**, **value label** (inverse-surface tooltip while dragging) | `Slider.kt` `SliderDefaults.Thumb`, `InsetIcon` | ✘ | Official Specs list both as configurations |
 | Slider | `thumb:`/`track:` overrides (`SliderDefaults.Thumb/Track`) | `Slider.kt:1654` | ✘ | Callers cannot drop in a stop-indicator or custom track |

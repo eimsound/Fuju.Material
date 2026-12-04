@@ -375,6 +375,8 @@ sealed partial class FieldsPage : Component
     [State] private partial string Name { get; set; } = "";
     [State] private partial string Notes { get; set; } = "";
     [State] private partial string Handle { get; set; } = "";
+    [State] private partial string Above { get; set; } = "";
+    [State] private partial string Password { get; set; } = "";
     [State] private partial int Repeat { get; set; }
 
     protected override Node Build() => Sections(
@@ -392,6 +394,16 @@ sealed partial class FieldsPage : Component
             MaterialTextField.Filled("Read-only value").Label("Identifier").ReadOnly(true).MaxWidth(320),
             MaterialTextField.Outlined(() => Handle, value => Handle = value).Label("Handle").MaxLength(12).MaxWidth(320))
             .Gap(12).AlignItems(Align.Start)),
+        Example("Label above the container", Column(
+            MaterialTextField.Outlined(() => Above, value => Above = value)
+                .Label("Label above", MaterialTextFieldLabelPosition.Above).MaxWidth(320),
+            MaterialTextField.Filled(() => Above, value => Above = value).LabelAbove().MaxWidth(320))
+            .Gap(16).AlignItems(Align.Start)),
+        Example("Secure field", Column(
+            MaterialTextField.OutlinedPassword(() => Password, value => Password = value)
+                .Label("Password").MaxWidth(320),
+            Text(() => Password.Length == 0 ? "Hold the reveal button to read it" : $"Reveal length {Password.Length}")
+                .TextStyle(MaterialTypography.BodySmall)).Gap(12).AlignItems(Align.Start)),
         Example("Exposed dropdown",
             Column(
                 MaterialExposedDropdownMenu.Outlined(() => Repeat, value => Repeat = value, RepeatOptions, "Repeat")

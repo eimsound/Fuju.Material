@@ -1,3 +1,4 @@
+using Fuju.Accessibility;
 using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Testing;
@@ -737,6 +738,62 @@ public sealed class MaterialTextFieldTests
         Rect floated = UITest.BoundsOf(ui.FindByText("Email"));
         Assert.AreEqual(textTop, floated.Bottom, 0.01f, "the floating label's line ends where the input begins, so they never overlap");
         Assert.AreEqual(bounds, UITest.BoundsOf(field), "the field does not move when the label floats at 200 % text");
+    }
+
+    [TestMethod]
+    public void ALabelAboveTheContainerSitsInItsOwnRowAndDoesNotMove()
+    {
+        MaterialTextFieldNode field = MaterialTextField.Outlined("").Label("Full name", MaterialTextFieldLabelPosition.Above)
+            .Width(280);
+        using UITest ui = Show(field);
+        Rect whole = UITest.BoundsOf(field);
+        Rect label = UITest.BoundsOf(ui.FindByText("Full name"));
+        var container = new Rect(whole.X, label.Bottom + 4, whole.Width, 56);
+
+        Assert.AreEqual(MaterialTextFieldLabelPosition.Above, field.LabelPosition, "the position is the one asked for");
+        Assert.AreEqual(container.Bottom, whole.Bottom, 0.01f, "the container's 56 px fill the rest of the field");
+        Assert.AreEqual(4f, label.X - whole.X, 0.01f, "the label sits 4 px in from the container's edge");
+        Assert.AreEqual(4f, container.Y - label.Bottom, 0.01f, "and 4 px above it");
+
+        ui.Click(field);
+        ui.RunAnimations();
+        Assert.AreEqual(label, UITest.BoundsOf(ui.FindByText("Full name")), "focusing the field does not move an above label");
+        Assert.AreEqual(whole, UITest.BoundsOf(field), "nor does it move the field");
+    }
+
+    [TestMethod]
+    public void ALabelAboveWrapsInsteadOfWideningTheField()
+    {
+        MaterialTextFieldNode field = MaterialTextField.Filled("").Label(
+            "A label long enough that it cannot fit on one narrow line", MaterialTextFieldLabelPosition.Above).Width(320);
+        using UITest ui = Show(field, new Size(400, 260));
+        Rect container = UITest.BoundsOf(field);
+        Rect label = UITest.BoundsOf(ui.FindByText("A label long enough that it cannot fit on one narrow line"));
+
+        Assert.AreEqual(320f, container.Width, 0.01f, "the field keeps the width it was given");
+        Assert.IsTrue(label.Width <= container.Width, "the label wraps inside that width rather than widening the field");
+    }
+
+    [TestMethod]
+    public void ASecureFieldDrawsBulletsAndKeepsItsTextOutOfSemantics()
+    {
+        var password = new Signal<string>("secret");
+        MaterialTextFieldNode field = MaterialTextField.OutlinedPassword(() => password.Value, value => password.Value = value)
+            .Label("Password");
+        using UITest ui = Show(field);
+        ui.RunAnimations();
+
+        AccessibleElement secure = ui.FindAccessible(SemanticRole.PasswordInput, "Password");
+        Assert.IsTrue(string.IsNullOrEmpty(secure.Value), "the password is not the field's readable value");
+        Assert.AreEqual("secret", field.Editor.Text, "the field still holds the password for the application");
+
+        // The editor's own text run carries what it draws: one bullet per character, and never the letters.
+        var shown = new List<string>();
+        foreach (AccessibleElement element in ui.Accessibility.DescendantsAndSelf())
+            if (element.Value is { Length: > 0 } value)
+                shown.Add(value);
+        Assert.IsTrue(shown.Contains(new string('\u25CF', 6)), "the password is drawn as bullets");
+        Assert.IsFalse(shown.Contains("secret"), "and the letters appear nowhere in the tree");
     }
 
     [TestMethod]

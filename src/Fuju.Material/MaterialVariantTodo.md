@@ -28,23 +28,24 @@ change, not as a separate example.
 - Remaining: the menu is the core flyout's single-level list, so grouped options and per-option supporting text wait on
   the menu-group item below.
 
-### [ ] Text field: label above the container
-- Reference: 1.5.0 `TextFieldLabelPosition.Above` (`TextField.kt`, `TextFieldDefaults.kt`).
-- Today: inside/floating label only.
-- Plan: `.LabelAbove()` modifier (or a `MaterialTextFieldLabelPosition` argument on the factory) that moves the label
-  into its own row above the field, keeps the 4 dp gap, and stops the label from floating.
-- Files: `MaterialTextField*.cs` (layout + modifiers + styles), `MaterialTextFieldTokens.cs`.
-- Tests: label sits above the container at rest and while focused; the field keeps its 56 px height; the label is the
-  field's accessible name in both positions; pixel test that no label is painted inside the container.
+### [x] Text field: label above the container
+- Reference: 1.5.0 `TextFieldLabelPosition.Above` (`TextField.kt`, `TextFieldDefaults.kt`; `internal/TextFieldImpl.kt`
+  4 dp beside and 4 dp below the label).
+- Landed: `MaterialTextFieldLabelPosition` (`Inside` / `Above`), `Label(text, position)` and `.LabelAbove()`. An above
+  label measures inside the field's width and wraps there instead of widening it, sits 4 dp in and 4 dp above the
+  container, and never floats — no cutout, no placeholder shift, and the container keeps its 56 px with the text
+  centred.
+- Tests: `ALabelAboveTheContainerSitsInItsOwnRowAndDoesNotMove`, `ALabelAboveWrapsInsteadOfWideningTheField`.
 
-### [ ] Secure text field
+### [~] Secure text field
 - Reference: `SecureTextField.kt:128` (`TextObfuscationMode`, reveal affordance).
-- Today: the core editor is available but has no Material styling or reveal button.
-- Plan: `.Secure(...)` on the text-field factories: obfuscated rendering, a trailing reveal icon button whose name
-  switches between "Show password"/"Hide password", and the same state roles as a normal field.
-- Files: `MaterialTextField*.cs`, `MaterialTextFieldStyles.cs`.
-- Tests: characters are obfuscated until revealed; the reveal button does not change the accessible name of the field;
-  reveal reverts on blur if the reference does; the caret/selection still work while obfuscated.
+- Landed: `MaterialTextField.FilledPassword` / `OutlinedPassword` over the core's password editor — bullets (U+25CF),
+  `PasswordInput` role, the password kept out of the semantic value, no copy or cut on the document, the IME told it is
+  a password, and the field's own clear button suppressed.
+- Adaptation on record: reveal is the core's **hold-to-reveal** button (WinUI `Peek`), not the reference's click-to-
+  toggle visibility icon. A persistent toggle needs `TextEditorNode.RevealsPassword` to be public in Fuju core; this
+  package cannot reach it. Tracked as the remaining work on this item.
+- Tests: `ASecureFieldDrawsBulletsAndKeepsItsTextOutOfSemantics`.
 
 ## Phase 2 — Slider
 
@@ -199,7 +200,7 @@ is built; this list is what to add to the Gallery once it exists.
 | Choice controls (checkbox, radio, switch) | two-state, mixed, disabled, switch icons | checkbox error state (not implemented) |
 | Chips | assist, suggestion, filter, removable input, elevated three | — |
 | Sliders | continuous, discrete, range, vertical, centered | sizes, inset icon, value label (not implemented) |
-| Text fields | filled, outlined with adornments, error, multiline, read-only, counter, exposed dropdown | label above, secure field (not implemented) |
+| Text fields | filled, outlined with adornments, error, multiline, read-only, counter, label above, secure field, exposed dropdown | — |
 | Search | docked suggestions, full-screen | docked/top bars, contained expanded (not implemented) |
 | Time picker | clock and input in 12/24 hour, dialog draft | scroll picker (not implemented) |
 | Date picker | single and range, text input, docked, modal | range text input, full-screen dialog |
