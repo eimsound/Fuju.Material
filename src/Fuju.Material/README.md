@@ -44,11 +44,15 @@ presenters when `MaterialDesign` is installed.
 
 | Area | Factories |
 | --- | --- |
-| Actions | `MaterialButton`, `MaterialIconButton`, `MaterialFab`, `MaterialFabMenu`, `MaterialFloatingToolbar`, `MaterialButtonGroup`, `MaterialSplitButton` |
-| Selection | `MaterialCheckbox`, `MaterialRadioButton`, `MaterialSwitch`, `MaterialChip`, `MaterialSegmentedButton`, `MaterialSlider`, `MaterialListItem`, `MaterialTimePicker` |
-| Text and search | `MaterialTextField`, `MaterialSearchBar` |
-| Navigation | `MaterialNavigationRail`, `MaterialAppBar`, `MaterialTabRow` |
-| Surfaces and feedback | `MaterialCard`, `MaterialBadge`, `MaterialDivider`, `MaterialProgress`, `MaterialSnackbar` and `MaterialSnackbarHost` |
+| Actions | `MaterialButton`, `MaterialIconButton`, `MaterialToggleButton`, `MaterialFab`, `MaterialFabMenu`, `MaterialFloatingToolbar`, `MaterialDockedToolbar`, `MaterialButtonGroup`, `MaterialSplitButton` |
+| Selection | `MaterialCheckbox`, `MaterialRadioButton`, `MaterialSwitch`, `MaterialChip`, `MaterialSegmentedButton`, `MaterialSlider`, `MaterialListItem`, `MaterialTimePicker`, `MaterialDatePicker`, `MaterialDateRangePicker` |
+| Text and search | `MaterialTextField`, `MaterialSearchBar`, `MaterialFullScreenSearch` |
+| Navigation | `MaterialNavigationBar`, `MaterialNavigationRail`, `MaterialNavigationDrawer`, `MaterialAppBar`, `MaterialTabRow` |
+| Surfaces and feedback | `MaterialCard`, `MaterialBadge`, `MaterialDivider`, `MaterialProgress`, `MaterialLoadingIndicator`, `MaterialSnackbar` and `MaterialSnackbarHost`, `MaterialRichTooltip` |
+| Overlays | `MaterialDialog`, `MaterialBottomSheet`, `MaterialSideSheet`, `MaterialDatePickerDialog`, `MaterialTimePickerDialog`, `MaterialCarousel`, `MaterialMenus` |
+
+Which reference forms each family still lacks is tracked in
+[MaterialVariantCoverage.md](MaterialVariantCoverage.md).
 
 The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Badges page
 covers standalone dots and text counts, reactive counts, and logical top-end attachment. Dividers demonstrates full
@@ -80,5 +84,5 @@ it does not dispatch a different presenter inside that subtree. Material control
 
 The docked search dropdown scrolls long result lists, including when arrow keys move the active result offscreen. It
 fades at a fixed popup size. While the dropdown is open, clicking the clear button first dismisses the dropdown and
-then clears the field on a second click. Button groups lay out the supplied actions inline and leave overflow
-handling to the application. Flexible app bars move the same title node between the expanded and compact rows.
+then clears the field on a second click. Button groups lay the supplied actions out inline;
+`StandardWithOverflow` places the actions that do not fit behind a trailing menu trigger. Flexible app bars move the same title node between the expanded and compact rows.

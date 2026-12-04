@@ -2,7 +2,8 @@
 
 This tracked document is the working index for checking Fuju against the official Material Design 3 component site.
 It complements [MaterialTokens.md](MaterialTokens.md), which records the pinned implementation source and token
-values. Read the official design guidance first; use pinned Compose Material3 1.5.0 as implementation evidence and
+values, and [MaterialVariantCoverage.md](MaterialVariantCoverage.md), which lists every form the pinned 1.5.0 source
+offers against what Fuju renders. Read the official design guidance first; use pinned Compose Material3 1.5.0 as implementation evidence and
 comparison, not as a replacement for the current official design. Record any desktop adaptation as a Fuju/platform
 adaptation, with its measured effect; do not describe it as an official requirement.
 
