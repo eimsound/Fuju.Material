@@ -230,7 +230,7 @@ is built; this list is what to add to the Gallery once it exists.
 | Segmented | single choice, multiple choices | — |
 | Choice controls (checkbox, radio, switch) | two-state, mixed, disabled, switch icons | checkbox error state (not implemented) |
 | Chips | assist, suggestion, filter, removable input, elevated three | — |
-| Sliders | continuous, discrete, range, vertical, centered, XS–XL sizes, a caller's own geometry (handle 72, track 24 beside the Medium default), inset icon, value label | — |
+| Sliders | continuous, discrete, range, vertical, centered, XS–XL sizes, a caller's own geometry with two probes driving the handle's length and the track's thickness live, inset icon, value label | — |
 | Text fields | filled, outlined with adornments, error, multiline, read-only, counter, label above, secure field, exposed dropdown | — |
 | Search | docked suggestions, full-screen | docked/top bars, contained expanded (not implemented) |
 | Time picker | clock and input in 12/24 hour, dialog draft | scroll picker (not implemented) |

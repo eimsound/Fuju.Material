@@ -624,6 +624,15 @@ sealed partial class SlidersPage : Component
     [State] private partial double End { get; set; } = 0.75;
     [State] private partial double Upright { get; set; } = 0.4;
     [State] private partial double Balance { get; set; }
+    [State] private partial double HandleLength { get; set; } = 52;
+    [State] private partial double TrackHeight { get; set; } = 40;
+
+    private Node GeometryProbe(string label, Func<double> value, Action<double> setValue, double minimum,
+        double maximum) =>
+        Row(Text(label).Width(150).TextStyle(MaterialTypography.LabelMedium),
+                MaterialSlider.Create(value, setValue, minimum, maximum, name: label).Grow(),
+                Text(() => $"{value():0} dp").Width(56).TextStyle(MaterialTypography.LabelMedium))
+            .Gap(12).AlignItems(Align.Center);
 
     private Node Geometry(string label, MaterialSliderMetrics metrics) =>
         Row(Text(label).Width(150).TextStyle(MaterialTypography.LabelMedium),
@@ -647,12 +656,19 @@ sealed partial class SlidersPage : Component
             Column(MaterialSlider.Range(() => Start, value => Start = value, () => End, value => End = value),
                 Text(() => $"{Start:P0} – {End:P0}")).MaxWidth(380).Gap(8)),
         Example("A geometry of the caller's own", Column(
-            Text("A size gives a whole set of measurements; a slider can take that set and change one. Both of these keep "
-                + "the Medium track and differ only in the handle's length.").Wrap(),
-            Geometry("Medium", MaterialSliderMetrics.For(MaterialSliderSize.Medium)),
-            Geometry("Medium, handle 72", MaterialSliderMetrics.For(MaterialSliderSize.Medium).With(handleLength: 72)),
-            Geometry("Medium, track 24", MaterialSliderMetrics.For(MaterialSliderSize.Medium).With(trackHeight: 24,
-                trackCorner: 8))).MaxWidth(420).Gap(10)),
+            Text("A size gives a whole set of measurements; a slider can take that set and change one. Drag the two probes: "
+                + "the handle's length and the track's thickness move independently, and every other measurement stays the "
+                + "Medium set's.").Wrap(),
+            GeometryProbe("Handle height", () => HandleLength, value => HandleLength = value, 44, 88),
+            GeometryProbe("Track height", () => TrackHeight, value => TrackHeight = value, 16, 56),
+            Dynamic(() => Column(
+                Geometry("Medium (the size)", MaterialSliderMetrics.For(MaterialSliderSize.Medium)),
+                Geometry($"Medium, handle {(int)HandleLength}",
+                    MaterialSliderMetrics.For(MaterialSliderSize.Medium).With(handleLength: (float)HandleLength)),
+                Geometry($"Medium, track {(int)TrackHeight}",
+                    MaterialSliderMetrics.For(MaterialSliderSize.Medium).With(trackHeight: (float)TrackHeight,
+                        trackCorner: MathF.Min(12f, (float)TrackHeight / 2))))
+                .Gap(10))).MaxWidth(460).Gap(12)),
         Example("Inset icon and value label", Column(
             Text("The icon reports the stage the value is in: muted, low or high, 16 dp in from the track's end."),
             MaterialSlider.Create(() => Level, value => Level = value, name: "Volume", size: MaterialSliderSize.Medium)
