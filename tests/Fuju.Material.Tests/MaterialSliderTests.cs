@@ -801,8 +801,14 @@ public sealed class MaterialSliderTests
         }
     }
 
-    /// <summary>The icon's box in a slider's own coordinates: 24 px square, 8 px in from the leading end and edges.</summary>
-    private static Rect IconBox(Rect slider) => new(slider.X + 8, slider.Y + 8, 24, 24);
+    /// <summary>
+    /// The icon's box in a slider's own coordinates: 24 px square, the styles' margin in from the leading end (a track's
+    /// own end is its node's end) and centred in the track's thickness.
+    /// </summary>
+    private static Rect IconBox(Rect slider, MaterialSliderMetrics metrics) => new(
+        slider.X + MaterialSliderStyles.InsetIconMargin,
+        slider.Y + ((slider.Height - metrics.TrackHeight) / 2) + ((metrics.TrackHeight - 24) / 2),
+        24, 24);
 
     private static Image IconCrop(UITest ui, Rect box) =>
         ui.Capture().Crop((int)box.X, (int)box.Y, (int)box.Width, (int)box.Height);
@@ -825,7 +831,7 @@ public sealed class MaterialSliderTests
         Image withIcon = ui.Capture().Crop(0, 0, 320, 140);
 
         // Every changed pixel lies in the icon's box; the track's own margin around it stays painted.
-        Rect box = IconBox(bounds);
+        Rect box = IconBox(bounds, MaterialSliderMetrics.For(MaterialSliderSize.Medium));
         int inBox = 0;
         int stray = 0;
         for (int x = 0; x < 320; x++)
@@ -859,7 +865,7 @@ public sealed class MaterialSliderTests
             new Size(320, 140));
         ui.RunUntilIdle();
         Rect bounds = UITest.BoundsOf(slider);
-        Rect box = IconBox(bounds);
+        Rect box = IconBox(bounds, MaterialSliderMetrics.For(MaterialSliderSize.Medium));
         Image Box() => IconCrop(ui, box);
 
         slider.InsetIcon(Glyphs.ValidationSuccess);
@@ -894,7 +900,7 @@ public sealed class MaterialSliderTests
             new Size(320, 180));
         ui.RunUntilIdle();
 
-        Rect box = IconBox(UITest.BoundsOf(slider));
+        Rect box = IconBox(UITest.BoundsOf(slider), MaterialSliderMetrics.For(MaterialSliderSize.Large));
         Image low = IconCrop(ui, box);
         value.Value = 0.75;
         ui.RunAnimations();

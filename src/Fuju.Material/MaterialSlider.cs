@@ -995,9 +995,12 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
                 float middle = left + (size / 2);
                 float fillReach = direction > 0 ? MathF.Max(lowAlong, highAlong) + gap : MathF.Min(lowAlong, highAlong) - gap;
                 bool underFill = direction > 0 ? fillReach >= middle : fillReach <= middle;
+                // A handle standing on the icon counts as well, so the glyph never sits unreadable under one.
+                float reach = (size / 2) + (MaterialSliderMetrics.HandleWidth / 2);
+                bool underHandle = MathF.Abs(lowAlong - middle) <= reach || MathF.Abs(highAlong - middle) <= reach;
                 ColorToken ink = context.IsDisabled
                     ? MaterialSliderTokens.DisabledInactive
-                    : underFill ? MaterialColors.OnPrimary : MaterialColors.OnSecondaryContainer;
+                    : underFill || underHandle ? MaterialColors.OnPrimary : MaterialColors.OnSecondaryContainer;
                 context.FillPath(inset, vertical ? new Point(across, left) : new Point(left, across),
                     size / style.Size, context.Theme.Get(ink));
             }

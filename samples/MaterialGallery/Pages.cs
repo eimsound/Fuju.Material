@@ -641,12 +641,11 @@ sealed partial class SlidersPage : Component
             Column(MaterialSlider.Range(() => Start, value => Start = value, () => End, value => End = value),
                 Text(() => $"{Start:P0} – {End:P0}")).MaxWidth(380).Gap(8)),
         Example("Inset icon and value label", Column(
-            Text("The icon reports the stage the value is in: muted, low or high. Its margin from the track's end is InsetIcon(...)'s; the last slider asks for a wider one."),
+            Text("The icon reports the stage the value is in: muted, low or high, 16 dp in from the track's end."),
             MaterialSlider.Create(() => Level, value => Level = value, name: "Volume", size: MaterialSliderSize.Medium)
                 .InsetIconForValue(value => value <= 0.001 ? Icons.VolumeOff : value < 0.5 ? Icons.VolumeDown : Icons.VolumeUp),
             MaterialSlider.Create(() => Level, value => Level = value, name: "Volume with label", size: MaterialSliderSize.Large)
-                .InsetIconForValue(value => value <= 0.001 ? Icons.VolumeOff : value < 0.5 ? Icons.VolumeDown : Icons.VolumeUp,
-                    margin: 16)
+                .InsetIconForValue(value => value <= 0.001 ? Icons.VolumeOff : value < 0.5 ? Icons.VolumeDown : Icons.VolumeUp)
                 .ValueLabel(() => $"{Level:P0}")).MaxWidth(380).Gap(16)),
         Example("Sizes", Column(
             Sized(0.6, MaterialSliderSize.XSmall, "XS"),
