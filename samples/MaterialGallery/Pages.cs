@@ -640,6 +640,12 @@ sealed partial class SlidersPage : Component
         Example("Range",
             Column(MaterialSlider.Range(() => Start, value => Start = value, () => End, value => End = value),
                 Text(() => $"{Start:P0} – {End:P0}")).MaxWidth(380).Gap(8)),
+        Example("Inset icon and value label", Column(
+            MaterialSlider.Create(() => Level, value => Level = value, name: "Volume")
+                .InsetIcon(Icons.VolumeUp),
+            MaterialSlider.Create(() => Level, value => Level = value, name: "Volume with label", size: MaterialSliderSize.Medium)
+                .InsetIcon(Icons.VolumeUp)
+                .ValueLabel(() => $"{Level:P0}")).MaxWidth(380).Gap(16)),
         Example("Sizes", Column(
             Sized(0.6, MaterialSliderSize.XSmall, "XS"),
             Sized(0.6, MaterialSliderSize.Small, "S"),

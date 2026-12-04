@@ -93,6 +93,9 @@ public sealed class MaterialSliderNode : Layout
     private readonly MaterialSliderMetrics _metrics;
     private readonly MaterialSliderTrack _track;
     private readonly Node _thumb;
+    private VectorPath? _insetIcon;
+    private Node? _valueLabel;
+    private Func<string>? _valueFormat;
 
     private float _travel;
     private float _painted = float.NaN;
@@ -127,7 +130,8 @@ public sealed class MaterialSliderNode : Layout
         _thumb = new MaterialSliderThumb(_metrics);
         _thumb.Style(MaterialSliderStyles.Thumb);
         _track = new MaterialSliderTrack(() => (CurrentFraction, CurrentFraction), () => _steps, () => false,
-            () => _orientation == Orientation.Vertical, () => _topToBottom, () => _centered, () => _metrics)
+            () => _orientation == Orientation.Vertical, () => _topToBottom, () => _centered, () => _metrics,
+            () => _insetIcon)
         {
             PaintsFirst = true,
             FirstNarrowed = () => MaterialSlider.IsNarrowed(this, _thumb, dragging: true),
@@ -135,6 +139,8 @@ public sealed class MaterialSliderNode : Layout
 
         this.AddInteractionFollower(_track);
         _thumb.AddInteractionFollower(_track);
+        // The value label shows while the slider is pressed or its handle focused: both reach this follower.
+        _track.InteractionChanged = RefreshValueLabel;
         AddChild(_track);
         AddChild(_thumb);
         this.Style(MaterialSliderStyles.Root).Cursor(CursorShape.PointingHand).Draggable(OnDrag);
@@ -152,6 +158,73 @@ public sealed class MaterialSliderNode : Layout
 
     /// <summary>The geometry this slider was built with.</summary>
     public MaterialSliderMetrics Metrics => _metrics;
+
+    /// <summary>
+    /// Draws an icon inside the inactive end of the track, 4 dp in from its end at 24 dp square, from the official
+    /// sliders spec's inset-icon configuration. A range or centered slider has no single inactive end, so it draws none.
+    /// </summary>
+    /// <param name="icon">The icon, such as a volume glyph on a volume slider, or <see langword="null"/> for none.</param>
+    public MaterialSliderNode InsetIcon(VectorPath? icon)
+    {
+        _insetIcon = icon;
+        _track.InvalidatePaint();
+        return this;
+    }
+
+    /// <summary>
+    /// Shows the value in a label above the handle while the slider is pressed, dragged or focused, in the inverse
+    /// surface role the official spec gives it. The label's row is reserved above the track only when one is asked for.
+    /// </summary>
+    /// <param name="format">Reads the text of the label; <see langword="null"/> removes the label.</param>
+    public MaterialSliderNode ValueLabel(Func<string>? format)
+    {
+        _valueFormat = format;
+        if (format is null)
+        {
+            if (_valueLabel is not null)
+            {
+                RemoveChildAt(IndexOfChild(_valueLabel));
+                _valueLabel = null;
+            }
+
+            InvalidateOwnLayout();
+            return this;
+        }
+
+        if (_valueLabel is null)
+        {
+            var label = new TextNode { Wrapping = TextWrapping.NoWrap };
+            label.Style(MaterialSliderStyles.ValueLabel);
+            label.IsVisible = false;
+            label.AccessibilityHidden(); // The handle already reports its value.
+            _valueLabel = label;
+            AddChild(label);
+        }
+
+        RefreshValueLabel();
+        return this;
+    }
+
+    /// <summary>
+    /// Shows or hides the value label as the interaction changes, outside the layout pass: a node measured while it was
+    /// hidden keeps its zero size for the rest of that pass, and the label's row would not appear.
+    /// </summary>
+    private void RefreshValueLabel()
+    {
+        if (_valueLabel is null)
+            return;
+        bool shown = ShowsValueLabel;
+        if (_valueLabel.IsVisible == shown)
+            return;
+        _valueLabel.IsVisible = shown;
+        InvalidateOwnLayout();
+        _track.InvalidatePaint();
+    }
+
+    /// <summary>Whether the value label is on show: the slider is pressed, dragged or its handle is focus-visible.</summary>
+    private bool ShowsValueLabel =>
+        _valueLabel is not null &&
+        (GetInteraction() is { IsPressed: true } or { IsKeyPressed: true } || _thumb.GetInteraction() is { IsFocusVisible: true });
 
     private double Change => _steps == 0 ? (_maximum - _minimum) / 100 : (_maximum - _minimum) / (_steps + 1);
 
@@ -203,10 +276,21 @@ public sealed class MaterialSliderNode : Layout
         float extent = vertical
             ? (constraints.HasBoundedHeight ? constraints.MaxHeight : MaterialSliderStyles.DefaultLength)
             : (constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderStyles.DefaultLength);
+
+        // A value label needs its own row above the track; without one nothing is reserved.
+        Size labelSize = default;
+        if (_valueLabel is TextNode label)
+        {
+            label.Content = _valueFormat?.Invoke() ?? "";
+            labelSize = Measure(children, label);
+        }
+
+        float labelRow = labelSize.Height > 0 ? labelSize.Height + MaterialSliderStyles.ValueLabelGap : 0;
         Size own = constraints.Constrain(vertical
             ? new Size(_metrics.HandleLength, extent)
-            : new Size(extent, _metrics.TargetHeight));
-        _travel = MathF.Max(0, (vertical ? own.Height : own.Width) - MaterialSliderMetrics.HandleWidth);
+            : new Size(extent, _metrics.TargetHeight + labelRow));
+        float span = vertical ? MathF.Max(0, own.Height - labelRow) : own.Width;
+        _travel = MathF.Max(0, span - MaterialSliderMetrics.HandleWidth);
 
         // The first layout fixes where the handle is, so that a later change of the value has somewhere to glide from.
         if (!float.IsFinite(_painted))
@@ -216,22 +300,39 @@ public sealed class MaterialSliderNode : Layout
         for (int i = 0; i < children.Count; i++)
         {
             LayoutChild child = children[i];
+            if (ReferenceEquals(child.Node, _valueLabel))
+            {
+                float centred = (MaterialSliderMetrics.HandleWidth / 2) + along - (labelSize.Width / 2);
+                Place(child, Math.Clamp(centred, 0, MathF.Max(0, own.Width - labelSize.Width)), 0,
+                    labelSize.Width, labelSize.Height);
+                continue;
+            }
+
             if (ReferenceEquals(child.Node, _thumb))
             {
                 float width = vertical ? _metrics.HandleLength : MaterialSliderMetrics.HandleWidth;
                 float height = vertical ? MaterialSliderMetrics.HandleWidth : _metrics.HandleLength;
+                float cross = labelRow + (((own.Height - labelRow) - height) / 2);
                 Place(child,
                     vertical ? (own.Width - width) / 2 : along - (width / 2),
-                    vertical ? along - (height / 2) : (own.Height - height) / 2,
+                    vertical ? labelRow + along - (height / 2) : cross,
                     width, height);
+                continue;
             }
-            else
-            {
-                Place(child, 0, 0, own.Width, own.Height);
-            }
+
+            // The track occupies what the label's row leaves.
+            Place(child, 0, labelRow, own.Width, own.Height - labelRow);
         }
 
         return own;
+    }
+
+    private Size Measure(LayoutChildren children, Node node)
+    {
+        for (int i = 0; i < children.Count; i++)
+            if (ReferenceEquals(children[i].Node, node))
+                return children[i].Measure(new Constraints(0, float.PositiveInfinity, 0, float.PositiveInfinity));
+        return default;
     }
 
     private void OnDrag(DragEventArgs e)
@@ -366,7 +467,7 @@ public sealed class MaterialRangeSliderNode : Layout
             .AccessibleName(endName ?? "End");
 
         _track = new MaterialSliderTrack(() => (LowFraction, HighFraction), () => _steps, () => true, () => false,
-            () => true, null, () => _metrics)
+            () => true, null, () => _metrics, static () => null)
         {
             PaintsFirst = true,
             PaintsSecond = true,
@@ -614,13 +715,16 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
     private readonly Func<bool> _topToBottom;
     private readonly Func<bool> _centered;
     private readonly Func<MaterialSliderMetrics> _metrics;
+    private readonly Func<VectorPath?> _insetIcon;
     private Track _glideFirst;
     private Track _glideSecond;
     private AnimationClock? _clock;
 
     public MaterialSliderTrack(Func<(double Low, double High)> fractions, Func<int> steps, Func<bool> range,
-        Func<bool> vertical, Func<bool> topToBottom, Func<bool>? centered, Func<MaterialSliderMetrics> metrics)
+        Func<bool> vertical, Func<bool> topToBottom, Func<bool>? centered, Func<MaterialSliderMetrics> metrics,
+        Func<VectorPath?> insetIcon)
     {
+        _insetIcon = insetIcon;
         _fractions = fractions;
         _steps = steps;
         _range = range;
@@ -686,11 +790,15 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
     public float Painted(bool first, float fraction) =>
         first ? Shown(ref _glideFirst, fraction) : Shown(ref _glideSecond, fraction);
 
-    /// <summary>A handle's press, focus or drag redraws the hands it draws.</summary>
+    /// <summary>Runs when the slider's interaction state changes, for the parts the slider lays out from it.</summary>
+    public Action? InteractionChanged { get; set; }
+
+    /// <summary>A handle's press, focus or drag redraws the hands it draws, and tells the slider.</summary>
     protected override void OnStateSourceChanged()
     {
         base.OnStateSourceChanged();
         InvalidatePaint();
+        InteractionChanged?.Invoke();
     }
 
     protected override Size MeasureContent(LayoutPass pass, in Constraints constraints, in Edges padding) =>
@@ -772,6 +880,18 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         else
         {
             PaintSegment(context, 0, first - gap, inactive, region, metrics);
+        }
+
+        // An inset icon sits inside the inactive end of a single-value track, 4 dp in from its end at 24 dp square.
+        if (_insetIcon() is { } icon && !range && !_centered())
+        {
+            const float IconSize = 24;
+            const float IconInset = 4;
+            float across = cross + ((thickness - IconSize) / 2);
+            // The inactive end is the far one: a standard slider fills from its origin towards the handle.
+            float from = offset + length - IconInset - IconSize;
+            Color ink = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledInactive : MaterialColors.OnSecondaryContainer);
+            context.FillPath(icon, vertical ? new Point(across, from) : new Point(from, across), IconSize / 24f, ink);
         }
 
         // Stops mark the ends of the track, the far one always and the near one only when a handle can reach past it.

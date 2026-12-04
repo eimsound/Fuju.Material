@@ -795,4 +795,72 @@ public sealed class MaterialSliderTests
             Assert.AreEqual(MaterialSliderMetrics.HandleWidth, thumb.Height, 0.01f, $"{size}: and stays 4 px thick");
         }
     }
+
+    [TestMethod]
+    public void AnInsetIconIsDrawnInsideTheInactiveEndOfTheTrack()
+    {
+        var value = new Signal<double>(0.25);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume");
+        using UITest ui = UITest.Mount(
+            () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            new Size(320, 120));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(slider);
+        Image plain = ui.Capture().Crop(0, 0, (int)bounds.Right + 4, (int)bounds.Bottom + 4);
+
+        slider.InsetIcon(Glyphs.Checkmark);
+        ui.RunUntilIdle();
+        Image withIcon = ui.Capture().Crop(0, 0, (int)bounds.Right + 4, (int)bounds.Bottom + 4);
+
+        // The icon is 24 px square, 4 px inside the track's far end, centred in its thickness.
+        int left = (int)(bounds.Right - 4 - 24);
+        int top = (int)(bounds.Y + ((bounds.Height - 24) / 2));
+        int changed = 0;
+        for (int x = left; x < left + 24; x++)
+            for (int y = top; y < top + 24; y++)
+                if (Pixel.Distance(plain[x, y], withIcon[x, y]) > 2)
+                    changed++;
+
+        Assert.IsGreaterThan(0, changed, "the icon paints inside its 24 px box at the track's inactive end");
+        Assert.IsTrue(Pixel.Distance(plain[(int)bounds.X + 2, (int)(bounds.Y + (bounds.Height / 2))],
+            withIcon[(int)bounds.X + 2, (int)(bounds.Y + (bounds.Height / 2))]) <= 2,
+            "and nothing is painted at the track's other end");
+    }
+
+    [TestMethod]
+    public void TheValueLabelAppearsWhileTheSliderIsPressed()
+    {
+        var value = new Signal<double>(0.4);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume")
+            .ValueLabel(() =>
+                Math.Round(value.Value * 100).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%");
+        Color surface = MaterialTheme.Light.Get(MaterialColors.Surface);
+        using UITest ui = UITest.Mount(
+            () => Column(slider).Padding(20).Background(surface), new Size(320, 140));
+        ui.RunUntilIdle();
+
+        // The label's row is reserved only while it is shown, so the slider's height is the label's presence too.
+        Rect resting = UITest.BoundsOf(slider);
+        Assert.AreEqual(MaterialSliderMetrics.For(MaterialSliderSize.XSmall).TargetHeight, resting.Height, 0.01f,
+            "no label row at rest");
+
+        ui.Window.Down(new Point(resting.X + 40, resting.Y + (resting.Height / 2)));
+        ui.RunAnimations();
+        Rect pressed = UITest.BoundsOf(slider);
+        Assert.IsTrue(pressed.Height > resting.Height, "pressing reserves the label's row");
+
+        // The label is painted in the new row, above the track, in the inverse surface role.
+        Image shot = ui.Capture();
+        Pixel expected = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.InverseSurface));
+        int painted = 0;
+        for (int x = (int)pressed.X; x < (int)pressed.Right; x++)
+            for (int y = (int)pressed.Y; y < (int)(pressed.Y + (pressed.Height - resting.Height)); y++)
+                if (Pixel.Distance(shot[x, y], expected) <= 2)
+                    painted++;
+        Assert.IsGreaterThan(0, painted, "the label is drawn in its row in the inverse surface role");
+
+        ui.Window.Up(new Point(resting.X + 40, resting.Y + (resting.Height / 2)));
+        ui.RunAnimations();
+        Assert.AreEqual(resting.Height, UITest.BoundsOf(slider).Height, 0.01f, "releasing takes the row away again");
+    }
 }

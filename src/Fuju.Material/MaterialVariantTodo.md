@@ -62,13 +62,17 @@ change, not as a separate example.
 - Tests: `TheSizeScaleSetsTheTrackHandleAndHeight` and `AVerticalSliderTakesTheSizeAcrossItsAxis` measure every size's
   painted band, handle bounds and target height; the 27 existing slider tests pass unchanged.
 
-### [ ] Inset icon and value label
-- Reference: `Slider.kt` `InsetIcon`, value label on `inverseSurface`.
-- Today: neither.
-- Plan: `.InsetIcon(path)` drawn inside the inactive end (only Standard M/L/XL per official guidance) and a value label
-  shown while dragging or focused, hidden under reduced motion.
-- Tests: the icon is inset 4 dp from the track end and hidden below M; the label appears on press/drag, shows the value
-  with its token formatting, and disappears on release.
+### [x] Inset icon and value label
+- Reference: neither is in the pinned 1.5.0 source; both are official Expressive configurations (inset icon inside the
+  inactive track end, value label on the inverse surface above the handle).
+- Landed: `.InsetIcon(path)` draws the glyph 24 px square, 4 dp inside the inactive end at OnSecondaryContainer (a range
+  or centered slider has no single inactive end, so it draws none); `.ValueLabel(Func<string>)` reserves a row above the
+  track in InverseSurface/InverseOnSurface and shows it while the slider is pressed, dragged or the handle focused. The
+  label's visibility is set outside the layout pass — a node measured while hidden keeps its zero size for the rest of
+  that pass — and its row is what makes the slider grow.
+- Tests: `AnInsetIconIsDrawnInsideTheInactiveEndOfTheTrack` (the 24 px box at the far end changes, the other end does
+  not) and `TheValueLabelAppearsWhileTheSliderIsPressed` (row appears, inverse-surface pixels are painted, row goes away
+  on release).
 
 ### [ ] Custom thumb/track hooks
 - Reference: `SliderDefaults.Thumb`, `SliderDefaults.Track`.
@@ -204,7 +208,7 @@ is built; this list is what to add to the Gallery once it exists.
 | Segmented | single choice, multiple choices | — |
 | Choice controls (checkbox, radio, switch) | two-state, mixed, disabled, switch icons | checkbox error state (not implemented) |
 | Chips | assist, suggestion, filter, removable input, elevated three | — |
-| Sliders | continuous, discrete, range, vertical, centered, XS–XL sizes | inset icon, value label (not implemented) |
+| Sliders | continuous, discrete, range, vertical, centered, XS–XL sizes, inset icon, value label | — |
 | Text fields | filled, outlined with adornments, error, multiline, read-only, counter, label above, secure field, exposed dropdown | — |
 | Search | docked suggestions, full-screen | docked/top bars, contained expanded (not implemented) |
 | Time picker | clock and input in 12/24 hour, dialog draft | scroll picker (not implemented) |

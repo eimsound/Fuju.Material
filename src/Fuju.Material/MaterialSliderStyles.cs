@@ -27,7 +27,10 @@ public static class MaterialSliderStyles
     /// <summary>The extent used when a slider has no bounded length, in logical pixels. Ours: 200.</summary>
     public const float DefaultLength = 200;
 
-    private static Style? s_root, s_thumb;
+    /// <summary>The gap between a value label and the track, in logical pixels.</summary>
+    public const float ValueLabelGap = 4;
+
+    private static Style? s_root, s_thumb, s_valueLabel;
 
     // Source: SliderTokens.kt, FocusHandleWidth and PressedHandleWidth (2 dp); HoverHandleWidth and HandleWidth (4 dp).
 
@@ -37,6 +40,16 @@ public static class MaterialSliderStyles
     /// <summary>The thumb focus indicator; the thumb paints its own stateful pill.</summary>
     public static Style Thumb => s_thumb ??= Freeze(new Style()
         .FocusVisible(static s => s.FocusVisual()));
+
+    /// <summary>
+    /// The value label a slider shows while it is pressed, dragged or focused: InverseSurface behind InverseOnSurface
+    /// text, from the official sliders spec's value-label configuration.
+    /// </summary>
+    public static Style ValueLabel => s_valueLabel ??= Freeze(new Style()
+        .Background(MaterialColors.InverseSurface).Foreground(MaterialColors.InverseOnSurface)
+        .CornerRadius(MaterialShapes.Small)
+        .Padding(new Insets(8, 4, 8, 4))
+        .TextStyle(MaterialTypography.LabelMedium));
 
     // The track itself is painted by the slider node, which draws its segments, stop marks and ticks with the corner
     // radii Compose's default track uses; there is no single style for a shape that changes per segment.
