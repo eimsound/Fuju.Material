@@ -73,18 +73,19 @@ change, not as a separate example.
 - The **stop mark** belongs to the inactive track: `Slider.kt` draws each stop indicator inside the branch that paints
   the inactive segment it marks, so a handle at an end takes the mark away. The marks are therefore drawn only while
   their end is longer than the corner inset.
-- The **inset icon** sits inside the track at its own **leading** end (the end the value grows from), with a 4 dp margin
-  from the track's end and edges at 24 dp square — the anatomy the official sliders spec's inset-icon configuration
-  shows, a volume glyph at the low end. It is drawn **last**, above the handles, so a handle arriving at that end passes
-  under it instead of hiding it, and it takes the role that contrasts with what is under it (`OnPrimary` over the active
-  track or a handle, `OnSecondaryContainer` over the inactive one). The far end never affects it, so it cannot meet the
-  far stop mark.
-- The icon is scaled to the track when that leaves it at least 12 dp, and omitted when it would not: the official
-  spec gives it to the medium, large and extra-large sizes, and an XS track cannot hold a glyph with a margin.
-- Tests: `AnInsetIconSitsInsideTheTrackAtItsLeadingEndWithAMargin` (painted inside its 24 px box with its margin and
-  nowhere else), `TheInsetIconStaysAtTheEndTheHandleReaches` (a handle at 3 percent does not hide it),
-  `ARangeSliderMarksBothEndsWhereTheTrackIsInactive` (a mark in the active role at each end, the inactive role between
-  them) and `TheValueLabelAppearsWhileTheSliderIsPressed`.
+- The **inset icon** is a design decision of ours, since the pinned source has no such parameter and the official page
+  states only its configuration. It sits inside the **inactive end** of the track, 4 dp in from that end and from the
+  track's edges at 24 dp square, and it reports the **stage** the value is in: `InsetIcon(Func<double, VectorPath?>)`
+  picks the glyph (a volume slider shows muted, low and high glyphs), so the icon changes as the value crosses a stage
+  rather than disappearing. It is drawn last, above the handles, and never hides: over the active track or a handle it
+  takes `OnPrimary` (the inverted role), over the inactive track `OnSecondaryContainer`. The end it occupies keeps no
+  stop mark, which is how the two never overlap. A range or centered slider has no single inactive end and draws none.
+- The icon is scaled to the track when that leaves it at least 12 dp, and omitted when it would not: the official spec
+  gives it to the medium, large and extra-large sizes, and an XS track cannot hold a glyph with a margin.
+- Tests: `AnInsetIconSitsInsideTheInactiveEndWithAMargin` (painted inside its 24 px box, nothing else changes, and the
+  stop mark at that end is gone), `TheInsetIconChangesWhenTheValueCrossesAStage`, `TheInsetIconInvertsOverTheActiveTrack`
+  (on-secondary-container on the inactive track, on-primary once the fill reaches it),
+  `ARangeSliderMarksBothEndsWhereTheTrackIsInactive` and `TheValueLabelAppearsWhileTheSliderIsPressed`.
 
 ### [ ] Custom thumb/track hooks
 - Reference: `SliderDefaults.Thumb`, `SliderDefaults.Track`.

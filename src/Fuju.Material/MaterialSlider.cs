@@ -94,7 +94,7 @@ public sealed class MaterialSliderNode : Layout
     private readonly MaterialSliderMetrics _metrics;
     private readonly MaterialSliderTrack _track;
     private readonly Node _thumb;
-    private VectorPath? _insetIcon;
+    private Func<double, VectorPath?>? _insetIcon;
     private Node? _valueLabel;
     private Func<string>? _valueFormat;
 
@@ -132,7 +132,7 @@ public sealed class MaterialSliderNode : Layout
         _thumb.Style(MaterialSliderStyles.Thumb);
         _track = new MaterialSliderTrack(() => (CurrentFraction, CurrentFraction), () => _steps, () => false,
             () => _orientation == Orientation.Vertical, () => _topToBottom, () => _centered, () => _metrics,
-            () => _insetIcon)
+            () => _insetIcon?.Invoke(CurrentValue))
         {
             PaintsFirst = true,
             FirstNarrowed = () => MaterialSlider.IsNarrowed(this, _thumb, dragging: true),
@@ -165,9 +165,18 @@ public sealed class MaterialSliderNode : Layout
     /// sliders spec's inset-icon configuration. A range or centered slider has no single inactive end, so it draws none.
     /// </summary>
     /// <param name="icon">The icon, such as a volume glyph on a volume slider, or <see langword="null"/> for none.</param>
-    public MaterialSliderNode InsetIcon(VectorPath? icon)
+    public MaterialSliderNode InsetIcon(VectorPath? icon) => InsetIcon(icon is null ? null : _ => icon);
+
+    /// <summary>
+    /// Draws the icon a value asks for inside the inactive end of the track, 4 dp in from its end and from the track's
+    /// edges: a volume slider shows a quieter glyph at the low stages and a louder one higher up, so the icon reports the
+    /// state the value is in. The icon is drawn above the track and never hides: over the active track or a handle it
+    /// takes the OnPrimary role, over the inactive track OnSecondaryContainer.
+    /// </summary>
+    /// <param name="iconForValue">Reads the icon for the current value, or <see langword="null"/> for none.</param>
+    public MaterialSliderNode InsetIcon(Func<double, VectorPath?>? iconForValue)
     {
-        _insetIcon = icon;
+        _insetIcon = iconForValue;
         _track.InvalidatePaint();
         return this;
     }
@@ -725,7 +734,7 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
     private readonly Func<bool> _topToBottom;
     private readonly Func<bool> _centered;
     private readonly Func<MaterialSliderMetrics> _metrics;
-    private readonly Func<VectorPath?> _insetIcon;
+    private readonly Func<VectorPath?> _insetIconForCurrentValue;
     private Track _glideFirst;
     private Track _glideSecond;
     private AnimationClock? _clock;
@@ -734,7 +743,7 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         Func<bool> vertical, Func<bool> topToBottom, Func<bool>? centered, Func<MaterialSliderMetrics> metrics,
         Func<VectorPath?> insetIcon)
     {
-        _insetIcon = insetIcon;
+        _insetIconForCurrentValue = insetIcon;
         _fractions = fractions;
         _steps = steps;
         _range = range;
@@ -898,7 +907,8 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         float nearInactive = first - gap;
         float farInactive = length - (second + gap);
         bool nearMark = (range || _centered()) && nearInactive > corner;
-        bool farMark = farInactive > corner;
+        bool hasIcon = InsetIconFor(low) is not null && !range && !_centered();
+        bool farMark = farInactive > corner && !hasIcon;
 
         // A stop mark sits a corner's width inside the track's own end it belongs to.
         if (farMark)
@@ -931,29 +941,34 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         if (PaintsSecond)
             PaintHandle(context, highAlong, SecondNarrowed(), handle, region, metrics);
 
-        // An inset icon sits inside the track at its own leading end, with a margin from the track's edges. The official
-        // sliders spec gives it to the medium, large and extra-large sizes, whose track can hold a 24 dp glyph with that
-        // margin; it is drawn last so a handle arriving at that end passes under it rather than hiding it, and it takes
-        // the role that contrasts with whatever is under it.
-        if (_insetIcon() is { } inset && !range && !_centered())
+        // An inset icon sits inside the inactive end of the track, with a 4 dp margin from its end and the track's edges.
+        // It reports the value's stage (the caller picks the glyph) and never hides: drawn last, above the handles, in
+        // OnPrimary once the active track or a handle is under it and OnSecondaryContainer while it sits on the
+        // inactive track. The end it occupies is the end of the track, so no stop mark is drawn there as well.
+        if (InsetIconFor(low) is { } inset && !range && !_centered())
         {
             float size = MathF.Min(IconSize, thickness - (2 * IconInset));
             if (size >= IconMinimumSize)
             {
                 float direction = origin <= 0.01f ? 1 : -1;
-                float edge = origin + (direction * IconInset);
-                float left = MathF.Min(edge, edge + (direction * size));
+                float edge = origin + (direction * (length - IconInset));
+                float left = MathF.Min(edge, edge - (direction * size));
                 float across = cross + ((thickness - size) / 2);
-                bool overHandle = MathF.Abs(lowAlong - edge) < (size / 2) + MaterialSliderMetrics.HandleWidth;
-                bool overActive = lowAlong - gap >= IconInset + (size / 2);
+                float iconMiddle = left + (size / 2);
+                float fillReach = direction > 0 ? MathF.Max(lowAlong, highAlong) + gap : MathF.Min(lowAlong, highAlong) - gap;
+                bool underFill = direction > 0 ? fillReach >= iconMiddle : fillReach <= iconMiddle;
+                bool underHandle = MathF.Abs(lowAlong - iconMiddle) <= (size / 2) + (MaterialSliderMetrics.HandleWidth / 2);
                 ColorToken ink = context.IsDisabled
                     ? MaterialSliderTokens.DisabledInactive
-                    : overHandle || overActive ? MaterialColors.OnPrimary : MaterialColors.OnSecondaryContainer;
+                    : underFill || underHandle ? MaterialColors.OnPrimary : MaterialColors.OnSecondaryContainer;
                 context.FillPath(inset, vertical ? new Point(across, left) : new Point(left, across),
                     size / IconSize, context.Theme.Get(ink));
             }
         }
     }
+
+    /// <summary>The icon the caller's stage function gives for a value, or none.</summary>
+    private VectorPath? InsetIconFor(double value) => _insetIconForCurrentValue();
 
     /// <summary>Where a tick sits along the axis in drawing order, mirrored for right-to-left layout.</summary>
     private static float TickPosition(double fraction, float length, float corner, bool vertical, bool topToBottom,

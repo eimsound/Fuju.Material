@@ -797,9 +797,9 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
-    public void AnInsetIconSitsInsideTheTrackAtItsLeadingEndWithAMargin()
+    public void AnInsetIconSitsInsideTheInactiveEndWithAMargin()
     {
-        var value = new Signal<double>(0.75);
+        var value = new Signal<double>(0.25);
         MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
             size: MaterialSliderSize.Medium);
         using UITest ui = UITest.Mount(
@@ -809,52 +809,99 @@ public sealed class MaterialSliderTests
         Rect bounds = UITest.BoundsOf(slider);
         Image plain = ui.Capture().Crop(0, 0, 320, 140);
 
-        slider.InsetIcon(Glyphs.Checkmark);
+        slider.InsetIcon(Glyphs.ValidationSuccess);
         ui.RunUntilIdle();
         Image withIcon = ui.Capture().Crop(0, 0, 320, 140);
 
-        // The icon is 24 px square, 4 px in from the leading end and from the track's edges.
-        int left = (int)(bounds.X + 4);
+        // The icon is 24 px square, 4 px in from the inactive end and from the track's edges. The track's own ends are
+        // inset by half a handle's width, so the box ends there.
+        float trackRight = bounds.X + bounds.Width - MaterialSliderMetrics.HandleWidth;
+        int right = (int)(trackRight - 4);
         int top = (int)(bounds.Y + 4);
         int changed = 0;
-        int elsewhere = 0;
+        int stray = 0;
         for (int x = 0; x < 320; x++)
             for (int y = 0; y < 140; y++)
             {
                 if (Pixel.Distance(plain[x, y], withIcon[x, y]) <= 2)
                     continue;
-                if (x >= left && x < left + 24 && y >= top && y < top + 24)
+                if (x >= right - 24 && x < right && y >= top && y < top + 24)
                     changed++;
                 else
-                    elsewhere++;
+                    stray++;
             }
 
         Assert.IsGreaterThan(0, changed, "the icon paints inside its 24 px box with a margin from the track's edges");
-        Assert.AreEqual(0, elsewhere, "and nowhere else, so it cannot meet the far stop mark");
+        Assert.AreEqual(0, stray, "and nothing else changes");
+
+        // The end it occupies keeps no stop mark: that dot's centre is no longer painted in the active role.
+        int corner = (int)MaterialSliderMetrics.For(MaterialSliderSize.Medium).TrackCorner;
+        int row = (int)(bounds.Y + (bounds.Height / 2));
+        Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
+        Assert.IsFalse(Pixel.Distance(ui.Capture()[(int)(trackRight - corner), row], active) <= 2,
+            "the icon takes the place of the stop mark at its end");
     }
 
     [TestMethod]
-    public void TheInsetIconStaysAtTheEndTheHandleReaches()
+    public void TheInsetIconChangesWhenTheValueCrossesAStage()
     {
-        var value = new Signal<double>(0.03);
+        var value = new Signal<double>(0.25);
         MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
-            size: MaterialSliderSize.Medium);
+                size: MaterialSliderSize.Large)
+            .InsetIcon(v => v < 0.5 ? Glyphs.Dash : Glyphs.Checkmark);
+        using UITest ui = UITest.Mount(
+            () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            new Size(320, 180));
+        ui.RunUntilIdle();
+
+        Rect bounds = UITest.BoundsOf(slider);
+        int left = (int)(bounds.Right - 28);
+        int top = (int)(bounds.Y + 4);
+        Image low = ui.Capture().Crop(left, top, 24, 24);
+
+        value.Value = 0.75;
+        ui.RunAnimations();
+        Image high = ui.Capture().Crop(left, top, 24, 24);
+
+        CollectionAssert.AreNotEqual(low.Bytes, high.Bytes,
+            "the glyph follows the stage the value is in, without the icon going away");
+    }
+
+    [TestMethod]
+    public void TheInsetIconInvertsOverTheActiveTrack()
+    {
+        var value = new Signal<double>(0.25);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+                size: MaterialSliderSize.Medium)
+            .InsetIcon(Glyphs.Checkmark);
         using UITest ui = UITest.Mount(
             () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
             new Size(320, 140));
         ui.RunUntilIdle();
-        Image plain = ui.Capture().Crop(0, 0, 320, 140);
-        slider.InsetIcon(Glyphs.Checkmark);
-        ui.RunUntilIdle();
-        Image withIcon = ui.Capture().Crop(0, 0, 320, 140);
 
-        int changed = 0;
-        for (int x = 0; x < 320; x++)
-            for (int y = 0; y < 140; y++)
-                if (Pixel.Distance(plain[x, y], withIcon[x, y]) > 2)
-                    changed++;
+        Rect bounds = UITest.BoundsOf(slider);
+        Pixel normal = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnSecondaryContainer));
+        Pixel inverted = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnPrimary));
 
-        Assert.IsGreaterThan(0, changed, "the handle passes under the icon rather than hiding it");
+        // On the inactive track the glyph keeps the on-secondary-container role.
+        Assert.IsGreaterThan(0, Count(ui, bounds, normal), "the glyph is drawn on the inactive track in its own role");
+
+        value.Value = 0.98;
+        ui.RunAnimations();
+        Assert.IsGreaterThan(0, Count(ui, bounds, inverted),
+            "and switches to the on-primary role once the active track reaches it");
+    }
+
+    /// <summary>How many pixels of the slider's own box carry the given colour.</summary>
+    private static int Count(UITest ui, Rect bounds, Pixel expected)
+    {
+        Image shot = ui.Capture();
+        int count = 0;
+        for (int x = (int)bounds.X; x < (int)bounds.Right; x++)
+            for (int y = (int)bounds.Y; y < (int)bounds.Bottom; y++)
+                if (Pixel.Distance(shot[x, y], expected) <= 2)
+                    count++;
+        return count;
     }
 
     [TestMethod]
