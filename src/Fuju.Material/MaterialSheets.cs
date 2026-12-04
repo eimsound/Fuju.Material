@@ -14,11 +14,116 @@ public static class MaterialBottomSheet
 {
     /// <summary>Maximum width of a modal bottom sheet.</summary>
     public const float MaximumWidth = 640;
+    /// <summary>Creates a standard bottom sheet alongside the caller's content.</summary>
+    public static Node Standard(Node content, Node sheet, Action onClose, MaterialBottomSheetState? state = null)
+    {
+        ArgumentNullException.ThrowIfNull(content); ArgumentNullException.ThrowIfNull(sheet); ArgumentNullException.ThrowIfNull(onClose);
+        state ??= new MaterialBottomSheetState();
+        Node handle = Stack(Text("━").TextStyle(MaterialTypography.LabelLarge)).MinHeight(48).Padding(new Insets(12, 8))
+            .Clickable(state.Toggle).Focusable().Role(SemanticRole.Button).AccessibleName("Expand bottom sheet")
+            .TestId("material-bottom-sheet-handle");
+        Node close = Stack(Text("Close").TextStyle(MaterialTypography.LabelLarge)).MinHeight(48).Padding(new Insets(12, 8)).Clickable(onClose)
+            .Focusable().Role(SemanticRole.Button).AccessibleName("Close Bottom sheet").TestId("material-sheet-close");
+        var panel = new MaterialStandardBottomPanel(sheet, handle, close, state, MaximumWidth)
+            .Background(MaterialColors.SurfaceContainerLow)
+            .CornerRadius(new RelativeCornerRadii(28, 28, 0, 0)).TestId("material-sheet-surface");
+        panel.Role(SemanticRole.Dialog).Semantics(s => s.Name("Bottom sheet").Modal(false));
+        return new MaterialStandardBottomLayout(content, panel, MaximumWidth, state);
+    }
     /// <summary>Shows a modal bottom sheet over the current window and returns a handle to close it.</summary>
     public static MaterialSheetSession Show(WindowHost host, Node content, string accessibleName = "Bottom sheet", Action? onDismiss = null)
     {
         ArgumentNullException.ThrowIfNull(host); ArgumentNullException.ThrowIfNull(content);
         return MaterialSheetSession.Show(host, content, SheetEdge.Bottom, accessibleName, onDismiss);
+    }
+}
+
+internal sealed class MaterialStandardBottomPanel : Layout
+{
+    private readonly MaterialBottomSheetState _state;
+    public MaterialStandardBottomPanel(Node body, Node handle, Node close, MaterialBottomSheetState state, float maxWidth)
+    {
+        _state = state; AddChild(handle); AddChild(close); AddChild(body);
+        handle.OnControlKeyDown(e =>
+        {
+            if (e.Kind != KeyEventKind.Down) return;
+            if (e.Key.Named is NamedKey.ArrowUp or NamedKey.ArrowDown or NamedKey.Enter || e.Key == Key.Space)
+            { _state.SetExpanded(e.Key.Named == NamedKey.ArrowUp || !_state.IsExpanded && e.Key.Named != NamedKey.ArrowDown); e.Handled = true; }
+        }, first: true);
+        handle.Draggable(e =>
+        {
+            if (e.Phase == DragPhase.Moved && Math.Abs(e.Total.Y) >= 24) _state.SetExpanded(e.Total.Y < 0);
+        });
+        handle.TestId("material-bottom-sheet-handle");
+    }
+    protected override Size Arrange(LayoutChildren children, Constraints constraints)
+    {
+        Size size = constraints.Constrain(constraints.HasBoundedWidth ? new Size(constraints.MaxWidth, constraints.MaxHeight) : children[2].Measure(constraints));
+        float width = size.Width, height = size.Height;
+        float buttonWidth = Math.Min(width / 2, 180);
+        children[0].Measure(Constraints.Tight(new Size(buttonWidth, Math.Min(48, height)))); children[0].Place(0, 0);
+        children[1].Measure(Constraints.Tight(new Size(buttonWidth, Math.Min(48, height)))); children[1].Place(width - buttonWidth, 0);
+        float bodyHeight = Math.Max(0, height - 48);
+        children[2].Measure(new Constraints(width, width, 0, bodyHeight)); children[2].Place(0, 48);
+        return size;
+    }
+}
+
+/// <summary>Observable two-stop state for a standard bottom sheet.</summary>
+public sealed class MaterialBottomSheetState
+{
+    private bool _expanded;
+    /// <summary>Whether the expanded stop is selected.</summary>
+    public bool IsExpanded => _expanded;
+    internal event Action<bool>? Changed;
+    /// <summary>Changes the selected stop.</summary>
+    public void SetExpanded(bool expanded) { if (_expanded == expanded) return; _expanded = expanded; Changed?.Invoke(expanded); }
+    /// <summary>Switches between peek and expanded stops.</summary>
+    public void Toggle() => SetExpanded(!_expanded);
+}
+
+/// <summary>Reserves vertical room for a standard bottom sheet while keeping the primary content usable.</summary>
+internal sealed class MaterialStandardBottomLayout : Layout
+{
+    private readonly float _maxWidth;
+    private readonly MaterialBottomSheetState _state;
+    private float _heightProgress;
+    private Animated<float>? _height;
+    private Effect? _heightEffect;
+    public MaterialStandardBottomLayout(Node content, Node panel, float maxWidth, MaterialBottomSheetState state) { _maxWidth = maxWidth; _state = state; AddChild(content); AddChild(panel); }
+    protected override void OnMount()
+    {
+        _heightProgress = _state.IsExpanded ? 1 : 0;
+        _height = Animated.Create(_heightProgress, WindowHost?.Clock);
+        _state.Changed += SetExpanded;
+        _heightEffect = Effect.Start(() => { _heightProgress = _height!.Value; InvalidateLayout(); });
+    }
+    protected override void OnUnmount()
+    {
+        _state.Changed -= SetExpanded; _heightEffect?.Dispose(); _heightEffect = null;
+        _height?.Stop(); _height = null;
+    }
+    private void SetExpanded(bool expanded)
+    {
+        float target = expanded ? 1 : 0;
+        if (_height is null) { _heightProgress = target; InvalidateLayout(); return; }
+        if (WindowHost?.Clock.ReducesMotion == true) { _height.SnapTo(target); _heightProgress = target; InvalidateLayout(); }
+        else _ = _height.AnimateTo(target, MaterialMotion.SpatialFast);
+    }
+    protected override Size Arrange(LayoutChildren children, Constraints constraints)
+    {
+        float width = constraints.HasBoundedWidth ? constraints.MaxWidth : Math.Max(children[0].Measure(constraints).Width, _maxWidth);
+        float height = constraints.HasBoundedHeight ? constraints.MaxHeight : children[0].Measure(constraints).Height + children[1].Measure(constraints).Height;
+        Size size = constraints.Constrain(new Size(width, height));
+        float panelWidth = Math.Min(size.Width, _maxWidth);
+        children[0].Measure(new Constraints(size.Width, size.Width, size.Height, size.Height)); children[0].Place(0, 0);
+        float maxPanelHeight = Math.Min(size.Height, 720);
+        float expandedHeight = Math.Min(maxPanelHeight, Math.Max(144, size.Height * .9f));
+        float peekHeight = Math.Min(expandedHeight, Math.Max(96, Math.Min(192, size.Height * .32f)));
+        float panelHeight = peekHeight + (expandedHeight - peekHeight) * Math.Clamp(_heightProgress, 0, 1);
+        children[1].Measure(Constraints.Tight(new Size(panelWidth, panelHeight)));
+        children[1].Place((size.Width - panelWidth) / 2, Math.Max(0, size.Height - panelHeight));
+        return size;
     }
 }
 
@@ -51,19 +156,32 @@ internal enum SheetEdge { Bottom, Side }
 public sealed class MaterialSheetSession : IDisposable
 {
     private readonly WindowHost _host; private readonly Node _overlay; private readonly Action? _onDismiss;
-    private readonly Node? _returnFocus; private bool _closed;
+    private readonly Node? _returnFocus; private bool _closed, _closing;
     private readonly Node _content; private readonly ScrollViewNode _scroll;
     private MaterialSheetSession(WindowHost host, Node overlay, Action? onDismiss, Node content, ScrollViewNode scroll)
     { _host = host; _overlay = overlay; _onDismiss = onDismiss; _returnFocus = host.FocusedNode ?? host.LastFocused; _content = content; _scroll = scroll; }
-    /// <summary>Whether the sheet is still open.</summary>
+    /// <summary>Whether the sheet has not yet completed dismissal, including while its exit transition runs.</summary>
     public bool IsOpen => !_closed;
-    /// <summary>Dismisses the sheet and invokes the dismiss callback.</summary>
-    public void Close() => Dismiss(true);
-    /// <summary>Dismisses the sheet without invoking the dismiss callback.</summary>
-    public void Dispose() => Dismiss(false);
-    private void Dismiss(bool notify)
+    /// <summary>Reverses an in-progress dismissal while retaining the same modal content and focus scope.</summary>
+    /// <remarks>Throws after dismissal has completed and the content has been detached.</remarks>
+    public void Reopen()
     {
-        if (_closed) return; _closed = true; _host.RemoveOverlay(_overlay); _scroll.Detach(_content);
+        if (_closed) throw new InvalidOperationException("A completed sheet session cannot be reopened.");
+        _closing = false;
+        _ = ((MaterialModalSheetLayout)_overlay).Progress.AnimateTo(1, MaterialMotion.SpatialDefault);
+    }
+    /// <summary>Starts an animated dismissal and invokes the dismiss callback once after the exit completes.</summary>
+    /// <remarks>Completion is asynchronous when motion is enabled; the modal overlay remains mounted and owns input and focus until then. When the host clock reduces motion, dismissal completes synchronously.</remarks>
+    public void Close() => _ = Dismiss(true);
+    /// <summary>Dismisses the sheet without invoking the dismiss callback.</summary>
+    public void Dispose() => _ = Dismiss(false, immediate: true);
+    private async Task Dismiss(bool notify, bool immediate = false)
+    {
+        if (_closed || _closing && !immediate) return;
+        _closing = true;
+        bool finished = immediate || _host.Clock.ReducesMotion || await ((MaterialModalSheetLayout)_overlay).Progress.AnimateTo(0, MaterialMotion.SpatialDefault);
+        if (!finished || _closed) return;
+        _closed = true; _host.RemoveOverlay(_overlay); _scroll.Detach(_content);
         if (_returnFocus is { IsMounted: true, IsFocusable: true }) _returnFocus.Focus();
         if (notify) _onDismiss?.Invoke();
     }
@@ -71,13 +189,15 @@ public sealed class MaterialSheetSession : IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         MaterialSheetSession? session = null;
-        Node scrim = Stack().Background(MaterialColors.Scrim).Opacity(.32f)
+        var transition = new MaterialModalSheetLayout(edge,
+            edge == SheetEdge.Bottom ? MaterialBottomSheet.MaximumWidth : MaterialSideSheet.MaximumWidth, rightToLeft, host);
+        Node scrim = Stack().Background(MaterialColors.Scrim).Opacity(() => transition.Progress.Value * .32f)
             .Clickable(() => session?.Close()).Focusable(false).TabStop(false).AccessibilityHidden().TestId("material-sheet-scrim");
         ScrollViewNode scroll = ScrollView(content, ScrollAxes.Vertical);
         Node panel = Surface(content, edge == SheetEdge.Bottom ? MaterialBottomSheet.MaximumWidth : MaterialSideSheet.MaximumWidth, name, () => session?.Close(), edge, rightToLeft, scroll, allowDrag: true)
             .TestId(edge == SheetEdge.Bottom ? "material-bottom-sheet" : "material-side-sheet");
-        Node overlay = new MaterialModalSheetLayout(scrim, panel, edge,
-            edge == SheetEdge.Bottom ? MaterialBottomSheet.MaximumWidth : MaterialSideSheet.MaximumWidth, rightToLeft, host);
+        transition.SetChildren(scrim, panel);
+        Node overlay = transition;
         overlay.FocusScope(contain: true).TestId("material-sheet-overlay")
             .Role(SemanticRole.Dialog).Semantics(s => s.Name(name).Modal(true));
         void Escape(KeyEventArgs e)
@@ -87,6 +207,7 @@ public sealed class MaterialSheetSession : IDisposable
         overlay.OnControlKeyDown(Escape, first: true);
         session = new MaterialSheetSession(host, overlay, onDismiss, content, scroll);
         host.ShowOverlay(overlay, modal: true);
+        _ = transition.Progress.AnimateTo(1, MaterialMotion.SpatialDefault);
         if (!FocusFirstFocusable(content))
         {
             panel.Focus();
@@ -146,8 +267,10 @@ internal sealed class MaterialSheetSurfaceLayout : Layout
 internal sealed class MaterialModalSheetLayout : Layout
 {
     private readonly SheetEdge _edge; private readonly float _maxWidth; private readonly WindowHost _host;
-    public MaterialModalSheetLayout(Node scrim, Node panel, SheetEdge edge, float maxWidth, bool? rightToLeft, WindowHost host)
-    { _edge = edge; _maxWidth = maxWidth; _host = host; AddChild(scrim); AddChild(panel); if (rightToLeft is { } rtl) this.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight); }
+    public readonly Animated<float> Progress;
+    public MaterialModalSheetLayout(SheetEdge edge, float maxWidth, bool? rightToLeft, WindowHost host)
+    { _edge = edge; _maxWidth = maxWidth; _host = host; Progress = Animated.Create(0, host.Clock); if (rightToLeft is { } rtl) this.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight); Binding<float>.Start(this, () => Progress.Value, static (node, _) => ((MaterialModalSheetLayout)node).InvalidateLayout()); }
+    public void SetChildren(Node scrim, Node panel) { AddChild(scrim); AddChild(panel); }
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         float width = constraints.HasBoundedWidth ? Math.Min(constraints.MaxWidth, _host.Size.Width) : _host.Size.Width;
@@ -158,8 +281,13 @@ internal sealed class MaterialModalSheetLayout : Layout
         float panelHeight = Math.Min(size.Height, 720);
         children[1].Measure(new Constraints(panelWidth, panelWidth, 0, panelHeight));
         panelHeight = children[1].Size.Height;
-        if (_edge == SheetEdge.Bottom) children[1].Place((size.Width - panelWidth) / 2, size.Height - panelHeight);
-        else children[1].Place(size.Width - panelWidth, (size.Height - panelHeight) / 2);
+        float progress = Math.Clamp(Progress.Value, 0, 1);
+        if (_edge == SheetEdge.Bottom) children[1].Place((size.Width - panelWidth) / 2, size.Height - panelHeight + size.Height * (1 - progress));
+        else
+        {
+            float x = size.Width - panelWidth + panelWidth * (1 - progress);
+            children[1].Place(x, (size.Height - panelHeight) / 2);
+        }
         return size;
     }
 }

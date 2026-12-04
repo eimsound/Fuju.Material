@@ -56,6 +56,88 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
+    public void CenteredSliderPaintsFromMidpointToThumbOnEitherSide()
+    {
+        Signal<double> value = new(0.75);
+        MaterialSliderNode slider = MaterialSlider.Centered(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
+        Rect bounds = UITest.BoundsOf(slider);
+        float middle = TrackMiddle(bounds);
+        float centerX = bounds.X + (bounds.Width / 2);
+        float thumbX = UITest.CenterOf(slider.Thumb).X;
+        Image shot = ui.Capture();
+        Assert.IsTrue(thumbX > centerX);
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active)), shot[(int)centerX + 20, (int)middle], "positive side is active");
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Inactive)), shot[(int)centerX - 20, (int)middle], "opposite side is inactive");
+
+        value.Value = -0.75;
+        ui.RunAnimations(); ui.RunUntilIdle();
+        shot = ui.Capture();
+        thumbX = UITest.CenterOf(slider.Thumb).X;
+        Assert.IsTrue(thumbX < centerX);
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active)), shot[(int)centerX - 20, (int)middle], "negative side is active");
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Inactive)), shot[(int)centerX + 20, (int)middle], "opposite side is inactive");
+    }
+
+    [TestMethod]
+    public void CenteredDiscreteRtlUsesPhysicalMidpointAndHasNoZeroLengthActiveSegment()
+    {
+        Signal<double> value = new(0.5);
+        MaterialSliderNode slider = MaterialSlider.Centered(() => value.Value, v => value.Value = v, minimum: 0, maximum: 1, steps: 3);
+        using var ui = UITest.Mount(() => Column(slider).Direction(LayoutDirection.RightToLeft).Theme(MaterialTheme.Light), new Size(240, 80));
+        Rect bounds = UITest.BoundsOf(slider);
+        float middle = TrackMiddle(bounds);
+        float physicalMiddle = bounds.X + (bounds.Width / 2);
+        Image shot = ui.Capture();
+        Assert.AreEqual(physicalMiddle, UITest.CenterOf(slider.Thumb).X, 1.1f);
+        // Scan the horizontal track through its center; omit the thumb gap and the center tick itself.
+        Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
+        Pixel inactive = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Inactive));
+        AssertSameColour(inactive, shot[(int)physicalMiddle - 20, (int)middle], "left exposed midpoint neighborhood is inactive");
+        AssertSameColour(inactive, shot[(int)physicalMiddle + 20, (int)middle], "right exposed midpoint neighborhood is inactive");
+        for (int x = (int)physicalMiddle - 36; x <= (int)physicalMiddle + 36; x++)
+        {
+            if (Math.Abs(x - physicalMiddle) <= 11 || Math.Abs(x - physicalMiddle) <= 3) continue;
+            Assert.IsTrue(Pixel.Distance(active, shot[x, (int)middle]) > 3, $"no false active segment near midpoint x={x}");
+        }
+
+        value.Value = 0.75;
+        ui.RunAnimations(); ui.RunUntilIdle();
+        shot = ui.Capture();
+        float thumbX = UITest.CenterOf(slider.Thumb).X;
+        Assert.IsLessThan(physicalMiddle, thumbX, "RTL maps positive value to the physical left");
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active)), shot[(int)physicalMiddle - 25, (int)middle], "RTL positive interval is active");
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Inactive)), shot[(int)physicalMiddle + 25, (int)middle], "RTL opposite interval is inactive");
+    }
+
+    [TestMethod]
+    public void CenteredSliderReusesDragKeyboardAndReducedMotionPaths()
+    {
+        AppTheme.ReducesMotion = true;
+        try
+        {
+            Signal<double> value = new(0.5);
+            MaterialSliderNode slider = MaterialSlider.Centered(() => value.Value, v => value.Value = v, minimum: 0, maximum: 1);
+            using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
+            Assert.IsTrue(ui.Focus(slider));
+            ui.Press(Key.FromNamed(NamedKey.ArrowRight));
+            Assert.AreEqual(0.51, value.Value, 0.001, "keyboard adjustment uses the shared range behavior");
+            Point thumb = UITest.CenterOf(slider.Thumb);
+            Point moved = new(thumb.X + 20, thumb.Y);
+            ui.Window.Move(thumb); ui.Window.Down(thumb); ui.RunUntilIdle();
+            ui.Window.Move(moved); ui.RunUntilIdle(); ui.Window.Up(moved); ui.RunUntilIdle();
+            Assert.IsGreaterThan(0.51, value.Value, "drag uses the shared pointer behavior");
+
+            Rect bounds = UITest.BoundsOf(slider);
+            float target = bounds.X + MaterialSliderStyles.HandleWidth / 2 + (0.8f * (bounds.Width - MaterialSliderStyles.HandleWidth));
+            Point click = new(target, bounds.Y + bounds.Height - 3);
+            ui.Window.Move(click); ui.Window.Down(click); ui.Window.Up(click); ui.RunUntilIdle();
+            Assert.AreEqual(0.8, value.Value, 0.01, "reduced motion uses the existing click behavior without a value animation");
+        }
+        finally { AppTheme.ReducesMotion = null; }
+    }
+
+    [TestMethod]
     public void DynamicValuesAndRightToLeftLayoutKeepTheHandleInSync()
     {
         Signal<double> value = new(0.25);

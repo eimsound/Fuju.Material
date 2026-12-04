@@ -196,6 +196,19 @@ public static class MaterialNavigationRailStyles
 /// </remarks>
 public static class MaterialNavigationRail
 {
+    /// <summary>Builds a rail whose width follows the supplied expanded state without rebuilding its destinations.</summary>
+    public static Node CreateAnimated(Func<bool> expanded, Func<int> selectedIndex, Action<int> onSelected,
+        MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRailStyles.ExpandedWidth,
+        Node? header = null, Node? footer = null, string accessibleName = "Primary navigation")
+    {
+        ArgumentNullException.ThrowIfNull(expanded);
+        float maxWidth = Math.Clamp(expandedWidth, MaterialNavigationRailStyles.ExpandedWidth,
+            MaterialNavigationRailStyles.ExpandedMaximumWidth);
+        float initial = expanded() ? 1 : 0;
+        return Reactive.Untracked(() => Build(selectedIndex, onSelected, entries, MaterialNavigationRailMode.Collapsed,
+            expandedWidth, header, footer, accessibleName, new AnimatedRailWidth(() => expanded() ? 1 : 0, initial, maxWidth)));
+    }
+
     /// <summary>Builds a navigation landmark with reactive selection and optional top and bottom content.</summary>
     /// <param name="selectedIndex">Returns the selected destination's zero-based index; group headings are not counted.</param>
     /// <param name="onSelected">Called with the destination index when selected.</param>
@@ -228,7 +241,7 @@ public static class MaterialNavigationRail
         float expandedWidth,
         Node? header,
         Node? footer,
-        string accessibleName)
+        string accessibleName, AnimatedRailWidth? animatedWidth = null)
     {
         ArgumentNullException.ThrowIfNull(selectedIndex);
         ArgumentNullException.ThrowIfNull(onSelected);
@@ -248,6 +261,8 @@ public static class MaterialNavigationRail
             ArgumentNullException.ThrowIfNull(entry);
             if (entry.IsHeading)
             {
+                if (animatedWidth is not null)
+                    continue; // Dynamic rails have no heading slot, so a hidden heading consumes no vertical space.
                 TextNode heading = UI.Text(entry.Label).Style(MaterialNavigationRailStyles.Heading)
                     .Role(SemanticRole.Heading).Visible(mode == MaterialNavigationRailMode.Expanded);
                 destinations.Add(UI.Stack(heading).Padding(MaterialNavigationRailStyles.GroupHeadingPadding));
@@ -258,7 +273,10 @@ public static class MaterialNavigationRail
             float railWidth = mode == MaterialNavigationRailMode.Expanded
                 ? Math.Clamp(expandedWidth, MaterialNavigationRailStyles.ExpandedWidth, MaterialNavigationRailStyles.ExpandedMaximumWidth)
                 : MaterialNavigationRailStyles.CollapsedWidth;
-            destinations.Add(group.Add(Item(entry, index, selectedIndex, onSelected, mode, railWidth, initialSelection),
+            Node destination = animatedWidth is null
+                ? Item(entry, index, selectedIndex, onSelected, mode, railWidth, initialSelection)
+                : AnimatedItem(entry, index, selectedIndex, onSelected, () => animatedWidth.Progress, expandedWidth);
+            destinations.Add(group.Add(destination,
                 () => selectedIndex() == index, () => onSelected(index),
                 isEnabled: () => entry.IsEnabled));
         }
@@ -275,10 +293,115 @@ public static class MaterialNavigationRail
         rail.Add(scroll.Grow());
         if (footer is not null)
             rail.Add(UI.Stack(footer).Padding(new Insets(MaterialNavigationRailStyles.SlotPadding)));
-        rail.Width(mode == MaterialNavigationRailMode.Expanded
-            ? Math.Clamp(expandedWidth, MaterialNavigationRailStyles.ExpandedWidth, MaterialNavigationRailStyles.ExpandedMaximumWidth)
-            : MaterialNavigationRailStyles.CollapsedWidth);
+        if (animatedWidth is null)
+            rail.Width(mode == MaterialNavigationRailMode.Expanded
+                ? Math.Clamp(expandedWidth, MaterialNavigationRailStyles.ExpandedWidth, MaterialNavigationRailStyles.ExpandedMaximumWidth)
+                : MaterialNavigationRailStyles.CollapsedWidth);
+        if (animatedWidth is not null)
+            return animatedWidth.Wrap(rail);
         return rail;
+    }
+
+    private sealed class AnimatedRailWidth : Layout
+    {
+        private Animated<float>? _width;
+        private Effect? _effect;
+        private float _target;
+        private readonly float _expandedWidth;
+        internal float Progress => Math.Clamp(_width?.Value ?? _target, 0, 1);
+        private float Width => MaterialNavigationRailStyles.CollapsedWidth +
+            (_expandedWidth - MaterialNavigationRailStyles.CollapsedWidth) * Progress;
+        internal AnimatedRailWidth(Func<float> target, float initial, float expandedWidth)
+        { this.target = target; _target = initial; _expandedWidth = expandedWidth; }
+        private readonly Func<float> target;
+        internal Node Wrap(Node child) { AddChild(child); return this; }
+        protected override void OnMount()
+        {
+            _width = Animated.Create(_target, WindowHost?.Clock);
+            _effect = Effect.Start(() =>
+            {
+                Retarget(target());
+                _ = _width?.Value;
+                InvalidateLayout();
+            });
+        }
+        private void Retarget(float value)
+        {
+            if (value == _target) return;
+            _target = value;
+            if (_width is not { } animation) return;
+            if (WindowHost?.Clock.ReducesMotion == true) animation.SnapTo(value);
+            else _ = animation.AnimateTo(value, MaterialMotion.SpatialFast);
+            InvalidateLayout();
+        }
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            float width = Math.Max(0, Width);
+            children[0].Measure(constraints.WithWidth(width));
+            children[0].Place(0, 0);
+            return new Size(width, children[0].Size.Height);
+        }
+        protected override void OnUnmount()
+        {
+            _effect?.Dispose(); _effect = null;
+            _width?.Stop(); _width = null;
+        }
+    }
+
+    private static Node AnimatedItem(MaterialNavigationRailEntry entry, int index, Func<int> selectedIndex,
+        Action<int> onSelected, Func<float> progress, float expandedWidth)
+    {
+        Node icon = entry.Icon is { } path
+            ? UI.Icon(path).Width(MaterialNavigationRailStyles.IconSize).Height(MaterialNavigationRailStyles.IconSize)
+            : UI.Stack().Width(MaterialNavigationRailStyles.IconSize).Height(MaterialNavigationRailStyles.IconSize);
+        TextNode label = UI.Text(entry.Label).TextStyle(MaterialTypography.LabelMedium).MaxLines(1)
+            .Foreground(() => selectedIndex() == index ? MaterialNavigationRailStyles.ActiveContent : MaterialNavigationRailStyles.InactiveContent);
+        icon.Foreground(() => selectedIndex() == index ? MaterialNavigationRailStyles.ExpandedActiveContent : MaterialNavigationRailStyles.InactiveContent);
+        bool Selected() => selectedIndex() == index;
+        ColorToken ContentColor() => Selected()
+            ? (progress() >= .5f ? MaterialNavigationRailStyles.ExpandedActiveContent : MaterialNavigationRailStyles.ActiveContent)
+            : MaterialNavigationRailStyles.InactiveContent;
+        var item = new RailIndicator(Selected, progress, Math.Clamp(expandedWidth,
+            MaterialNavigationRailStyles.ExpandedWidth, MaterialNavigationRailStyles.ExpandedMaximumWidth));
+        var ripple = new MaterialRipple(MaterialNavigationRailStyles.InactiveContent) { ContentColorSource = ContentColor };
+        Node visual = ripple.Wrap(UI.Stack().Clip(), item);
+        item.SetVisual(visual, new AnimatedDestinationContent(progress, icon, label));
+        item.Style(() => MaterialNavigationRailStyles.Item(Selected(), progress() >= .5f))
+            .Selectable(Selected, () => onSelected(index), enterSelects: true)
+            .Role(SemanticRole.Tab).Semantics(s => s.Name(entry.Label)).Enabled(entry.IsEnabled);
+        var press = new RailRipple(item, visual, ripple);
+        item.OnPointerPressed(press.PointerPressed);
+        item.AddInteractionFollower(press);
+        return item;
+    }
+
+    private sealed class AnimatedDestinationContent : Layout
+    {
+        private readonly Func<float> _progress;
+        internal AnimatedDestinationContent(Func<float> progress, Node icon, Node label)
+        {
+            _progress = progress;
+            AddChild(icon); AddChild(UI.Stack(label).Clip());
+        }
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            float p = Math.Clamp(_progress(), 0, 1);
+            float w = constraints.MaxWidth;
+            float h = MaterialNavigationRailStyles.CollapsedItemHeight + (MaterialNavigationRailStyles.ExpandedItemHeight - MaterialNavigationRailStyles.CollapsedItemHeight) * p;
+            float itemWidth = w - (MaterialNavigationRailStyles.ExpandedItemHorizontalInset * 2) * p;
+            float iconX = (w - MaterialNavigationRailStyles.IconSize) * (1 - p) / 2 + MaterialNavigationRailStyles.ExpandedItemContentPadding * p;
+            Size labelSize = children[1].Measure(new Constraints(0, Math.Max(0, itemWidth - 64), 0, h));
+            float collapsedTop = Math.Max(0, (h - MaterialNavigationRailStyles.IconSize - MaterialNavigationRailStyles.CollapsedIconLabelGap - labelSize.Height) / 2);
+            float iconY = collapsedTop * (1 - p) +
+                ((MaterialNavigationRailStyles.ExpandedIndicatorHeight - MaterialNavigationRailStyles.IconSize) / 2) * p;
+            float labelX = (w - labelSize.Width) / 2 * (1 - p) +
+                (iconX + MaterialNavigationRailStyles.IconSize + MaterialNavigationRailStyles.ExpandedIconLabelGap * p) * p;
+            float labelY = iconY + (MaterialNavigationRailStyles.IconSize + MaterialNavigationRailStyles.CollapsedIconLabelGap) * (1 - p);
+            children[0].Measure(Constraints.Tight(new Size(MaterialNavigationRailStyles.IconSize, MaterialNavigationRailStyles.IconSize)));
+            children[0].Place(iconX, iconY);
+            children[1].Place(Math.Clamp(labelX, 0, Math.Max(0, w - labelSize.Width)), labelY);
+            return constraints.Constrain(new Size(w, h));
+        }
     }
 
     private static Node Item(MaterialNavigationRailEntry entry, int index, Func<int> selectedIndex,
@@ -338,7 +461,10 @@ public static class MaterialNavigationRail
     {
         private readonly Node _backdrop = UI.Stack().Style(IndicatorStyle);
         private readonly Size _size;
+        private readonly Func<float>? _progress;
+        private readonly float _expandedWidth;
         private Track _width, _opacity;
+        private bool _dynamic;
 
         internal RailIndicator(Func<bool> selected, Node visual, float width, float height)
         {
@@ -349,14 +475,48 @@ public static class MaterialNavigationRail
             Binding<bool>.Start(this, selected, static (node, value) => ((RailIndicator)node).Retarget(value));
         }
 
+        internal RailIndicator(Func<bool> selected, Func<float> progress, float expandedWidth)
+        {
+            _size = default;
+            _progress = progress;
+            _expandedWidth = expandedWidth;
+            _dynamic = true;
+            AddChild(_backdrop);
+            Retarget(selected());
+            Binding<bool>.Start(this, selected, static (node, value) => ((RailIndicator)node).Retarget(value));
+        }
+
+        internal void SetVisual(Node rippleLayer, Node content) { AddChild(rippleLayer); AddChild(content); }
+
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
-            Size size = constraints.Constrain(_size);
-            float width = size.Width * Math.Clamp(_width.Value.X, 0, 1);
-            children[0].Measure(Constraints.Tight(new Size(width, size.Height)));
-            children[0].Place((size.Width - width) / 2, 0);
-            children[1].Measure(Constraints.Tight(size));
-            children[1].Place(0, 0);
+            float p = _dynamic ? Math.Clamp(_progress!(), 0, 1) : 1;
+            Size size = _dynamic
+                ? constraints.Constrain(new Size(Math.Min(constraints.MaxWidth, _expandedWidth),
+                    MaterialNavigationRailStyles.CollapsedItemHeight + (MaterialNavigationRailStyles.ExpandedItemHeight - MaterialNavigationRailStyles.CollapsedItemHeight) * p))
+                : constraints.Constrain(_size);
+            float pillWidth = _dynamic
+                ? Math.Max(0, MaterialNavigationRailStyles.CollapsedIndicatorWidth + (Math.Min(size.Width - 40, _expandedWidth - 40) - MaterialNavigationRailStyles.CollapsedIndicatorWidth) * p)
+                : size.Width;
+            float pillHeight = _dynamic
+                ? MaterialNavigationRailStyles.IndicatorHeight + (MaterialNavigationRailStyles.ExpandedIndicatorHeight - MaterialNavigationRailStyles.IndicatorHeight) * p
+                : size.Height;
+            float width = pillWidth * Math.Clamp(_width.Value.X, 0, 1);
+            children[0].Measure(Constraints.Tight(new Size(width, pillHeight)));
+            children[0].Place((size.Width - width) / 2, (size.Height - pillHeight) / 2);
+            float pillY = _dynamic
+                ? ((MaterialNavigationRailStyles.CollapsedItemHeight - MaterialNavigationRailStyles.IconSize - 4 - 16) / 2f - 4) * (1 - p) +
+                    (size.Height - pillHeight) * p / 2
+                : 0;
+            float pillX = (size.Width - pillWidth) / 2;
+            children[1].Measure(Constraints.Tight(new Size(pillWidth, pillHeight)));
+            children[1].Place(pillX, pillY);
+            if (_dynamic)
+            {
+                children[0].Place((size.Width - width) / 2, pillY);
+                children[2].Measure(Constraints.Tight(size));
+                children[2].Place(0, 0);
+            }
             return size;
         }
 

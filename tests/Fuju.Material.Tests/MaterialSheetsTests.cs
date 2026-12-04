@@ -2,6 +2,7 @@ using Fuju;
 using Fuju.Accessibility;
 using Fuju.Graphics;
 using Fuju.Testing;
+using Fuju.Theming;
 using static Fuju.UI;
 
 namespace Fuju.Material.Tests;
@@ -9,6 +10,12 @@ namespace Fuju.Material.Tests;
 [TestClass]
 public sealed class MaterialSheetsTests
 {
+    [TestInitialize]
+    public void UseSynchronousMotionForLegacyCases() => AppTheme.ReducesMotion = true;
+
+    [TestCleanup]
+    public void RestoreMotionPreference() => AppTheme.ReducesMotion = null;
+
     [TestMethod]
     public void BottomSheetFocusesInteractiveContentAndEscapeRestoresTriggerFocus()
     {
@@ -137,6 +144,177 @@ public sealed class MaterialSheetsTests
     {
         AssertSideGeometry(rightToLeft: false, expectedTrailing: true);
         AssertSideGeometry(rightToLeft: true, expectedTrailing: false);
+    }
+
+    [TestMethod]
+    public void StandardBottomSheetReservesContentAndAttachesPanelToBottom()
+    {
+        int closed = 0;
+        Node body = Stack(Text("Main")).Width(300).Height(100);
+        Node sheet = Stack(Text("Sheet")).Width(200).Height(80);
+        Node root = MaterialBottomSheet.Standard(body, sheet, () => closed++);
+        using var ui = UITest.Mount(() => root, new Size(480, 300));
+        Rect bodyBounds = UITest.BoundsOf(body), sheetBounds = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
+        Assert.AreEqual(0f, bodyBounds.Y, .1f);
+        Assert.AreEqual(300f, bodyBounds.Height, .1f);
+        Assert.AreEqual(300f, sheetBounds.Bottom, .1f);
+        Assert.AreEqual(480f, sheetBounds.Width, .1f, "surface width follows viewport constraints");
+        ui.Click(ui.FindByTestId("material-sheet-close"));
+        Assert.AreEqual(1, closed);
+        Assert.IsNotNull(ui.FindAccessible(SemanticRole.Dialog, "Bottom sheet").Node);
+    }
+
+    [TestMethod]
+    public void StandardBottomSheetAnimatesBetweenPeekAndExpandedStops()
+    {
+        var state = new MaterialBottomSheetState();
+        Node body = Stack(Text("Main")).Width(300).Height(100);
+        Node sheet = Stack(Text("Sheet")).Width(200).Height(500);
+        using var ui = UITest.Mount(() => MaterialBottomSheet.Standard(body, sheet, () => { }, state), new Size(800, 600));
+        ui.Host.Clock.ReducesMotion = false;
+        Rect initial = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
+        Assert.AreEqual(640f, initial.Width, .1f);
+        Assert.AreEqual(80f, initial.X, .1f);
+        state.SetExpanded(true);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        Rect middle = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
+        Assert.IsTrue(middle.Height > initial.Height, $"expansion advances from peek: {initial.Height} -> {middle.Height}");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        Rect expanded = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
+        Assert.IsTrue(expanded.Height > middle.Height, $"animation reaches expanded stop: {middle.Height} -> {expanded.Height}");
+        Assert.AreEqual(600f, expanded.Bottom, .1f);
+        ui.Host.Clock.ReducesMotion = true;
+        state.SetExpanded(false);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Rect reduced = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
+        Assert.IsTrue(reduced.Height < expanded.Height, "reduced motion snaps back to peek without advancing the clock");
+        Assert.AreEqual(80f, reduced.X, .1f);
+
+    }
+
+    [TestMethod]
+    public void StandardBottomSheetFitsNarrowWindow()
+    {
+        var narrowState = new MaterialBottomSheetState();
+        Node narrowBody = Stack(Text("Main"));
+        Node narrowSheet = Stack(Text("Sheet"));
+        using var narrow = UITest.Mount(() => MaterialBottomSheet.Standard(narrowBody, narrowSheet, () => { }, narrowState), new Size(320, 240));
+        Rect narrowPanel = UITest.BoundsOf(narrow.FindByTestId("material-sheet-surface"));
+        Assert.AreEqual(0f, narrowPanel.X, .1f);
+        Assert.AreEqual(320f, narrowPanel.Width, .1f);
+    }
+
+    [TestMethod]
+    public void ModalSheetEntersAndExitsAcrossMeasuredFramesWithoutLosingModalOwnership()
+    {
+        AppTheme.ReducesMotion = false;
+        MaterialSheetSession? session = null;
+        int dismissed = 0;
+        Node trigger = Trigger("Open", () => session = MaterialBottomSheet.Show(WindowHost.Current!, Stack(Text("Modal body")), "Animated", () => dismissed++));
+        Node behind = Stack(Text("Behind")).MinHeight(48).Focusable().Role(SemanticRole.Button).AccessibleName("Behind");
+        using var ui = UITest.Mount(() => Column(trigger, behind), new Size(400, 500));
+        ui.Host.Clock.ReducesMotion = false;
+        ui.Focus(trigger);
+        ui.Click(trigger);
+        Rect start = UITest.BoundsOf(ui.FindByTestId("material-bottom-sheet"));
+        Image entryStart = ui.Capture();
+        Assert.IsTrue(start.Y >= 500, $"entry begins below the viewport: {start}");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        Rect middle = UITest.BoundsOf(ui.FindByTestId("material-bottom-sheet"));
+        Image entryMiddle = ui.Capture();
+        Assert.IsTrue(middle.Y < start.Y && middle.Y > 0, $"entry has an intermediate position: {start.Y} -> {middle.Y}");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        Rect entered = UITest.BoundsOf(ui.FindByTestId("material-bottom-sheet"));
+        Image entryEnd = ui.Capture();
+        Assert.IsTrue(entered.Y < middle.Y);
+        Assert.IsGreaterThan(0, ImageComparison.Compare(entryStart, entryMiddle, 0).DifferentPixels, "scrim alpha changes during entry");
+        Assert.IsGreaterThan(0, ImageComparison.Compare(entryMiddle, entryEnd, 0).DifferentPixels);
+        session!.Close();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        Rect exitMiddle = UITest.BoundsOf(ui.FindByTestId("material-bottom-sheet"));
+        Image exitImage = ui.Capture();
+        Assert.IsTrue(exitMiddle.Y > entered.Y && exitMiddle.Y < start.Y, $"exit has an intermediate position: {entered.Y} -> {exitMiddle.Y} -> {start.Y}");
+        Assert.IsGreaterThan(0, ImageComparison.Compare(entryEnd, exitImage, 0).DifferentPixels, "scrim alpha changes during exit");
+        Assert.AreEqual(0, dismissed, "dismiss callback waits until the exit finishes");
+        Assert.IsFalse(trigger.IsFocused, "focus is not restored before the overlay is removed");
+        Rect behindBounds = UITest.BoundsOf(behind);
+        ui.Window.Click(new Point(behindBounds.X + 4, behindBounds.Y + 4));
+        Assert.AreEqual(0, dismissed, "background input does not pass through the exiting scrim");
+        session.Close();
+        Assert.AreEqual(0, dismissed, "repeated close does not duplicate callback");
+        session.Reopen();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        Assert.IsTrue(session.IsOpen, "a rapid reopen reverses the exit on the existing modal node");
+        Assert.AreEqual(0, dismissed, "reversing an exit does not send a dismissal callback");
+        session.Close();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        Assert.AreEqual(1, dismissed);
+        Assert.IsTrue(trigger.IsFocused);
+        Assert.IsFalse(session.IsOpen);
+    }
+
+    [TestMethod]
+    public void DisposeFinishesAnInProgressModalExitImmediately()
+    {
+        AppTheme.ReducesMotion = false;
+        MaterialSheetSession? session = null;
+        Node content = Stack(Text("Dispose body"));
+        Node trigger = Trigger("Open", () => session = MaterialBottomSheet.Show(WindowHost.Current!, content, "Dispose"));
+        using var ui = UITest.Mount(() => Column(trigger), new Size(360, 480));
+        ui.Host.Clock.ReducesMotion = false;
+        ui.Focus(trigger); ui.Click(trigger);
+        session!.Close();
+        Assert.IsTrue(content.IsMounted, "content stays mounted during an animated exit");
+        session.Dispose();
+        Assert.IsFalse(session.IsOpen);
+        Assert.IsFalse(content.IsMounted, "Dispose detaches the content immediately");
+        Assert.IsTrue(trigger.IsFocused, "Dispose restores focus immediately");
+    }
+
+    [TestMethod]
+    public void ModalSideSheetAnimatesBothDirectionsAndKeepsActionsInsideTheModalDuringExit()
+    {
+        AssertModalSideTransition(rightToLeft: false);
+        AssertModalSideTransition(rightToLeft: true);
+    }
+
+    private static void AssertModalSideTransition(bool rightToLeft)
+    {
+        AppTheme.ReducesMotion = false;
+        MaterialSheetSession? session = null;
+        int panelActions = 0, backgroundActions = 0, dismissed = 0;
+        Node action = Stack(Text("Panel action")).MinHeight(48).Clickable(() => panelActions++).Focusable()
+            .Role(SemanticRole.Button).AccessibleName("Panel action");
+        Node trigger = Trigger("Open", () => session = MaterialSideSheet.ShowModal(WindowHost.Current!, Row(action), "Side", () => dismissed++));
+        Node background = Stack(Text("Background")).MinHeight(48).Clickable(() => backgroundActions++).Focusable();
+        using var ui = UITest.Mount(() => Column(trigger, background), new Size(520, 400));
+        ui.Host.Clock.ReducesMotion = false;
+        if (rightToLeft) ui.Host.Direction = LayoutDirection.RightToLeft;
+        ui.Focus(trigger); ui.Click(trigger);
+        Rect entryStart = UITest.BoundsOf(ui.FindByTestId("material-side-sheet"));
+        Image imageStart = ui.Capture();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        Rect entryMiddle = UITest.BoundsOf(ui.FindByTestId("material-side-sheet"));
+        Image imageMiddle = ui.Capture();
+        Assert.IsTrue(rightToLeft ? entryMiddle.X > entryStart.X : entryMiddle.X < entryStart.X,
+            $"side entry advances toward its edge (rtl={rightToLeft}): {entryStart.X}->{entryMiddle.X}");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        Rect entered = UITest.BoundsOf(ui.FindByTestId("material-side-sheet"));
+        Assert.AreEqual(rightToLeft ? 0f : 120f, entered.X, .1f);
+        Assert.IsGreaterThan(0, ImageComparison.Compare(imageStart, imageMiddle, 0).DifferentPixels, "scrim alpha changes at an intermediate frame");
+        session!.Close();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        Rect exitMiddle = UITest.BoundsOf(ui.FindByTestId("material-side-sheet"));
+        Assert.IsTrue(rightToLeft ? exitMiddle.X < entered.X : exitMiddle.X > entered.X,
+            $"side exit reverses direction (rtl={rightToLeft}): {entered.X}->{exitMiddle.X}");
+        ui.Click(action);
+        Assert.AreEqual(1, panelActions, "panel remains interactive during exit");
+        Assert.AreEqual(0, backgroundActions, "panel action does not leak into the background");
+        Assert.AreNotSame(background, ui.Host.FocusedNode, "focus does not drop to the background while the exiting overlay owns focus");
+        Assert.AreEqual(0, dismissed, "panel action and repeated close do not duplicate dismissal");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        Assert.AreEqual(1, dismissed);
+        Assert.AreEqual(0, backgroundActions);
     }
 
     [TestMethod]

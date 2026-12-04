@@ -11,6 +11,152 @@ namespace Fuju.Material.Tests;
 public sealed class MaterialNavigationRailTests
 {
     [TestMethod]
+    public void AnimatedRailRetargetsItsWidthWithoutReplacingFocusedDestination()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            var expanded = new Signal<bool>(false);
+            var selected = new Signal<int>(0);
+            Node rail = MaterialNavigationRail.CreateAnimated(() => expanded.Value, () => selected.Value,
+                i => selected.Value = i, [MaterialNavigationRailEntry.Destination("Home"),
+                    MaterialNavigationRailEntry.Destination("Library")]);
+            using UITest ui = UITest.Mount(() => Row(rail), new Size(420, 320));
+            Node item = ui.FindAccessible(SemanticRole.Tab, "Home").Node!;
+            ui.Focus(item);
+            Assert.IsTrue(item.IsFocused);
+            expanded.Value = true;
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(70));
+            float middle = UITest.BoundsOf(rail).Width;
+            Assert.IsTrue(middle > MaterialNavigationRailStyles.CollapsedWidth && middle < MaterialNavigationRailStyles.ExpandedWidth,
+                $"width should be between endpoints during expansion; got {middle}");
+            Assert.AreSame(item, ui.FindAccessible(SemanticRole.Tab, "Home").Node);
+            Assert.IsTrue(item.IsFocused);
+            expanded.Value = false;
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+            Assert.AreEqual(MaterialNavigationRailStyles.CollapsedWidth, UITest.BoundsOf(rail).Width, 0.1f);
+            Assert.IsTrue(item.IsFocused);
+            ui.Host.Clock.ReducesMotion = true;
+            expanded.Value = true;
+            ui.RunUntilIdle();
+            Assert.AreEqual(MaterialNavigationRailStyles.ExpandedWidth, UITest.BoundsOf(rail).Width, 0.1f);
+            Assert.IsTrue(item.IsFocused);
+        }
+        finally { AppTheme.ReducesMotion = null; }
+    }
+
+    [TestMethod]
+    public void AnimatedRail320WidthContinuesMorphingItemsAndMirrorsInRtl()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            var expanded = new Signal<bool>(false);
+            var selected = new Signal<int>(0);
+            Node rail = MaterialNavigationRail.CreateAnimated(() => expanded.Value, () => selected.Value,
+                i => selected.Value = i, [MaterialNavigationRailEntry.Destination("Home"),
+                    MaterialNavigationRailEntry.Destination("Library")], expandedWidth: 320);
+            using UITest ui = UITest.Mount(() => Row(rail).Direction(LayoutDirection.RightToLeft), new Size(400, 300));
+            Node item = ui.FindAccessible(SemanticRole.Tab, "Home").Node!;
+            Node label = ui.FindByText("Home");
+            Node indicator = item.Children[0];
+            expanded.Value = true;
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+            float width = UITest.BoundsOf(rail).Width;
+            float itemWidth = UITest.BoundsOf(item).Width;
+            Assert.IsGreaterThan(220, width);
+            Assert.IsLessThan(320, width, "rail is still between endpoints");
+            Assert.AreEqual(400 - width, UITest.BoundsOf(rail).X, 1f, "the rail mirrors to the RTL start edge");
+            Assert.IsTrue(UITest.BoundsOf(label).X >= UITest.BoundsOf(rail).X &&
+                UITest.BoundsOf(label).Right <= UITest.BoundsOf(rail).Right,
+                "label remains inside the rail viewport");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+            Assert.AreEqual(320, UITest.BoundsOf(rail).Width, 0.1f);
+            Assert.IsTrue(UITest.BoundsOf(label).Right <= UITest.BoundsOf(rail).Right);
+            Assert.AreEqual(56, UITest.BoundsOf(indicator).Height, .1f);
+
+            expanded.Value = false;
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(700));
+            Node library = ui.FindAccessible(SemanticRole.Tab, "Library").Node!;
+            Node libraryLabel = ui.FindByText("Library");
+            Rect labelBounds = UITest.BoundsOf(libraryLabel);
+            Rect pillBounds = UITest.BoundsOf(library.Children[1]);
+            Point center = UITest.CenterOf(library);
+            var resting = ui.Capture();
+            ui.Window.Move(center);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(60));
+            var hovered = ui.Capture();
+            Assert.IsGreaterThan(0, ImageComparison.Compare(resting, hovered, 0).DifferentPixels,
+                "the unselected destination still paints its hover state layer");
+            Assert.AreEqual(0, DifferentPixelsWithin(resting, hovered, labelBounds),
+                "hover pixels stay inside the pill and do not tint the persistent label");
+            ui.Window.Down(center);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(90));
+            var pressed = ui.Capture();
+            Assert.IsGreaterThan(0, ImageComparison.Compare(hovered, pressed, 0).DifferentPixels,
+                "the ripple remains clipped to the destination pill while pressed");
+            Assert.AreEqual(0, DifferentPixelsWithin(hovered, pressed, labelBounds),
+                "press ripple does not cover the label layer");
+            ui.Window.Up(center);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+            Assert.AreEqual(1, selected.Value);
+            var selectedFrame = ui.Capture();
+            Assert.IsGreaterThan(0, ImageComparison.Compare(pressed, selectedFrame, 0).DifferentPixels,
+                "selection transfers the animated indicator to the other destination");
+            Assert.IsGreaterThan(0, DifferentPixelsWithin(pressed, selectedFrame, pillBounds),
+                "selected token pixels appear in the transferred pill bounds");
+        }
+        finally { AppTheme.ReducesMotion = null; }
+    }
+
+    private static int DifferentPixelsWithin(Image a, Image b, Rect rect)
+    {
+        int count = 0;
+        int left = Math.Clamp((int)MathF.Floor(rect.Left), 0, a.Width);
+        int top = Math.Clamp((int)MathF.Floor(rect.Top), 0, a.Height);
+        int right = Math.Clamp((int)MathF.Ceiling(rect.Right), 0, a.Width);
+        int bottom = Math.Clamp((int)MathF.Ceiling(rect.Bottom), 0, a.Height);
+        for (int y = top; y < bottom; y++)
+            for (int x = left; x < right; x++)
+                if (a[x, y] != b[x, y]) count++;
+        return count;
+    }
+
+    [TestMethod]
+    public void AnimatedRailKeepsScrolledFocusedSelectionAcrossExpandCollapse()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            var expanded = new Signal<bool>(false);
+            var selected = new Signal<int>(10);
+            MaterialNavigationRailEntry[] entries = [.. Enumerable.Range(0, 12)
+                .Select(i => MaterialNavigationRailEntry.Destination($"Page {i}"))];
+            Node rail = MaterialNavigationRail.CreateAnimated(() => expanded.Value, () => selected.Value,
+                i => selected.Value = i, entries, expandedWidth: 320);
+            using UITest ui = UITest.Mount(() => Row(rail), new Size(400, 240));
+            var scroll = (ScrollViewNode)ui.Find<Node>(node => node is ScrollViewNode)!;
+            ui.Scroll(scroll, 0, 250);
+            ui.RunUntilIdle();
+            Node focused = ui.FindAccessible(SemanticRole.Tab, "Page 10").Node!;
+            Assert.IsTrue(ui.Focus(focused));
+            float before = scroll.ScrollOffset.Y;
+            expanded.Value = true;
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(120));
+            Assert.AreSame(focused, ui.FindAccessible(SemanticRole.Tab, "Page 10").Node);
+            Assert.IsTrue(focused.IsFocused);
+            Assert.IsTrue(ui.FindAccessible(SemanticRole.Tab, "Page 10").Selected);
+            expanded.Value = false;
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(700));
+            Assert.IsTrue(Math.Abs(before - scroll.ScrollOffset.Y) <= 64,
+                "the offset may clamp as item heights interpolate, then settles near its original valid position");
+            Assert.IsTrue(focused.IsFocused);
+            Assert.AreEqual(10, selected.Value);
+        }
+        finally { AppTheme.ReducesMotion = null; }
+    }
+
+    [TestMethod]
     public void SelectingADestinationKeepsTheRailAndItsScrollOffset()
     {
         var selected = new Signal<int>(0);

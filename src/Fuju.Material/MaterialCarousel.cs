@@ -10,8 +10,8 @@ using static Fuju.UI;
 namespace Fuju.Material;
 
 /// <summary>A horizontal carousel with equal-width cards and snap scrolling.</summary>
-/// <remarks>This initial horizontal snap variant uses stable card anchors. It does not implement dynamic keylines,
-/// full Compose multi-browse behavior, or native mouse dragging.</remarks>
+/// <remarks>HorizontalUncontained uses equal-width cards with a fixed leading peek reserve; it is not a full
+/// Compose keyline strategy. Horizontal and HorizontalMultiBrowse provide their own snapping behavior.</remarks>
 public static class MaterialCarousel
 {
     /// <summary>Creates an equal-card horizontal carousel with keyboard and scroll snapping.</summary>
@@ -66,6 +66,8 @@ public static class MaterialCarousel
         private bool _pending;
         private bool _snapping;
         private bool _horizontalGesture;
+        private Effect? _offsetEffect;
+        private bool _snapEnabled = true;
 
         internal CarouselViewport(CarouselStrip strip)
         {
@@ -76,16 +78,33 @@ public static class MaterialCarousel
             AddChild(_scroll);
         }
 
-        internal void ScrollToItem(int index) => ScrollToAnchor(_strip.AnchorAt(index));
+        internal void ScrollToItem(int index)
+        {
+            if (_snapEnabled) ScrollToAnchor(_strip.AnchorAt(index));
+            else
+            {
+                Rect item = _items[index].Bounds;
+                Rect viewport = _scroll.Bounds;
+                if (item.X < viewport.X || item.Right > viewport.Right)
+                    Scroller.BringIntoView(_items[index]);
+            }
+        }
+        internal void SetSnapping(bool enabled) => _snapEnabled = enabled;
 
         private void ScrollToAnchor(float anchor) => _scroll.ScrollTo(anchor, 0,
             animate: _clock is { ReducesMotion: false });
 
-        protected override void OnMount() => _clock = WindowHost?.Clock;
+        protected override void OnMount()
+        {
+            _clock = WindowHost?.Clock;
+            _offsetEffect = Effect.Start(() => _strip.SetDisplayOffset(_scroll.ScrollOffset.X));
+        }
 
         protected override void OnUnmount()
         {
             _clock?.Remove(this);
+            _offsetEffect?.Dispose();
+            _offsetEffect = null;
             _clock = null;
             _pending = _snapping = false;
             _horizontalGesture = false;
@@ -93,6 +112,7 @@ public static class MaterialCarousel
 
         private void OnScroll(ScrollEventArgs e)
         {
+            if (!_snapEnabled) return;
             bool shift = (e.Modifiers & KeyModifiers.Shift) != 0;
             bool horizontal = MathF.Abs(e.DeltaX) >= .001f || shift && MathF.Abs(e.DeltaY) >= .001f;
             bool phaseEnd = e.Phase is ScrollPhase.Ended or ScrollPhase.Cancelled;
@@ -122,6 +142,7 @@ public static class MaterialCarousel
 
         bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
         {
+            if (!_snapEnabled) return false;
             if (!_pending && !_snapping) return false;
             if (_pending)
             {
@@ -150,8 +171,14 @@ public static class MaterialCarousel
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
             LayoutChild child = children[0];
-            _strip.SetViewportWidth(constraints.MaxWidth);
+            bool resized = _strip.SetViewportWidth(constraints.MaxWidth);
             child.Measure(constraints);
+            if (resized && _strip.IsHero)
+            {
+                int focused = Array.FindIndex(_items, static item => item.IsFocused);
+                if (focused >= 0) _scroll.ScrollTo(_strip.AnchorAt(focused), 0);
+            }
+            if (resized) child.Measure(constraints);
             child.Place(0, 0);
             return constraints.Constrain(child.Size);
         }
@@ -160,33 +187,152 @@ public static class MaterialCarousel
     private const float PeekWidth = 32;
     private const float MinimumCardWidth = 64;
 
-    /// <summary>Measures equal cards and stable logical anchors once per viewport constraint.</summary>
+    /// <summary>Horizontal carousel with free scrolling and no settling between scroll positions.</summary>
+    public static Node HorizontalUncontained(Node[] items, float itemWidth = 180,
+        string accessibleName = "Carousel", float itemSpacing = 8)
+    {
+        Node snapped = Horizontal(items, itemWidth, accessibleName, itemSpacing);
+        CarouselViewport viewport = (CarouselViewport)snapped;
+        viewport.SetSnapping(false);
+        return viewport;
+    }
+
+    /// <summary>Horizontal carousel with interpolated focal and compact card widths.</summary>
+    public static Node HorizontalMultiBrowse(Node[] items, float itemWidth = 180, float compactWidth = 96,
+        string accessibleName = "Carousel", float itemSpacing = 8)
+        => CreateMultiBrowse(items, itemWidth, compactWidth, accessibleName, itemSpacing, hero: false);
+
+    /// <summary>Horizontal carousel whose focal card is centered at each stable snap anchor.</summary>
+    public static Node HorizontalHero(Node[] items, float itemWidth = 260, float compactWidth = 120,
+        string accessibleName = "Carousel", float itemSpacing = 8)
+        => CreateMultiBrowse(items, itemWidth, compactWidth, accessibleName, itemSpacing, hero: true);
+
+    private static Node CreateMultiBrowse(Node[] items, float itemWidth, float compactWidth,
+        string accessibleName, float itemSpacing, bool hero)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
+        if (items.Length == 0) throw new ArgumentException("At least one item is required.", nameof(items));
+        if (!float.IsFinite(itemWidth) || itemWidth <= 0 || !float.IsFinite(compactWidth) || compactWidth <= 0 ||
+            compactWidth > itemWidth || !float.IsFinite(itemSpacing) || itemSpacing < 0)
+            throw new ArgumentOutOfRangeException(nameof(itemWidth));
+        CarouselViewport? viewport = null;
+        Node[] cells = new Node[items.Length];
+        for (int i = 0; i < items.Length; i++)
+        {
+            int index = i;
+            cells[i] = Stack(items[i]).AlignItems(Align.Stretch).Role(SemanticRole.Group)
+                .AccessibleName($"{accessibleName} item {i + 1} of {items.Length}")
+                .OnControlKeyDown(e =>
+                {
+                    if (e.Kind != KeyEventKind.Down || e.Handled || e.Key.Named is not (NamedKey.ArrowLeft or NamedKey.ArrowRight)) return;
+                    int direction = e.Key.Named == NamedKey.ArrowRight ? 1 : -1;
+                    if (cells[index].IsRightToLeft) direction = -direction;
+                    int target = Math.Clamp(index + direction, 0, cells.Length - 1);
+                    cells[target].Focus();
+                    viewport?.ScrollToItem(target);
+                    e.Handled = true;
+                }).Focusable(true);
+        }
+        CarouselStrip strip = new(cells, itemWidth, itemSpacing, compactWidth, hero);
+        viewport = new(strip);
+        return viewport.Role(SemanticRole.Group).AccessibleName(accessibleName).TestId("material-carousel");
+    }
+
+    /// <summary>Measures focal and compact keylines. Hero pins a centered focal card with symmetric edge space;
+    /// its keyline interpolation is a focused approximation and does not model every Compose keyline strategy.</summary>
     private sealed class CarouselStrip : Layout
     {
         private readonly float _requestedWidth;
         private readonly float _spacing;
         private float _viewportWidth = float.NaN;
         private float _cardWidth;
+        private readonly float _requestedCompactWidth;
+        private float _compactWidth;
+        private float _displayOffset;
+        private readonly bool _hero;
 
-        internal CarouselStrip(Node[] items, float requestedWidth, float spacing)
+        internal CarouselStrip(Node[] items, float requestedWidth, float spacing, float compactWidth = 0, bool hero = false)
         {
             Items = items;
             _requestedWidth = requestedWidth;
             _spacing = spacing;
+            _requestedCompactWidth = compactWidth;
+            _compactWidth = compactWidth;
+            _hero = hero;
             foreach (Node item in items) AddChild(item);
         }
 
         internal Node[] Items { get; }
-        internal void SetViewportWidth(float width)
+        internal bool IsHero => _hero;
+        internal void SetDisplayOffset(float offset)
         {
-            if (!float.IsFinite(width) || float.IsFinite(_viewportWidth) && MathF.Abs(_viewportWidth - width) < .1f) return;
-            _viewportWidth = width;
+            if (_requestedCompactWidth == 0 || MathF.Abs(offset - _displayOffset) < .01f) return;
+            _displayOffset = offset;
             InvalidateLayout();
         }
-        internal float AnchorAt(int index) => index * (_cardWidth + _spacing);
+        internal bool SetViewportWidth(float width)
+        {
+            if (!float.IsFinite(width) || float.IsFinite(_viewportWidth) && MathF.Abs(_viewportWidth - width) < .1f) return false;
+            _viewportWidth = width;
+            if (_requestedCompactWidth > 0)
+            {
+                float withPeek = width - PeekWidth - _spacing;
+                if (_hero)
+                {
+                    float preview = MathF.Min(_requestedCompactWidth, MathF.Max(0, (width - 2 * _spacing) / 4));
+                    _compactWidth = preview;
+                    float withPreviews = width - 2 * (preview + _spacing);
+                    _cardWidth = withPreviews >= MinimumCardWidth
+                        ? MathF.Min(_requestedWidth, withPreviews)
+                        : MathF.Min(_requestedWidth, MathF.Max(1, width));
+                }
+                else
+                {
+                    _cardWidth = withPeek >= MinimumCardWidth
+                        ? MathF.Min(_requestedWidth, withPeek)
+                        : MathF.Min(_requestedWidth, MathF.Max(1, width));
+                    _compactWidth = MathF.Min(_requestedCompactWidth, _cardWidth);
+                }
+            }
+            InvalidateLayout();
+            return true;
+        }
+        internal float AnchorAt(int index) => index * (_hero ? _compactWidth + _spacing : _cardWidth + _spacing);
+        private bool HasDynamicKeylines => _requestedCompactWidth > 0;
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
+            if (HasDynamicKeylines)
+            {
+                if (_cardWidth <= 0) _cardWidth = _requestedWidth;
+                float step = _cardWidth + _spacing;
+                float previewWidth = _hero && _compactWidth <= 0 ? _cardWidth : _compactWidth;
+                float anchorStep = _hero ? previewWidth + _spacing : step;
+                float offset = Math.Clamp(_displayOffset, 0, MathF.Max(0, (children.Count - 1) * anchorStep));
+                int left = Math.Min((int)(offset / anchorStep), children.Count - 1);
+                int right = Math.Min(left + 1, children.Count - 1);
+                float t = right == left ? 0 : (offset - left * anchorStep) / anchorStep;
+                float compactStep = previewWidth + _spacing;
+                float viewport = float.IsFinite(_viewportWidth) ? MathF.Max(0, _viewportWidth) : _requestedWidth;
+                float edge = _hero ? MathF.Max(0, (viewport - _cardWidth) / 2) : 0;
+                float origin = _hero
+                    ? edge + (left + (right - left) * t) * (anchorStep - compactStep)
+                    : left * (step - compactStep) + (right - left) * (step - compactStep) * t;
+                float position = origin;
+                for (int i = 0; i < children.Count; i++)
+                {
+                    LayoutChild child = children[i];
+                    float a = i == left ? _cardWidth : previewWidth;
+                    float b = i == right ? _cardWidth : previewWidth;
+                    float cardWidth = a + (b - a) * t;
+                    child.Measure(new Constraints(cardWidth, cardWidth, constraints.MinHeight, constraints.MaxHeight));
+                    child.Place(position, 0);
+                    position += cardWidth + _spacing;
+                }
+                float extent = (children.Count - 1) * anchorStep + viewport;
+                return constraints.Constrain(new Size(extent, children.Count == 0 ? 0 : children[0].Size.Height));
+            }
             // The first pass can be unbounded; keep a useful preferred card until a finite viewport arrives.
             float available = float.IsFinite(_viewportWidth) ? MathF.Max(0, _viewportWidth) : _requestedWidth + PeekWidth + _spacing;
             float withPeek = available - PeekWidth - _spacing;

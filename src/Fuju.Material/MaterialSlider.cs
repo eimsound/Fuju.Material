@@ -17,7 +17,12 @@ public static class MaterialSlider
     /// <param name="name">Accessible name.</param>
     public static MaterialSliderNode Create(Func<double> value, Action<double> setValue, double minimum = 0, double maximum = 1,
         int steps = 0, string? name = null) =>
-        new(value, setValue, minimum, maximum, steps, name, Orientation.Horizontal, topToBottom: true);
+        new(value, setValue, minimum, maximum, steps, name, Orientation.Horizontal, topToBottom: true, centered: false);
+
+    /// <summary>Creates a horizontal slider whose active track extends from the physical midpoint to its thumb.</summary>
+    public static MaterialSliderNode Centered(Func<double> value, Action<double> setValue, double minimum = -1, double maximum = 1,
+        int steps = 0, string? name = null) =>
+        new(value, setValue, minimum, maximum, steps, name, Orientation.Horizontal, topToBottom: true, centered: true);
 
     /// <summary>Creates a vertical slider, the size of a thumb wide.</summary>
     /// <param name="value">Reads the current value.</param><param name="setValue">Writes a value from pointer, keyboard or accessibility input.</param>
@@ -54,6 +59,7 @@ public sealed class MaterialSliderNode : Layout
     private readonly int _steps;
     private readonly Orientation _orientation;
     private readonly bool _topToBottom;
+    private readonly bool _centered;
     private readonly MaterialSliderTrack _track;
     private readonly Node _thumb;
     private float _travel;
@@ -64,18 +70,19 @@ public sealed class MaterialSliderNode : Layout
     private double _intermediate = double.NaN;
 
     internal MaterialSliderNode(Func<double> value, Action<double> setValue, double minimum, double maximum, int steps,
-        string? name, Orientation orientation, bool topToBottom)
+        string? name, Orientation orientation, bool topToBottom, bool centered = false)
     {
         ArgumentNullException.ThrowIfNull(value); ArgumentNullException.ThrowIfNull(setValue);
         Validate(minimum, maximum, steps);
         _value = value; _set = setValue; _minimum = minimum; _maximum = maximum; _steps = steps;
         _orientation = orientation;
         _topToBottom = topToBottom;
+        _centered = centered;
         bool vertical = orientation == Orientation.Vertical;
         this.Adjustable(value, v => setValue(Snap(v)), minimum, maximum, Change, Change, orientation, reversed: vertical && topToBottom);
         if (name is not null) this.AccessibleName(name);
         _track = new MaterialSliderTrack(() => (CurrentFraction, CurrentFraction), () => _steps, () => false,
-            () => _orientation == Orientation.Vertical, () => _topToBottom);
+            () => _orientation == Orientation.Vertical, () => _topToBottom, () => _centered);
         _thumb = new MaterialSliderThumb(vertical).Style(MaterialSliderStyles.Thumb);
         _track.PaintsFirst = true;
         _track.FirstNarrowed = () => MaterialSlider.IsNarrowed(this, _thumb, dragging: true);
@@ -432,10 +439,11 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
     private readonly Func<bool> _range;
     private readonly Func<bool> _vertical;
     private readonly Func<bool> _topToBottom;
+    private readonly Func<bool> _centered;
 
-    public MaterialSliderTrack(Func<(double Low, double High)> fractions, Func<int> steps, Func<bool> range, Func<bool> vertical, Func<bool> topToBottom)
+    public MaterialSliderTrack(Func<(double Low, double High)> fractions, Func<int> steps, Func<bool> range, Func<bool> vertical, Func<bool> topToBottom, Func<bool>? centered = null)
     {
-        _fractions = fractions; _steps = steps; _range = range; _vertical = vertical; _topToBottom = topToBottom;
+        _fractions = fractions; _steps = steps; _range = range; _vertical = vertical; _topToBottom = topToBottom; _centered = centered ?? (static () => false);
         // The click glide, set up the way MaterialProgressNode sets its wave: a signal says where a handle should go,
         // a binding starts the spring on the window clock, and another repaints the track on every frame of it.
     }
@@ -547,6 +555,12 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         // The active part runs from the end the range starts at to the thumb, and stops 8 dp short of it.
         float activeStart, activeEnd;
         if (range) { activeStart = first + gap; activeEnd = second - gap; }
+        else if (_centered())
+        {
+            float middle = Position(0.5, steps, length, vertical, topToBottom, mirrored);
+            activeStart = MathF.Min(middle, first) + (middle <= first ? 0 : gap);
+            activeEnd = MathF.Max(middle, first) - (middle <= first ? gap : 0);
+        }
         else if (origin <= first) { activeStart = 0; activeEnd = first - gap; }
         else { activeStart = first + gap; activeEnd = length; }
 
@@ -556,6 +570,11 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         {
             PaintSegment(context, 0, first - gap, inactive, region);
             PaintSegment(context, second + gap, length, inactive, region);
+        }
+        else if (_centered())
+        {
+            PaintSegment(context, 0, activeStart, inactive, region);
+            PaintSegment(context, activeEnd, length, inactive, region);
         }
         else if (origin <= first) PaintSegment(context, first + gap, length, inactive, region);
         else PaintSegment(context, 0, first - gap, inactive, region);
@@ -575,7 +594,7 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
                 if (i == steps + 1 || (range && i == 0)) continue;
                 float x = TickPosition(i / (double)(steps + 1), length, vertical, topToBottom, mirrored);
                 if (MathF.Abs(x - first) <= gap || (range && MathF.Abs(x - second) <= gap)) continue;
-                bool selected = x > activeStart - 0.01f && x < activeEnd + 0.01f;
+                bool selected = activeEnd - activeStart > 0.01f && x > activeStart - 0.01f && x < activeEnd + 0.01f;
                 PaintDot(context, x, selected ? activeTick : inactiveTick, region);
             }
         }

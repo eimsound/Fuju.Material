@@ -2,6 +2,7 @@ using Fuju.Accessibility;
 using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Testing;
+using Fuju.Theming;
 using static Fuju.UI;
 
 namespace Fuju.Material.Tests;
@@ -9,6 +10,186 @@ namespace Fuju.Material.Tests;
 [TestClass]
 public sealed class MaterialMenusTests
 {
+    [TestMethod]
+    public void ReducedMotionPopupPaintsMaterialSurfaceOnItsFirstFrameAndDefaultAttachRemainsUnregistered()
+    {
+        Design previousDesign = AppTheme.Design;
+        bool? previousReducedMotion = AppTheme.ReducesMotion;
+        try
+        {
+            MaterialDesign.Install();
+            AppTheme.ReducesMotion = true;
+            foreach (var (variant, token) in new[]
+            {
+                (MaterialMenus.Variant.Standard, MaterialColors.SurfaceContainerLow),
+                (MaterialMenus.Variant.Vibrant, MaterialColors.TertiaryContainer)
+            })
+            {
+                Node? anchor = null;
+                using var ui = UITest.Mount(() =>
+                {
+                    anchor = Stack(Text("Reduced")).MinHeight(40).Clickable(static () => { });
+                    MaterialMenus.Attach(anchor, () => [MaterialMenus.Item("Item", static () => { })], variant);
+                    return Column(anchor).Theme(MaterialTheme.Light);
+                }, new Size(280, 180));
+                ui.Click(anchor!);
+                Image firstFrame = ui.Window.Popups[0].TestRenderer.Capture();
+                Pixel expected = Pixel.Of(MaterialTheme.Light.Get(token));
+                Assert.IsGreaterThan(0, Count(firstFrame, expected), $"{variant} reduced-motion first frame paints {token} without advancing time");
+            }
+
+            Node? defaultAnchor = null;
+            using (var ui = UITest.Mount(() =>
+            {
+                defaultAnchor = Stack(Text("Default")).MinHeight(40).Clickable(static () => { });
+                MaterialMenus.Attach(defaultAnchor, () => [MaterialMenus.Item("Item", static () => { })]);
+                return Column(defaultAnchor).Theme(MaterialTheme.Light);
+            }, new Size(280, 180)))
+            {
+                ui.Click(defaultAnchor!);
+                PopupNode popup = MenuBehaviour.Of(defaultAnchor!)!.Popup;
+                var tryGet = typeof(MaterialDesign).Assembly.GetType("Fuju.Material.MaterialMenuStyles")!
+                    .GetMethod("TryGet", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+                object?[] args = [popup, null];
+                Assert.IsFalse((bool)tryGet.Invoke(null, args)!, "the legacy overload has no variant registration");
+            }
+
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
+                MaterialMenus.Attach(Stack(Text("Invalid")), () => [], (MaterialMenus.Variant)999));
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = previousReducedMotion;
+            AppTheme.Design = previousDesign;
+        }
+    }
+
+    private static int Count(Image image, Pixel expected)
+    {
+        int count = 0;
+        for (int y = 0; y < image.Height; y++)
+            for (int x = 0; x < image.Width; x++)
+                if (image[x, y] == expected) count++;
+        return count;
+    }
+
+    [TestMethod]
+    public void StandardAndVibrantVariantsPaintTheirPopupSurfaceWithoutChangingTheAnchor()
+    {
+        Design previousDesign = AppTheme.Design;
+        try
+        {
+            MaterialDesign.Install();
+            foreach (var (variant, expectedToken) in new[]
+            {
+                (MaterialMenus.Variant.Standard, MaterialColors.SurfaceContainerLow),
+                (MaterialMenus.Variant.Vibrant, MaterialColors.TertiaryContainer)
+            })
+            {
+                Node? anchor = null;
+                using var ui = UITest.Mount(() =>
+                {
+                    anchor = Stack(Text("Actions")).Width(112).Height(48).Clickable(static () => { })
+                        .Role(SemanticRole.Button).AccessibleName("Actions");
+                    MaterialMenus.Attach(anchor, () => [MaterialMenus.Item("Run", static () => { })], variant);
+                    return Column(anchor).Theme(MaterialTheme.Light);
+                }, new Size(280, 180));
+
+                Image ownerBefore = ui.Capture();
+                ui.Click(anchor!);
+                Assert.HasCount(1, ui.Window.Popups, $"{variant} opens one real popup");
+                Image ownerOpen = ui.Capture();
+                Assert.IsTrue(ownerBefore.Bytes.SequenceEqual(ownerOpen.Bytes),
+                    $"{variant} must style the popup surface without changing the owner/anchor rendering");
+
+                Image entering = ui.Window.Popups[0].TestRenderer.Capture();
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(64));
+                Image middle = ui.Window.Popups[0].TestRenderer.Capture();
+                CollectionAssert.AreNotEqual(entering.Bytes, middle.Bytes, $"{variant} popup entrance should visibly advance between frames");
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+                Image popup = ui.Window.Popups[0].TestRenderer.Capture();
+                Pixel expected = Pixel.Of(MaterialTheme.Light.Get(expectedToken));
+                int matchingPixels = 0;
+                var samples = new List<string>();
+                for (int y = 0; y < popup.Height; y++)
+                    for (int x = 0; x < popup.Width; x++)
+                    {
+                        Pixel pixel = popup[x, y];
+                        if (pixel == expected) matchingPixels++;
+                        if (samples.Count < 8 && !samples.Contains(pixel.ToString())) samples.Add(pixel.ToString());
+                    }
+                bool registryHit = (bool)typeof(MaterialDesign).Assembly.GetType("Fuju.Material.MaterialMenuStyles")!
+                    .GetMethod("TryGet", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!
+                    .Invoke(null, [MenuBehaviour.Of(anchor!)!.Popup, null])!;
+                Assert.IsGreaterThan(4, matchingPixels,
+                    $"{variant} popup should paint multiple {expectedToken} pixels; expected={expected}, actual samples=[{string.Join(", ", samples)}], registryHit={registryHit}");
+            }
+        }
+        finally
+        {
+            AppTheme.Design = previousDesign;
+        }
+    }
+
+    [TestMethod]
+    public void ToggleAndRadioKeyboardStatePersistsAcrossDismissalAndReopenInBothVariants()
+    {
+        Design previousDesign = AppTheme.Design;
+        try
+        {
+            MaterialDesign.Install();
+            foreach (MaterialMenus.Variant variant in Enum.GetValues<MaterialMenus.Variant>())
+            {
+                bool checkedValue = false, radioSelected = false;
+                Node? anchor = null;
+                using var ui = UITest.Mount(() =>
+                {
+                    anchor = Stack(Text("Choose")).MinHeight(40).Clickable(static () => { })
+                        .Role(SemanticRole.Button).AccessibleName("Choose");
+                    MaterialMenus.Attach(anchor, () =>
+                    [
+                        MaterialMenus.Toggle("Compact", () => checkedValue, value => checkedValue = value),
+                        MaterialMenus.Separator(),
+                        MaterialMenus.Radio("Large", () => radioSelected, () => radioSelected = true)
+                    ], variant);
+                    return Column(anchor).Theme(MaterialTheme.Light);
+                }, new Size(320, 200));
+
+                ui.Click(anchor!);
+                Assert.IsTrue(ui.FindAccessible(SemanticRole.MenuItemCheckBox, "Compact").Node!.IsFocused);
+                Assert.IsFalse(ui.FindAccessible(SemanticRole.MenuItemCheckBox, "Compact").Toggled ?? false);
+                Assert.IsTrue(ui.Press(Key.Space));
+                Assert.IsTrue(checkedValue, $"{variant} Space toggles the native check entry");
+                if (ui.Window.Popups.Count == 0) ui.Press(Key.Enter);
+                Assert.IsTrue(ui.FindAccessible(SemanticRole.MenuItemCheckBox, "Compact").Toggled,
+                    "the checked semantic is exposed after opening with the new value");
+                Assert.IsTrue(ui.Press(Key.FromNamed(NamedKey.ArrowDown)));
+                Assert.IsTrue(ui.FindAccessible(SemanticRole.MenuItemRadio, "Large").Node!.IsFocused,
+                    "arrow navigation skips the separator");
+                Assert.IsFalse(ui.FindAccessible(SemanticRole.MenuItemRadio, "Large").Toggled ?? false);
+                Assert.IsTrue(ui.Press(Key.Enter));
+                Assert.IsTrue(radioSelected, $"{variant} Enter selects the native radio entry");
+                Assert.IsTrue(ui.Window.Popups.Count == 0 || (ui.FindAccessible(SemanticRole.MenuItemRadio, "Large").Toggled ?? false),
+                    "Enter may close the native popup immediately");
+                if (ui.Window.Popups.Count > 0)
+                    Assert.IsTrue(ui.Press(Key.Escape));
+                Assert.AreEqual(0, ui.Window.Popups.Count);
+                Assert.IsTrue(anchor!.IsFocused, "Escape returns focus to the anchor");
+
+                ui.Press(Key.Enter);
+                Assert.IsTrue(ui.FindAccessible(SemanticRole.MenuItemCheckBox, "Compact").Toggled,
+                    "reopening reports the current checked state");
+                Assert.IsTrue(ui.FindAccessible(SemanticRole.MenuItemRadio, "Large").Toggled,
+                    "reopening reports the selected radio state");
+                Assert.IsTrue(ui.Press(Key.Escape));
+            }
+        }
+        finally
+        {
+            AppTheme.Design = previousDesign;
+        }
+    }
+
     [TestMethod]
     public void MouseSelectionRunsOnceClosesAndReopensWithFreshEntries()
     {
