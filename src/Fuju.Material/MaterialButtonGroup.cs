@@ -323,7 +323,11 @@ public static class MaterialButtonGroup
                 }
             }
 
+            // Hidden actions, and the overflow trigger when the row needs none, are placed past the group's own width:
+            // the group clips them, so they are neither seen nor reachable, and a trigger that is not needed can no
+            // longer be drawn over the first button at a stale position.
             float x = 0;
+            float hiddenX = 0;
             for (int i = 0; i < count; i++)
             {
                 Size child = children[i].Measure(new Constraints(widths[i], widths[i], constraints.MinHeight, constraints.MaxHeight));
@@ -335,15 +339,22 @@ public static class MaterialButtonGroup
                 }
                 else
                 {
-                    children[i].Place(MathF.Max(x, constraints.MaxWidth) + _gap, 0);
+                    children[i].Place(hiddenX, 0);
+                    hiddenX += widths[i] + _gap;
                 }
             }
-            if (overflowShown)
+            if (_overflow is not null)
             {
-                children[count].Measure(new Constraints(overflowSize.Width, overflowSize.Width, constraints.MinHeight, constraints.MaxHeight));
-                children[count].Place(x, 0);
-                x += overflowSize.Width;
-                height = MathF.Max(height, overflowSize.Height);
+                if (overflowShown)
+                {
+                    children[count].Place(x, 0);
+                    x += overflowSize.Width;
+                    height = MathF.Max(height, overflowSize.Height);
+                }
+                else
+                {
+                    children[count].Place(MathF.Max(x, hiddenX) + _gap, 0);
+                }
             }
             float naturalWidth = _overflow is null ? total + _gap * (count - 1) : x;
             return constraints.Constrain(new Size(MathF.Max(x, naturalWidth), height));

@@ -171,8 +171,8 @@ sealed partial class ButtonGroupsPage : Component
             Column(StandardActions(),
                 Text(() => LastAction)).Gap(12)),
         Example("Standard group at narrow width (overflow)",
-            Column(StandardActions().Width(180),
-                Text(() => LastAction)).Gap(12)),
+            Column(Row(StandardActions().Width(180), Spacer().Grow()),
+                Text(() => LastAction).Wrap()).Gap(12)),
         Example("Connected toggles",
             MaterialButtonGroup.ConnectedToggle(
                 new MaterialButtonGroupItem(MaterialButton.FilledToggle("Bold", () => Bold, value => Bold = value), () => Bold),

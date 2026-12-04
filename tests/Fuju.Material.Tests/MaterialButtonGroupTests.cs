@@ -264,6 +264,28 @@ public sealed class MaterialButtonGroupTests
     }
 
     [TestMethod]
+    public void OverflowTriggerStaysOutOfTheRowWhenEveryActionFits()
+    {
+        Node a = MaterialButton.Filled("Copy", static () => { });
+        Node b = MaterialButton.FilledTonal("Paste", static () => { });
+        Node c = MaterialButton.Outlined("Cut", static () => { });
+        Node group = MaterialButtonGroup.StandardWithOverflow(
+            new MaterialButtonGroupAction(a, "Copy", static () => { }),
+            new MaterialButtonGroupAction(b, "Paste", static () => { }),
+            new MaterialButtonGroupAction(c, "Cut", static () => { }));
+        using var ui = UITest.Mount(() => Column(group), new Size(500, 120));
+        ui.RunUntilIdle();
+        Node trigger = group.Children[^1];
+
+        Assert.IsGreaterThanOrEqualTo(group.Bounds.Right, trigger.Bounds.X,
+            "a trigger the row does not need is placed past the group's edge, where the group clips it");
+        Assert.IsFalse(trigger.IsFocusable, "and it cannot be reached");
+        Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "More actions"));
+        Assert.IsTrue(a.Bounds.Right <= group.Bounds.Right && c.Bounds.Right <= group.Bounds.Right,
+            "every action stays in the row");
+    }
+
+    [TestMethod]
     public void PressedLastVisibleOverflowActionDoesNotUseHiddenNeighborToGrowPastTrigger()
     {
         Node a = MaterialButton.Filled("A", static () => { });
