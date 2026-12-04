@@ -103,11 +103,18 @@ change, not as a separate example.
 
 ## Phase 3 — primitives
 
-### [ ] `MaterialSurface`
-- Reference: `Surface.kt:100,202,335,470` (clickable, selectable, shadow, border, shape, content colour).
-- Plan: the primitive the rest of the package can be built on: background/border/radius/elevation, clickable and
-  selectable forms, tonal elevation, ripple and focus ring, `contentColorFor`-style token resolution.
-- Tests: elevation levels paint the token's tint; clickable shows ripple + focus ring; selectable toggles semantics.
+### [x] `MaterialSurface`
+- Reference: `Surface.kt:100,202,335,470` (passive, clickable, selectable; shape, colour, content colour, tonal
+  elevation, shadow, border).
+- Landed: `MaterialSurface.Create(content)` with `.Fill/.Content/.Corner/.Tonal/.Shadow/.Border`, and
+  `MaterialSurface.Clickable(surface, onClick, name)` / `.Selectable(surface, isSelected, onSelected, name, role)` over
+  the shared `MaterialRipple` and the package's focus ring. Tonal elevation follows
+  `ColorScheme.surfaceColorAtElevation`: the surface-tint role over the surface role at `((4.5·ln(depth+1))+2)%`, applied
+  only when the background *is* the surface role, as Compose does. `MaterialSurface.ContentColorFor` pairs background and
+  content roles.
+- Tests: `MaterialSurfaceTests` — fill and paired content role, the tonal tint and its surface-only rule, the corner and
+  border, the pairing table, a clickable button's semantics and press indication, a selectable surface's state, and the
+  empty-name guards. The Gallery's new Surfaces page shows all four forms.
 
 ### [ ] `MaterialScaffold`
 - Reference: `Scaffold.kt:87` (top bar, bottom bar, FAB, snackbar host, insets).
@@ -241,6 +248,7 @@ is built; this list is what to add to the Gallery once it exists.
 | App bars | small, medium flexible with two titles, large flexible, search | centred small, row/column (not implemented) |
 | Tabs | primary fixed and scrollable secondary, icon and label | — |
 | Dividers, badges, cards, lists | every form the factories produce | — |
+| Surfaces | fill and paired content role, three shapes and a border, tonal levels 1/3/5, clickable, selectable | — |
 | Progress | determinate/indeterminate, linear/circular, wavy | variable thickness (not implemented) |
 | Loading indicator | contained/uncontained, determinate/indeterminate | — |
 | Tooltips | plain, rich with action | — |
