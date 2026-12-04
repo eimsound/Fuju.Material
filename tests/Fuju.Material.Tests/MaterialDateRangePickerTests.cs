@@ -46,14 +46,25 @@ public sealed class MaterialDateRangePickerTests
             Pixel fill = frame[(int)(bounds.X + bounds.Width / 2), (int)(bounds.Y + 4)];
             Assert.IsTrue(Pixel.Distance(Pixel.Of(theme.Get(MaterialColors.SecondaryContainer)), fill) <= 1,
                 "today inside the range retains the range fill below its outline");
+
+            // Today shares an edge with the day before it only when it is not the first column of its week, and with the
+            // day after it only when it is not the last: on a Saturday the next day begins the following row.
+            int column = ((int)today.DayOfWeek - (int)DayOfWeek.Sunday + 7) % 7;
+            if (column > 0)
+            {
                 Assert.AreEqual(previousBounds.Right, bounds.X, 0.1f, "previous day and today occupy touching tracks");
-                Assert.AreEqual(bounds.Right, nextBounds.X, 0.1f, "today and next day occupy touching tracks");
-                Pixel leftSeam = frame[(int)bounds.X + 1, (int)bounds.Y + 4];
-                Pixel rightSeam = frame[(int)bounds.Right - 2, (int)bounds.Y + 4];
-                Assert.IsTrue(Pixel.Distance(Pixel.Of(theme.Get(MaterialColors.SecondaryContainer)), leftSeam) <= 1,
+                Assert.IsTrue(Pixel.Distance(Pixel.Of(theme.Get(MaterialColors.SecondaryContainer)),
+                        frame[(int)bounds.X + 1, (int)bounds.Y + 4]) <= 1,
                     "the range band remains filled at today's left shared edge");
-                Assert.IsTrue(Pixel.Distance(Pixel.Of(theme.Get(MaterialColors.SecondaryContainer)), rightSeam) <= 1,
+            }
+
+            if (column < 6)
+            {
+                Assert.AreEqual(bounds.Right, nextBounds.X, 0.1f, "today and next day occupy touching tracks");
+                Assert.IsTrue(Pixel.Distance(Pixel.Of(theme.Get(MaterialColors.SecondaryContainer)),
+                        frame[(int)bounds.Right - 2, (int)bounds.Y + 4]) <= 1,
                     "the range band remains filled at today's right shared edge");
+            }
             Pixel circleCorner = frame[(int)bounds.X + 2, (int)bounds.Y + 2];
             Assert.IsTrue(Pixel.Distance(expected, circleCorner) > 12,
                 "the day-state decoration leaves the square cell corner free of the circular Primary stroke");
