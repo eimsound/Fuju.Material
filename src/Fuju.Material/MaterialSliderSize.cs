@@ -23,8 +23,13 @@ public enum MaterialSliderSize : byte
     XLarge = 4,
 }
 
-/// <summary>One size's slider geometry, in logical pixels.</summary>
-public readonly struct MaterialSliderMetrics
+/// <summary>
+/// One slider's geometry, in logical pixels: the track's thickness, the handle's length and the track's corner. A size
+/// gives one whole set (<see cref="For"/>); a slider that needs a measurement of its own takes a copy with that value
+/// changed, <c>MaterialSliderMetrics.For(MaterialSliderSize.Medium).With(handleLength: 60)</c>, so every other part keeps
+/// following the size it started from.
+/// </summary>
+public readonly struct MaterialSliderMetrics : IEquatable<MaterialSliderMetrics>
 {
     /// <summary>The width of a handle across the track, and its narrow pressed or focused width.</summary>
     public const float HandleWidth = 4;
@@ -44,24 +49,61 @@ public readonly struct MaterialSliderMetrics
     /// <summary>The minimum interactive height of a horizontal slider.</summary>
     public const float MinimumTarget = 48;
 
-    private MaterialSliderMetrics(float trackHeight, float handleLength, float trackCorner)
+    /// <summary>Builds a geometry from its three measurements.</summary>
+    /// <param name="trackHeight">The track's thickness across the slider.</param>
+    /// <param name="handleLength">The handle's length along the track.</param>
+    /// <param name="trackCorner">The track's corner radius at an end that faces away from a handle.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A measurement is not a finite, positive length.</exception>
+    public MaterialSliderMetrics(float trackHeight, float handleLength, float trackCorner)
     {
+        if (!IsLength(trackHeight))
+            throw new ArgumentOutOfRangeException(nameof(trackHeight), trackHeight, "The track height must be a finite, positive length.");
+        if (!IsLength(handleLength))
+            throw new ArgumentOutOfRangeException(nameof(handleLength), handleLength, "The handle length must be a finite, positive length.");
+        if (!float.IsFinite(trackCorner) || trackCorner < 0)
+            throw new ArgumentOutOfRangeException(nameof(trackCorner), trackCorner, "The track corner must be a finite, non-negative length.");
         TrackHeight = trackHeight;
         HandleLength = handleLength;
         TrackCorner = trackCorner;
     }
 
     /// <summary>The track's thickness across the slider.</summary>
-    public float TrackHeight { get; }
+    public float TrackHeight { get; init; }
 
     /// <summary>The handle's length along the track.</summary>
-    public float HandleLength { get; }
+    public float HandleLength { get; init; }
 
     /// <summary>The track's own corner radius at an end that faces away from a handle.</summary>
-    public float TrackCorner { get; }
+    public float TrackCorner { get; init; }
 
     /// <summary>The slider's height, horizontal: the handle must fit inside the minimum target.</summary>
     public float TargetHeight => MathF.Max(MinimumTarget, HandleLength);
+
+    private static bool IsLength(float value) => float.IsFinite(value) && value > 0;
+
+    /// <summary>This geometry with the measurements named replaced; the rest keep their values.</summary>
+    /// <param name="trackHeight">The track's thickness across the slider, or <see langword="null"/> to keep it.</param>
+    /// <param name="handleLength">The handle's length along the track, or <see langword="null"/> to keep it.</param>
+    /// <param name="trackCorner">The track's corner radius, or <see langword="null"/> to keep it.</param>
+    public MaterialSliderMetrics With(float? trackHeight = null, float? handleLength = null, float? trackCorner = null) =>
+        new(trackHeight ?? TrackHeight, handleLength ?? HandleLength, trackCorner ?? TrackCorner);
+
+    /// <inheritdoc/>
+    public bool Equals(MaterialSliderMetrics other) =>
+        TrackHeight.Equals(other.TrackHeight) && HandleLength.Equals(other.HandleLength)
+        && TrackCorner.Equals(other.TrackCorner);
+
+    /// <inheritdoc/>
+    public override bool Equals(object? obj) => obj is MaterialSliderMetrics other && Equals(other);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(TrackHeight, HandleLength, TrackCorner);
+
+    /// <summary>Whether two geometries are the same measurements.</summary>
+    public static bool operator ==(MaterialSliderMetrics left, MaterialSliderMetrics right) => left.Equals(right);
+
+    /// <summary>Whether two geometries differ in any measurement.</summary>
+    public static bool operator !=(MaterialSliderMetrics left, MaterialSliderMetrics right) => !left.Equals(right);
 
     /// <summary>The metrics of a size.</summary>
     public static MaterialSliderMetrics For(MaterialSliderSize size) => size switch

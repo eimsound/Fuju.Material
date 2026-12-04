@@ -20,10 +20,15 @@ public static class MaterialSlider
     /// <param name="steps">Number of evenly spaced interior stops.</param>
     /// <param name="name">Accessible name.</param>
     /// <param name="size">The track and handle size; <see cref="MaterialSliderSize.XSmall"/> is the baseline.</param>
+    /// <param name="metrics">
+    /// A geometry of the caller's own; it replaces <paramref name="size"/> entirely, so a slider can keep a size's track
+    /// and ask for a different handle, <c>For(size).With(handleLength: 60)</c>.
+    /// </param>
     public static MaterialSliderNode Create(Func<double> value, Action<double> setValue, double minimum = 0,
-        double maximum = 1, int steps = 0, string? name = null, MaterialSliderSize size = MaterialSliderSize.XSmall) =>
+        double maximum = 1, int steps = 0, string? name = null, MaterialSliderSize size = MaterialSliderSize.XSmall,
+        MaterialSliderMetrics? metrics = null) =>
         new(value, setValue, minimum, maximum, steps, name, Orientation.Horizontal, topToBottom: true,
-            centered: false, size);
+            centered: false, metrics ?? MaterialSliderMetrics.For(size));
 
     /// <summary>Creates a horizontal slider whose active track extends from the physical midpoint to its handle.</summary>
     /// <param name="value">Reads the current value.</param>
@@ -33,10 +38,12 @@ public static class MaterialSlider
     /// <param name="steps">Number of evenly spaced interior stops.</param>
     /// <param name="name">Accessible name.</param>
     /// <param name="size">The track and handle size; <see cref="MaterialSliderSize.XSmall"/> is the baseline.</param>
+    /// <param name="metrics">A geometry of the caller's own; it replaces <paramref name="size"/> entirely.</param>
     public static MaterialSliderNode Centered(Func<double> value, Action<double> setValue, double minimum = -1,
-        double maximum = 1, int steps = 0, string? name = null, MaterialSliderSize size = MaterialSliderSize.XSmall) =>
+        double maximum = 1, int steps = 0, string? name = null, MaterialSliderSize size = MaterialSliderSize.XSmall,
+        MaterialSliderMetrics? metrics = null) =>
         new(value, setValue, minimum, maximum, steps, name, Orientation.Horizontal, topToBottom: true,
-            centered: true, size);
+            centered: true, metrics ?? MaterialSliderMetrics.For(size));
 
     /// <summary>Creates a vertical slider, the size of a handle long.</summary>
     /// <param name="value">Reads the current value.</param>
@@ -47,10 +54,12 @@ public static class MaterialSlider
     /// <param name="name">Accessible name.</param>
     /// <param name="topToBottom">Whether the minimum is at the top, as Compose's <c>topToBottom</c>: the value grows downwards, and the up arrow lowers it.</param>
     /// <param name="size">The track and handle size; <see cref="MaterialSliderSize.XSmall"/> is the baseline.</param>
+    /// <param name="metrics">A geometry of the caller's own; it replaces <paramref name="size"/> entirely.</param>
     public static MaterialSliderNode CreateVertical(Func<double> value, Action<double> setValue, double minimum = 0,
         double maximum = 1, int steps = 0, string? name = null, bool topToBottom = true,
-        MaterialSliderSize size = MaterialSliderSize.XSmall) =>
-        new(value, setValue, minimum, maximum, steps, name, Orientation.Vertical, topToBottom, centered: false, size);
+        MaterialSliderSize size = MaterialSliderSize.XSmall, MaterialSliderMetrics? metrics = null) =>
+        new(value, setValue, minimum, maximum, steps, name, Orientation.Vertical, topToBottom, centered: false,
+            metrics ?? MaterialSliderMetrics.For(size));
 
     /// <summary>Creates a horizontal range slider with two ordered handles and a non-crossing minimum separation.</summary>
     /// <param name="start">Reads the lower value.</param>
@@ -63,10 +72,12 @@ public static class MaterialSlider
     /// <param name="startName">Accessible name of the lower handle.</param>
     /// <param name="endName">Accessible name of the upper handle.</param>
     /// <param name="size">The track and handle size; <see cref="MaterialSliderSize.XSmall"/> is the baseline.</param>
+    /// <param name="metrics">A geometry of the caller's own; it replaces <paramref name="size"/> entirely.</param>
     public static MaterialRangeSliderNode Range(Func<double> start, Action<double> setStart, Func<double> end,
         Action<double> setEnd, double minimum = 0, double maximum = 1, int steps = 0, string? startName = "Start",
-        string? endName = "End", MaterialSliderSize size = MaterialSliderSize.XSmall) =>
-        new(start, setStart, end, setEnd, minimum, maximum, steps, startName, endName, size);
+        string? endName = "End", MaterialSliderSize size = MaterialSliderSize.XSmall,
+        MaterialSliderMetrics? metrics = null) =>
+        new(start, setStart, end, setEnd, minimum, maximum, steps, startName, endName, metrics ?? MaterialSliderMetrics.For(size));
 
     /// <summary>
     /// Whether a handle draws its narrow form: its own press, held key or visible focus, or the drag of the slider it
@@ -116,7 +127,7 @@ public sealed class MaterialSliderNode : Layout
     private double _intermediate = double.NaN;
 
     internal MaterialSliderNode(Func<double> value, Action<double> setValue, double minimum, double maximum, int steps,
-        string? name, Orientation orientation, bool topToBottom, bool centered, MaterialSliderSize size)
+        string? name, Orientation orientation, bool topToBottom, bool centered, MaterialSliderMetrics metrics)
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(setValue);
@@ -130,7 +141,7 @@ public sealed class MaterialSliderNode : Layout
         _orientation = orientation;
         _topToBottom = topToBottom;
         _centered = centered;
-        _metrics = MaterialSliderMetrics.For(size);
+        _metrics = metrics;
         bool vertical = orientation == Orientation.Vertical;
 
         this.Adjustable(value, v => setValue(Snap(v)), minimum, maximum, Change, Change, orientation,
@@ -479,7 +490,7 @@ public sealed class MaterialRangeSliderNode : Layout
     private bool _dragged;
 
     internal MaterialRangeSliderNode(Func<double> start, Action<double> setStart, Func<double> end, Action<double> setEnd,
-        double minimum, double maximum, int steps, string? startName, string? endName, MaterialSliderSize size)
+        double minimum, double maximum, int steps, string? startName, string? endName, MaterialSliderMetrics metrics)
     {
         ArgumentNullException.ThrowIfNull(start);
         ArgumentNullException.ThrowIfNull(setStart);
@@ -494,7 +505,7 @@ public sealed class MaterialRangeSliderNode : Layout
         _minimum = minimum;
         _maximum = maximum;
         _steps = steps;
-        _metrics = MaterialSliderMetrics.For(size);
+        _metrics = metrics;
 
         double separation = steps == 0 ? 0 : (maximum - minimum) / (steps + 1);
         _startThumb = new MaterialSliderThumb(_metrics)

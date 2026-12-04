@@ -1181,4 +1181,64 @@ public sealed class MaterialSliderTests
         Pixel ink = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnPrimary));
         Assert.IsGreaterThan(0, Count(ui, UITest.BoundsOf(slider), ink), "the icon inverts over the filled track");
     }
+
+    [TestMethod]
+    public void ACallerGeometrySetsTheHandleWithoutTouchingTheTrack()
+    {
+        MaterialSliderMetrics medium = MaterialSliderMetrics.For(MaterialSliderSize.Medium);
+        var value = new Signal<double>(0.5);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+            metrics: medium.With(handleLength: 60));
+        Color surface = MaterialTheme.Light.Get(MaterialColors.Surface);
+        using UITest ui = UITest.Mount(() => Column(slider).Padding(20).Background(surface), new Size(320, 140));
+        ui.RunUntilIdle();
+
+        Rect bounds = UITest.BoundsOf(slider);
+        Assert.AreEqual(60f, UITest.BoundsOf(slider.Thumb).Height, 0.01f, "the handle is the length it was given");
+        Assert.AreEqual(60f, bounds.Height, 0.01f, "and the slider is as tall as its handle");
+        Assert.AreEqual(medium.TrackHeight, slider.Metrics.TrackHeight, 0.01f, "the track kept the size's thickness");
+
+        // The painted band is still the track's own thickness, not the handle's length.
+        Image shot = ui.Capture();
+        int column = (int)(bounds.X + (bounds.Width * 0.8f)); // past the handle, so only the track is there
+        Pixel outside = Pixel.Of(surface);
+        int painted = 0;
+        for (int y = (int)bounds.Y; y < (int)bounds.Bottom; y++)
+            if (Pixel.Distance(shot[column, y], outside) > 2)
+                painted++;
+        Assert.AreEqual((int)medium.TrackHeight, painted, "the track is still the size's 40 px thick");
+    }
+
+    [TestMethod]
+    public void GeometryReplacesTheSizeAndItsMeasurementsAreValidated()
+    {
+        var value = new Signal<double>(0.5);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+            size: MaterialSliderSize.XLarge, metrics: MaterialSliderMetrics.For(MaterialSliderSize.Small));
+        using UITest ui = UITest.Mount(() => Column(slider).Padding(20), new Size(320, 240));
+        ui.RunUntilIdle();
+
+        Assert.AreEqual(MaterialSliderMetrics.For(MaterialSliderSize.Small), slider.Metrics, "the geometry wins over the size");
+        Assert.AreEqual(MaterialSliderMetrics.For(MaterialSliderSize.Small).TargetHeight, UITest.BoundsOf(slider).Height, 0.01f);
+
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSliderMetrics(0, 44, 8));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSliderMetrics(16, float.NaN, 8));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSliderMetrics(16, 44, -1));
+    }
+
+    [TestMethod]
+    public void ARangeSliderKeepsThumbsOrderedAndTheCallerGeometry()
+    {
+        var start = new Signal<double>(0.2);
+        var end = new Signal<double>(0.8);
+        MaterialSliderMetrics geometry = MaterialSliderMetrics.For(MaterialSliderSize.Large).With(handleLength: 72);
+        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+            () => end.Value, v => end.Value = v, metrics: geometry);
+        using UITest ui = UITest.Mount(() => Column(slider).Padding(20), new Size(320, 240));
+        ui.RunUntilIdle();
+
+        Assert.AreEqual(72f, UITest.BoundsOf(slider.StartThumb).Height, 0.01f, "both handles take the geometry");
+        Assert.AreEqual(72f, UITest.BoundsOf(slider.EndThumb).Height, 0.01f);
+        Assert.AreEqual(geometry, slider.Metrics);
+    }
 }

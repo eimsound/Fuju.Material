@@ -640,6 +640,11 @@ sealed partial class SlidersPage : Component
         Example("Range",
             Column(MaterialSlider.Range(() => Start, value => Start = value, () => End, value => End = value),
                 Text(() => $"{Start:P0} – {End:P0}")).MaxWidth(380).Gap(8)),
+        Example("A geometry of the caller's own", Column(
+            Text("A size gives a whole set of measurements; a slider can take that set and change one, keeping the rest.").Wrap(),
+            MaterialSlider.Create(() => Level, value => Level = value, name: "Custom handle",
+                    metrics: MaterialSliderMetrics.For(MaterialSliderSize.Medium).With(handleLength: 64))
+                .TestId("slider-custom-handle")).MaxWidth(380).Gap(12)),
         Example("Inset icon and value label", Column(
             Text("The icon reports the stage the value is in: muted, low or high, 16 dp in from the track's end."),
             MaterialSlider.Create(() => Level, value => Level = value, name: "Volume", size: MaterialSliderSize.Medium)

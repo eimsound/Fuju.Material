@@ -56,11 +56,15 @@ change, not as a separate example.
 - Landed: `MaterialSliderSize` with `MaterialSliderMetrics` (track height, handle length, track corner, plus the shared
   4 dp handle width, 2 dp narrow width, 6 dp gap, 4 dp stop and 2 dp inside corner), a `size` argument on `Create`,
   `Centered`, `CreateVertical` and `Range`, and the metrics threaded through layout, painting, stops, ticks and the
-  discrete grid. `MaterialSlider.cs` was rewritten in the same change: the three near-identical arrange/drag blocks were
+  discrete grid. A caller that needs one measurement of its own passes a geometry instead of a size —
+  `metrics: MaterialSliderMetrics.For(MaterialSliderSize.Medium).With(handleLength: 60)` — which replaces the size wholly
+  and leaves every other part following the set it started from; the three measurements are validated. `MaterialSlider.cs` was rewritten in the same change: the three near-identical arrange/drag blocks were
   brought to one style, the packed declarations expanded, and the geometry helpers now take the corner instead of
   reading a constant.
 - Tests: `TheSizeScaleSetsTheTrackHandleAndHeight` and `AVerticalSliderTakesTheSizeAcrossItsAxis` measure every size's
-  painted band, handle bounds and target height; the 27 existing slider tests pass unchanged.
+  painted band, handle bounds and target height; `ACallerGeometrySetsTheHandleWithoutTouchingTheTrack`,
+  `GeometryReplacesTheSizeAndItsMeasurementsAreValidated` and `ARangeSliderKeepsThumbsOrderedAndTheCallerGeometry` cover
+  the caller's geometry on both sliders and the validations.
 
 ### [x] Inset icon and value label
 - Reference: neither is in the pinned 1.5.0 source; both are official Expressive configurations (inset icon inside the
