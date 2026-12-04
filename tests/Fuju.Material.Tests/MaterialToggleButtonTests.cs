@@ -10,6 +10,35 @@ namespace Fuju.Material.Tests;
 public sealed class MaterialToggleButtonTests
 {
     [TestMethod]
+    public void TheContainerCrossesOverBetweenItsColours()
+    {
+        var on = new Signal<bool>(false);
+        Node content = Stack(Text("AM")).Width(52).Height(34).AlignItems(Align.Center);
+        var look = new MaterialToggleButtonLook(
+            MaterialColors.SurfaceContainerHighest, MaterialColors.OnSurface,
+            MaterialColors.Primary, MaterialColors.OnPrimary,
+            uncheckedCorner: 17, checkedCorner: 12, pressedCorner: 12);
+        Node toggle = MaterialToggleButton.Create(content, () => on.Value, v => on.Value = v, name: "AM", look: look, height: 34);
+        using UITest ui = UITest.Mount(() => Column(toggle).Padding(10).Theme(MaterialTheme.Light), new Size(200, 140));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(content);
+        int x = (int)bounds.X + 16, y = (int)bounds.Y + (int)bounds.Height / 2;
+        Pixel uncheckedFill = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHighest));
+        Pixel checkedFill = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary));
+        Pixel rest = ui.Capture()[x, y];
+        on.Value = true;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(80));
+        Pixel middle = ui.Capture()[x, y];
+        ui.RunAnimations();
+        Pixel settled = ui.Capture()[x, y];
+
+        Assert.IsTrue(Pixel.Distance(rest, uncheckedFill) <= 1, "the unchecked container is the unselected role");
+        Assert.IsTrue(Pixel.Distance(settled, checkedFill) <= 1, "the checked container settles on the selected role");
+        Assert.IsGreaterThan(1, Pixel.Distance(middle, uncheckedFill), "the fill has left the unselected role by 80 ms");
+        Assert.IsGreaterThan(1, Pixel.Distance(middle, checkedFill), "and has not reached the selected role yet");
+    }
+
+    [TestMethod]
     public void TheCheckedShapeSpringsFromTheUncheckedCorner()
     {
         var on = new Signal<bool>(false);
@@ -25,7 +54,7 @@ public sealed class MaterialToggleButtonTests
         int x = (int)bounds.X + 12, y = (int)bounds.Y + 1;
         Pixel before = ui.Capture()[x, y];
         on.Value = true;
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
         Pixel middle = ui.Capture()[x, y];
         ui.RunAnimations();
         Pixel settled = ui.Capture()[x, y];

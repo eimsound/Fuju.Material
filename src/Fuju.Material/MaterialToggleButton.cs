@@ -9,6 +9,12 @@ using Fuju.Theming;
 
 namespace Fuju.Material;
 
+/// <remarks>
+/// The shape springs between the corners the look names on <see cref="MaterialMotion.SpatialFast"/>, as
+/// <c>ToggleButton.kt</c>'s <c>rememberAnimatedShape</c> does. The container colour crosses over on
+/// <see cref="MaterialMotion.EffectsDefault"/> instead of swapping: the reference hands the colour straight to its
+/// Surface, which reads as a flash, and a deliberate deviation smooths it into a change of state.
+/// </remarks>
 /// <summary>
 /// A Material 3 Expressive toggle button: presses like a button, keeps a checked state, and morphs its container between
 /// the unselected circle and the checked square corner.
@@ -85,6 +91,12 @@ public readonly struct MaterialToggleButtonLook : IEquatable<MaterialToggleButto
     public static bool operator !=(MaterialToggleButtonLook left, MaterialToggleButtonLook right) => !left.Equals(right);
 }
 
+/// <remarks>
+/// The shape springs between the corners the look names on <see cref="MaterialMotion.SpatialFast"/>, as
+/// <c>ToggleButton.kt</c>'s <c>rememberAnimatedShape</c> does. The container colour crosses over on
+/// <see cref="MaterialMotion.EffectsDefault"/> instead of swapping: the reference hands the colour straight to its
+/// Surface, which reads as a flash, and a deliberate deviation smooths it into a change of state.
+/// </remarks>
 /// <summary>
 /// A Material 3 Expressive toggle button: presses like a button, keeps a checked state, and morphs its container between
 /// the unselected circle and the checked square corner. The reference's base for the toggle-shaped parts of its own
@@ -225,6 +237,8 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
     private readonly CanvasNode _container;
     private Track _corner;
     private float _cornerTarget;
+    private Track _fill;
+    private float _fillTarget;
     private AnimationClock? _clock;
 
     internal MaterialTogglePill(Node content, Func<bool> isChecked, MaterialToggleButtonLook look, Node interactionSource)
@@ -235,6 +249,8 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
         _interactionSource = interactionSource;
         _cornerTarget = Corner(isChecked());
         _corner.SnapTo(new Vector4(_cornerTarget, 0, 0, 0));
+        _fillTarget = isChecked() ? 1 : 0;
+        _fill.SnapTo(new Vector4(_fillTarget, 0, 0, 0));
         _container = UI.Canvas(PaintContainer);
         AddChild(_container);
         AddChild(content);
@@ -251,37 +267,53 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
     private void Retarget()
     {
         this.Foreground(Content());
-        _container.InvalidatePaint();
         bool pressed = _interactionSource.GetInteraction() is { IsPressed: true } or { IsKeyPressed: true };
-        float target = pressed ? _look.PressedCorner : Corner(_isChecked());
-        AnimationClock? clock = WindowHost is { IsShowing: true } host ? host.Clock : null;
-        if (target == _cornerTarget)
+        float cornerTarget = pressed ? _look.PressedCorner : Corner(_isChecked());
+        // The fill crosses over on the effects motion rather than swapping, so the switch of states reads as a change
+        // rather than a flash; the shape keeps ToggleButton.kt's own spring.
+        float fillTarget = _isChecked() ? 1 : 0;
+        bool cornerMoves = cornerTarget != _cornerTarget;
+        bool fillMoves = fillTarget != _fillTarget;
+        if (!cornerMoves && !fillMoves)
+        {
+            _container.InvalidatePaint();
             return;
-        _cornerTarget = target;
-        var to = new Vector4(target, 0, 0, 0);
+        }
+
+        AnimationClock? clock = WindowHost is { IsShowing: true } host ? host.Clock : null;
         if (clock is null || clock.ReducesMotion)
         {
             _clock?.Remove(this);
             _clock = null;
-            _corner.SnapTo(to);
+            if (cornerMoves)
+                _corner.SnapTo(new Vector4(cornerTarget, 0, 0, 0));
+            if (fillMoves)
+                _fill.SnapTo(new Vector4(fillTarget, 0, 0, 0));
         }
         else
         {
-            _corner.StartSpring(_corner.Value, to, MaterialMotion.SpatialFast);
+            if (cornerMoves)
+                _corner.StartSpring(_corner.Value, new Vector4(cornerTarget, 0, 0, 0), MaterialMotion.SpatialFast);
+            if (fillMoves)
+                _fill.StartSpring(_fill.Value, new Vector4(fillTarget, 0, 0, 0), MaterialMotion.EffectsDefault);
             _clock = clock;
-            clock.Add(this);
+            if (!clock.IsAnimating(this))
+                clock.Add(this);
         }
 
+        _cornerTarget = cornerTarget;
+        _fillTarget = fillTarget;
         _container.InvalidatePaint();
     }
 
     bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
     {
-        bool running = _corner.Advance(now, reduceMotion);
+        bool shape = _corner.Advance(now, reduceMotion);
+        bool fill = _fill.Advance(now, reduceMotion);
         _container.InvalidatePaint();
-        if (!running)
+        if (!shape && !fill)
             _clock = null;
-        return running;
+        return shape || fill;
     }
 
     protected override void OnUnmount()
@@ -311,10 +343,20 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
         if (!(size.Width > 0) || !(size.Height > 0))
             return;
         // The shared ripple paints the disabled fill over this container, as it does for the button's own shell.
-        Color fill = context.Resolve(_isChecked() ? _look.CheckedContainer : _look.UncheckedContainer);
+        Color fill = Blend(context.Resolve(_look.UncheckedContainer), context.Resolve(_look.CheckedContainer), _fill.Value.X);
         if (fill.A == 0)
             return;
         context.FillRoundedRect(new Rect(0, 0, size.Width, size.Height), new CornerRadii(_corner.Value.X), fill);
+    }
+
+    private static Color Blend(Color from, Color to, float amount)
+    {
+        amount = Math.Clamp(amount, 0, 1);
+        return new Color(
+            from.R + ((to.R - from.R) * amount),
+            from.G + ((to.G - from.G) * amount),
+            from.B + ((to.B - from.B) * amount),
+            from.A + ((to.A - from.A) * amount));
     }
 }
 
