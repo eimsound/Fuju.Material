@@ -14,7 +14,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>true</IsPackable>
     <PackageTags>ui;gui;native-aot;material;material-3;material-design;expressive</PackageTags>
-    <Description>Material 3 Expressive for Fuju: the light and dark colour roles of androidx.compose.material3 1.5.0 with their contrast pairings, the baseline and emphasized type scale, corner, elevation and motion tokens, themes that plug into Fuju's Theme, AppTheme and .Theme(...) mechanisms, and the shared state layer, clipped press ripple and focus indicator of Material controls. The token values are AndroidX Compose Material 3's, under the Apache License 2.0.</Description>
+    <Description>Material 3 Expressive for Fuju: the light and dark colour roles with their contrast pairings, the baseline and emphasized type scale, corner, elevation and motion tokens, themes that plug into Fuju's Theme, AppTheme and .Theme(...) mechanisms, and the shared state layer, clipped press ripple and focus indicator of Material controls. The token values are upstream Material 3's, under the Apache License 2.0.</Description>
   </PropertyGroup>
 
   <ItemGroup>
