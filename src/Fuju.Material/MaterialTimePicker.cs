@@ -171,7 +171,8 @@ public sealed class MaterialTimePickerNode : Layout
             int value=i;
             _values[i]=value;
             _labels[i]=Text(()=>DialLabel(value)).FontSize(14).MaxLines(1)
-                .Visible(() => value < 12 || (_24 && Segment == MaterialTimePickerPart.Hour));
+                .Visible(() => value < 12 || (_24 && Segment == MaterialTimePickerPart.Hour))
+                .Style(() => IsDialLabelSelected(value) ? MaterialTimePickerStyles.DialLabelSelected : MaterialTimePickerStyles.DialLabel);
             _labels[i].Clickable(()=>SelectValue(value)).AccessibleName(LabelFor(value));
         }
         _dial=new MaterialTimePickerDial(_selector,_labels,_values,()=>_24,_get,()=> (int)Segment,SelectValue);
@@ -410,6 +411,14 @@ public sealed class MaterialTimePickerNode : Layout
     private string PmDesignator => string.IsNullOrWhiteSpace(_timeFormat.PMDesignator) ? "PM" : _timeFormat.PMDesignator;
     private string LabelFor(int v) => FormatDigits(_24 ? v : v % 12 == 0 ? 12 : v % 12, _24 ? 2 : 1);
     private string DialLabel(int v) => Segment == MaterialTimePickerPart.Minute ? FormatDigits(v % 12 * 5, 2) : LabelFor(v);
+
+    /// <summary>
+    /// Whether a dial label is the one the hand points at. TimePicker.kt draws that number in the selected label role,
+    /// OnPrimary over the primary handle, and the rest in OnSurface.
+    /// </summary>
+    private bool IsDialLabelSelected(int value) => Segment == MaterialTimePickerPart.Hour
+        ? value % 12 == _get().Hour % 12 && (!_24 || (value >= 12) == (_get().Hour >= 12))
+        : value == _get().Minute / 5 * 5;
     private void Select(MaterialTimePickerPart value) { Segment=value; }
     private void SelectValue(int value)
     {
@@ -888,9 +897,13 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
 /// <summary>Lazy shared styles for Material time selection.</summary>
 public static class MaterialTimePickerStyles
 {
-    private static Style? s_dial,s_segment,s_unselectedSegment,s_period,s_selectedPeriod,s_periodInput,s_periodInputSelected,s_input,s_inputFocused,s_inputError;
+    private static Style? s_dial,s_dialLabel,s_dialLabelSelected,s_segment,s_unselectedSegment,s_period,s_selectedPeriod,s_periodInput,s_periodInputSelected,s_input,s_inputFocused,s_inputError;
     /// <summary>256 dp high-contrast aware clock face.</summary>
     public static Style Dial=>s_dial??=Freeze(new Style().Background(Material3TimePickerTokens.Dial).CornerRadius(MaterialShapes.Full));
+    /// <summary>A dial number the hand is not on, in the clock dial's unselected label role.</summary>
+    public static Style DialLabel=>s_dialLabel??=Freeze(new Style().Foreground(Material3TimePickerTokens.UnselectedText));
+    /// <summary>The dial number the hand is on, drawn on the primary handle (TimePickerTokens.ClockDialSelectedLabelTextColor).</summary>
+    public static Style DialLabelSelected=>s_dialLabelSelected??=Freeze(new Style().Foreground(Material3TimePickerTokens.SelectedText));
     /// <summary>80 dp time segment selected with the primary container.</summary>
     public static Style Segment=>s_segment??=Freeze(new Style().Background(Material3TimePickerTokens.SegmentSelected).Foreground(Material3TimePickerTokens.SegmentSelectedText).CornerRadius(MaterialShapes.Small));
     /// <summary>Unselected hour/minute selector surface.</summary>

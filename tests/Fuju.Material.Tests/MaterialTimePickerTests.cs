@@ -287,6 +287,43 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    public void TheDialNumberUnderTheHandIsDrawnInTheOnPrimaryRole()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30));
+        MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+        using UITest ui = UITest.Mount(() => Column(picker).Theme(MaterialTheme.Light), new Size(420, 480));
+        ui.RunUntilIdle();
+        Rect dial = UITest.BoundsOf(picker.ClockFace);
+        Image shot = ui.Capture();
+        float cx = dial.X + dial.Width / 2, cy = dial.Y + dial.Height / 2;
+
+        (Pixel Brightest, Pixel Darkest) Box(int x, int y)
+        {
+            Pixel brightest = Pixel.Of(Color.Black), darkest = Pixel.Of(Color.White);
+            for (int px = x - 9; px <= x + 9; px++)
+                for (int py = y - 9; py <= y + 9; py++)
+                {
+                    Pixel p = shot[px, py];
+                    if (p.R + p.G + p.B > brightest.R + brightest.G + brightest.B) brightest = p;
+                    if (p.R + p.G + p.B < darkest.R + darkest.G + darkest.B) darkest = p;
+                }
+            return (brightest, darkest);
+        }
+
+        // The hand points at 9 with the hour selected: the number sits on the primary handle in OnPrimary. An hour the
+        // hand is not on, 12 at the top, stays in the unselected label role, which is darker than the dial.
+        (Pixel onHandle, Pixel handleFill) = Box((int)(cx - 96), (int)cy);
+        (Pixel _, Pixel twelve) = Box((int)cx, (int)(cy - 96));
+        Pixel onPrimary = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnPrimary));
+        Pixel onSurface = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnSurface));
+        Pixel primary = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary));
+
+        Assert.IsTrue(Pixel.Distance(onHandle, onPrimary) <= 2, "the selected number is drawn in the OnPrimary role");
+        Assert.IsTrue(Pixel.Distance(handleFill, primary) <= 2, "under it is the primary handle");
+        Assert.IsTrue(Pixel.Distance(twelve, onSurface) <= 2, "a number the hand is not on keeps the OnSurface role");
+    }
+
+    [TestMethod]
     public void TimePickerTokensResolveToMaterialRolesAndSystemHighContrast()
     {
         Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHighest), MaterialTheme.Light.Get(Material3TimePickerTokens.Dial));
