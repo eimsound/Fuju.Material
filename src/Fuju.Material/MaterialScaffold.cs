@@ -119,7 +119,10 @@ public sealed class MaterialScaffoldNode : Layout
         float top = _topBar is { } topBar ? Measure(children, topBar, loose).Height : 0;
         float bottom = _bottomBar is { } bottomBar ? Measure(children, bottomBar, loose).Height : 0;
         Size fabSize = _fab is { } fabNode ? Measure(children, fabNode, loose) : default;
-        Size snackbar = _snackbar is { } bar ? Measure(children, bar, loose) : default;
+        float snackbarCap = MathF.Min(MathF.Max(0, width - (2 * MaterialScaffold.SnackbarInset)), MaterialScaffold.SnackbarMaxWidth);
+        Size snackbar = _snackbar is { } bar
+            ? Measure(children, bar, new Constraints(0, snackbarCap, 0, height))
+            : default;
         Size content = Measure(children, _content, new Constraints(0, width, 0, MathF.Max(0, height - top - bottom)));
 
         BarsPadding = new Insets(0, top, 0, bottom);
@@ -141,7 +144,7 @@ public sealed class MaterialScaffoldNode : Layout
 
         // The snackbar is centred, above whichever of the FAB and the bar comes last.
         float snackbarBottom = snackbar.Height > 0
-            ? snackbar.Height + (fabSize.Height > 0 ? fabBottomOffset : bottom)
+            ? MaterialScaffold.SnackbarInset + snackbar.Height + (fabSize.Height > 0 ? fabBottomOffset : bottom)
             : 0;
         float snackbarLeft = (width - snackbar.Width) / 2;
 
@@ -185,6 +188,12 @@ public static class MaterialScaffold
 {
     /// <summary>The gap between the floating action button and the window's edge or the bar under it, in logical pixels.</summary>
     public const float FabSpacing = 16;
+
+    /// <summary>The inset a snackbar keeps from the window's edges, from SnackbarHost's 12 dp padding.</summary>
+    public const float SnackbarInset = 12;
+
+    /// <summary>The width a snackbar stops growing at, from Snackbar.kt's <c>ContainerMaxWidth</c>.</summary>
+    public const float SnackbarMaxWidth = 600;
 
     /// <summary>Creates a scaffold around the app's content; add its bars, button and snackbar to it.</summary>
     /// <param name="content">The content, laid out in the space the bars leave.</param>

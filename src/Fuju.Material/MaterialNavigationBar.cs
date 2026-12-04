@@ -158,7 +158,9 @@ public static class MaterialNavigationBar
             Node content = position == MaterialNavigationIconPosition.Top
                 ? Column(indicator, label).AlignItems(Align.Center).Gap(6).Padding(4)
                 : Row(indicator, label).AlignItems(Align.Center).Gap(4).Padding(new Insets(8, 12));
-            shell.Add(content);
+            // The item grows to its share of the bar, so its one child is centred in it: an item's icon and label sit in
+            // the middle of the item, not at its leading edge.
+            shell.AlignItems(Align.Center).Add(content);
             Node item = shell
                 .MinHeight(64)
                 .Foreground(selected() == index ? MaterialNavigationBarStyles.SelectedColor : MaterialNavigationBarStyles.InactiveColor)

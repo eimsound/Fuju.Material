@@ -517,4 +517,24 @@ public sealed class MaterialNavigationTests
         ui.Window.Frame(TimeSpan.FromMilliseconds(8));
         Assert.IsNull(drawer.DrawerSurface, "reduced motion removes the overlay without a drawn slide-out");
     }
+
+    [TestMethod]
+    public void BarItemsCentreTheirIconAndLabelInTheirShareOfTheBar()
+    {
+        Node bar = MaterialNavigationBar.Create(() => 0, _ => { },
+            [MaterialNavigationEntry.Destination("Home"), MaterialNavigationEntry.Destination("Search")])
+            .Width(400);
+        using UITest ui = UITest.Mount(() => Column(bar).Padding(20), new Size(440, 200));
+        ui.RunUntilIdle();
+
+        Rect bounds = UITest.BoundsOf(bar);
+        float half = bounds.Width / 2;
+        Rect home = UITest.BoundsOf(ui.FindByText("Home"));
+        Rect search = UITest.BoundsOf(ui.FindByText("Search"));
+
+        Assert.AreEqual(bounds.X + (half / 2), home.X + (home.Width / 2), 0.01f,
+            "the first destination's label is centred in its half of the bar");
+        Assert.AreEqual(bounds.X + half + (half / 2), search.X + (search.Width / 2), 0.01f,
+            "and the second's in its own");
+    }
 }

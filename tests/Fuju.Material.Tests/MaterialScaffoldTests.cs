@@ -110,8 +110,8 @@ public sealed class MaterialScaffoldTests
             ui.RunUntilIdle();
             Rect snackbar = UITest.BoundsOf(aboveFab.ShownSnackbar!);
             Assert.AreEqual((Width - 200) / 2, snackbar.X, 0.01f, "the snackbar is centred");
-            Assert.AreEqual(Height - (48 + 56 + MaterialScaffold.FabSpacing + 80), snackbar.Y, 0.01f,
-                "and sits above the FAB, which is above the bar");
+            Assert.AreEqual(Height - (MaterialScaffold.SnackbarInset + 48 + 56 + MaterialScaffold.FabSpacing + 80),
+                snackbar.Y, 0.01f, "and sits its 12 dp inset above the FAB, which is above the bar");
         }
 
         MaterialScaffoldNode aboveBar = MaterialScaffold.Create(Stack()).WithBottomBar(Bar(80))
@@ -119,8 +119,8 @@ public sealed class MaterialScaffoldTests
         using (UITest ui = Show(aboveBar))
         {
             ui.RunUntilIdle();
-            Assert.AreEqual(Height - (48 + 80), UITest.BoundsOf(aboveBar.ShownSnackbar!).Y, 0.01f,
-                "without a FAB it sits on the bottom bar");
+            Assert.AreEqual(Height - (MaterialScaffold.SnackbarInset + 48 + 80),
+                UITest.BoundsOf(aboveBar.ShownSnackbar!).Y, 0.01f, "without a FAB it sits above the bottom bar");
         }
     }
 
@@ -137,7 +137,8 @@ public sealed class MaterialScaffoldTests
         shown.Value = true;
         ui.RunUntilIdle();
         Rect snackbar = UITest.BoundsOf(scaffold.ShownSnackbar!);
-        Assert.AreEqual(Height - (48 + 80), snackbar.Y, 0.01f, "showing it lays the scaffold out again");
+        Assert.AreEqual(Height - (MaterialScaffold.SnackbarInset + 48 + 80), snackbar.Y, 0.01f,
+            "showing it lays the scaffold out again");
 
         shown.Value = false;
         ui.RunUntilIdle();
