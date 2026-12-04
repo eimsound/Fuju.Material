@@ -56,7 +56,7 @@ sealed partial class Gallery : Component
         new("switch", "Switches", "Selection", "Turn a setting on or off.", () => Icons.ToggleOn, () => new SwitchPage(), "selection controls toggle switch"),
         new("chips", "Chips", "Selection", "Compact suggestions, filters, and removable inputs.", () => Icons.FilterList, () => new ChipsPage()),
         new("slider", "Sliders", "Selection", "Choose a continuous value, discrete value or range.", () => Icons.Tune, () => new SlidersPage()),
-        new("fields", "Text fields", "Text and search", "Filled and outlined editors with floating labels and supporting text.", () => Icons.TextFields, () => new FieldsPage()),
+        new("fields", "Text fields", "Text and search", "Filled and outlined editors with floating labels, supporting text and an exposed dropdown select.", () => Icons.TextFields, () => new FieldsPage()),
         new("search", "Search bar", "Text and search", "A docked search field with keyboard-navigable suggestions.", () => Icons.Search, () => new SearchPage()),
         new("rail", "Navigation rail", "Navigation", "Collapsed, animated and expanded rails, plus a modal expanded rail.", () => Icons.Menu, () => new RailPage(), "modal expanded rail escape focus"),
         new("navigation-bar", "Navigation bar", "Navigation", "Standard and short bars with keyboard selection, external state, and responsive arrangements.", () => Icons.Tab, () => new NavigationBarPage(), "bottom navigation equal weight centered top start rtl selection indicator"),

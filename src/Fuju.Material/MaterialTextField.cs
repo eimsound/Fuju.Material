@@ -96,8 +96,8 @@ public sealed partial class MaterialTextFieldNode : Layout
     private string _labelText = "";
     private string _placeholder = "";
     private bool _rounded;
-    private IconNode? _leading;
-    private IconNode? _trailing;
+    private Node? _leading;
+    private Node? _trailing;
     private bool _leadingInteractive;
     private bool _trailingInteractive;
     private float _labelWidth;
@@ -493,25 +493,23 @@ public sealed partial class MaterialTextFieldNode : Layout
             semantics.Invalid();
     }
 
-    internal void SetIcon(bool leading, VectorPath? glyph, string? accessibleName, Action? onClick)
+    internal void SetIcon(bool leading, VectorPath? glyph, string? accessibleName, Action? onClick) =>
+        SetSlot(leading, glyph is null ? null : new IconNode { IconPath = glyph }, accessibleName, onClick);
+
+    /// <summary>
+    /// Puts a node in one of the field's 48 px icon slots. A control whose glyph moves — the exposed dropdown's chevron
+    /// that turns over while the menu opens — supplies its own node instead of a fixed path.
+    /// </summary>
+    internal void SetSlot(bool leading, Node? content, string? accessibleName, Action? onClick)
     {
-        IconNode? existing = leading ? _leading : _trailing;
+        Node? existing = leading ? _leading : _trailing;
         if (existing is not null)
         {
             RemoveChildAt(IndexOf(existing));
-            if (leading)
-            {
-                _leading = null;
-                _leadingInteractive = false;
-            }
-            else
-            {
-                _trailing = null;
-                _trailingInteractive = false;
-            }
+            SetSlotState(leading, null, interactive: false);
         }
 
-        if (glyph is null)
+        if (content is null)
         {
             InvalidateLayout();
             return;
@@ -520,39 +518,42 @@ public sealed partial class MaterialTextFieldNode : Layout
         if (onClick is not null && string.IsNullOrEmpty(accessibleName))
             throw new ArgumentException("An interactive icon needs an accessible name.", nameof(accessibleName));
 
-        var icon = new IconNode
+        content.Width(MaterialTextFieldTokens.IconSlot)
+            .Height(MaterialTextFieldTokens.IconSlot);
+        if (content is IconNode icon)
         {
-            IconPath = glyph,
-        };
-        icon.Width(MaterialTextFieldTokens.IconSlot)
-            .Height(MaterialTextFieldTokens.IconSlot)
-            .Padding((MaterialTextFieldTokens.IconSlot - MaterialTextFieldTokens.IconSize) / 2)
-            .Style(() => _tonal.Value
-                ? ((leading ? false : _errorText.Value.Length > 0) ? MaterialTextFieldStyles.TonalErrorIcon : MaterialTextFieldStyles.TonalIcon)
-                : ((leading ? false : _errorText.Value.Length > 0) ? MaterialTextFieldStyles.StandardErrorIcon : MaterialTextFieldStyles.StandardIcon));
+            icon.Padding((MaterialTextFieldTokens.IconSlot - MaterialTextFieldTokens.IconSize) / 2);
+        }
+        content.Style(() => _tonal.Value
+            ? ((leading ? false : _errorText.Value.Length > 0) ? MaterialTextFieldStyles.TonalErrorIcon : MaterialTextFieldStyles.TonalIcon)
+            : ((leading ? false : _errorText.Value.Length > 0) ? MaterialTextFieldStyles.StandardErrorIcon : MaterialTextFieldStyles.StandardIcon));
         if (onClick is null)
         {
-            icon.AccessibilityHidden();
+            content.AccessibilityHidden();
         }
         else
         {
-            icon.Clickable(onClick).AccessibleName(accessibleName);
+            content.Clickable(onClick).AccessibleName(accessibleName);
         }
 
         bool interactive = onClick is not null;
-        InsertChild(IconIndex(leading, interactive), icon);
+        InsertChild(IconIndex(leading, interactive), content);
+        SetSlotState(leading, content, interactive);
+        InvalidateLayout();
+    }
+
+    private void SetSlotState(bool leading, Node? content, bool interactive)
+    {
         if (leading)
         {
-            _leading = icon;
+            _leading = content;
             _leadingInteractive = interactive;
         }
         else
         {
-            _trailing = icon;
+            _trailing = content;
             _trailingInteractive = interactive;
         }
-
-        InvalidateLayout();
     }
 
     private int IndexOf(Node node)

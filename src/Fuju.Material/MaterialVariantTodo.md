@@ -10,15 +10,17 @@ changes an item's status.
 
 ## Phase 1 — form fields
 
-### [ ] `MaterialExposedDropdownMenu` (select field)
+### [x] `MaterialExposedDropdownMenu` (select field)
 - Reference: `ExposedDropdownMenu.kt:137,267,345` (`ExposedDropdownMenuBox`, `menuAnchor`, `ExposedDropdownMenu`).
-- Today: no select/combobox control; callers combine `MaterialMenus` with a text field by hand.
-- Plan: a text-field-shaped anchor that opens the existing flyout menu below it, with a rotating trailing icon,
-  read-only value display, keyboard type-ahead, and `AccessibleName`/`SemanticRole.ComboBox`.
-- Files: new `MaterialExposedDropdownMenu.cs`, reuse `MaterialTextField` shell and `MaterialMenus`.
-- Tests: opens with Space/Enter/click; the anchor stays focused; selection writes the value once; Escape and outside
-  press close and restore focus; RTL mirrors the trailing icon; the popup width matches the anchor.
-- Risk: popup placement near the window edge (the menu already owns shifting).
+- Landed: a read-only text field as the anchor, the core flyout for the menu (radio rows, arrow keys, type-ahead,
+  Escape, outside dismissal), `SemanticRole.ComboBox` named by the label with the selected option as its value, a
+  chevron that turns over on `SpatialFast` while the menu is open, and focus returning to the field after a selection.
+  `MaterialTextFieldNode`'s icon slot now takes any node (`SetSlot`), which is what lets the moving chevron live there.
+- API: `MaterialExposedDropdownMenu.Filled/Outlined/Create(variant, selectedIndex, onSelected, options, label, name, testId)`.
+- Tests: `MaterialExposedDropdownMenuTests` — value/role/name, options in the menu, selection written once with focus
+  return, keyboard open/arrow/select, out-of-range index showing an empty field, chevron frames, RTL mirroring.
+- Remaining: the menu is the core flyout's single-level list, so grouped options and per-option supporting text wait on
+  the menu-group item below.
 
 ### [ ] Text field: label above the container
 - Reference: 1.5.0 `TextFieldLabelPosition.Above` (`TextField.kt`, `TextFieldDefaults.kt`).

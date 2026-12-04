@@ -340,7 +340,9 @@ sealed partial class SegmentedButtonsPage : Component
 
 sealed partial class FieldsPage : Component
 {
+    private static readonly string[] RepeatOptions = ["Never", "Daily", "Weekly", "Monthly"];
     [State] private partial string Name { get; set; } = "";
+    [State] private partial int Repeat { get; set; }
 
     protected override Node Build() => Sections(
         Example("Filled text field",
@@ -350,7 +352,13 @@ sealed partial class FieldsPage : Component
             MaterialTextField.Outlined("").Label("Website").Placeholder("example.com").Prefix("https://").Suffix("↗")
                 .Rounded().Tonal().MaxWidth(320)),
         Example("Error message",
-            MaterialTextField.Outlined("not-an-email").Label("Email").Error("Enter a valid email address").MaxWidth(320)));
+            MaterialTextField.Outlined("not-an-email").Label("Email").Error("Enter a valid email address").MaxWidth(320)),
+        Example("Exposed dropdown",
+            Column(
+                MaterialExposedDropdownMenu.Outlined(() => Repeat, value => Repeat = value, RepeatOptions, "Repeat")
+                    .MaxWidth(320).TestId("fields-exposed-dropdown"),
+                Text(() => "Repeats " + RepeatOptions[Repeat].ToLowerInvariant()).TextStyle(MaterialTypography.BodyMedium))
+                .Gap(8).AlignItems(Align.Start)));
 }
 
 sealed partial class TimePickerPage : Component

@@ -46,7 +46,7 @@ presenters when `MaterialDesign` is installed.
 | --- | --- |
 | Actions | `MaterialButton`, `MaterialIconButton`, `MaterialToggleButton`, `MaterialFab`, `MaterialFabMenu`, `MaterialFloatingToolbar`, `MaterialDockedToolbar`, `MaterialButtonGroup`, `MaterialSplitButton` |
 | Selection | `MaterialCheckbox`, `MaterialRadioButton`, `MaterialSwitch`, `MaterialChip`, `MaterialSegmentedButton`, `MaterialSlider`, `MaterialListItem`, `MaterialTimePicker`, `MaterialDatePicker`, `MaterialDateRangePicker` |
-| Text and search | `MaterialTextField`, `MaterialSearchBar`, `MaterialFullScreenSearch` |
+| Text and search | `MaterialTextField`, `MaterialExposedDropdownMenu`, `MaterialSearchBar`, `MaterialFullScreenSearch` |
 | Navigation | `MaterialNavigationBar`, `MaterialNavigationRail`, `MaterialNavigationDrawer`, `MaterialAppBar`, `MaterialTabRow` |
 | Surfaces and feedback | `MaterialCard`, `MaterialBadge`, `MaterialDivider`, `MaterialProgress`, `MaterialLoadingIndicator`, `MaterialSnackbar` and `MaterialSnackbarHost`, `MaterialRichTooltip` |
 | Overlays | `MaterialDialog`, `MaterialBottomSheet`, `MaterialSideSheet`, `MaterialDatePickerDialog`, `MaterialTimePickerDialog`, `MaterialCarousel`, `MaterialMenus` |
@@ -83,7 +83,8 @@ The standard Material buttons meet that constraint because their content is a la
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.
 
-The docked search dropdown scrolls long result lists, including when arrow keys move the active result offscreen. It
+`MaterialExposedDropdownMenu` is the select form: a read-only field whose value is the chosen option, opening the
+core flyout as radio rows. The docked search dropdown scrolls long result lists, including when arrow keys move the active result offscreen. It
 fades at a fixed popup size. While the dropdown is open, clicking the clear button first dismisses the dropdown and
 then clears the field on a second click. Button groups lay the supplied actions out inline;
 `StandardWithOverflow` places the actions that do not fit behind a trailing menu trigger. Flexible app bars move the same title node between the expanded and compact rows.

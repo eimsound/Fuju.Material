@@ -49,7 +49,7 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 | Bottom sheet | **Drag handle** (`SheetDefaults.DragHandle`, 48 dp, Button role) | `SheetDefaults.kt`, `DragHandle.kt` | ✘ | Official Accessibility requires a keyboard-operable handle; ours drags on the panel only |
 | Bottom sheet | **Resize stops / partially expanded state** exposed as a state object | `ModalBottomSheet`, `SheetState` | ◐ — peek/expanded is caller-controlled, not a state object | No `skipPartiallyExpanded`-style control |
 | Menus | **Grouped menu** (`DropdownMenuGroup` heading + rows), **supporting text**, **trailing shortcut text** | `Menu.kt` `DropdownMenuGroup`, `DropdownMenuItem` trailing text | ✘ — items carry label + icon only | Expressive menus (grouped standard/vibrant) cannot be expressed |
-| Menus | **Exposed dropdown** (select field + anchor menu) | `ExposedDropdownMenu.kt:137,267,345` | ✘ | No combo-box/select control in the package |
+| Menus | **Exposed dropdown** (select field + anchor menu) | `ExposedDropdownMenu.kt:137,267,345` | ✔ — `MaterialExposedDropdownMenu` (2026-12) | Options are flat radio rows until the grouped menu lands |
 | App bar | **Centred title** (small, `CenterAlignedTopAppBar`) | `AppBar.kt` | ✘ — `Small` is start-aligned only | Baseline centred small bar not offered |
 | App bar | **`AppBarRow` / `AppBarColumn`** (Expressive multi-row app bar) | `AppBarRow.kt`, `AppBarColumn.kt`, `AppBarDsl.kt` | ✘ | Two-row app bars with independent slots are not buildable |
 | Search | **Docked search bar**, **top search bar** (`AppBarWithSearch`), **contained expanded** style, expanded docked with gap | `SearchBar.kt` `DockedSearchBar`, `TopSearchBar`, `ExpandedDockedSearchBar`, `ExpandedFullScreenContainedSearchBar` | ◐ — unfocused bar + expanded full-screen only | Medium/expanded window search patterns missing |
@@ -70,7 +70,6 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 | `Scaffold.kt` | Content + top bar + bottom bar + FAB + snackbar slots, insets | Composition root for app layouts (and the placement rules the snackbar and FAB guidance assume) |
 | `Scrollbar.kt`, `ScrollField.kt` | Scroll indicator; cyclic snapping field | Desktop scroll affordance; scroll picker needs `ScrollField` |
 | `SwipeToDismissBox.kt` | Swipe-to-dismiss with anchors, background slots | Lists and snackbar-style rows |
-| `ExposedDropdownMenu.kt` | Select/anchor menu for text fields | Forms |
 | `SecureTextField.kt` | Password field with obfuscation and reveal | Forms |
 | `DragHandle.kt` / `SheetDefaults.kt` | Sheet handle with Button semantics and defaults | Sheet accessibility |
 | `AppBarRow.kt` / `AppBarColumn.kt` / `AppBarDsl.kt` | Expressive multi-row app bars | Expressive app bars |
@@ -133,8 +132,7 @@ is also stale (`StandardWithOverflow` exists).
 Ranked by how often a form is needed against how contained the change is; each item's reference files, plan and
 test live in [MaterialVariantTodo.md](MaterialVariantTodo.md).
 
-1. **Exposed dropdown (select)** — `MaterialExposedDropdownMenu`; needed by every form. Builds on the core flyout and
-   the existing text field.
+1. ~~**Exposed dropdown (select)**~~ — done (`MaterialExposedDropdownMenu`).
 2. **Text field: label above + secure field** — two configurations of a control we already ship, and the two most
    requested field forms.
 3. **Slider sizes, inset icon, value label** — completes an Expressive component whose geometry we already parameterise.
