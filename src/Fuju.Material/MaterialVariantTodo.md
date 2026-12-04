@@ -206,12 +206,26 @@ change, not as a separate example.
 - Tests: `TheStandardSheetSettlesOnTheStopsTheReferenceNames` (peek/expanded/hidden, the height each takes, a hidden
   sheet toggling open, and a sheet refusing to hide when `allowHidden` is false).
 
-### [ ] Menu groups, supporting text, trailing text
-- Reference: `Menu.kt` `DropdownMenuGroup`, `DropdownMenuItem` trailing text and supporting text.
-- Plan: `MenuEntry.Group(heading)`, `MenuEntry.Item(..., supporting:, trailingText:)`, heading row styled with the
-  label role and skipped by keyboard traversal.
-- Tests: heading is not focusable; supporting text wraps to two lines without changing the row's minimum height;
-  trailing text aligns at the logical end and mirrors in RTL.
+### [~] Menu groups, supporting text, trailing text
+- Reference: `Menu.kt` / `MenuDefaults.kt`.
+  - `DropdownMenuItem(supportingText, trailingContent)`: the label is `labelLarge` and the supporting line `bodyMedium`
+    (`LabelWithSupportingText`), the item's minimum height is `MenuListItemContainerHeight` 48 dp with content padding
+    12/0, and trailing content keeps a 20 dp box (`SegmentedMenuTokens.ItemTrailingIconSize`) so a column of items lines
+    up. The segmented item is 44 dp and belongs to the segmented menu this package does not draw yet.
+  - `DropdownMenuGroupLabel`: `labelLarge`, minimum height 32 dp, padding start 12 / end 4, minimum width 112, and it is
+    group furniture rather than an item, so traversal skips it.
+  - `MenuDefaults.GroupSpacing` is 2 dp and `groupShape(index, count)` picks leading/middle/trailing/standalone shapes.
+- Landed: `MaterialMenus.Item(..., supporting:, trailing:)`. The core entry carries a label, an icon and an accelerator
+  only, so the extra lines live beside it in a side table keyed by the entry, and `MaterialMenuPresenter.Item` lays out
+  the items that carry them: the label and the supporting line share a column, the trailing text sits at the row's
+  logical end (mirroring with the row in RTL), and both use the reference's typography tokens.
+- Tests: `AMenuItemWithSupportingTextCarriesASecondLineAndKeepsItsTarget` (the line sits under the label, the row is
+  taller than a plain item, and clicking the line invokes the item) and `AMenuItemsTrailingTextSitsAtItsLogicalEnd`
+  (after the label in LTR, before it in RTL).
+- **Blocked on the core**: a group heading needs a non-interactive entry kind. Fuju's `MenuEntry` has a
+  `private protected` constructor and five kinds — item, toggle, radio, separator, subitem — so this package cannot add
+  one; a heading drawn through any of them would stay focusable and announce a clickable action. The change belongs in
+  Fuju itself: a `MenuFlyoutLabelEntry`, its presenter row (the numbers above) and the keyboard and semantics skip.
 
 ## Phase 5 — navigation and bars
 

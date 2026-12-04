@@ -320,5 +320,66 @@ public sealed class MaterialMenusTests
         Assert.AreEqual(8, chosen, "the last item remains pointer reachable after keyboard scrolling");
     }
 
+    private static void InstallMaterialDesign() => MaterialDesign.Install();
+
     private static string Format(Rect r) => $"x={r.X:0.##}, y={r.Y:0.##}, w={r.Width:0.##}, h={r.Height:0.##}, right={r.Right:0.##}, bottom={r.Bottom:0.##}";
+
+    [TestMethod]
+    public void AMenuItemWithSupportingTextCarriesASecondLineAndKeepsItsTarget()
+    {
+        InstallMaterialDesign();
+        int clicks = 0;
+        Node? anchor = null;
+        using var ui = UITest.Mount(() =>
+        {
+            anchor = Stack(Text("Menu")).MinHeight(40).Clickable(static () => { });
+            MaterialMenus.Attach(anchor, () =>
+            [
+                MaterialMenus.Item("Plain", static () => { }),
+                MaterialMenus.Item("Export", () => clicks++, supporting: "Saves every row as a comma separated file"),
+            ]);
+            return Column(anchor).Theme(MaterialTheme.Light);
+        }, new Size(360, 240));
+        ui.Click(anchor!);
+        ui.RunAnimations();
+
+        Rect label = UITest.BoundsOf(ui.FindAllContainingText("Export")[0]);
+        Rect supporting = UITest.BoundsOf(ui.FindAllContainingText("Saves every row")[0]);
+        Rect plain = UITest.BoundsOf(ui.FindAllContainingText("Plain")[0]);
+        Assert.IsGreaterThan(label.Y + label.Height - 1, supporting.Y, "the supporting line sits under the label");
+        Assert.IsGreaterThan(plain.Height, supporting.Y - label.Y + supporting.Height,
+            "an item with a supporting line is taller than a label alone");
+        // The row still takes the whole item as its target: the supporting line is part of it.
+        ui.Click(ui.FindAllContainingText("Saves every row")[0]);
+        ui.RunAnimations();
+        Assert.AreEqual(1, clicks, "clicking the supporting line invokes the item");
+    }
+
+    [TestMethod]
+    public void AMenuItemsTrailingTextSitsAtItsLogicalEnd()
+    {
+        InstallMaterialDesign();
+        foreach (bool rightToLeft in new[] { false, true })
+        {
+            Node? anchor = null;
+            using var ui = UITest.Mount(() =>
+            {
+                anchor = Stack(Text("Menu")).MinHeight(40).Clickable(static () => { }).Direction(rightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
+                MaterialMenus.Attach(anchor, () =>
+                [
+                    MaterialMenus.Item("Export", static () => { }, trailing: "Ctrl+E"),
+                ]);
+                return Column(anchor).Theme(MaterialTheme.Light).Direction(rightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
+            }, new Size(360, 240));
+            ui.Click(anchor!);
+            ui.RunAnimations();
+
+            Rect label = UITest.BoundsOf(ui.FindAllContainingText("Export")[0]);
+            Rect trailing = UITest.BoundsOf(ui.FindAllContainingText("Ctrl+E")[0]);
+            if (rightToLeft)
+                Assert.IsLessThan(label.X, trailing.X, "in right-to-left layout the trailing text comes before the label");
+            else
+                Assert.IsGreaterThan(label.X, trailing.X, "in left-to-right layout the trailing text comes after the label");
+        }
+    }
 }

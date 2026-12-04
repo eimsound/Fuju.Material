@@ -41,8 +41,24 @@ public static class MaterialMenus
     }
 
     /// <summary>Creates an action item with an optional leading icon and a tracked enabled state.</summary>
-    public static MenuEntry Item(string label, Action onClick, VectorPath? icon = null, Func<bool>? isEnabled = null) =>
-        MenuFlyoutItem(label, onClick, icon, isEnabled: isEnabled);
+    /// <param name="label">The item's label.</param>
+    /// <param name="onClick">What invoking it does; the menu then closes.</param>
+    /// <param name="icon">A leading icon, or <see langword="null"/>.</param>
+    /// <param name="isEnabled">Whether it is enabled; tracked. <see langword="null"/> for always.</param>
+    /// <param name="supporting">
+    /// A second line under the label, from Menu.kt's <c>supportingText</c>: bodyMedium under a labelLarge label, which
+    /// makes the row taller than an item without one.
+    /// </param>
+    /// <param name="trailing">
+    /// Text at the item's end, from Menu.kt's <c>trailingContent</c> — a shortcut hint or a count that continues the row.
+    /// </param>
+    public static MenuEntry Item(string label, Action onClick, VectorPath? icon = null, Func<bool>? isEnabled = null,
+        string? supporting = null, string? trailing = null)
+    {
+        MenuFlyoutItemEntry entry = MenuFlyoutItem(label, onClick, icon, isEnabled: isEnabled);
+        MaterialMenuItemText.Register(entry, supporting, trailing);
+        return entry;
+    }
 
     /// <summary>Creates a tracked toggle row.</summary>
     public static MenuEntry Toggle(string label, Func<bool> isChecked, Action<bool> onChanged, VectorPath? icon = null,
@@ -56,6 +72,43 @@ public static class MaterialMenus
 
     /// <summary>Creates a separator between menu groups.</summary>
     public static MenuEntry Separator() => MenuFlyoutSeparator();
+}
+
+/// <summary>
+/// The second line and the trailing text a Material menu item may carry. The core entry holds a label, an icon and an
+/// accelerator, so the extra lines are kept beside it, keyed by the entry the Material factory created.
+/// </summary>
+internal static class MaterialMenuItemText
+{
+    private static readonly ConditionalWeakTable<MenuEntry, Extras> s_extras = new();
+
+    internal sealed class Extras(string? supporting, string? trailing)
+    {
+        internal string? Supporting { get; } = supporting;
+        internal string? Trailing { get; } = trailing;
+    }
+
+    internal static void Register(MenuEntry entry, string? supporting, string? trailing)
+    {
+        if (supporting is null && trailing is null)
+            return;
+        s_extras.Remove(entry);
+        s_extras.Add(entry, new Extras(supporting, trailing));
+    }
+
+    internal static bool TryGet(MenuEntry entry, out string? supporting, out string? trailing)
+    {
+        if (s_extras.TryGetValue(entry, out Extras? extras))
+        {
+            supporting = extras.Supporting;
+            trailing = extras.Trailing;
+            return true;
+        }
+
+        supporting = null;
+        trailing = null;
+        return false;
+    }
 }
 
 internal static class MaterialMenuStyles

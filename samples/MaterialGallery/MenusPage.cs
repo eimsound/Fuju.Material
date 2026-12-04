@@ -39,6 +39,20 @@ sealed partial class MenusPage : Component
                         MaterialMenus.Item("Delete", () => Selection = "Deleted", Icons.Delete),
                     ], MaterialMenus.Variant.Vibrant),
                 Text(() => Selection)).Gap(12).AlignItems(Align.Start)),
+        Example("Items with a second line and a trailing hint",
+            Column(
+                MaterialMenus.Attach(
+                    MaterialButton.Outlined("Export options", static () => { }, Icons.ContentCopy),
+                    () =>
+                    [
+                        MaterialMenus.Item("Copy link", () => Selection = "Link copied", Icons.ContentCopy,
+                            trailing: "Ctrl+L", supporting: "Copies a shareable link to this document"),
+                        MaterialMenus.Item("Download", () => Selection = "Downloaded", Icons.Archive,
+                            trailing: "Ctrl+D", supporting: "Saves every row as a comma separated file"),
+                        MaterialMenus.Separator(),
+                        MaterialMenus.Item("Print", () => Selection = "Printed", Icons.Edit, trailing: "Ctrl+P"),
+                    ]),
+                Text(() => Selection)).Gap(12).AlignItems(Align.Start)),
         Example("Checkable rows",
             Column(
                 MaterialMenus.Attach(
