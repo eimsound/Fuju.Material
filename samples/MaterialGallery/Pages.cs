@@ -575,6 +575,8 @@ sealed partial class SearchPage : Component
 sealed partial class RailPage : Component
 {
     [State] private partial int Selection { get; set; }
+    [State] private partial bool RailExpanded { get; set; }
+    private MaterialModalNavigationRailSession? _modalRail;
 
     private static readonly MaterialNavigationRailEntry[] Entries =
     [
@@ -588,11 +590,22 @@ sealed partial class RailPage : Component
             Row(MaterialNavigationRail.Create(() => Selection, value => Selection = value, Entries).Height(300).Padding(0),
                 Text(() => Entries[Selection].Label).Wrap().Grow())
                 .Gap(12).AlignItems(Align.Center)),
+        Example("Animated rail", Column(
+            MaterialButton.FilledTonalToggle("Expanded", () => RailExpanded, value => RailExpanded = value),
+            Row(MaterialNavigationRail.CreateAnimated(() => RailExpanded, () => Selection, value => Selection = value,
+                    Entries).Height(300).Padding(0),
+                Text(() => Entries[Selection].Label).Wrap().Grow()).Gap(12).AlignItems(Align.Center))),
         Example("Expanded rail",
             Row(MaterialNavigationRail.Create(() => Selection, value => Selection = value, Entries,
                     MaterialNavigationRailMode.Expanded).Height(280).Padding(0),
                 Text(() => Entries[Selection].Label).Wrap().Grow())
-                .Gap(12).AlignItems(Align.Center)));
+                .Gap(12).AlignItems(Align.Center)),
+        Example("Modal expanded rail", MaterialButton.FilledTonal("Open modal rail", () =>
+        {
+            if (_modalRail is not { IsOpen: true })
+                _modalRail = MaterialNavigationRail.ShowModal(WindowHost.Current!, () => Selection,
+                    value => Selection = value, Entries);
+        }, Icons.Menu)));
 }
 
 sealed partial class NavigationBarPage : Component
@@ -665,6 +678,7 @@ sealed partial class NavigationDrawerPage : Component
 {
     [State] private partial int Selection { get; set; }
     [State] private partial bool Open { get; set; }
+    [State] private partial bool DismissibleOpen { get; set; }
 
     private static readonly MaterialNavigationEntry[] Entries =
     [
@@ -684,6 +698,17 @@ sealed partial class NavigationDrawerPage : Component
         Example("Permanent drawer", MaterialNavigationDrawer.CreatePermanent(
             () => Selection, value => Selection = value, Entries, CurrentContent(),
             header: Text("Mail").TextStyle(MaterialTypography.TitleMedium))),
+        Example("Dismissible drawer", Column(
+            MaterialButton.FilledTonalToggle("Drawer open", () => DismissibleOpen, value => DismissibleOpen = value),
+            MaterialNavigationDrawer.CreateDismissible(() => DismissibleOpen, value => DismissibleOpen = value,
+                () => Selection, value => Selection = value, Entries,
+                Column(Text(() => "Current page: " + Entries[Selection].Label),
+                    MaterialButton.Text("Page action", () => Selection = (Selection + 1) % 3)
+                        .TestId("dismissible-page-action"))
+                    .Gap(12).Padding(16),
+                header: Text("Mail").TextStyle(MaterialTypography.TitleMedium))
+                .TestId("dismissible-navigation-drawer"))
+            .Gap(12).AlignItems(Align.Start)),
         Example("Modal drawer", Column(
             MaterialButton.FilledTonal("Open navigation", () => Open = true, Icons.Menu)
                 .TestId("open-navigation-drawer"),

@@ -11,6 +11,143 @@ namespace Fuju.Material.Tests;
 public sealed class MaterialNavigationRailTests
 {
     [TestMethod]
+    public void ModalRailEscapeAndOutsideClickBlockBackgroundAndRestoreFocusInBothDirections()
+    {
+        bool? priorMotion = AppTheme.ReducesMotion;
+        AppTheme.ReducesMotion = true;
+        try
+        {
+        foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
+        {
+            MaterialModalNavigationRailSession? session = null;
+            int backgroundClicks = 0;
+            Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session = MaterialNavigationRail.ShowModal(
+                WindowHost.Current!, () => 0, _ => { }, [MaterialNavigationRailEntry.Destination("Home")]));
+            Node background = Stack(Text("Background")).Width(96).Height(96).Focusable().Clickable(() => backgroundClicks++);
+            using UITest ui = UITest.Mount(() => Row(trigger, Spacer().Grow(), background).Direction(direction), new Size(500, 360));
+            ui.Host.Direction = direction;
+            ui.RunUntilIdle();
+            var backgroundBounds = UITest.BoundsOf(background);
+            var point = new Point(backgroundBounds.X + backgroundBounds.Width / 2, backgroundBounds.Y + backgroundBounds.Height / 2);
+            ui.Window.Move(point); ui.Window.Down(point); ui.Window.Up(point); ui.RunUntilIdle();
+            Assert.AreEqual(1, backgroundClicks, $"background baseline point {point}, bounds {backgroundBounds}");
+            backgroundClicks = 0;
+            ui.Focus(trigger); ui.Click(trigger);
+            Assert.IsTrue(session!.IsOpen);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+            var firstScrimBounds = UITest.BoundsOf(ui.FindByTestId("material-modal-navigation-rail-scrim"));
+            var railBounds = UITest.BoundsOf(ui.FindByTestId("material-modal-navigation-rail-panel"));
+            Assert.AreEqual(500f, firstScrimBounds.Width, 1, $"scrim {firstScrimBounds}");
+            Assert.AreEqual(direction == LayoutDirection.LeftToRight ? 0 : 280, railBounds.X, 1,
+                $"panel {railBounds}, scrim {firstScrimBounds}, background {backgroundBounds}");
+            Assert.IsNotNull(ui.FindAccessible(SemanticRole.Tab, "Home").Node);
+            Assert.IsTrue(ui.Press(Key.Escape));
+            Assert.IsFalse(session.IsOpen);
+            Assert.IsTrue(trigger.IsFocused);
+            ui.Click(trigger);
+            Assert.IsTrue(session!.IsOpen);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+            var scrimBounds = UITest.BoundsOf(ui.FindByTestId("material-modal-navigation-rail-scrim"));
+            var panelBounds = UITest.BoundsOf(ui.FindByTestId("material-modal-navigation-rail-panel"));
+            Assert.IsTrue(point.X >= scrimBounds.X && point.X <= scrimBounds.Right && point.Y >= scrimBounds.Y && point.Y <= scrimBounds.Bottom,
+                $"point={point}, scrim=({scrimBounds.X},{scrimBounds.Y},{scrimBounds.Width},{scrimBounds.Height})");
+            Assert.IsFalse(point.X >= panelBounds.X && point.X <= panelBounds.Right && point.Y >= panelBounds.Y && point.Y <= panelBounds.Bottom,
+                $"point={point}, panel=({panelBounds.X},{panelBounds.Y},{panelBounds.Width},{panelBounds.Height})");
+            ui.Window.Move(point); ui.Window.Down(point); ui.Window.Up(point); ui.RunUntilIdle();
+            Assert.IsFalse(session.IsOpen);
+            Assert.AreEqual(0, backgroundClicks);
+            Assert.IsTrue(trigger.IsFocused);
+        }
+        }
+        finally { AppTheme.ReducesMotion = priorMotion; }
+    }
+
+    [TestMethod]
+    public void ModalRailAnimatesFromLogicalStartRetainsModalDuringExitAndReopensSameRail()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
+            {
+                MaterialModalNavigationRailSession? session = null;
+                int backgroundClicks = 0;
+                Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session ??= MaterialNavigationRail.ShowModal(
+                    WindowHost.Current!, () => 0, _ => { }, [MaterialNavigationRailEntry.Destination("Home")]));
+                Node background = Stack(Text("Background")).Width(96).Height(96).Focusable().Clickable(() => backgroundClicks++);
+                using UITest ui = UITest.Mount(() => Row(trigger, Spacer().Grow(), background).Direction(direction), new Size(500, 360));
+                ui.Host.Direction = direction; ui.Host.Clock.ReducesMotion = false; ui.RunUntilIdle();
+                var point = new Point(UITest.BoundsOf(background).X + 48, UITest.BoundsOf(background).Y + 48);
+                ui.Click(trigger);
+                var panel = ui.FindByTestId("material-modal-navigation-rail-panel");
+                var startX = direction == LayoutDirection.LeftToRight ? -220 : 500;
+                Assert.AreEqual(startX, UITest.BoundsOf(panel).X, 1, "the entering panel starts beyond the logical start edge");
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(70));
+                float middleX = UITest.BoundsOf(panel).X;
+                Assert.IsTrue(direction == LayoutDirection.LeftToRight ? middleX > startX && middleX < 0 : middleX > 280 && middleX < startX,
+                    $"expected intermediate panel position, got {middleX}");
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+                Assert.AreEqual(direction == LayoutDirection.LeftToRight ? 0 : 280, UITest.BoundsOf(panel).X, 1);
+                session!.Close();
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(70));
+                Assert.IsFalse(trigger.IsFocused, "focus remains in the modal until exit completes");
+                Assert.IsNotNull(ui.FindByTestId("material-modal-navigation-rail-scrim"), "exit overlay keeps its modal scrim mounted");
+                ui.Window.Move(point); ui.Window.Down(point); ui.Window.Up(point); ui.RunUntilIdle();
+                Assert.AreEqual(0, backgroundClicks, "the exiting modal still intercepts background input");
+                session.Reopen();
+                Assert.IsTrue(session.IsOpen);
+                Assert.AreSame(panel, ui.FindByTestId("material-modal-navigation-rail-panel"), "reopen retains the mounted rail");
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+                Assert.AreEqual(direction == LayoutDirection.LeftToRight ? 0 : 280, UITest.BoundsOf(panel).X, 1);
+                session.Dispose();
+                Assert.IsTrue(trigger.IsFocused);
+            }
+        }
+        finally { AppTheme.ReducesMotion = null; }
+    }
+
+    [TestMethod]
+    public void ModalRailScrimPixelsAnimateAndReducedMotionAndDisposeFinishSafely()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            MaterialModalNavigationRailSession? session = null;
+            Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session ??= MaterialNavigationRail.ShowModal(
+                WindowHost.Current!, () => 0, _ => { }, [MaterialNavigationRailEntry.Destination("Home")]));
+            using var ui = UITest.Mount(() => Row(trigger, Spacer().Grow(), Stack(Text("Behind")).Width(96).Height(96)), new Size(500, 360));
+            ui.Host.Clock.ReducesMotion = false;
+            ui.Click(trigger);
+            Image start = ui.Capture();
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(70));
+            Image middle = ui.Capture();
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+            Image end = ui.Capture();
+            Pixel startPixel = start[450, 300], middlePixel = middle[450, 300], endPixel = end[450, 300];
+            Assert.AreNotEqual(startPixel, middlePixel, "scrim point changes at entry midpoint");
+            Assert.AreNotEqual(middlePixel, endPixel, "scrim point changes from midpoint to fully dimmed");
+            Assert.AreNotEqual(startPixel, endPixel, "scrim point differs between entry endpoints");
+            session!.Close();
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(70));
+            Pixel exitPixel = ui.Capture()[450, 300];
+            Assert.AreNotEqual(endPixel, exitPixel, "scrim point changes at exit midpoint");
+            session.Dispose();
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+            Assert.IsTrue(trigger.IsFocused, "disposing during exit restores focus once and stale completion cannot remove/refocus later");
+
+            session = null;
+            ui.Host.Clock.ReducesMotion = true;
+            ui.Click(trigger);
+            Assert.AreEqual(0, UITest.BoundsOf(ui.FindByTestId("material-modal-navigation-rail-panel")).X, .1f,
+                "reduced motion places the panel at its final position on the first frame");
+            session!.Close();
+            Assert.IsTrue(trigger.IsFocused, "reduced-motion close removes the overlay and restores focus synchronously");
+            Assert.IsFalse(session.IsOpen);
+        }
+        finally { AppTheme.ReducesMotion = null; }
+    }
+
+    [TestMethod]
     public void AnimatedRailRetargetsItsWidthWithoutReplacingFocusedDestination()
     {
         AppTheme.ReducesMotion = false;

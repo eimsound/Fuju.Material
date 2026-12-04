@@ -28,6 +28,81 @@ public sealed class MaterialNavigationTests
     [MaterialNavigationEntry.Destination("Home"), MaterialNavigationEntry.Destination("Search"), MaterialNavigationEntry.Destination("Profile"), MaterialNavigationEntry.Destination("Disabled", isEnabled: false)];
 
     [TestMethod]
+    public void DismissibleDrawerPushesPageAndCanCloseWithEscape()
+    {
+        foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
+        {
+            var open = new Signal<bool>(false);
+            var selected = new Signal<int>(0);
+            int clicks = 0;
+            Node pageAction = Stack(Text("Page action")).MinHeight(48).Clickable(() => clicks++)
+                .Focusable().TabStop(true).Role(SemanticRole.Button).AccessibleName("Page action");
+            Node drawer = MaterialNavigationDrawer.CreateDismissible(() => open.Value, v => open.Value = v,
+                () => selected.Value, i => selected.Value = i, Entries(), pageAction);
+            using UITest ui = UITest.Mount(() => drawer.Direction(direction), new Size(800, 500));
+            float endX = direction == LayoutDirection.LeftToRight ? 360 : -360;
+            float drawerEndX = direction == LayoutDirection.LeftToRight ? 12 : 452;
+            Assert.AreEqual(0, UITest.BoundsOf(pageAction).X, .1f);
+            Assert.IsTrue(ui.Focus(pageAction));
+            ui.Press(Key.Tab);
+            Assert.IsFalse(ui.FindByTestId("navigation-drawer-entry-0").IsFocused, "closed destinations are omitted from Tab traversal");
+            open.Value = true;
+            ui.RunUntilIdle();
+            Assert.AreSame(ui.FindByTestId("navigation-drawer-entry-0"), ui.FocusedNode,
+                "opening focuses the selected destination after it becomes visible");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            float middle = UITest.BoundsOf(pageAction).X;
+            Assert.IsTrue(middle > Math.Min(0, endX) && middle < Math.Max(0, endX),
+                $"the page moves during the {direction} transition");
+            Point click = UITest.CenterOf(pageAction);
+            ui.Window.Move(click); ui.Window.Down(click); ui.Window.Up(click);
+            Assert.AreEqual(1, clicks, "the visible page remains pointer interactive while open");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+            Assert.AreEqual(endX, UITest.BoundsOf(pageAction).X, .5f);
+            Assert.AreEqual(drawerEndX, UITest.BoundsOf(ui.FindByTestId("navigation-drawer-entry-0")).X, .5f);
+            ui.Press(Key.Escape);
+            Assert.IsFalse(open.Value);
+            Assert.AreSame(pageAction, ui.FocusedNode, "closing restores focus to the original page control");
+        }
+    }
+
+    [TestMethod]
+    public void DismissibleDrawerReversesWithoutRebuildingAndSnapsInNarrowViewport()
+    {
+        var open = new Signal<bool>(true);
+        var selected = new Signal<int>(1);
+        Node page = Column(MaterialButton.Text("Page action", static () => { }));
+        Node drawer = MaterialNavigationDrawer.CreateDismissible(() => open.Value, value => open.Value = value,
+            () => selected.Value, value => selected.Value = value, Entries(), page);
+        using UITest ui = UITest.Mount(() => drawer, new Size(240, 280));
+        ui.Host.Clock.ReducesMotion = false;
+        Node destination = ui.FindByTestId("navigation-drawer-entry-1");
+        Assert.AreEqual(240, UITest.BoundsOf(page).X, 0.5f);
+        Assert.AreEqual(216, UITest.BoundsOf(destination).Width, 0.5f, "the drawer width follows the narrow viewport");
+
+        open.Value = false;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        float closingX = UITest.BoundsOf(page).X;
+        Assert.IsTrue(closingX > 0 && closingX < 240, $"expected an exit frame, got {closingX}");
+        open.Value = true;
+        ui.RunUntilIdle();
+        Assert.AreEqual(closingX, UITest.BoundsOf(page).X, 0.5f, "reversal starts at the current position");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+        Assert.AreEqual(240, UITest.BoundsOf(page).X, 0.5f);
+        Assert.AreSame(destination, ui.FindByTestId("navigation-drawer-entry-1"));
+        Assert.AreEqual(1, selected.Value);
+
+        ui.Host.Clock.ReducesMotion = true;
+        open.Value = false;
+        ui.RunUntilIdle();
+        Assert.AreEqual(0, UITest.BoundsOf(page).X, 0.5f, "reduced motion settles immediately");
+        open.Value = true;
+        ui.RunUntilIdle();
+        Assert.AreEqual(240, UITest.BoundsOf(page).X, 0.5f);
+        Assert.AreSame(destination, ui.FindByTestId("navigation-drawer-entry-1"));
+    }
+
+    [TestMethod]
     public void StandardAndShortBarsExposeReactiveSingleSelection()
     {
         var selected = new Signal<int>(0);
