@@ -33,6 +33,10 @@ public static class MaterialCheckbox
     /// <summary>The checked path's end x fraction.</summary>
     public const float CheckRightX = 0.75f;
 
+    /// <summary>Delay before the checkmark snaps away when unchecked.</summary>
+    // Source: Checkbox.kt, SnapAnimationDelay.
+    public static readonly TimeSpan UncheckDelay = TimeSpan.FromMilliseconds(100);
+
     /// <summary>Creates a two-state checkbox with an optional label.</summary>
     public static RowLayout Create(Func<bool> isChecked, Action<bool> setChecked, string? label = null)
     {
@@ -167,7 +171,7 @@ internal sealed class MaterialCheckboxIndicator : Layout
         {
             if (WindowHost is { IsShowing: true } host && !host.Clock.ReducesMotion)
             {
-                host.WakeAt(_offSnap, host.Clock.Now + MaterialCheckboxStyles.UncheckDelay);
+                host.WakeAt(_offSnap, host.Clock.Now + MaterialCheckbox.UncheckDelay);
                 return;
             }
 

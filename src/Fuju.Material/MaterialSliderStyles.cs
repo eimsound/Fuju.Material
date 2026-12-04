@@ -29,9 +29,6 @@ public static class MaterialSliderStyles
         .Padding(new Insets(8, 4, 8, 4))
         .TextStyle(MaterialTypography.LabelMedium));
 
-    /// <summary>The radius of a track end that faces a handle: Compose's <c>TrackInsideCornerSize</c>.</summary>
-    internal static float InsideCornerRadius => MaterialSliderMetrics.InsideCorner;
-
     private static Style Freeze(Style style)
     {
         style.Freeze();
