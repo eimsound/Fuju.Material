@@ -39,7 +39,7 @@ internal sealed class MaterialModalSheetLayout : Layout
         Size size = constraints.Constrain(new Size(width, height));
         children[0].Measure(Constraints.Tight(size)); children[0].Place(0, 0);
         float panelWidth = Math.Min(size.Width, _maxWidth);
-        float panelHeight = Math.Min(size.Height, MaterialSheetLayoutMetrics.MaximumHeight);
+        float panelHeight = _edge == SheetEdge.Side ? size.Height : Math.Min(size.Height, MaterialSheetLayoutMetrics.MaximumHeight);
         children[1].Measure(new Constraints(panelWidth, panelWidth, 0, panelHeight));
         panelHeight = children[1].Size.Height;
         float progress = Math.Clamp(Progress.Value, 0, 1);
@@ -70,7 +70,8 @@ internal sealed class MaterialStandardSideLayout : Layout
         float panelWidth = Math.Min(_maxPanelWidth, size.Width / 2);
         float contentWidth = Math.Max(0, size.Width - panelWidth);
         children[0].Measure(new Constraints(contentWidth, contentWidth, size.Height, size.Height)); children[0].Place(0, 0);
-        children[1].Measure(new Constraints(panelWidth, panelWidth, 0, size.Height)); children[1].Place(contentWidth, 0);
+        // A side sheet spans the height it is given, as the spec anchors it to the edge; its content scrolls inside.
+        children[1].Measure(new Constraints(panelWidth, panelWidth, size.Height, size.Height)); children[1].Place(contentWidth, 0);
         return size;
     }
 }

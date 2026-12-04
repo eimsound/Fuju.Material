@@ -94,9 +94,11 @@ public sealed class MaterialSheetSession : IDisposable
         Node? handle = drag is not null && edge == SheetEdge.Bottom ? DragHandle() : null;
         Node surface = new MaterialSheetSurfaceLayout(scroll, handle, maxWidth)
             .Background(MaterialColors.SurfaceContainerLow)
+            // The reference has no side sheet, so its shape is the official spec's: the edge that faces the page is
+            // rounded and the edge on the window is square, where a bottom sheet rounds its top pair instead.
             .CornerRadius(edge == SheetEdge.Bottom
                 ? new RelativeCornerRadii(MaterialSheetLayoutMetrics.CornerRadius, MaterialSheetLayoutMetrics.CornerRadius, 0, 0)
-                : new RelativeCornerRadii(MaterialSheetLayoutMetrics.SideCornerRadius))
+                : new RelativeCornerRadii(MaterialSheetLayoutMetrics.SideCornerRadius, 0, 0, MaterialSheetLayoutMetrics.SideCornerRadius))
             .Focusable().TabStop(false).TestId("material-sheet-surface");
         if (drag is not { } dragged || dismiss is null)
             return surface;

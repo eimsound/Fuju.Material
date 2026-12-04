@@ -658,4 +658,34 @@ public sealed class MaterialSheetsTests
         Assert.IsFalse(fixedState.SetValue(MaterialSheetValue.Hidden), "a sheet may refuse to hide");
         Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, fixedState.Value);
     }
+
+    private static void AssertPixelNear(Pixel expected, Pixel actual, string message) =>
+        Assert.IsLessThan(3, Pixel.Distance(expected, actual), message);
+
+    [TestMethod]
+    public void TheStandardSideSheetSpansItsHeightAndRoundsTheEdgeFacingThePage()
+    {
+        Node page = Stack(Text("Page").Padding(16)).TestId("side-page");
+        Node panel = Stack(Text("Side").Padding(16)).TestId("side-panel");
+        using var ui = UITest.Mount(() => MaterialSideSheet.Standard(page, panel).Theme(MaterialTheme.Light),
+            new Size(900, 400));
+        ui.RunUntilIdle();
+
+        Node sheet = ui.FindByTestId("material-sheet-surface");
+        Rect region = UITest.BoundsOf(ui.FindByTestId("side-page"));
+        Rect bounds = UITest.BoundsOf(sheet);
+        Assert.AreEqual(region.Height, bounds.Height, 1f, "a side sheet spans the height it is given");
+        Assert.AreEqual(Math.Min(MaterialSideSheet.MaximumWidth, 900f / 2), bounds.Width, 1f,
+            "and takes at most half the window, up to its maximum width");
+        Assert.AreEqual(900f, bounds.Right, 1f, "it is anchored to the window's trailing edge");
+
+        // The edge that faces the page is rounded; the edge on the window is square.
+        Image shot = ui.Capture();
+        Pixel surface = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerLow));
+        int middle = (int)(bounds.Y + bounds.Height / 2);
+        AssertPixelNear(surface, shot[(int)bounds.X + 8, middle], "the content-facing edge is the sheet");
+        Assert.IsGreaterThan(3, Pixel.Distance(surface, shot[(int)bounds.X + 4, (int)bounds.Y + 4]),
+            "the content-facing corner is rounded, so the page shows through it");
+        AssertPixelNear(surface, shot[(int)bounds.Right - 2, (int)bounds.Y + 2], "the window corner is square, so the sheet fills it");
+    }
 }

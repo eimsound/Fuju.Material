@@ -99,27 +99,59 @@ sealed partial class BottomSheetPage : Component
 sealed partial class SideSheetsPage : Component
 {
     [State] private partial bool StandardOpen { get; set; } = true;
-    [State] private partial string Result { get; set; } = "Main content is ready.";
+    [State] private partial bool RightToLeftOpen { get; set; } = false;
+    [State] private partial string Result { get; set; } = "Nothing has happened yet.";
+    private MaterialSheetSession? _modal;
+
     protected override Node Build() => Column(
         Example("Standard side sheet", Column(
-            MaterialButton.Outlined("Toggle standard sheet", () => StandardOpen = !StandardOpen).TestId("toggle-standard-sheet"),
+            Row(
+                MaterialButton.Outlined("Toggle standard sheet", () => StandardOpen = !StandardOpen).TestId("toggle-standard-sheet"),
+                MaterialButton.Text("Reset", () => Result = "Nothing has happened yet.").TestId("reset-side-result")).Gap(8),
+            Text("A standard side sheet sits beside the page and takes at most half the window, up to 400 dp. It has no scrim, no drag handle and no close button of its own: the page keeps working, so the sheet's own actions close it.").Wrap(),
             Dynamic(() =>
             {
-                Node main = Column(Text("Primary content remains available beside the standard sheet."),
-                    MaterialButton.FilledTonal("Update main content", () => Result = "Main content updated while sheet stayed open."),
+                Node page1 = Column(
+                    Text("Primary content stays usable while the sheet is open.").Wrap(),
+                    MaterialButton.FilledTonal("Update the page", () => Result = "The page was updated with the sheet open.").TestId("update-side-page"),
                     Text(() => Result).TestId("side-sheet-result")).Gap(12).Padding(16);
-                if (!StandardOpen) return main;
-                Node panel = Column(Text("Standard sheet").TextStyle(MaterialTypography.TitleMedium),
-                    MaterialButton.Text("Close standard sheet", () => { StandardOpen = false; Result = "Standard sheet closed."; }).TestId("standard-sheet-close"))
+                if (!StandardOpen) return page1;
+                Node panel = Column(
+                    Text("Filters").TextStyle(MaterialTypography.TitleMedium),
+                    Text("The sheet's edge that faces the page is rounded; the edge on the window is square.").Wrap(),
+                    Row(
+                        MaterialButton.Text("Clear", () => Result = "Filters cleared.").TestId("side-clear"),
+                        MaterialButton.Filled("Apply", () => { StandardOpen = false; Result = "Filters applied."; }).TestId("side-apply")).Gap(8))
                     .Gap(12).Padding(16);
-                return MaterialSideSheet.Standard(main, panel);
+                return MaterialSideSheet.Standard(page1, panel).Height(320);
+            }))),
+        Example("Right-to-left", Column(
+            Text("The same sheet on the other side of the page: a region set to right-to-left mirrors the panel, its rounded edge and the order of its actions.").Wrap(),
+            MaterialButton.Outlined("Toggle right-to-left sheet", () => RightToLeftOpen = !RightToLeftOpen).TestId("toggle-rtl-sheet"),
+            Dynamic(() =>
+            {
+                Node page1 = Column(Text("Primary content beside a right-to-left sheet.").Wrap(),
+                    Text(() => Result).TestId("rtl-side-result")).Gap(12).Padding(16);
+                Node body = RightToLeftOpen
+                    ? MaterialSideSheet.Standard(page1, Column(Text("مرشحات").TextStyle(MaterialTypography.TitleMedium),
+                        MaterialButton.Text("إغلاق", () => RightToLeftOpen = false).TestId("rtl-side-close")).Gap(12).Padding(16),
+                        rightToLeft: true).Height(260)
+                    : page1;
+                return body.Direction(LayoutDirection.RightToLeft);
             })).Gap(12)),
-        Example("Modal side sheet", Column(MaterialButton.Filled("Open modal side sheet", () =>
-        {
-            Node content = Column(Enumerable.Range(1, 16).Select(i => Text($"Modal sheet detail {i}").Padding(12)).ToArray()).Gap(4);
-            MaterialSideSheet.ShowModal(WindowHost.Current!, content, "Example modal side sheet", () => Result = "Modal side sheet dismissed.");
-            Result = "Modal side sheet opened.";
-        }).TestId("open-modal-side-sheet"),
-            Text("The modal sheet blocks background controls. Close it or press Escape to return focus."),
-            Text(() => Result)).Gap(12))).Gap(16);
+        Example("Modal side sheet", Column(
+            MaterialButton.Filled("Open modal side sheet", () =>
+            {
+                Node content = Column(
+                    Row(Text("Details").TextStyle(MaterialTypography.TitleMedium), Spacer(),
+                        MaterialButton.Text("Close", () => _modal?.Close()).TestId("modal-side-close")).Gap(8),
+                    Text("A modal side sheet dims the page behind it and owns focus until it closes. Escape and the scrim dismiss it too; a visible close action comes from the content, as here.").Wrap(),
+                    Column(Enumerable.Range(1, 12).Select(i => Text($"Detail {i}: a row of the sheet's own content.").Padding(8)).ToArray()).Gap(2))
+                    .Gap(12).Padding(16);
+                _modal = MaterialSideSheet.ShowModal(WindowHost.Current!, content, "Example modal side sheet",
+                    () => Result = "Modal side sheet dismissed.");
+                Result = "Modal side sheet opened.";
+            }).TestId("open-modal-side-sheet"),
+            Text("Escape, the scrim, or the content's own Close action dismisses it and returns focus to the opener.").Wrap(),
+            Text(() => Result).TestId("modal-side-result")).Gap(12))).Gap(16);
 }
