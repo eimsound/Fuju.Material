@@ -157,7 +157,12 @@ change, not as a separate example.
   `Draggable` does all of it, so a drag no longer ends in a click that undoes it.
   The modal sheet follows the pointer while it is pulled and springs back when released short of the dismiss distance,
   instead of looking dead until the release.
-- Tests: `TheModalBottomSheetShowsItsDragHandleAboveTheContent` (48 px target, centred, above the content, painted in the
+- Header layout: the drag handle is a centred 48 dp target and the close button hugs its own label at the trailing
+  edge, in both the modal and the standard sheet. A full-width close row made a press anywhere across the sheet's top
+  band dismiss it, so grabbing the sheet there and letting go looked like "a drag closes the sheet".
+- Tests: `TheSheetHeaderLeavesTheSpaceBetweenItsControlsToTheSheet`,
+  `TheStandardSheetHeaderCentresItsHandleAndEndsWithItsCloseButton`,
+  `TheModalBottomSheetShowsItsDragHandleAboveTheContent` (48 px target, centred, above the content, painted in the
   on-surface-variant role), `ADraggedModalSheetFollowsThePointerAndSpringsBack`,
   `DraggingTheStandardSheetsHandleChangesItsHeightAndSettles` (a held drag grows the sheet between the stops, settles on
   the nearer one, and a tap still switches), and the existing standard-sheet handle tests.

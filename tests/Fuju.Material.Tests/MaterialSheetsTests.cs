@@ -489,4 +489,60 @@ public sealed class MaterialSheetsTests
         ui.RunAnimations();
         Assert.IsFalse(state.IsExpanded, "a tap on the handle switches back to the peek stop");
     }
+
+    [TestMethod]
+    public void TheSheetHeaderLeavesTheSpaceBetweenItsControlsToTheSheet()
+    {
+        MaterialSheetSession? sheet = null;
+        Node trigger = Trigger("Open", () => sheet = MaterialBottomSheet.Show(WindowHost.Current!, Column(Text("Result")).Padding(16)));
+        using var ui = UITest.Mount(() => Column(trigger), new Size(640, 640));
+        ui.Click(trigger);
+        ui.RunAnimations();
+
+        Node panel = ui.FindByTestId("material-bottom-sheet");
+        Node close = ui.FindByTestId("material-sheet-close");
+        Node handle = ui.FindByTestId("material-sheet-drag-handle");
+        Rect p = UITest.BoundsOf(panel), c = UITest.BoundsOf(close), h = UITest.BoundsOf(handle);
+        Assert.AreEqual(p.X + p.Width / 2, h.X + h.Width / 2, 1f, "the handle is centred on the sheet");
+        Assert.IsTrue(c.Width < 120, $"the close button is as wide as its label, not the sheet ({c.Width})");
+        Assert.AreEqual(p.X + p.Width - 16, c.X + c.Width, 1f, "and it sits at the sheet's trailing edge");
+
+        // The space between the two controls belongs to the sheet, so a press there must not dismiss it.
+        var between = new Point(p.X + 20, c.Y + c.Height / 2);
+        ui.Window.Down(between);
+        ui.Window.Up(between);
+        ui.RunAnimations();
+        Assert.IsTrue(sheet!.IsOpen, "a press between the handle and the close button is not a dismissal");
+
+        ui.Click(close);
+        ui.RunAnimations();
+        Assert.IsFalse(sheet.IsOpen, "the close button itself still dismisses the sheet");
+    }
+
+    [TestMethod]
+    public void TheStandardSheetHeaderCentresItsHandleAndEndsWithItsCloseButton()
+    {
+        int closed = 0;
+        var state = new MaterialBottomSheetState();
+        Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16),
+            Column(Text("Body")).Padding(16), () => closed++, state).Height(400);
+        using var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460));
+        ui.RunUntilIdle();
+
+        Node panel = ui.FindByTestId("material-sheet-surface");
+        Node handle = ui.FindByTestId("material-bottom-sheet-handle");
+        Node close = ui.FindByTestId("material-sheet-close");
+        Rect p = UITest.BoundsOf(panel), h = UITest.BoundsOf(handle), c = UITest.BoundsOf(close);
+        Assert.AreEqual(p.X + p.Width / 2, h.X + h.Width / 2, 1f, "the handle is centred on the panel");
+        Assert.IsTrue(c.Width < 120, $"the close button is as wide as its label, not half the panel ({c.Width})");
+        Assert.AreEqual(p.X + p.Width - 16, c.X + c.Width, 1f, "and it sits at the panel's trailing edge");
+
+        // A press between them belongs to the sheet: it neither closes it nor switches its stop.
+        var between = new Point(p.X + 20, h.Y + h.Height / 2);
+        ui.Window.Down(between);
+        ui.Window.Up(between);
+        ui.RunAnimations();
+        Assert.AreEqual(0, closed, "a press between the controls does not close the sheet");
+        Assert.IsFalse(state.IsExpanded, "and does not switch its stop");
+    }
 }

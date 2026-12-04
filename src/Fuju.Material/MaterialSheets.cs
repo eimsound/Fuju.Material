@@ -82,9 +82,13 @@ internal sealed class MaterialStandardBottomPanel : Layout
         float width = constraints.HasBoundedWidth ? constraints.MaxWidth : body.Width;
         float height = constraints.HasBoundedHeight ? Math.Min(constraints.MaxHeight, naturalHeight) : naturalHeight;
         Size size = constraints.Constrain(new Size(width, height));
-        float buttonWidth = Math.Min(width / 2, 180);
-        children[0].Measure(Constraints.Tight(new Size(buttonWidth, Math.Min(48, height)))); children[0].Place(0, 0);
-        children[1].Measure(Constraints.Tight(new Size(buttonWidth, Math.Min(48, height)))); children[1].Place(width - buttonWidth, 0);
+        // The handle is a centred 48 dp target and the close button hugs its label at the trailing edge, so a press
+        // between them is a press on the sheet rather than on either control.
+        float rowHeight = Math.Min(48, height);
+        children[0].Measure(Constraints.Tight(new Size(Math.Min(48, width), rowHeight)));
+        children[0].Place((width - children[0].Size.Width) / 2, 0);
+        children[1].Measure(new Constraints(0, Math.Max(0, width - 64), 0, rowHeight));
+        children[1].Place(width - 16 - children[1].Size.Width, 0);
         float bodyHeight = Math.Max(0, height - 48);
         children[2].Measure(new Constraints(width, width, 0, bodyHeight)); children[2].Place(0, 48);
         return size;
@@ -415,14 +419,16 @@ internal sealed class MaterialSheetSurfaceLayout : Layout
         float maxHeight = Math.Min(MaxHeight, constraints.HasBoundedHeight ? constraints.MaxHeight : MaxHeight);
         float insideWidth = Math.Max(0, width - 2 * Inset);
         float closeHeight = Math.Min(CloseHeight, maxHeight);
-        children[0].Measure(Constraints.Tight(new Size(insideWidth, closeHeight)));
+        // The close button is as wide as its own label and sits at the trailing edge: a full-width row made a press
+        // anywhere across the sheet's top band close it, whether the reader meant to drag or not.
+        children[0].Measure(new Constraints(0, insideWidth, 0, closeHeight));
         float handleHeight = 0;
         if (_handle is { } handle)
         {
             handleHeight = Math.Min(48, maxHeight);
             for (int i = 0; i < children.Count; i++)
                 if (ReferenceEquals(children[i].Node, handle))
-                    children[i].Measure(Constraints.Tight(new Size(insideWidth, handleHeight)));
+                    children[i].Measure(Constraints.Tight(new Size(Math.Min(insideWidth, 48), handleHeight)));
         }
 
         float scrollHeight = Math.Max(0, maxHeight - closeHeight - handleHeight - 2 * Inset);
@@ -433,10 +439,11 @@ internal sealed class MaterialSheetSurfaceLayout : Layout
         {
             for (int i = 0; i < children.Count; i++)
                 if (ReferenceEquals(children[i].Node, placed))
-                    children[i].Place(Inset, Math.Min(0, Math.Max(0, size.Height - height)));
+                    children[i].Place((width - children[i].Size.Width) / 2, 0);
         }
 
-        children[0].Place(Inset, Math.Min(handleHeight + Inset, Math.Max(0, size.Height - closeHeight)));
+        children[0].Place(width - Inset - children[0].Size.Width,
+            Math.Min(handleHeight + Inset, Math.Max(0, size.Height - closeHeight)));
         children[1].Place(Inset, Math.Min(size.Height, Inset + handleHeight + closeHeight));
         return size;
     }
