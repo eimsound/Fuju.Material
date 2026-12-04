@@ -5,6 +5,7 @@ using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Styling;
+using Fuju.Theming;
 
 namespace Fuju.Material;
 
@@ -708,6 +709,12 @@ internal static class MaterialSliderGeometry
 /// </summary>
 internal sealed class MaterialSliderTrack : Node, IAnimator
 {
+    /// <summary>The inset icon's side, in logical pixels: the official spec's 24 dp inset icon.</summary>
+    private const float IconSize = 24;
+
+    /// <summary>The inset icon's inset from the track's leading end, in logical pixels.</summary>
+    private const float IconInset = 4;
+
     private readonly Func<(double Low, double High)> _fractions;
     private readonly Func<int> _steps;
     private readonly Func<bool> _range;
@@ -882,26 +889,29 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
             PaintSegment(context, 0, first - gap, inactive, region, metrics);
         }
 
-        // The inactive track runs from the handle's gap to each end; a stop mark or an inset icon belongs to one of
-        // those ends and is drawn only when the end is long enough to hold it. Slider.kt draws each stop indicator
-        // inside the branch that paints the inactive segment it marks, so a handle at the end takes the mark away.
+        // The inactive track runs from the handle's gap to each end; a stop mark belongs to one of those ends and is
+        // drawn only while that end is long enough to hold it. Slider.kt draws each stop indicator inside the branch
+        // that paints the inactive segment it marks, so a handle at an end takes the mark away.
         float nearInactive = first - gap;
         float farInactive = length - (second + gap);
         bool nearMark = (range || _centered()) && nearInactive > corner;
         bool farMark = farInactive > corner;
 
-        // An inset icon sits inside the inactive end of a single-value track, 4 dp in from its end at 24 dp square.
-        if (_insetIcon() is { } icon && !range && !_centered())
+        // An inset icon sits inside the track at its own leading end — the end the value grows from — 4 dp in at 24 dp
+        // square, drawn over the track in whichever role contrasts with what is under it. The handle and its gap hide it
+        // once they reach it; the far end never affects it.
+        if (_insetIcon() is { } icon && !range && !_centered() && first - gap > IconInset)
         {
-            const float IconSize = 24;
-            const float IconInset = 4;
-            if (farInactive >= IconSize + (2 * IconInset))
-            {
-                float across = cross + ((thickness - IconSize) / 2);
-                float from = offset + length - IconInset - IconSize;
-                Color ink = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledInactive : MaterialColors.OnSecondaryContainer);
-                context.FillPath(icon, vertical ? new Point(across, from) : new Point(from, across), IconSize / 24f, ink);
-            }
+            float direction = origin <= 0.01f ? 1 : -1;
+            float edge = origin + (direction * IconInset);
+            float left = MathF.Min(edge, edge + (direction * IconSize));
+            float across = cross + ((thickness - IconSize) / 2);
+            bool overActive = first - gap >= IconInset + (IconSize / 2);
+            ColorToken ink = context.IsDisabled
+                ? MaterialSliderTokens.DisabledInactive
+                : overActive ? MaterialColors.OnPrimary : MaterialColors.OnSecondaryContainer;
+            context.FillPath(icon, vertical ? new Point(across, left) : new Point(left, across),
+                IconSize / 24f, context.Theme.Get(ink));
         }
 
         // A stop mark sits a corner's width inside the track's own end it belongs to.

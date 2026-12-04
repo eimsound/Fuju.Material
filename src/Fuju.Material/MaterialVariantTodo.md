@@ -70,11 +70,16 @@ change, not as a separate example.
   track in InverseSurface/InverseOnSurface and shows it while the slider is pressed, dragged or the handle focused. The
   label's visibility is set outside the layout pass — a node measured while hidden keeps its zero size for the rest of
   that pass — and its row is what makes the slider grow.
-- Both belong to the **inactive** track: `Slider.kt` draws each stop indicator inside the branch that paints the
-  inactive segment it marks, so a handle at the end takes the mark away. The icon and the marks are therefore drawn only
-  when the inactive end is long enough to hold them — a handle dragged to an end leaves neither behind.
-- Tests: `AnInsetIconIsDrawnInsideTheInactiveEndOfTheTrack`, `TheInsetIconIsHiddenOnceTheHandleReachesItsEnd`
-  (no pixel changes at an end the handle has reached), `ARangeSliderMarksBothEndsWhereTheTrackIsInactive` (a mark in the
+- The **stop mark** belongs to the inactive track: `Slider.kt` draws each stop indicator inside the branch that paints
+  the inactive segment it marks, so a handle at an end takes the mark away. The marks are therefore drawn only while
+  their end is longer than the corner inset.
+- The **inset icon** sits inside the track at its own **leading** end (the end the value grows from), 4 dp in at 24 dp
+  square — the anatomy the official sliders spec's inset-icon configuration shows, a volume glyph at the low end. It is
+  drawn over the track in `OnPrimary` when the active track has reached it and `OnSecondaryContainer` while it sits on
+  the inactive one, so it stays readable either way. The handle and its 8 dp gap hide it once they reach that end; the
+  far end never affects it, so it cannot meet the far stop mark.
+- Tests: `AnInsetIconSitsInsideTheTrackAtItsLeadingEnd` (painted inside its 24 px box and nowhere else),
+  `TheInsetIconIsHiddenWhileTheHandleCoversItsEnd`, `ARangeSliderMarksBothEndsWhereTheTrackIsInactive` (a mark in the
   active role at each end, the inactive role between them) and `TheValueLabelAppearsWhileTheSliderIsPressed`.
 
 ### [ ] Custom thumb/track hooks
