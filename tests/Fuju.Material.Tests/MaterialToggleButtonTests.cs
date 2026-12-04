@@ -93,7 +93,7 @@ public sealed class MaterialToggleButtonTests
     }
 
     [TestMethod]
-    public void TheStateLayerFollowsTheCheckedCorner()
+    public void TheStateLayerFollowsTheCornerThePillIsDrawnAt()
     {
         bool on = true;
         Node content = Stack(Text("AM")).Width(52).Height(38).AlignItems(Align.Center);
@@ -113,6 +113,29 @@ public sealed class MaterialToggleButtonTests
         // A bare stadium clip (the unchecked corner) would stop short of this point; the checked corner carries it, so
         // the indication matches the pill it settles on instead of rounding into a bobble over it.
         Assert.IsGreaterThan(1, Pixel.Distance(rest, hovered), "the state layer reaches into the checked pill's corner");
+    }
+
+    [TestMethod]
+    public void TheStateLayerStopsAtTheUncheckedCorner()
+    {
+        Node content = Stack(Text("AM")).Width(52).Height(38).AlignItems(Align.Center);
+        var look = new MaterialToggleButtonLook(
+            MaterialColors.SurfaceContainerHighest, MaterialColors.OnSurface,
+            MaterialColors.Primary, MaterialColors.OnPrimary,
+            uncheckedCorner: 19, checkedCorner: 12, pressedCorner: 12);
+        Node toggle = MaterialToggleButton.Create(content, () => false, _ => { }, name: "AM", look: look, height: 38);
+        using UITest ui = UITest.Mount(() => Column(toggle).Padding(10).Theme(MaterialTheme.Light), new Size(200, 140));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(content);
+        // Inside a twelve-pixel corner and outside the stadium an unchecked pill is drawn at.
+        int x = (int)bounds.X + 10, y = (int)bounds.Y + 1;
+        Pixel rest = ui.Capture()[x, y];
+        ui.Hover(toggle);
+        ui.RunAnimations();
+        Pixel hovered = ui.Capture()[x, y];
+
+        Assert.IsTrue(Pixel.Distance(rest, hovered) <= 1,
+            "the unchecked pill's indication keeps the stadium it is drawn at, so it cannot paint a corner it has not got");
     }
 
     [TestMethod]

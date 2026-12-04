@@ -170,11 +170,15 @@ public static class MaterialToggleButton
             ContentColorSource = () => isChecked() ? look.CheckedContent : look.UncheckedContent,
             DisabledFill = MaterialColors.OnSurface,
             DisabledFillOpacity = MaterialStateLayer.DisabledContainer,
+            // ToggleButton.kt hands its Surface the animated shape, so the press indication morphs with the container
+            // instead of keeping a corner the pill has already left behind.
+            Shape = () => new CornerRadii(pill.CurrentCorner),
         };
         Node visual = ripple.Wrap(pill, target).Style(MaterialToggleButtonStyles.Frame);
         target.SetVisual(visual);
         target.Checkable(isChecked, onCheckedChange).Role(role);
         ripple.InteractionChanged = pill.RetargetFromInteraction;
+        pill.ShapeChanged = ripple.InvalidateOverlays;
         pill.Bind(isChecked);
         if (name is not null)
             target.AccessibleName(name);
@@ -241,6 +245,12 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
     private float _fillTarget;
     private AnimationClock? _clock;
 
+    /// <summary>The corner the container is drawn at, which the indication follows.</summary>
+    internal float CurrentCorner => _corner.Value.X;
+
+    /// <summary>Runs after the corner moves, so the overlays over the container paint again at the new one.</summary>
+    internal Action? ShapeChanged;
+
     internal MaterialTogglePill(Node content, Func<bool> isChecked, MaterialToggleButtonLook look, Node interactionSource)
     {
         _content = content;
@@ -304,6 +314,7 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
         _cornerTarget = cornerTarget;
         _fillTarget = fillTarget;
         _container.InvalidatePaint();
+        ShapeChanged?.Invoke();
     }
 
     bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
@@ -311,6 +322,8 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
         bool shape = _corner.Advance(now, reduceMotion);
         bool fill = _fill.Advance(now, reduceMotion);
         _container.InvalidatePaint();
+        if (shape)
+            ShapeChanged?.Invoke();
         if (!shape && !fill)
             _clock = null;
         return shape || fill;

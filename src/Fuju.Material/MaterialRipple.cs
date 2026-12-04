@@ -340,6 +340,16 @@ public sealed class MaterialRipple
     }
 
     /// <summary>
+    /// Repaints the state layer, the ripple and the disabled fill: for a control whose shape moves without a tracked
+    /// read, so that <see cref="Shape"/> is applied again on the shape's next frame.
+    /// </summary>
+    public void InvalidateOverlays()
+    {
+        _fill.InvalidatePaint();
+        _feedback.InvalidatePaint();
+    }
+
+    /// <summary>
     /// Runs whenever the interaction state of what this ripple follows changes, after the ripple has taken the change
     /// itself: for a control whose own shapes answer the state, such as a pill that squares its corners while pressed.
     /// </summary>
