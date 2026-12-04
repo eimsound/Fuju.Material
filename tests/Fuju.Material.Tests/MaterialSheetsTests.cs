@@ -445,12 +445,12 @@ public sealed class MaterialSheetsTests
         ui.Window.Down(start);
 
         // A drag short of the dismiss distance moves the sheet with the pointer while the button is held.
-        ui.Window.Move(new Point(start.X, start.Y + 60));
+        ui.Window.Move(new Point(start.X, start.Y + 40));
         ui.RunAnimations();
         float pulledY = UITest.BoundsOf(panel).Y;
-        Assert.AreEqual(restingY + 60, pulledY, 2f, "the sheet follows the pointer while it is held");
+        Assert.AreEqual(restingY + 40, pulledY, 2f, "the sheet follows the pointer while it is held");
 
-        ui.Window.Up(new Point(start.X, start.Y + 60));
+        ui.Window.Up(new Point(start.X, start.Y + 40));
         ui.RunAnimations();
         Assert.AreEqual(restingY, UITest.BoundsOf(panel).Y, 1f, "and springs back when it is released short");
         Assert.IsTrue(sheet!.IsOpen, "a short drag does not dismiss the sheet");

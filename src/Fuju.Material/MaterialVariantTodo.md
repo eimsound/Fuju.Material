@@ -151,6 +151,10 @@ change, not as a separate example.
   "Drag handle". The modal bottom sheet shows it above its close action and content, as Compose does; the standard sheet
   wraps the same pill in the button that cycles its stops, which keeps the keyboard alternative it already had. Side
   sheets carry none, as the reference's side sheets do not.
+- Gestures follow the pinned source (`SheetDefaults.kt`): a released drag settles past **PositionalThreshold 56 dp** the
+  way it went, otherwise on a **VelocityThreshold of 125 dp/s**, otherwise back at the stop it started from, and the
+  modal sheet dismisses on the same two thresholds. The peek stop is **SheetPeekHeight 56 dp**, not a share of the
+  panel. `MaterialBottomSheetState` exposes `PeekHeight` and both constants.
 - Gestures: the standard sheet's height follows the drag — the state carries a **fraction** between its two stops
   (`SetFraction`, `Fraction`, `IsExpanded` being "past half way") and the layout draws it, so pulling the handle resizes
   the sheet continuously and a release settles on the nearer stop, while a tap, Space or Enter switches stops. One
