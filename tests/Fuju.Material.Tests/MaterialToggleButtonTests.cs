@@ -10,6 +10,60 @@ namespace Fuju.Material.Tests;
 public sealed class MaterialToggleButtonTests
 {
     [TestMethod]
+    public void TheCheckedShapeSpringsFromTheUncheckedCorner()
+    {
+        var on = new Signal<bool>(false);
+        Node content = Stack(Text("AM")).Width(52).Height(38).AlignItems(Align.Center);
+        var look = new MaterialToggleButtonLook(
+            MaterialColors.SurfaceContainerHighest, MaterialColors.OnSurface,
+            MaterialColors.Primary, MaterialColors.OnPrimary,
+            uncheckedCorner: 19, checkedCorner: 12, pressedCorner: 12);
+        Node toggle = MaterialToggleButton.Create(content, () => on.Value, v => on.Value = v, name: "AM", look: look, height: 38);
+        using UITest ui = UITest.Mount(() => Column(toggle).Padding(10).Theme(MaterialTheme.Light), new Size(200, 140));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(content);
+        int x = (int)bounds.X + 12, y = (int)bounds.Y + 1;
+        Pixel before = ui.Capture()[x, y];
+        on.Value = true;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Pixel middle = ui.Capture()[x, y];
+        ui.RunAnimations();
+        Pixel settled = ui.Capture()[x, y];
+
+        // The unchecked pill's stadium leaves this point outside its arc; the checked corner covers it. A snap would
+        // paint it whole in the first frame — the spring instead moves the edge across it.
+        Assert.IsGreaterThan(1, Pixel.Distance(before, settled), "the container reaches the checked corner");
+        Assert.IsGreaterThan(1, Pixel.Distance(middle, settled), "the corner is still moving a frame later");
+        Assert.IsGreaterThan(1, Pixel.Distance(before, middle), "and has already started moving");
+    }
+
+    [TestMethod]
+    public void PressingAnUncheckedPillSquaresItsCorners()
+    {
+        var on = new Signal<bool>(false);
+        Node content = Stack(Text("AM")).Width(52).Height(38).AlignItems(Align.Center);
+        var look = new MaterialToggleButtonLook(
+            MaterialColors.SurfaceContainerHighest, MaterialColors.OnSurface,
+            MaterialColors.Primary, MaterialColors.OnPrimary,
+            // Only the press differs, so a change at the corner can only come from the press shape.
+            uncheckedCorner: 19, checkedCorner: 19, pressedCorner: 12);
+        Node toggle = MaterialToggleButton.Create(content, () => on.Value, v => on.Value = v, name: "AM", look: look, height: 38);
+        using UITest ui = UITest.Mount(() => Column(toggle).Padding(10).Theme(MaterialTheme.Light), new Size(200, 140));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(content);
+        int x = (int)bounds.X + 12, y = (int)bounds.Y + 1;
+        Pixel rest = ui.Capture()[x, y];
+        Point centre = new(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
+        ui.Window.Down(centre); // holds the press so the pressed shape can be sampled
+        ui.RunAnimations();
+        Pixel pressed = ui.Capture()[x, y];
+        ui.Window.Up(centre);
+        ui.RunAnimations();
+
+        Assert.IsGreaterThan(1, Pixel.Distance(rest, pressed), "the pressed pill squares the corner its stadium leaves empty");
+    }
+
+    [TestMethod]
     public void TheStateLayerFollowsTheCheckedCorner()
     {
         bool on = true;

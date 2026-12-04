@@ -339,6 +339,12 @@ public sealed class MaterialRipple
             _keyboardPress = false;
     }
 
+    /// <summary>
+    /// Runs whenever the interaction state of what this ripple follows changes, after the ripple has taken the change
+    /// itself: for a control whose own shapes answer the state, such as a pill that squares its corners while pressed.
+    /// </summary>
+    public Action? InteractionChanged { get; set; }
+
     private void OnSourceInteractionChanged()
     {
         if (_source is not { } source)
@@ -365,6 +371,8 @@ public sealed class MaterialRipple
                 EndLast();
             }
         }
+
+        InteractionChanged?.Invoke();
 
         bool hover = enabled && source.IsHovered;
         bool focus = enabled && source.IsFocusVisible;

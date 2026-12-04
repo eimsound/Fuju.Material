@@ -1,3 +1,4 @@
+using System.Numerics;
 using Fuju.Accessibility;
 using Fuju.Animation;
 using Fuju.Graphics;
@@ -157,25 +158,84 @@ public static class MaterialToggleButton
             DisabledFillOpacity = MaterialStateLayer.DisabledContainer,
         };
 
-        var target = new Target(visualAlignment);
-        Node visual = ripple.Wrap(content, target)
-            .Style(() => MaterialToggleButtonStyles.For(look, isChecked()));
+        var target = new Target(visualAlignment, look, isChecked);
+        Node visual = ripple.Wrap(content, target);
+        visual.Style(() => MaterialToggleButtonStyles.For(look, isChecked()));
         target.SetVisual(visual);
+        ripple.InteractionChanged = target.Retarget;
         target.Checkable(isChecked, onCheckedChange).Role(role);
+        Binding<bool>.Start(target, isChecked, static (n, _) => ((Target)n).Retarget());
         if (name is not null)
             target.AccessibleName(name);
         return target;
     }
 
     /// <summary>The clickable, focusable target: the container centred in a square at least 48 pixels on each side.</summary>
-    private sealed class Target(Align alignment) : Layout
+    private sealed class Target(Align alignment, MaterialToggleButtonLook look, Func<bool> isChecked) : Layout, IAnimator
     {
         private Node? _visual;
+        private Track _corner;
+        private float _cornerTarget;
+        private AnimationClock? _clock;
 
         internal void SetVisual(Node visual)
         {
             _visual = visual;
             AddChild(visual);
+            _cornerTarget = Corner(isChecked());
+            _corner.SnapTo(new Vector4(_cornerTarget, 0, 0, 0));
+            ApplyCorner();
+        }
+
+        /// <summary>Springs to the corner the state asks for, as rememberAnimatedShape does for ToggleButton.kt.</summary>
+        internal void Retarget()
+        {
+            bool pressed = GetInteraction() is { IsPressed: true } or { IsKeyPressed: true };
+            float target = pressed ? look.PressedCorner : Corner(isChecked());
+            AnimationClock? clock = WindowHost is { IsShowing: true } host ? host.Clock : null;
+            if (target == _cornerTarget)
+                return;
+            _cornerTarget = target;
+            var to = new Vector4(target, 0, 0, 0);
+            if (clock is null || clock.ReducesMotion)
+            {
+                _clock?.Remove(this);
+                _clock = null;
+                _corner.SnapTo(to);
+            }
+            else
+            {
+                _corner.StartSpring(_corner.Value, to, MaterialMotion.SpatialFast);
+                _clock = clock;
+                clock.Add(this);
+            }
+            ApplyCorner();
+        }
+
+        bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
+        {
+            bool running = _corner.Advance(now, reduceMotion);
+            ApplyCorner();
+            if (!running)
+                _clock = null;
+            return running;
+        }
+
+        protected override void OnUnmount()
+        {
+            _clock?.Remove(this);
+            _clock = null;
+            base.OnUnmount();
+        }
+
+        protected override void OnStateSourceChanged() => Retarget();
+
+        private float Corner(bool on) => on ? look.CheckedCorner : look.UncheckedCorner;
+
+        private void ApplyCorner()
+        {
+            _visual?.CornerRadius(new CornerRadii(_corner.Value.X));
+            InvalidatePaint();
         }
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
@@ -236,12 +296,11 @@ public static class MaterialToggleButtonStyles
     {
         if (s_cache.TryGetValue((look, isChecked), out Style? cached))
             return cached;
+        // Colours only: ToggleButton.kt hands the container colour straight to its Surface and animates the shape with
+        // rememberAnimatedShape, which the target carries because a variant swap cannot animate a property.
         Style built = new Style()
             .Background(isChecked ? look.CheckedContainer : look.UncheckedContainer)
             .Foreground(isChecked ? look.CheckedContent : look.UncheckedContent)
-            .CornerRadius(isChecked ? look.CheckedCorner : look.UncheckedCorner)
-            .Transition(StyleProperties.CornerRadii, MaterialMotion.SpatialFast)
-            .Pressed(s => s.CornerRadius(look.PressedCorner).Transition(StyleProperties.CornerRadii, MaterialMotion.SpatialFast))
             .Disabled(static s => s.Opacity(MaterialStateLayer.Disabled))
             .FocusVisible(static s => s.FocusVisual());
         built.Freeze();

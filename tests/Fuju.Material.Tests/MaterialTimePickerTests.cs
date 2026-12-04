@@ -244,13 +244,22 @@ public sealed class MaterialTimePickerTests
         int h = (int)MathF.Max(amBounds.Bottom, pmBounds.Bottom) - y + 2;
         Image Period(Image shot) => shot.Crop(x, y, w, h);
 
+        // Switching from the state rather than a click, so the frames are sampled while the shape moves instead of after
+        // the click has run every animation to its end.
+        int cornerX = (int)amBounds.X + 12, cornerY = (int)amBounds.Y + 1;
+        Pixel cornerBefore = ui.Capture()[cornerX, cornerY];
         Image before = Period(ui.Capture());
-        ui.Click(ui.FindByTestId("time-picker-period-clock-pm"));
-        for (int frame = 0; frame < 4; frame++)
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        state.Time = new TimeOnly(21, 25);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Pixel cornerMiddle = ui.Capture()[cornerX, cornerY];
         Image middle = Period(ui.Capture());
         ui.RunAnimations();
         Image after = Period(ui.Capture());
+        Pixel cornerAfter = ui.Capture()[cornerX, cornerY];
+        Assert.IsGreaterThan(1, Pixel.Distance(cornerBefore, cornerAfter),
+            "AM settles from its stadium into the twelve-pixel corner once PM is selected");
+        Assert.IsGreaterThan(1, Pixel.Distance(cornerMiddle, cornerAfter), "the corner is still moving a frame later");
+        Assert.AreEqual(21, state.Time.Hour, "the state switch selects PM");
 
         Assert.IsGreaterThanOrEqualTo(12, state.Time.Hour, "the click selects PM");
         CollectionAssert.AreNotEqual(before.Bytes, middle.Bytes, "the selected pill changes at once");
