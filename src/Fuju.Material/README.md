@@ -76,9 +76,8 @@ core's caret and selection colors and placeholder renderer. The floating label c
 roles when the float state changes, rather than interpolating their glyph metrics. Their editing, binding, selection
 operations and IME are still the core editor's.
 
-The core's overlay API does not expose hit-test-transparent nodes. A `MaterialRipple` draws over its content and can
-receive input ahead of independently interactive descendants; use it around content without nested interactive controls.
-The standard Material buttons meet that constraint because their content is a label and optional icon.
+A `MaterialRipple` draws its state layer and ripple over its content, and its layers take no pointer or key input:
+content with its own interactive controls keeps them, as a clickable card's nested button does.
 
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.

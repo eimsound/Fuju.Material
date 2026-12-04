@@ -114,8 +114,10 @@ public sealed class MaterialRipple
     private readonly MetricToken _cornerRadius;
     private readonly CornerRadii _fixedCorners;
     private readonly bool _fixedCornerRadii;
-    private readonly CanvasNode _fill;
-    private readonly CanvasNode _feedback;
+    private readonly MaterialRippleOverlay _fill;
+    private readonly MaterialRippleOverlay _feedback;
+    private readonly CanvasNode _fillCanvas;
+    private readonly CanvasNode _feedbackCanvas;
     private readonly Animated<float> _stateAlpha;
     private readonly Animated<float> _focusRing;
     private readonly List<PressState> _ripples = [];
@@ -159,8 +161,10 @@ public sealed class MaterialRipple
         _cornerRadius = cornerRadius;
         _fixedCorners = fixedCorners;
         _fixedCornerRadii = fixedCornerRadii;
-        _fill = new CanvasNode(PaintFill);
-        _feedback = new CanvasNode(PaintFeedback);
+        _fillCanvas = new CanvasNode(PaintFill);
+        _feedbackCanvas = new CanvasNode(PaintFeedback);
+        _fill = new MaterialRippleOverlay(_fillCanvas);
+        _feedback = new MaterialRippleOverlay(_feedbackCanvas);
         _stateAlpha = Animated.Create(0);
         _focusRing = Animated.Create(0);
     }
@@ -277,7 +281,7 @@ public sealed class MaterialRipple
         _control = surface;
         _source = interactionSource ?? surface;
         _managesPress = interactionSource is null;
-        _feedback.InteractionStateFrom(_source);
+        _feedbackCanvas.InteractionStateFrom(_source);
         _source.AddInteractionFollower(surface);
         if (_managesPress)
         {
@@ -658,6 +662,39 @@ public sealed class MaterialRipple
     /// Lays the content out at its own size, the disabled fill under it and the interaction feedback over it, both
     /// exactly the content's size and transparent to the pointer.
     /// </summary>
+    /// <summary>
+    /// One of a ripple's drawing layers: it paints its canvas over the content and never takes pointer or key input, so a
+    /// control whose content has its own interactive children keeps them reachable — Compose's indication is a drawing
+    /// modifier for the same reason. Fuju tests children before a node's own area, so both the children and the area are
+    /// excluded here.
+    /// </summary>
+    private sealed class MaterialRippleOverlay : Layout
+    {
+        private readonly Node _layer;
+
+        public MaterialRippleOverlay(Node layer)
+        {
+            _layer = layer;
+            AddChild(layer);
+        }
+
+        protected override Node? HitTestChildren(float x, float y) => null;
+
+        protected override bool HitsContent(float x, float y) => false;
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            Size size = constraints.Constrain(constraints.Min);
+            for (int i = 0; i < children.Count; i++)
+            {
+                children[i].Measure(new Constraints(size.Width, size.Width, size.Height, size.Height));
+                children[i].Place(0, 0);
+            }
+
+            return size;
+        }
+    }
+
     private sealed class MaterialRippleSurface : Layout
     {
         private readonly Node _content;

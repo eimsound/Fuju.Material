@@ -10,10 +10,8 @@ namespace Fuju.Material;
 /// optional tonal elevation, shadow and border. Surface.kt's passive overload, as a node.
 /// </summary>
 /// <remarks>
-/// A clickable or selectable surface puts the package's shared ripple over its content, so it takes content without
-/// independently interactive children: the core has no hit-test-transparent node, and the ripple's canvases would receive
-/// the press first. <see cref="MaterialCard"/> paints its feedback after its children without joining hit testing for
-/// exactly that reason, and is the form to use when the content has its own controls.
+/// A clickable or selectable surface puts the package's shared ripple over its content. The ripple's layers draw without
+/// joining hit testing, so content with its own controls stays usable inside one.
 /// </remarks>
 /// <example>
 /// <code>
