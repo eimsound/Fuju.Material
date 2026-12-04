@@ -721,8 +721,8 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
     /// <summary>The inset icon's side, in logical pixels: the official spec's 24 dp inset icon.</summary>
     private const float IconSize = 24;
 
-    /// <summary>The inset icon's margin from the track's ends and edges, in logical pixels.</summary>
-    private const float IconInset = 4;
+    /// <summary>The inset icon's margin from the track's end and edges, in logical pixels.</summary>
+    private const float IconInset = 8;
 
     /// <summary>The smallest inset icon worth drawing; below it the track cannot hold one.</summary>
     private const float IconMinimumSize = 12;
@@ -953,15 +953,6 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
                 float direction = origin <= 0.01f ? 1 : -1;
                 float startEdge = origin + (direction * IconInset);
                 float left = MathF.Min(startEdge, startEdge + (direction * size));
-                // Step past a handle that would sit on the icon, so the two never share a place.
-                float handleNear = MathF.Min(lowAlong, highAlong);
-                float handleFar = MathF.Max(lowAlong, highAlong);
-                if (handleNear < left + size && handleFar > left)
-                {
-                    float shifted = direction > 0 ? handleFar + IconInset : handleNear - IconInset - size;
-                    left = Math.Clamp(shifted, 0, MathF.Max(0, length - size));
-                }
-
                 float across = cross + ((thickness - size) / 2);
                 float middle = left + (size / 2);
                 float fillReach = direction > 0 ? MathF.Max(lowAlong, highAlong) + gap : MathF.Min(lowAlong, highAlong) - gap;

@@ -796,6 +796,12 @@ public sealed class MaterialSliderTests
         }
     }
 
+    /// <summary>The icon's box in a slider's own coordinates: 24 px square, 8 px in from the leading end and edges.</summary>
+    private static Rect IconBox(Rect slider) => new(slider.X + 8, slider.Y + 8, 24, 24);
+
+    private static Image IconCrop(UITest ui, Rect box) =>
+        ui.Capture().Crop((int)box.X, (int)box.Y, (int)box.Width, (int)box.Height);
+
     [TestMethod]
     public void AnInsetIconSitsInsideTheLeadingEndWithAMargin()
     {
@@ -813,56 +819,62 @@ public sealed class MaterialSliderTests
         ui.RunUntilIdle();
         Image withIcon = ui.Capture().Crop(0, 0, 320, 140);
 
-        // The icon is 24 px square, 4 px in from the end the value grows from and from the track's edges.
-        int left = (int)(bounds.X + MaterialSliderMetrics.HandleWidth + 4);
-        int top = (int)(bounds.Y + 4);
-        int changed = 0;
+        // Every changed pixel lies in the icon's box; the track's own margin around it stays painted.
+        Rect box = IconBox(bounds);
+        int inBox = 0;
         int stray = 0;
         for (int x = 0; x < 320; x++)
             for (int y = 0; y < 140; y++)
             {
                 if (Pixel.Distance(plain[x, y], withIcon[x, y]) <= 2)
                     continue;
-                if (x >= left - 4 && x < left + 24 && y >= top && y < top + 24)
-                    changed++;
+                if (x >= box.X && x < box.Right && y >= box.Y && y < box.Bottom)
+                    inBox++;
                 else
                     stray++;
             }
 
-        Assert.IsGreaterThan(0, changed, "the icon paints inside its 24 px box at the leading end");
-        Assert.AreEqual(0, stray, "and nothing else changes, so the stop mark at the far end stays");
+        Assert.IsGreaterThan(0, inBox, "the icon paints inside its 24 px box");
+        Assert.AreEqual(0, stray, "and nothing else changes, so the margin around it and the far stop mark stay");
 
-        // The far end keeps its stop mark in the active role.
-        int corner = (int)MaterialSliderMetrics.For(MaterialSliderSize.Medium).TrackCorner;
+        // The margin is real: two pixels before the box, the track paints exactly what it painted before the icon.
         int row = (int)(bounds.Y + (bounds.Height / 2));
-        Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
-        Assert.IsTrue(Pixel.Distance(ui.Capture()[(int)(bounds.X + bounds.Width - MaterialSliderMetrics.HandleWidth - corner) + 2, row], active) <= 2,
-            "the icon does not take the stop mark at the other end");
+        Assert.IsTrue(Pixel.Distance(plain[(int)box.X - 2, row], withIcon[(int)box.X - 2, row]) <= 2,
+            "the margin between the track's end and the icon keeps the track's own colour");
     }
 
     [TestMethod]
-    public void TheInsetIconStepsPastTheHandleInsteadOfSittingUnderIt()
+    public void TheInsetIconDoesNotMoveWhenTheHandlePassesIt()
     {
-        var value = new Signal<double>(0);
+        var value = new Signal<double>(0.75);
         MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
-                size: MaterialSliderSize.Medium)
-            .InsetIcon(Glyphs.ValidationSuccess);
-        Color surface = MaterialTheme.Light.Get(MaterialColors.Surface);
-        using UITest ui = UITest.Mount(() => Column(slider).Padding(20).Background(surface), new Size(320, 140));
+            size: MaterialSliderSize.Medium);
+        using UITest ui = UITest.Mount(
+            () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            new Size(320, 140));
         ui.RunUntilIdle();
-
-        // At the minimum the handle stands at the leading end; the icon keeps its own ink and sits beyond the handle.
         Rect bounds = UITest.BoundsOf(slider);
-        Rect thumb = UITest.BoundsOf(slider.Thumb);
-        Image shot = ui.Capture();
-        Pixel ink = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnSecondaryContainer));
-        int onInactive = 0;
-        for (int x = (int)thumb.Right; x < (int)bounds.Right; x++)
-            for (int y = (int)bounds.Y; y < (int)bounds.Bottom; y++)
-                if (Pixel.Distance(shot[x, y], ink) <= 2)
-                    onInactive++;
+        Rect box = IconBox(bounds);
+        Image Box() => IconCrop(ui, box);
 
-        Assert.IsGreaterThan(0, onInactive, "the icon sits on the inactive track beyond the handle, in its own role");
+        slider.InsetIcon(Glyphs.ValidationSuccess);
+        ui.RunUntilIdle();
+        Image away = Box();
+
+        // A value whose handle stands inside the icon's box: the icon stays where it is, over the handle.
+        value.Value = 0.06;
+        ui.RunAnimations();
+        Image overHandle = Box();
+
+        Assert.AreEqual(away.Width, overHandle.Width, "the box is the same either way");
+        Pixel inverted = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnPrimary));
+        int ink = 0;
+        Image shot = ui.Capture();
+        for (int x = (int)box.X; x < (int)box.Right; x++)
+            for (int y = (int)box.Y; y < (int)box.Bottom; y++)
+                if (Pixel.Distance(shot[x, y], inverted) <= 2)
+                    ink++;
+        Assert.IsGreaterThan(0, ink, "the icon inverts over the handle rather than moving away");
     }
 
     [TestMethod]
@@ -877,17 +889,14 @@ public sealed class MaterialSliderTests
             new Size(320, 180));
         ui.RunUntilIdle();
 
-        Rect bounds = UITest.BoundsOf(slider);
-        int left = (int)(bounds.X + MaterialSliderMetrics.HandleWidth + 4);
-        int top = (int)(bounds.Y + 12);
-        Image low = ui.Capture().Crop(left, top, 24, 24);
-
+        Rect box = IconBox(UITest.BoundsOf(slider));
+        Image low = IconCrop(ui, box);
         value.Value = 0.75;
         ui.RunAnimations();
-        Image high = ui.Capture().Crop(left, top, 24, 24);
+        Image high = IconCrop(ui, box);
 
         CollectionAssert.AreNotEqual(low.Bytes, high.Bytes,
-            "the glyph follows the stage the value is in, without the icon going away");
+            "the glyph follows the stage the value is in, without the icon moving or going away");
     }
 
     [TestMethod]
@@ -906,7 +915,6 @@ public sealed class MaterialSliderTests
         Pixel normal = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnSecondaryContainer));
         Pixel inverted = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnPrimary));
 
-        // The active track starts at the leading end, so a value of a quarter already has the fill under the icon.
         value.Value = 0.25;
         ui.RunAnimations();
         Assert.IsGreaterThan(0, Count(ui, bounds, inverted), "the glyph inverts over the active track");

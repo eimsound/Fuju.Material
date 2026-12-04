@@ -76,16 +76,18 @@ change, not as a separate example.
 - The **inset icon** follows the official sliders page's own examples (the pinned source has no such parameter): inside
   the track at the end the value grows from, 4 dp in from that end and from the track's edges at 24 dp square, and it
   reports the **stage** the value is in — `InsetIcon(Func<double, VectorPath?>)` picks the glyph, so a volume slider goes
-  muted, low, high as the value crosses a stage. It never hides: the role follows what it lies on, `OnPrimary` once the
-  active track reaches it and `OnSecondaryContainer` while it sits on the inactive track (the reference images show the
-  glyph light on the filled track and dark on the unfilled one). The handle never covers it — the icon steps past a handle
-  that would share its place — and the far end keeps its stop mark, since the icon lives at the other end.
+  muted, low, high as the value crosses a stage. It never hides and never moves: it keeps its place at the leading end,
+  and a handle that arrives passes under it, where the role switches (`OnPrimary` over the fill or the handle,
+  `OnSecondaryContainer` on the inactive track — the reference images show the glyph light on the filled track and dark
+  on the unfilled one). Its box keeps an 8 dp margin from the track's end and edges, so the track's own colour shows all
+  around it, and the far end keeps its stop mark, since the icon lives at the other end.
 - The icon is scaled to the track when that leaves it at least 12 dp, and omitted when it would not: an XS track cannot
   hold a glyph with a margin.
-- Tests: `AnInsetIconSitsInsideTheLeadingEndWithAMargin` (painted inside its 24 px box, nothing else changes, the far
-  stop mark intact), `TheInsetIconChangesWhenTheValueCrossesAStage`, `TheInsetIconInvertsOverTheActiveTrack`
-  (on-primary over the fill, on-secondary-container on the inactive track), `TheInsetIconStepsPastTheHandleInsteadOf
-  SittingUnderIt`, `ARangeSliderMarksBothEndsWhereTheTrackIsInactive` and `TheValueLabelAppearsWhileTheSliderIsPressed`.
+- Tests: `AnInsetIconSitsInsideTheLeadingEndWithAMargin` (painted inside its 24 px box, nothing else changes, the margin
+  keeps the track's colour, the far stop mark intact), `TheInsetIconDoesNotMoveWhenTheHandlePassesIt` (same box at 75 %
+  and at a value that puts the handle inside it, inverting in place), `TheInsetIconChangesWhenTheValueCrossesAStage`,
+  `TheInsetIconInvertsOverTheActiveTrack`, `ARangeSliderMarksBothEndsWhereTheTrackIsInactive` and
+  `TheValueLabelAppearsWhileTheSliderIsPressed`.
 
 ### [ ] Custom thumb/track hooks
 - Reference: `SliderDefaults.Thumb`, `SliderDefaults.Track`.
