@@ -129,7 +129,7 @@ public sealed class MaterialSliderTests
             Assert.IsGreaterThan(0.51, value.Value, "drag uses the shared pointer behavior");
 
             Rect bounds = UITest.BoundsOf(slider);
-            float target = bounds.X + MaterialSliderStyles.HandleWidth / 2 + (0.8f * (bounds.Width - MaterialSliderStyles.HandleWidth));
+            float target = bounds.X + MaterialSliderMetrics.HandleWidth / 2 + (0.8f * (bounds.Width - MaterialSliderMetrics.HandleWidth));
             Point click = new(target, bounds.Y + bounds.Height - 3);
             ui.Window.Move(click); ui.Window.Down(click); ui.Window.Up(click); ui.RunUntilIdle();
             Assert.AreEqual(0.8, value.Value, 0.01, "reduced motion uses the existing click behavior without a value animation");
@@ -221,9 +221,9 @@ public sealed class MaterialSliderTests
         Image shot = ui.Capture();
         Rect bounds = UITest.BoundsOf(slider);
         float top = TrackTop(bounds);
-        float left = bounds.X + (MaterialSliderStyles.HandleWidth / 2);
-        float right = bounds.Right - (MaterialSliderStyles.HandleWidth / 2);
-        float gap = (MaterialSliderStyles.HandleWidth / 2) + MaterialSliderStyles.ThumbTrackGap;
+        float left = bounds.X + (MaterialSliderMetrics.HandleWidth / 2);
+        float right = bounds.Right - (MaterialSliderMetrics.HandleWidth / 2);
+        float gap = (MaterialSliderMetrics.HandleWidth / 2) + MaterialSliderMetrics.ThumbTrackGap;
         float activeEnd = UITest.CenterOf(slider.Thumb).X - gap;
 
         Pixel surface = shot[(int)bounds.X + 1, (int)bounds.Y + 1];
@@ -242,9 +242,9 @@ public sealed class MaterialSliderTests
         Image shot = ui.Capture();
         Rect bounds = UITest.BoundsOf(slider);
         float middle = TrackMiddle(bounds);
-        float inset = MaterialSliderStyles.TrackCornerRadius;
-        float left = bounds.X + (MaterialSliderStyles.HandleWidth / 2);
-        float right = bounds.Right - (MaterialSliderStyles.HandleWidth / 2);
+        float inset = MaterialSliderMetrics.For(MaterialSliderSize.XSmall).TrackCorner;
+        float left = bounds.X + (MaterialSliderMetrics.HandleWidth / 2);
+        float right = bounds.Right - (MaterialSliderMetrics.HandleWidth / 2);
         float travel = (right - left) - (2 * inset);
 
         Assert.AreEqual(left + inset + (0.25f * travel), UITest.CenterOf(slider.Thumb).X, 0.01f,
@@ -269,11 +269,13 @@ public sealed class MaterialSliderTests
         MaterialSliderNode bottomToTop = MaterialSlider.CreateVertical(() => up.Value, v => up.Value = v, 0, 1, 0, "Inverted level", topToBottom: false);
         using var ui = UITest.Mount(() => Row(topToBottom, bottomToTop).Gap(24).Theme(MaterialTheme.Light), new Size(160, 200));
 
-        Assert.AreEqual(MaterialSliderStyles.HandleHeight, UITest.BoundsOf(topToBottom).Width, 0.01f);
+        Assert.AreEqual(
+            MathF.Max(MaterialSliderMetrics.For(MaterialSliderSize.XSmall).HandleLength, MaterialSliderMetrics.MinimumTarget),
+            UITest.BoundsOf(topToBottom).Width, 0.01f, "a vertical slider is at least the minimum target across");
         Assert.AreEqual(Orientation.Vertical, ((RangeBehaviour)topToBottom.SemanticBehaviour!).Orientation);
         Rect bounds = UITest.BoundsOf(topToBottom);
         float near = UITest.CenterOf(topToBottom.Thumb).Y;
-        Assert.AreEqual(bounds.Y + (MaterialSliderStyles.HandleWidth / 2) + (0.25f * (bounds.Height - MaterialSliderStyles.HandleWidth)), near, 0.01f);
+        Assert.AreEqual(bounds.Y + (MaterialSliderMetrics.HandleWidth / 2) + (0.25f * (bounds.Height - MaterialSliderMetrics.HandleWidth)), near, 0.01f);
         float invertedNear = UITest.CenterOf(bottomToTop.Thumb).Y;
         Assert.IsGreaterThan(near, invertedNear, "the inverted slider puts the same value at the other end");
 
@@ -318,8 +320,8 @@ public sealed class MaterialSliderTests
         Image shot = ui.Capture();
         Rect bounds = UITest.BoundsOf(slider);
         float middle = TrackMiddle(bounds);
-        float left = bounds.X + (MaterialSliderStyles.HandleWidth / 2);
-        float right = bounds.Right - (MaterialSliderStyles.HandleWidth / 2);
+        float left = bounds.X + (MaterialSliderMetrics.HandleWidth / 2);
+        float right = bounds.Right - (MaterialSliderMetrics.HandleWidth / 2);
         float lowCentre = UITest.CenterOf(slider.StartThumb).X;
         float highCentre = UITest.CenterOf(slider.EndThumb).X;
 
@@ -435,8 +437,8 @@ public sealed class MaterialSliderTests
         MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light).Padding(40), new Size(300, 120));
         Rect bounds = UITest.BoundsOf(slider);
-        float travel = bounds.Width - MaterialSliderStyles.HandleWidth;
-        float pressX = bounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.2f * travel);
+        float travel = bounds.Width - MaterialSliderMetrics.HandleWidth;
+        float pressX = bounds.X + (MaterialSliderMetrics.HandleWidth / 2) + (0.2f * travel);
         Point press = new(pressX, bounds.Y + (bounds.Height / 2));
 
         ui.Window.Move(press); ui.Window.Down(press); ui.RunUntilIdle();
@@ -447,7 +449,7 @@ public sealed class MaterialSliderTests
 
         ui.Window.Move(new(press.X + 40, press.Y)); ui.RunUntilIdle();
         Assert.AreEqual(0.2 + (40 / travel), value.Value, 0.01, "and keeps following it");
-        Assert.AreEqual(bounds.X + (MaterialSliderStyles.HandleWidth / 2) + ((0.2f + (40 / travel)) * travel),
+        Assert.AreEqual(bounds.X + (MaterialSliderMetrics.HandleWidth / 2) + ((0.2f + (40 / travel)) * travel),
             UITest.CenterOf(slider.Thumb).X, 0.5f, "the handle sits under the pointer");
         ui.Window.Up(new(press.X + 40, press.Y)); ui.RunUntilIdle();
     }
@@ -461,15 +463,15 @@ public sealed class MaterialSliderTests
         ui.RunUntilIdle();
         ui.Window.TestRenderer!.KeepsPresentedFrame = true;
         Rect bounds = UITest.BoundsOf(slider);
-        float travel = bounds.Width - MaterialSliderStyles.HandleWidth;
-        float clickX = bounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.8f * travel);
+        float travel = bounds.Width - MaterialSliderMetrics.HandleWidth;
+        float clickX = bounds.X + (MaterialSliderMetrics.HandleWidth / 2) + (0.8f * travel);
         int row = (int)TrackMiddle(bounds);
 
         Point click = new(clickX, bounds.Y + bounds.Height - 4);
         ui.Window.Move(click); ui.Window.Down(click); ui.Window.Up(click);
         Assert.AreEqual(0.8, value.Value, 0.01, "a click takes the value at once");
 
-        float oldX = bounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.2f * travel);
+        float oldX = bounds.X + (MaterialSliderMetrics.HandleWidth / 2) + (0.2f * travel);
         var painted = new List<float>();
         for (int frame = 0; frame < 6; frame++)
         {
@@ -498,8 +500,8 @@ public sealed class MaterialSliderTests
             using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light).Padding(40), new Size(300, 120));
             ui.RunUntilIdle();
             Rect bounds = UITest.BoundsOf(slider);
-            float travel = bounds.Width - MaterialSliderStyles.HandleWidth;
-            float clickX = bounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.8f * travel);
+            float travel = bounds.Width - MaterialSliderMetrics.HandleWidth;
+            float clickX = bounds.X + (MaterialSliderMetrics.HandleWidth / 2) + (0.8f * travel);
 
             Point click = new(clickX, bounds.Y + bounds.Height - 4);
             ui.Window.Move(click); ui.Window.Down(click); ui.Window.Up(click);
@@ -522,8 +524,8 @@ public sealed class MaterialSliderTests
             () => end.Value, v => end.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light).Padding(40), new Size(300, 120));
         Rect bounds = UITest.BoundsOf(slider);
-        float travel = bounds.Width - MaterialSliderStyles.HandleWidth;
-        float pressX = bounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.4f * travel);
+        float travel = bounds.Width - MaterialSliderMetrics.HandleWidth;
+        float pressX = bounds.X + (MaterialSliderMetrics.HandleWidth / 2) + (0.4f * travel);
         Point press = new(pressX, bounds.Y + bounds.Height - 4);
 
         ui.Window.Move(press); ui.Window.Down(press); ui.RunUntilIdle();
@@ -543,12 +545,12 @@ public sealed class MaterialSliderTests
         MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, 0, 10, 4);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light).Padding(40), new Size(300, 120));
         Rect bounds = UITest.BoundsOf(slider);
-        float travel = bounds.Width - MaterialSliderStyles.HandleWidth;
+        float travel = bounds.Width - MaterialSliderMetrics.HandleWidth;
 
         // Four interior stops over 0..10: 2, 4, 6 and 8, with 0 and 10 at the ends.
         foreach ((float fraction, int stop) in new[] { (0.2f, 2), (0.6f, 6), (0.8f, 8), (1f, 10), (0f, 0), (0.35f, 4) })
         {
-            Point click = new(bounds.X + (MaterialSliderStyles.HandleWidth / 2) + (fraction * travel), bounds.Y + (bounds.Height / 2));
+            Point click = new(bounds.X + (MaterialSliderMetrics.HandleWidth / 2) + (fraction * travel), bounds.Y + (bounds.Height / 2));
             ui.Window.Move(click); ui.Window.Down(click); ui.RunUntilIdle();
             ui.Window.Up(click); ui.RunUntilIdle();
             Assert.AreEqual(stop, value.Value, 0.001, $"a click at {fraction:P0} selects {stop}");
@@ -671,9 +673,11 @@ public sealed class MaterialSliderTests
     }
 
     private static float TrackTop(Rect slider) =>
-        slider.Y + ((MaterialSliderStyles.TargetHeight - MaterialSliderStyles.TrackHeight) / 2);
+        slider.Y + ((MaterialSliderMetrics.For(MaterialSliderSize.XSmall).TargetHeight
+            - MaterialSliderMetrics.For(MaterialSliderSize.XSmall).TrackHeight) / 2);
 
-    private static float TrackMiddle(Rect slider) => TrackTop(slider) + (MaterialSliderStyles.TrackHeight / 2);
+    private static float TrackMiddle(Rect slider) =>
+        TrackTop(slider) + (MaterialSliderMetrics.For(MaterialSliderSize.XSmall).TrackHeight / 2);
 
     private static void AssertSameColour(Pixel expected, Pixel actual, string message) =>
         Assert.IsLessThan(3, Pixel.Distance(expected, actual), message);
@@ -699,10 +703,10 @@ public sealed class MaterialSliderTests
 
         Rect bounds = UITest.BoundsOf(first);
         Rect secondBounds = UITest.BoundsOf(second);
-        float travel = bounds.Width - MaterialSliderStyles.HandleWidth;
-        float clickX = bounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.8f * travel);
-        float oldX = secondBounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.2f * travel);
-        float targetX = secondBounds.X + (MaterialSliderStyles.HandleWidth / 2) + (0.8f * travel);
+        float travel = bounds.Width - MaterialSliderMetrics.HandleWidth;
+        float clickX = bounds.X + (MaterialSliderMetrics.HandleWidth / 2) + (0.8f * travel);
+        float oldX = secondBounds.X + (MaterialSliderMetrics.HandleWidth / 2) + (0.2f * travel);
+        float targetX = secondBounds.X + (MaterialSliderMetrics.HandleWidth / 2) + (0.8f * travel);
         int row = (int)TrackMiddle(secondBounds);
 
         Point click = new(clickX, bounds.Y + bounds.Height - 4);
@@ -790,7 +794,8 @@ public sealed class MaterialSliderTests
 
             Rect bounds = UITest.BoundsOf(slider);
             Rect thumb = UITest.BoundsOf(slider.Thumb);
-            Assert.AreEqual(metrics.HandleLength, bounds.Width, 0.01f, $"{size}: a vertical slider is a handle long across");
+            Assert.AreEqual(MathF.Max(metrics.HandleLength, MaterialSliderMetrics.MinimumTarget), bounds.Width, 0.01f,
+                $"{size}: a vertical slider is a handle long across, but never under the minimum target");
             Assert.AreEqual(metrics.HandleLength, thumb.Width, 0.01f, $"{size}: the handle runs across it");
             Assert.AreEqual(MaterialSliderMetrics.HandleWidth, thumb.Height, 0.01f, $"{size}: and stays 4 px thick");
         }
@@ -883,7 +888,7 @@ public sealed class MaterialSliderTests
         var value = new Signal<double>(0.25);
         MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
                 size: MaterialSliderSize.Large)
-            .InsetIcon(v => v < 0.5 ? Glyphs.Dash : Glyphs.Checkmark);
+            .InsetIconForValue(v => v < 0.5 ? Glyphs.Dash : Glyphs.Checkmark);
         using UITest ui = UITest.Mount(
             () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
             new Size(320, 180));
@@ -971,9 +976,10 @@ public sealed class MaterialSliderTests
         MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume")
             .ValueLabel(() =>
                 Math.Round(value.Value * 100).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%");
+        Node elsewhere = UI.Text("somewhere else").Focusable();
         Color surface = MaterialTheme.Light.Get(MaterialColors.Surface);
         using UITest ui = UITest.Mount(
-            () => Column(slider).Padding(20).Background(surface), new Size(320, 140));
+            () => Column(slider, elsewhere).Padding(20).Background(surface), new Size(320, 200));
         ui.RunUntilIdle();
 
         // The label's row is reserved only while it is shown, so the slider's height is the label's presence too.
@@ -996,9 +1002,16 @@ public sealed class MaterialSliderTests
                     painted++;
         Assert.IsGreaterThan(0, painted, "the label is drawn in its row in the inverse surface role");
 
+        // Releasing keeps it while the slider holds focus, as a keyboard user needs; leaving focus takes it away.
         ui.Window.Up(new Point(resting.X + 40, resting.Y + (resting.Height / 2)));
         ui.RunAnimations();
-        Assert.AreEqual(resting.Height, UITest.BoundsOf(slider).Height, 0.01f, "releasing takes the row away again");
+        Assert.AreEqual(pressed.Height, UITest.BoundsOf(slider).Height, 0.01f,
+            "the focused slider keeps showing its value");
+
+        ui.Focus(elsewhere);
+        ui.RunAnimations();
+        Assert.AreEqual(resting.Height, UITest.BoundsOf(slider).Height, 0.01f,
+            "and takes the row away when focus leaves");
     }
 
     [TestMethod]
@@ -1053,5 +1066,113 @@ public sealed class MaterialSliderTests
             MaterialSliderNode slider = MaterialSlider.Create(static () => 0.5, static _ => { }, name: "Volume");
             slider.InsetIcon(Glyphs.ValidationSuccess, margin: -1);
         });
+    }
+
+    [TestMethod]
+    public void ALongValueLabelIsTrimmedToTheSliderInsteadOfOverflowingIt()
+    {
+        var value = new Signal<double>(0.5);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+                size: MaterialSliderSize.Medium)
+            .ValueLabel(() => "a value label far too long for this slider")
+            .Width(120);
+        using UITest ui = UITest.Mount(
+            () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            new Size(320, 160));
+        ui.RunUntilIdle();
+
+        Rect resting = UITest.BoundsOf(slider);
+        ui.Window.Down(new Point(resting.X + 60, resting.Y + 40));
+        ui.RunAnimations();
+
+        Rect pressed = UITest.BoundsOf(slider);
+        Assert.IsTrue(pressed.Height > resting.Height, "the label's row appears");
+        Assert.IsTrue(pressed.Width <= 120f + 0.01f, "and the slider keeps the width it was given");
+
+        TextNode label = (TextNode)ui.FindAll(node => node is TextNode { IsVisible: true })
+            .First(node => node is TextNode text && text.Content.Length > 0);
+        Rect bounds = UITest.BoundsOf(label);
+        Assert.IsTrue(bounds.Right <= pressed.Right + 0.01f, "the label ends inside the slider, trimmed to one line");
+        Assert.IsTrue(label.Wrapping == TextWrapping.NoWrap, "a value label does not wrap");
+    }
+
+    [TestMethod]
+    public void AVerticalSliderRefusesAValueLabel()
+    {
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
+            MaterialSlider.CreateVertical(static () => 0.5, static _ => { }, name: "Volume")
+                .ValueLabel(static () => "50%"));
+    }
+
+    [TestMethod]
+    public void TheValueLabelShowsForKeyboardFocusToo()
+    {
+        var value = new Signal<double>(0.5);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume")
+            .ValueLabel(() => "50%");
+        using UITest ui = UITest.Mount(
+            () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            new Size(320, 160));
+        ui.RunUntilIdle();
+        Rect resting = UITest.BoundsOf(slider);
+
+        ui.Focus(slider);
+        ui.RunAnimations();
+        ui.Press(Key.FromNamed(NamedKey.ArrowRight));
+        ui.RunAnimations();
+
+        Assert.IsGreaterThan(0.5, value.Value, "the arrow key moved the value");
+        Assert.IsGreaterThan(resting.Height, UITest.BoundsOf(slider).Height,
+            "the value label is shown to a keyboard user as well as to the pointer");
+    }
+
+    [TestMethod]
+    public void TheValueLabelAndInsetIconCanBothBeRemoved()
+    {
+        var value = new Signal<double>(0.5);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+            size: MaterialSliderSize.Medium);
+        using UITest ui = UITest.Mount(
+            () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            new Size(320, 160));
+        ui.RunUntilIdle();
+        Rect plain = UITest.BoundsOf(slider);
+        Image before = ui.Capture().Crop(0, 0, 320, 160);
+
+        slider.InsetIcon(Glyphs.ValidationSuccess).ValueLabel(() => "50%");
+        ui.RunUntilIdle();
+        slider.ValueLabel(null);
+        slider.InsetIcon(null);
+        ui.RunUntilIdle();
+
+        Image after = ui.Capture().Crop(0, 0, 320, 160);
+        Assert.AreEqual(plain, UITest.BoundsOf(slider), "removing both gives back the slider's own box");
+        CollectionAssert.AreEqual(before.Bytes, after.Bytes, "and the picture it had before either was set");
+    }
+
+    [TestMethod]
+    public void TheLargestSizeCarriesAnIconAndALabel()
+    {
+        var value = new Signal<double>(0.3);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+                size: MaterialSliderSize.XLarge)
+            .InsetIcon(Glyphs.ValidationSuccess)
+            .ValueLabel(() => "30%");
+        using UITest ui = UITest.Mount(
+            () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            new Size(360, 260));
+        ui.RunUntilIdle();
+        MaterialSliderMetrics metrics = MaterialSliderMetrics.For(MaterialSliderSize.XLarge);
+        Rect resting = UITest.BoundsOf(slider);
+
+        Assert.AreEqual(metrics.TargetHeight, resting.Height, 0.01f, "the slider is the size's target height");
+
+        ui.Window.Down(new Point(resting.X + 60, resting.Y + 60));
+        ui.RunAnimations();
+        Assert.IsTrue(UITest.BoundsOf(slider).Height > resting.Height, "pressing adds the label's row");
+
+        // The icon keeps its margin from the 96 px track's edges.
+        Pixel ink = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnPrimary));
+        Assert.IsGreaterThan(0, Count(ui, UITest.BoundsOf(slider), ink), "the icon inverts over the filled track");
     }
 }

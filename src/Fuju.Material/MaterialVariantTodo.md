@@ -76,13 +76,13 @@ change, not as a separate example.
 - The **inset icon** follows the official sliders page's own examples (the pinned source has no such parameter): inside
   the track at the end the value grows from, 4 dp in from that end and from the track's edges at 24 dp square, and it
   reports the **stage** the value is in — `InsetIcon(Func<double, VectorPath?>)` picks the glyph, so a volume slider goes
-  muted, low, high as the value crosses a stage. It never hides and never moves: it keeps its place at the leading end,
-  and a handle that arrives passes under it, where the role switches (`OnPrimary` over the fill or the handle,
-  `OnSecondaryContainer` on the inactive track — the reference images show the glyph light on the filled track and dark
-  on the unfilled one). Its margin from the track's end is `InsetIcon(..., margin:)`, defaulting to
+  muted, low, high as the value crosses a stage (`InsetIconForValue`). It never hides and never moves: it keeps its place
+  at the leading end, and a handle that arrives passes under it, where the role switches (`OnPrimary` over the fill or the
+  handle, `OnSecondaryContainer` on the inactive track — the reference images show the glyph light on the filled track and
+  dark on the unfilled one). Its margin from the track's end is `InsetIcon(..., margin:)`, defaulting to
   `MaterialSliderStyles.InsetIconMargin` (8 dp), and the glyph keeps a 4 dp margin from the track's edges — the two are
   separate so a wider end margin moves the icon without shrinking it. The far end keeps its stop mark, since the icon
-  lives at the other end.
+  lives at the other end. A vertical slider refuses a value label: there is no room above the handle, so the call throws.
 - The icon is scaled to the track when that leaves it at least 12 dp, and omitted when it would not: an XS track cannot
   hold a glyph with a margin.
 - Tests: `AnInsetIconSitsInsideTheLeadingEndWithAMargin` (painted inside its 24 px box, nothing else changes, the margin
