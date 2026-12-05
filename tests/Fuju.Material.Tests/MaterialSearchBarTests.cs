@@ -577,4 +577,26 @@ public sealed class MaterialSearchBarTests
         Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
     }
 
+    [TestMethod]
+    public void TheGrowthRunsToTheWindowOnItsOwnClock()
+    {
+        // Real motion: the growth is a delayed tween, so it has to be driven by elapsed time rather than by reduced motion.
+        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+
+        search.Expand();
+        Assert.AreEqual(0f, search.Progress, 0.01f, "it waits out the delay before it moves");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(120));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+        float part = search.Progress;
+        Assert.IsTrue(part is > 0f and < 1f, $"it is on its way, at {part}");
+
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        ui.RunUntilIdle();
+        Assert.AreEqual(1f, search.Progress, 0.01f, "and arrives at the window");
+        Assert.AreEqual(MaterialSearchBarValue.Expanded, search.State.CurrentValue);
+    }
+
 }
