@@ -490,6 +490,36 @@ change, not as a separate example.
   `MaterialRipple.PaintFeedback`), clip shaped content where it matters, and turn the button's expressive morph into a clip
   path rather than a corner-radius tween.
 
+## Colour: the scheme is right, the variant it is asked for is not
+
+- The generator matches material-color-utilities exactly: 31 seeds (a hue sweep plus greys, white, black and low chroma) ×
+  light and dark × contrast -1/0/1 × 48 roles — 8,928 values — are byte-identical to the reference after the yellow tone's
+  rounding fix. Harness used: compile the vendored mcu (`java/`, with stubs for `androidx.annotation` and errorprone's
+  annotations), dump `SchemeExpressive`/`SchemeTonalSpot`, and diff against ours.
+- But the **role tones are Expressive-only**. `MaterialColorSpec2025` in `MaterialDynamicColor.cs` ports ColorSpec2025's
+  branch *for EXPRESSIVE* on every role that branches on the variant, so feeding it TonalSpot palettes still produces
+  Expressive tones: 2,366 of the same 8,928 values disagree with `SchemeTonalSpot`.
+- That matters because Android's dynamic colour — and therefore every Material You app this one is compared with — is
+  **TonalSpot**: the seed's hue kept in primary and secondary, only a small turn for tertiary, neutral chroma 5. Ours takes
+  the Expressive variant for "follow the system colour", which rotates secondary by up to ±160° and tertiary by ±165°: the
+  "colours look wrong" report.
+- Also on record: `MaterialTheme.Light` is Compose's `expressiveLightColorScheme()` (tone-30 `on*Container`s) while
+  `MaterialTheme.Dark` is the baseline `darkColorScheme()`, because Compose ships no expressive dark preset. A light theme
+  whose containers are pastel and a dark theme whose containers are not is Compose's own asymmetry.
+
+### [ ] Port the TONAL_SPOT branches of ColorSpec2025, then make dynamic colour use them
+- Reference: ColorSpec2025.java, the `s.variant == TONAL_SPOT` branch of each role (about twenty of them: `primary`,
+  `primaryContainer`, `secondary`, `secondaryContainer`, `tertiary`, `tertiaryContainer`, `surface`/`surfaceDim`/
+  `surfaceBright`/`surfaceContainer*`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant`, `surfaceTint`, the fixed
+  roles, and the neutral-derived chroma multipliers).
+- Plan: give `MaterialDynamicScheme` a variant, branch the roles that mcu branches, add
+  `MaterialColorScheme.TonalSpot(seed, dark, contrast)` back (it was written and withdrawn until it is right), and have the
+  gallery's "follow the system colour" use it.
+- Verification: the same 8,928-value diff against `SchemeTonalSpot` must reach zero, then a handful of its vectors are pinned
+  in `MaterialColorSchemeTests` beside the Expressive ones.
+- Tests: the diff harness as a test where it can be, plus a pinned light and dark TonalSpot vector; a theme made from a
+  system accent shows the accent's own hue in secondary.
+
 ## Phase 9 — motion
 
 Ordered as they are worth doing: the scroll picker completes a component, the parallax completes the carousel, and the FAB's
