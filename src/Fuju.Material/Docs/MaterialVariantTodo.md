@@ -96,11 +96,6 @@ change, not as a separate example.
   `TheInsetIconInvertsOverTheActiveTrack`, `ARangeSliderMarksBothEndsWhereTheTrackIsInactive` and
   `TheValueLabelAppearsWhileTheSliderIsPressed`.
 
-### [ ] Custom thumb/track hooks
-- Reference: `SliderDefaults.Thumb`, `SliderDefaults.Track`.
-- Plan: expose the two canvas painters as optional callbacks so a caller can draw a stop-dot track or a custom thumb.
-- Tests: a custom painter receives the documented geometry and is called once per frame.
-
 ## Phase 3 — primitives
 
 ### [x] `MaterialSurface`
@@ -445,8 +440,6 @@ change, not as a separate example.
   choosing the hidden action from the menu runs it) and `AnAppBarRowAndColumnHonourTheirItemLimit` (a limit of two leaves
   one action and the indicator; a column is one item wide and grows down the axis).
 
-## Phase 6 — search
-
 ### [~] Search: the four forms the reference draws, and which of them this package has
 - Read `SearchBar.kt` end to end with `SearchViewTokens.kt` and `SearchBarTokens.kt`. It defines **four** shapes, not
   two, and each has its own numbers:
@@ -525,9 +518,27 @@ change, not as a separate example.
 
 ## Phase 9 — motion
 
+Ordered as they are worth doing: the scroll picker completes a component, the parallax completes the carousel, and the FAB's
+scroll transform refines one that already works.
+
+### [ ] Time picker scroll selector — next
+- Reference: `TimePicker.kt` `TimeScroll`, `ScrollField.kt` (cyclic pages).
+- Why first: the time picker is the only component in the package with a form missing — dial and input exist, scroll does not —
+  and it depends on nothing outside the package.
+- Plan: the scroll variant beside dial and input, with cyclic snapping and the same draft/confirm behaviour; the two fields
+  read from and write to the same `MaterialTimePickerState`, so switching between forms keeps the draft.
+- Risk: needs `ScrollField`-style cyclic pages — a wheel whose list repeats without a seam — so treat it as its own component
+  with its own tests rather than a mode of the dial.
+- Tests: a wheel snaps to a page; scrolling past the last value wraps to the first; the draft follows the field; the keyboard
+  moves one page per arrow; the chosen time is what the dialog reads back.
+
 ### [ ] Carousel parallax
 - Reference: `carousel/CarouselParallaxScrollEffect.kt`.
-- Plan: item-scale parallax while scrolling, disabled under reduced motion.
+- Why second: it needs the keyline measurement the carousel already has for its arrangement, and it is what makes a
+  mixed-aspect row read as a carousel rather than as a scroller.
+- Plan: item-scale parallax while scrolling, disabled under reduced motion; then mixed-aspect and full-screen forms, which the
+  gallery owes with it.
+- Tests: an item's offset and scale follow its distance from the leading edge; reduced motion draws every item flat.
 
 ### ✅ `SwipeToDismissBox`
 - `MaterialSwipeToDismissBox.Create(state, content, background, onDismiss, enableStartToEnd, enableEndToStart,
@@ -540,12 +551,48 @@ change, not as a separate example.
 
 ### [ ] FAB ↔ extended transform on scroll
 - Reference: `FloatingActionButton.kt` `Modifier.animateFloatingActionButton`.
-- Plan: icon/label fade plus shape transform tied to a scroll behaviour, in place of the current width-only expansion.
+- Why third: the extended FAB already collapses on demand; this ties it to a scroll behaviour so it collapses as the page
+  scrolls, which is a refinement rather than a missing form.
+- Plan: icon/label fade plus shape transform tied to a scroll behaviour, in place of the current width-only expansion; reuses
+  `MaterialAppBarScrollBehavior`.
+- Tests: the label is gone at the collapsed scroll offset and back at the top; reduced motion switches instead of fading.
 
-### [ ] Time picker scroll selector
-- Reference: `TimePicker.kt` `TimeScroll`, `ScrollField.kt` (cyclic pages).
-- Plan: the scroll variant beside dial and input, with cyclic snapping and the same draft/confirm behaviour.
-- Risk: needs `ScrollField`-style cyclic snapping; treat as its own component.
+## Phase 10 — smaller gaps
+
+Each of these is a form a page already demonstrates the rest of; none blocks anything else.
+
+### [ ] Slider custom thumb and track
+- Reference: `SliderDefaults.Thumb`, `SliderDefaults.Track`. (Moved here from Phase 2, where it was the last item left.)
+- Plan: expose the two canvas painters as optional callbacks so a caller can draw a stop-dot track or a custom thumb.
+- Tests: a custom painter receives the documented geometry and is called once per frame; the default painters stay the
+  defaults.
+
+### [ ] Date picker: range text input, full-screen dialog
+- Reference: `DateRangePicker.kt`'s text-input mode and `DatePickerDialog.kt`'s `fullscreen` form.
+- Plan: the range entry form beside the calendar, and the full-screen dialog beside the docked one.
+- Tests: typed range text parses into the same state the calendar edits; the full-screen dialog covers the window and keeps
+  the draft on cancel.
+
+### [ ] Dialog unsaved-changes guard
+- Reference: `AlertDialog` samples' discard-on-dismiss pattern.
+- Plan: an optional confirm-on-dismiss hook so a dialog with edits asks before closing.
+- Tests: Escape and the scrim ask first when the hook refuses; a confirmed close dismisses once.
+
+### [ ] Navigation drawer drag
+- Reference: `ModalDrawerSheet`'s drag-to-dismiss.
+- Plan: the modal drawer follows a drag from the edge the way the sheets do and dismisses past a share, with the state
+  scriptable for a caller without a pointer.
+- Tests: a drag past the share dismisses and a short one returns; the drawer cannot be dragged in a layout direction that
+  has no room for it.
+
+## Housekeeping
+
+### [ ] Ignore `.openidea/`
+- It is in the tree as an untracked folder in both repositories; add it to `.gitignore` so it stops showing up in status.
+
+### [ ] `FramesDuringThePressMorphAllocateNothing`
+- The button's steady-frame allocation test fails occasionally in a full run and passes alone. Assert that steady frames stop
+  allocating rather than that one measurement is exactly zero, so the test says what it means.
 
 ## Gallery coverage
 
