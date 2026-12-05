@@ -28,8 +28,14 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
         Field = MaterialSearchField.CreateFlat(query, onQueryChanged, "Search");
         Field.OnControlKeyDown(e =>
         {
-            if (e.Kind != KeyEventKind.Down || e.Handled) return;
-            if (e.Key.Named == NamedKey.ArrowDown && FocusResult(1)) e.Handled = true;
+            if (e.Kind != KeyEventKind.Down || e.Handled)
+            {
+                return;
+            }
+            if (e.Key.Named == NamedKey.ArrowDown && FocusResult(1))
+            {
+                e.Handled = true;
+            }
             else if (e.Key.Named == NamedKey.ArrowUp && FocusResult(-1)) e.Handled = true;
         }, first: true);
         var resultContent = new MaterialSearchResults(query, results);
@@ -59,7 +65,10 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
             .FocusScope(contain: true).TestId("material-full-screen-search");
         _overlay.OnControlKeyDown(e =>
         {
-            if (e.Kind != KeyEventKind.Down || e.Handled) return;
+            if (e.Kind != KeyEventKind.Down || e.Handled)
+            {
+                return;
+            }
             if (e.Key.Named == NamedKey.Escape) { Close(); e.Handled = true; return; }
             if (e.Key.Named is NamedKey.ArrowDown or NamedKey.ArrowUp && IsFocusedResult(_host.FocusedNode) && FocusResult(e.Key.Named == NamedKey.ArrowDown ? 1 : -1))
                 e.Handled = true;
@@ -101,7 +110,10 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
     /// <summary>Closes the overlay and restores focus to the node focused before opening.</summary>
     public void Close()
     {
-        if (_closed || _closing) return;
+        if (_closed || _closing)
+        {
+            return;
+        }
         _closing = true;
         int generation = ++_generation;
         _ = FinishClose(generation);
@@ -110,7 +122,10 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
     public void Reopen()
     {
         if (_closed) throw new InvalidOperationException("A completed search session cannot be reopened; open a new session from its trigger.");
-        if (!_closing) return;
+        if (!_closing)
+        {
+            return;
+        }
         _closing = false;
         _generation++;
         _ = _presentation.Progress.AnimateTo(1, MaterialMotion.SpatialDefault);
@@ -119,21 +134,33 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
     private async Task FinishClose(int generation)
     {
         bool finished = _host.Clock.ReducesMotion || await _presentation.Progress.AnimateTo(0, MaterialMotion.SpatialDefault);
-        if (!finished || generation != _generation || !_closing) return;
+        if (!finished || generation != _generation || !_closing)
+        {
+            return;
+        }
         _closed = true;
         _closing = false;
         _host.RemoveOverlay(_overlay);
-        if (_returnFocus is { IsMounted: true, IsFocusable: true }) _returnFocus.Focus();
+        if (_returnFocus is { IsMounted: true, IsFocusable: true })
+        {
+            _returnFocus.Focus();
+        }
     }
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (_closed) return;
+        if (_closed)
+        {
+            return;
+        }
         _closed = true;
         _closing = false;
         _generation++;
         _presentation.Stop();
         _host.RemoveOverlay(_overlay);
-        if (_returnFocus is { IsMounted: true, IsFocusable: true }) _returnFocus.Focus();
+        if (_returnFocus is { IsMounted: true, IsFocusable: true })
+        {
+            _returnFocus.Focus();
+        }
     }
 }

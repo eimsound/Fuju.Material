@@ -11,38 +11,6 @@ using Fuju.Typography;
 namespace Fuju.Material;
 
 /// <summary>
-/// Where a text field's label sits: inside the container as Material's default, floating to its top when the field is
-/// focused or filled, or in its own row above the container, where it never moves (1.5.0's
-/// <c>TextFieldLabelPosition.Above</c>).
-/// </summary>
-public enum MaterialTextFieldLabelPosition : byte
-{
-    /// <summary>The label sits in the input row and floats into the container's top edge (the default).</summary>
-    Inside = 0,
-
-    /// <summary>The label has its own row above the container and stays there.</summary>
-    Above = 1,
-}
-
-/// <summary>Which of Material 3's two text-field treatments a <see cref="MaterialTextFieldNode"/> draws.</summary>
-public enum MaterialTextFieldVariant : byte
-{
-    /// <summary>
-    /// A filled field: a surface-container-highest fill with rounded top corners and a bottom indicator that is
-    /// <c>OnSurfaceVariant</c> at rest and <c>Primary</c> while focused. The label rests in the input row and floats to
-    /// the top of the fill.
-    /// </summary>
-    Filled = 0,
-
-    /// <summary>
-    /// An outlined field: a transparent fill, an <c>Outline</c> stroke with rounded corners that becomes
-    /// <c>Primary</c> and 2 px while focused, and a label that rests in the input row and floats into a measured gap in
-    /// the top stroke.
-    /// </summary>
-    Outlined = 1,
-}
-
-/// <summary>
 /// Material 3's filled and outlined text fields over Fuju's <see cref="TextEditorNode"/>: the floating label, placeholder,
 /// supporting text and error, optional leading and trailing icons, and the field's focus, hover, disabled and read-only
 /// colours and caret and selection.
