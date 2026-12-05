@@ -53,7 +53,7 @@ presenters when `MaterialDesign` is installed.
 
 Which reference forms each family still lacks is tracked in
 [MaterialVariantCoverage.md](MaterialVariantCoverage.md), with the ordered plan in
-[MaterialVariantTodo.md](MaterialVariantTodo.md).
+[MaterialVariantTodo.md](Docs/MaterialVariantTodo.md).
 
 The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Badges page
 covers standalone dots and text counts, reactive counts, and logical top-end attachment. Dividers demonstrates full

@@ -4,7 +4,7 @@
     Fuju's opt-in Material 3 Expressive design system: the semantic colour roles, type scale, shape, elevation and
     motion of androidx.compose.material3 1.5.0, its themes for Fuju's Theme and AppTheme, and the shared state-layer
     and ripple rendering the Material controls are built on. Nothing here is used by an application that does not
-    reference this package. The values and the upstream files they come from are recorded in MaterialTokens.md.
+    reference this package. The values and the upstream files they come from are recorded in Docs/MaterialTokens.md.
   -->
 
   <PropertyGroup>
@@ -22,7 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="README.md;MaterialTokens.md;THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="material/" Visible="false" />
+    <None Include="README.md;Docs/MaterialTokens.md;THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="material/" Visible="false" />
     <None Include="../../LICENSE;../../NOTICE" Pack="true" PackagePath="" Visible="false" />
   </ItemGroup>
 

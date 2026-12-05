@@ -236,6 +236,12 @@ change, not as a separate example.
   `MaterialMenuPresenter.Label` with the group label's measurements above, a gallery example and tests that the heading
   is skipped by traversal and that its row is 32 dp with 12/4 padding.
 
+## Package layout
+- The package's sources sit in one directory per component family (`Navigation/`, `Sheets/`, `Buttons/`, `Slider/`,
+  `Menus/`, `TextFields/`, `Pickers/`, `Selection/`, `Feedback/`, `Theme/`, …), each file named for the one type it holds.
+  The package documents are in `Docs/`; the namespace stays `Fuju.Material` for every one of them, so the move is
+  physical and a caller sees no difference.
+
 ## Phase 5 — navigation and bars
 
 ### [x] Navigation family checked against its tokens, and its measurements moved out of the styles

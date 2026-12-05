@@ -2,10 +2,10 @@
 
 Fuju.Material is an opt-in Material 3 Expressive design system and control package for Fuju. It builds against Fuju's
 public APIs; it has no dependency on Fuju.Fluent. Material design values and upstream attribution are in
-[`src/Fuju.Material/MaterialTokens.md`](src/Fuju.Material/MaterialTokens.md) and
+[`src/Fuju.Material/Docs/MaterialTokens.md`](src/Fuju.Material/Docs/MaterialTokens.md) and
 [`src/Fuju.Material/THIRD-PARTY-NOTICES.md`](src/Fuju.Material/THIRD-PARTY-NOTICES.md).
 
-When changing a component, consult the [Material Design reference audit](src/Fuju.Material/MaterialDesignReference.md)
+When changing a component, consult the [Material Design reference audit](src/Fuju.Material/Docs/MaterialDesignReference.md)
 for official variants, interaction and accessibility guidance, then compare pinned Compose behavior with recorded Fuju test evidence.
 
 ## Use the package
