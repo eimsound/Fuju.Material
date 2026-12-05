@@ -35,8 +35,6 @@ public sealed class MaterialScrollFieldState
     internal float TargetOf(int index)
     {
         float wrapped = Wrap(index);
-        if (!float.IsFinite(_position))
-            return wrapped;
         return wrapped + (ItemCount * MathF.Round((_position - wrapped) / ItemCount));
     }
 

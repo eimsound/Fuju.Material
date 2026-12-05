@@ -517,24 +517,19 @@ change, not as a separate example.
 Ordered as they are worth doing: the scroll picker completes a component, the parallax completes the carousel, and the FAB's
 scroll transform refines one that already works.
 
-### [ ] Put the scroll form back in the time picker
-- Withdrawn: the picker had `MaterialTimePickerDisplayMode.Scroll` and showed the wheels beside the dial and the text input by
-  swapping the three forms with `Show`. In the harness, showing the wheels and then switching to text input and back leaves the
-  window drawing frames for ever (`RunAnimations` never idles; the clock reports one animator left running), and in the
-  application the wheels then answer a drag but not the mouse wheel. Each attempt to patch it — mounting the wheel on an option,
-  guarding the settle, hiding the forms instead of showing them — moved the symptom, not the cause.
-- The wheel itself stays: `MaterialScrollFieldState` and `MaterialScrollFieldNode` are tested on their own (drag, wheel, keyboard,
-  wrap, snapping, one option per step) and the gallery has no example of them while the picker does not carry the form.
-- Tried and still hanging: swapping the one form in with `ReplaceChildren` instead of `Show`/`IsVisible`, and passing the settle
-  its ordinary motion rather than a zero-length one under reduced motion. The round trip still leaves the clock reporting one
-  animator running, so the cause is in the wheel's own animation or its state when the form is taken out, not in how the forms are
-  swapped. Next attempt should start from the `RunAnimations`-never-idles probe and a debugger on `AnimationClock.RunningCount`,
-  not from another swap mechanism.
-- Plan, next: build only the form the mode names, as Compose does with `TimePicker`, `TimeInput` and `TimeScroll` as separate
-  composables, rather than keeping three forms and showing one — and watch `AnimationClock.RunningCount` after each step until it
-  returns to zero.
-- Tests: after every round trip of the two forms the window idles; a round trip through text input and back leaves the wheels
-  answering the mouse wheel; the time survives.
+### ✅ The scroll form back in the time picker, and why it hung
+- The hang was a focus, not a form swap: `FocusModeEntry` moved focus to the clock's hour segment for every mode that was not text
+  input, so switching to the wheels focused a node the wheels' form does not contain — a node out of the tree, whose focus
+  indication then animated for ever. The clock reported one animator running with no node animating, which is what a slotted
+  animation on a detached node looks like, and the picker never idled again: the wheels answered a drag but not the mouse wheel.
+- A form's entry control is now the one its own form holds, and only when that control is in the tree. The three swap mechanisms
+  tried before this (a single `Show`, keeping all three and toggling `IsVisible`, `ReplaceChildren`) all behaved the same, which is
+  what pointed away from the swap and at the focus.
+- `MaterialTimePickerDisplayMode` is `Picker`, `Input`, `Scroll` again, with the reference's two toggles and the wheels' own form;
+  the wheels, the dial and the fields share one time across a switch.
+- Tests: each form's toggles, the wheels setting the time and keeping it across forms, a time set on the clock reaching the
+  wheels, the 24-hour hour wheel and its colon, and a full round trip through all three forms that must leave the clock idle and
+  the wheels still answering the mouse wheel.
 
 ### ✅ Time picker forms, named and paired as the reference names and pairs them
 - `MaterialTimePickerDisplayMode` is `Picker`, `Input`, `Scroll` — TimePickerDisplayMode's three — where the dial was called
