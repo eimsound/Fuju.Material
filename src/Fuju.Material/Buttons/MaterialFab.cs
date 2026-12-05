@@ -90,6 +90,83 @@ public static class MaterialFab
         return Build(label, content, onClick, height, height, styleIndex);
     }
 
+    /// <summary>
+    /// An icon FAB drawn as a polygon from <see cref="MaterialShapes"/> — or one of the caller's own — instead of a rounded
+    /// square.
+    /// </summary>
+    /// <param name="name">The FAB's accessible name.</param>
+    /// <param name="icon">The icon.</param>
+    /// <param name="onClick">What activating it does.</param>
+    /// <param name="shape">The polygon the FAB is drawn as; it is fitted to the FAB's square.</param>
+    /// <param name="side">The FAB's side: 40 small, 56 standard, 80 medium, 96 large.</param>
+    /// <param name="iconSide">The icon's side, which follows the FAB's size.</param>
+    /// <param name="preset">The container and content roles.</param>
+    /// <remarks>
+    /// Ours: FloatingActionButton.kt shapes a FAB with a corner radius, so a FAB takes a polygon here only through this
+    /// factory. Its ripple keeps to the FAB's square, since Fuju clips to a rounded rectangle rather than to a path.
+    /// </remarks>
+    public static Node Shaped(string name, VectorPath icon, Action onClick, MaterialPolygon shape, float side = 56,
+        float iconSide = 24, ColorPreset preset = ColorPreset.Primary)
+    {
+        Validate(name, icon, onClick);
+        ArgumentNullException.ThrowIfNull(shape);
+        Node content = UI.Stack(UI.Icon(icon).Width(iconSide).Height(iconSide)).AlignItems(Align.Center);
+        var surface = new FabShape(content, side, shape, preset);
+        var ripple = new MaterialRipple(MaterialFabStyles.ContentFor(preset), MaterialCorners.Full)
+        {
+            DisabledFill = MaterialColors.OnSurface,
+            DisabledFillOpacity = 0.10f,
+        };
+        var target = new FabTarget();
+        Node visual = ripple.Wrap(surface, target);
+        target.SetVisual(visual);
+        surface.InteractionStateFrom(target);
+        target.AccessibleName(name).Clickable(onClick);
+        target.Semantics(s => s.Role(SemanticRole.Button).Actions(SemanticActions.Click));
+        new FabBehavior(target, visual, ripple).Attach();
+        return target;
+    }
+
+    /// <summary>The container of a shaped FAB: its polygon, its elevation, and its content centred in the square.</summary>
+    private sealed class FabShape : Layout
+    {
+        private readonly float _side;
+        private readonly MaterialPolygon _shape;
+        private readonly ColorPreset _preset;
+        private readonly PathBuilder _path = new();
+
+        internal FabShape(Node content, float side, MaterialPolygon shape, ColorPreset preset)
+        {
+            _side = side;
+            _shape = shape;
+            _preset = preset;
+            AddChild(content);
+            this.Style(MaterialFabStyles.Shaped(shape)).Foreground(MaterialFabStyles.ContentFor(preset));
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            Size size = constraints.Constrain(new Size(_side, _side));
+            for (int i = 0; i < children.Count; i++)
+            {
+                Size content = children[i].Measure(Constraints.Loose(size));
+                children[i].Place((size.Width - content.Width) / 2, (size.Height - content.Height) / 2);
+            }
+
+            return size;
+        }
+
+        protected override void PaintContent(PaintContext context)
+        {
+            Size size = Bounds.Size;
+            if (!(size.Width > 0) || !(size.Height > 0))
+                return;
+            _path.Clear();
+            _shape.AddTo(_path, new Rect(0, 0, size.Width, size.Height));
+            context.FillPath(_path, default, 1, context.Theme.Get(MaterialFabStyles.ContainerFor(_preset)));
+        }
+    }
+
     private static Node Icon(string name, VectorPath icon, Action onClick, float side, float iconSide)
         => Icon(name, icon, onClick, side, iconSide, ColorPreset.Primary);
 

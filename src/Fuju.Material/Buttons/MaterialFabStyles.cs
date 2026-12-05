@@ -29,7 +29,7 @@ internal static class MaterialFabStyles
         _ => throw new ArgumentOutOfRangeException(nameof(preset)),
     };
 
-    private static Fuju.Theming.ColorToken ContainerFor(MaterialFab.ColorPreset preset) => preset switch
+    public static Fuju.Theming.ColorToken ContainerFor(MaterialFab.ColorPreset preset) => preset switch
     {
         MaterialFab.ColorPreset.Primary => MaterialColors.PrimaryContainer,
         MaterialFab.ColorPreset.Secondary => MaterialColors.SecondaryContainer,
@@ -43,6 +43,22 @@ internal static class MaterialFabStyles
         if (!Enum.IsDefined(preset)) throw new ArgumentOutOfRangeException(nameof(preset));
         int key = (int)preset * 7 + index;
         return s_styles[key] ??= Build(index, preset);
+    }
+
+    /// <summary>
+    /// The style a shaped FAB's container takes: the Level 3 shadow and the disabled opacity, with no background or corner of
+    /// its own, because the polygon is what the FAB paints.
+    /// </summary>
+    public static Style Shaped(MaterialPolygon shape)
+    {
+        ArgumentNullException.ThrowIfNull(shape);
+        var style = new Style().Shadow(Level3)
+            .Transition(StyleProperties.Shadow, ElevationOut)
+            .Hover(static s => s.Shadow(Level4).Transition(StyleProperties.Shadow, ElevationIn))
+            .Pressed(static s => s.Shadow(Level3).Transition(StyleProperties.Shadow, ElevationIn))
+            .Disabled(static s => s.Opacity(0.38f));
+        style.Freeze();
+        return style;
     }
 
     public static MetricToken ShapeFor(int index)

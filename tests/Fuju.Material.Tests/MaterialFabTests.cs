@@ -397,4 +397,34 @@ public sealed class MaterialFabTests
     {
         Assert.Throws<ArgumentException>(() => MaterialFab.Standard(" ", Glyphs.Add, static () => { }));
     }
+
+    [TestMethod]
+    public void AShapedFabIsDrawnAsItsPolygon()
+    {
+        AppTheme.ReducesMotion = true;
+        Node rounded = null!, heart = null!;
+        using var ui = UITest.Mount(
+            () => Row(
+                    rounded = MaterialFab.Standard("Add", Glyphs.Search, static () => { }),
+                    heart = MaterialFab.Shaped("Add", Glyphs.Search, static () => { }, MaterialShapes.Heart))
+                .Gap(20).Padding(16).AlignItems(Align.Center).Theme(MaterialTheme.Light),
+            new Size(260, 130));
+        ui.RunUntilIdle();
+        Image shot = ui.Capture();
+
+        Assert.AreEqual(56f, heart.Bounds.Width, 0.5f, "a shaped FAB keeps the standard side");
+        Assert.AreEqual(56f, heart.Bounds.Height, 0.5f);
+        Assert.IsTrue(Painted(shot, heart, 28, 28), "the polygon is filled in the middle");
+        Assert.IsFalse(Painted(shot, heart, 4, 4), "and leaves its square's corner clear");
+        Assert.IsTrue(Painted(shot, rounded, 10, 10), "where a rounded FAB paints");
+    }
+
+    private static bool Painted(Image image, Node node, int x, int y)
+    {
+        Pixel background = image[1, 1];
+        Pixel pixel = image[(int)node.Bounds.X + x, (int)node.Bounds.Y + y];
+        return Math.Abs(pixel.R - background.R) > 4 || Math.Abs(pixel.G - background.G) > 4 ||
+            Math.Abs(pixel.B - background.B) > 4;
+    }
 }
+

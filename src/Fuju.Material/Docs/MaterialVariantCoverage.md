@@ -91,7 +91,8 @@ Consequences today:
   morph between arbitrary polygons.
 - `MaterialSurface.Shape` and `MaterialCard`'s shaped overloads take a polygon; a shaped component's ripple still clips to
   a rounded rectangle, because Fuju clips to one and has no path clip.
-- The FAB, the toggle and the sheets still take radius tokens only.
+- A FAB takes a polygon through `MaterialFab.Shaped`, drawn as its outline at any of the standard sizes.
+- The toggle button and the sheets still take radius tokens only.
 
 ## 5. Motion gaps
 

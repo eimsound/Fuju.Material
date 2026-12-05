@@ -26,6 +26,16 @@ sealed partial class FabPage : Component
             MaterialFab.Medium("Add (medium)", Icons.Add, () => Count++),
             MaterialFab.Standard("Secondary", Icons.Add, () => Count++, MaterialFab.ColorPreset.Secondary),
             MaterialFab.Standard("Tertiary", Icons.Add, () => Count++, MaterialFab.ColorPreset.Tertiary)).Gap(12)),
+        Example("FABs drawn as shapes", Column(
+            Text("A FAB takes a polygon from the shape family and is drawn as it, at any of the standard sizes.")
+                .Wrap().Foreground(MaterialColors.OnSurfaceVariant),
+            Wrap(
+                MaterialFab.Shaped("Add (heart)", Icons.Favorite, () => Count++, MaterialShapes.Heart),
+                MaterialFab.Shaped("Add (cookie)", Icons.Add, () => Count++, MaterialShapes.Cookie9Sided, 56, 24,
+                    MaterialFab.ColorPreset.Secondary),
+                MaterialFab.Shaped("Add (pill)", Icons.Add, () => Count++, MaterialShapes.Pill, 80, 28,
+                    MaterialFab.ColorPreset.Tertiary)).Gap(16).AlignItems(Align.Center))
+            .Gap(12)),
         Example("Extended FAB sizes", Wrap(
             MaterialFab.Extended("Create small", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Small),
             MaterialFab.Extended("Create medium", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Medium),
