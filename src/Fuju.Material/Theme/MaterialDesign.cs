@@ -168,6 +168,17 @@ internal static class MaterialTooltipStyles
 public class MaterialTextFieldPresenter : TextFieldPresenter
 {
     private Style? _field;
+    private Style? _innerButton;
+
+    /// <summary>
+    /// The field's inner buttons — clear, and reveal for a password — show a round state layer, as Material's icon
+    /// buttons do; the core's own is a small square suited to a compact desktop field.
+    /// </summary>
+    public override Style InnerButton => _innerButton ??= Freeze(new Style()
+        .CornerRadius(MaterialShapes.Full)
+        .Foreground(ThemeColors.ForegroundSecondary)
+        .Hover(static s => s.Background(ThemeColors.HoverFill).Foreground(ThemeColors.HoverForeground))
+        .Pressed(static s => s.Background(ThemeColors.PressedFill).Foreground(ThemeColors.HoverForeground)));
 
     /// <inheritdoc/>
     public override Style Field => _field ??= Freeze(new Style()

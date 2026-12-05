@@ -359,6 +359,11 @@ change, not as a separate example.
   the 56 dp field, because the search view is its own surface), its field is flat inside that surface, it keeps
   `CornerExtraLarge` 28 when contained and `CornerNone` when full-screen, and it takes the container elevation. The Back
   button the reference leads with is how it is dismissed by pointer.
+- The field's inner buttons — the clear button of a search field, and a text field's reveal button — show a **round** state
+  layer: M3 draws them as icon buttons, where the core presenter's `InnerButton` is a 3 dp square. `MaterialTextFieldPresenter`
+  overrides it with a full-round layer; the shape is the whole package's, so every Material text field gains it.
+- The search's Back button keeps its 48 dp target instead of stretching to the header's height, which turned its state layer
+  into a tall stadium.
 - The header has its own layout, `SearchHeaderLayout`, mirroring what SearchBar.kt's `SearchBarLayout` does for the input field:
   the leading slot takes its width at the header's full height, and the field is **measured at the collapsed height (56 dp)
   and centred**, so the glyph and the text share one centre whatever height the header has. Measured in the harness: a 56 dp

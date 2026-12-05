@@ -83,7 +83,7 @@ internal static class MaterialSearchHeader
         // header has — 56 closed, 72 open — instead of in a slot of its own smaller height.
         Node search = Stack(Icon(Glyphs.Search).Width(24).Height(24)).Width(SlotWidth)
             .AlignItems(Align.Center).AlignSelf(Align.Stretch).AccessibilityHidden();
-        Node back = MaterialIconButton.Standard("Back", Glyphs.Back, onBack).AlignSelf(Align.Stretch)
+        Node back = MaterialIconButton.Standard("Back", Glyphs.Back, onBack).AlignSelf(Align.Center)
             .TestId("material-search-back");
         StackLayout lead = Stack(search, back).Width(SlotWidth).AlignItems(Align.Center).AlignSelf(Align.Stretch);
         // The slot keeps its width as the icon swaps, so the field's text does not jump when the search opens.
