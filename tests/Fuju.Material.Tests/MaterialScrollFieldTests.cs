@@ -197,5 +197,39 @@ public sealed class MaterialScrollFieldTests
 
         return nearest?.Content ?? "?";
     }
+
+    [TestMethod]
+    public void AWheelShownAgainStartsOnAnOption()
+    {
+        AppTheme.ReducesMotion = false;
+        var state = new MaterialScrollFieldState(60, 5);
+        MaterialScrollFieldNode field = null!;
+        var visible = new Signal<bool>(true);
+        using var ui = UITest.Mount(
+            () => Column(Show(() => visible.Value,
+                    () => field = MaterialScrollFieldNode.Create(state, i => $"{i:00}", "Minute").Width(120),
+                    () => Spacer().Height(0)))
+                .Padding(10).Theme(MaterialTheme.Light),
+            new Size(200, 300));
+        ui.RunUntilIdle();
+
+        // Start a drag and take the wheel away while it is between two options, as switching forms does.
+        Point centre = UITest.CenterOf(field);
+        ui.Window.Move(centre);
+        ui.Window.Down(centre);
+        ui.Window.Move(new Point(centre.X, centre.Y - 26));
+        ui.RunUntilIdle();
+        visible.Value = false;
+        ui.RunUntilIdle();
+        visible.Value = true;
+        ui.RunUntilIdle();
+
+        Assert.AreEqual(MathF.Round(state.Position), state.Position, 0.01f,
+            "a wheel shown again sits on an option rather than half way between two");
+        Assert.AreEqual($"{state.SelectedIndex:00}", CentreLabel(field!), "and shows the option it is on");
+        ui.Window.Up(new Point(centre.X, centre.Y - 26));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+        ui.RunUntilIdle();
+    }
 }
 

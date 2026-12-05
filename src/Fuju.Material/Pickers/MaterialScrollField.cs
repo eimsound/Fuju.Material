@@ -74,7 +74,10 @@ public sealed class MaterialScrollFieldNode : Layout
     /// <inheritdoc/>
     protected override void OnMount()
     {
-        _position = Animated.Create(State.Position, WindowHost?.Clock);
+        // A wheel shown again after a form was switched starts on an option, never part way between two: an interrupted drag
+        // or settle leaves the state between options, and a wheel that starts there looks stuck on nothing.
+        _position = Animated.Create(MathF.Round(State.Position), WindowHost?.Clock);
+        _shown = MathF.Round(State.Position);
         _effect = Effect.Start(() =>
         {
             if (_position is null)
@@ -82,6 +85,11 @@ public sealed class MaterialScrollFieldNode : Layout
             if (_position.Value == _shown && !_dragging)
             {
                 State.Advance(_shown, State.Nearest(_shown), _position.IsRunning);
+                // At rest between two options — after an animation was interrupted, say — the wheel puts itself on the
+                // nearest one rather than staying half way for good.
+                float nearest = MathF.Round(_position.Value);
+                if (!_position.IsRunning && MathF.Abs(nearest - _position.Value) > 0.001f)
+                    _position.SnapTo(nearest);
                 return;
             }
 
