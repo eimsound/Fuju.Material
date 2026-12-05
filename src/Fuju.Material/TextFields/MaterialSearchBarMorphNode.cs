@@ -229,7 +229,9 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
             State.Advance(_shown);
             if (moved)
             {
-                // The grown surface is not a descendant of the bar, so it is invalidated with it while the search moves.
+                // The grown surface is not a descendant of the bar: its own place is lerped between the bar's bounds and the
+                // window by the overlay's layout, so that layout has to run again on every frame the growth moves.
+                (_overlay as MorphLayout)?.Relayout();
                 _surface?.Invalidate();
                 InvalidateLayout();
             }
@@ -331,6 +333,9 @@ internal sealed class MorphLayout : Layout
         AddChild(_scrim);
         AddChild(surface);
     }
+
+    /// <summary>Lays the overlay out again, which is what moves the surface as the search grows.</summary>
+    internal void Relayout() => InvalidateLayout();
 
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {

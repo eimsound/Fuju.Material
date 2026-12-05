@@ -599,4 +599,32 @@ public sealed class MaterialSearchBarTests
         Assert.AreEqual(MaterialSearchBarValue.Expanded, search.State.CurrentValue);
     }
 
+    [TestMethod]
+    public void TheSurfaceGrowsWithTheProgressRatherThanStayingWhereItStarted()
+    {
+        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+        Image page = ui.Capture();
+
+        search.Expand();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(120));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(200));
+        ui.RunUntilIdle();
+        float midway = search.Progress;
+        Node surface = search.Field.Parent!;
+        float expected = 56 + ((400 - 56) * midway);
+        Assert.IsTrue(midway is > 0.05f and < 0.99f, $"the growth is under way, at {midway}");
+        Assert.AreEqual(expected, surface.Bounds.Height, 2f,
+            "the surface is as tall as the growth says, so its own layout follows every frame of it");
+
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        ui.RunUntilIdle();
+        Image full = ui.Capture();
+        Assert.AreEqual(600f, surface.Bounds.Width, 1f, "and finishes covering the window");
+        Assert.AreEqual(400f, surface.Bounds.Height, 1f, "and finishes covering the window");
+        Assert.AreEqual(full[300, 200], full[560, 380], "edge to edge");
+        Assert.AreNotEqual(page[300, 200], full[300, 200], "over the page it replaced");
+    }
 }
