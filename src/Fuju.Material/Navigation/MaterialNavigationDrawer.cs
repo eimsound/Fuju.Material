@@ -60,10 +60,13 @@ public static class MaterialNavigationDrawer
                 Row(icon, Text(entry.Label).TextStyle(MaterialTypography.LabelLarge).Grow())
                     .AlignItems(Align.Center).Gap(12).Padding(new Insets(16, 0, 24, 0))
                     .MinHeight(MaterialNavigationDrawer.IndicatorHeight)
-                    .Foreground(selected() == index ? MaterialNavigationDrawerStyles.ActiveContent : MaterialNavigationDrawerStyles.InactiveContent),
+                    // Tracked, so the row's icon and label follow the selection rather than the frame it was built in.
+                    .Foreground(() => selected() == index
+                        ? MaterialNavigationDrawerStyles.ActiveContent
+                        : MaterialNavigationDrawerStyles.InactiveContent),
                 new MaterialNavigationItemLook
                 {
-                    Item = MaterialNavigationDrawerStyles.Item(selected() == index),
+                    Item = () => MaterialNavigationDrawerStyles.Item(selected() == index),
                     Disabled = MaterialNavigationDrawerStyles.Disabled,
                 },
                 () => selected() == index, () => select(index), () => entry.IsEnabled, entry.Label);

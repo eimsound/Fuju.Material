@@ -37,14 +37,6 @@ public static class MaterialNavigationBar
         ArgumentNullException.ThrowIfNull(selected); ArgumentNullException.ThrowIfNull(select); ArgumentNullException.ThrowIfNull(entries); ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (entries.Length == 0) throw new ArgumentException("A navigation bar needs at least one destination.", nameof(entries));
         RadioGroup group = RadioGroup.Vertical();
-        var motions = new MaterialNavigationBarItemMotion[entries.Length];
-        var indicators = new MaterialNavigationBarIndicatorNode[entries.Length];
-        MaterialNavigationBarMotionHost? motionHost = null;
-        void Select(int index)
-        {
-            select(index);
-            motionHost?.ApplySelection();
-        }
         var items = new List<Node>(entries.Length);
         for (int i = 0; i < entries.Length; i++)
         {
@@ -53,10 +45,10 @@ public static class MaterialNavigationBar
             Node icon = entry.Icon is { } path ? Icon(path).Width(24).Height(24) : Stack().Width(24).Height(24);
             TextNode label = Text(entry.Label).TextStyle(MaterialTypography.LabelMedium).MaxLines(1)
                 .Foreground(() => selected() == index ? MaterialColors.Secondary : MaterialNavigationBarStyles.InactiveColor);
-            var motion = motions[index] = new MaterialNavigationBarItemMotion(selected() == index ? 1 : 0);
             float indicatorHeight = position == MaterialNavigationIconPosition.Start ? 40 : 32;
             StackLayout indicator = Stack().Width(56).Height(indicatorHeight).AlignItems(Align.Center);
-            indicator.Add(indicators[index] = new MaterialNavigationBarIndicatorNode(motion, indicatorHeight, index));
+            var indicatorNode = new MaterialNavigationBarIndicatorNode(indicatorHeight, index, () => selected() == index);
+            indicator.Add(indicatorNode);
             // NavigationBar.kt's IndicatorRipple: the indication is clipped to the 56 by 32 indicator, while the whole
             // item stays the click target, so the ripple and the focus ring are the pill rather than the item.
             var ripple = new MaterialRipple(MaterialNavigationBarStyles.SelectedColor, MaterialShapes.Full)
@@ -68,9 +60,9 @@ public static class MaterialNavigationBar
             Node surface = ripple.Wrap(iconBox, shell);
             indicator.Add(surface);
             if (!alwaysLabel && position == MaterialNavigationIconPosition.Top)
-                indicator.Translate(() => new Point(0, 12 * (1 - Math.Clamp(motion.Progress.Value.X, 0, 1))));
+                indicator.Translate(() => new Point(0, 12 * (1 - Math.Clamp(indicatorNode.ProgressValue, 0, 1))));
             if (alwaysLabel) label.Opacity(1);
-            else label.Opacity(() => motion.LabelProgress.Value.X);
+            else label.Opacity(() => indicatorNode.ProgressValue);
             Node content = position == MaterialNavigationIconPosition.Top
                 ? Column(indicator, label).AlignItems(Align.Center).Gap(6).Padding(4)
                 : Row(indicator, label).AlignItems(Align.Center).Gap(4).Padding(new Insets(8, 12));
@@ -78,17 +70,20 @@ public static class MaterialNavigationBar
             // the middle of the item, not at its leading edge.
             shell.AlignItems(Align.Center).Add(content);
             Node item = MaterialNavigationItem.Destination(shell.MinHeight(64)
-                    .Foreground(selected() == index ? MaterialNavigationBarStyles.SelectedColor : MaterialNavigationBarStyles.InactiveColor),
+                    // Tracked, so a destination's icon follows the selection rather than the frame it was built in.
+                    .Foreground(() => selected() == index
+                        ? MaterialNavigationBarStyles.SelectedColor
+                        : MaterialNavigationBarStyles.InactiveColor),
                 new MaterialNavigationItemLook
                 {
                     Disabled = MaterialNavigationBarStyles.Disabled,
                     Ripple = ripple,
                     Surface = surface,
                 },
-                () => selected() == index, () => Select(index), () => entry.IsEnabled, entry.Label);
+                () => selected() == index, () => select(index), () => entry.IsEnabled, entry.Label);
             item.TestId($"navigation-item-{index}");
             if (!shortBar || arrangement == MaterialShortNavigationArrangement.EqualWeight) item.Grow(1);
-            items.Add(group.Add(item, () => selected() == index, () => Select(index), isEnabled: () => entry.IsEnabled));
+            items.Add(group.Add(item, () => selected() == index, () => select(index), isEnabled: () => entry.IsEnabled));
         }
         float barHeight = shortBar ? MaterialNavigationBar.ContainerHeight : MaterialNavigationBar.TallContainerHeight;
         RowLayout row = Row(items.ToArray()).AlignItems(Align.Center).MinHeight(barHeight)
@@ -107,7 +102,7 @@ public static class MaterialNavigationBar
             {
                 int next = (current + direction * offset % entries.Length + entries.Length) % entries.Length;
                 if (!entries[next].IsEnabled) continue;
-                Select(next);
+                select(next);
                 items[next].Focus();
                 e.Handled = true;
                 break;
@@ -117,7 +112,6 @@ public static class MaterialNavigationBar
             ? Stack(row).AlignItems(Align.Center).Width(float.PositiveInfinity).MinHeight(barHeight)
                 .Style(MaterialNavigationBarStyles.Container)
             : row;
-        motionHost = new MaterialNavigationBarMotionHost(bar, motions, indicators, selected);
-        return motionHost.Role(SemanticRole.Navigation).Semantics(s => s.Name(name));
+        return new MaterialNavigationBarMotionHost(bar).Role(SemanticRole.Navigation).Semantics(s => s.Name(name));
     }
 }

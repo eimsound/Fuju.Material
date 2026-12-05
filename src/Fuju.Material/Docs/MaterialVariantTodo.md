@@ -256,6 +256,12 @@ change, not as a separate example.
   now holds one `MaterialNavigationItemPress` and one `Destination(...)` that takes a `MaterialNavigationItemLook` (the
   family's item style, disabled style, ripple and the surface a press is measured against), so the three keep their own
   layouts and share the behaviour. The drawer shows its press through its item style alone, so its look carries no ripple.
+- Selection repaints again. Sharing the destination behaviour had frozen two things at build time: the drawer's and the
+  rail's item style was evaluated once instead of being passed as a factory, and the bar's and drawer's row colour was read
+  once instead of tracked. The look now takes `Func<Style>` for the item style, both rows set their foreground as a tracked
+  read, and the bar's indicator owns its own `Animated<float>` bound to the destination's selection rather than depending
+  on a host's frame effect and a shared spring, which in the running gallery left the pill on the destination chosen
+  first. `ADrawersChosenRowTakesThePillAndTheOneItReplacedGivesItUp` pins the drawer's repaint.
 - The three navigation `…Styles` classes held some thirty measurements, against this package's own rule that a styles
   class declares no constants. They now live on the controls (`MaterialNavigationRail`, `MaterialNavigationBar`,
   `MaterialNavigationDrawer`), each still naming its token, and the styles classes keep only `Style` and colour members.

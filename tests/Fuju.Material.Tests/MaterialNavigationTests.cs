@@ -2,6 +2,7 @@ using Fuju.Accessibility;
 using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Testing;
+using Fuju.Theming;
 using System.Diagnostics.CodeAnalysis;
 using static Fuju.UI;
 
@@ -538,4 +539,80 @@ public sealed class MaterialNavigationTests
         Assert.AreEqual(bounds.X + half + (half / 2), search.X + (search.Width / 2), 0.01f,
             "and the second's in its own");
     }
+
+    [TestMethod]
+    public void ADrawersChosenRowTakesThePillAndTheOneItReplacedGivesItUp()
+    {
+        AppTheme.ReducesMotion = true;
+        try
+        {
+            var selection = new Signal<int>(0);
+            Node content = Text("Page");
+            Node drawer = MaterialNavigationDrawer.CreatePermanent(() => selection.Value, v => selection.Value = v,
+                [MaterialNavigationEntry.Destination("Inbox", Glyphs.Checkmark),
+                 MaterialNavigationEntry.Destination("Archive", Glyphs.Checkmark)], content).TestId("drawer");
+            using UITest ui = UITest.Mount(() => drawer.Theme(MaterialTheme.Light), new Size(600, 300));
+            ui.RunUntilIdle();
+
+            Pixel pill = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SecondaryContainer));
+            Rect first = UITest.BoundsOf(ui.FindByTestId("navigation-drawer-entry-0"));
+            Rect second = UITest.BoundsOf(ui.FindByTestId("navigation-drawer-entry-1"));
+            Image before = ui.Capture();
+            Assert.IsGreaterThan(200, Count(before, first, pill), "the chosen row carries the active pill");
+            Assert.IsLessThan(50, Count(before, second, pill), "and the other row does not");
+
+            ui.Click(ui.FindByTestId("navigation-drawer-entry-1"));
+            ui.RunAnimations();
+            Assert.AreEqual(1, selection.Value, "clicking a row chooses it");
+
+            Image after = ui.Capture();
+            Assert.IsLessThan(50, Count(after, first, pill), "the row the choice replaced gives the pill up");
+            Assert.IsGreaterThan(200, Count(after, second, pill), "and the chosen row takes it");
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = null;
+        }
+    }
+
+    /// <summary>How many pixels of a box are the given role, which is how a destination's icon colour is read.</summary>
+    private static int Count(Image shot, Rect box, Pixel colour)
+    {
+        int count = 0;
+        for (int y = (int)box.Y; y < (int)box.Bottom; y++)
+            for (int x = (int)box.X; x < (int)box.Right; x++)
+                if (Pixel.Distance(shot[x, y], colour) < 24)
+                    count++;
+        return count;
+    }
+
+    /// <summary>The 24 dp icon box of a destination, wherever the destination keeps it.</summary>
+    private static Rect IconBox(UITest ui, string testId)
+    {
+        foreach (Node node in Descendants(ui.FindByTestId(testId)))
+        {
+            Rect bounds = UITest.BoundsOf(node);
+            if (Math.Abs(bounds.Width - 24) < 0.5f && Math.Abs(bounds.Height - 24) < 0.5f)
+                return bounds;
+        }
+
+        throw new UITestException($"No icon box in {testId}.");
+    }
+
+    private static IEnumerable<Node> Descendants(Node node)
+    {
+        var found = new List<Node>();
+        Collect(node);
+        return found;
+
+        void Collect(Node current)
+        {
+            foreach (Node child in current.Children)
+            {
+                found.Add(child);
+                Collect(child);
+            }
+        }
+    }
+
 }

@@ -329,7 +329,7 @@ public static class MaterialNavigationRail
         item.SetVisual(visual, new AnimatedDestinationContent(progress, icon, label));
         return MaterialNavigationItem.Destination(item, new MaterialNavigationItemLook
         {
-            Item = MaterialNavigationRailStyles.Item(Selected(), progress() >= .5f),
+            Item = () => MaterialNavigationRailStyles.Item(Selected(), progress() >= .5f),
             Ripple = ripple,
             Surface = visual,
         }, Selected, () => onSelected(index), () => entry.IsEnabled, entry.Label);
@@ -423,7 +423,7 @@ public static class MaterialNavigationRail
             item.MinHeight(expanded ? MaterialNavigationRail.ExpandedItemHeight : MaterialNavigationRail.CollapsedItemHeight),
             new MaterialNavigationItemLook
             {
-                Item = MaterialNavigationRailStyles.Item(Selected(), expanded),
+                Item = () => MaterialNavigationRailStyles.Item(Selected(), expanded),
                 Ripple = ripple,
                 Surface = visual,
             }, Selected, () => onSelected(index), () => entry.IsEnabled, entry.Label);
