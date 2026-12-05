@@ -8,7 +8,8 @@ internal readonly struct MaterialProgressPaintState
 {
     internal MaterialProgressPaintState(double shown, bool indeterminate, bool circular, bool wavy, float thickness,
         bool rightToLeft, long startTicks, long nowTicks, bool reduceMotion, float waveAmplitude,
-        StrokeCap strokeCap, float gap, float stopSize, float amplitudeScale, float waveLength, float waveSpeed)
+        StrokeCap strokeCap, float gap, float stopSize, float amplitudeScale, float waveLength, float waveSpeed,
+        bool trackVisible)
     {
         Shown = shown;
         Indeterminate = indeterminate;
@@ -26,6 +27,7 @@ internal readonly struct MaterialProgressPaintState
         AmplitudeScale = amplitudeScale;
         WaveLength = waveLength;
         WaveSpeed = waveSpeed;
+        TrackVisible = trackVisible;
     }
 
     internal double Shown { get; }
@@ -44,6 +46,7 @@ internal readonly struct MaterialProgressPaintState
     internal float AmplitudeScale { get; }
     internal float WaveLength { get; }
     internal float WaveSpeed { get; }
+    internal bool TrackVisible { get; }
 }
 
 /// <summary>
@@ -98,6 +101,7 @@ internal sealed class MaterialProgressPainter
     private float Gap => _state.Gap;
     private float StopSize => _state.StopSize;
     private float AmplitudeScale => _state.AmplitudeScale;
+    private bool TrackVisible => _state.TrackVisible;
     private float CapGap => Gap + (Cap == StrokeCap.Butt ? 0 : Thickness);
 
     /// <summary>The contour points the last wavy circle measured, for tests and diagnostics.</summary>
@@ -145,7 +149,10 @@ internal sealed class MaterialProgressPainter
         {
             float end = (float)(Shown * width);
             float gap = MathF.Min(end, CapGap) / width;
-            DrawSegment(context, track, MathF.Min(1, (float)Shown + gap), 1, y, width);
+            if (TrackVisible)
+            {
+                DrawSegment(context, track, MathF.Min(1, (float)Shown + gap), 1, y, width);
+            }
             if (end > 0)
             {
                 float start = RightToLeft ? width - end : 0;
@@ -158,6 +165,10 @@ internal sealed class MaterialProgressPainter
         (float firstTail, float firstHead, float secondTail, float secondHead) = IndeterminateLineKeyframes();
         DrawSegment(context, active, firstTail, firstHead, y, width);
         DrawSegment(context, active, secondTail, secondHead, y, width);
+        if (!TrackVisible)
+        {
+            return;
+        }
         float gapFraction = CapGap / width;
         DrawSegment(context, track, 0, MathF.Max(0, firstTail - gapFraction), y, width);
         DrawSegment(context, track, MathF.Min(1, firstHead + gapFraction), MathF.Max(0, secondTail - gapFraction), y, width);
@@ -193,11 +204,14 @@ internal sealed class MaterialProgressPainter
         {
             (firstTail, firstHead, secondTail, secondHead) = IndeterminateLineKeyframes();
             float gap = CapGap / width;
-            DrawWavyTrack(context, track, 0, MathF.Max(0, firstTail - gap), width, y, amplitude, phase, wavelength);
-            DrawWavyTrack(context, track, MathF.Min(1, firstHead + gap), MathF.Max(0, secondTail - gap), width, y, amplitude, phase, wavelength);
-            DrawWavyTrack(context, track, MathF.Min(1, secondHead + gap), 1, width, y, amplitude, phase, wavelength);
+            if (TrackVisible)
+            {
+                DrawWavyTrack(context, track, 0, MathF.Max(0, firstTail - gap), width, y, amplitude, phase, wavelength);
+                DrawWavyTrack(context, track, MathF.Min(1, firstHead + gap), MathF.Max(0, secondTail - gap), width, y, amplitude, phase, wavelength);
+                DrawWavyTrack(context, track, MathF.Min(1, secondHead + gap), 1, width, y, amplitude, phase, wavelength);
+            }
         }
-        else
+        else if (TrackVisible)
         {
             DrawWavyTrack(context, track, progress + (CapGap / width), 1, width, y, amplitude, phase, wavelength);
         }
@@ -313,7 +327,7 @@ internal sealed class MaterialProgressPainter
         LastCircularTrackStart = CircularPoint(cx, cy, radius, trackStartAngle, 0, 0, _circularVertexCount);
         LastCircularTrackEnd = CircularPoint(cx, cy, radius, trackEndAngle, 0, 0, _circularVertexCount);
 
-        if (trackSweep > 0)
+        if (trackSweep > 0 && TrackVisible)
         {
             _path.Clear();
             _path.AddArc(new Point(cx, cy), radius, LastCircularTrackStartAngle, trackSweep);

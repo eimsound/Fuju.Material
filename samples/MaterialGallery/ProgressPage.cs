@@ -39,6 +39,8 @@ sealed partial class ProgressPage : Component
                 MaterialUI.WavyLinearProgress(() => Progress)
                     .SetColors(new MaterialProgressColors(MaterialColors.Error, MaterialColors.ErrorContainer, MaterialColors.Error))
                     .AccessibleName("Error wavy linear progress"),
+                MaterialUI.LinearProgress(() => Progress)
+                    .SetTrackVisible(false).AccessibleName("Trackless linear progress"),
                 Wrap(
                     MaterialUI.CircularProgress(() => Progress)
                         .SetColors(new MaterialProgressColors(MaterialColors.Tertiary)).AccessibleName("Tertiary circular progress"),

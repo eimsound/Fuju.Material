@@ -41,6 +41,7 @@ public sealed class MaterialProgressNode : Node, IAnimator
     private float _amplitudeScale = 1;
     private float _waveLength = float.NaN;
     private float _waveSpeed = float.NaN;
+    private bool _trackVisible = true;
 
     internal MaterialProgressNode(Func<double>? progress, bool circular, bool wavy)
     {
@@ -95,6 +96,9 @@ public sealed class MaterialProgressNode : Node, IAnimator
 
     /// <summary>The wave's speed in logical pixels per second, or NaN for one wavelength per second.</summary>
     public float WaveSpeed => _waveSpeed;
+
+    /// <summary>Whether the track behind the active indicator is painted.</summary>
+    public bool IsTrackVisible => _trackVisible;
 
     /// <summary>Sets the track's thickness.</summary>
     /// <param name="pixels">A positive, finite length in logical pixels.</param>
@@ -151,6 +155,18 @@ public sealed class MaterialProgressNode : Node, IAnimator
             return this;
         }
         _gap = pixels;
+        InvalidatePaint();
+        return this;
+    }
+
+    /// <summary>Shows or removes the track, as the guidance asks inside a button.</summary>
+    public MaterialProgressNode SetTrackVisible(bool visible)
+    {
+        if (_trackVisible == visible)
+        {
+            return this;
+        }
+        _trackVisible = visible;
         InvalidatePaint();
         return this;
     }
@@ -286,7 +302,8 @@ public sealed class MaterialProgressNode : Node, IAnimator
             _stopSize,
             _amplitudeScale,
             _waveLength,
-            _waveSpeed);
+            _waveSpeed,
+            _trackVisible);
         _painter.Paint(
             context,
             state,

@@ -388,6 +388,27 @@ public sealed class MaterialProgressTests
     }
 
     [TestMethod]
+    public void AProgressIndicatorCanDropItsTrack()
+    {
+        MaterialProgressNode linear = null!;
+        MaterialProgressNode circle = null!;
+        using var ui = UITest.Mount(() => Column(
+            linear = MaterialUI.LinearProgress(() => 0.5).SetTrackVisible(false),
+            circle = MaterialUI.CircularProgress(() => 0.5).SetTrackVisible(false)).Theme(MaterialTheme.Light),
+            new Size(320, 120));
+        ui.RunUntilIdle();
+        Image image = ui.Capture();
+        Color track = MaterialTheme.Light.Get(MaterialColors.SecondaryContainer);
+        Color active = MaterialTheme.Light.Get(MaterialColors.Primary);
+
+        Assert.IsFalse(linear.IsTrackVisible);
+        Assert.IsFalse(HasColor(image, UITest.BoundsOf(linear), track), "the linear track is gone");
+        Assert.IsFalse(HasColor(image, UITest.BoundsOf(circle), track), "the circular track is gone");
+        Assert.IsTrue(HasColor(image, UITest.BoundsOf(linear), active), "the active indicator remains");
+        Assert.IsTrue(HasColor(image, UITest.BoundsOf(circle), active));
+    }
+
+    [TestMethod]
     public void ProgressIndicatorsHonourCallerSizes()
     {
         MaterialProgressNode small = null!, large = null!, wide = null!;

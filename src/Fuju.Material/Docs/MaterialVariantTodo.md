@@ -450,11 +450,12 @@ change, not as a separate example.
 - Landed: `SetThickness`, `SetColors(MaterialProgressColors)`, `SetStrokeCap`, `SetGap`, `SetStopSize`,
   `SetWaveAmplitude`, `SetWaveLength` and `SetWaveSpeed`. The stop mark keeps its own size, as the reference's
   `StopSize` does; the earlier note that it followed the thickness was wrong. The wave setters scale the default
-  amplitude, replace the form's wavelength and set a speed (default one wavelength per second).
+  amplitude, replace the form's wavelength and set a speed (default one wavelength per second). `SetTrackVisible(false)`
+  removes the track, as the official guidance asks inside a button.
 - Tests: `AThickerProgressIndicatorPaintsAndMeasuresItsThickness` (8 px measures 8 high and paints 8 px across, not 4),
   `ProgressColoursStrokeGapAndStopAreConfigurable`, `CustomProgressColoursPaintTheActiveTrackAndStop`,
   `WavyProgressAcceptsAmplitudeWavelengthAndSpeed` (zero amplitude flattens the stroke, full amplitude restores the wave,
-  the bounds validate) and `ProgressSettingsValidateTheirMeasurements`.
+  the bounds validate), `AProgressIndicatorCanDropItsTrack` and `ProgressSettingsValidateTheirMeasurements`.
 
 ### [x] Badge four-character cap
 - Reference: the official badges spec states the four-character maximum and shows "999+" for a count past it; the pinned
