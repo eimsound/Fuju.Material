@@ -7,20 +7,23 @@ namespace Fuju.Material;
 
 /// <summary>FAB elevation approximations using Fuju's two-layer shadow primitive.</summary>
 /// <remarks>Compose FABs use ElevationTokens.Level3 (6 px) at rest and Level4 (8 px) while hovered. Ours: shadow layer offsets and opacity approximate the platform shadow.</remarks>
-internal static class MaterialFabStyles
+public static class MaterialFabStyles
 {
     private static readonly Style?[] s_styles = new Style?[21];
     private static readonly Motion ElevationIn = Motion.Milliseconds(120, MaterialMotion.Legacy); // Source: internal/Elevation.kt, DefaultIncomingSpec.
     private static readonly Motion ElevationOut = Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0, 0.60f, 1)); // Source: internal/Elevation.kt, DefaultOutgoingSpec.
 
+    /// <summary>The level-3 shadow (6 dp) a resting FAB casts.</summary>
     public static readonly Elevation Level3 = new(
         new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), // Ours: ambient shadow opacity for Fuju's two-layer approximation.
         new Shadow(2, 6, new Color(0, 0, 0, 0.15f))); // Ours: directional shadow opacity for Fuju's approximation.
 
+    /// <summary>The level-4 shadow (8 dp) a pressed or hovered FAB casts.</summary>
     public static readonly Elevation Level4 = new(
         new Shadow(0, 3, new Color(0, 0, 0, 0.30f)), // Ours: ambient shadow opacity for Fuju's two-layer approximation.
         new Shadow(3, 8, new Color(0, 0, 0, 0.15f))); // Ours: directional shadow opacity for Fuju's approximation.
 
+    /// <summary>The content role of a preset: on its container.</summary>
     public static Fuju.Theming.ColorToken ContentFor(MaterialFab.ColorPreset preset) => preset switch
     {
         MaterialFab.ColorPreset.Primary => MaterialColors.OnPrimaryContainer,
@@ -29,6 +32,7 @@ internal static class MaterialFabStyles
         _ => throw new ArgumentOutOfRangeException(nameof(preset)),
     };
 
+    /// <summary>The container role of a preset: the primary, secondary or tertiary container.</summary>
     public static Fuju.Theming.ColorToken ContainerFor(MaterialFab.ColorPreset preset) => preset switch
     {
         MaterialFab.ColorPreset.Primary => MaterialColors.PrimaryContainer,
@@ -37,6 +41,9 @@ internal static class MaterialFabStyles
         _ => throw new ArgumentOutOfRangeException(nameof(preset)),
     };
 
+    /// <summary>The style of one FAB form and preset.</summary>
+    /// <param name="index">The form, 0–6.</param>
+    /// <param name="preset">The colour preset.</param>
     public static Style For(int index, MaterialFab.ColorPreset preset)
     {
         if ((uint)index >= 7) throw new ArgumentOutOfRangeException(nameof(index));
@@ -61,6 +68,8 @@ internal static class MaterialFabStyles
         return style;
     }
 
+    /// <summary>The corner token an extended FAB form uses.</summary>
+    /// <param name="index">The form, 0–6.</param>
     public static MetricToken ShapeFor(int index)
     {
         // Pinned ExtendedFabSmallTokens/ExtendedFabPrimaryTokens use CornerLarge (16). ExtendedFabMediumTokens

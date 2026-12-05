@@ -16,7 +16,7 @@ internal static class MaterialChipStyles
     private static readonly Elevation Level1 = new(new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), new Shadow(1, 3, new Color(0, 0, 0, 0.15f))); // Ours: desktop shadow approximation of Compose ElevationTokens.Level1.
     private static readonly Elevation Level2 = new(new Shadow(0, 3, new Color(0, 0, 0, 0.30f)), new Shadow(2, 6, new Color(0, 0, 0, 0.15f))); // Ours: desktop shadow approximation of Compose ElevationTokens.Level2.
 
-    public static Style Leading(MaterialChip.Kind kind, bool elevated, bool selected)
+    internal static Style Leading(MaterialChip.Kind kind, bool elevated, bool selected)
     {
         int index = ((int)kind * 2 + (elevated ? 1 : 0)) * 2 + (selected ? 1 : 0);
         ColorToken color = kind switch
@@ -28,7 +28,7 @@ internal static class MaterialChipStyles
         return s_leading[index] ??= IconStyle(color);
     }
 
-    public static Style Trailing(MaterialChip.Kind kind, bool elevated, bool selected)
+    internal static Style Trailing(MaterialChip.Kind kind, bool elevated, bool selected)
     {
         int index = ((int)kind * 2 + (elevated ? 1 : 0)) * 2 + (selected ? 1 : 0);
         ColorToken color = kind is MaterialChip.Kind.Filter or MaterialChip.Kind.Input && selected
@@ -37,7 +37,7 @@ internal static class MaterialChipStyles
         return s_trailing[index] ??= IconStyle(color);
     }
 
-    public static Style InputTrailing(bool selected, bool enabled)
+    internal static Style InputTrailing(bool selected, bool enabled)
     {
         int index = (enabled ? 0 : 2) + (selected ? 1 : 0);
         return s_inputTrailing[index] ??= enabled
@@ -45,13 +45,13 @@ internal static class MaterialChipStyles
             : DisabledIconStyle();
     }
 
-    public static Style For(MaterialChip.Kind kind, bool elevated, bool selected)
+    internal static Style For(MaterialChip.Kind kind, bool elevated, bool selected)
     {
         int index = ((int)kind * 2 + (elevated ? 1 : 0)) * 2 + (selected ? 1 : 0);
         return s_styles[index] ??= Build(kind, elevated, selected);
     }
 
-    public static ColorToken Content(MaterialChip.Kind kind, bool elevated, bool selected) => kind switch
+    internal static ColorToken Content(MaterialChip.Kind kind, bool elevated, bool selected) => kind switch
     {
         MaterialChip.Kind.Assist => MaterialColors.OnSurface,
         MaterialChip.Kind.Filter or MaterialChip.Kind.Input => selected ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurfaceVariant,
@@ -59,12 +59,12 @@ internal static class MaterialChipStyles
         _ => MaterialColors.OnSurfaceVariant,
     };
 
-    public static ColorToken DisabledFill(MaterialChip.Kind kind, bool elevated, bool selected) =>
+    internal static ColorToken DisabledFill(MaterialChip.Kind kind, bool elevated, bool selected) =>
         elevated && (kind is MaterialChip.Kind.Assist or MaterialChip.Kind.Suggestion or MaterialChip.Kind.Filter)
             ? MaterialColors.OnSurface
             : kind is MaterialChip.Kind.Filter or MaterialChip.Kind.Input && selected ? MaterialColors.OnSurface : default;
 
-    public static float DisabledFillOpacity(MaterialChip.Kind kind, bool elevated, bool selected) =>
+    internal static float DisabledFillOpacity(MaterialChip.Kind kind, bool elevated, bool selected) =>
         elevated ? 0.12f : selected ? 0.12f : 0; // Source: AssistChipTokens, SuggestionChipTokens, FilterChipTokens and InputChipTokens disabled container opacity.
 
     private static Style Build(MaterialChip.Kind kind, bool elevated, bool selected)

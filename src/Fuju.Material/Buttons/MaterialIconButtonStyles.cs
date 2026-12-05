@@ -7,19 +7,21 @@ namespace Fuju.Material;
 /// <summary>Shared lazily-created styles for Material icon buttons.</summary>
 /// <remarks>Role pairings follow IconButtonDefaults.kt and the StandardIconButtonTokens, FilledIconButtonTokens,
 /// FilledTonalIconButtonTokens and OutlinedIconButtonTokens at the pinned AndroidX revision.</remarks>
-internal static class MaterialIconButtonStyles
+public static class MaterialIconButtonStyles
 {
     // Source: Compose internal/Elevation.kt DefaultIncomingSpec/DefaultOutgoingSpec.
     private static readonly Motion ElevationIn = Motion.Milliseconds(120, MaterialMotion.Legacy); // Source: internal/Elevation.kt DefaultIncomingSpec.
     private static readonly Motion ElevationOut = Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0.00f, 0.60f, 1.00f)); // Source: internal/Elevation.kt DefaultOutgoingSpec/OutgoingSpecEasing.
     private static readonly Style?[] s_styles = new Style?[5 * 5 * 2 * 2 * 2];
 
+    /// <summary>The shared style of one treatment, size, shape and checked state.</summary>
     public static Style For(MaterialButtonVariant variant, MaterialIconButtonSize size, MaterialIconButtonShape shape, bool toggle, bool checkedState)
     {
         int index = ((((int)variant * 5 + (int)size) * 2 + (int)shape) * 2 + (toggle ? 1 : 0)) * 2 + (checkedState ? 1 : 0);
         return s_styles[index] ??= Build(variant, size, shape, toggle, checkedState);
     }
 
+    /// <summary>The icon and state-layer role of a treatment.</summary>
     public static ColorToken Content(MaterialButtonVariant variant, bool toggle, bool isChecked) => variant switch
     {
         MaterialButtonVariant.Elevated => isChecked ? MaterialColors.OnPrimary : MaterialColors.Primary,
@@ -32,6 +34,7 @@ internal static class MaterialIconButtonStyles
         _ => MaterialColors.OnPrimary,
     };
 
+    /// <summary>The container role of a treatment, or no token for a transparent one.</summary>
     public static ColorToken Container(MaterialButtonVariant variant, bool toggle, bool isChecked) => variant switch
     {
         MaterialButtonVariant.Elevated => isChecked ? MaterialColors.Primary : MaterialColors.SurfaceContainerLow,
@@ -44,6 +47,7 @@ internal static class MaterialIconButtonStyles
         _ => default,
     };
 
+    /// <summary>The role a disabled treatment's fill is drawn in, or no token for a transparent one.</summary>
     public static ColorToken DisabledFill(MaterialButtonVariant variant, bool toggle) => variant switch
     {
         MaterialButtonVariant.Elevated or MaterialButtonVariant.Filled or MaterialButtonVariant.FilledTonal => MaterialColors.OnSurface,

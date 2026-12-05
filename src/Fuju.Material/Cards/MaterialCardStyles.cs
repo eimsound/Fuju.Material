@@ -33,10 +33,10 @@ internal static class MaterialCardStyles
     private static readonly Motion ElevationOut = Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0, 0.60f, 1)); // Source: internal/Elevation.kt, DefaultOutgoingSpec.
 
     /// <summary>Applies the disabled content alpha within the card while leaving its container fully opaque.</summary>
-    public static Style Content => s_content ??= Freeze(new Style()
+    internal static Style Content => s_content ??= Freeze(new Style()
         .Disabled(static s => s.Opacity(0.38f))); // Source: CardDefaults.cardColors, disabledContentColor.
 
-    public static Style Get(MaterialCardVariant variant, bool clickable)
+    internal static Style Get(MaterialCardVariant variant, bool clickable)
     {
         int index = (int)variant;
         Style?[] styles = clickable ? s_clickable : s_passive;

@@ -18,7 +18,7 @@ namespace Fuju.Material;
 /// not here: <see cref="MaterialRipple"/> draws them in the content colour, and the disabled container fill is drawn
 /// there too so that it follows a theme's override of the roles.
 /// </remarks>
-internal static class MaterialButtonStyles
+public static class MaterialButtonStyles
 {
     // Source: androidx.compose.material3 1.5.0, ButtonDefaults.buttonColors, elevatedButtonColors,
     // filledTonalButtonColors, outlinedButtonColors and textButtonColors, and ToggleButtonDefaults.colors with its

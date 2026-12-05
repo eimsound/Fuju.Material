@@ -247,11 +247,13 @@ public static class MaterialSnackbar
     }
 }
 
-internal static class MaterialSnackbarStyles
+/// <summary>The shared surface style of a Material snackbar.</summary>
+public static class MaterialSnackbarStyles
 {
     private static Style? s_surface;
 
     // Source: SnackbarTokens.ContainerElevation is level 3 (6 dp). Ours: desktop shadow approximation.
+    /// <summary>The snackbar's surface: the inverse-surface background and the level-3 shadow.</summary>
     public static Style Surface => s_surface ??= BuildSurface();
 
     private static Style BuildSurface()

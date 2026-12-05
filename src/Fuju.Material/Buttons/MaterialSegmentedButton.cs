@@ -318,7 +318,8 @@ public sealed class MaterialSegmentedButtonItem
     public VectorPath? SelectedIcon { get; }
 }
 
-internal static class MaterialSegmentedButtonStyles
+/// <summary>The shared styles and corner geometry of a segmented button's row.</summary>
+public static class MaterialSegmentedButtonStyles
 {
     // OutlinedSegmentedButtonTokens disabled text is OnSurface at 38%; disabled outline is OnSurface at 12%.
     // ColorToken cannot express alpha from a theme role, so these source-matched values retain the system WindowText role.
@@ -330,6 +331,10 @@ internal static class MaterialSegmentedButtonStyles
         Color.Hex(0xE6E0E9).WithAlpha(0.12f), HighContrastRole.WindowText); // Source: MaterialColors.OnSurface dark value and OutlinedSegmentedButtonTokens.DisabledOutlineOpacity.
     private static readonly Style?[] s_styles = new Style?[16];
 
+    /// <summary>The corner radii of one segment in the row, mirrored for right-to-left.</summary>
+    /// <param name="index">The segment's position in the row.</param>
+    /// <param name="count">How many segments the row has.</param>
+    /// <param name="rtl">Whether the row is mirrored.</param>
     public static CornerRadii Corners(int index, int count, bool rtl)
     {
         const float radius = 20; // Compose CornerFull, clamped to half the 40 px container.
@@ -345,6 +350,11 @@ internal static class MaterialSegmentedButtonStyles
         };
     }
 
+    /// <summary>The style of one segment, selected or not, in its place in the row.</summary>
+    /// <param name="selected">Whether the segment is selected.</param>
+    /// <param name="index">The segment's position in the row.</param>
+    /// <param name="count">How many segments the row has.</param>
+    /// <param name="rtl">Whether the row is mirrored.</param>
     public static Style For(bool selected, int index, int count, bool rtl)
     {
         int edge = count <= 1 ? 0 : index == 0 ? 1 : index == count - 1 ? 2 : 3;
