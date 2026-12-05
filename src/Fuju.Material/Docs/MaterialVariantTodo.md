@@ -552,7 +552,8 @@ works.
 
 ### ✅ The time picker's three forms share one value and one layout
 - The input fields now follow a time set on the state (or by the dial or the wheels) instead of keeping the text they
-  last held; a field that has focus keeps what is being typed. A click selects a field's text and a click on the dial
+  last held; a field that has focus keeps what is being typed. A wheel already shown once keeps the labels of the layout
+  it left when it is put back, so it invalidates its layout on mount and lays out the option it was asked for. A click selects a field's text and a click on the dial
   selects one number, not the hour and then a minute from the same pointer.
 - Layout follows TimeInputImpl and TimeScrollImpl: the period and the form toggle sit in a side column at the row's end
   (the toggle under the period, on the fields' bottom edge in 24-hour mode), the wheels and that column are top-aligned,

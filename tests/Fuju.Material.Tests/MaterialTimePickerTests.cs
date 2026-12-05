@@ -153,6 +153,54 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    public void TheWheelsShowTheTimeTypedWhileTheyWereAway()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30))
+        {
+            Mode = MaterialTimePickerDisplayMode.Input,
+        };
+        MaterialTimePickerNode? picker = null;
+        using UITest ui = UITest.Mount(
+            () => picker = MaterialUI.TimePicker(state).TestId("time-picker-wheel-sync"),
+            new Size(520, 420));
+        ui.RunUntilIdle();
+
+        // Show the wheels, leave them for the fields, change the time there, and come back.
+        picker!.Mode = MaterialTimePickerDisplayMode.Scroll;
+        ui.RunUntilIdle();
+        picker.Mode = MaterialTimePickerDisplayMode.Input;
+        ui.RunUntilIdle();
+        state.SetInput("10", "37");
+        ui.RunUntilIdle();
+        picker.Mode = MaterialTimePickerDisplayMode.Scroll;
+        ui.RunUntilIdle();
+
+        Assert.AreEqual("10", CentreLabel(ui.FindByTestId("time-picker-scroll-hour")));
+        Assert.AreEqual("37", CentreLabel(ui.FindByTestId("time-picker-scroll-minute")));
+    }
+
+    private static string CentreLabel(Node wheel)
+    {
+        TextNode? best = null;
+        float distance = float.MaxValue;
+        float centre = wheel.Bounds.Y + (wheel.Bounds.Height / 2);
+        foreach (Node child in wheel.Children)
+        {
+            if (child is not TextNode text)
+                continue;
+            float own = MathF.Abs(child.Bounds.Y + (child.Bounds.Height / 2) - centre);
+            if (own < distance)
+            {
+                distance = own;
+                best = text;
+            }
+        }
+
+        return best?.Content ?? string.Empty;
+    }
+
+    [TestMethod]
     public void InvalidMinuteShowsRangeErrorAndCorrectedInputConfirms()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 15), true);
@@ -975,25 +1023,6 @@ public sealed class MaterialTimePickerTests
         Assert.AreEqual("06", CentreLabel(minutes));
     }
 
-    /// <summary>The label nearest a wheel's centre line, which is the option a reader sees selected.</summary>
-    private static string CentreLabel(Node wheel)
-    {
-        TextNode? nearest = null;
-        float distance = float.MaxValue;
-        foreach (Node child in wheel.Children)
-        {
-            if (child is not TextNode text)
-                continue;
-            float own = MathF.Abs(child.Bounds.Y + (child.Bounds.Height / 2) - (wheel.Bounds.Height / 2));
-            if (own < distance)
-            {
-                distance = own;
-                nearest = text;
-            }
-        }
-
-        return nearest?.Content ?? "?";
-    }
     [TestMethod]
     public void TheTwoTogglesSwitchThePairsTheReferencePairsThem()
     {

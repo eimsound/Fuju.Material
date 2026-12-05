@@ -87,6 +87,9 @@ public sealed class MaterialScrollFieldNode : Layout
         State.TargetChanged += OnTargetChanged;
         _position = Animated.Create(MathF.Round(State.TargetPosition), WindowHost?.Clock);
         _shown = MathF.Round(State.TargetPosition);
+        // A wheel put back into the tree keeps the labels of the layout it left; laying it out here is what puts the
+        // option it was asked for on the centre line.
+        InvalidateLayout();
         _effect = Effect.Start(OnFrame);
     }
 
