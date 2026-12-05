@@ -843,15 +843,18 @@ public static partial class MaterialUI
     /// <param name="onRemove">Called only by the trailing remove button.</param>
     /// <param name="removeIcon">The visible glyph for the independent remove button.</param>
     /// <param name="leadingIcon">Optional leading icon.</param>
-    /// <remarks>The body and remove actions each reserve a separate 48×48 target, so the label-free minimum width is 96 px. The label and optional leading slot add to that width; use a horizontally scrollable or otherwise sufficiently wide container when needed.</remarks>
+    /// <param name="avatar">Optional avatar node, shaped to a circle at <see cref="MaterialChip.AvatarSize"/>.</param>
+    /// <remarks>The capsule hugs the label and the trailing glyph; the body keeps a 48 px high target and the remove
+    /// action a 32 by 48 px target over its glyph, overlapping only in the blank space after the label.</remarks>
     public static Node InputChip(
         string label,
         Func<bool> isSelected,
         Action<bool> onSelectedChange,
         Action onRemove,
         VectorPath removeIcon,
-        VectorPath? leadingIcon = null) =>
-        MaterialChip.Input(label, isSelected, onSelectedChange, onRemove, removeIcon, leadingIcon);
+        VectorPath? leadingIcon = null,
+        Node? avatar = null) =>
+        MaterialChip.Input(label, isSelected, onSelectedChange, onRemove, removeIcon, leadingIcon, avatar);
 
     /// <summary>Creates a Suggestion chip for a contextual suggestion.</summary>
     public static Node SuggestionChip(string label, Action onClick, VectorPath? leadingIcon = null) => MaterialChip.Suggestion(label, onClick, leadingIcon);

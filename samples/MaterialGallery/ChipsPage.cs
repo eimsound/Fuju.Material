@@ -37,5 +37,9 @@ sealed partial class ChipsPage : Component
             Wrap(MaterialUI.FilterChip("Unread", () => Filtered, value => Filtered = value),
                 Show(() => HasInput,
                     () => MaterialUI.InputChip("Alex", () => InputSelected, value => InputSelected = value, () => HasInput = false, Icons.Close),
-                    () => MaterialUI.SuggestionChip("Restore Alex", () => HasInput = true))).Gap(8)));
+                    () => MaterialUI.SuggestionChip("Restore Alex", () => HasInput = true)),
+                MaterialUI.InputChip("Sam", () => false, _ => { }, () => { }, Icons.Close,
+                    avatar: Stack(Text("S").TextStyle(MaterialTypography.LabelMedium))
+                        .Width(20).Height(20).Background(MaterialColors.Primary).Foreground(MaterialColors.OnPrimary)
+                        .CornerRadius(MaterialCorners.Full).AlignItems(Align.Center))).Gap(8)));
 }

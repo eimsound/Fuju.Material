@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Fuju.Accessibility;
 using Fuju.Animation;
 using Fuju.Graphics;
@@ -28,6 +29,10 @@ public static class MaterialChip
     /// <summary>The leading and trailing icon size in logical pixels.</summary>
     /// <remarks>Source: androidx.compose.material3 1.5.0, ChipsTokens.LeadingIconSize and TrailingIconSize.</remarks>
     public const float IconSize = 18;
+
+    /// <summary>The diameter of an Input chip's avatar in logical pixels.</summary>
+    /// <remarks>Source: androidx.compose.material3 1.5.0, InputChipTokens.AvatarSize.</remarks>
+    public const float AvatarSize = 24;
 
     /// <summary>The spacing between an icon and its label in logical pixels.</summary>
     /// <remarks>Source: androidx.compose.material3 1.5.0, FilterChipDefaults.HorizontalSpacing; used for the standard icon arrangement.</remarks>
@@ -68,15 +73,16 @@ public static class MaterialChip
     /// <param name="onRemove">Called only by the trailing remove button.</param>
     /// <param name="removeIcon">The visible glyph for the independent remove button.</param>
     /// <param name="leadingIcon">Optional leading icon.</param>
+    /// <param name="avatar">Optional avatar node, shaped to a circle at <see cref="AvatarSize"/>; Compose's alternative to a leading icon.</param>
     /// <remarks>The capsule hugs the label and the trailing glyph; the body keeps a 48 px high target that runs under the label, and the remove action keeps a 32 by 48 px target over its glyph, so the two targets overlap only in the blank space after the label. A label-free chip is about 48 px wide; a longer label widens it.</remarks>
-    internal static Node Input(string label, Func<bool> isSelected, Action<bool> onSelectedChange, Action onRemove, VectorPath removeIcon, VectorPath? leadingIcon = null)
+    internal static Node Input(string label, Func<bool> isSelected, Action<bool> onSelectedChange, Action onRemove, VectorPath removeIcon, VectorPath? leadingIcon = null, Node? avatar = null)
     {
         ArgumentNullException.ThrowIfNull(isSelected);
         ArgumentNullException.ThrowIfNull(onSelectedChange);
         ArgumentNullException.ThrowIfNull(onRemove);
         ArgumentNullException.ThrowIfNull(removeIcon);
         ArgumentNullException.ThrowIfNull(label);
-        return BuildInput(label, leadingIcon, removeIcon, isSelected, onSelectedChange, onRemove);
+        return BuildInput(label, leadingIcon, avatar, removeIcon, isSelected, onSelectedChange, onRemove);
     }
 
     /// <summary>Creates a Suggestion chip for a contextual suggestion.</summary>
@@ -133,11 +139,12 @@ public static class MaterialChip
         return root;
     }
 
-    private static Node BuildInput(string label, VectorPath? leadingIcon, VectorPath removeIcon, Func<bool> isSelected,
-        Action<bool> onSelectedChange, Action onRemove)
+    private static Node BuildInput(string label, VectorPath? leadingIcon, Node? avatar, VectorPath removeIcon,
+        Func<bool> isSelected, Action<bool> onSelectedChange, Action onRemove)
     {
         InputChipHitTarget body = new(centerVisual: false);
-        RowLayout content = Content(label, leadingIcon, null, Kind.Input, false, isSelected, separateTrailingAction: true);
+        RowLayout content = Content(label, leadingIcon, null, Kind.Input, false, isSelected, separateTrailingAction: true,
+            avatar: avatar);
         content.Foreground(() => body.IsEffectivelyEnabled
             ? isSelected() ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurfaceVariant
             : MaterialChipStyles.DisabledContent);
@@ -254,7 +261,7 @@ public static class MaterialChip
     }
 
     private static RowLayout Content(string label, VectorPath? leadingIcon, VectorPath? trailingIcon, Kind kind, bool elevated,
-        Func<bool>? isSelected, bool separateTrailingAction = false)
+        Func<bool>? isSelected, bool separateTrailingAction = false, Node? avatar = null)
     {
         Node text = UI.Text(label).TextStyle(MaterialTypography.LabelLarge);
         bool selected = isSelected?.Invoke() ?? false;
@@ -264,34 +271,35 @@ public static class MaterialChip
         Style TrailingStyle() => isSelected is null
             ? MaterialChipStyles.Trailing(kind, elevated, selected)
             : MaterialChipStyles.Trailing(kind, elevated, isSelected());
-        Node[] children;
-        if (leadingIcon is not null && trailingIcon is not null)
-        {
-            Node start = UI.Icon(leadingIcon).Width(IconSize).Height(IconSize).Style(LeadingStyle);
-            Node end = UI.Icon(trailingIcon).Width(IconSize).Height(IconSize).Style(TrailingStyle);
-            end.AccessibilityHidden();
-            children = [start, text, end];
-        }
-        else if (leadingIcon is not null)
-        {
-            children = [UI.Icon(leadingIcon).Width(IconSize).Height(IconSize).Style(LeadingStyle), text];
-        }
-        else if (trailingIcon is not null)
+        var children = new List<Node>(4);
+        if (avatar is not null)
+            children.Add(ShapedAvatar(avatar));
+        if (leadingIcon is not null)
+            children.Add(UI.Icon(leadingIcon).Width(IconSize).Height(IconSize).Style(LeadingStyle));
+        children.Add(text);
+        if (trailingIcon is not null)
         {
             Node end = UI.Icon(trailingIcon).Width(IconSize).Height(IconSize).Style(TrailingStyle);
             end.AccessibilityHidden();
-            children = [text, end];
-        }
-        else
-        {
-            children = [text];
+            children.Add(end);
         }
 
-        return UI.Row(children)
-            .Gap((leadingIcon is not null || trailingIcon is not null) ? IconGap : 0)
+        return UI.Row([.. children])
+            .Gap((leadingIcon is not null || trailingIcon is not null || avatar is not null) ? IconGap : 0)
             .AlignItems(Align.Center)
             .Padding(new Insets(HorizontalInset, 0, separateTrailingAction ? 0 : HorizontalInset, 0))
             .MinHeight(Height);
+    }
+
+    /// <summary>The reference shapes an avatar to a 24 dp circle and dims it to 38% when the chip is disabled.</summary>
+    private static Node ShapedAvatar(Node avatar)
+    {
+        Node shaped = UI.Stack(avatar).Width(AvatarSize).Height(AvatarSize)
+            .CornerRadius(MaterialCorners.Full).Clip()
+            .Disabled(static s => s.Opacity(0.38f))
+            .AccessibilityHidden()
+            .TestId("input-avatar");
+        return shaped;
     }
 
     internal enum Kind : byte { Assist, Filter, Input, Suggestion }

@@ -49,6 +49,30 @@ public sealed class MaterialChipTests
     }
 
     [TestMethod]
+    public void AnInputChipShapesItsAvatarToTheReferenceCircle()
+    {
+        Node avatar = Stack(Text("A")).Width(20).Height(20).Background(MaterialColors.Primary);
+        Node input = MaterialUI.InputChip("Alex", static () => false, static _ => { }, static () => { },
+            Glyphs.Checkmark, avatar: avatar);
+        using var ui = UITest.Mount(
+            () => Column(input).Padding(16).Theme(MaterialTheme.Light),
+            new Size(320, 120));
+        ui.RunUntilIdle();
+        Node shaped = ui.FindByTestId("input-avatar");
+        Rect bounds = UITest.BoundsOf(shaped);
+        Assert.AreEqual(MaterialChip.AvatarSize, bounds.Width, 0.01f);
+        Assert.AreEqual(MaterialChip.AvatarSize, bounds.Height, 0.01f);
+        Rect inputBounds = UITest.BoundsOf(input);
+        Rect label = UITest.BoundsOf(ui.FindByText("Alex"));
+        Assert.AreEqual(inputBounds.X + 8, bounds.X, 0.5f, "the avatar takes the reference's start inset");
+        Assert.AreEqual(8, label.X - bounds.Right, 0.5f, "the label follows the avatar with the 8 px gap");
+        Image shot = ui.Capture();
+        Pixel corner = shot[(int)bounds.X + 1, (int)bounds.Y + 1];
+        Pixel centre = shot[(int)(bounds.X + (bounds.Width / 2)), (int)(bounds.Y + (bounds.Height / 2))];
+        Assert.IsGreaterThan(3, Pixel.Distance(corner, centre), "the avatar is clipped to a circle");
+    }
+
+    [TestMethod]
     public void FilterExposesCheckedStateAndTogglesOnClickAndKeyboard()
     {
         var selected = new Signal<bool>(false);
