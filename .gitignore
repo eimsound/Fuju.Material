@@ -5,7 +5,4 @@ artifacts/
 .idea/
 *.user
 .DS_Store
-
-# Local agent instructions: written for the machine, not for the repository.
-AGENTS.md
 .openidea/
