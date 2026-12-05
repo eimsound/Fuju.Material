@@ -40,16 +40,16 @@ public static class MaterialSearchBar
     /// <summary>
     /// The height of a docked bar while it is collapsed, from SearchBarTokens.ContainerHeight: only its field.
     /// </summary>
-    public const float DockedHeight = MaterialSearchHeader.CollapsedHeight;
+    public const float DockedHeight = MaterialSearchBarDefaults.InputFieldHeight;
 
     /// <summary>
     /// The height of a search's header while it is open, from SearchViewTokens.FullScreenHeaderContainerHeight: a docked
     /// bar's grows to it as it opens, and an expanded search keeps it.
     /// </summary>
-    public const float HeaderHeight = MaterialSearchHeader.Height;
+    public const float HeaderHeight = MaterialSearchBarDefaults.HeaderHeight;
 
     /// <summary>The shortest a search bar's results table gets, from SearchBar.kt's DockedExpandedTableMinHeight.</summary>
-    public const float ResultsMinHeight = MaterialSearchBarTokens.ResultsMinHeight;
+    public const float ResultsMinHeight = MaterialSearchBarDefaults.ResultsMinHeight;
 
     /// <summary>
     /// Creates the reference's <c>SearchBar</c>: a field in the page that grows into a search view filling the window, one
@@ -181,18 +181,12 @@ public sealed class MaterialSearchBarNode : Layout
         _onQueryChanged = onQueryChanged;
         _onSubmit = onSubmit;
         _results = results;
-        Field = MaterialSearchField.Create(query, OnFieldChanged, name);
-        Field.OnFocusChanged(OnFocusChanged);
-        Field.OnControlKeyDown(OnKeyDown, first: true);
         // SearchBarDefaults.InputField leads with the search glyph inside its own surface: the bar draws the pill and the
         // field lies flat in it, so the glyph and the text share one surface rather than the glyph floating beside a pill.
-        Field.Background(Color.Transparent).Border(0, Color.Transparent).CornerRadius(0).Padding(new Insets(0, 0, 8, 0));
-        RowLayout box = Row(Stack(Icon(Glyphs.Search).Width(24).Height(24)).Width(48).Height(56)
-                .AlignItems(Align.Center).AccessibilityHidden(),
-            Field.Grow()).AlignItems(Align.Center).Padding(start: MaterialSearchBarTokens.IconOffset)
-            .Background(MaterialColors.SurfaceContainerHigh).CornerRadius(MaterialShapes.Full).Clip()
-            .TestId("material-search-field");
-        Positional = box;
+        Field = MaterialSearchField.CreateFlat(query, OnFieldChanged, name);
+        Field.OnFocusChanged(OnFocusChanged);
+        Field.OnControlKeyDown(OnKeyDown, first: true);
+        Positional = new MaterialSearchPill(MaterialSearchPill.CreateLead(), Field).TestId("material-search-field");
         AddChild(Positional);
         _boundQuery = new Signal<string>(query() ?? string.Empty);
         Binding<string>.Start(this, query, static (node, value) => ((MaterialSearchBarNode)node).SetBoundQuery(value));
@@ -201,14 +195,14 @@ public sealed class MaterialSearchBarNode : Layout
         {
             _resultsViewport = new SearchResultsViewport(this,
                 ScrollView(Column(_results())
-                    .Padding(MaterialSearchBarTokens.ResultsPadding)
+                    .Padding(MaterialSearchBarDefaults.ResultsInset)
                     .AlignItems(Align.Stretch))
                 .ScrollBars(true)
                 .Focusable(false)
                 .Background(MaterialColors.SurfaceContainerHigh)
                 .Foreground(MaterialColors.OnSurface)
-                .CornerRadius(MaterialSearchBarTokens.ResultsRadius)
-                .Elevation(MaterialSearchBarTokens.ResultsElevation));
+                .CornerRadius(MaterialSearchBarDefaults.DropdownCorner)
+                .Elevation(MaterialSearchBarDefaults.ContainerElevation));
             return _resultsViewport
             // Source: SearchBar.kt, DockedEnterTransition and DockedExitTransition. The viewport animates size;
             // the popup's own style supplies the paired fade while preserving native placement/light-dismiss.
@@ -221,7 +215,7 @@ public sealed class MaterialSearchBarNode : Layout
             Anchor = Positional,
             Direction = PopupDirection.Below,
             Align = PopupAlign.Start,
-            Gap = MaterialSearchBarTokens.ResultsGap,
+            Gap = MaterialSearchBarDefaults.DropdownGap,
             MatchesAnchorWidth = true,
             // The results viewport applies the pinned screen-height ratio against its owning window.
             MaxSize = new Size(float.PositiveInfinity, float.PositiveInfinity),
@@ -468,9 +462,6 @@ internal static class MaterialSearchField
     internal static TextEditorNode CreateFlat(Func<string> query, Action<string> onChanged, string name) =>
         Create(query, onChanged, name, flat: true);
 
-    /// <summary>The insets a flat search field sits with: 16 dp in at the start, where its text begins after the slot.</summary>
-    internal static readonly Insets FlatPadding = new(16, 0, 8, 0);
-
     private static TextEditorNode Create(Func<string> query, Action<string> onChanged, string name, bool flat)
     {
         TextEditorNode field = TextField(query, onChanged)
@@ -481,10 +472,10 @@ internal static class MaterialSearchField
             .Foreground(MaterialColors.OnSurface)
             // A search field has no outline: its surface is its shape, where the core field's frame draws one.
             .Border(0, Color.Transparent)
-            .MinHeight(MaterialSearchBarTokens.FieldHeight);
+            .MinHeight(MaterialSearchBarDefaults.InputFieldHeight);
         field = flat
-            ? field.Background(Color.Transparent).CornerRadius(0).Padding(FlatPadding)
-            : field.Background(MaterialColors.SurfaceContainerHigh).CornerRadius(MaterialShapes.Full).Padding(new Insets(16));
+            ? field.Background(Color.Transparent).CornerRadius(0).Padding(MaterialSearchBarDefaults.FlatPadding)
+            : field.Background(MaterialColors.SurfaceContainerHigh).CornerRadius(MaterialShapes.Full).Padding(new Insets(MaterialSearchBarDefaults.ContentPadding));
         field.PlaceholderText = "Search";
         return field;
     }
@@ -570,8 +561,8 @@ internal sealed class SearchResultsViewport : Layout, IAnimator
 
     internal void SetExpanded(bool expanded, float? ownerHeight = null)
     {
-        float maxHeight = (ownerHeight ?? _owner.WindowHost?.Size.Height ?? MaterialSearchBarTokens.ResultsMinHeight) *
-            MaterialSearchBarTokens.ResultsMaxHeightScreenRatio;
+        float maxHeight = (ownerHeight ?? _owner.WindowHost?.Size.Height ?? MaterialSearchBarDefaults.ResultsMinHeight) *
+            MaterialSearchBarDefaults.DropdownResultsMaxRatio;
         float target = expanded ? maxHeight : 0;
         bool snap = _clock is null || _clock.ReducesMotion;
         if (MathF.Abs(target - _to) < 0.01f && (!snap || MathF.Abs(target - _height) < 0.01f))
@@ -616,10 +607,10 @@ internal sealed class SearchResultsViewport : Layout, IAnimator
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         float screenLimit = _owner.WindowHost is { } ownerHost
-            ? ownerHost.Size.Height * MaterialSearchBarTokens.ResultsMaxHeightScreenRatio
-            : MaterialSearchBarTokens.ResultsMinHeight;
+            ? ownerHost.Size.Height * MaterialSearchBarDefaults.DropdownResultsMaxRatio
+            : MaterialSearchBarDefaults.ResultsMinHeight;
         float heightLimit = Math.Clamp(_height, 0, MathF.Min(constraints.MaxHeight, screenLimit));
-        float minHeight = MathF.Min(MaterialSearchBarTokens.ResultsMinHeight, heightLimit);
+        float minHeight = MathF.Min(MaterialSearchBarDefaults.ResultsMinHeight, heightLimit);
         Size size = children[0].Measure(new Constraints(constraints.MinWidth, constraints.MaxWidth, minHeight, heightLimit));
         children[0].Place(0, 0);
         return constraints.Constrain(new Size(size.Width, size.Height));

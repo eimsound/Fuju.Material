@@ -69,7 +69,7 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
         AddChild(Divider);
 
         Results = ScrollView(Column(results())
-                .Padding(MaterialSearchBarTokens.ResultsPadding)
+                .Padding(MaterialSearchBarDefaults.ResultsInset)
                 .AlignItems(Align.Stretch))
             .ScrollBars(true)
             .Focusable(false)
@@ -82,8 +82,8 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
         // Clipped, so the table can keep its full height for focus and scrolling while the bar shows only what the
         // expansion has uncovered.
         this.Background(MaterialColors.SurfaceContainerHigh)
-            .CornerRadius(new RelativeCornerRadii(MaterialSearchBarTokens.DockedCorner))
-            .Elevation(MaterialSearchBarTokens.ResultsElevation)
+            .CornerRadius(new RelativeCornerRadii(MaterialSearchBarDefaults.DockedCorner))
+            .Elevation(MaterialSearchBarDefaults.ContainerElevation)
             .Clip();
 
         _boundQuery = new Signal<string>(query() ?? string.Empty);
@@ -200,15 +200,15 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
         // SearchBarMinWidth to SearchBarMaxWidth, and the table from DockedExpandedTableMinHeight (coerced to the cap) to
         // two thirds of the window.
         float width = constraints.HasBoundedWidth
-            ? Math.Clamp(constraints.MaxWidth, MaterialSearchBarTokens.DockedMinWidth, MaterialSearchBarTokens.DockedMaxWidth)
-            : MaterialSearchBarTokens.DockedMinWidth;
+            ? Math.Clamp(constraints.MaxWidth, MaterialSearchBarDefaults.MinWidth, MaterialSearchBarDefaults.MaxWidth)
+            : MaterialSearchBarDefaults.MinWidth;
         // The header is the field's height while the bar is closed and FullScreenHeaderContainerHeight once it opens: the
         // reference animates between the two with the expansion.
-        float field = MaterialSearchHeader.CollapsedHeight +
-            ((MaterialSearchHeader.Height - MaterialSearchHeader.CollapsedHeight) * Math.Clamp(_shown, 0, 1));
-        float windowHeight = WindowHost?.Size.Height ?? MaterialSearchBarTokens.ResultsMinHeight;
-        float cap = windowHeight * MaterialSearchBarTokens.DockedMaxHeightScreenRatio;
-        float floor = MathF.Min(MaterialSearchBarTokens.ResultsMinHeight, cap);
+        float field = MaterialSearchBarDefaults.InputFieldHeight +
+            ((MaterialSearchBarDefaults.HeaderHeight - MaterialSearchBarDefaults.InputFieldHeight) * Math.Clamp(_shown, 0, 1));
+        float windowHeight = WindowHost?.Size.Height ?? MaterialSearchBarDefaults.ResultsMinHeight;
+        float cap = windowHeight * MaterialSearchBarDefaults.DockedResultsMaxRatio;
+        float floor = MathF.Min(MaterialSearchBarDefaults.ResultsMinHeight, cap);
         Size natural = children[ResultsIndex].Measure(new Constraints(width, width, 0, MathF.Max(0, cap)));
         float target = _expanded.Value ? Math.Clamp(natural.Height, floor, MathF.Max(floor, cap)) : 0;
         float shown = Math.Clamp(_shown, 0, 1);

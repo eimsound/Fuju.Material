@@ -64,6 +64,22 @@ public static class MaterialSearchBarDefaults
     /// <summary>Ours: the inset between a results table's content and its surface.</summary>
     public const float ResultsInset = 8;
 
+    /// <summary>
+    /// Ours: the room a search field keeps from its trailing edge, where its clear button sits. The reference lays the
+    /// field out without it, letting the adornment's own padding do the work.
+    /// </summary>
+    public const float FieldTrailingInset = 8;
+
+    /// <summary>
+    /// The insets a flat search field sits with: 16 dp in at the start, where its text begins after the leading slot, and
+    /// <see cref="FieldTrailingInset"/> at the end. One value, so a field is inset alike in a bar, in an app bar and grown
+    /// over the window.
+    /// </summary>
+    public static readonly Insets FlatPadding = new(ContentPadding, 0, FieldTrailingInset, 0);
+
+    /// <summary>The distance between a search field's content and its surface, from the reference's 16 dp content padding.</summary>
+    public const float ContentPadding = 16;
+
     /// <summary>The search surface's role, from SearchBarTokens.ContainerColor.</summary>
     public static readonly ColorToken ContainerColor = MaterialColors.SurfaceContainerHigh;
 
@@ -79,27 +95,4 @@ public static class MaterialSearchBarDefaults
     /// </summary>
     public static readonly ElevationToken ContainerElevation = ElevationToken.Define(
         Elevation.ForDepth(6, dark: false), Elevation.ForDepth(6, dark: true), default);
-}
-
-/// <summary>The reference's names for what a search bar measures, kept internal for the layouts that read them.</summary>
-internal static class MaterialSearchBarTokens
-{
-    internal const float FieldHeight = MaterialSearchBarDefaults.InputFieldHeight;
-    internal const float ResultsGap = MaterialSearchBarDefaults.DropdownGap;
-    internal const float ResultsMaxHeightScreenRatio = MaterialSearchBarDefaults.DropdownResultsMaxRatio;
-    internal const float ResultsMinHeight = MaterialSearchBarDefaults.ResultsMinHeight;
-    internal const float ResultsRadius = MaterialSearchBarDefaults.DropdownCorner;
-    internal const float DockedMaxHeightScreenRatio = MaterialSearchBarDefaults.DockedResultsMaxRatio;
-    internal const float DockedMinWidth = MaterialSearchBarDefaults.MinWidth;
-    internal const float DockedMaxWidth = MaterialSearchBarDefaults.MaxWidth;
-    internal const float DockedCorner = MaterialSearchBarDefaults.DockedCorner;
-    internal const float IconOffset = MaterialSearchBarDefaults.IconOffset;
-
-    /// <summary>Ours: the inset between a results table's content and its surface.</summary>
-    internal const float ResultsPadding = MaterialSearchBarDefaults.ResultsInset;
-
-    /// <summary>Ours: the room the field keeps from the header's trailing edge.</summary>
-    internal const float FieldEndInset = 8;
-
-    internal static readonly ElevationToken ResultsElevation = MaterialSearchBarDefaults.ContainerElevation;
 }

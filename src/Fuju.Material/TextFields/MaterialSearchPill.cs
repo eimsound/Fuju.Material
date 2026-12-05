@@ -55,28 +55,6 @@ internal sealed class MaterialSearchPill : Layout
     }
 
     /// <inheritdoc/>
-    protected override Size Arrange(LayoutChildren children, Constraints constraints)
-    {
-        float width = constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSearchBarDefaults.MinWidth;
-        Size size = constraints.Constrain(new Size(width, MaterialSearchBarDefaults.InputFieldHeight));
-        float height = MaterialSearchBarDefaults.InputFieldHeight;
-        float left = MaterialSearchBarDefaults.IconSlot + MaterialSearchBarDefaults.IconOffset;
-        for (int i = 0; i < children.Count; i++)
-        {
-            // By identity, not by position: a hidden slot is dropped from the laid-out children, and the field must not be
-            // mistaken for it and squeezed into the slot's 48 dp.
-            if (ReferenceEquals(children[i].Node, Lead))
-            {
-                children[i].Measure(Constraints.Tight(new Size(MaterialSearchBarDefaults.IconSlot, height)));
-                children[i].Place(0, 0);
-            }
-            else
-            {
-                children[i].Measure(Constraints.Tight(new Size(Math.Max(0, size.Width - left), height)));
-                children[i].Place(left, 0);
-            }
-        }
-
-        return size;
-    }
+    protected override Size Arrange(LayoutChildren children, Constraints constraints) =>
+        MaterialSearchLayout.Arrange(children, constraints, Lead, fillsHeight: false);
 }

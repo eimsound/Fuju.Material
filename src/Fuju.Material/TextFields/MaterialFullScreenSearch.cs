@@ -30,7 +30,7 @@ public static class MaterialFullScreenSearch
     /// The height of an expanded search's header, from SearchViewTokens.FullScreenHeaderContainerHeight: taller than the
     /// 56 dp field, because the search view is its own surface rather than a field in a bar.
     /// </summary>
-    public const float HeaderHeight = MaterialSearchHeader.Height;
+    public const float HeaderHeight = MaterialSearchBarDefaults.HeaderHeight;
 
     /// <summary>The corner a contained search's container takes, from SearchViewTokens' container shape.</summary>
     public const float ContainedCorner = 28;
@@ -86,7 +86,7 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
         Node header = MaterialSearchHeader.Create(Field, static () => true, Close).Height(MaterialFullScreenSearch.HeaderHeight);
         Node content = Column(header, Results.Grow())
             .Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
-            .Elevation(MaterialSearchBarTokens.ResultsElevation)
+            .Elevation(MaterialSearchBarDefaults.ContainerElevation)
             .Role(SemanticRole.Dialog).Semantics(s => s.Name("Search").Modal(true));
         // A contained search keeps the window's margins and grows into a rounded container over the dimmed page, where the
         // full-screen one reaches every edge and stands on its own surface.
