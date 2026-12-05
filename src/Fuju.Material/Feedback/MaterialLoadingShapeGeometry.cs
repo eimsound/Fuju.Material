@@ -9,8 +9,12 @@ using Fuju.Graphics;
 
 namespace Fuju.Material;
 
-/// <summary>Precomputed, normalized Material rounded-polygon outlines sampled by arc length.</summary>
-internal sealed class MaterialLoadingShapeGeometry
+/// <summary>
+/// The rounded-polygon outlines the loading indicator morphs through, sampled by arc length and normalised into the unit
+/// square. Ours: the reference measures its shapes with <c>Morph</c> on demand; a 256-point outline per shape is cheaper to
+/// evaluate on every frame of a looping indicator and lines the points up for a plain linear morph.
+/// </summary>
+public sealed class MaterialLoadingShapeGeometry
 {
     private const int Samples = 256;
     private readonly Point[] _outline;
@@ -21,8 +25,15 @@ internal sealed class MaterialLoadingShapeGeometry
         RotationSafeScale = rotationSafeScale;
     }
 
+    /// <summary>
+    /// How far the shape has to shrink to stay inside a box of its own width or height while it turns, from
+    /// LoadingIndicator.kt's <c>max(scaleX, scaleY)</c> choice per polygon.
+    /// </summary>
     public float RotationSafeScale { get; }
 
+    /// <summary>Builds the geometry of one shape, from the reference's own construction of it.</summary>
+    /// <param name="shape">The shape to build.</param>
+    /// <param name="determinateCircleRotation">Whether a circle is turned by the indicator's determinate 18 degrees.</param>
     public static MaterialLoadingShapeGeometry Create(MaterialLoadingShape shape, bool determinateCircleRotation = false)
     {
         List<Vertex> vertices = Vertices(shape, determinateCircleRotation);
@@ -96,8 +107,17 @@ internal sealed class MaterialLoadingShapeGeometry
         return new MaterialLoadingShapeGeometry(points, scaleFactor);
     }
 
-    public Point this[int i] => _outline[i];
+    /// <summary>One sampled point of the outline, in outline order.</summary>
+    public Point this[int index] => _outline[index];
+
+    /// <summary>How many points each outline is sampled into.</summary>
     public static int PointCount => Samples;
+
+    /// <summary>The point between two outlines' points at the same index, which is how the indicator morphs between them.</summary>
+    /// <param name="a">The outline being left.</param>
+    /// <param name="b">The outline being reached.</param>
+    /// <param name="index">The point's index in both outlines.</param>
+    /// <param name="progress">0 at the first outline, 1 at the second.</param>
     public static Point Interpolate(MaterialLoadingShapeGeometry a, MaterialLoadingShapeGeometry b, int index, float progress) =>
         Lerp(a._outline[index], b._outline[index], progress);
 
