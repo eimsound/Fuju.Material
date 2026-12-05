@@ -490,7 +490,7 @@ public sealed class MaterialSearchBarTests
         using var ui = UITest.Mount(() => Stack(search).Padding(16).Theme(MaterialTheme.Light), new Size(600, 400));
         ui.RunUntilIdle();
 
-        Assert.AreSame(search, search.Field.Parent, "closed, the field sits in the bar itself");
+        Assert.AreSame(search, search.Field.Parent!.Parent, "closed, the field sits in the bar's own pill");
         Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
 
         search.Expand();
@@ -520,7 +520,7 @@ public sealed class MaterialSearchBarTests
 
         Assert.IsFalse(search.IsExpanded);
         Assert.AreEqual(0, ui.Host.OverlayRoots.Length, "closing takes the surface away again");
-        Assert.AreSame(search, search.Field.Parent, "and returns the field to the bar");
+        Assert.AreSame(search, search.Field.Parent!.Parent, "and returns the field to the bar's pill");
         Assert.AreEqual("ab", search.Field.Text, "keeping what was typed");
         Assert.AreEqual("ab", query);
     }
@@ -654,7 +654,7 @@ public sealed class MaterialSearchBarTests
             ui.RunAnimations();
             ui.RunUntilIdle();
             Assert.AreEqual(0, ui.Host.OverlayRoots.Length, $"the search view is gone, round {round}");
-            Assert.AreSame(search, search.Field.Parent, $"the field is back in the bar, round {round}");
+            Assert.AreSame(search, search.Field.Parent!.Parent, $"the field is back in the bar's pill, round {round}");
         }
     }
 
@@ -737,8 +737,10 @@ public sealed class MaterialSearchBarTests
             () => Column(Text("One")));
         MaterialSearchBarNode gap = MaterialSearchBar.DockedSearchBarWithGap(static () => string.Empty, static _ => { },
             "Search", static _ => { }, () => Column(Text("One")));
-        using var ui = UITest.Mount(() => Column(morph, docked, gap).Gap(24).Padding(24).Theme(MaterialTheme.Light),
-            new Size(600, 420));
+        MaterialTopSearchBarNode top = MaterialSearchBar.TopSearchBar(static () => string.Empty, static _ => { },
+            "Search", () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Column(top, morph, docked, gap).Gap(24).Padding(24).Theme(MaterialTheme.Light),
+            new Size(600, 500));
         ui.RunUntilIdle();
 
         (string Name, TextEditorNode Field)[] fields =
@@ -746,6 +748,7 @@ public sealed class MaterialSearchBarTests
             ("SearchBar", morph.Field),
             ("DockedSearchBar", docked.Field),
             ("DockedSearchBarWithGap", gap.Field),
+            ("TopSearchBar", top.Field),
         ];
 
         foreach ((string name, TextEditorNode field) in fields)
@@ -784,6 +787,33 @@ public sealed class MaterialSearchBarTests
         float middle = (first + last) / 2f;
         Assert.AreEqual(top + (field / 2f), middle, 3f,
             $"the placeholder's ink is centred in the field (ink {first}..{last}), not pushed to an edge");
+    }
+
+    [TestMethod]
+    public void TheTopSearchBarIsAnAppBarThatOpensTheSearchView()
+    {
+        AppTheme.ReducesMotion = true;
+        var top = MaterialSearchBar.TopSearchBar(static () => string.Empty, static _ => { }, "Search",
+            () => Column(Text("One")), navigation: MaterialButton.Text("Back", static () => { }));
+        using var ui = UITest.Mount(() => Column(top, Text("Body")).Gap(16).Padding(16).Theme(MaterialTheme.Light),
+            new Size(600, 320));
+        ui.RunUntilIdle();
+
+        Assert.AreEqual(MaterialSearchBarDefaults.InputFieldHeight, top.Field.Bounds.Height, 0.5f,
+            "the field is a search pill in the row, not a table: the bar keeps its own height");
+        Assert.AreEqual(52f, top.Field.Bounds.X, 0.5f, "with the same leading slot as every other search field");
+        Assert.IsFalse(top.IsExpanded);
+
+        ui.Click(top.Field);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.IsTrue(top.IsExpanded, "pressing the field opens the search view");
+        Assert.AreEqual(1, ui.Host.OverlayRoots.Length);
+
+        ui.Press(NamedKey.Escape);
+        ui.RunUntilIdle();
+        Assert.IsFalse(top.IsExpanded, "and Escape closes it");
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
     }
 }
 

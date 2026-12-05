@@ -795,8 +795,9 @@ sealed partial class SearchPage : Component
 
         Example("TopSearchBar",
             Column(
-                Note("A search field in an app bar row, with the bar's own navigation and actions beside it."),
-                MaterialSearchBar.TopSearchBar(() => Query, value => Query = value, "Search", value => Selected = value,
+                Note("A search field in an app bar row, with the bar's own navigation and actions beside it. It is a bar rather "
+                    + "than a dropdown: pressing the field opens the search view over the window."),
+                MaterialSearchBar.TopSearchBar(() => Query, value => Query = value, "Search",
                     () => Results(),
                     navigation: MaterialIconButton.Standard("Back", Icons.ArrowBack, static () => { }),
                     actions: Row(

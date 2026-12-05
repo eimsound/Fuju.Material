@@ -109,27 +109,22 @@ public static class MaterialSearchBar
 
     /// <summary>
     /// Creates the reference's <c>TopSearchBar</c>: a search field in an app bar row, with the bar's navigation and actions
-    /// beside it.
+    /// beside it. Pressing the field opens the search view the results are shown in.
     /// </summary>
     /// <param name="query">The current query.</param>
     /// <param name="onQueryChanged">Receives each edited query.</param>
     /// <param name="accessibleName">The field's accessible name.</param>
-    /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
-    /// <param name="results">Builds the table the bar shows while the field has focus.</param>
+    /// <param name="results">Builds the results the search view shows.</param>
     /// <param name="navigation">The app bar's leading slot, or <see langword="null"/>.</param>
     /// <param name="actions">The app bar's trailing slot, or <see langword="null"/>.</param>
-    public static Node TopSearchBar(
+    public static MaterialTopSearchBarNode TopSearchBar(
         Func<string> query,
         Action<string> onQueryChanged,
         string accessibleName,
-        Action<string> onSubmit,
         Func<Node> results,
         Node? navigation = null,
-        Node? actions = null)
-    {
-        Node bar = Docked(query, onQueryChanged, accessibleName, onSubmit, results);
-        return MaterialAppBar.Search(bar, navigation, actions, accessibleName + " app bar");
-    }
+        Node? actions = null) =>
+        new(query, onQueryChanged, accessibleName, results, navigation, actions);
 
     /// <summary>
     /// Creates the single-surface docked search bar: the field, a divider and a bounded results table in one container,

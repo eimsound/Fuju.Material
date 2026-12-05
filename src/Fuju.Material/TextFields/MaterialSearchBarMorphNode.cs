@@ -28,6 +28,7 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
     private readonly Action<string> _onQueryChanged;
     private readonly Action<string> _onSubmit;
     private readonly Signal<string> _boundQuery;
+    private readonly MaterialSearchPill _pill;
     private readonly Node _lead;
     private readonly Signal<float> _growth = new(0);
     private Animated<float>? _progress;
@@ -60,11 +61,10 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
             .ScrollBars(true)
             .Focusable(false)
             .TestId("material-search-results");
-        _lead = Stack(Icon(Glyphs.Search).Width(24).Height(24))
-            .Width(MaterialSearchBarDefaults.IconSlot).AlignItems(Align.Center)
-            .AccessibilityHidden().TestId("material-search-glyph");
-        AddChild(_lead);
-        AddChild(Field);
+        _lead = MaterialSearchPill.CreateLead();
+        // One pill, the same one an app bar's search slot draws: the glyph in its 48 dp slot and the field beside it.
+        _pill = new MaterialSearchPill(_lead, Field);
+        AddChild(_pill);
         // A press anywhere on the field opens the search, as the reference's bar expands as soon as it takes focus.
         this.OnPointerPressed(_ => State.Expand());
         _boundQuery = new Signal<string>(query() ?? string.Empty);
@@ -140,8 +140,9 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
                 holder.ReplaceChildren(default);
         }
 
-        Detach(Field);
-        ReplaceChildren([_lead]);
+        _pill.ReleaseField();
+        // The bar keeps its place in the page, so the empty pill stays measured while the search view has the field.
+        _pill.Opacity(0);
         if (Results.Parent is { } resultsHolder)
         {
             resultsHolder.Detach(Results);
@@ -184,8 +185,8 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
         }
 
         surface.Empty();
-        AddChild(Field);
-        _lead.IsVisible = true;
+        _pill.RestoreField(Field);
+        _pill.Opacity(1);
         InvalidateLayout();
         host.RemoveOverlay(_overlay);
         _overlay = null;
@@ -304,36 +305,9 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        float width = constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSearchBarDefaults.MinWidth;
-        Size size = constraints.Constrain(new Size(width, MaterialSearchBarDefaults.InputFieldHeight));
-        float height = MaterialSearchBarDefaults.InputFieldHeight;
-        float left = MaterialSearchBarDefaults.IconSlot + MaterialSearchBarDefaults.IconOffset;
-        for (int i = 0; i < children.Count; i++)
-        {
-            if (ReferenceEquals(children[i].Node, _lead))
-            {
-                children[i].Measure(Constraints.Tight(new Size(MaterialSearchBarDefaults.IconSlot, height)));
-                children[i].Place(0, 0);
-            }
-            else
-            {
-                children[i].Measure(Constraints.Tight(new Size(Math.Max(0, size.Width - left), height)));
-                children[i].Place(left, 0);
-            }
-        }
-
-        // With the search open the field lives in the grown surface, which paints the container the bar handed over.
-        return size;
-    }
-
-    /// <inheritdoc/>
-    protected override void PaintContent(PaintContext context)
-    {
-        if (Field.Parent != this || Bounds.Width <= 0 || Bounds.Height <= 0)
-            return;
-        context.FillQuad(new Rect(0, 0, Bounds.Width, Bounds.Height),
-            context.Theme.Get(MaterialSearchBarDefaults.ContainerColor), default, default,
-            new CornerRadii(MaterialSearchBarDefaults.DockedCorner));
+        Size size = children[0].Measure(constraints);
+        children[0].Place(0, 0);
+        return constraints.Constrain(size);
     }
 
     private static Rect AbsoluteBounds(Node node)
