@@ -311,6 +311,78 @@ change, not as a separate example.
 
 ## Phase 6 — search
 
+### [~] Search: what `SearchBar.kt` actually offers, and which composable this package mirrors
+- Read the whole of `SearchBar.kt` (public composables, `SearchBarState`, `SearchBarDefaults`, `SearchBarLayout`,
+  `SearchBarImpl`, and the tokens). Its public surface is **eight** composables, not two:
+
+  | Composables | Host and shape | Ours |
+  | --- | --- | --- |
+  | `SearchBar` (expressive) | one field whose surface **grows and morphs** from the field's pill (corner 28) to `fullScreenShape` (CornerNone), content under a divider; driven by `SearchBarState` | ✗ |
+  | `ExpandedFullScreenSearchBar`, `ExpandedFullScreenContainedSearchBar` | the same, pre-expanded and dialog-hosted | ✅ `MaterialFullScreenSearch` (FullScreen / Contained) |
+  | `DockedSearchBar` (expressive) | its own `Surface` + `Column`: field, `HorizontalDivider` in `Outline`, and a *bounded* table `heightIn(min(min(240, cap), cap))` with `cap = 2/3` of the window; width `SearchBarMinWidth` 360 | ✗ |
+  | `ExpandedDockedSearchBarWithGap` | **dialog/popup-hosted** (`PopupProperties(focusable = true)`): the field with a separate dropdown surface, `dockedDropdownShape` 12, `dockedDropdownGapSize` 2, scrim, table capped at **1/2** the window with a 240 floor | ✅ **`MaterialSearchBar`** — the numbers match to the token |
+  | `ExpandedDockedSearchBar` | the bounded-table form, pre-expanded | ✗ |
+  | `TopSearchBar` / `AppBarWithSearch` | the field inside an app bar row, 4/8 paddings, field 360–720 | ✅ `MaterialAppBar.Search` |
+  | baseline `SearchBar` / `DockedSearchBar` (`expanded`/`onExpandedChange`) | the pre-expressive APIs | — |
+
+- So this package's docked search bar mirrors `ExpandedDockedSearchBarWithGap`, whose dropdown gap, shape and half-height
+  cap it already matches; the earlier note calling the whole family "four forms" was wrong in two ways — `SearchBar` and
+  `DockedSearchBar` are separate implementations rather than one component with a flag, and the with-gap form is a
+  dialog-hosted composable of its own.
+- Missing, in the order they would be worth adding:
+  1. **`SearchBar`**: the field's surface growing and morphing into the window. Its field is one composable that the layout
+     measures once and places in both states, so text and IME state carry across; composing our `MaterialSearchBar` with
+     `MaterialFullScreenSearch` instead puts *two* editors on one query and drops keystrokes, which is why the attempt was
+     reverted. Doing it properly means `MaterialFullScreenSearch` taking the caller's field node.
+  2. **`SearchBarState`**: `SearchBarValue { Collapsed, Expanded }`, `progress`, `isAnimating`, `targetValue`,
+     `currentValue`, `animateToExpanded()`, `animateToCollapsed()`, `snapTo(fraction)`. Our docked bar expands on focus and
+     exposes no state object.
+  3. **`DockedSearchBar`** as the single-surface, divider, two-thirds form.
+- Landed this round: contained expansion (see below).
+
+### [x] Wide navigation rail
+- Reference: `WideNavigationRail.kt`, `WideNavigationRailState.kt`, `NavigationRailCollapsedTokens` and
+  `NavigationRailExpandedTokens`: collapsed 96 dp on the surface role with no corner, expanded 220–360 dp on the surface
+  container with a large corner (16) and an active indicator 56 wide by 32 high collapsed, 56 high expanded; the state is
+  `WideNavigationRailValue { Collapsed, Expanded }` with `expand`, `collapse`, `toggle`, `snapTo`, a target and a current
+  value.
+- Landed: `MaterialWideNavigationRailValue`, `MaterialWideNavigationRailState` (target, current, is-animating, the four
+  moves) and `MaterialNavigationRail.Wide(...)`, which drives the existing animated rail from the state. The rail's
+  container follows the width — surface to surface container, corner 0 to 16 — for the animated rail as it moves and for
+  the static expanded form.
+- Ours: the collapsed rail keeps its labels (the reference shows icons alone), and the expanded shadow (level 2) is left
+  to the container's tone rather than cast.
+- Tests: `TheWideRailFollowsItsStateAndChangesContainerWithIt` (96 dp collapsed, 220 expanded, the state's target, current
+  and animation flag, the surface-container tone with a rounded corner, a toggle heading back, and an out-of-range value
+  refused). The modal form keeps its own tests.
+
+### [x] App bar: centred small title
+- Reference: `AppBar.kt`'s `CenterAlignedTopAppBar`, with `TopAppBarHorizontalPadding` 4 and the flexible title inset.
+- Landed: `MaterialAppBar.SmallCentered(...)`. A small layout places the title at the bar's own centre first and then the
+  navigation icon and actions over it at the two ends, so a wider slot narrows the title rather than moving it; both slots
+  keep their own heights. `CollapsedHeight` (64), `HorizontalPadding` (4) and `SlotReserve` (a 48 dp icon plus the title's
+  inset) sit on the control, named for their source.
+- Tests: `TheCentredAppBarsTitleKeepsItsCentreWhateverTheSlotsWeigh` (a 48 dp and a 120 dp navigation slot leave the
+  title's centre unchanged, with the slots at the bar's padding) and
+  `TheCentredAppBarMirrorsItsSlotsInRightToLeftLayout`.
+
+### [x] App bar row/column
+- Reference: `AppBarRow.kt`, `AppBarColumn.kt` and `AppBarDsl.kt`, whose `AppBarRow`/`AppBarColumn` are adaptive rows of
+  actions: the items sit along the axis while they fit, `maxItemCount` caps how many show — the last place belongs to the
+  overflow indicator — and the rest are offered in the menu that indicator opens (`AppBarOverflowIndicator`, a MoreVert
+  icon button).
+- Landed: `MaterialAppBarItem` (an action, or a custom node the caller draws) and `MaterialAppBarRow.Row` / `.Column` with
+  `maxItems`. One layout measures each item, keeps what the length allows and shows the overflow indicator, whose menu is
+  built from the items the row could not show.
+- Ours: the items are plain icon buttons rather than a DSL scope of composables, and an item's menu entry invokes the same
+  action as its button; the reference's toggleable item kind is not offered because a bar of app actions in this package is
+  made of icon buttons whose state the caller draws.
+- Tests: `AnAppBarRowKeepsItsActionsWhileTheyFitAndOverflowsTheRest` (three actions fit 400 dp; a 96 dp row overflows, and
+  choosing the hidden action from the menu runs it) and `AnAppBarRowAndColumnHonourTheirItemLimit` (a limit of two leaves
+  one action and the indicator; a column is one item wide and grows down the axis).
+
+## Phase 6 — search
+
 ### [~] Search: the four forms the reference draws, and which of them this package has
 - Read `SearchBar.kt` end to end with `SearchViewTokens.kt` and `SearchBarTokens.kt`. It defines **four** shapes, not
   two, and each has its own numbers:
