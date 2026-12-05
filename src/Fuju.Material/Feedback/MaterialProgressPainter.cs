@@ -106,7 +106,12 @@ internal sealed class MaterialProgressPainter
         if (!context.PushClip(new Rect(0, 0, width, height), default))
             return;
         if (state.Circular)
-            PaintCircle(context, active, track, width, height);
+        {
+            // Source: ProgressIndicatorDefaults.circularIndeterminateTrackColor is transparent; the wavy form keeps its
+            // track, whose default is the track role.
+            Color circleTrack = state.Indeterminate && !state.Wavy ? Color.Transparent : track;
+            PaintCircle(context, active, circleTrack, width, height);
+        }
         else if (state.Wavy)
             PaintWavyLine(context, active, track, width, height);
         else
@@ -237,7 +242,7 @@ internal sealed class MaterialProgressPainter
         if (Wavy)
         {
             float phase = ReduceMotion || StartTicks < 0 ? 0 : ((NowTicks - StartTicks) % WaveCycle) / (float)WaveCycle;
-            sweep = CircularSweepForLength(cx, cy, radius, start, WaveAmplitude, phase, sweep / 360) * 360;
+            sweep = CircularSweepForLength(cx, cy, radius, start, WaveAmplitude, phase, sweep / 360);
         }
 
         // Compose's cache measures the progress and circular track independently. Progress is

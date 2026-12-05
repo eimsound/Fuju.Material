@@ -116,6 +116,44 @@ public sealed class MaterialProgressTests
     }
 
     [TestMethod]
+    public void AnIndeterminateCircularIndicatorHasNoVisibleTrack()
+    {
+        MaterialProgressNode node = null!;
+        using var ui = UITest.Mount(
+            () => Column(node = MaterialUI.CircularProgress()).Theme(MaterialTheme.Light),
+            new Size(100, 100));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+        Color track = MaterialTheme.Light.Get(MaterialColors.SecondaryContainer);
+        Assert.IsFalse(HasColor(ui.Capture(), UITest.BoundsOf(node), track),
+            "the reference's indeterminate circular track is transparent");
+    }
+
+    [TestMethod]
+    public void CircularWavyDeterminateDrawsOnlyItsProgressArc()
+    {
+        var model = new Model { Progress = 0.5 };
+        MaterialProgressNode node = null!;
+        using var ui = UITest.Mount(
+            () => Column(node = MaterialUI.WavyCircularProgress(() => model.Progress)).Theme(MaterialTheme.Light),
+            new Size(100, 100));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        Rect bounds = UITest.BoundsOf(node);
+        Point center = new(bounds.X + (bounds.Width / 2), bounds.Y + (bounds.Height / 2));
+        Point start = Diagnostic<Point>(node, "LastCircularActiveStart");
+        Point end = Diagnostic<Point>(node, "LastCircularActiveEnd");
+        float startAngle = Angle(center, start);
+        float endAngle = Angle(center, end);
+        float span = (endAngle - startAngle + 360) % 360;
+
+        Assert.AreEqual(180, span, 12f, "half the wavy contour covers half the circle, not the whole ring");
+    }
+
+    private static float Angle(Point center, Point point) =>
+        (MathF.Atan2(point.Y - center.Y, point.X - center.X) * 180 / MathF.PI + 360) % 360;
+
+    [TestMethod]
     public void CircularWavyDeterminateArcLengthTrimHandlesZeroPartialAndOneProgress()
     {
         var model = new Model { Progress = 0 };
