@@ -34,6 +34,10 @@ public sealed class MaterialProgressNode : Node, IAnimator
     private long _now;
     private double _shown;
     private float _thickness = DefaultThickness;
+    private float _gap = MaterialProgressPainter.DefaultGap;
+    private float _stopSize = MaterialProgressPainter.DefaultStopSize;
+    private MaterialProgressColors _colors = MaterialProgressColors.Default;
+    private StrokeCap _strokeCap = StrokeCap.Round;
 
     internal MaterialProgressNode(Func<double>? progress, bool circular, bool wavy)
     {
@@ -62,11 +66,23 @@ public sealed class MaterialProgressNode : Node, IAnimator
     public double Progress => _progress is null ? double.NaN : _shown;
 
     /// <summary>
-    /// The track's thickness, in logical pixels. A flat indicator's stroke, its stop mark, the space before it and a
-    /// circular indicator's stroke all follow it; the wavy forms keep their own height and wave, which is what draws
-    /// them. Ours: the pinned source's indicators take no thickness, their values come from tokens.
+    /// The track's thickness, in logical pixels. A flat indicator's stroke, the space before its stop mark and a
+    /// circular indicator's stroke all follow it; the stop mark keeps its own size, as the reference's
+    /// <c>StopSize</c> does. The wavy forms keep their own height and wave, which is what draws them.
     /// </summary>
     public float Thickness => _thickness;
+
+    /// <summary>The colour roles the indicator paints with.</summary>
+    public MaterialProgressColors Colors => _colors;
+
+    /// <summary>The cap at each end of the active indicator, its track and its stop mark.</summary>
+    public StrokeCap StrokeCap => _strokeCap;
+
+    /// <summary>The gap between the active indicator and the track, in logical pixels.</summary>
+    public float Gap => _gap;
+
+    /// <summary>The linear stop mark's size, in logical pixels.</summary>
+    public float StopSize => _stopSize;
 
     /// <summary>Sets the track's thickness.</summary>
     /// <param name="pixels">A positive, finite length in logical pixels.</param>
@@ -81,6 +97,66 @@ public sealed class MaterialProgressNode : Node, IAnimator
             return this;
         _thickness = pixels;
         InvalidateLayout();
+        InvalidatePaint();
+        return this;
+    }
+
+    /// <summary>Sets the colour roles; a theme switch still resolves them.</summary>
+    public MaterialProgressNode SetColors(MaterialProgressColors colors)
+    {
+        if (_colors == colors)
+        {
+            return this;
+        }
+        _colors = colors;
+        InvalidatePaint();
+        return this;
+    }
+
+    /// <summary>Sets the active indicator's, track's and stop mark's cap.</summary>
+    public MaterialProgressNode SetStrokeCap(StrokeCap cap)
+    {
+        if (_strokeCap == cap)
+        {
+            return this;
+        }
+        _strokeCap = cap;
+        InvalidatePaint();
+        return this;
+    }
+
+    /// <summary>Sets the gap between the active indicator and the track.</summary>
+    /// <param name="pixels">A finite, non-negative length in logical pixels.</param>
+    public MaterialProgressNode SetGap(float pixels)
+    {
+        if (!float.IsFinite(pixels) || pixels < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pixels), pixels,
+                "The gap must be a finite, non-negative length.");
+        }
+        if (_gap.Equals(pixels))
+        {
+            return this;
+        }
+        _gap = pixels;
+        InvalidatePaint();
+        return this;
+    }
+
+    /// <summary>Sets the linear stop mark's size.</summary>
+    /// <param name="pixels">A finite, positive length in logical pixels, never larger than the track.</param>
+    public MaterialProgressNode SetStopSize(float pixels)
+    {
+        if (!float.IsFinite(pixels) || pixels <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pixels), pixels,
+                "The stop size must be a finite, positive length.");
+        }
+        if (_stopSize.Equals(pixels))
+        {
+            return this;
+        }
+        _stopSize = pixels;
         InvalidatePaint();
         return this;
     }
@@ -138,12 +214,16 @@ public sealed class MaterialProgressNode : Node, IAnimator
             _start,
             _now,
             WindowHost?.Clock.ReducesMotion == true,
-            IsIndeterminate ? 1 : _waveAmplitude?.Value ?? WaveAmplitudeTarget(_shown));
+            IsIndeterminate ? 1 : _waveAmplitude?.Value ?? WaveAmplitudeTarget(_shown),
+            _strokeCap,
+            _gap,
+            _stopSize);
         _painter.Paint(
             context,
             state,
-            context.Theme.Get(MaterialColors.Primary),
-            context.Theme.Get(MaterialColors.SecondaryContainer),
+            context.Theme.Get(_colors.Active),
+            context.Theme.Get(_colors.Track),
+            context.Theme.Get(_colors.Stop),
             Bounds.Size);
     }
 

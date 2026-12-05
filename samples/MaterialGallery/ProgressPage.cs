@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using Fuju;
 using Fuju.Accessibility;
+using Fuju.Graphics;
 using Fuju.Material;
 using Fuju.Theming;
 using Icons = Fuju.MaterialIcons.Outlined;
@@ -26,10 +27,24 @@ sealed partial class ProgressPage : Component
                     MaterialUI.WavyCircularProgress(() => Progress).AccessibleName("Wavy circular progress")).Gap(16)).Gap(12)),
         Example("Track thickness",
             Column(
-                Text("A flat indicator's stroke, its stop mark and the space before it follow the thickness it is given; a circular indicator's stroke does too.").Wrap(),
+                Text("A flat indicator's stroke and the space before its stop mark follow the thickness it is given; the stop mark keeps its own size, and a circular indicator's stroke follows it too.").Wrap(),
                 MaterialUI.LinearProgress(() => Progress).SetThickness(8).AccessibleName("Thick linear progress"),
                 Wrap(MaterialUI.CircularProgress(() => Progress).SetThickness(6).AccessibleName("Thick circular progress")).Gap(16))
                 .Gap(12).AlignItems(Align.Start)),
+        Example("Colours and caps", Column(
+                Text("The active, track and stop roles are the caller's; a butt cap closes the active ends and lets the gap be the only space before the track.").Wrap(),
+                MaterialUI.LinearProgress(() => Progress)
+                    .SetColors(new MaterialProgressColors(MaterialColors.Tertiary))
+                    .AccessibleName("Tertiary linear progress"),
+                MaterialUI.WavyLinearProgress(() => Progress)
+                    .SetColors(new MaterialProgressColors(MaterialColors.Error, MaterialColors.ErrorContainer, MaterialColors.Error))
+                    .AccessibleName("Error wavy linear progress"),
+                Wrap(
+                    MaterialUI.CircularProgress(() => Progress)
+                        .SetColors(new MaterialProgressColors(MaterialColors.Tertiary)).AccessibleName("Tertiary circular progress"),
+                    MaterialUI.CircularProgress(() => Progress)
+                        .SetStrokeCap(StrokeCap.Butt).SetGap(0).AccessibleName("Butt circular progress")).Gap(16))
+                .Gap(12)),
         Example("Indeterminate indicators",
             Column(
                 MaterialUI.LinearProgress().AccessibleName("Indeterminate linear progress"),

@@ -351,6 +351,53 @@ public sealed class MaterialProgressTests
     }
 
     [TestMethod]
+    public void ProgressColoursStrokeGapAndStopAreConfigurable()
+    {
+        var colors = new MaterialProgressColors(MaterialColors.Error, MaterialColors.TertiaryContainer,
+            MaterialColors.Error);
+        MaterialProgressNode node = MaterialUI.LinearProgress(() => 0.5).SetThickness(8)
+            .SetColors(colors).SetStrokeCap(StrokeCap.Butt).SetGap(6).SetStopSize(3);
+
+        Assert.AreEqual(colors, node.Colors);
+        Assert.AreEqual(StrokeCap.Butt, node.StrokeCap);
+        Assert.AreEqual(6, node.Gap, 0.001f);
+        Assert.AreEqual(3, node.StopSize, 0.001f);
+        Assert.AreEqual(MaterialColors.SecondaryContainer, new MaterialProgressColors(MaterialColors.Error).Track,
+            "a single active role keeps the reference's track");
+    }
+
+    [TestMethod]
+    public void CustomProgressColoursPaintTheActiveTrackAndStop()
+    {
+        var colors = new MaterialProgressColors(MaterialColors.Error, MaterialColors.TertiaryContainer,
+            MaterialColors.OnErrorContainer);
+        MaterialProgressNode node = MaterialUI.LinearProgress(() => 0.5).SetThickness(8).SetColors(colors);
+        using var ui = UITest.Mount(() => Column(node).Theme(MaterialTheme.Light), new Size(320, 40));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(node);
+        Image image = ui.Capture();
+
+        Color active = MaterialTheme.Light.Get(colors.Active);
+        Color track = MaterialTheme.Light.Get(colors.Track);
+        Color stop = MaterialTheme.Light.Get(colors.Stop);
+        Assert.IsTrue(HasColor(image, bounds, active), "the active half uses the custom active role");
+        Assert.IsTrue(HasColor(image, bounds, track), "the track uses the custom track role");
+        Assert.IsTrue(HasColor(image, bounds, stop), "the stop uses its own role");
+        Assert.IsFalse(HasColor(image, bounds, MaterialTheme.Light.Get(MaterialColors.Primary)),
+            "the default primary is gone");
+    }
+
+    [TestMethod]
+    public void ProgressSettingsValidateTheirMeasurements()
+    {
+        MaterialProgressNode node = MaterialUI.CircularProgress(() => 0.5);
+        Assert.Throws<ArgumentOutOfRangeException>(() => node.SetGap(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => node.SetGap(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => node.SetStopSize(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => node.SetStopSize(float.PositiveInfinity));
+    }
+
+    [TestMethod]
     public void AThickerProgressIndicatorPaintsAndMeasuresItsThickness()
     {
         MaterialProgressNode thick = MaterialUI.LinearProgress(() => 0.5).SetThickness(8);

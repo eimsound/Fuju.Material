@@ -442,12 +442,17 @@ change, not as a separate example.
 
 ## Phase 7 — small isolated fixes
 
-### [x] Progress indicator variable thickness
+### [x] Progress indicator thickness, colours and stroke
 - Reference: the pinned source's indicators take no thickness — their values are tokens (`LinearIndicatorHeight`,
-  `CircularProgressIndicatorTokens.TrackThickness`) — so a caller-set thickness is **ours**.
-- Landed: `SetThickness(pixels)` on the node. A flat indicator's stroke, its stop mark and the space before it follow it,
-  and a circular indicator's stroke does too; the wavy forms keep their own height and wave, which is what draws them.
-- Tests: `AThickerProgressIndicatorPaintsAndMeasuresItsThickness` (8 px measures 8 high and paints 8 px across, not 4).
+  `CircularProgressIndicatorTokens.TrackThickness`) — so a caller-set thickness is **ours**. The pinned factories do
+  expose `color`, `trackColor`, `strokeCap`, `gapSize` and `stopSize`, and the official Accessibility guidance needs a
+  caller colour inside buttons.
+- Landed: `SetThickness`, `SetColors(MaterialProgressColors)`, `SetStrokeCap`, `SetGap` and `SetStopSize`. The stop mark
+  keeps its own size, as the reference's `StopSize` does; the earlier note that it followed the thickness was wrong.
+  Wavy amplitude, wavelength and wave speed remain fixed.
+- Tests: `AThickerProgressIndicatorPaintsAndMeasuresItsThickness` (8 px measures 8 high and paints 8 px across, not 4),
+  `ProgressColoursStrokeGapAndStopAreConfigurable`, `CustomProgressColoursPaintTheActiveTrackAndStop` and
+  `ProgressSettingsValidateTheirMeasurements`.
 
 ### [x] Badge four-character cap
 - Reference: the official badges spec states the four-character maximum and shows "999+" for a count past it; the pinned

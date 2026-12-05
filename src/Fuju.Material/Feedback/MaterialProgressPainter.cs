@@ -7,7 +7,8 @@ namespace Fuju.Material;
 internal readonly struct MaterialProgressPaintState
 {
     internal MaterialProgressPaintState(double shown, bool indeterminate, bool circular, bool wavy, float thickness,
-        bool rightToLeft, long startTicks, long nowTicks, bool reduceMotion, float waveAmplitude)
+        bool rightToLeft, long startTicks, long nowTicks, bool reduceMotion, float waveAmplitude,
+        StrokeCap strokeCap, float gap, float stopSize)
     {
         Shown = shown;
         Indeterminate = indeterminate;
@@ -19,6 +20,9 @@ internal readonly struct MaterialProgressPaintState
         NowTicks = nowTicks;
         ReduceMotion = reduceMotion;
         WaveAmplitude = waveAmplitude;
+        StrokeCap = strokeCap;
+        Gap = gap;
+        StopSize = stopSize;
     }
 
     internal double Shown { get; }
@@ -31,6 +35,9 @@ internal readonly struct MaterialProgressPaintState
     internal long NowTicks { get; }
     internal bool ReduceMotion { get; }
     internal float WaveAmplitude { get; }
+    internal StrokeCap StrokeCap { get; }
+    internal float Gap { get; }
+    internal float StopSize { get; }
 }
 
 /// <summary>
@@ -39,8 +46,9 @@ internal readonly struct MaterialProgressPaintState
 /// </summary>
 internal sealed class MaterialProgressPainter
 {
-    // Source: ProgressIndicatorTokens TrackActiveSpace, LinearProgressIndicatorTokens StopSize.
-    private const float TrackGap = 4;
+    // Source: ProgressIndicatorTokens TrackActiveSpace and LinearProgressIndicatorTokens StopSize.
+    internal const float DefaultGap = 4;
+    internal const float DefaultStopSize = 4;
     // Source: androidx.compose.material3 1.5.0, ProgressIndicator.kt, LinearAnimationDuration (1750 ms).
     private static readonly long LinearCycle = TimeSpan.FromMilliseconds(1750).Ticks;
     // Source: ProgressIndicator.kt, six-second global rotation and progress keyframes.
@@ -81,6 +89,10 @@ internal sealed class MaterialProgressPainter
     private long NowTicks => _state.NowTicks;
     private bool ReduceMotion => _state.ReduceMotion;
     private float WaveAmplitude => _state.WaveAmplitude;
+    private StrokeCap Cap => _state.StrokeCap;
+    private float Gap => _state.Gap;
+    private float StopSize => _state.StopSize;
+    private float CapGap => Gap + (Cap == StrokeCap.Butt ? 0 : Thickness);
 
     /// <summary>The contour points the last wavy circle measured, for tests and diagnostics.</summary>
     internal Point[] CircularSamples => _circularSamples;
@@ -98,7 +110,8 @@ internal sealed class MaterialProgressPainter
     internal float LastCircularGapSweep { get; private set; }
 
     /// <summary>Draws the indicator's current form into its own bounds.</summary>
-    internal void Paint(PaintContext context, in MaterialProgressPaintState state, Color active, Color track, Size size)
+    internal void Paint(PaintContext context, in MaterialProgressPaintState state, Color active, Color track, Color stop,
+        Size size)
     {
         _state = state;
         float width = size.Width;
@@ -113,34 +126,33 @@ internal sealed class MaterialProgressPainter
             PaintCircle(context, active, circleTrack, width, height);
         }
         else if (state.Wavy)
-            PaintWavyLine(context, active, track, width, height);
+            PaintWavyLine(context, active, track, stop, width, height);
         else
-            PaintFlatLine(context, active, track, width, height);
+            PaintFlatLine(context, active, track, stop, width, height);
         context.PopClip();
     }
 
-    private void PaintFlatLine(PaintContext context, Color active, Color track, float width, float height)
+    private void PaintFlatLine(PaintContext context, Color active, Color track, Color stop, float width, float height)
     {
         float y = height / 2;
         if (!Indeterminate)
         {
             float end = (float)(Shown * width);
-            float gap = MathF.Min(end, TrackGap + Thickness) / width;
+            float gap = MathF.Min(end, CapGap) / width;
             DrawSegment(context, track, MathF.Min(1, (float)Shown + gap), 1, y, width);
             if (end > 0)
             {
                 float start = RightToLeft ? width - end : 0;
                 StrokePath(context, start, start + end, y, active, Thickness);
             }
-            float stopX = RightToLeft ? Thickness / 2 : width - Thickness / 2;
-            StrokePath(context, stopX, stopX, y, active, Thickness);
+            DrawStop(context, stop, width, height);
             return;
         }
 
         (float firstTail, float firstHead, float secondTail, float secondHead) = IndeterminateLineKeyframes();
         DrawSegment(context, active, firstTail, firstHead, y, width);
         DrawSegment(context, active, secondTail, secondHead, y, width);
-        float gapFraction = (TrackGap + Thickness) / width;
+        float gapFraction = CapGap / width;
         DrawSegment(context, track, 0, MathF.Max(0, firstTail - gapFraction), y, width);
         DrawSegment(context, track, MathF.Min(1, firstHead + gapFraction), MathF.Max(0, secondTail - gapFraction), y, width);
         DrawSegment(context, track, MathF.Min(1, secondHead + gapFraction), 1, y, width);
@@ -161,7 +173,7 @@ internal sealed class MaterialProgressPainter
             Keyframe(milliseconds, SecondHeadDelay, SecondDuration));
     }
 
-    private void PaintWavyLine(PaintContext context, Color active, Color track, float width, float height)
+    private void PaintWavyLine(PaintContext context, Color active, Color track, Color stop, float width, float height)
     {
         float y = height / 2;
         float phase = ReduceMotion || StartTicks < 0 ? 0 : ((NowTicks - StartTicks) % WaveCycle) / (float)WaveCycle;
@@ -172,14 +184,14 @@ internal sealed class MaterialProgressPainter
         if (Indeterminate)
         {
             (firstTail, firstHead, secondTail, secondHead) = IndeterminateLineKeyframes();
-            float gap = (TrackGap + Thickness) / width;
+            float gap = CapGap / width;
             DrawWavyTrack(context, track, 0, MathF.Max(0, firstTail - gap), width, y, amplitude, phase, wavelength);
             DrawWavyTrack(context, track, MathF.Min(1, firstHead + gap), MathF.Max(0, secondTail - gap), width, y, amplitude, phase, wavelength);
             DrawWavyTrack(context, track, MathF.Min(1, secondHead + gap), 1, width, y, amplitude, phase, wavelength);
         }
         else
         {
-            DrawWavyTrack(context, track, progress + ((TrackGap + Thickness) / width), 1, width, y, amplitude, phase, wavelength);
+            DrawWavyTrack(context, track, progress + (CapGap / width), 1, width, y, amplitude, phase, wavelength);
         }
 
         if (!Indeterminate)
@@ -197,7 +209,7 @@ internal sealed class MaterialProgressPainter
         }
 
         if (!Indeterminate)
-            DrawWavyStop(context, active, width, height, progress);
+            DrawWavyStop(context, stop, width, height, progress);
     }
 
     private void DrawWavySegment(PaintContext context, Color active, float tail, float head, float width, float y,
@@ -206,7 +218,7 @@ internal sealed class MaterialProgressPainter
         if (head <= tail)
             return;
         WavePath(width * tail, width * head, width, y, amplitude, phase, wavelength, RightToLeft);
-        context.StrokePath(_path, default, 1, active, Thickness, StrokeJoin.Round, StrokeCap.Round);
+        context.StrokePath(_path, default, 1, active, Thickness, StrokeJoin.Round, Cap);
     }
 
     private void DrawWavyTrack(PaintContext context, Color track, float start, float end, float width, float y,
@@ -215,18 +227,34 @@ internal sealed class MaterialProgressPainter
         if (end <= start)
             return;
         WavePath(width * start, width * end, width, y, amplitude, phase, wavelength, RightToLeft);
-        context.StrokePath(_path, default, 1, track, Thickness, StrokeJoin.Round, StrokeCap.Round);
+        context.StrokePath(_path, default, 1, track, Thickness, StrokeJoin.Round, Cap);
     }
 
-    private void DrawWavyStop(PaintContext context, Color active, float width, float height, float progress)
+    private void DrawWavyStop(PaintContext context, Color stop, float width, float height, float progress)
     {
-        float stopSize = MathF.Min(MathF.Min(Thickness, height), width * (1 - progress));
+        float stopSize = MathF.Min(MathF.Min(StopSize, Thickness), width * (1 - progress));
         if (stopSize <= 0)
             return;
-        float stopX = RightToLeft ? 0 : width - stopSize;
-        _path.Clear();
-        _path.AddCircle(new Point(stopX + (stopSize / 2), height / 2), stopSize / 2);
-        context.FillPath(_path, default, 1, active);
+        DrawStopShape(context, stop, width, height, stopSize);
+    }
+
+    /// <summary>Draws the linear stop mark: a dot for a round cap, a square for the other caps.</summary>
+    private void DrawStop(PaintContext context, Color stop, float width, float height) =>
+        DrawStopShape(context, stop, width, height, MathF.Min(StopSize, height));
+
+    private void DrawStopShape(PaintContext context, Color stop, float width, float height, float stopSize)
+    {
+        float offset = MathF.Min((height - stopSize) / 2, 6);
+        float x = RightToLeft ? offset : width - stopSize - offset;
+        float y = (height - stopSize) / 2;
+        if (Cap == StrokeCap.Round)
+        {
+            _path.Clear();
+            _path.AddCircle(new Point(x + (stopSize / 2), height / 2), stopSize / 2);
+            context.FillPath(_path, default, 1, stop);
+            return;
+        }
+        context.FillQuad(new Rect(x, y, stopSize, stopSize), stop, default, default, default);
     }
 
     private void PaintCircle(PaintContext context, Color active, Color track, float width, float height)
@@ -251,8 +279,8 @@ internal sealed class MaterialProgressPainter
         float trackLength = MathF.Tau * radius;
         float progressPathLength = Wavy ? _circularArcLengths[128] : trackLength;
         float progressDistance = Math.Clamp(progressFraction, 0, 1) * progressPathLength;
-        float trackGapSize = MathF.Min(progressDistance, TrackGap);
-        float capInset = MathF.Min(progressDistance, stroke / 2);
+        float trackGapSize = MathF.Min(progressDistance, Gap);
+        float capInset = Cap == StrokeCap.Butt ? 0 : MathF.Min(progressDistance, stroke / 2);
         float trackSpacing = trackGapSize + (capInset * 2);
         float gapSweep = trackSpacing / trackLength * 360;
         float trackStartDistance = (Math.Clamp(progressFraction, 0, 1) * trackLength) + trackSpacing;
@@ -279,7 +307,7 @@ internal sealed class MaterialProgressPainter
         {
             _path.Clear();
             _path.AddArc(new Point(cx, cy), radius, LastCircularTrackStartAngle, trackSweep);
-            context.StrokePath(_path, default, 1, track, stroke, StrokeJoin.Round, StrokeCap.Round);
+            context.StrokePath(_path, default, 1, track, stroke, StrokeJoin.Round, Cap);
         }
 
         if (sweep <= 0)
@@ -295,7 +323,7 @@ internal sealed class MaterialProgressPainter
             CircularWavePath(cx, cy, radius, start, MathF.Min(sweep, 360), WaveAmplitude, phase);
         }
 
-        context.StrokePath(_path, default, 1, active, stroke, StrokeJoin.Round, StrokeCap.Round);
+        context.StrokePath(_path, default, 1, active, stroke, StrokeJoin.Round, Cap);
     }
 
     /// <summary>How far round an indeterminate circle's active arc reaches, and where it starts.</summary>
@@ -317,7 +345,7 @@ internal sealed class MaterialProgressPainter
     {
         _path.Clear();
         _path.MoveTo(x1, y).LineTo(x2, y);
-        context.StrokePath(_path, default, 1, color, thickness, StrokeJoin.Round, StrokeCap.Round);
+        context.StrokePath(_path, default, 1, color, thickness, StrokeJoin.Round, Cap);
     }
 
     private static float Keyframe(float milliseconds, float delay, float duration)
