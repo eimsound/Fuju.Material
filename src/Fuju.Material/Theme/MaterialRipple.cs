@@ -376,53 +376,65 @@ public sealed class MaterialRipple
         if (_source is not { } source)
             return;
         bool enabled = IsEffectivelyEnabled(source);
-        bool pressed = enabled && source.IsPressed;
-        if (_managesPress && pressed != _pressShown)
-        {
-            _pressShown = pressed;
-            if (pressed)
-            {
-                bool keyboard = _keyboardPress;
-                _keyboardPress = false;
-                if (keyboard)
-                    _hasPointerOrigin = false;
-                if (!keyboard || KeyboardRipple)
-                    Begin(!keyboard && _hasPointerOrigin ? _pointerOrigin : Center());
-                _hasPointerOrigin = false;
-            }
-            else
-            {
-                _keyboardPress = false;
-                _hasPointerOrigin = false;
-                EndLast();
-            }
-        }
-
+        if (_managesPress)
+            UpdatePress(enabled && source.IsPressed);
         InteractionChanged?.Invoke();
+        UpdateLayers(enabled && source.IsHovered, enabled && source.IsFocusVisible);
+        UpdateFocusRing(enabled && source.IsFocusVisible);
+    }
 
-        bool hover = enabled && source.IsHovered;
-        bool focus = enabled && source.IsFocusVisible;
-        LayerState next = SelectState(hover, focus);
-        if (next != _state)
+    /// <summary>Starts the press ripple when the control is pressed and fades the last one out when it is released.</summary>
+    private void UpdatePress(bool pressed)
+    {
+        if (pressed == _pressShown)
+            return;
+        _pressShown = pressed;
+        if (!pressed)
         {
-            _state = next;
-            Motion motion = next == LayerState.None ? StateOutMotion : next == LayerState.Focus ? FocusStateInMotion : HoverStateMotion;
-            _stateAlpha.AnimateTo(StateTarget(next), motion);
+            _keyboardPress = false;
+            _hasPointerOrigin = false;
+            EndLast();
+            return;
         }
 
+        bool keyboard = _keyboardPress;
+        _keyboardPress = false;
+        if (keyboard)
+            _hasPointerOrigin = false;
+        if (!keyboard || KeyboardRipple)
+            Begin(!keyboard && _hasPointerOrigin ? _pointerOrigin : Center());
+        _hasPointerOrigin = false;
+    }
+
+    /// <summary>Moves the hover and focus state layer to the state the control is in.</summary>
+    private void UpdateLayers(bool hover, bool focus)
+    {
+        LayerState next = SelectState(hover, focus);
+        if (next == _state)
+            return;
+        _state = next;
+        Motion motion = next == LayerState.None
+            ? StateOutMotion
+            : next == LayerState.Focus
+                ? FocusStateInMotion
+                : HoverStateMotion;
+        _stateAlpha.AnimateTo(StateTarget(next), motion);
+    }
+
+    /// <summary>Shows the inset focus ring while the control has focus, or hides it when the ring is not in use.</summary>
+    private void UpdateFocusRing(bool focus)
+    {
         if (FocusIndicator == MaterialFocusIndicator.InsetRing)
         {
-            bool ring = enabled && focus;
-            if (ring != _focusShown)
-            {
-                _focusShown = ring;
-                _focusRing.AnimateTo(ring ? 1 : 0, ring ? FocusRingIn : FocusRingOut);
-            }
+            if (focus == _focusShown)
+                return;
+            _focusShown = focus;
+            _focusRing.AnimateTo(focus ? 1 : 0, focus ? FocusRingIn : FocusRingOut);
+            return;
         }
-        else if (_focusRing.Value != 0)
-        {
+
+        if (_focusRing.Value != 0)
             _focusRing.SnapTo(0);
-        }
     }
 
     private Point Center() => _control is { } control
