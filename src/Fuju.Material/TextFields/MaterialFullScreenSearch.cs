@@ -26,6 +26,12 @@ public static class MaterialFullScreenSearch
     /// <summary>The margin a contained search keeps from the window's edges, from SearchBarVerticalPadding and its peers.</summary>
     public const float ContainedMargin = 16;
 
+    /// <summary>
+    /// The height of an expanded search's header, from SearchViewTokens.FullScreenHeaderContainerHeight: taller than the
+    /// 56 dp field, because the search view is its own surface rather than a field in a bar.
+    /// </summary>
+    public const float HeaderHeight = 72;
+
     /// <summary>The corner a contained search's container takes, from SearchViewTokens' container shape.</summary>
     public const float ContainedCorner = 28;
 
@@ -63,11 +69,14 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
     {
         _host = host;
         _returnFocus = host.FocusedNode ?? host.LastFocused;
+        // The search view is one surface, so its field is flat: no pill of its own and no outline, as
+        // SearchBarDefaults.InputField draws it inside the expanded container.
         Field = TextField(query, onQueryChanged)
             .Role(SemanticRole.SearchInput).AccessibleName("Search")
             .ClearButton(true).TextStyle(MaterialTypography.BodyLarge)
-            .Foreground(MaterialColors.OnSurface).Background(MaterialColors.SurfaceContainerHigh)
-            .CornerRadius(MaterialShapes.Full).Padding(16).MinHeight(MaterialSearchBarTokens.FieldHeight);
+            .Foreground(MaterialColors.OnSurface).Background(Color.Transparent)
+            .Border(0, Color.Transparent).CornerRadius(0).Padding(new Insets(16, 0, 8, 0))
+            .MinHeight(MaterialSearchBarTokens.FieldHeight);
         Field.PlaceholderText = "Search";
         Field.OnControlKeyDown(e =>
         {
@@ -79,19 +88,20 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
         Results = ScrollView(Column(resultContent).Padding(8).AlignItems(Align.Stretch))
             .Focusable(false).Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
             .TestId("material-full-screen-search-results");
-        // SearchBar.kt's expanded search leads with Back, which is how it is dismissed by pointer.
+        // SearchBar.kt's expanded search leads with Back, which is how it is dismissed by pointer, in a header
+        // FullScreenHeaderContainerHeight (72 dp) tall.
         Node header = Row(MaterialIconButton.Standard("Back", Glyphs.Back, Close), Field.Grow())
-            .AlignItems(Align.Center).Gap(4);
-        Node content = Column(header, Results.Grow()).Gap(8).Padding(16)
+            .AlignItems(Align.Center).MinHeight(MaterialFullScreenSearch.HeaderHeight).Padding(new Insets(4, 0, 4, 8));
+        Node content = Column(header, Results.Grow())
             .Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
+            .Elevation(MaterialSearchBarTokens.ResultsElevation)
             .Role(SemanticRole.Dialog).Semantics(s => s.Name("Search").Modal(true));
         // A contained search keeps the window's margins and grows into a rounded container over the dimmed page, where the
         // full-screen one reaches every edge and stands on its own surface.
         if (expansion == MaterialFullScreenSearch.Expansion.Contained)
         {
-            Node card = Stack(Column(content)
-                    .CornerRadius(new RelativeCornerRadii(MaterialFullScreenSearch.ContainedCorner)))
-                .Background(MaterialColors.SurfaceContainerHigh)
+            // Containment: SearchViewTokens puts CornerExtraLarge on a contained search and CornerNone on a full-screen one.
+            Node card = Stack(content.CornerRadius(new RelativeCornerRadii(MaterialFullScreenSearch.ContainedCorner)))
                 .AlignItems(Align.Stretch).TestId("material-contained-search");
             content = Stack(card)
                 .Padding(new Insets(MaterialFullScreenSearch.ContainedMargin))

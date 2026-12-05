@@ -61,7 +61,9 @@ public sealed class MaterialFullScreenSearchTests
         float end = UITest.BoundsOf(session.Results).Height;
         Pixel endPixel = ui.Capture()[20, 120];
         Assert.IsGreaterThan(middle, end);
-        Assert.AreEqual(144f, end, 1f, "the results fill the remaining viewport below the 56 px field and 32 px padding");
+        // The search view's header is FullScreenHeaderContainerHeight (72 dp) tall.
+        Assert.AreEqual(240f - MaterialFullScreenSearch.HeaderHeight, end, 1f,
+            "the results fill the viewport below the header");
         Assert.AreNotEqual(startPixel, middlePixel, "surface alpha changes during entry");
         Assert.AreNotEqual(middlePixel, endPixel, "surface alpha reaches its opaque endpoint");
 

@@ -355,6 +355,10 @@ change, not as a separate example.
   field `BodyLarge` on full-round `SearchBarTokens.ContainerShape` (the same colour as its container), 360–720 wide, table
   `min(240, cap)` to `cap = 2/3`. Ours: the container's Level3 tonal elevation and shadow are the package's shadow recipe at
   that depth, since Fuju does not model tonal overlays.
+- The expanded search view follows `SearchViewTokens` too: its header is **FullScreenHeaderContainerHeight 72** (taller than
+  the 56 dp field, because the search view is its own surface), its field is flat inside that surface, it keeps
+  `CornerExtraLarge` 28 when contained and `CornerNone` when full-screen, and it takes the container elevation. The Back
+  button the reference leads with is how it is dismissed by pointer.
 - The field's leading icon follows the reference's `SearchBarDefaults.InputField`: the search glyph while it is a bar, and
   Back — which dismisses — while it is an expanded search view. Ours: the glyph is drawn beside the field rather than in the
   field's own decoration slot, because this package's search field is the core's `TextEditorNode` and only
