@@ -311,13 +311,20 @@ change, not as a separate example.
 
 ## Phase 6 — search
 
-### [ ] Docked search bar and top search bar
-- Reference: `SearchBar.kt` `DockedSearchBar`, `TopSearchBar`, `ExpandedDockedSearchBar`,
-  `ExpandedFullScreenContainedSearchBar`.
-- Today: an unfocused bar and a full-screen expanded overlay.
-- Plan: the docked (bounded 240 px, half-height cap) and top (inside the app bar) forms, plus the contained expanded
-  style. Reuse `MaterialSearchBar`'s field and result list.
-- Tests: docked height/width caps; top bar collapses into the app bar; contained style's surface roles.
+### [x] Docked search bar, top search bar, contained expansion
+- Reference: `SearchBar.kt` — `DockedSearchBar` (bounded width, `dockedDropdownGapSize` 2, results capped at half the
+  window with a 240 dp floor, `DockedEnterTransition`/`DockedExitTransition`), `TopSearchBar`/`AppBarWithSearch` (the field
+  in an app bar row with a navigation icon and actions) and `ExpandedFullScreenContainedSearchBar`.
+- Docked and top were already the package's forms and are confirmed against the tokens, which this round left unchanged:
+  `MaterialSearchBar.Create` is the docked field with an anchored results surface (56 dp field, 2 dp gap, 12 dp radius,
+  50 % of the window with a 240 dp floor), and `MaterialAppBar.Search` puts the field in an app bar row between the
+  navigation icon and the actions, which is `AppBarWithSearch`'s arrangement.
+- Landed this round: the contained expansion. `MaterialFullScreenSearch.Show(..., Expansion.Contained)` keeps the window's
+  margins — `ContainedMargin` 16, `ContainedCorner` 28 — and grows into a rounded container over the dimmed page instead of
+  reaching every edge, which is the reference's contained form.
+- Ours: the field and results are Fuju nodes rather than a `SearchBarState`, and a contained search keeps the whole
+  editor in its container rather than animating the surface out of the collapsed field.
+- Tests: `AContainedSearchKeepsTheWindowsMargins` (the container at 16 dp from the window on both axes, 32 dp narrower).
 
 ## Phase 7 — small isolated fixes
 

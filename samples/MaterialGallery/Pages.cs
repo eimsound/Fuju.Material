@@ -728,6 +728,7 @@ sealed partial class SearchPage : Component
     [State] private partial string Selected { get; set; } = "";
 
     private MaterialFullScreenSearchSession? _fullScreenSession;
+    private MaterialFullScreenSearchSession? _containedSession;
 
     protected override Node Build() => Sections(Example("Docked suggestions",
         Column(MaterialSearchBar.Create(() => Query, value => Query = value, "Search example", value => Selected = value,
@@ -735,6 +736,19 @@ sealed partial class SearchPage : Component
                     .Select(name => MaterialButton.Text(name, () => Selected = name)).ToArray())))
                 .Width(320),
             Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}")).Gap(12)),
+        Example("Contained search", Column(
+            Text("The same editor and results, contained by the window's margins in a rounded container over the dimmed page.").Wrap(),
+            MaterialButton.Outlined("Open contained search", () =>
+            {
+                if (_containedSession is { IsOpen: true }) return;
+                _containedSession = MaterialFullScreenSearch.Show(WindowHost.Current!, () => Query, value => Query = value,
+                    () => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
+                        .Select(name => MaterialButton.Text(name, () =>
+                        {
+                            Selected = name;
+                            _containedSession?.Close();
+                        })).ToArray()), MaterialFullScreenSearch.Expansion.Contained);
+            }).TestId("open-contained-search")).Gap(8).AlignItems(Align.Start)),
         Example("Full-screen search", MaterialButton.Filled("Open full-screen search", () =>
         {
             if (_fullScreenSession is { IsOpen: true }) return;

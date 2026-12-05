@@ -206,4 +206,22 @@ public sealed class MaterialFullScreenSearchTests
         session.Close();
         Assert.IsTrue(trigger.IsFocused);
     }
+
+    [TestMethod]
+    public void AContainedSearchKeepsTheWindowsMargins()
+    {
+        MaterialFullScreenSearchSession? session = null;
+        Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session = MaterialFullScreenSearch.Show(
+            WindowHost.Current!, () => "", _ => { }, () => Column(Text("Result")), MaterialFullScreenSearch.Expansion.Contained));
+        using UITest ui = UITest.Mount(() => Column(trigger), new Size(600, 400));
+        ui.Click(trigger);
+        ui.RunAnimations();
+
+        Rect card = UITest.BoundsOf(ui.FindByTestId("material-contained-search"));
+        Assert.AreEqual(MaterialFullScreenSearch.ContainedMargin, card.X, 1f, "a contained search keeps the window's margin");
+        Assert.AreEqual(MaterialFullScreenSearch.ContainedMargin, card.Y, 1f);
+        Assert.AreEqual(600 - (2 * MaterialFullScreenSearch.ContainedMargin), card.Width, 1f);
+        session!.Close();
+        ui.RunAnimations();
+    }
 }
