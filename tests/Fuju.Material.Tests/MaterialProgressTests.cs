@@ -388,6 +388,30 @@ public sealed class MaterialProgressTests
     }
 
     [TestMethod]
+    public void AWavyLinearIndicatorsTrackIsStraight()
+    {
+        MaterialProgressNode node = null!;
+        using var ui = UITest.Mount(
+            () => Column(node = MaterialUI.WavyLinearProgress(() => 0.4)).Theme(MaterialTheme.Light),
+            new Size(300, 40));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(node);
+        Image image = ui.Capture();
+        Pixel track = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SecondaryContainer));
+        int x = (int)(bounds.X + (bounds.Width * .8f));
+        int painted = 0;
+        for (int y = (int)bounds.Y; y < (int)bounds.Bottom; y++)
+        {
+            if (Pixel.Distance(image[x, y], track) <= 6)
+            {
+                painted++;
+            }
+        }
+
+        Assert.IsLessThan(6, painted, "the unloaded track is a straight stroke, not a wave");
+    }
+
+    [TestMethod]
     public void AProgressIndicatorCanDropItsTrack()
     {
         MaterialProgressNode linear = null!;

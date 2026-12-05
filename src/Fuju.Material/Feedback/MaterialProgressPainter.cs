@@ -200,20 +200,21 @@ internal sealed class MaterialProgressPainter
         float amplitude = LinearWaveAmplitude * (Indeterminate ? 1 : WaveAmplitude) * AmplitudeScale;
         float progress = (float)Shown;
         float firstTail = 0, firstHead = 0, secondTail = 0, secondHead = 0;
+        // The reference's wavy linear track is a straight stroke; only the active indicator waves.
         if (Indeterminate)
         {
             (firstTail, firstHead, secondTail, secondHead) = IndeterminateLineKeyframes();
             float gap = CapGap / width;
             if (TrackVisible)
             {
-                DrawWavyTrack(context, track, 0, MathF.Max(0, firstTail - gap), width, y, amplitude, phase, wavelength);
-                DrawWavyTrack(context, track, MathF.Min(1, firstHead + gap), MathF.Max(0, secondTail - gap), width, y, amplitude, phase, wavelength);
-                DrawWavyTrack(context, track, MathF.Min(1, secondHead + gap), 1, width, y, amplitude, phase, wavelength);
+                DrawSegment(context, track, 0, MathF.Max(0, firstTail - gap), y, width);
+                DrawSegment(context, track, MathF.Min(1, firstHead + gap), MathF.Max(0, secondTail - gap), y, width);
+                DrawSegment(context, track, MathF.Min(1, secondHead + gap), 1, y, width);
             }
         }
         else if (TrackVisible)
         {
-            DrawWavyTrack(context, track, progress + (CapGap / width), 1, width, y, amplitude, phase, wavelength);
+            DrawSegment(context, track, progress + (CapGap / width), 1, y, width);
         }
 
         if (!Indeterminate)
@@ -241,15 +242,6 @@ internal sealed class MaterialProgressPainter
             return;
         WavePath(width * tail, width * head, width, y, amplitude, phase, wavelength, RightToLeft);
         context.StrokePath(_path, default, 1, active, Thickness, StrokeJoin.Round, Cap);
-    }
-
-    private void DrawWavyTrack(PaintContext context, Color track, float start, float end, float width, float y,
-        float amplitude, float phase, float wavelength)
-    {
-        if (end <= start)
-            return;
-        WavePath(width * start, width * end, width, y, amplitude, phase, wavelength, RightToLeft);
-        context.StrokePath(_path, default, 1, track, Thickness, StrokeJoin.Round, Cap);
     }
 
     private void DrawWavyStop(PaintContext context, Color stop, float width, float height, float progress)
