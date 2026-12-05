@@ -939,6 +939,26 @@ sealed partial class AppBarsPage : Component
                     behavior.Bind(ScrollView(Column(Enumerable.Range(1, 12)
                         .Select(i => Text($"Collection {i}").Padding(16, 8)).ToArray())).Height(140)))
                     .AlignItems(Align.Stretch)),
+            Example("Adaptive action row",
+                Column(
+                    Text("The actions sit in the bar while they fit; the ones that do not are gathered behind the overflow "
+                        + "indicator, which offers them in a menu. Give the row less width and it overflows sooner.").Wrap(),
+                    MaterialAppBar.Small(Text("Inbox").TextStyle(MaterialTypography.TitleLarge),
+                        navigation: MaterialIconButton.Standard("Back", Icons.ArrowBack, () => { }),
+                        actions: MaterialAppBarRow.Row(
+                        [
+                            MaterialAppBarItem.Action("Archive", Icons.Archive, () => { }),
+                            MaterialAppBarItem.Action("Delete", Icons.Delete, () => { }),
+                            MaterialAppBarItem.Action("Share", Icons.ContentCopy, () => { }),
+                            MaterialAppBarItem.Action("Edit", Icons.Edit, () => { }),
+                        ])),
+                    MaterialAppBarRow.Row(
+                    [
+                        MaterialAppBarItem.Action("Archive", Icons.Archive, () => { }),
+                        MaterialAppBarItem.Action("Delete", Icons.Delete, () => { }),
+                        MaterialAppBarItem.Action("Share", Icons.ContentCopy, () => { }),
+                        MaterialAppBarItem.Action("Edit", Icons.Edit, () => { }),
+                    ]).Width(160).AlignSelf(Align.Start)).Gap(12).AlignItems(Align.Stretch)),
             Example("Large flexible app bar",
                 MaterialAppBar.LargeFlexible(Text("Explore").TextStyle(MaterialTypography.HeadlineLarge),
                     subtitle: Text("Browse your collections"))),

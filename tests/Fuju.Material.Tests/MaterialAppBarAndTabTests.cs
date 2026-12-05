@@ -336,4 +336,66 @@ public sealed class MaterialAppBarAndTabTests
         Assert.AreEqual(bounds.Right - MaterialAppBar.HorizontalPadding, UITest.BoundsOf(navigation).Right, 1f,
             "and the navigation slot moves to the mirrored start, on the right");
     }
+
+    [TestMethod]
+    public void AnAppBarRowKeepsItsActionsWhileTheyFitAndOverflowsTheRest()
+    {
+        var clicked = new List<string>();
+        MaterialAppBarItem[] Items() =>
+        [
+            MaterialAppBarItem.Action("One", Glyphs.More, () => clicked.Add("one")),
+            MaterialAppBarItem.Action("Two", Glyphs.More, () => clicked.Add("two")),
+            MaterialAppBarItem.Action("Three", Glyphs.More, () => clicked.Add("three")),
+        ];
+
+        using (UITest ui = UITest.Mount(() => Column(MaterialAppBarRow.Row(Items()).TestId("row")), new Size(400, 80)))
+        {
+            ui.RunUntilIdle();
+            Assert.IsFalse(ui.FindByTestId("app-bar-overflow").IsVisible, "three actions fit a 400 dp row");
+            ui.Click(ui.FindAccessible(SemanticRole.Button, "Two").Node!);
+            CollectionAssert.AreEqual(new[] { "two" }, clicked);
+        }
+
+        clicked.Clear();
+        using (UITest ui = UITest.Mount(() => Column(MaterialAppBarRow.Row(Items()).Width(96).TestId("row")), new Size(200, 80)))
+        {
+            ui.RunUntilIdle();
+            Node overflow = ui.FindByTestId("app-bar-overflow");
+            Assert.IsTrue(overflow.IsVisible, "a 96 dp row keeps one action and gathers the rest");
+            ui.Click(overflow);
+            ui.RunAnimations();
+            Node entry = ui.FindAccessible(SemanticRole.MenuItem, "Three").Node!;
+            ui.Click(entry);
+            ui.RunAnimations();
+            CollectionAssert.AreEqual(new[] { "three" }, clicked, "the overflow menu offers the action the row could not show");
+        }
+    }
+
+    [TestMethod]
+    public void AnAppBarRowAndColumnHonourTheirItemLimit()
+    {
+        MaterialAppBarItem[] Items() =>
+        [
+            MaterialAppBarItem.Action("One", Glyphs.More, static () => { }),
+            MaterialAppBarItem.Action("Two", Glyphs.More, static () => { }),
+            MaterialAppBarItem.Action("Three", Glyphs.More, static () => { }),
+        ];
+
+        using (UITest ui = UITest.Mount(
+            () => Column(MaterialAppBarRow.Row(Items(), maxItems: 2).Width(400).TestId("row")), new Size(400, 80)))
+        {
+            ui.RunUntilIdle();
+            Assert.IsTrue(ui.FindByTestId("app-bar-overflow").IsVisible,
+                "a limit of two keeps one action and gives the other place to the indicator");
+        }
+
+        using (UITest ui = UITest.Mount(
+            () => Column(MaterialAppBarRow.Column(Items(), maxItems: 2).TestId("column")), new Size(200, 400)))
+        {
+            ui.RunUntilIdle();
+            Rect column = UITest.BoundsOf(ui.FindByTestId("column"));
+            Assert.AreEqual(MaterialAppBarRow.ItemSize, column.Width, 0.5f, "a column is one item wide");
+            Assert.IsGreaterThan(MaterialAppBarRow.ItemSize, column.Height, "and grows down the axis");
+        }
+    }
 }

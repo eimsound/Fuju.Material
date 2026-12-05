@@ -294,10 +294,20 @@ change, not as a separate example.
   title's centre unchanged, with the slots at the bar's padding) and
   `TheCentredAppBarMirrorsItsSlotsInRightToLeftLayout`.
 
-### [ ] App bar row/column
-- Reference: `AppBarRow.kt`, `AppBarColumn.kt`, `AppBarDsl.kt`.
-- Plan: a two-row app bar whose rows each carry independent slots, with the Expressive collapse behaviour.
-- Tests: rows keep their own heights; the collapse only affects the flexible row; semantics expose both rows' titles.
+### [x] App bar row/column
+- Reference: `AppBarRow.kt`, `AppBarColumn.kt` and `AppBarDsl.kt`, whose `AppBarRow`/`AppBarColumn` are adaptive rows of
+  actions: the items sit along the axis while they fit, `maxItemCount` caps how many show — the last place belongs to the
+  overflow indicator — and the rest are offered in the menu that indicator opens (`AppBarOverflowIndicator`, a MoreVert
+  icon button).
+- Landed: `MaterialAppBarItem` (an action, or a custom node the caller draws) and `MaterialAppBarRow.Row` / `.Column` with
+  `maxItems`. One layout measures each item, keeps what the length allows and shows the overflow indicator, whose menu is
+  built from the items the row could not show.
+- Ours: the items are plain icon buttons rather than a DSL scope of composables, and an item's menu entry invokes the same
+  action as its button; the reference's toggleable item kind is not offered because a bar of app actions in this package is
+  made of icon buttons whose state the caller draws.
+- Tests: `AnAppBarRowKeepsItsActionsWhileTheyFitAndOverflowsTheRest` (three actions fit 400 dp; a 96 dp row overflows, and
+  choosing the hidden action from the menu runs it) and `AnAppBarRowAndColumnHonourTheirItemLimit` (a limit of two leaves
+  one action and the indicator; a column is one item wide and grows down the axis).
 
 ## Phase 6 — search
 
