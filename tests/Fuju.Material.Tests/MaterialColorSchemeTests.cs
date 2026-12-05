@@ -47,6 +47,42 @@ public sealed class MaterialColorSchemeTests
 
     private static readonly (uint Seed, bool Dark, double Contrast, string[] Expected)[] Cases =
     [
+        // Yellow hues are the palette's one special case: the tone 99 the light surfaces take is the average of tones 98
+        // and 100 rather than a computed tone, and that average rounds its channels — mcu's Math.round — where the first
+        // port of it truncated them, which put every yellow-seeded light surface a shade dark.
+        (0xFFFFFF00, false, 0,
+        [
+            "FF3E3E00", "FFC5C550", "FFE9E870", "FF555500", "FFE9E870", "FFDADA63",
+            "FF424200", "FF5F5F00", "FF566483", "FFFFFFFF", "FFD8E2FF", "FF445270",
+            "FFD8E2FF", "FFC6D4F8", "FF313F5C", "FF4D5B7A", "FF4261AF", "FFFFFFFF",
+            "FF9EB7FF", "FF05317F", "FF9EB7FF", "FF8BA9FC", "FF001C53", "FF163B88",
+            "FFB23D21", "FFFFFFFF", "FFFA7150", "FF671200", "FFFFFDE8", "FF3A3A00",
+            "FFFFFDE8", "FF3A3A00", "FFEEED86", "FF68680B", "FF3E3E00", "FF0F0F00",
+            "FFA09F79", "FFFDFD81", "FF84842A", "FFBEBE5D", "FF000000", "FFFFFDE8",
+            "FFE9E86E", "FFFFFFFF", "FFFEFCC3", "FFF9F7B1", "FFF3F29C", "FFEEED86",
+        ]),
+        (0xFFFFFF00, true, 0,
+        [
+            "FFF9F89E", "FF5F5F15", "FF4C4C01", "FFD9D882", "FFE8E78F", "FFDAD982",
+            "FF424200", "FF5E5E15", "FFBFC6DC", "FF384052", "FF1E2636", "FF9CA4B9",
+            "FFE0E8FF", "FFD2DAF0", "FF3B4355", "FF575F72", "FFB3C5FF", "FF173B88",
+            "FF9EB7FF", "FF05317F", "FF9EB7FF", "FF8BA9FC", "FF001C53", "FF163B88",
+            "FFFE7453", "FF450900", "FF881F05", "FFFF9B82", "FF0F0F07", "FFEAE8BD",
+            "FF0F0F07", "FFEAE8BD", "FF272712", "FFAEAD86", "FFF9F89E", "FFFDF9EC",
+            "FF57554B", "FF626219", "FF787754", "FF4A492A", "FF000000", "FF2D2D14",
+            "FF0F0F07", "FF000000", "FF14140A", "FF1A1A0D", "FF212010", "FF272712",
+        ]),
+        (0xFFFFFF00, false, -1,
+        [
+            "FF686800", "FFFFFFFF", "FFE9E870", "FF555500", "FFE9E870", "FFDADA63",
+            "FF424200", "FF5F5F00", "FF566483", "FFFFFFFF", "FFD8E2FF", "FF445270",
+            "FFD8E2FF", "FFC6D4F8", "FF313F5C", "FF4D5B7A", "FF4261AF", "FFFFFFFF",
+            "FF9EB7FF", "FF05317F", "FF9EB7FF", "FF8BA9FC", "FF001C53", "FF163B88",
+            "FFB23D21", "FFFFFFFF", "FFFA7150", "FF671200", "FFFFFDE8", "FF3A3A00",
+            "FFFFFDE8", "FF3A3A00", "FFEEED86", "FF68680B", "FF686800", "FF0F0F00",
+            "FFA09F79", "FF959525", "FF84842A", "FFBEBE5D", "FF000000", "FFFFFDE8",
+            "FFE9E86E", "FFFFFFFF", "FFFEFCC3", "FFF9F7B1", "FFF3F29C", "FFEEED86",
+        ]),
         (0xFF6750A4, false, -1,
         [
             "FF6850A5", "FFFDF7FF", "FFCAB6FF", "FF442C7F", "FFCAB6FF", "FFBEA5FF", "FF2F1369", "FF4D3689", "FF4D6645",

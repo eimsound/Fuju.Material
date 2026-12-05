@@ -33,11 +33,16 @@ internal sealed class MaterialTonalPalette
 
     private static int AverageArgb(int argb1, int argb2)
     {
-        int red = (((argb1 >> 16) & 0xff) + ((argb2 >> 16) & 0xff)) / 2;
-        int green = (((argb1 >> 8) & 0xff) + ((argb2 >> 8) & 0xff)) / 2;
-        int blue = ((argb1 & 0xff) + (argb2 & 0xff)) / 2;
+        // Source: mcu TonalPalette.averageArgb rounds each channel with Math.round((a + b) / 2f), which rounds halves up;
+        // integer division here truncated them, and the yellow hue's tone 99 — the light surfaces' — came out a shade dark.
+        int red = Half(((argb1 >> 16) & 0xff) + ((argb2 >> 16) & 0xff));
+        int green = Half(((argb1 >> 8) & 0xff) + ((argb2 >> 8) & 0xff));
+        int blue = Half((argb1 & 0xff) + (argb2 & 0xff));
         return MaterialColorMath.ArgbFromRgb(red, green, blue);
     }
+
+    /// <summary>Half of a sum of two channels, rounded as Java's <c>Math.round</c> rounds it: halves go up.</summary>
+    private static int Half(int sum) => (int)MathF.Floor((sum / 2f) + 0.5f);
 }
 
 /// <summary>A contrast requirement at the four contrast-level stops.</summary>
