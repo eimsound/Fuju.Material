@@ -726,5 +726,64 @@ public sealed class MaterialSearchBarTests
         found = null;
         return false;
     }
+
+    [TestMethod]
+    public void EverySearchFieldIsTheSameComponent()
+    {
+        AppTheme.ReducesMotion = true;
+        var morph = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        var docked = MaterialSearchBar.DockedSearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        MaterialSearchBarNode gap = MaterialSearchBar.DockedSearchBarWithGap(static () => string.Empty, static _ => { },
+            "Search", static _ => { }, () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Column(morph, docked, gap).Gap(24).Padding(24).Theme(MaterialTheme.Light),
+            new Size(600, 420));
+        ui.RunUntilIdle();
+
+        (string Name, TextEditorNode Field)[] fields =
+        [
+            ("SearchBar", morph.Field),
+            ("DockedSearchBar", docked.Field),
+            ("DockedSearchBarWithGap", gap.Field),
+        ];
+
+        foreach ((string name, TextEditorNode field) in fields)
+        {
+            Assert.AreEqual(52f, field.Bounds.X, 0.5f, $"{name} starts its field after the same 48 dp slot and 4 dp offset");
+            Assert.AreEqual(MaterialSearchBarDefaults.InputFieldHeight, field.Bounds.Height, 0.5f,
+                $"{name} draws a {MaterialSearchBarDefaults.InputFieldHeight} dp field");
+            Assert.AreEqual("Search", field.PlaceholderText, $"{name} shows the same placeholder");
+            Assert.AreEqual(52f, field.Bounds.X, 0.5f, $"{name} starts its field after the same slot");
+        }
+    }
+
+    [TestMethod]
+    public void ThePlaceholderSitsCentredInItsField()
+    {
+        AppTheme.ReducesMotion = true;
+        Node bar = MaterialSearchBar.DockedSearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Column(bar).Padding(24).Theme(MaterialTheme.Light), new Size(600, 200));
+        ui.RunUntilIdle();
+        Image shot = ui.Capture();
+
+        // Rows carrying ink between the bar's top and the field's height: their middle has to be the field's middle.
+        int top = 24, field = 56, first = -1, last = -1;
+        for (int y = top; y < top + field; y++)
+        for (int x = 60; x < 200; x++)
+            if (shot[x, y].R < 150)
+            {
+                if (first < 0)
+                    first = y;
+                last = y;
+                break;
+            }
+
+        Assert.IsTrue(first >= 0 && last > first, "the placeholder is drawn inside the field");
+        float middle = (first + last) / 2f;
+        Assert.AreEqual(top + (field / 2f), middle, 3f,
+            $"the placeholder's ink is centred in the field (ink {first}..{last}), not pushed to an edge");
+    }
 }
 

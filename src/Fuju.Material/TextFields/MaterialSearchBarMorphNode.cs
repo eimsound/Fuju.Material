@@ -50,9 +50,9 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
         _onQueryChanged = onQueryChanged;
         _onSubmit = onSubmit;
         State = state ?? new MaterialSearchBarState();
-        Field = MaterialSearchField.Create(query, OnFieldChanged, name)
-            .Background(Color.Transparent).Border(0, Color.Transparent).CornerRadius(0)
-            .Padding(new Insets(0, 0, 0, MaterialSearchBarDefaults.ResultsInset));
+        // The bar's own pill is behind the field, so the field is the flat form every search view uses, with the same insets
+        // it keeps once the search has grown: its text starts 16 dp after the leading slot in both states.
+        Field = MaterialSearchField.CreateFlat(query, OnFieldChanged, name);
         Field.OnControlKeyDown(OnKeyDown, first: true);
         Results = ScrollView(Column(results())
                 .Padding(MaterialSearchBarDefaults.ResultsInset)
@@ -142,9 +142,6 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
 
         Detach(Field);
         ReplaceChildren([_lead]);
-        // Open, the field sits in the same header the full-screen search uses: Back in a 48 dp slot, then the field 16 dp
-        // in, which is where its text starts once the search has grown.
-        Field.Padding(new Insets(16, 0, 8, 0));
         if (Results.Parent is { } resultsHolder)
         {
             resultsHolder.Detach(Results);
@@ -187,7 +184,6 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
         }
 
         surface.Empty();
-        Field.Padding(new Insets(0, 0, 0, MaterialSearchBarDefaults.ResultsInset));
         AddChild(Field);
         _lead.IsVisible = true;
         InvalidateLayout();

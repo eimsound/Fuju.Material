@@ -462,7 +462,21 @@ internal static class MaterialSearchField
     /// The editable field of a search bar: a full-round surface on the container role, the search input role, a clear
     /// button, and the "Search" placeholder.
     /// </summary>
-    internal static TextEditorNode Create(Func<string> query, Action<string> onChanged, string name)
+    internal static TextEditorNode Create(Func<string> query, Action<string> onChanged, string name) =>
+        Create(query, onChanged, name, flat: false);
+
+    /// <summary>
+    /// The same field with no surface of its own, for a search view whose container is already the surface. It is the one
+    /// field every search in this package uses: a bar in the page draws the pill, the search view draws the container, and
+    /// the field between them is identical — same type, role, clear button and 56 dp height, 16 dp in at the start.
+    /// </summary>
+    internal static TextEditorNode CreateFlat(Func<string> query, Action<string> onChanged, string name) =>
+        Create(query, onChanged, name, flat: true);
+
+    /// <summary>The insets a flat search field sits with: 16 dp in at the start, where its text begins after the slot.</summary>
+    internal static readonly Insets FlatPadding = new(16, 0, 8, 0);
+
+    private static TextEditorNode Create(Func<string> query, Action<string> onChanged, string name, bool flat)
     {
         TextEditorNode field = TextField(query, onChanged)
             .Role(SemanticRole.SearchInput)
@@ -470,12 +484,12 @@ internal static class MaterialSearchField
             .ClearButton(true)
             .TextStyle(MaterialTypography.BodyLarge)
             .Foreground(MaterialColors.OnSurface)
-            .Background(MaterialColors.SurfaceContainerHigh)
-            .CornerRadius(MaterialShapes.Full)
             // A search field has no outline: its surface is its shape, where the core field's frame draws one.
             .Border(0, Color.Transparent)
-            .Padding(16)
             .MinHeight(MaterialSearchBarTokens.FieldHeight);
+        field = flat
+            ? field.Background(Color.Transparent).CornerRadius(0).Padding(FlatPadding)
+            : field.Background(MaterialColors.SurfaceContainerHigh).CornerRadius(MaterialShapes.Full).Padding(new Insets(16));
         field.PlaceholderText = "Search";
         return field;
     }

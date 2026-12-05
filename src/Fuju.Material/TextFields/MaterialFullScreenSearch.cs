@@ -69,15 +69,9 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
     {
         _host = host;
         _returnFocus = host.FocusedNode ?? host.LastFocused;
-        // The search view is one surface, so its field is flat: no pill of its own and no outline, as
-        // SearchBarDefaults.InputField draws it inside the expanded container.
-        Field = TextField(query, onQueryChanged)
-            .Role(SemanticRole.SearchInput).AccessibleName("Search")
-            .ClearButton(true).TextStyle(MaterialTypography.BodyLarge)
-            .Foreground(MaterialColors.OnSurface).Background(Color.Transparent)
-            .Border(0, Color.Transparent).CornerRadius(0).Padding(new Insets(16, 0, 8, 0))
-            .MinHeight(MaterialSearchBarTokens.FieldHeight);
-        Field.PlaceholderText = "Search";
+        // The search view is one surface, so its field is the flat form — no pill of its own and no outline — which is the
+        // same field a bar in the page draws inside its pill.
+        Field = MaterialSearchField.CreateFlat(query, onQueryChanged, "Search");
         Field.OnControlKeyDown(e =>
         {
             if (e.Kind != KeyEventKind.Down || e.Handled) return;
