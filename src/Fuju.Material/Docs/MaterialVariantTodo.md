@@ -456,7 +456,9 @@ change, not as a separate example.
   by the circle's vertex count, which made it about nine times too fast. The circular active path is the reference's
   rounded star (`MaterialPolygon`, outer `.35/.4`, inner `.5`) sampled from its cubics, with the arc starting at the
   plain circle's start and the wave offset by one vertex. The track gaps are placed from the active endpoints at the
-  endpoints' own radii, so the uneven star arc length does not leave them skewed.
+  endpoints' own radii, so the uneven star arc length does not leave them skewed. The star is rotated linearly by the
+  wave phase and sampled from its start angle, avoiding the correction rotation that made the wave twitch, and the
+  indeterminate flat line paints its track before its active segments so a short head is not covered.
 - Tests: `AThickerProgressIndicatorPaintsAndMeasuresItsThickness` (8 px measures 8 high and paints 8 px across, not 4),
   `ProgressColoursStrokeGapAndStopAreConfigurable`, `CustomProgressColoursPaintTheActiveTrackAndStop`,
   `WavyProgressAcceptsAmplitudeWavelengthAndSpeed` (zero amplitude flattens the stroke, full amplitude restores the wave,
