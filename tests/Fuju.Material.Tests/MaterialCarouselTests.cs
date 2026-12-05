@@ -16,7 +16,7 @@ public sealed class MaterialCarouselTests
     [TestMethod]
     public void HorizontalKeyboardAdvancesToLogicalCardAnchors()
     {
-        Node carousel = MaterialCarousel.Horizontal(
+        Node carousel = MaterialUI.HorizontalCarousel(
             Enumerable.Range(0, 5).Select(i => Stack(Text($"Card {i + 1}")).Height(120)).ToArray(),
             itemWidth: 180, accessibleName: "Featured", itemSpacing: 8).Width(220);
         using var ui = UITest.Mount(() => Column(carousel), new Size(240, 180));
@@ -35,17 +35,17 @@ public sealed class MaterialCarouselTests
     [TestMethod]
     public void HorizontalValidatesEmptyAndNonFiniteDimensions()
     {
-        Assert.Throws<ArgumentException>(() => MaterialCarousel.Horizontal([]));
+        Assert.Throws<ArgumentException>(() => MaterialUI.HorizontalCarousel([]));
         Node[] one = [Stack(Text("one"))];
-        Assert.Throws<ArgumentOutOfRangeException>(() => MaterialCarousel.Horizontal(one, float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => MaterialCarousel.Horizontal(one, float.PositiveInfinity));
-        Assert.Throws<ArgumentOutOfRangeException>(() => MaterialCarousel.Horizontal(one, itemSpacing: float.PositiveInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MaterialUI.HorizontalCarousel(one, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MaterialUI.HorizontalCarousel(one, float.PositiveInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MaterialUI.HorizontalCarousel(one, itemSpacing: float.PositiveInfinity));
     }
 
     [TestMethod]
     public void HorizontalCardsKeepEqualWidthsAndKeyboardReachesTheTerminalItem()
     {
-        Node carousel = MaterialCarousel.Horizontal(
+        Node carousel = MaterialUI.HorizontalCarousel(
             Enumerable.Range(0, 5).Select(i => Stack(Text($"Equal {i + 1}")).Height(90)).ToArray(),
             itemWidth: 140, itemSpacing: 8).Width(190);
         using var ui = UITest.Mount(() => Column(carousel).AlignItems(Align.Stretch), new Size(210, 130));
@@ -66,7 +66,7 @@ public sealed class MaterialCarouselTests
     public void HorizontalCardsRemainEqualInNarrowViewportAndSnapWithReducedMotion()
     {
         AppTheme.ReducesMotion = true;
-        Node carousel = MaterialCarousel.Horizontal(
+        Node carousel = MaterialUI.HorizontalCarousel(
             Enumerable.Range(0, 4).Select(i => Stack(Text($"Narrow {i}")).Height(80)).ToArray(),
             itemWidth: 140);
         using var ui = UITest.Mount(() => Column(carousel), new Size(170, 110));
@@ -85,7 +85,7 @@ public sealed class MaterialCarouselTests
     [TestMethod]
     public void HorizontalResizesViewportAndRecomputesLogicalExtent()
     {
-        Node carousel = MaterialCarousel.Horizontal(
+        Node carousel = MaterialUI.HorizontalCarousel(
             Enumerable.Range(0, 4).Select(i => Stack(Text($"Resize {i}")).Height(80)).ToArray(), itemWidth: 140);
         using var ui = UITest.Mount(() => Column(carousel).AlignItems(Align.Stretch), new Size(170, 110));
         var scroll = (Fuju.ScrollViewNode)ui.Find<Node>(node => node is Fuju.ScrollViewNode)!;
@@ -106,7 +106,7 @@ public sealed class MaterialCarouselTests
     {
         foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
         {
-            Node carousel = MaterialCarousel.Horizontal(
+            Node carousel = MaterialUI.HorizontalCarousel(
                 Enumerable.Range(0, 6).Select(i => Stack(Text($"Tile {i}")).Height(96)).ToArray(),
                 itemWidth: 160, itemSpacing: 8).Width(180).Direction(direction);
             using var ui = UITest.Mount(() => Column(carousel), new Size(200, 130));
@@ -131,7 +131,7 @@ public sealed class MaterialCarouselTests
     [TestMethod]
     public void TrackpadEndWithZeroDeltaSnapsAndVerticalPhaseDoesNotInterruptIt()
     {
-        Node carousel = MaterialCarousel.Horizontal(
+        Node carousel = MaterialUI.HorizontalCarousel(
             Enumerable.Range(0, 5).Select(i => Stack(Text($"Phase {i}")).Height(90)).ToArray(), itemWidth: 120);
         using var ui = UITest.Mount(() => Column(carousel), new Size(210, 130));
         var scroll = (Fuju.ScrollViewNode)ui.Find<Node>(node => node is Fuju.ScrollViewNode)!;
@@ -155,7 +155,7 @@ public sealed class MaterialCarouselTests
     [TestMethod]
     public void HorizontalMultiBrowseInterpolatesCardBoundsWithoutOverlap()
     {
-        Node carousel = MaterialCarousel.HorizontalMultiBrowse(
+        Node carousel = MaterialUI.MultiBrowseCarousel(
             Enumerable.Range(0, 6).Select(i => Stack(Text($"Browse {i}")).Height(90)).ToArray(),
             itemWidth: 180, compactWidth: 96, itemSpacing: 8).Width(260);
         using var ui = UITest.Mount(() => Column(carousel), new Size(280, 130));
@@ -182,7 +182,7 @@ public sealed class MaterialCarouselTests
         foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
         {
             AppTheme.ReducesMotion = false;
-            Node carousel = MaterialCarousel.HorizontalMultiBrowse(
+            Node carousel = MaterialUI.MultiBrowseCarousel(
                 Enumerable.Range(0, 5).Select(i => Stack(Text($"Anchor {i}")).Height(80)).ToArray(),
                 itemWidth: 180, compactWidth: 96).Width(170).Direction(direction);
             using var ui = UITest.Mount(() => Column(carousel).AlignItems(Align.Stretch), new Size(190, 120));
@@ -216,7 +216,7 @@ public sealed class MaterialCarouselTests
     public void MultiBrowseReducedMotionAndWheelReachIntermediateAndTerminalAnchors()
     {
         AppTheme.ReducesMotion = true;
-        Node carousel = MaterialCarousel.HorizontalMultiBrowse(
+        Node carousel = MaterialUI.MultiBrowseCarousel(
             Enumerable.Range(0, 5).Select(i => Stack(Text($"Input {i}")).Height(80)).ToArray(),
             itemWidth: 170, compactWidth: 88).Width(230);
         using var ui = UITest.Mount(() => Column(carousel), new Size(250, 120));
@@ -249,7 +249,7 @@ public sealed class MaterialCarouselTests
     [TestMethod]
     public void MultiBrowseVeryNarrowViewportDropsPeekInsteadOfCollapsingCard()
     {
-        Node carousel = MaterialCarousel.HorizontalMultiBrowse(
+        Node carousel = MaterialUI.MultiBrowseCarousel(
             Enumerable.Range(0, 3).Select(i => Stack(Text($"Tiny {i}")).Height(60)).ToArray(),
             itemWidth: 180, compactWidth: 96, itemSpacing: 16).Width(36);
         using var ui = UITest.Mount(() => Column(carousel).AlignItems(Align.Stretch), new Size(40, 90));
@@ -265,7 +265,7 @@ public sealed class MaterialCarouselTests
     {
         foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
         {
-            Node carousel = MaterialCarousel.HorizontalUncontained(
+            Node carousel = MaterialUI.UncontainedCarousel(
                 Enumerable.Range(0, 6).Select(i => Stack(Text($"Free {i}")).Height(80)).ToArray(),
                 itemWidth: 80, accessibleName: "Free", itemSpacing: 8).Width(190).Direction(direction);
             using var ui = UITest.Mount(() => Column(carousel), new Size(210, 120));
@@ -301,7 +301,7 @@ public sealed class MaterialCarouselTests
         foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
         {
             AppTheme.ReducesMotion = false;
-            Node carousel = MaterialCarousel.HorizontalHero(
+            Node carousel = MaterialUI.HeroCarousel(
                 Enumerable.Range(0, 5).Select(i => Stack(Text($"Hero {i}")).Height(84)).ToArray(),
                 itemWidth: 150, compactWidth: 54, accessibleName: "Hero", itemSpacing: 8)
                 .Direction(direction);
@@ -353,7 +353,7 @@ public sealed class MaterialCarouselTests
     public void HeroKeepsPositiveAnchorStrideWhenPreviewsCollapseAndDoesNotScrollSingleItem()
     {
         Node[] three = Enumerable.Range(0, 3).Select(i => Stack(Text($"Tiny Hero {i}")).Height(50)).ToArray();
-        using (var ui = UITest.Mount(() => Column(MaterialCarousel.HorizontalHero(
+        using (var ui = UITest.Mount(() => Column(MaterialUI.HeroCarousel(
             three, itemWidth: 150, compactWidth: 40, itemSpacing: 20).Width(30)), new Size(40, 80)))
         {
             var scroll = (Fuju.ScrollViewNode)ui.Find<Node>(node => node is Fuju.ScrollViewNode)!;
@@ -364,7 +364,7 @@ public sealed class MaterialCarouselTests
             Assert.AreEqual(scroll.Bounds.X + scroll.Bounds.Width / 2, bounds.X + bounds.Width / 2, 1.1f);
             Assert.IsGreaterThan(0, scroll.MaxScrollOffset.X, "collapsed previews use a positive focal stride");
         }
-        using var single = UITest.Mount(() => Column(MaterialCarousel.HorizontalHero(
+        using var single = UITest.Mount(() => Column(MaterialUI.HeroCarousel(
             [Stack(Text("Only Hero")).Height(50)], itemWidth: 150, compactWidth: 40, itemSpacing: 20).Width(30)),
             new Size(40, 80));
         var oneScroll = (Fuju.ScrollViewNode)single.Find<Node>(node => node is Fuju.ScrollViewNode)!;

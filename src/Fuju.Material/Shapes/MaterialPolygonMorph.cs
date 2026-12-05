@@ -2,6 +2,7 @@
 // Apache License 2.0. Material3 1.5.0 pins androidx.graphics:graphics-shapes:1.0.1.
 
 using Fuju.Graphics;
+using static Fuju.Material.MaterialMath;
 using static Fuju.Material.MaterialPolygonMath;
 
 namespace Fuju.Material;

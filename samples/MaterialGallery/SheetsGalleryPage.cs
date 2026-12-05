@@ -15,27 +15,27 @@ sealed class CarouselPage : Component
     protected override Node Build()
     {
         Node[] Cards(string prefix, int count, float width) => Enumerable.Range(1, count).Select(i =>
-            MaterialCard.Filled(Column(Text($"{prefix} {i}").TextStyle(MaterialTypography.TitleMedium),
+            MaterialUI.FilledCard(Column(Text($"{prefix} {i}").TextStyle(MaterialTypography.TitleMedium),
                 Text(new[] { "Amber · warm light", "Cobalt · deep blue", "Coral · vivid color", "Emerald · green", "Indigo · dusk", "Lilac · soft violet" }[(i - 1) % 6]),
                 Text($"Distinct item {i} of {count}")).Gap(8).Padding(16)
                 .Background(MaterialColors.SurfaceContainerHigh).CornerRadius(16)).MinHeight(160).Width(width)).ToArray();
         return Column(
             Example("Horizontal snap carousel", Column(
                 Text("Equal-width cards snap to each item. Use the horizontal scroll area or arrow keys to reach the last card; the next card peeks into view when space allows."),
-                MaterialCarousel.Horizontal(Cards("Collection", 6, 210), 210, "Gallery cards", 12).TestId("gallery-carousel")).Gap(12)),
+                MaterialUI.HorizontalCarousel(Cards("Collection", 6, 210), 210, "Gallery cards", 12).TestId("gallery-carousel")).Gap(12)),
             Example("Uncontained free scroll", Column(
                 Text("Items keep their own offsets instead of snapping to a grid; keyboard reveal still brings a clipped card into view."),
-                MaterialCarousel.HorizontalUncontained(Cards("Free", 6, 180), 180, "Free cards", 8)
+                MaterialUI.UncontainedCarousel(Cards("Free", 6, 180), 180, "Free cards", 8)
                     .TestId("gallery-carousel-uncontained")).Gap(12)),
             Example("Multi-browse", Column(
                 Text("One focal card with compact neighbours; the strip interpolates as it scrolls."),
-                MaterialCarousel.HorizontalMultiBrowse(Cards("Browse", 6, 240), 240, 88, "Browse cards", 8)
+                MaterialUI.MultiBrowseCarousel(Cards("Browse", 6, 240), 240, 88, "Browse cards", 8)
                     .TestId("gallery-carousel-browse")).Gap(12)),
             Example("Centered hero", Column(
                 Text("Each snapped card is centered with symmetric edge space, so the focal item is never clipped."),
-                MaterialCarousel.HorizontalHero(Cards("Hero", 5, 260), 260, 96, "Hero cards", 8)
+                MaterialUI.HeroCarousel(Cards("Hero", 5, 260), 260, 96, "Hero cards", 8)
                     .TestId("gallery-carousel-hero")).Gap(12)),
-            Example("Narrow viewport", MaterialCarousel.Horizontal(Cards("Narrow", 4, 190), 190, "Narrow cards").Width(336).MinHeight(190)))
+            Example("Narrow viewport", MaterialUI.HorizontalCarousel(Cards("Narrow", 4, 190), 190, "Narrow cards").Width(336).MinHeight(190)))
             .Gap(16);
     }
 }
@@ -51,10 +51,10 @@ sealed partial class BottomSheetPage : Component
     protected override Node Build() => Sections(
         Example("Standard bottom sheet", Column(
             Row(
-                MaterialButton.Outlined("Toggle standard sheet", () => StandardOpen = !StandardOpen).TestId("toggle-standard-sheet"),
-                MaterialButton.Text("Peek", () => _stopState.SetValue(MaterialSheetValue.PartiallyExpanded)).TestId("sheet-value-peek"),
-                MaterialButton.Text("Expanded", () => _stopState.SetValue(MaterialSheetValue.Expanded)).TestId("sheet-value-expanded"),
-                MaterialButton.Text("Hide", () => _stopState.SetValue(MaterialSheetValue.Hidden)).TestId("sheet-value-hidden")).Gap(8),
+                MaterialUI.OutlinedButton("Toggle standard sheet", () => StandardOpen = !StandardOpen).TestId("toggle-standard-sheet"),
+                MaterialUI.TextButton("Peek", () => _stopState.SetValue(MaterialSheetValue.PartiallyExpanded)).TestId("sheet-value-peek"),
+                MaterialUI.TextButton("Expanded", () => _stopState.SetValue(MaterialSheetValue.Expanded)).TestId("sheet-value-expanded"),
+                MaterialUI.TextButton("Hide", () => _stopState.SetValue(MaterialSheetValue.Hidden)).TestId("sheet-value-hidden")).Gap(8),
             Text("Drag the handle to resize the sheet: it stays at the height you leave it. A click, Space or Enter switches its stops.").Wrap(),
             Dynamic(() =>
             {
@@ -66,17 +66,17 @@ sealed partial class BottomSheetPage : Component
                 // The sheet expands into the height it is given: without one it can only be as tall as its own content,
                 // so a drag would have nowhere to go.
                 Node content = Column(sheet,
-                    MaterialButton.Text("Close standard sheet",
+                    MaterialUI.TextButton("Close standard sheet",
                         () => { StandardOpen = false; Result = "Standard sheet closed."; }).TestId("standard-sheet-close"))
                     .Gap(8).Padding(16);
-                return MaterialBottomSheet.Standard(main, content, _stopState).Height(360);
+                return MaterialUI.BottomSheet(main, content, _stopState).Height(360);
             })).Gap(12)),
         Example("Modal bottom sheet", Column(
-        MaterialButton.Filled("Open bottom sheet", () =>
+        MaterialUI.FilledButton("Open bottom sheet", () =>
         {
             Node content = Column(Enumerable.Range(1, 24).Select(i =>
                 Text($"Scrollable result {i}: additional details for the selected item.").Padding(12)).ToArray()).Gap(4);
-            _session = MaterialBottomSheet.Show(WindowHost.Current!, content, "Example bottom sheet", () => Result = "Bottom sheet dismissed.");
+            _session = MaterialUI.ModalBottomSheet(WindowHost.Current!, content, "Example bottom sheet", () => Result = "Bottom sheet dismissed.");
             Result = "Bottom sheet opened.";
         }).TestId("open-bottom-sheet"),
         Text("Drag the sheet down to rest it lower, or most of the way down to dismiss it. Escape and the scrim dismiss it too; a sheet that wants a visible close action puts one in its own content."),
@@ -85,16 +85,16 @@ sealed partial class BottomSheetPage : Component
             Text("A sheet takes a polygon from the shape family instead of its rounded edge; nothing is drawn outside the "
                 + "outline, so its content stays in the sheet's padding.").Wrap()
                 .Foreground(MaterialColors.OnSurfaceVariant),
-            MaterialButton.Filled("Open shaped sheet", () =>
+            MaterialUI.FilledButton("Open shaped sheet", () =>
             {
-                MaterialBottomSheet.Show(WindowHost.Current!, Column(
+                MaterialUI.ModalBottomSheet(WindowHost.Current!, Column(
                         Text("Shaped sheet").TextStyle(MaterialTypography.TitleMedium),
                         Text("A soft boom for a sheet.")).Gap(8).Padding(24),
                     "Shaped sheet", shape: MaterialShapes.SoftBoom);
             }).TestId("open-shaped-sheet")).Gap(12)),
         Example("Configured sheet", Column(
             Text("A sheet's measurements are a MaterialSheetMetrics: this one leaves 120 dp peeking, expands to 70 % of its height, and is thrown away once a drag retracts half of it."),
-            MaterialButton.Outlined("Toggle configured sheet", () => ConfiguredOpen = !ConfiguredOpen).TestId("toggle-configured-sheet"),
+            MaterialUI.OutlinedButton("Toggle configured sheet", () => ConfiguredOpen = !ConfiguredOpen).TestId("toggle-configured-sheet"),
             Dynamic(() =>
             {
                 Node main = Column(Text("The page keeps its own space while the sheet rests part way open."),
@@ -104,10 +104,10 @@ sealed partial class BottomSheetPage : Component
                     Text("Peek 120 dp, expanded 70 %, retract 50 %.")).Gap(8).Padding(16);
                 var metrics = new MaterialSheetMetrics(peekHeight: 120, expandedShare: .7f, retractShare: .5f);
                 Node content = Column(body,
-                    MaterialButton.Text("Close configured sheet",
+                    MaterialUI.TextButton("Close configured sheet",
                         () => { ConfiguredOpen = false; ConfiguredResult = "Configured sheet closed."; }).TestId("configured-sheet-close"))
                     .Gap(8).Padding(16);
-                return MaterialBottomSheet.Standard(main, content, metrics: metrics).Height(360);
+                return MaterialUI.BottomSheet(main, content, metrics: metrics).Height(360);
             })).Gap(12)));
 }
 
@@ -121,49 +121,49 @@ sealed partial class SideSheetsPage : Component
     protected override Node Build() => Column(
         Example("Standard side sheet", Column(
             Row(
-                MaterialButton.Outlined("Toggle standard sheet", () => StandardOpen = !StandardOpen).TestId("toggle-standard-sheet"),
-                MaterialButton.Text("Reset", () => Result = "Nothing has happened yet.").TestId("reset-side-result")).Gap(8),
+                MaterialUI.OutlinedButton("Toggle standard sheet", () => StandardOpen = !StandardOpen).TestId("toggle-standard-sheet"),
+                MaterialUI.TextButton("Reset", () => Result = "Nothing has happened yet.").TestId("reset-side-result")).Gap(8),
             Text("A standard side sheet sits beside the page and takes at most half the window, up to 400 dp. It has no scrim, no drag handle and no close button of its own: the page keeps working, so the sheet's own actions close it.").Wrap(),
             Dynamic(() =>
             {
                 Node page1 = Column(
                     Text("Primary content stays usable while the sheet is open.").Wrap(),
-                    MaterialButton.FilledTonal("Update the page", () => Result = "The page was updated with the sheet open.").TestId("update-side-page"),
+                    MaterialUI.FilledTonalButton("Update the page", () => Result = "The page was updated with the sheet open.").TestId("update-side-page"),
                     Text(() => Result).TestId("side-sheet-result")).Gap(12).Padding(16);
                 if (!StandardOpen) return page1;
                 Node panel = Column(
                     Text("Filters").TextStyle(MaterialTypography.TitleMedium),
                     Text("The sheet's edge that faces the page is rounded; the edge on the window is square.").Wrap(),
                     Row(
-                        MaterialButton.Text("Clear", () => Result = "Filters cleared.").TestId("side-clear"),
-                        MaterialButton.Filled("Apply", () => { StandardOpen = false; Result = "Filters applied."; }).TestId("side-apply")).Gap(8))
+                        MaterialUI.TextButton("Clear", () => Result = "Filters cleared.").TestId("side-clear"),
+                        MaterialUI.FilledButton("Apply", () => { StandardOpen = false; Result = "Filters applied."; }).TestId("side-apply")).Gap(8))
                     .Gap(12).Padding(16);
-                return MaterialSideSheet.Standard(page1, panel).Height(320);
+                return MaterialUI.SideSheet(page1, panel).Height(320);
             }))),
         Example("Right-to-left", Column(
             Text("The same sheet on the other side of the page: a region set to right-to-left mirrors the panel, its rounded edge and the order of its actions.").Wrap(),
-            MaterialButton.Outlined("Toggle right-to-left sheet", () => RightToLeftOpen = !RightToLeftOpen).TestId("toggle-rtl-sheet"),
+            MaterialUI.OutlinedButton("Toggle right-to-left sheet", () => RightToLeftOpen = !RightToLeftOpen).TestId("toggle-rtl-sheet"),
             Dynamic(() =>
             {
                 Node page1 = Column(Text("Primary content beside a right-to-left sheet.").Wrap(),
                     Text(() => Result).TestId("rtl-side-result")).Gap(12).Padding(16);
                 Node body = RightToLeftOpen
-                    ? MaterialSideSheet.Standard(page1, Column(Text("مرشحات").TextStyle(MaterialTypography.TitleMedium),
-                        MaterialButton.Text("إغلاق", () => RightToLeftOpen = false).TestId("rtl-side-close")).Gap(12).Padding(16),
+                    ? MaterialUI.SideSheet(page1, Column(Text("مرشحات").TextStyle(MaterialTypography.TitleMedium),
+                        MaterialUI.TextButton("إغلاق", () => RightToLeftOpen = false).TestId("rtl-side-close")).Gap(12).Padding(16),
                         rightToLeft: true).Height(260)
                     : page1;
                 return body.Direction(LayoutDirection.RightToLeft);
             })).Gap(12)),
         Example("Modal side sheet", Column(
-            MaterialButton.Filled("Open modal side sheet", () =>
+            MaterialUI.FilledButton("Open modal side sheet", () =>
             {
                 Node content = Column(
                     Row(Text("Details").TextStyle(MaterialTypography.TitleMedium), Spacer(),
-                        MaterialButton.Text("Close", () => _modal?.Close()).TestId("modal-side-close")).Gap(8),
+                        MaterialUI.TextButton("Close", () => _modal?.Close()).TestId("modal-side-close")).Gap(8),
                     Text("A modal side sheet dims the page behind it and owns focus until it closes. Escape and the scrim dismiss it too; a visible close action comes from the content, as here.").Wrap(),
                     Column(Enumerable.Range(1, 12).Select(i => Text($"Detail {i}: a row of the sheet's own content.").Padding(8)).ToArray()).Gap(2))
                     .Gap(12).Padding(16);
-                _modal = MaterialSideSheet.ShowModal(WindowHost.Current!, content, "Example modal side sheet",
+                _modal = MaterialUI.ModalSideSheet(WindowHost.Current!, content, "Example modal side sheet",
                     () => Result = "Modal side sheet dismissed.");
                 Result = "Modal side sheet opened.";
             }).TestId("open-modal-side-sheet"),

@@ -19,29 +19,29 @@ sealed partial class SurfacePage : Component
 
     protected override Node Build() => Sections(
         Example("Fill, content role and shape", Wrap(
-            MaterialSurface.Create(Text("Surface container")).Padding(new Insets(20, 14))
+            MaterialUI.Surface(Text("Surface container")).Padding(new Insets(20, 14))
                 .Fill(MaterialColors.SurfaceContainerHigh).Corner(MaterialCorners.Medium),
-            MaterialSurface.Create(Text("Primary container")).Padding(new Insets(20, 14))
+            MaterialUI.Surface(Text("Primary container")).Padding(new Insets(20, 14))
                 .Fill(MaterialColors.PrimaryContainer).Corner(MaterialCorners.Large),
-            MaterialSurface.Create(Text("Bordered")).Padding(new Insets(20, 14))
+            MaterialUI.Surface(Text("Bordered")).Padding(new Insets(20, 14))
                 .Fill(MaterialColors.SurfaceContainerLow).Corner(MaterialCorners.Large)
                 .Border(1, MaterialColors.OutlineVariant)).Gap(12).AlignItems(Align.Center)),
         Example("Tonal elevation", Column(
             Text("A surface tinted by its tonal depth: the surface role alone is tinted, as ColorScheme.surfaceColorAtElevation does.").Wrap(),
-            MaterialSurface.Create(Wrap(
-                    MaterialSurface.Create(Text("Level 1")).Tonal(MaterialElevation.Level1)
+            MaterialUI.Surface(Wrap(
+                    MaterialUI.Surface(Text("Level 1")).Tonal(MaterialElevation.Level1)
                         .Corner(MaterialCorners.Medium).Padding(new Insets(16, 10)),
-                    MaterialSurface.Create(Text("Level 3")).Tonal(MaterialElevation.Level3)
+                    MaterialUI.Surface(Text("Level 3")).Tonal(MaterialElevation.Level3)
                         .Corner(MaterialCorners.Medium).Padding(new Insets(16, 10)),
-                    MaterialSurface.Create(Text("Level 5")).Tonal(MaterialElevation.Level5)
+                    MaterialUI.Surface(Text("Level 5")).Tonal(MaterialElevation.Level5)
                         .Corner(MaterialCorners.Medium).Padding(new Insets(16, 10)))
                     .Gap(12).AlignItems(Align.Center))
                 .Fill(MaterialColors.SurfaceContainerLow).Corner(MaterialCorners.Large)
                 .Padding(new Insets(16))).Gap(12).AlignItems(Align.Start)),
         Example("Clickable", Column(
             Text("A button in semantics, with the shared ripple, focus ring and press indication.").Wrap(),
-            MaterialSurface.Clickable(
-                MaterialSurface.Create(Stack(Text("Open details").TextStyle(MaterialTypography.LabelLarge))
+            MaterialUI.ClickableSurface(
+                MaterialUI.Surface(Stack(Text("Open details").TextStyle(MaterialTypography.LabelLarge))
                         .Padding(new Insets(16, 12)).AlignItems(Align.Center))
                     .Fill(MaterialColors.SurfaceContainerHigh).Corner(MaterialCorners.Medium),
                 () => LastAction = "Opened details",
@@ -49,8 +49,8 @@ sealed partial class SurfacePage : Component
             Text(() => LastAction)).Gap(12).AlignItems(Align.Start)),
         Example("Selectable", Column(
             Text("A check box in semantics whose selected state the caller owns.").Wrap(),
-            MaterialSurface.Selectable(
-                MaterialSurface.Create(Row(
+            MaterialUI.SelectableSurface(
+                MaterialUI.Surface(Row(
                         Icon(() => Remember ? Icons.CheckBox : Icons.CheckBoxOutlineBlank).Width(20).Height(20),
                         Text("Remember this choice")).Gap(12).Padding(new Insets(16, 12)).AlignItems(Align.Center))
                     .Fill(MaterialColors.SurfaceContainerHigh).Corner(MaterialCorners.Medium),
@@ -63,9 +63,9 @@ sealed partial class SurfacePage : Component
                     + "MaterialTheme(colorScheme = lightColorScheme(primary = ...)) does: the roles given are drawn, the rest "
                     + "stay at their baseline.").Wrap().Foreground(MaterialColors.OnSurfaceVariant),
             Wrap(
-                    MaterialButton.Filled("Primary", static () => { }),
-                    MaterialButton.FilledTonal("Primary container", static () => { }),
-                    MaterialButton.Outlined("Outlined", static () => { })).Gap(8)
+                    MaterialUI.FilledButton("Primary", static () => { }),
+                    MaterialUI.FilledTonalButton("Primary container", static () => { }),
+                    MaterialUI.OutlinedButton("Outlined", static () => { })).Gap(8)
                 .Theme(MaterialTheme.With(MaterialColorScheme.Light(primary: Color.Hex(0xFF1B6E4A),
                     primaryContainer: Color.Hex(0xFFA8F2C8), onPrimaryContainer: Color.Hex(0xFF00210F)))))
             .Gap(12).AlignItems(Align.Stretch)));

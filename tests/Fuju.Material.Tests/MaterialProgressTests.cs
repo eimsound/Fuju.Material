@@ -26,11 +26,11 @@ public sealed class MaterialProgressTests
         MaterialProgressNode indeterminate = null!;
         using UITest ui = UITest.Mount(
             () => Column(
-                linear = MaterialProgress.Linear(static () => 0.5),
-                circle = MaterialProgress.Circular(static () => 0.5),
-                wavy = MaterialProgress.LinearWavy(static () => 0.5),
-                wavyCircle = MaterialProgress.CircularWavy(static () => 0.5),
-                indeterminate = MaterialProgress.Linear())
+                linear = MaterialUI.LinearProgress(static () => 0.5),
+                circle = MaterialUI.CircularProgress(static () => 0.5),
+                wavy = MaterialUI.WavyLinearProgress(static () => 0.5),
+                wavyCircle = MaterialUI.WavyCircularProgress(static () => 0.5),
+                indeterminate = MaterialUI.LinearProgress())
                 .AlignItems(Align.Start)
                 .Theme(MaterialTheme.Light),
             new Size(360, 260));
@@ -58,7 +58,7 @@ public sealed class MaterialProgressTests
         var model = new Model { Progress = 0.25 };
         MaterialProgressNode linear = null!;
         using UITest ui = UITest.Mount(
-            () => Column(linear = MaterialProgress.Linear(() => model.Progress))
+            () => Column(linear = MaterialUI.LinearProgress(() => model.Progress))
                 .AlignItems(Align.Start)
                 .Direction(LayoutDirection.RightToLeft)
                 .Theme(MaterialTheme.Light),
@@ -80,7 +80,7 @@ public sealed class MaterialProgressTests
         AppTheme.ReducesMotion = true;
         MaterialProgressNode? node = null;
         using UITest ui = UITest.Mount(
-            () => Column(node = MaterialProgress.CircularWavy()).Theme(MaterialTheme.Light),
+            () => Column(node = MaterialUI.WavyCircularProgress()).Theme(MaterialTheme.Light),
             new Size(100, 100));
         ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
         Assert.IsFalse(ui.Window.FramePending, "reduced motion leaves a steady frame");
@@ -93,7 +93,7 @@ public sealed class MaterialProgressTests
         AppTheme.ReducesMotion = false;
         MaterialProgressNode node = null!;
         using UITest ui = UITest.Mount(
-            () => Column(node = MaterialProgress.CircularWavy()).Theme(MaterialTheme.Light),
+            () => Column(node = MaterialUI.WavyCircularProgress()).Theme(MaterialTheme.Light),
             new Size(100, 100));
         ui.AdvanceTime(TimeSpan.FromMilliseconds(420));
         Image first = ui.Capture();
@@ -121,7 +121,7 @@ public sealed class MaterialProgressTests
         var model = new Model { Progress = 0 };
         MaterialProgressNode node = null!;
         using UITest ui = UITest.Mount(
-            () => Column(node = MaterialProgress.CircularWavy(() => model.Progress)).Theme(MaterialTheme.Light),
+            () => Column(node = MaterialUI.WavyCircularProgress(() => model.Progress)).Theme(MaterialTheme.Light),
             new Size(100, 100));
         Rect bounds = UITest.BoundsOf(node);
         Color primary = MaterialTheme.Light.Get(MaterialColors.Primary);
@@ -221,7 +221,7 @@ public sealed class MaterialProgressTests
         var model = new Model { Progress = 0.5 };
         MaterialProgressNode? node = null;
         using UITest ui = UITest.Mount(
-            () => Column(node = MaterialProgress.LinearWavy(() => model.Progress)).Theme(MaterialTheme.Light),
+            () => Column(node = MaterialUI.WavyLinearProgress(() => model.Progress)).Theme(MaterialTheme.Light),
             new Size(300, 80));
         Assert.IsFalse(ui.Host.Clock.ReducesMotion);
         float fullHeight = PrimaryHeight(ui, node!);
@@ -300,7 +300,7 @@ public sealed class MaterialProgressTests
     public void ASteadyWavyFrameAllocatesNothingAfterItsPathAndMasksAreWarm()
     {
         using UITest ui = UITest.Mount(
-            () => Column(MaterialProgress.LinearWavy()).Theme(MaterialTheme.Light),
+            () => Column(MaterialUI.WavyLinearProgress()).Theme(MaterialTheme.Light),
             new Size(300, 80));
         for (int i = 0; i < 6; i++)
             ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
@@ -315,7 +315,7 @@ public sealed class MaterialProgressTests
     [TestMethod]
     public void AThickerProgressIndicatorPaintsAndMeasuresItsThickness()
     {
-        MaterialProgressNode thick = MaterialProgress.Linear(() => 0.5).SetThickness(8);
+        MaterialProgressNode thick = MaterialUI.LinearProgress(() => 0.5).SetThickness(8);
         using var ui = UITest.Mount(() => Column(thick).Theme(MaterialTheme.Light), new Size(320, 40));
         ui.RunUntilIdle();
 

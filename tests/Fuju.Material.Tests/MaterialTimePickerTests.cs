@@ -21,7 +21,7 @@ public sealed class MaterialTimePickerTests
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 15), false);
         using UITest ui = UITest.Mount(() => Column(Text("Open").Clickable(() => { }).Role(SemanticRole.Button).AccessibleName("Open")), new Size(640, 560));
-        MaterialTimePickerDialogSession session = MaterialTimePickerDialog.Show(ui.Host, state);
+        MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
         session.Picker.Mode = MaterialTimePickerDisplayMode.Input;
         ui.RunUntilIdle();
         ui.Focus(session.Picker.HourInput);
@@ -52,7 +52,7 @@ public sealed class MaterialTimePickerTests
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 15), true);
         using UITest ui = UITest.Mount(() => Column(Text("Open").Clickable(() => { }).Role(SemanticRole.Button).AccessibleName("Open")), new Size(640, 560));
-        MaterialTimePickerDialogSession session = MaterialTimePickerDialog.Show(ui.Host, state);
+        MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
         session.Picker.Mode = MaterialTimePickerDisplayMode.Input;
         ui.RunUntilIdle();
         ui.Focus(session.Picker.MinuteInput);
@@ -114,7 +114,7 @@ public sealed class MaterialTimePickerTests
         }
 
         var state = new MaterialTimePickerState(new TimeOnly(9, 5), false) { Mode = MaterialTimePickerDisplayMode.Input };
-        MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
         using UITest ui = UITest.Mount(() => Column(picker).Theme(MaterialTheme.Light), new Size(420, 340));
         Rect hourBounds = UITest.BoundsOf(picker.HourInput);
         Rect minuteBounds = UITest.BoundsOf(picker.MinuteInput);
@@ -193,7 +193,7 @@ public sealed class MaterialTimePickerTests
     public void PickerSwitchesHandsUpdatesValueAndExposesNamedAccessibleGroup()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 25), true);
-        MaterialTimePickerNode picker = MaterialTimePicker.Create(state, "Appointment time");
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state, "Appointment time");
         using UITest ui = UITest.Mount(() => Column(picker), new Size(400, 500));
         Assert.AreEqual(SemanticRole.Group, ui.FindAccessible(SemanticRole.Group, "Appointment time").Role);
         Assert.AreEqual("09:25", ui.FindAccessible(SemanticRole.Group, "Appointment time").Value);
@@ -212,7 +212,7 @@ public sealed class MaterialTimePickerTests
     public void DialHandShowsAnIntermediateFrameAndSnapsWhenMotionIsReduced()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 0), true);
-        MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
         using UITest ui = UITest.Mount(() => Column(picker), new Size(400, 500));
         Image before = ui.Capture();
         picker.SetTime(new TimeOnly(12, 0));
@@ -235,7 +235,7 @@ public sealed class MaterialTimePickerTests
     public void SwitchingThePeriodMorphsTheSelectorPill()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 25));
-        MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
         using UITest ui = UITest.Mount(() => Column(picker), new Size(420, 480));
         ui.RunUntilIdle();
         Node am = ui.FindByTestId("time-picker-period-clock-visual-am");
@@ -274,7 +274,7 @@ public sealed class MaterialTimePickerTests
     public void AHoveredSegmentDrawsItsStateLayerInsideItsOwnCorners()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 25));
-        MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
         using UITest ui = UITest.Mount(() => Column(picker).Theme(MaterialTheme.Light), new Size(420, 480));
         ui.RunUntilIdle();
         Node minute = ui.FindByTestId("time-picker-segment-minute");
@@ -293,7 +293,7 @@ public sealed class MaterialTimePickerTests
     public void TheDialNumberUnderTheHandIsDrawnInTheOnPrimaryRole()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 30));
-        MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
         using UITest ui = UITest.Mount(() => Column(picker).Theme(MaterialTheme.Light), new Size(420, 480));
         ui.RunUntilIdle();
         Rect dial = UITest.BoundsOf(picker.ClockFace);
@@ -337,19 +337,19 @@ public sealed class MaterialTimePickerTests
     [TestMethod]
     public void TimePickerTokensResolveToMaterialRolesAndSystemHighContrast()
     {
-        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHighest), MaterialTheme.Light.Get(Material3TimePickerTokens.Dial));
-        Assert.AreEqual(MaterialTheme.Dark.Get(MaterialColors.Primary), MaterialTheme.Dark.Get(Material3TimePickerTokens.Selected));
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHighest), MaterialTheme.Light.Get(MaterialTimePickerTokens.Dial));
+        Assert.AreEqual(MaterialTheme.Dark.Get(MaterialColors.Primary), MaterialTheme.Dark.Get(MaterialTimePickerTokens.Selected));
         var system = new HighContrastColors(Color.Rgb(1,2,3),Color.Rgb(4,5,6),Color.Rgb(7,8,9),Color.Rgb(10,11,12),Color.Rgb(13,14,15),Color.Rgb(16,17,18),Color.Rgb(19,20,21),Color.Rgb(22,23,24));
         Theme hc = Theme.Create(ThemeVariant.HighContrast, highContrast: system);
-        Assert.AreEqual(system.Highlight, hc.Get(Material3TimePickerTokens.Selected));
-        Assert.AreEqual(system.ButtonFace, hc.Get(Material3TimePickerTokens.Dial));
+        Assert.AreEqual(system.Highlight, hc.Get(MaterialTimePickerTokens.Selected));
+        Assert.AreEqual(system.ButtonFace, hc.Get(MaterialTimePickerTokens.Dial));
     }
 
     [TestMethod]
     public void ModeCrossfadeKeepsOnlyTheCurrentModeInFocusAndHonorsReducedMotion()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 25), true);
-        MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
         using UITest ui = UITest.Mount(() => Column(picker), new Size(420, 480));
 
         Image clock = ui.Capture();
@@ -412,7 +412,7 @@ public sealed class MaterialTimePickerTests
         format.AMDesignator = "vorm.";
         format.PMDesignator = "nachm.";
         var state = new MaterialTimePickerState(new TimeOnly(9, 5), false, System.Globalization.CultureInfo.InvariantCulture, format);
-        MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
         using UITest ui = UITest.Mount(() => Column(picker), new Size(400, 480));
         picker.Mode = MaterialTimePickerDisplayMode.Input;
 
@@ -445,7 +445,7 @@ public sealed class MaterialTimePickerTests
         foreach (Theme theme in new[] { MaterialTheme.Light, MaterialTheme.Dark })
         {
             var state = new MaterialTimePickerState(new TimeOnly(9, 30), false);
-            MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+            MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
             using UITest ui = UITest.Mount(() => Column(picker).Theme(theme), new Size(400, 360));
             picker.Mode = MaterialTimePickerDisplayMode.Input;
             ui.RunAnimations();
@@ -476,8 +476,8 @@ public sealed class MaterialTimePickerTests
             Assert.AreEqual(amVisual.Y, minute.Y);
 
             Image shot = ui.Capture();
-            Pixel selected = Pixel.Of(theme.Get(Material3TimePickerTokens.PeriodSelected));
-            Pixel unselected = Pixel.Of(theme.Get(Material3TimePickerTokens.PeriodUnselected));
+            Pixel selected = Pixel.Of(theme.Get(MaterialTimePickerTokens.PeriodSelected));
+            Pixel unselected = Pixel.Of(theme.Get(MaterialTimePickerTokens.PeriodUnselected));
             Assert.IsLessThan(3, Pixel.Distance(selected, shot[(int)(am.X + 4), (int)(am.Y + am.Height / 2)]), "AM uses updated selected container role");
             Assert.IsLessThan(3, Pixel.Distance(unselected, shot[(int)(pm.X + 4), (int)(pm.Y + pm.Height / 2)]), "PM uses updated unselected container role");
 
@@ -518,7 +518,7 @@ public sealed class MaterialTimePickerTests
         foreach (Size viewport in new[] { new Size(420, 480), new Size(220, 300) })
         {
             var state = new MaterialTimePickerState(new TimeOnly(9, 30), false);
-            MaterialTimePickerNode picker = MaterialTimePicker.Create(state).Direction(direction);
+            MaterialTimePickerNode picker = MaterialUI.TimePicker(state).Direction(direction);
             using UITest ui = UITest.Mount(() => Column(picker), viewport);
             for (int mode = 0; mode < 2; mode++)
             {
@@ -547,13 +547,13 @@ public sealed class MaterialTimePickerTests
     public void TwelveHourDialDoesNotPaintInactiveLabelsOverSelectorCenter()
     {
         var state = new MaterialTimePickerState(new TimeOnly(12, 0), false);
-        MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
         using UITest ui = UITest.Mount(() => Column(picker).Theme(MaterialTheme.Light), new Size(400, 480));
         ui.RunUntilIdle();
 
         Rect dial = UITest.BoundsOf(picker.ClockFace);
         Image image = ui.Capture();
-        Pixel dialColor = Pixel.Of(MaterialTheme.Light.Get(Material3TimePickerTokens.Dial));
+        Pixel dialColor = Pixel.Of(MaterialTheme.Light.Get(MaterialTimePickerTokens.Dial));
         int cx = (int)(dial.X + dial.Width / 2), cy = (int)(dial.Y + dial.Height / 2);
         int strayInk = 0;
         // The 12 o'clock hand runs upward from the center. This lower-right sample lies beyond the
@@ -569,11 +569,11 @@ public sealed class MaterialTimePickerTests
     public void ClockAndInputAdaptInCompactLandscapeAndRtlWithoutReversingClockwiseDial()
     {
         var state12 = new MaterialTimePickerState(new TimeOnly(10, 15), false);
-        MaterialTimePickerNode compact = MaterialTimePicker.Create(state12);
+        MaterialTimePickerNode compact = MaterialUI.TimePicker(state12);
         using (UITest ui = UITest.Mount(() => Column(compact.Width(220).Height(300)), new Size(220, 300)))
         {
             Assert.IsTrue(UITest.BoundsOf(compact.ClockFace).Width <= 220, "compact dial fits the available width");
-            Assert.IsTrue(UITest.BoundsOf(compact.ClockFace).Width < Material3TimePickerTokens.DialSize,
+            Assert.IsTrue(UITest.BoundsOf(compact.ClockFace).Width < MaterialTimePickerTokens.DialSize,
                 "compact dial scales below its token diameter");
             Assert.AreEqual(10, state12.Time.Hour);
             Node toInput = ui.FindByTestId<Node>("time-picker-mode-toggle-input");
@@ -596,14 +596,14 @@ public sealed class MaterialTimePickerTests
         }
 
         var state24 = new MaterialTimePickerState(new TimeOnly(22, 45), true);
-        MaterialTimePickerNode landscape = MaterialTimePicker.Create(state24).Direction(LayoutDirection.RightToLeft);
+        MaterialTimePickerNode landscape = MaterialUI.TimePicker(state24).Direction(LayoutDirection.RightToLeft);
         using (UITest ui = UITest.Mount(() => Column(landscape), new Size(800, 320)))
         {
             Rect dial = UITest.BoundsOf(landscape.ClockFace);
-            Assert.AreEqual(Material3TimePickerTokens.DialSize, dial.Width, "landscape keeps the full clock token size");
+            Assert.AreEqual(MaterialTimePickerTokens.DialSize, dial.Width, "landscape keeps the full clock token size");
             Assert.AreEqual("22:45", ui.FindAccessible(SemanticRole.Group, "Select time").Value);
             Assert.IsTrue(dial.X < 300, "RTL mirrors the logical horizontal arrangement and places the dial on the leading side");
-            ui.Drag(landscape.ClockFace, new Point(dial.X + dial.Width / 2 + Material3TimePickerTokens.DialInnerRadius,
+            ui.Drag(landscape.ClockFace, new Point(dial.X + dial.Width / 2 + MaterialTimePickerTokens.DialInnerRadius,
                 dial.Y + dial.Height / 2));
             Assert.AreEqual(15, state24.Time.Hour, "the inner right hand remains the clockwise three o'clock step (15) under RTL");
             landscape.Mode = MaterialTimePickerDisplayMode.Input;
@@ -619,7 +619,7 @@ public sealed class MaterialTimePickerTests
     public void ModeToggleIconAndAccessibleNameFollowTheTargetMode()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 30), true);
-        MaterialTimePickerNode picker = MaterialTimePicker.Create(state);
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
         using UITest ui = UITest.Mount(() => Column(picker), new Size(420, 480));
 
         Node toInputButton = ui.FindByTestId<Node>("time-picker-mode-toggle-input");
@@ -650,11 +650,11 @@ public sealed class MaterialTimePickerTests
     public void TwentyFourHourInnerHandAnimatesAngleAndRadiusAndSnapsForReducedMotionInRtl()
     {
         var state = new MaterialTimePickerState(new TimeOnly(11, 0), true);
-        MaterialTimePickerNode picker = MaterialTimePicker.Create(state).Direction(LayoutDirection.RightToLeft);
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state).Direction(LayoutDirection.RightToLeft);
         using UITest ui = UITest.Mount(() => Column(picker), new Size(500, 480));
         ui.Host.Clock.ReducesMotion = false;
         picker.Segment = MaterialTimePickerPart.Hour;
-        Assert.AreEqual((11f, Material3TimePickerTokens.DialLabelRadius, Material3TimePickerTokens.DialLabelRadius), DialHand(picker));
+        Assert.AreEqual((11f, MaterialTimePickerTokens.DialLabelRadius, MaterialTimePickerTokens.DialLabelRadius), DialHand(picker));
 
         picker.SetTime(new TimeOnly(15, 0));
         ui.RunUntilIdle();
@@ -664,13 +664,13 @@ public sealed class MaterialTimePickerTests
         Assert.AreEqual(MaterialTimePickerPart.Hour, picker.Segment, "an animation frame does not switch the active hand");
         (float enteringAngle, float enteringRadius, float enteringTarget) = DialHand(picker);
         Assert.IsTrue(enteringAngle > 11 && enteringAngle < 15, $"15:00 hand angle interpolates clockwise in RTL; got {enteringAngle}");
-        Assert.IsTrue(enteringRadius < Material3TimePickerTokens.DialLabelRadius && enteringRadius > Material3TimePickerTokens.DialInnerRadius,
+        Assert.IsTrue(enteringRadius < MaterialTimePickerTokens.DialLabelRadius && enteringRadius > MaterialTimePickerTokens.DialInnerRadius,
             $"15:00 selector radius animates toward the inner 12–23 ring; got {enteringRadius}, target={enteringTarget}, time={picker.Time}, part={picker.Segment}");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
         (float innerAngle, float innerRadius, float innerTarget) = DialHand(picker);
         Assert.AreEqual(15f, innerAngle, 0.01f);
-        Assert.AreEqual(Material3TimePickerTokens.DialInnerRadius, innerRadius, 0.01f);
-        Assert.AreEqual(Material3TimePickerTokens.DialInnerRadius, innerTarget, 0.01f);
+        Assert.AreEqual(MaterialTimePickerTokens.DialInnerRadius, innerRadius, 0.01f);
+        Assert.AreEqual(MaterialTimePickerTokens.DialInnerRadius, innerTarget, 0.01f);
 
         picker.SetTime(new TimeOnly(3, 0));
         ui.RunUntilIdle();
@@ -678,19 +678,19 @@ public sealed class MaterialTimePickerTests
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
         (float leavingAngle, float leavingRadius, _) = DialHand(picker);
         Assert.AreEqual(15f, leavingAngle, 0.01f, "the same clock angle remains continuous across 15:00 and 3:00");
-        Assert.IsTrue(leavingRadius > Material3TimePickerTokens.DialInnerRadius && leavingRadius < Material3TimePickerTokens.DialLabelRadius,
+        Assert.IsTrue(leavingRadius > MaterialTimePickerTokens.DialInnerRadius && leavingRadius < MaterialTimePickerTokens.DialLabelRadius,
             $"3:00 selector animates back to the outer ring; got {leavingRadius}");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
         (float outerAngle, float outerRadius, float outerTarget) = DialHand(picker);
         Assert.AreEqual(15f, outerAngle, 0.01f);
-        Assert.AreEqual(Material3TimePickerTokens.DialLabelRadius, outerRadius, 0.01f);
-        Assert.AreEqual(Material3TimePickerTokens.DialLabelRadius, outerTarget, 0.01f);
+        Assert.AreEqual(MaterialTimePickerTokens.DialLabelRadius, outerRadius, 0.01f);
+        Assert.AreEqual(MaterialTimePickerTokens.DialLabelRadius, outerTarget, 0.01f);
 
         ui.Host.Clock.ReducesMotion = true;
         picker.SetTime(new TimeOnly(15, 0));
         ui.RunUntilIdle();
         picker.Segment = MaterialTimePickerPart.Hour;
-        Assert.AreEqual((15f, Material3TimePickerTokens.DialInnerRadius, Material3TimePickerTokens.DialInnerRadius), DialHand(picker),
+        Assert.AreEqual((15f, MaterialTimePickerTokens.DialInnerRadius, MaterialTimePickerTokens.DialInnerRadius), DialHand(picker),
             "reduced motion snaps the hour hand and selector onto the inner ring");
     }
 
@@ -698,7 +698,7 @@ public sealed class MaterialTimePickerTests
     public void DisabledPickerBlocksPeriodAndKeyboardChangesAndDialogDraftCommitsOrCancelsWithFocusRestoration()
     {
         var disabledState = new MaterialTimePickerState(new TimeOnly(9, 30), false);
-        MaterialTimePickerNode disabled = MaterialTimePicker.Create(disabledState);
+        MaterialTimePickerNode disabled = MaterialUI.TimePicker(disabledState);
         disabled.IsEnabled = false;
         using (UITest ui = UITest.Mount(() => Column(disabled), new Size(400, 480)))
         {
@@ -715,7 +715,7 @@ public sealed class MaterialTimePickerTests
         using UITest dialogUi = UITest.Mount(() => Column(Text("Open").Clickable(() => { }).Role(SemanticRole.Button).AccessibleName("Open dialog")), new Size(640, 560));
         Node trigger = dialogUi.FindAccessible(SemanticRole.Button, "Open dialog").Node!;
         dialogUi.Focus(trigger);
-        MaterialTimePickerDialogSession cancelSession = MaterialTimePickerDialog.Show(dialogUi.Host, target,
+        MaterialTimePickerDialogSession cancelSession = MaterialUI.TimePickerDialog(dialogUi.Host, target,
             _ => confirmed++, () => cancelled++);
         Assert.AreEqual(1, dialogUi.Host.OverlayRoots.Length);
         Assert.IsNotNull(dialogUi.FindAccessible(SemanticRole.Dialog, "Select Time").Node);
@@ -748,7 +748,7 @@ public sealed class MaterialTimePickerTests
         Assert.AreEqual(0, dialogUi.Host.OverlayRoots.Length);
         Assert.AreSame(trigger, dialogUi.FocusedNode, "closing the modal restores the invoking control's focus");
 
-        MaterialTimePickerDialogSession confirmSession = MaterialTimePickerDialog.Show(dialogUi.Host, target, _ => confirmed++, () => cancelled++);
+        MaterialTimePickerDialogSession confirmSession = MaterialUI.TimePickerDialog(dialogUi.Host, target, _ => confirmed++, () => cancelled++);
         confirmSession.Picker.Mode = MaterialTimePickerDisplayMode.Input;
         dialogUi.Focus(confirmSession.Picker.HourInput);
         dialogUi.PressShortcut(Key.FromCodePoint('A'));
@@ -778,8 +778,8 @@ public sealed class MaterialTimePickerTests
     [TestMethod]
     public void TheDialogNamesTheFormItShows()
     {
-        Assert.AreEqual("Select Time", MaterialTimePickerDialog.TitleFor(MaterialTimePickerDisplayMode.Picker));
-        Assert.AreEqual("Enter Time", MaterialTimePickerDialog.TitleFor(MaterialTimePickerDisplayMode.Input));
+        Assert.AreEqual("Select Time", MaterialUI.TimePickerDialogTitle(MaterialTimePickerDisplayMode.Picker));
+        Assert.AreEqual("Enter Time", MaterialUI.TimePickerDialogTitle(MaterialTimePickerDisplayMode.Input));
     }
 
     [TestMethod]
@@ -791,7 +791,7 @@ public sealed class MaterialTimePickerTests
             Mode = MaterialTimePickerDisplayMode.Scroll,
         };
         using var ui = UITest.Mount(
-            () => MaterialTimePicker.Create(state).Theme(MaterialTheme.Light),
+            () => MaterialUI.TimePicker(state).Theme(MaterialTheme.Light),
             new Size(420, 420));
         ui.RunUntilIdle();
         Assert.AreEqual(new TimeOnly(9, 30), state.Time, "the wheels start on the picker's time");
@@ -827,7 +827,7 @@ public sealed class MaterialTimePickerTests
         AppTheme.ReducesMotion = true;
         var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: true);
         using var ui = UITest.Mount(
-            () => MaterialTimePicker.Create(state).Theme(MaterialTheme.Light),
+            () => MaterialUI.TimePicker(state).Theme(MaterialTheme.Light),
             new Size(420, 420));
         ui.RunUntilIdle();
 
@@ -850,7 +850,7 @@ public sealed class MaterialTimePickerTests
             Mode = MaterialTimePickerDisplayMode.Scroll,
         };
         using var ui = UITest.Mount(
-            () => MaterialTimePicker.Create(state).Theme(MaterialTheme.Dark),
+            () => MaterialUI.TimePicker(state).Theme(MaterialTheme.Dark),
             new Size(420, 420));
         ui.RunUntilIdle();
         Node hours = ui.FindByTestId("time-picker-scroll-hour");
@@ -895,7 +895,7 @@ public sealed class MaterialTimePickerTests
         AppTheme.ReducesMotion = true;
         var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false);
         using var ui = UITest.Mount(
-            () => MaterialTimePicker.Create(state).Theme(MaterialTheme.Light),
+            () => MaterialUI.TimePicker(state).Theme(MaterialTheme.Light),
             new Size(420, 420));
         ui.RunUntilIdle();
 
@@ -944,7 +944,7 @@ public sealed class MaterialTimePickerTests
             Mode = MaterialTimePickerDisplayMode.Scroll,
         };
         using var ui = UITest.Mount(
-            () => MaterialTimePicker.Create(state).Theme(MaterialTheme.Dark),
+            () => MaterialUI.TimePicker(state).Theme(MaterialTheme.Dark),
             new Size(420, 420));
         ui.RunUntilIdle();
 
@@ -975,7 +975,7 @@ public sealed class MaterialTimePickerTests
             Mode = MaterialTimePickerDisplayMode.Scroll,
         };
         using var ui = UITest.Mount(
-            () => MaterialTimePicker.Create(state).Theme(MaterialTheme.Dark),
+            () => MaterialUI.TimePicker(state).Theme(MaterialTheme.Dark),
             new Size(420, 420));
         ui.RunUntilIdle();
         Assert.AreEqual("09", CentreLabel(ui.FindByTestId("time-picker-scroll-hour")));

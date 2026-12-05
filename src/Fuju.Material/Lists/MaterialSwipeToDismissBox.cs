@@ -20,7 +20,7 @@ public static class MaterialSwipeToDismissBox
     /// <param name="enableStartToEnd">Whether a swipe towards the reading direction's end dismisses it.</param>
     /// <param name="enableEndToStart">Whether a swipe against the reading direction dismisses it.</param>
     /// <param name="gesturesEnabled">Whether the row can be dragged at all; the state still scriptable when it cannot.</param>
-    public static MaterialSwipeToDismissBoxNode Create(
+    internal static MaterialSwipeToDismissBoxNode Create(
         MaterialSwipeToDismissBoxState state,
         Node content,
         Node? background = null,

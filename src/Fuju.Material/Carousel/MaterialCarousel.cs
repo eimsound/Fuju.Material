@@ -19,7 +19,7 @@ public static class MaterialCarousel
     /// <param name="itemWidth">Stable width shared by every card in logical pixels.</param>
     /// <param name="accessibleName">Accessible name for the carousel region.</param>
     /// <param name="itemSpacing">Gap between items.</param>
-    public static Node Horizontal(Node[] items, float itemWidth = 140,
+    internal static Node Horizontal(Node[] items, float itemWidth = 140,
         string accessibleName = "Carousel", float itemSpacing = 8)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -188,7 +188,7 @@ public static class MaterialCarousel
     private const float MinimumCardWidth = 64;
 
     /// <summary>Horizontal carousel with free scrolling and no settling between scroll positions.</summary>
-    public static Node HorizontalUncontained(Node[] items, float itemWidth = 180,
+    internal static Node HorizontalUncontained(Node[] items, float itemWidth = 180,
         string accessibleName = "Carousel", float itemSpacing = 8)
     {
         Node snapped = Horizontal(items, itemWidth, accessibleName, itemSpacing);
@@ -198,12 +198,12 @@ public static class MaterialCarousel
     }
 
     /// <summary>Horizontal carousel with interpolated focal and compact card widths.</summary>
-    public static Node HorizontalMultiBrowse(Node[] items, float itemWidth = 180, float compactWidth = 96,
+    internal static Node HorizontalMultiBrowse(Node[] items, float itemWidth = 180, float compactWidth = 96,
         string accessibleName = "Carousel", float itemSpacing = 8)
         => CreateMultiBrowse(items, itemWidth, compactWidth, accessibleName, itemSpacing, hero: false);
 
     /// <summary>Horizontal carousel whose focal card is centered at each stable snap anchor.</summary>
-    public static Node HorizontalHero(Node[] items, float itemWidth = 260, float compactWidth = 120,
+    internal static Node HorizontalHero(Node[] items, float itemWidth = 260, float compactWidth = 120,
         string accessibleName = "Carousel", float itemSpacing = 8)
         => CreateMultiBrowse(items, itemWidth, compactWidth, accessibleName, itemSpacing, hero: true);
 

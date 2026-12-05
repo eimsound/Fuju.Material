@@ -33,7 +33,7 @@ public sealed class MaterialSurfaceTests
     [TestMethod]
     public void ASurfacePaintsItsFillAndPairsTheContentRole()
     {
-        MaterialSurfaceNode plain = MaterialSurface.Create(Stack().Width(120).Height(60));
+        MaterialSurfaceNode plain = MaterialUI.Surface(Stack().Width(120).Height(60));
         using (UITest ui = Show(plain))
         {
             Rect bounds = UITest.BoundsOf(plain);
@@ -42,7 +42,7 @@ public sealed class MaterialSurfaceTests
             Assert.AreEqual(MaterialColors.OnSurface, plain.ContentColor, "with on-surface content");
         }
 
-        MaterialSurfaceNode tinted = MaterialSurface.Create(Stack().Width(120).Height(60))
+        MaterialSurfaceNode tinted = MaterialUI.Surface(Stack().Width(120).Height(60))
             .Fill(MaterialColors.PrimaryContainer);
         using (UITest ui = Show(tinted))
         {
@@ -69,7 +69,7 @@ public sealed class MaterialSurfaceTests
     [TestMethod]
     public void TonalElevationTintsTheSurfaceRoleOnly()
     {
-        MaterialSurfaceNode tonal = MaterialSurface.Create(Stack().Width(120).Height(60))
+        MaterialSurfaceNode tonal = MaterialUI.Surface(Stack().Width(120).Height(60))
             .Tonal(MaterialElevation.Level3);
         using (UITest ui = Show(tonal))
         {
@@ -82,7 +82,7 @@ public sealed class MaterialSurfaceTests
         }
 
         // Any background other than the surface role keeps its own colour: Compose tints only the scheme's surface.
-        MaterialSurfaceNode container = MaterialSurface.Create(Stack().Width(120).Height(60))
+        MaterialSurfaceNode container = MaterialUI.Surface(Stack().Width(120).Height(60))
             .Fill(MaterialColors.SurfaceContainerLow).Tonal(MaterialElevation.Level3);
         using (UITest ui = Show(container))
         {
@@ -95,7 +95,7 @@ public sealed class MaterialSurfaceTests
     [TestMethod]
     public void TheCornerRoundsTheFillAndTheBorderIsDrawnAtItsWidth()
     {
-        MaterialSurfaceNode rounded = MaterialSurface.Create(Stack().Width(120).Height(60))
+        MaterialSurfaceNode rounded = MaterialUI.Surface(Stack().Width(120).Height(60))
             .Corner(MaterialCorners.ExtraLarge);
         using (UITest ui = Show(rounded))
         {
@@ -108,7 +108,7 @@ public sealed class MaterialSurfaceTests
                 "while the middle of its top edge is painted");
         }
 
-        MaterialSurfaceNode bordered = MaterialSurface.Create(Stack().Width(120).Height(60))
+        MaterialSurfaceNode bordered = MaterialUI.Surface(Stack().Width(120).Height(60))
             .Corner(MaterialCorners.Medium).Border(2, MaterialColors.Primary);
         using (UITest ui = Show(bordered))
         {
@@ -137,15 +137,15 @@ public sealed class MaterialSurfaceTests
         ];
 
         foreach ((ColorToken fill, ColorToken content) in pairs)
-            Assert.AreEqual(content, MaterialSurface.ContentColorFor(fill), $"{fill} is paired with {content}");
+            Assert.AreEqual(content, MaterialUI.SurfaceContentColor(fill), $"{fill} is paired with {content}");
     }
 
     [TestMethod]
     public void AClickableSurfaceIsAButtonWithPressFeedback()
     {
         int clicks = 0;
-        Node surface = MaterialSurface.Clickable(
-            MaterialSurface.Create(Stack().Width(120).Height(60)), () => clicks++, "Open details");
+        Node surface = MaterialUI.ClickableSurface(
+            MaterialUI.Surface(Stack().Width(120).Height(60)), () => clicks++, "Open details");
         using UITest ui = Show(surface);
         ui.RunUntilIdle();
 
@@ -178,8 +178,8 @@ public sealed class MaterialSurfaceTests
     {
         var selected = new Signal<bool>(false);
         int changes = 0;
-        Node surface = MaterialSurface.Selectable(
-            MaterialSurface.Create(Stack().Width(120).Height(60)), () => selected.Value,
+        Node surface = MaterialUI.SelectableSurface(
+            MaterialUI.Surface(Stack().Width(120).Height(60)), () => selected.Value,
             value => { selected.Value = value; changes++; }, "Remember me");
         using UITest ui = Show(surface);
         ui.RunUntilIdle();
@@ -204,8 +204,8 @@ public sealed class MaterialSurfaceTests
     public void ASurfaceRefusesAnEmptyName()
     {
         Assert.ThrowsExactly<ArgumentException>(() =>
-            MaterialSurface.Clickable(MaterialSurface.Create(Stack()), static () => { }, " "));
+            MaterialUI.ClickableSurface(MaterialUI.Surface(Stack()), static () => { }, " "));
         Assert.ThrowsExactly<ArgumentException>(() =>
-            MaterialSurface.Selectable(MaterialSurface.Create(Stack()), static () => false, static _ => { }, ""));
+            MaterialUI.SelectableSurface(MaterialUI.Surface(Stack()), static () => false, static _ => { }, ""));
     }
 }

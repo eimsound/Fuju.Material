@@ -8,3 +8,4 @@ artifacts/
 
 # Local agent instructions: written for the machine, not for the repository.
 AGENTS.md
+.openidea/

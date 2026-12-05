@@ -24,7 +24,7 @@ public sealed class MaterialSheetsTests
         hidden.IsVisible = false;
         Node disabled = Stack(Text("Disabled")).Focusable().Enabled(false).Role(SemanticRole.Button).AccessibleName("Disabled action");
         Node action = Stack(Text("Inside")).MinHeight(48).Clickable(() => { }).Focusable().Role(SemanticRole.Button).AccessibleName("Inside action");
-        Node trigger = Trigger("Open", () => sheet = MaterialBottomSheet.Show(WindowHost.Current!, Row(hidden, disabled, action), "Options"));
+        Node trigger = Trigger("Open", () => sheet = MaterialUI.ModalBottomSheet(WindowHost.Current!, Row(hidden, disabled, action), "Options"));
         using var ui = UITest.Mount(() => Column(trigger), new Size(480, 640));
         Assert.IsTrue(ui.Focus(trigger));
         ui.Click(trigger);
@@ -51,7 +51,7 @@ public sealed class MaterialSheetsTests
     {
         MaterialSheetSession? sheet = null;
         int callbacks = 0, backgroundClicks = 0;
-        Node trigger = Trigger("Open", () => sheet = MaterialBottomSheet.Show(WindowHost.Current!, Stack(Text("No controls")), "Notice", () => callbacks++));
+        Node trigger = Trigger("Open", () => sheet = MaterialUI.ModalBottomSheet(WindowHost.Current!, Stack(Text("No controls")), "Notice", () => callbacks++));
         Node background = Stack(Text("Behind")).MinHeight(64).Clickable(() => backgroundClicks++);
         using var ui = UITest.Mount(() => Column(trigger, background), new Size(480, 640));
         ui.Focus(trigger);
@@ -74,7 +74,7 @@ public sealed class MaterialSheetsTests
     public void BottomAndSideSheetsRespectBoundsAndMirrorInRtl()
     {
         MaterialSheetSession? bottom = null;
-        Node trigger = Trigger("Bottom", () => bottom = MaterialBottomSheet.Show(WindowHost.Current!, Stack(Text("Tall")), "Bottom"));
+        Node trigger = Trigger("Bottom", () => bottom = MaterialUI.ModalBottomSheet(WindowHost.Current!, Stack(Text("Tall")), "Bottom"));
         using (var ui = UITest.Mount(() => Column(trigger), new Size(480, 640)))
         {
             ui.Click(trigger);
@@ -86,7 +86,7 @@ public sealed class MaterialSheetsTests
         }
 
         bottom = null;
-        trigger = Trigger("Wide bottom", () => bottom = MaterialBottomSheet.Show(WindowHost.Current!, Stack(Text("Wide")), "Wide"));
+        trigger = Trigger("Wide bottom", () => bottom = MaterialUI.ModalBottomSheet(WindowHost.Current!, Stack(Text("Wide")), "Wide"));
         using (var wide = UITest.Mount(() => Column(trigger), new Size(800, 600)))
         {
             wide.Click(trigger);
@@ -105,7 +105,7 @@ public sealed class MaterialSheetsTests
     public void BottomHandleDragDismissesDownwardAndSideHandleDismissesOutward()
     {
         MaterialSheetSession? bottom = null;
-        Node trigger = Trigger("Open", () => bottom = MaterialBottomSheet.Show(WindowHost.Current!, Row(Stack(Text("Inside")).MinHeight(48).Clickable(() => { }))));
+        Node trigger = Trigger("Open", () => bottom = MaterialUI.ModalBottomSheet(WindowHost.Current!, Row(Stack(Text("Inside")).MinHeight(48).Clickable(() => { }))));
         using (var ui = UITest.Mount(() => Column(trigger), new Size(480, 640)))
         {
             ui.Click(trigger);
@@ -115,7 +115,7 @@ public sealed class MaterialSheetsTests
         }
 
         MaterialSheetSession? side = null;
-        trigger = Trigger("Open side", () => side = MaterialSideSheet.ShowModal(WindowHost.Current!, Row(Stack(Text("Inside")).MinHeight(48).Clickable(() => { })), rightToLeft: true));
+        trigger = Trigger("Open side", () => side = MaterialUI.ModalSideSheet(WindowHost.Current!, Row(Stack(Text("Inside")).MinHeight(48).Clickable(() => { })), rightToLeft: true));
         using var rtl = UITest.Mount(() => Column(trigger), new Size(480, 640));
         rtl.Click(trigger);
         Rect sidePanel = UITest.BoundsOf(rtl.FindByTestId("material-side-sheet"));
@@ -128,7 +128,7 @@ public sealed class MaterialSheetsTests
     {
         Node content = Row(Stack(Text("Reusable")).Focusable().Role(SemanticRole.Button).AccessibleName("Reusable"));
         MaterialSheetSession? session = null;
-        Node trigger = Trigger("Open", () => session = MaterialBottomSheet.Show(WindowHost.Current!, content, "Reusable sheet"));
+        Node trigger = Trigger("Open", () => session = MaterialUI.ModalBottomSheet(WindowHost.Current!, content, "Reusable sheet"));
         using var ui = UITest.Mount(() => Column(trigger), new Size(480, 640));
         ui.Click(trigger); session!.Close(); session.Close(); session.Dispose();
         Assert.IsTrue(trigger.IsFocused);
@@ -156,7 +156,7 @@ public sealed class MaterialSheetsTests
     {
         Node body = Stack(Text("Main")).Width(300).Height(100);
         Node sheet = Stack(Text("Sheet")).Width(200).Height(80);
-        Node root = MaterialBottomSheet.Standard(body, sheet);
+        Node root = MaterialUI.BottomSheet(body, sheet);
         using var ui = UITest.Mount(() => root, new Size(480, 300));
         Rect bodyBounds = UITest.BoundsOf(body), sheetBounds = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
         Assert.AreEqual(0f, bodyBounds.Y, .1f);
@@ -172,7 +172,7 @@ public sealed class MaterialSheetsTests
         var state = new MaterialBottomSheetState();
         Node body = Stack(Text("Main")).Width(300).Height(100);
         Node sheet = Stack(Text("Sheet")).Width(200).Height(500);
-        using var ui = UITest.Mount(() => MaterialBottomSheet.Standard(body, sheet, state), new Size(800, 600));
+        using var ui = UITest.Mount(() => MaterialUI.BottomSheet(body, sheet, state), new Size(800, 600));
         ui.Host.Clock.ReducesMotion = false;
         Rect initial = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
         Assert.AreEqual(640f, initial.Width, .1f);
@@ -200,7 +200,7 @@ public sealed class MaterialSheetsTests
         var narrowState = new MaterialBottomSheetState();
         Node narrowBody = Stack(Text("Main"));
         Node narrowSheet = Stack(Text("Sheet"));
-        using var narrow = UITest.Mount(() => MaterialBottomSheet.Standard(narrowBody, narrowSheet, narrowState), new Size(320, 240));
+        using var narrow = UITest.Mount(() => MaterialUI.BottomSheet(narrowBody, narrowSheet, narrowState), new Size(320, 240));
         Rect narrowPanel = UITest.BoundsOf(narrow.FindByTestId("material-sheet-surface"));
         Assert.AreEqual(0f, narrowPanel.X, .1f);
         Assert.AreEqual(320f, narrowPanel.Width, .1f);
@@ -212,7 +212,7 @@ public sealed class MaterialSheetsTests
         AppTheme.ReducesMotion = false;
         MaterialSheetSession? session = null;
         int dismissed = 0;
-        Node trigger = Trigger("Open", () => session = MaterialBottomSheet.Show(WindowHost.Current!, Stack(Text("Modal body")), "Animated", () => dismissed++));
+        Node trigger = Trigger("Open", () => session = MaterialUI.ModalBottomSheet(WindowHost.Current!, Stack(Text("Modal body")), "Animated", () => dismissed++));
         Node behind = Stack(Text("Behind")).MinHeight(48).Focusable().Role(SemanticRole.Button).AccessibleName("Behind");
         using var ui = UITest.Mount(() => Column(trigger, behind), new Size(400, 500));
         ui.Host.Clock.ReducesMotion = false;
@@ -261,7 +261,7 @@ public sealed class MaterialSheetsTests
         AppTheme.ReducesMotion = false;
         MaterialSheetSession? session = null;
         Node content = Stack(Text("Dispose body"));
-        Node trigger = Trigger("Open", () => session = MaterialBottomSheet.Show(WindowHost.Current!, content, "Dispose"));
+        Node trigger = Trigger("Open", () => session = MaterialUI.ModalBottomSheet(WindowHost.Current!, content, "Dispose"));
         using var ui = UITest.Mount(() => Column(trigger), new Size(360, 480));
         ui.Host.Clock.ReducesMotion = false;
         ui.Focus(trigger); ui.Click(trigger);
@@ -287,7 +287,7 @@ public sealed class MaterialSheetsTests
         int panelActions = 0, backgroundActions = 0, dismissed = 0;
         Node action = Stack(Text("Panel action")).MinHeight(48).Clickable(() => panelActions++).Focusable()
             .Role(SemanticRole.Button).AccessibleName("Panel action");
-        Node trigger = Trigger("Open", () => session = MaterialSideSheet.ShowModal(WindowHost.Current!, Row(action), "Side", () => dismissed++));
+        Node trigger = Trigger("Open", () => session = MaterialUI.ModalSideSheet(WindowHost.Current!, Row(action), "Side", () => dismissed++));
         Node background = Stack(Text("Background")).MinHeight(48).Clickable(() => backgroundActions++).Focusable();
         using var ui = UITest.Mount(() => Column(trigger, background), new Size(520, 400));
         ui.Host.Clock.ReducesMotion = false;
@@ -323,8 +323,8 @@ public sealed class MaterialSheetsTests
     public void StandardSideSheetCloseInvokesCallerAndPanelActivationDoesNotDismissModal()
     {
         int standardCloses = 0;
-        Node panel = MaterialSideSheet.Standard(Stack(Text("Body")),
-            Column(Text("Side"), MaterialButton.Text("Close", () => standardCloses++).TestId("side-close")));
+        Node panel = MaterialUI.SideSheet(Stack(Text("Body")),
+            Column(Text("Side"), MaterialUI.TextButton("Close", () => standardCloses++).TestId("side-close")));
         using (var standard = UITest.Mount(() => panel, new Size(480, 300)))
         {
             standard.Click(standard.FindByTestId("side-close"));
@@ -335,7 +335,7 @@ public sealed class MaterialSheetsTests
         int insideClicks = 0;
         Node action = Stack(Text("Inside action")).MinHeight(48).Clickable(() => insideClicks++).Focusable()
             .Role(SemanticRole.Button).AccessibleName("Inside action");
-        Node trigger = Trigger("Open side", () => modal = MaterialSideSheet.ShowModal(WindowHost.Current!, Row(action)));
+        Node trigger = Trigger("Open side", () => modal = MaterialUI.ModalSideSheet(WindowHost.Current!, Row(action)));
         using var ui = UITest.Mount(() => Column(trigger), new Size(480, 400));
         ui.Click(trigger); ui.Click(action);
         Assert.AreEqual(1, insideClicks);
@@ -347,7 +347,7 @@ public sealed class MaterialSheetsTests
     public void ModalSideSheetInheritsRtlForPlacementAndOutwardDrag()
     {
         MaterialSheetSession? session = null;
-        Node trigger = Trigger("Open RTL side", () => session = MaterialSideSheet.ShowModal(WindowHost.Current!, Row(Stack(Text("Side body")).MinHeight(48).Focusable())));
+        Node trigger = Trigger("Open RTL side", () => session = MaterialUI.ModalSideSheet(WindowHost.Current!, Row(Stack(Text("Side body")).MinHeight(48).Focusable())));
         using var ui = UITest.Mount(() => Column(trigger), new Size(480, 360));
         ui.Host.Direction = LayoutDirection.RightToLeft;
         ui.Click(trigger);
@@ -363,7 +363,7 @@ public sealed class MaterialSheetsTests
     {
         Node content = Stack(Text("Content")).Width(200).Height(100);
         Node sheet = Stack(Text("Panel")).Width(100).Height(100);
-        using (var ui = UITest.Mount(() => MaterialSideSheet.Standard(content, sheet, rightToLeft), new Size(400, 200)))
+        using (var ui = UITest.Mount(() => MaterialUI.SideSheet(content, sheet, rightToLeft), new Size(400, 200)))
         {
             Rect body = UITest.BoundsOf(content), panel = UITest.BoundsOf(sheet);
             Assert.IsTrue(expectedTrailing ? panel.X > body.X : panel.X < body.X, $"side position must mirror: body=({body.X},{body.Y},{body.Width},{body.Height}), panel=({panel.X},{panel.Y},{panel.Width},{panel.Height})");
@@ -371,7 +371,7 @@ public sealed class MaterialSheetsTests
         }
         content = Stack(Text("Content")).Width(200).Height(100);
         sheet = Stack(Text("Panel")).Width(100).Height(100);
-        using var narrow = UITest.Mount(() => MaterialSideSheet.Standard(content, sheet, rightToLeft), new Size(240, 200));
+        using var narrow = UITest.Mount(() => MaterialUI.SideSheet(content, sheet, rightToLeft), new Size(240, 200));
         Rect c = UITest.BoundsOf(content), s = UITest.BoundsOf(sheet);
         Assert.IsTrue(c.X >= 0 && s.X >= 0 && c.Right <= 240 && s.Right <= 240, $"narrow standard sheet does not overflow: content={c}, sheet={s}");
     }
@@ -384,8 +384,8 @@ public sealed class MaterialSheetsTests
         Node content = Column(Enumerable.Range(0, 12).Select(i => (Node)Stack(Text($"Option {i}")).MinHeight(48)).Append(last).ToArray());
         MaterialSheetSession? session = null;
         Node trigger = Trigger("Open", () => session = isSide
-            ? MaterialSideSheet.ShowModal(WindowHost.Current!, content, "Options")
-            : MaterialBottomSheet.Show(WindowHost.Current!, content, "Options"));
+            ? MaterialUI.ModalSideSheet(WindowHost.Current!, content, "Options")
+            : MaterialUI.ModalBottomSheet(WindowHost.Current!, content, "Options"));
         using var ui = UITest.Mount(() => Column(trigger), new Size(360, 190));
         ui.Click(trigger);
         ScrollViewNode scroll = (ScrollViewNode)ui.FindByTestId("material-sheet-scroll");
@@ -407,7 +407,7 @@ public sealed class MaterialSheetsTests
         using UITest ui = UITest.Mount(() => { host = WindowHost.Current!; return Column(); }, new Size(420, 640));
         ui.RunUntilIdle();
 
-        using var session = MaterialBottomSheet.Show(host, Column(Text("Sheet content")).Padding(16));
+        using var session = MaterialUI.ModalBottomSheet(host, Column(Text("Sheet content")).Padding(16));
         ui.RunAnimations();
 
         Node handle = ui.FindByTestId("material-sheet-drag-handle");
@@ -437,7 +437,7 @@ public sealed class MaterialSheetsTests
     public void ADraggedModalSheetFollowsThePointerAndRestsWhereItIsLeft()
     {
         MaterialSheetSession? sheet = null;
-        Node trigger = Trigger("Open", () => sheet = MaterialBottomSheet.Show(WindowHost.Current!, Stack(Text("No controls")).MinHeight(200)));
+        Node trigger = Trigger("Open", () => sheet = MaterialUI.ModalBottomSheet(WindowHost.Current!, Stack(Text("No controls")).MinHeight(200)));
         using var ui = UITest.Mount(() => Column(trigger), new Size(480, 640));
         ui.Click(trigger);
         ui.RunAnimations();
@@ -472,7 +472,7 @@ public sealed class MaterialSheetsTests
     public void AModalSheetIsThrownAwayOnceADragRetractsMostOfIt()
     {
         MaterialSheetSession? sheet = null;
-        Node trigger = Trigger("Open", () => sheet = MaterialBottomSheet.Show(WindowHost.Current!, Stack(Text("No controls")).MinHeight(200)));
+        Node trigger = Trigger("Open", () => sheet = MaterialUI.ModalBottomSheet(WindowHost.Current!, Stack(Text("No controls")).MinHeight(200)));
         using var ui = UITest.Mount(() => Column(trigger), new Size(480, 640));
         ui.Click(trigger);
         ui.RunAnimations();
@@ -492,7 +492,7 @@ public sealed class MaterialSheetsTests
     public void DraggingTheStandardSheetsHandleLeavesItAtTheHeightItWasReleasedAt()
     {
         var state = new MaterialBottomSheetState();
-        Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16),
+        Node sheet = MaterialUI.BottomSheet(Column(Text("Main")).Padding(16),
             Column(Text("Body")).Padding(16), state).Height(400);
         using var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460));
         ui.RunUntilIdle();
@@ -530,7 +530,7 @@ public sealed class MaterialSheetsTests
     public void TheModalSheetHeaderHoldsOnlyItsDragHandle()
     {
         MaterialSheetSession? sheet = null;
-        Node trigger = Trigger("Open", () => sheet = MaterialBottomSheet.Show(WindowHost.Current!, Column(Text("Result")).Padding(16)));
+        Node trigger = Trigger("Open", () => sheet = MaterialUI.ModalBottomSheet(WindowHost.Current!, Column(Text("Result")).Padding(16)));
         using var ui = UITest.Mount(() => Column(trigger), new Size(640, 640));
         ui.Click(trigger);
         ui.RunAnimations();
@@ -558,7 +558,7 @@ public sealed class MaterialSheetsTests
     public void TheStandardSheetHeaderCentresItsHandle()
     {
         var state = new MaterialBottomSheetState();
-        Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16),
+        Node sheet = MaterialUI.BottomSheet(Column(Text("Main")).Padding(16),
             Column(Text("Body")).Padding(16), state).Height(400);
         using var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460));
         ui.RunUntilIdle();
@@ -588,7 +588,7 @@ public sealed class MaterialSheetsTests
 
         // A standard sheet with a taller peek stop.
         var state = new MaterialBottomSheetState();
-        Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16), Column(Text("Body")).Padding(16), state, metrics).Height(400);
+        Node sheet = MaterialUI.BottomSheet(Column(Text("Main")).Padding(16), Column(Text("Body")).Padding(16), state, metrics).Height(400);
         using (var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460)))
         {
             ui.RunUntilIdle();
@@ -598,7 +598,7 @@ public sealed class MaterialSheetsTests
 
         // A modal sheet that a short pull dismisses, because its retract share is small.
         MaterialSheetSession? modal = null;
-        Node trigger = Trigger("Open", () => modal = MaterialBottomSheet.Show(WindowHost.Current!,
+        Node trigger = Trigger("Open", () => modal = MaterialUI.ModalBottomSheet(WindowHost.Current!,
             Stack(Text("No controls")).MinHeight(200), metrics: metrics));
         using (var ui = UITest.Mount(() => Column(trigger), new Size(480, 640)))
         {
@@ -623,7 +623,7 @@ public sealed class MaterialSheetsTests
     public void TheStandardSheetSettlesOnTheStopsTheReferenceNames()
     {
         var state = new MaterialBottomSheetState();
-        Node sheet = MaterialBottomSheet.Standard(Column(Text("Main")).Padding(16),
+        Node sheet = MaterialUI.BottomSheet(Column(Text("Main")).Padding(16),
             Column(Text("Body")).Padding(16), state).Height(400);
         using var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460));
         ui.RunUntilIdle();
@@ -667,7 +667,7 @@ public sealed class MaterialSheetsTests
     {
         Node page = Stack(Text("Page").Padding(16)).TestId("side-page");
         Node panel = Stack(Text("Side").Padding(16)).TestId("side-panel");
-        using var ui = UITest.Mount(() => MaterialSideSheet.Standard(page, panel).Theme(MaterialTheme.Light),
+        using var ui = UITest.Mount(() => MaterialUI.SideSheet(page, panel).Theme(MaterialTheme.Light),
             new Size(900, 400));
         ui.RunUntilIdle();
 

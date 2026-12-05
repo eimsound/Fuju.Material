@@ -34,11 +34,11 @@ public static class MaterialChip
     public const float IconGap = 8;
 
     /// <summary>Creates an Assist chip for a contextual action.</summary>
-    public static Node Assist(string label, Action onClick, VectorPath? leadingIcon = null, VectorPath? trailingIcon = null, bool elevated = false) =>
+    internal static Node Assist(string label, Action onClick, VectorPath? leadingIcon = null, VectorPath? trailingIcon = null, bool elevated = false) =>
         Build(label, onClick, leadingIcon, trailingIcon, null, null, Kind.Assist, elevated);
 
     /// <summary>Creates an elevated Assist chip with a surface-container-low fill and level-1 elevation.</summary>
-    public static Node ElevatedAssist(string label, Action onClick, VectorPath? leadingIcon = null, VectorPath? trailingIcon = null) =>
+    internal static Node ElevatedAssist(string label, Action onClick, VectorPath? leadingIcon = null, VectorPath? trailingIcon = null) =>
         Assist(label, onClick, leadingIcon, trailingIcon, elevated: true);
 
     /// <summary>Creates a Filter chip whose checked state is supplied by <paramref name="isSelected"/>.</summary>
@@ -48,7 +48,7 @@ public static class MaterialChip
     /// <param name="leadingIcon">Optional leading icon, commonly a checkmark when selected.</param>
     /// <param name="trailingIcon">Optional decorative trailing icon.</param>
     /// <param name="elevated">Uses the elevated surface treatment when true.</param>
-    public static Node Filter(string label, Func<bool> isSelected, Action<bool> onSelectedChange, VectorPath? leadingIcon = null, VectorPath? trailingIcon = null, bool elevated = false)
+    internal static Node Filter(string label, Func<bool> isSelected, Action<bool> onSelectedChange, VectorPath? leadingIcon = null, VectorPath? trailingIcon = null, bool elevated = false)
     {
         ArgumentNullException.ThrowIfNull(isSelected);
         ArgumentNullException.ThrowIfNull(onSelectedChange);
@@ -56,7 +56,7 @@ public static class MaterialChip
     }
 
     /// <summary>Creates an elevated Filter chip.</summary>
-    public static Node ElevatedFilter(string label, Func<bool> isSelected, Action<bool> onSelectedChange, VectorPath? leadingIcon = null, VectorPath? trailingIcon = null) =>
+    internal static Node ElevatedFilter(string label, Func<bool> isSelected, Action<bool> onSelectedChange, VectorPath? leadingIcon = null, VectorPath? trailingIcon = null) =>
         Filter(label, isSelected, onSelectedChange, leadingIcon, trailingIcon, elevated: true);
 
     /// <summary>Creates an Input chip with explicit selection and a separate trailing removal action.</summary>
@@ -67,7 +67,7 @@ public static class MaterialChip
     /// <param name="removeIcon">The visible glyph for the independent remove button.</param>
     /// <param name="leadingIcon">Optional leading icon.</param>
     /// <remarks>The body and remove actions each reserve a separate 48×48 target, so the label-free minimum width is 96 px. The label and optional leading slot add to that width; use a horizontally scrollable or otherwise sufficiently wide container when needed.</remarks>
-    public static Node Input(string label, Func<bool> isSelected, Action<bool> onSelectedChange, Action onRemove, VectorPath removeIcon, VectorPath? leadingIcon = null)
+    internal static Node Input(string label, Func<bool> isSelected, Action<bool> onSelectedChange, Action onRemove, VectorPath removeIcon, VectorPath? leadingIcon = null)
     {
         ArgumentNullException.ThrowIfNull(isSelected);
         ArgumentNullException.ThrowIfNull(onSelectedChange);
@@ -78,11 +78,11 @@ public static class MaterialChip
     }
 
     /// <summary>Creates a Suggestion chip for a contextual suggestion.</summary>
-    public static Node Suggestion(string label, Action onClick, VectorPath? leadingIcon = null) =>
+    internal static Node Suggestion(string label, Action onClick, VectorPath? leadingIcon = null) =>
         Build(label, onClick, leadingIcon, null, null, null, Kind.Suggestion, false);
 
     /// <summary>Creates an elevated Suggestion chip with a surface-container-low fill and level-1 elevation.</summary>
-    public static Node ElevatedSuggestion(string label, Action onClick, VectorPath? leadingIcon = null) =>
+    internal static Node ElevatedSuggestion(string label, Action onClick, VectorPath? leadingIcon = null) =>
         Build(label, onClick, leadingIcon, null, null, null, Kind.Suggestion, true);
 
     private static Node Build(string label, Action? onClick, VectorPath? leadingIcon, VectorPath? trailingIcon,

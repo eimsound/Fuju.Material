@@ -32,7 +32,7 @@ sealed partial class NavigationBarPage : Component
     {
         MaterialNavigationEntry[] centeredEntries = Entries[..3];
         Node ShortAt(MaterialNavigationIconPosition position, MaterialShortNavigationArrangement arrangement,
-            MaterialNavigationEntry[] entries) => MaterialNavigationBar.CreateShort(
+            MaterialNavigationEntry[] entries) => MaterialUI.ShortNavigationBar(
                 () => Selection, value => Selection = value, entries, position, arrangement)
             .Direction(() => Rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight)
             .Width(width);
@@ -45,7 +45,7 @@ sealed partial class NavigationBarPage : Component
 
         return Show(() => Short,
             ShortBar,
-            () => MaterialNavigationBar.Create(() => Selection, value => Selection = value, Entries)
+            () => MaterialUI.NavigationBar(() => Selection, value => Selection = value, Entries)
                 .Direction(() => Rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight)
                 .Width(width));
     }
@@ -54,23 +54,23 @@ sealed partial class NavigationBarPage : Component
         Example("Standard and short navigation bars", Column(
             Column(
                 Row(
-                    MaterialButton.FilledTonalToggle("Short", () => Short, value => Short = value),
-                    MaterialButton.FilledTonalToggle("Icon at start", () => Start, value => Start = value).Enabled(() => Short),
-                    MaterialButton.FilledTonalToggle("Centered", () => Centered, value => Centered = value).Enabled(() => Short))
+                    MaterialUI.FilledTonalToggleButton("Short", () => Short, value => Short = value),
+                    MaterialUI.FilledTonalToggleButton("Icon at start", () => Start, value => Start = value).Enabled(() => Short),
+                    MaterialUI.FilledTonalToggleButton("Centered", () => Centered, value => Centered = value).Enabled(() => Short))
                     .Gap(4).AlignItems(Align.Center),
                 Row(
-                    MaterialButton.FilledTonalToggle("Narrow width", () => Narrow, value => Narrow = value),
-                    MaterialButton.FilledTonalToggle("Right to left", () => Rtl, value => Rtl = value))
+                    MaterialUI.FilledTonalToggleButton("Narrow width", () => Narrow, value => Narrow = value),
+                    MaterialUI.FilledTonalToggleButton("Right to left", () => Rtl, value => Rtl = value))
                     .Gap(4).AlignItems(Align.Center))
                 .Gap(4).AlignItems(Align.Start),
             Show(() => Narrow, () => Bar(320), () => Bar(420)),
             Column(
                 Text(() => "Selected destination: " + Entries[Selection].Label).TestId("navigation-bar-selection"),
-                MaterialButton.Text("Set selection to Saved", () => Selection = 2))
+                MaterialUI.TextButton("Set selection to Saved", () => Selection = 2))
                 .Gap(6).AlignItems(Align.Start))
             .Gap(12).AlignItems(Align.Start)),
         Example("Labels shown for the selection only", Column(
-            MaterialNavigationBar.Create(() => Selection, value => Selection = value, Entries, alwaysShowLabel: false)
+            MaterialUI.NavigationBar(() => Selection, value => Selection = value, Entries, alwaysShowLabel: false)
                 .Width(420),
             Text(() => "Selected destination: " + Entries[Selection].Label))
             .Gap(12).AlignItems(Align.Start)));

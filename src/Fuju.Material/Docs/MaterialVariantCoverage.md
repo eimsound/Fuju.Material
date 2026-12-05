@@ -13,28 +13,28 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 
 | Family | Reference entry points | Fuju |
 |---|---|---|
-| Buttons | `Button`, `ElevatedButton`, `FilledTonalButton`, `OutlinedButton`, `TextButton`, sizes XS–XL, round/square, toggle forms | `MaterialButton` + `*Toggle`, `MaterialButtonSize`, `MaterialButtonVariant` ✔ |
-| Icon buttons | `IconButton`, `Filled*`, `FilledTonal*`, `Outlined*`, toggles, sizes XS–XL, narrow/uniform/wide | `MaterialIconButton` + `*Toggle`, `MaterialIconButtonSize` ✔ |
-| FAB (icon) | `Small`, `FloatingActionButton`, `Medium`, `Large`, three colour sets | `MaterialFab.Small/Standard/Medium/Large` + presets ✔ |
-| FAB menu | `FloatingActionButtonMenu` | `MaterialFabMenu` ✔ |
-| Chips | `Assist`, `Filter`, `Input`, `Suggestion`, each with `Elevated*` | `MaterialChip` all eight ✔ |
-| Cards | `Card`, `ElevatedCard`, `OutlinedCard` | `MaterialCard.Filled/Elevated/Outlined` ✔ |
-| Checkbox / radio / switch | boolean + tri-state; thumb icon | `MaterialCheckbox` (incl. `bool?`), `MaterialRadioButton`, `MaterialSwitch` (`WithIcon`) ✔ |
-| Split button | four treatments, five sizes, integrated menu | `MaterialSplitButton` ✔ |
-| Button group | standard/connected, overflow indicator | `MaterialButtonGroup` (incl. `StandardWithOverflow`) ✔ |
-| Segmented button | single/multi choice | `MaterialSegmentedButton` ✔ |
-| Badge / divider / snackbar | dot + count; horizontal/vertical; action + close | ✔ (badge misses the four-character cap, see §2) |
-| Tabs | primary/secondary, fixed/scrollable | `MaterialTabRow` (`MaterialTabKind`, `MaterialTabLayout`) ✔ |
-| Drawer | permanent, dismissible, modal | `MaterialNavigationDrawer` ✔ |
-| Navigation bar | baseline tall + `ShortNavigationBar` | `Create`, `CreateShort` ✔ |
-| Navigation rail | collapsed, expanded, modal | `Create`, `CreateAnimated`, `ShowModal` ✔ |
-| Progress | linear/circular, determinate/indeterminate, wavy | `MaterialProgress` four factories ✔ (fixed 4 px thickness, see §2) |
-| Loading indicator | uncontained/contained, determinate/indeterminate, seven-shape morph | `MaterialLoadingIndicator` ✔ |
-| Dialogs | `AlertDialog`, `BasicAlertDialog`, full-screen | `MaterialDialog.Show` / `ShowFullScreen` ✔ |
-| Sheets | bottom standard/modal, side standard/modal | `MaterialBottomSheet`, `MaterialSideSheet` ✔ (no drag handle, see §2) |
-| Date picker | docked calendar, modal calendar, modal text input, range | `MaterialDatePicker`, `MaterialDatePickerDocked`, `MaterialDateRangePicker`, `MaterialDatePickerDialog` ✔ |
-| Carousel | snapshot free-scroll, multi-browse, hero | `MaterialCarousel.Horizontal/HorizontalUncontained/HorizontalMultiBrowse/HorizontalHero` ◐ (§2) |
-| Tooltip | `PlainTooltip`, `RichTooltip` | plain through `MaterialDesign.ToolTip`, rich through `MaterialRichTooltip` ✔ |
+| Buttons | `Button`, `ElevatedButton`, `FilledTonalButton`, `OutlinedButton`, `TextButton`, sizes XS–XL, round/square, toggle forms | `MaterialUI.Button`, the five named buttons and their `…ToggleButton` forms, `MaterialButtonSize`, `MaterialButtonVariant` ✔ |
+| Icon buttons | `IconButton`, `Filled*`, `FilledTonal*`, `Outlined*`, toggles, sizes XS–XL, narrow/uniform/wide | `MaterialUI.IconButton`, the filled/tonal/outlined and `…ToggleIconButton` forms, `MaterialIconButtonSize` ✔ |
+| FAB (icon) | `Small`, `FloatingActionButton`, `Medium`, `Large`, three colour sets | `MaterialUI.SmallFab`, `Fab`, `MediumFab`, `LargeFab`, `ExtendedFab`, `ShapedFab` + presets ✔ |
+| FAB menu | `FloatingActionButtonMenu` | `MaterialUI.FabMenu` ✔ |
+| Chips | `Assist`, `Filter`, `Input`, `Suggestion`, each with `Elevated*` | `MaterialUI.AssistChip`, `FilterChip`, `InputChip`, `SuggestionChip` and their elevated forms ✔ |
+| Cards | `Card`, `ElevatedCard`, `OutlinedCard` | `MaterialUI.FilledCard`, `ElevatedCard`, `OutlinedCard` ✔ |
+| Checkbox / radio / switch | boolean + tri-state; thumb icon | `MaterialUI.Checkbox` (incl. `bool?`), `RadioButton`, `Switch`, `SwitchWithIcon` ✔ |
+| Split button | four treatments, five sizes, integrated menu | `MaterialUI.SplitButton` and the four treatments ✔ |
+| Button group | standard/connected, overflow indicator | `MaterialUI.ButtonGroup`, `ButtonGroupWithOverflow`, `ConnectedButtonGroup` ✔ |
+| Segmented button | single/multi choice | `MaterialUI.SingleChoiceSegmentedButton`, `MultiChoiceSegmentedButton` ✔ |
+| Badge / divider / snackbar | dot + count; horizontal/vertical; action + close | `MaterialUI.DotBadge`, `ValueBadge`, `CountBadge`, `HorizontalDivider`, `VerticalDivider`, `Snackbar` ✔ (badge misses the four-character cap, see §2) |
+| Tabs | primary/secondary, fixed/scrollable | `MaterialUI.TabRow` (`MaterialTabKind`, `MaterialTabLayout`) ✔ |
+| Drawer | permanent, dismissible, modal | `MaterialUI.PermanentNavigationDrawer`, `DismissibleNavigationDrawer`, `ModalNavigationDrawer` ✔ |
+| Navigation bar | baseline tall + `ShortNavigationBar` | `MaterialUI.NavigationBar`, `ShortNavigationBar` ✔ |
+| Navigation rail | collapsed, expanded, modal | `MaterialUI.NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `ModalNavigationRail` ✔ |
+| Progress | linear/circular, determinate/indeterminate, wavy | `MaterialUI.LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress` ✔ (fixed 4 px thickness, see §2) |
+| Loading indicator | uncontained/contained, determinate/indeterminate, seven-shape morph | `MaterialUI.DeterminateLoadingIndicator`, `IndeterminateLoadingIndicator` and their `Contained…` forms ✔ |
+| Dialogs | `AlertDialog`, `BasicAlertDialog`, full-screen | `MaterialUI.Dialog`, `FullScreenDialog` ✔ |
+| Sheets | bottom standard/modal, side standard/modal | `MaterialUI.BottomSheet`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet` ✔ (no drag handle, see §2) |
+| Date picker | docked calendar, modal calendar, modal text input, range | `MaterialUI.DatePicker`, `DockedDatePicker`, `DateRangePicker`, `DockedDateRangePicker`, `DatePickerDialog`, `DateRangePickerDialog` ✔ |
+| Carousel | snapshot free-scroll, multi-browse, hero | `MaterialUI.HorizontalCarousel`, `UncontainedCarousel`, `MultiBrowseCarousel`, `HeroCarousel` ◐ (§2) |
+| Tooltip | `PlainTooltip`, `RichTooltip` | plain through `MaterialDesign.ToolTip`, rich through `MaterialUI.RichTooltip` ✔ |
 
 ## 2. Forms missing inside a family we already ship
 
@@ -57,7 +57,7 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 | Navigation bar | **Medium-window horizontal items** | `ShortNavigationBar.kt` (EqualWeight/Centered arrangement) | ◐ — arrangement is caller-selected, no breakpoint | Verified pending in the official audit |
 | List item | **Radio / single-select mode**, explicit multi-action rows | `ListItem.kt` selectable/checkable variants | ◐ — `Selectable` always uses CheckBox role | Single-choice lists announce the wrong role |
 | Carousel | **Parallax scroll effect**, mixed-aspect uncontained, full-screen layout | `carousel/CarouselParallaxScrollEffect.kt`, `Strategy.kt` | ✘ | Items resize without the reference's parallax |
-| Time picker | **Scroll picker** (`TimeScroll` with cyclic `ScrollField` pages), horizontal side-by-side layout | `TimePicker.kt`, `ScrollField.kt` | ✘ — dial + input only | Overview lists scroll as a first-class variant |
+| Time picker | **Scroll picker** (`TimeScroll` with cyclic `ScrollField` pages), horizontal side-by-side layout | `TimePicker.kt`, `ScrollField.kt` | ✔ — `MaterialTimePickerDisplayMode.Scroll`, two wheels beside the period | — |
 | Time picker | **Scroll/`VerticalPeriodToggle` alignment** — the two periods share one container shape split top/bottom | `TimePicker.kt:2687,2960` | ◐ — two independent pills with 4 dp gap | Visual difference on the clock column |
 | Badge | **Four-character cap** (`99+`-style truncation enforced) | `Badge.kt` | ✘ — arbitrary text accepted | A long count can widen the badge without limit |
 | Checkbox | **Error state** styling | `Checkbox.kt` tokens | ✘ | No error visual for invalid forms |
@@ -66,7 +66,8 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 
 | Reference file | What it provides | Why it matters here |
 |---|---|---|
-| `Scrollbar.kt`, `ScrollField.kt` | Scroll indicator; cyclic snapping field | Desktop scroll affordance; scroll picker needs `ScrollField` |
+| `Scrollbar.kt` | Scroll indicator | Desktop scroll affordance |
+| `ScrollField.kt` | Cyclic snapping field | ✅ `MaterialScrollFieldNode` |
 | `SwipeToDismissBox.kt` | Swipe-to-dismiss with anchors, background slots | ✅ `MaterialSwipeToDismissBox` |
 | `SecureTextField.kt` | Password field with obfuscation and reveal | Forms |
 | `DragHandle.kt` / `SheetDefaults.kt` | Sheet handle with Button semantics and defaults | Sheet accessibility |
@@ -93,7 +94,7 @@ Consequences today:
 - `MaterialSurface.Shape` and `MaterialCard`'s shaped overloads take a polygon. A shaped component draws nothing outside
   its outline: its press is the state layer, filled to the shape, and the growing ripple circle is not drawn at all. Clipping
   to an arbitrary path would bring the circle back — tracked as eimsound/Fuju#2.
-- A FAB takes a polygon through `MaterialFab.Shaped`, drawn as its outline at any of the standard sizes.
+- A FAB takes a polygon through `MaterialUI.ShapedFab`, drawn as its outline at any of the standard sizes.
 - The toggle button and the sheets still take radius tokens only.
 
 ## 5. Motion gaps
@@ -104,7 +105,7 @@ Consequences today:
 | Carousel parallax + snap strategies | `carousel/CarouselParallaxScrollEffect.kt`, `Strategy.kt` | ✘ |
 | Swipe to dismiss | `SwipeToDismissBox.kt` | ✅ |
 | Sheet partial-expand anchors | `SheetState` anchors | ◐ — two stops, no anchor API |
-| Time picker scroll fling/settle | `ScrollField.kt` | ✘ (no scroll picker) |
+| Time picker scroll fling/settle | `ScrollField.kt` | ◐ — snap settle on drag, wheel and keys; no fling |
 | Shape morphing between polygons | `MaterialCorners` + `RoundedPolygon` morph | ✘ (§4) |
 
 Everything else sampled in the audit (button press morph, toggle corners, ripple, state layers, indicator springs,
@@ -148,5 +149,5 @@ test live in [MaterialVariantTodo.md](MaterialVariantTodo.md).
 9. **Search docked/top/contained** — completes the Search family.
 10. **Progress variable thickness**, **badge cap**, **list radio mode**, **checkbox error state** — small, isolated fixes.
 11. **`MaterialCorners` polygon family** — enables polygon morphing and future shape parameters; largest single item.
-12. **Carousel parallax**, **swipe to dismiss**, **FAB scroll transform**, **scroll picker** — motion-heavy items, each a
-    component of its own.
+12. **Carousel parallax**, **swipe to dismiss**, **FAB scroll transform** — motion-heavy items, each a component of its
+    own.

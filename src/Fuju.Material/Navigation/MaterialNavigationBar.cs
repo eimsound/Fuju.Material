@@ -21,11 +21,11 @@ public static class MaterialNavigationBar
     public const float TallContainerHeight = 80;
 
     /// <summary>Creates the standard bar: vertically stacked icon and label, with selected indicator and single selection.</summary>
-    public static Node Create(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries,
+    internal static Node Create(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries,
         bool alwaysShowLabel = true, string accessibleName = "Primary navigation") =>
         Reactive.Untracked(() => Build(selectedIndex, onSelected, entries, false, alwaysShowLabel, MaterialNavigationIconPosition.Top, MaterialShortNavigationArrangement.EqualWeight, accessibleName));
     /// <summary>Creates the short bar with top or start-positioned icons and equal-weight or centered arrangement.</summary>
-    public static Node CreateShort(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries,
+    internal static Node CreateShort(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries,
         MaterialNavigationIconPosition iconPosition = MaterialNavigationIconPosition.Top,
         MaterialShortNavigationArrangement arrangement = MaterialShortNavigationArrangement.EqualWeight,
         string accessibleName = "Primary navigation") =>

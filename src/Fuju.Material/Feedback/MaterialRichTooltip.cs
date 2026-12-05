@@ -12,7 +12,7 @@ namespace Fuju.Material;
 public static class MaterialRichTooltip
 {
     /// <summary>Attaches an anchored, nonmodal rich tooltip controlled by <paramref name="state"/>.</summary>
-    public static PopupNode Create(Node anchor, MaterialRichTooltipState state, Func<Node> contentFactory)
+    internal static PopupNode Create(Node anchor, MaterialRichTooltipState state, Func<Node> contentFactory)
     {
         ArgumentNullException.ThrowIfNull(anchor); ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(contentFactory);
@@ -57,7 +57,7 @@ public static class MaterialRichTooltip
 
     /// <summary>Builds one rich tooltip surface. Call from <see cref="Create"/>'s content factory so every opening
     /// gets fresh nodes.</summary>
-    public static Node Surface(Node title, Node content, Node action, Action close)
+    internal static Node Surface(Node title, Node content, Node action, Action close)
     {
         ArgumentNullException.ThrowIfNull(title); ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(action); ArgumentNullException.ThrowIfNull(close);

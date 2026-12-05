@@ -21,7 +21,7 @@ public sealed class MaterialNavigationRailTests
         {
             MaterialModalNavigationRailSession? session = null;
             int backgroundClicks = 0;
-            Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session = MaterialNavigationRail.ShowModal(
+            Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session = MaterialUI.ModalNavigationRail(
                 WindowHost.Current!, () => 0, _ => { }, [MaterialNavigationRailEntry.Destination("Home")]));
             Node background = Stack(Text("Background")).Width(96).Height(96).Focusable().Clickable(() => backgroundClicks++);
             using UITest ui = UITest.Mount(() => Row(trigger, Spacer().Grow(), background).Direction(direction), new Size(500, 360));
@@ -72,7 +72,7 @@ public sealed class MaterialNavigationRailTests
             {
                 MaterialModalNavigationRailSession? session = null;
                 int backgroundClicks = 0;
-                Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session ??= MaterialNavigationRail.ShowModal(
+                Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session ??= MaterialUI.ModalNavigationRail(
                     WindowHost.Current!, () => 0, _ => { }, [MaterialNavigationRailEntry.Destination("Home")]));
                 Node background = Stack(Text("Background")).Width(96).Height(96).Focusable().Clickable(() => backgroundClicks++);
                 using UITest ui = UITest.Mount(() => Row(trigger, Spacer().Grow(), background).Direction(direction), new Size(500, 360));
@@ -113,7 +113,7 @@ public sealed class MaterialNavigationRailTests
         try
         {
             MaterialModalNavigationRailSession? session = null;
-            Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session ??= MaterialNavigationRail.ShowModal(
+            Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session ??= MaterialUI.ModalNavigationRail(
                 WindowHost.Current!, () => 0, _ => { }, [MaterialNavigationRailEntry.Destination("Home")]));
             using var ui = UITest.Mount(() => Row(trigger, Spacer().Grow(), Stack(Text("Behind")).Width(96).Height(96)), new Size(500, 360));
             ui.Host.Clock.ReducesMotion = false;
@@ -155,7 +155,7 @@ public sealed class MaterialNavigationRailTests
         {
             var expanded = new Signal<bool>(false);
             var selected = new Signal<int>(0);
-            Node rail = MaterialNavigationRail.CreateAnimated(() => expanded.Value, () => selected.Value,
+            Node rail = MaterialUI.AnimatedNavigationRail(() => expanded.Value, () => selected.Value,
                 i => selected.Value = i, [MaterialNavigationRailEntry.Destination("Home"),
                     MaterialNavigationRailEntry.Destination("Library")]);
             using UITest ui = UITest.Mount(() => Row(rail), new Size(420, 320));
@@ -190,7 +190,7 @@ public sealed class MaterialNavigationRailTests
         {
             var expanded = new Signal<bool>(false);
             var selected = new Signal<int>(0);
-            Node rail = MaterialNavigationRail.CreateAnimated(() => expanded.Value, () => selected.Value,
+            Node rail = MaterialUI.AnimatedNavigationRail(() => expanded.Value, () => selected.Value,
                 i => selected.Value = i, [MaterialNavigationRailEntry.Destination("Home"),
                     MaterialNavigationRailEntry.Destination("Library")], expandedWidth: 320);
             using UITest ui = UITest.Mount(() => Row(rail).Direction(LayoutDirection.RightToLeft), new Size(400, 300));
@@ -269,7 +269,7 @@ public sealed class MaterialNavigationRailTests
             var selected = new Signal<int>(10);
             MaterialNavigationRailEntry[] entries = [.. Enumerable.Range(0, 12)
                 .Select(i => MaterialNavigationRailEntry.Destination($"Page {i}"))];
-            Node rail = MaterialNavigationRail.CreateAnimated(() => expanded.Value, () => selected.Value,
+            Node rail = MaterialUI.AnimatedNavigationRail(() => expanded.Value, () => selected.Value,
                 i => selected.Value = i, entries, expandedWidth: 320);
             using UITest ui = UITest.Mount(() => Row(rail), new Size(400, 240));
             var scroll = (ScrollViewNode)ui.Find<Node>(node => node is ScrollViewNode)!;
@@ -304,7 +304,7 @@ public sealed class MaterialNavigationRailTests
         using var ui = UITest.Mount(() => Column(Dynamic(() =>
             {
                 builds++;
-                return rail = MaterialNavigationRail.Create(() => selected.Value, i => selected.Value = i, entries).Height(200);
+                return rail = MaterialUI.NavigationRail(() => selected.Value, i => selected.Value = i, entries).Height(200);
             })), new Size(200, 320));
         ui.RunUntilIdle();
         Node first = rail;
@@ -333,7 +333,7 @@ public sealed class MaterialNavigationRailTests
         try
         {
             var selected = new Signal<int>(0);
-            Node rail = MaterialNavigationRail.Create(() => selected.Value, i => selected.Value = i,
+            Node rail = MaterialUI.NavigationRail(() => selected.Value, i => selected.Value = i,
                 [MaterialNavigationRailEntry.Destination("Home"), MaterialNavigationRailEntry.Destination("Library")]);
             using UITest ui = UITest.Mount(() => Row(rail).Theme(MaterialTheme.Light), new Size(280, 260));
             Node item = ui.FindAccessible(SemanticRole.Tab, "Library").Node!;
@@ -394,7 +394,7 @@ public sealed class MaterialNavigationRailTests
             MaterialNavigationRailEntry.Destination("Components", isEnabled: false),
             MaterialNavigationRailEntry.Destination("Patterns"),
         ];
-        Node rail = MaterialNavigationRail.Create(() => selected.Value, i => selected.Value = i, entries,
+        Node rail = MaterialUI.NavigationRail(() => selected.Value, i => selected.Value = i, entries,
             MaterialNavigationRailMode.Expanded);
 
         using UITest ui = UITest.Mount(() => Row(rail), new Size(400, 500));
@@ -420,7 +420,7 @@ public sealed class MaterialNavigationRailTests
     public void CollapsedRailKeepsDestinationLabelsAccessible()
     {
         var selected = new Signal<int>(0);
-        Node rail = MaterialNavigationRail.Create(() => selected.Value, i => selected.Value = i,
+        Node rail = MaterialUI.NavigationRail(() => selected.Value, i => selected.Value = i,
             [MaterialNavigationRailEntry.Destination("Overview")]);
 
         using UITest ui = UITest.Mount(() => Row(rail), new Size(160, 240));
@@ -433,7 +433,7 @@ public sealed class MaterialNavigationRailTests
     public void ClickingADestinationUpdatesReactiveSelection()
     {
         var selected = new Signal<int>(-1);
-        Node rail = MaterialNavigationRail.Create(() => selected.Value, i => selected.Value = i,
+        Node rail = MaterialUI.NavigationRail(() => selected.Value, i => selected.Value = i,
             [MaterialNavigationRailEntry.Destination("Overview")]);
 
         using UITest ui = UITest.Mount(() => Row(rail).Direction(LayoutDirection.RightToLeft), new Size(240, 200));
@@ -451,7 +451,7 @@ public sealed class MaterialNavigationRailTests
         try
         {
             var state = new MaterialWideNavigationRailState();
-            Node rail = MaterialNavigationRail.Wide(state, () => 0, _ => { },
+            Node rail = MaterialUI.WideNavigationRail(state, () => 0, _ => { },
                 [MaterialNavigationRailEntry.Destination("Inbox", Glyphs.Checkmark),
                  MaterialNavigationRailEntry.Destination("Archive")]).Height(240).TestId("wide-rail");
             using UITest ui = UITest.Mount(() => Column(rail).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
@@ -503,7 +503,7 @@ public sealed class MaterialNavigationRailTests
         try
         {
             var expanded = new Signal<bool>(false);
-            Node rail = MaterialNavigationRail.CreateAnimated(() => expanded.Value, () => 1, _ => { },
+            Node rail = MaterialUI.AnimatedNavigationRail(() => expanded.Value, () => 1, _ => { },
                 [MaterialNavigationRailEntry.Destination("Inbox", Glyphs.Checkmark),
                  MaterialNavigationRailEntry.Destination("Archive", Glyphs.Checkmark)]).Height(300);
             using UITest ui = UITest.Mount(() => Row(rail), new Size(480, 340));

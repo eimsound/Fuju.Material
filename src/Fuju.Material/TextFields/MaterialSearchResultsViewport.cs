@@ -27,8 +27,6 @@ internal sealed class MaterialSearchResultsViewport : Layout, IAnimator
         AddChild(content);
     }
 
-    internal float CurrentHeight => _height;
-
     internal void RetargetOwnerHeight(float ownerHeight) => SetExpanded(_owner.IsExpanded, ownerHeight);
 
     protected override void OnMount()

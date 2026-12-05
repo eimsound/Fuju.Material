@@ -17,7 +17,7 @@ public sealed class MaterialChipTests
     public void AssistAndSuggestionExposeTheirNamesAndInvokeFromKeyboardAndAccessibility()
     {
         int calls = 0;
-        Node assist = MaterialChip.Assist("Assist", () => calls++);
+        Node assist = MaterialUI.AssistChip("Assist", () => calls++);
         using (var ui = UITest.Mount(() => Column(assist).Padding(16), new Size(260, 120)))
         {
             Assert.AreEqual(MaterialChip.Height, assist.Bounds.Height, 0.01f);
@@ -30,7 +30,7 @@ public sealed class MaterialChipTests
             Assert.AreEqual(2, calls);
         }
 
-        Node suggestion = MaterialChip.ElevatedSuggestion("Suggestion", () => calls++);
+        Node suggestion = MaterialUI.ElevatedSuggestionChip("Suggestion", () => calls++);
         using var second = UITest.Mount(() => Column(suggestion).Padding(16), new Size(260, 120));
         Assert.AreEqual("Suggestion", second.FindAccessible(SemanticRole.Button, "Suggestion").Name);
     }
@@ -39,7 +39,7 @@ public sealed class MaterialChipTests
     public void FilterExposesCheckedStateAndTogglesOnClickAndKeyboard()
     {
         var selected = new Signal<bool>(false);
-        Node filter = MaterialChip.Filter("Recent", () => selected.Value, value => selected.Value = value);
+        Node filter = MaterialUI.FilterChip("Recent", () => selected.Value, value => selected.Value = value);
         using var ui = UITest.Mount(() => Column(filter).Padding(16), new Size(260, 120));
 
         AccessibleElement item = ui.FindAccessible(SemanticRole.CheckBox, "Recent");
@@ -58,7 +58,7 @@ public sealed class MaterialChipTests
     public void DisabledFilterIsDisabledToAssistiveTechnologyAndDoesNotChange()
     {
         var selected = new Signal<bool>(false);
-        Node filter = MaterialChip.Filter("Disabled filter", () => selected.Value, value => selected.Value = value);
+        Node filter = MaterialUI.FilterChip("Disabled filter", () => selected.Value, value => selected.Value = value);
         filter.Enabled(false);
         using var ui = UITest.Mount(() => Column(filter).Padding(16), new Size(260, 120));
 
@@ -74,7 +74,7 @@ public sealed class MaterialChipTests
         foreach (Theme theme in new[] { MaterialTheme.Light, MaterialTheme.Dark, MaterialTheme.HighContrast })
         {
             var selected = new Signal<bool>(true);
-            Node filter = MaterialChip.Filter("Theme filter", () => selected.Value, value => selected.Value = value);
+            Node filter = MaterialUI.FilterChip("Theme filter", () => selected.Value, value => selected.Value = value);
             using var ui = UITest.Mount(() => Column(filter).Padding(16).Theme(theme), new Size(260, 120));
             Assert.IsTrue(ui.FindAccessible(SemanticRole.CheckBox, "Theme filter").Toggled);
             _ = theme.Get(MaterialColors.SecondaryContainer);
@@ -90,7 +90,7 @@ public sealed class MaterialChipTests
         int bodyCalls = 0;
         int removeCalls = 0;
         VectorPath close = Glyphs.Checkmark;
-        Node input = MaterialChip.Input("Recipient", () => selected.Value,
+        Node input = MaterialUI.InputChip("Recipient", () => selected.Value,
             value => { bodyCalls++; selected.Value = value; }, () => removeCalls++, close);
         using var ui = UITest.Mount(() => Column(input).Padding(16), new Size(320, 120));
 
@@ -113,7 +113,7 @@ public sealed class MaterialChipTests
         var selected = new Signal<bool>(false);
         int bodyCalls = 0;
         int removeCalls = 0;
-        Node input = MaterialChip.Input("File", () => selected.Value,
+        Node input = MaterialUI.InputChip("File", () => selected.Value,
             value => { bodyCalls++; selected.Value = value; }, () => removeCalls++, Glyphs.Checkmark);
         using var ui = UITest.Mount(() => Column(input).Padding(16), new Size(300, 120));
         Node remove = input.Children[2];
@@ -144,7 +144,7 @@ public sealed class MaterialChipTests
     public void InputRemovalTargetsStaySeparateAndTheCapsulePaintCoversBothActions()
     {
         var selected = new Signal<bool>(false);
-        Node input = MaterialChip.Input("Recipient", () => selected.Value, value => selected.Value = value,
+        Node input = MaterialUI.InputChip("Recipient", () => selected.Value, value => selected.Value = value,
             static () => { }, Glyphs.Checkmark);
         using var ui = UITest.Mount(() => Column(input).Padding(16).Theme(MaterialTheme.Light), new Size(320, 120));
         Node surface = input.Children[0];
@@ -217,9 +217,9 @@ public sealed class MaterialChipTests
     {
         var selected = new Signal<bool>(false);
         int bodyCalls = 0, removeCalls = 0, neighborCalls = 0;
-        Node input = MaterialChip.Input("File", () => selected.Value,
+        Node input = MaterialUI.InputChip("File", () => selected.Value,
             value => { bodyCalls++; selected.Value = value; }, () => removeCalls++, Glyphs.Checkmark);
-        Node neighbor = MaterialButton.Filled("Neighbor", () => neighborCalls++);
+        Node neighbor = MaterialUI.FilledButton("Neighbor", () => neighborCalls++);
         using (var ui = UITest.Mount(() => Row(input, neighbor).Gap(8).Padding(8).AlignItems(Align.Center), new Size(280, 100)))
         {
             Rect remove = UITest.BoundsOf(input.Children[2]);
@@ -249,9 +249,9 @@ public sealed class MaterialChipTests
 
         selected.Value = false;
         bodyCalls = removeCalls = neighborCalls = 0;
-        input = MaterialChip.Input("File", () => selected.Value,
+        input = MaterialUI.InputChip("File", () => selected.Value,
             value => { bodyCalls++; selected.Value = value; }, () => removeCalls++, Glyphs.Checkmark);
-        neighbor = MaterialButton.Filled("Neighbor", () => neighborCalls++);
+        neighbor = MaterialUI.FilledButton("Neighbor", () => neighborCalls++);
         using (var ui = UITest.Mount(() => Row(input, neighbor).Gap(8).Padding(8), new Size(280, 100)))
         {
             Node body = input.Children[1];
@@ -279,7 +279,7 @@ public sealed class MaterialChipTests
     {
         var selected = new Signal<bool>(false);
         int bodyCalls = 0, removeCalls = 0;
-        Node input = MaterialChip.Input("Recipient", () => selected.Value,
+        Node input = MaterialUI.InputChip("Recipient", () => selected.Value,
             value => { bodyCalls++; selected.Value = value; }, () => removeCalls++, Glyphs.Checkmark,
             leadingIcon: Glyphs.ChevronStart);
         using (var ui = UITest.Mount(() => Column(input).Padding(4).Direction(LayoutDirection.RightToLeft), new Size(180, 100)))
@@ -302,9 +302,9 @@ public sealed class MaterialChipTests
             AssertHasSurfaceQuad(ui, shell, MaterialTheme.Light.Get(MaterialColors.Surface), 12);
         }
 
-        Node narrowInput = MaterialChip.Input("Recipient", static () => false, static _ => { }, static () => { }, Glyphs.Checkmark);
+        Node narrowInput = MaterialUI.InputChip("Recipient", static () => false, static _ => { }, static () => { }, Glyphs.Checkmark);
         float naturalLabelWidth;
-        using (var wideUi = UITest.Mount(() => Column(MaterialChip.Input("Recipient", static () => false, static _ => { },
+        using (var wideUi = UITest.Mount(() => Column(MaterialUI.InputChip("Recipient", static () => false, static _ => { },
             static () => { }, Glyphs.Checkmark)).Padding(4), new Size(240, 100)))
             naturalLabelWidth = UITest.BoundsOf(wideUi.FindByText("Recipient")).Width;
         using (var narrowUi = UITest.Mount(() => Column(narrowInput).Padding(4), new Size(128, 100)))
@@ -320,7 +320,7 @@ public sealed class MaterialChipTests
 
         selected.Value = false;
         bodyCalls = removeCalls = 0;
-        input = MaterialChip.Input("Disabled", () => selected.Value,
+        input = MaterialUI.InputChip("Disabled", () => selected.Value,
             value => { bodyCalls++; selected.Value = value; }, () => removeCalls++, Glyphs.Checkmark);
         input.IsEnabled = false;
         using var disabledUi = UITest.Mount(() => Column(input).Padding(8), new Size(240, 100));
@@ -362,7 +362,7 @@ public sealed class MaterialChipTests
     public void FilterSelectionChangesItsMaterialContainerAndExpressiveShape()
     {
         var selected = new Signal<bool>(false);
-        Node filter = MaterialChip.Filter("Starred", () => selected.Value, value => selected.Value = value);
+        Node filter = MaterialUI.FilterChip("Starred", () => selected.Value, value => selected.Value = value);
         using var ui = UITest.Mount(() => Column(filter).Padding(16).Theme(MaterialTheme.Light), new Size(260, 120));
         Rect bounds = UITest.BoundsOf(filter);
         float unselectedRadius = 0;
@@ -399,7 +399,7 @@ public sealed class MaterialChipTests
     {
         AppTheme.ReducesMotion = true;
         var selected = new Signal<bool>(false);
-        Node filter = MaterialChip.Filter("Reduced motion", () => selected.Value, value => selected.Value = value);
+        Node filter = MaterialUI.FilterChip("Reduced motion", () => selected.Value, value => selected.Value = value);
         using var ui = UITest.Mount(() => Column(filter).Padding(16), new Size(260, 120));
         Rect bounds = UITest.BoundsOf(filter);
 
@@ -418,7 +418,7 @@ public sealed class MaterialChipTests
     {
         var selected = new Signal<bool>(false);
         int removes = 0;
-        Node input = MaterialChip.Input("Recipient", () => selected.Value, value => selected.Value = value,
+        Node input = MaterialUI.InputChip("Recipient", () => selected.Value, value => selected.Value = value,
             () => removes++, Glyphs.Checkmark);
         using var ui = UITest.Mount(() => Column(input).Padding(16), new Size(320, 120));
         Node surface = input.Children[0];
@@ -459,14 +459,14 @@ public sealed class MaterialChipTests
     {
         var selected = new Signal<bool>(false);
         VectorPath mark = Glyphs.Checkmark;
-        Node filter = MaterialChip.Filter("Unread", () => selected.Value, value => selected.Value = value, leadingIcon: mark);
+        Node filter = MaterialUI.FilterChip("Unread", () => selected.Value, value => selected.Value = value, leadingIcon: mark);
         using (var ui = UITest.Mount(() => Column(filter).Padding(16).Direction(LayoutDirection.RightToLeft), new Size(280, 120)))
         {
             Node content = filter.Children[1];
             Assert.IsTrue(content.Children[0].Bounds.X > content.Children[1].Bounds.X, "the leading icon mirrors to the right");
         }
 
-        Node input = MaterialChip.Input("Recipient", () => selected.Value, value => selected.Value = value,
+        Node input = MaterialUI.InputChip("Recipient", () => selected.Value, value => selected.Value = value,
             static () => { }, Glyphs.Checkmark, Glyphs.ChevronStart);
         using var inputUi = UITest.Mount(() => Column(input).Padding(16).Direction(LayoutDirection.RightToLeft), new Size(300, 120));
         Node inputContent = input.Children[1].Children[0].Children[1];

@@ -37,19 +37,20 @@ them to `AppTheme.Light`/`Dark` or use `.Theme(MaterialTheme.Light)` on one subt
 aliases of Material roles, so a theme override of `MaterialColors.Primary`, for example, also updates
 `ThemeColors.Accent`. Using a Material theme as a subtree does not replace the application's design or presenters.
 
-Material controls are explicit package factories. Use `MaterialButton.Filled(...)` and its sibling factories, or
-`MaterialTextField.Filled(...)` / `.Outlined(...)` with their modifiers. Their input, focus, semantics, text bindings and
-IME behavior come from Fuju's core editor and behavior APIs. The core's popups, menus and text-field frame use Material's
-presenters when `MaterialDesign` is installed.
+Every control is created through **`MaterialUI`**, the package's one factory entry: `MaterialUI.FilledButton(...)`,
+`MaterialUI.OutlinedTextField(...)`, `MaterialUI.TimePicker(...)`. A control's own type keeps its public constants,
+nested enums and metrics (`MaterialButton.TouchTargetSize`, `MaterialFab.ColorPreset`); it no longer carries public
+factories. Input, focus, semantics, text bindings and IME behavior come from Fuju's core editor and behavior APIs. The
+core's popups, menus and text-field frame use Material's presenters when `MaterialDesign` is installed.
 
-| Area | Factories |
+| Area | `MaterialUI` factories |
 | --- | --- |
-| Actions | `MaterialButton`, `MaterialIconButton`, `MaterialToggleButton`, `MaterialFab`, `MaterialFabMenu`, `MaterialFloatingToolbar`, `MaterialDockedToolbar`, `MaterialButtonGroup`, `MaterialSplitButton` |
-| Selection | `MaterialCheckbox`, `MaterialRadioButton`, `MaterialSwitch`, `MaterialChip`, `MaterialSegmentedButton`, `MaterialSlider`, `MaterialListItem`, `MaterialTimePicker`, `MaterialDatePicker`, `MaterialDateRangePicker` |
-| Text and search | `MaterialTextField`, `MaterialExposedDropdownMenu`, `MaterialSearchBar`, `MaterialFullScreenSearch` |
-| Navigation | `MaterialScaffold`, `MaterialNavigationBar`, `MaterialNavigationRail`, `MaterialNavigationDrawer`, `MaterialAppBar`, `MaterialTabRow` |
-| Surfaces and feedback | `MaterialSurface`, `MaterialCard`, `MaterialBadge`, `MaterialDivider`, `MaterialProgress`, `MaterialLoadingIndicator`, `MaterialSnackbar` and `MaterialSnackbarHost`, `MaterialRichTooltip` |
-| Overlays | `MaterialDialog`, `MaterialBottomSheet`, `MaterialSideSheet`, `MaterialDatePickerDialog`, `MaterialTimePickerDialog`, `MaterialCarousel`, `MaterialMenus` |
+| Actions | `FilledButton`, `ElevatedButton`, `FilledTonalButton`, `OutlinedButton`, `TextButton`, the `…ToggleButton` forms, `IconButton` and its filled/tonal/outlined forms, `ToggleIconButton`, `Fab`/`SmallFab`/`MediumFab`/`LargeFab`/`ExtendedFab`/`ShapedFab`, `FabMenu`, `ButtonGroup`, `ConnectedButtonGroup`, `SplitButton`, `FloatingToolbar`, `DockedToolbar` |
+| Selection | `Checkbox`, `RadioButton`, `Switch`, `AssistChip`/`FilterChip`/`InputChip`/`SuggestionChip` and their elevated forms, `SingleChoiceSegmentedButton`, `MultiChoiceSegmentedButton`, `Slider`/`CenteredSlider`/`VerticalSlider`/`RangeSlider`, `ListItem`, `SelectableListItem`, `RadioListItem`, `ListGroup`, `ListHeading` |
+| Text and search | `FilledTextField`, `OutlinedTextField`, `FilledPasswordTextField`, `OutlinedPasswordTextField`, `ExposedDropdownMenu`, `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, `FullScreenSearch` |
+| Navigation and layout | `Scaffold`, `NavigationBar`, `ShortNavigationBar`, `NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `PermanentNavigationDrawer`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, the app bar forms, `TabRow`, `HorizontalDivider`, `VerticalDivider` |
+| Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `Snackbar`, `RichTooltip` |
+| Overlays and pickers | `Dialog`, `FullScreenDialog`, `BottomSheet`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
 
 Which reference forms each family still lacks is tracked in
 [MaterialVariantCoverage.md](MaterialVariantCoverage.md), with the ordered plan in
@@ -60,8 +61,8 @@ covers standalone dots and text counts, reactive counts, and logical top-end att
 and inset horizontal rules plus vertical rules. Lists covers one, two and three-line items, leading/supporting/trailing
 content, continuous and segmented groups, selectable and disabled states, and a scrollable list.
 
-The Time Picker page demonstrates controlled 12 and 24 hour clock/input modes and a modal dialog that commits its
-draft on confirmation or discards it on cancellation. The Date Picker page demonstrates single dates and ranges,
+The Time Picker page demonstrates controlled 12 and 24 hour clock, input and scroll modes and a modal dialog that
+commits its draft on confirmation or discards it on cancellation. The Date Picker page demonstrates single dates and ranges,
 localized text entry, docked and modal surfaces, and explicit commit/cancel. Loading Indicators demonstrates contained
 and uncontained shape morphing with determinate progress and reduced-motion-aware indeterminate animation.
 

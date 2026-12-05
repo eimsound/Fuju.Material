@@ -9,10 +9,10 @@ namespace Fuju.Material;
 public static class MaterialDockedToolbar
 {
     /// <summary>Creates a full-width, 64-pixel docked toolbar. Actions retain 48-pixel targets and scroll horizontally when needed.</summary>
-    public static Node Standard(params Node[] actions) => Build(actions, false);
+    internal static Node Standard(params Node[] actions) => Build(actions, false);
 
     /// <summary>Creates a vibrant primary-container docked toolbar.</summary>
-    public static Node Vibrant(params Node[] actions) => Build(actions, true);
+    internal static Node Vibrant(params Node[] actions) => Build(actions, true);
 
     private static Node Build(Node[] actions, bool vibrant)
     {

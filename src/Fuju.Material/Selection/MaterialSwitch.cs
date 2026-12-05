@@ -43,9 +43,9 @@ public static class MaterialSwitch
     public const float DisabledTrackOpacity = 0.12f;
 
     /// <summary>Creates a standard switch with an optional accessible label.</summary>
-    public static RowLayout Create(Func<bool> isChecked, Action<bool> setChecked, string? label = null) => Build(isChecked, setChecked, label, false);
+    internal static RowLayout Create(Func<bool> isChecked, Action<bool> setChecked, string? label = null) => Build(isChecked, setChecked, label, false);
     /// <summary>Creates a switch that shows the Compose-supported check icon in its selected thumb.</summary>
-    public static RowLayout WithIcon(Func<bool> isChecked, Action<bool> setChecked, string? label = null) => Build(isChecked, setChecked, label, true);
+    internal static RowLayout WithIcon(Func<bool> isChecked, Action<bool> setChecked, string? label = null) => Build(isChecked, setChecked, label, true);
 
     private static RowLayout Build(Func<bool> isChecked, Action<bool> setChecked, string? label, bool withIcon)
     {

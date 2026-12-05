@@ -21,36 +21,36 @@ sealed partial class ListsPage : Component
 
     protected override Node Build() => Sections(
         Example("Single and multi-line slots",
-            MaterialListItem.Group(false,
-                MaterialListItem.Create(Text("Single-line item"), leading: Icon(Icons.Person).Width(24).Height(24), trailing: Text("›")),
-                MaterialListItem.Create(Text("Two-line item"), supporting: Text("Supporting text explains the item."),
+            MaterialUI.ListGroup(false,
+                MaterialUI.ListItem(Text("Single-line item"), leading: Icon(Icons.Person).Width(24).Height(24), trailing: Text("›")),
+                MaterialUI.ListItem(Text("Two-line item"), supporting: Text("Supporting text explains the item."),
                     leading: Icon(Icons.Mail).Width(24).Height(24), trailing: Text("2")),
-                MaterialListItem.Create(Text("Three-line item"), overline: Text("OVERLINE"),
+                MaterialUI.ListItem(Text("Three-line item"), overline: Text("OVERLINE"),
                     supporting: Text("Supporting details can wrap when the page is narrow."), trailing: Text("Today")))),
         Example("Continuous selectable list with scrolling",
-            ScrollView(MaterialListItem.Group(false,
-                    MaterialListItem.Heading("Messages"),
-                    MaterialListItem.Selectable(Text("Project update"), () => Selected, value => Selected = value,
+            ScrollView(MaterialUI.ListGroup(false,
+                    MaterialUI.ListHeading("Messages"),
+                    MaterialUI.SelectableListItem(Text("Project update"), () => Selected, value => Selected = value,
                         supporting: Text("A new update is ready"), leading: Icon(Icons.Mail).Width(24).Height(24),
                         trailing: Text("9:41"), accessibleName: "Project update"),
-                    MaterialDivider.Horizontal(startInset: 56),
-                    MaterialListItem.Selectable(Text("Weekly summary"), () => false, static _ => { },
+                    MaterialUI.HorizontalDivider(startInset: 56),
+                    MaterialUI.SelectableListItem(Text("Weekly summary"), () => false, static _ => { },
                         supporting: Text("Your weekly activity report"), leading: Icon(Icons.Description).Width(24).Height(24),
                         enabled: false, accessibleName: "Weekly summary"),
-                    MaterialListItem.Create(Text("Archived"), supporting: Text("Older messages are available here."), trailing: Text("›")),
-                    MaterialListItem.Create(Text("Drafts"), supporting: Text("Continue where you left off."), trailing: Text("3"))))
+                    MaterialUI.ListItem(Text("Archived"), supporting: Text("Older messages are available here."), trailing: Text("›")),
+                    MaterialUI.ListItem(Text("Drafts"), supporting: Text("Continue where you left off."), trailing: Text("3"))))
                 .ScrollBars(true).Height(220).MaxWidth(480)),
         Example("Single choice list",
-            MaterialListItem.Group(false,
-                MaterialListItem.Radio(Text("Comfortable"), () => Density == 0, _ => Density = 0,
+            MaterialUI.ListGroup(false,
+                MaterialUI.RadioListItem(Text("Comfortable"), () => Density == 0, _ => Density = 0,
                     supporting: Text("More space between rows"), accessibleName: "Comfortable"),
-                MaterialListItem.Radio(Text("Compact"), () => Density == 1, _ => Density = 1,
+                MaterialUI.RadioListItem(Text("Compact"), () => Density == 1, _ => Density = 1,
                     supporting: Text("More rows on the page"), accessibleName: "Compact"))),
         Example("Segmented list group",
-            MaterialListItem.Group(true,
-                MaterialListItem.Create(Text("Sound"), supporting: Text("Choose a notification sound."), segmented: true),
-                MaterialListItem.Create(Text("Vibration"), supporting: Text("Control vibration patterns."), segmented: true),
-                MaterialListItem.Create(Text("Do not disturb"), segmented: true, enabled: false))),
+            MaterialUI.ListGroup(true,
+                MaterialUI.ListItem(Text("Sound"), supporting: Text("Choose a notification sound."), segmented: true),
+                MaterialUI.ListItem(Text("Vibration"), supporting: Text("Control vibration patterns."), segmented: true),
+                MaterialUI.ListItem(Text("Do not disturb"), segmented: true, enabled: false))),
         Example("Swipe to dismiss", Column(
             Text("A row dismisses past 56 dp, or on a flick faster than 125 dp per second; the background shows the action "
                     + "the swipe performs.").Wrap().Foreground(MaterialColors.OnSurfaceVariant),
@@ -59,7 +59,7 @@ sealed partial class ListsPage : Component
                     SwipeRow(_swipeArchive, "Archived thread", Icons.Archive, () => LastDismissed = "Archived a thread"))
                 .Gap(16).AlignItems(Align.Start),
             Row(
-                    MaterialButton.Text("Reset", () =>
+                    MaterialUI.TextButton("Reset", () =>
                     {
                         _swipeInbox.Reset();
                         _swipeArchive.Reset();
@@ -74,8 +74,8 @@ sealed partial class ListsPage : Component
     {
         Node background = Row(Spacer().Grow(), Icon(icon).Width(24).Height(24)).Padding(16)
             .Background(MaterialColors.SecondaryContainer).Foreground(MaterialColors.OnSecondaryContainer);
-        return MaterialSwipeToDismissBox.Create(state,
-            MaterialListItem.Create(Text(label), supporting: Text("Swipe either way")).Background(MaterialColors.Surface)
+        return MaterialUI.SwipeToDismissBox(state,
+            MaterialUI.ListItem(Text(label), supporting: Text("Swipe either way")).Background(MaterialColors.Surface)
                 .TestId("swipe-row"),
             background,
             _ =>

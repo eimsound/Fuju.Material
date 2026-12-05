@@ -28,7 +28,7 @@ public sealed class MaterialTooltipTests
     public void HoverOpensAfterDelayAndLeavingClosesTooltip()
     {
         Node owner = null!;
-        using UITest ui = UITest.Mount(() => Column(Spacer().Height(40), owner = MaterialButton.Text("Tip", () => { }).ToolTip("A helpful label"))
+        using UITest ui = UITest.Mount(() => Column(Spacer().Height(40), owner = MaterialUI.TextButton("Tip", () => { }).ToolTip("A helpful label"))
             .Theme(MaterialTheme.Light), new Size(360, 180));
 
         Point center = UITest.CenterOf(owner);
@@ -55,7 +55,7 @@ public sealed class MaterialTooltipTests
     public void KeyboardFocusOpensTooltipWithoutTakingFocusInRtlNarrowWindow()
     {
         Node owner = null!;
-        using UITest ui = UITest.Mount(() => Column(owner = MaterialButton.Text("Tip", () => { }).ToolTip("A long helpful label that wraps at the viewport edge"))
+        using UITest ui = UITest.Mount(() => Column(owner = MaterialUI.TextButton("Tip", () => { }).ToolTip("A long helpful label that wraps at the viewport edge"))
             .Direction(LayoutDirection.RightToLeft).Theme(MaterialTheme.Light), new Size(112, 120));
 
         Assert.IsTrue(ui.Window.Tab());
@@ -81,7 +81,7 @@ public sealed class MaterialTooltipTests
     private static void AssertSurface(Theme theme, string text, float minWidth, float maxWidth)
     {
         Node owner = null!;
-        using UITest ui = UITest.Mount(() => Column(owner = MaterialButton.Text("Tip", () => { }).ToolTip(text))
+        using UITest ui = UITest.Mount(() => Column(owner = MaterialUI.TextButton("Tip", () => { }).ToolTip(text))
             .Theme(theme), new Size(360, 180));
         Point center = UITest.CenterOf(owner);
         ui.Window.Move(center);

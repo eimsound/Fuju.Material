@@ -1,7 +1,7 @@
 # Material sliders
 
-`MaterialSlider.Create` makes a horizontal slider, `MaterialSlider.CreateVertical` a vertical one, and
-`MaterialSlider.Range` a horizontal range slider with independently accessible start and end thumbs. Each of them is
+`MaterialUI.Slider` makes a horizontal slider, `MaterialUI.VerticalSlider` a vertical one, and
+`MaterialUI.RangeSlider` a horizontal range slider with independently accessible start and end thumbs. Each of them is
 continuous (`steps: 0`) or discrete. Values are clamped to the declared range; discrete interactions snap to the
 endpoints and evenly spaced interior stops, and the range thumbs cannot cross, staying at least one discrete interval
 apart when steps are present.

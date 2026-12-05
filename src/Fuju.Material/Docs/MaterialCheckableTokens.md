@@ -15,7 +15,7 @@ The component values are compared against androidx.compose.material3 1.5.0 at An
   handle, 40 dp thumb state layer. The selected track/handle are Primary/OnPrimary; unselected track/outline/handle
   are SurfaceContainerHighest/Outline/Outline. Disabled track opacity is 12%. The handle uses the fast spatial
   motion scheme and the standard/inset focus indication follows the Material ripple configuration.
-- `MaterialSwitch.WithIcon` exposes the source-supported selected-thumb-content configuration. The pinned Switch API
+- `MaterialUI.SwitchWithIcon` exposes the source-supported selected-thumb-content configuration. The pinned Switch API
   does not expose separate expressive size or shape variants.
 
 The 48 dp minimum target is from Compose's minimum interactive component sizing. On Fuju desktop this becomes a

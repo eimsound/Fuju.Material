@@ -192,14 +192,6 @@ public sealed class MaterialSurfaceNode : Layout
                 1)
             : fill;
     }
-
-    /// <summary>Whether the surface is drawn with a border, for tests and diagnostics.</summary>
-    internal bool HasBorder => _borderWidth > 0;
-
-    /// <summary>The tinted background the surface paints now, for tests and diagnostics.</summary>
-    internal Color PaintedFill(Theme theme) =>
-        Tonal(theme.Get(_fill), theme.Get(MaterialColors.SurfaceTint), theme.Get(_tonal),
-            theme.Get(MaterialColors.Surface));
 }
 
 /// <summary>Material 3's surface: the passive node, and the clickable and selectable forms Surface.kt adds.</summary>
@@ -207,7 +199,7 @@ public static class MaterialSurface
 {
     /// <summary>Creates a passive surface around the content.</summary>
     /// <param name="content">The content, laid out at the surface's own size.</param>
-    public static MaterialSurfaceNode Create(Node content) => new(content);
+    internal static MaterialSurfaceNode Create(Node content) => new(content);
 
     /// <summary>Makes a configured surface clickable: a button that presses like one, with the shared ripple, focus ring
     /// and button semantics.</summary>
@@ -215,7 +207,7 @@ public static class MaterialSurface
     /// the button draws and clips to.</param>
     /// <param name="onClick">What activating it does.</param>
     /// <param name="name">The accessible name.</param>
-    public static Node Clickable(MaterialSurfaceNode surface, Action onClick, string name) =>
+    internal static Node Clickable(MaterialSurfaceNode surface, Action onClick, string name) =>
         Wrap(surface, onClick, name, isSelected: null, onSelected: null, SemanticRole.Button);
 
     /// <summary>Makes a configured surface selectable: a check box in semantics that shows the shared press indication and
@@ -225,7 +217,7 @@ public static class MaterialSurface
     /// <param name="onSelected">Called with the next state when the surface is activated.</param>
     /// <param name="name">The accessible name.</param>
     /// <param name="role">The role assistive technologies see; a check box by default.</param>
-    public static Node Selectable(MaterialSurfaceNode surface, Func<bool> isSelected, Action<bool> onSelected,
+    internal static Node Selectable(MaterialSurfaceNode surface, Func<bool> isSelected, Action<bool> onSelected,
         string name, SemanticRole role = SemanticRole.CheckBox)
     {
         ArgumentNullException.ThrowIfNull(isSelected);
@@ -238,7 +230,7 @@ public static class MaterialSurface
     /// container, the on-surface role for every surface role, and the pairing each of the fixed roles carries.
     /// </summary>
     /// <param name="fill">The background role.</param>
-    public static ColorToken ContentColorFor(ColorToken fill) =>
+    internal static ColorToken ContentColorFor(ColorToken fill) =>
         fill == MaterialColors.Primary ? MaterialColors.OnPrimary
         : fill == MaterialColors.PrimaryContainer ? MaterialColors.OnPrimaryContainer
         : fill == MaterialColors.PrimaryFixed ? MaterialColors.OnPrimaryFixed

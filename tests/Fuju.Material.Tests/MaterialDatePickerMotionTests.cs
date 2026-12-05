@@ -16,7 +16,7 @@ public sealed class MaterialDatePickerMotionTests
     public void DateSelectionColorTransitionHasAnIntermediateAndSettledFrame()
     {
         var state = new MaterialDatePickerState(new DateOnly(2024, 3, 24));
-        using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)).Theme(MaterialTheme.Light), new Size(400, 650));
         Node next = ui.FindByTestId("date-cell-29"); // March 25.
         Rect bounds = UITest.BoundsOf(next);
         int x = (int)(bounds.X + bounds.Width / 2);
@@ -38,7 +38,7 @@ public sealed class MaterialDatePickerMotionTests
     {
         AppTheme.ReducesMotion = true;
         var state = new MaterialDatePickerState(new DateOnly(2024, 3, 24));
-        using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)).Theme(MaterialTheme.Light), new Size(400, 650));
         Node next = ui.FindByTestId("date-cell-29");
         Rect bounds = UITest.BoundsOf(next);
         ui.Click(next);
@@ -53,7 +53,7 @@ public sealed class MaterialDatePickerMotionTests
     public void CalendarInputTransitionHasARealMiddleFrameAndSettles()
     {
         var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10));
-        using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)).Theme(MaterialTheme.Light), new Size(400, 650));
         ui.Click(ui.FindByTestId("date-mode-toggle"));
         Image middle = ui.Capture();
         ui.Window.Frame(TimeSpan.FromMilliseconds(16));
@@ -70,7 +70,7 @@ public sealed class MaterialDatePickerMotionTests
     {
         AppTheme.ReducesMotion = true;
         var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10));
-        using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)).Theme(MaterialTheme.Light), new Size(400, 650));
         ui.Click(ui.FindByTestId("date-mode-toggle"));
         Image settled = ui.Capture();
         ui.RunAnimations();
@@ -82,7 +82,7 @@ public sealed class MaterialDatePickerMotionTests
     public void MonthNavigationSlidesOutgoingAndIncomingCalendarThroughAnIntermediateFrame()
     {
         var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10));
-        using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)).Theme(MaterialTheme.Light), new Size(400, 650));
         Image before = ui.Capture();
         ui.Click(ui.FindByTestId("date-nav-next-month"));
         Image start = ui.Capture();
@@ -101,7 +101,7 @@ public sealed class MaterialDatePickerMotionTests
     public void YearSelectorCalendarTransitionIncludesMiddleFrameAndReducedMotionSettlesImmediately()
     {
         var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10));
-        using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)).Theme(MaterialTheme.Light), new Size(400, 650));
         ui.Click(ui.FindByTestId("date-month"));
         ui.Window.Frame(TimeSpan.FromMilliseconds(16));
         Image middle = ui.Capture();

@@ -19,9 +19,9 @@ sealed partial class RadioPage : Component
         var group = new RadioGroup();
         return Example("Delivery method",
             Column(
-                MaterialRadioButton.Add(group, () => Delivery == 0, () => Delivery = 0, "Email"),
-                MaterialRadioButton.Add(group, () => Delivery == 1, () => Delivery = 1, "Text message"),
-                MaterialRadioButton.Add(group, () => Delivery == 2, () => Delivery = 2, "Courier", () => false))
+                MaterialUI.RadioButtonInGroup(group, () => Delivery == 0, () => Delivery = 0, "Email"),
+                MaterialUI.RadioButtonInGroup(group, () => Delivery == 1, () => Delivery = 1, "Text message"),
+                MaterialUI.RadioButtonInGroup(group, () => Delivery == 2, () => Delivery = 2, "Courier", () => false))
                 .Gap(8).Role(SemanticRole.RadioGroup).AccessibleName("Delivery method"));
     }
 }

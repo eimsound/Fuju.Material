@@ -21,10 +21,10 @@ public sealed class MaterialLoadingIndicatorTests
         var model = new Model { Progress = .4 };
         MaterialLoadingIndicatorNode a = null!, b = null!, c = null!, d = null!;
         using UITest ui = UITest.Mount(() => Stack(
-            a = MaterialLoadingIndicator.Determinate(() => model.Progress),
-            b = MaterialLoadingIndicator.ContainedDeterminate(() => model.Progress),
-            c = MaterialLoadingIndicator.Indeterminate(),
-            d = MaterialLoadingIndicator.ContainedIndeterminate()).Theme(MaterialTheme.Light), new Size(220, 240));
+            a = MaterialUI.DeterminateLoadingIndicator(() => model.Progress),
+            b = MaterialUI.ContainedDeterminateLoadingIndicator(() => model.Progress),
+            c = MaterialUI.IndeterminateLoadingIndicator(),
+            d = MaterialUI.ContainedIndeterminateLoadingIndicator()).Theme(MaterialTheme.Light), new Size(220, 240));
         Assert.AreEqual(new Size(48, 48), a.Bounds.Size);
         Assert.AreEqual(new Size(48, 48), b.Bounds.Size);
         Assert.AreEqual(a.Bounds.Left + 24, b.Bounds.Left + 24, .001);
@@ -41,7 +41,7 @@ public sealed class MaterialLoadingIndicatorTests
     {
         var model = new Model { Progress = .2 };
         MaterialLoadingIndicatorNode node = null!;
-        using UITest ui = UITest.Mount(() => Column(node = MaterialLoadingIndicator.Determinate(() => model.Progress)).Theme(MaterialTheme.Dark), new Size(100, 80));
+        using UITest ui = UITest.Mount(() => Column(node = MaterialUI.DeterminateLoadingIndicator(() => model.Progress)).Theme(MaterialTheme.Dark), new Size(100, 80));
         model.Progress = 1.4;
         ui.RunUntilIdle();
         Assert.AreEqual(1, node.Progress, .001);
@@ -54,7 +54,7 @@ public sealed class MaterialLoadingIndicatorTests
         var model = new Model { Progress = 0 };
         MaterialLoadingIndicatorNode node = null!;
         using UITest ui = UITest.Mount(
-            () => Column(node = MaterialLoadingIndicator.ContainedDeterminate(() => model.Progress)).Theme(MaterialTheme.Light),
+            () => Column(node = MaterialUI.ContainedDeterminateLoadingIndicator(() => model.Progress)).Theme(MaterialTheme.Light),
             new Size(80, 80));
         Image circle = ui.Capture();
         model.Progress = 1; ui.RunUntilIdle();
@@ -70,7 +70,7 @@ public sealed class MaterialLoadingIndicatorTests
         {
             MaterialLoadingIndicatorNode node = null!;
             using UITest ui = UITest.Mount(
-                () => node = MaterialLoadingIndicator.ContainedDeterminate(static () => .5).Theme(theme),
+                () => node = MaterialUI.ContainedDeterminateLoadingIndicator(static () => .5).Theme(theme),
                 new Size(80, 80));
             Image image = ui.Capture();
             Rect bounds = node.Bounds;
@@ -96,7 +96,7 @@ public sealed class MaterialLoadingIndicatorTests
     public void HighContrastRtlAndConstrainedWindowKeepTheIndicatorInsideItsBounds()
     {
         MaterialLoadingIndicatorNode node = null!;
-        using UITest ui = UITest.Mount(() => Stack(node = MaterialLoadingIndicator.ContainedDeterminate(static () => .6))
+        using UITest ui = UITest.Mount(() => Stack(node = MaterialUI.ContainedDeterminateLoadingIndicator(static () => .6))
             .Width(20).Height(14).Direction(LayoutDirection.RightToLeft).Theme(MaterialTheme.HighContrast), new Size(20, 14));
         Assert.AreEqual(new Size(20, 14), node.Bounds.Size);
         Image frame = ui.Capture();
@@ -111,7 +111,7 @@ public sealed class MaterialLoadingIndicatorTests
         MaterialLoadingIndicatorNode node = null!;
         using UITest ui = UITest.Mount(
             () => Column(Show(() => visible.Value,
-                () => node = MaterialLoadingIndicator.Indeterminate(),
+                () => node = MaterialUI.IndeterminateLoadingIndicator(),
                 () => Text("Hidden")).Theme(MaterialTheme.Light)),
             new Size(100, 100));
         Assert.IsTrue(ui.Host.Clock.IsAnimating(node));
@@ -128,7 +128,7 @@ public sealed class MaterialLoadingIndicatorTests
     {
         MaterialLoadingIndicatorNode node = null!;
         using UITest ui = UITest.Mount(
-            () => Column(node = MaterialLoadingIndicator.ContainedIndeterminate()).Theme(MaterialTheme.Light),
+            () => Column(node = MaterialUI.ContainedIndeterminateLoadingIndicator()).Theme(MaterialTheme.Light),
             new Size(100, 100));
         Rect bounds = node.Bounds;
         Image initialFrame = ui.Capture();
@@ -148,7 +148,7 @@ public sealed class MaterialLoadingIndicatorTests
 
         AppTheme.ReducesMotion = true;
         using UITest reduced = UITest.Mount(
-            () => Column(MaterialLoadingIndicator.Indeterminate()).Theme(MaterialTheme.Light),
+            () => Column(MaterialUI.IndeterminateLoadingIndicator()).Theme(MaterialTheme.Light),
             new Size(100, 100));
         Image stable = reduced.Capture();
         reduced.AdvanceTime(TimeSpan.FromMilliseconds(250));
@@ -191,7 +191,7 @@ public sealed class MaterialLoadingIndicatorTests
             {
                 MaterialLoadingIndicatorNode node = null!;
                 using UITest ui = UITest.Mount(
-                    () => Stack(node = MaterialLoadingIndicator.Determinate(() => progress, "Loading", shapes))
+                    () => Stack(node = MaterialUI.DeterminateLoadingIndicator(() => progress, "Loading", shapes))
                         .Theme(MaterialTheme.Light),
                     new Size(80, 80));
                 Image frame = ui.Capture();

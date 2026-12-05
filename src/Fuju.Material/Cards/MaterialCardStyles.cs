@@ -4,6 +4,7 @@
 using Fuju.Animation;
 using Fuju.Styling;
 using Fuju.Theming;
+using static Fuju.Material.MaterialStyle;
 
 namespace Fuju.Material;
 
@@ -63,9 +64,4 @@ internal static class MaterialCardStyles
         return style;
     }
 
-    private static Style Freeze(Style style)
-    {
-        style.Freeze();
-        return style;
-    }
 }

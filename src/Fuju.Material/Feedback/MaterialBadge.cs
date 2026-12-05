@@ -16,18 +16,18 @@ public static class MaterialBadge
     public const int MaxLength = 4;
 
     /// <summary>Creates the small, decorative status dot.</summary>
-    public static Node Dot() => Stack().Width(MaterialBadgeTokens.Size).Height(MaterialBadgeTokens.Size)
+    internal static Node Dot() => Stack().Width(MaterialBadgeTokens.Size).Height(MaterialBadgeTokens.Size)
         .Background(MaterialBadgeTokens.Container).CornerRadius(MaterialCorners.Full);
 
     /// <summary>Creates a content badge. Text is read dynamically when <paramref name="value"/> changes.</summary>
-    public static Node Content(string value)
+    internal static Node Content(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
         return BuildContent(value);
     }
 
     /// <summary>Creates a content badge whose value is read reactively by Fuju.</summary>
-    public static Node Content(Func<string> value)
+    internal static Node Content(Func<string> value)
     {
         ArgumentNullException.ThrowIfNull(value);
         return Dynamic(() => BuildContent(value()));
@@ -35,7 +35,7 @@ public static class MaterialBadge
 
     /// <summary>Creates a count badge, which shows "999+" once the count outgrows four characters.</summary>
     /// <param name="count">The count; tracked.</param>
-    public static Node Number(Func<int> count)
+    internal static Node Number(Func<int> count)
     {
         ArgumentNullException.ThrowIfNull(count);
         return Content(() => Format(count()));
@@ -43,7 +43,7 @@ public static class MaterialBadge
 
     /// <summary>Creates a count badge for a count that does not change.</summary>
     /// <param name="count">The count.</param>
-    public static Node Number(int count) => Content(Format(count));
+    internal static Node Number(int count) => Content(Format(count));
 
     /// <summary>A count as a badge shows it: three digits and a plus past 999, as the spec's example does.</summary>
     private static string Format(int count) => count > 999 ? "999+" : count.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -56,7 +56,7 @@ public static class MaterialBadge
         value.Length <= MaxLength ? value : string.Concat(value.AsSpan(0, MaxLength - 1), "+");
 
     /// <summary>Places a badge at the anchor's logical top-end corner, preserving anchor measurement.</summary>
-    public static Node Attached(Node anchor, Node badge)
+    internal static Node Attached(Node anchor, Node badge)
     {
         ArgumentNullException.ThrowIfNull(anchor);
         ArgumentNullException.ThrowIfNull(badge);

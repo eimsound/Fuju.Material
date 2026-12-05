@@ -506,8 +506,6 @@ internal sealed class MaterialDynamicColor
     internal static bool TonePrefersLightForeground(double tone) =>
         Math.Floor(tone + 0.5) < 60;
 
-    internal static bool ToneAllowsLightForeground(double tone) =>
-        Math.Floor(tone + 0.5) <= 49;
 }
 
 /// <summary>The SPEC_2025 Expressive role definitions for the phone platform.</summary>

@@ -17,21 +17,21 @@ public static class DialogsPage
     {
         var status = new Signal<string>("Choose an example.");
         MaterialDialogSession? basic = null, full = null;
-        Node basicTrigger = MaterialButton.Filled("Open basic dialog", () =>
+        Node basicTrigger = MaterialUI.FilledButton("Open basic dialog", () =>
         {
-            Node confirm = MaterialButton.Text("Confirm", () => { status.Value = "Basic dialog confirmed."; basic?.Close(); });
-            Node cancel = MaterialButton.Text("Cancel", () => { status.Value = "Basic dialog cancelled."; basic?.Close(); });
-            basic = MaterialDialog.Show(WindowHost.Current!, "Delete draft?", Text("This action removes the saved draft."), confirm, cancel,
+            Node confirm = MaterialUI.TextButton("Confirm", () => { status.Value = "Basic dialog confirmed."; basic?.Close(); });
+            Node cancel = MaterialUI.TextButton("Cancel", () => { status.Value = "Basic dialog cancelled."; basic?.Close(); });
+            basic = MaterialUI.Dialog(WindowHost.Current!, "Delete draft?", Text("This action removes the saved draft."), confirm, cancel,
                 onDismiss: () => status.Value = "Basic dialog dismissed.");
         });
-        Node fullTrigger = MaterialButton.FilledTonal("Open full-screen dialog", () =>
+        Node fullTrigger = MaterialUI.FilledTonalButton("Open full-screen dialog", () =>
         {
-            Node confirm = MaterialButton.Text("Save", () => { status.Value = "Full-screen dialog saved."; full?.Close(); });
-            Node cancel = MaterialButton.Text("Cancel", () => { status.Value = "Full-screen dialog cancelled."; full?.Close(); });
+            Node confirm = MaterialUI.TextButton("Save", () => { status.Value = "Full-screen dialog saved."; full?.Close(); });
+            Node cancel = MaterialUI.TextButton("Cancel", () => { status.Value = "Full-screen dialog cancelled."; full?.Close(); });
             Node fields = Column(Text("Edit profile").TextStyle(MaterialTypography.TitleMedium),
-                MaterialTextField.Outlined("Avery").Label("Name"),
-                MaterialTextField.Outlined("Example notes").Label("Notes")).Gap(16);
-            full = MaterialDialog.ShowFullScreen(WindowHost.Current!, "Edit profile", fields, confirm, cancel,
+                MaterialUI.OutlinedTextField("Avery").Label("Name"),
+                MaterialUI.OutlinedTextField("Example notes").Label("Notes")).Gap(16);
+            full = MaterialUI.FullScreenDialog(WindowHost.Current!, "Edit profile", fields, confirm, cancel,
                 onDismiss: () => status.Value = "Full-screen dialog dismissed.");
         });
         return Column(Text("Dialogs").TextStyle(MaterialTypography.HeadlineSmall),

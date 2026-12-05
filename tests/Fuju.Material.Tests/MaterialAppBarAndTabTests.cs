@@ -14,10 +14,10 @@ public sealed class MaterialAppBarAndTabTests
     {
         var behavior = new MaterialAppBarScrollBehavior();
         using UITest ui = UITest.Mount(() => Column(
-                MaterialAppBar.Small(Text("Inbox"), Text("Navigation"), Text("Actions"), Text("Inline search")),
-                MaterialAppBar.MediumFlexible(Text("Library"), subtitle: Text("Your collection"), scrollBehavior: behavior, accessibleName: "Medium bar"),
-                MaterialAppBar.LargeFlexible(Text("Explore"), subtitle: Text("Browse topics"), accessibleName: "Large bar"),
-                MaterialAppBar.Search(Text("Search field")))
+                MaterialUI.SmallAppBar(Text("Inbox"), Text("Navigation"), Text("Actions"), Text("Inline search")),
+                MaterialUI.MediumFlexibleAppBar(Text("Library"), subtitle: Text("Your collection"), scrollBehavior: behavior, accessibleName: "Medium bar"),
+                MaterialUI.LargeFlexibleAppBar(Text("Explore"), subtitle: Text("Browse topics"), accessibleName: "Large bar"),
+                MaterialUI.SearchAppBar(Text("Search field")))
             .Width(280), new Size(300, 520));
         Assert.IsNotNull(ui.FindAccessible(SemanticRole.Toolbar, "App bar"));
         Assert.IsNotNull(ui.FindAccessible(SemanticRole.Toolbar, "Search app bar"));
@@ -30,7 +30,7 @@ public sealed class MaterialAppBarAndTabTests
     public void TabsSelectByPointerAndArrowKeysAndExposeTabSemanticsInRtl()
     {
         Signal<int> selected = new(0);
-        using UITest ui = UITest.Mount(() => MaterialTabRow.Create(() => selected.Value, value => selected.Value = value,
+        using UITest ui = UITest.Mount(() => MaterialUI.TabRow(() => selected.Value, value => selected.Value = value,
                 [new MaterialTab("Overview"), new MaterialTab("Details"), new MaterialTab("Disabled", IsEnabled: false)],
                 MaterialTabKind.Secondary, MaterialTabLayout.Fixed)
             .Direction(LayoutDirection.RightToLeft).Width(190).Theme(MaterialTheme.Light), new Size(210, 100));
@@ -58,7 +58,7 @@ public sealed class MaterialAppBarAndTabTests
     public void ScrollableTabsStayClippedAtNarrowWidths()
     {
         int selected = 0;
-        using UITest ui = UITest.Mount(() => MaterialTabRow.Create(() => selected, value => selected = value,
+        using UITest ui = UITest.Mount(() => MaterialUI.TabRow(() => selected, value => selected = value,
                 [new MaterialTab("One"), new MaterialTab("Two"), new MaterialTab("A much longer third tab"), new MaterialTab("Four")],
                 MaterialTabKind.Primary, MaterialTabLayout.Scrollable)
             .Width(150), new Size(170, 80));
@@ -77,7 +77,7 @@ public sealed class MaterialAppBarAndTabTests
         Node scrollHost = null!;
         Node[] contentLines = Enumerable.Range(0, 24).Select(i => Text("Scrollable content " + i)).ToArray();
         using UITest ui = UITest.Mount(() => Column(
-                bar = MaterialAppBar.MediumFlexible(Text("Library"), subtitle: Text("Your collection"), scrollBehavior: behavior),
+                bar = MaterialUI.MediumFlexibleAppBar(Text("Library"), subtitle: Text("Your collection"), scrollBehavior: behavior),
                 scrollHost = behavior.Bind(ScrollView(Column(contentLines), ScrollAxes.Vertical).Height(180)))
             .AlignItems(Align.Stretch), new Size(360, 360));
         float expanded = UITest.BoundsOf(bar).Height;
@@ -115,7 +115,7 @@ public sealed class MaterialAppBarAndTabTests
         Node scrollHost = null!;
         Node[] contentLines = Enumerable.Range(0, 24).Select(i => Text("Scrollable content " + i)).ToArray();
         using UITest ui = UITest.Mount(() => Column(
-                bar = MaterialAppBar.MediumFlexible(Text("Library collection"), navigation: Text("Nav"),
+                bar = MaterialUI.MediumFlexibleAppBar(Text("Library collection"), navigation: Text("Nav"),
                     actions: Text("Actions"), subtitle: Text("Your collection"), scrollBehavior: behavior,
                     accessibleName: "Narrow bar"),
                 scrollHost = behavior.Bind(ScrollView(Column(contentLines), ScrollAxes.Vertical).Height(160)))
@@ -179,7 +179,7 @@ public sealed class MaterialAppBarAndTabTests
             Node bar = null!;
             Node scrollHost = null!;
             using UITest ui = UITest.Mount(() => Column(
-                    bar = MaterialAppBar.MediumFlexibleWithTitles(
+                    bar = MaterialUI.MediumFlexibleAppBarWithTitles(
                         Text("A very long expanded library title").TextStyle(MaterialTypography.HeadlineSmall).AccessibleName("Expanded title"),
                         Text("Library").TextStyle(MaterialTypography.TitleLarge).AccessibleName("Compact title"),
                         navigation: Text("Nav"), actions: Text("Actions"),
@@ -242,7 +242,7 @@ public sealed class MaterialAppBarAndTabTests
     public void ScrollableSecondaryIndicatorAnimatesItsPositionAndWidthAndHonorsReducedMotion()
     {
         Signal<int> selected = new(0);
-        using UITest ui = UITest.Mount(() => MaterialTabRow.Create(() => selected.Value, value => selected.Value = value,
+        using UITest ui = UITest.Mount(() => MaterialUI.TabRow(() => selected.Value, value => selected.Value = value,
                 [new MaterialTab("A"), new MaterialTab("Settings and preferences"), new MaterialTab("Done")],
                 MaterialTabKind.Secondary, MaterialTabLayout.Scrollable).Width(700),
             new Size(740, 90));
@@ -282,7 +282,7 @@ public sealed class MaterialAppBarAndTabTests
     public void KeyboardSelectionBringsScrollableTabIntoView()
     {
         Signal<int> selected = new(0);
-        using UITest ui = UITest.Mount(() => MaterialTabRow.Create(() => selected.Value, value => selected.Value = value,
+        using UITest ui = UITest.Mount(() => MaterialUI.TabRow(() => selected.Value, value => selected.Value = value,
                 [new MaterialTab("One"), new MaterialTab("Two"), new MaterialTab("Three"), new MaterialTab("Four")],
                 MaterialTabKind.Primary, MaterialTabLayout.Scrollable).Width(160),
             new Size(180, 90));
@@ -304,7 +304,7 @@ public sealed class MaterialAppBarAndTabTests
         {
             Node navigation = Stack().Width(navigationWidth).Height(48).TestId("navigation");
             Node actions = Stack().Width(96).Height(48).TestId("actions");
-            Node bar = MaterialAppBar.SmallCentered(Text("Title"), navigation, actions).TestId("bar");
+            Node bar = MaterialUI.CenterAlignedSmallAppBar(Text("Title"), navigation, actions).TestId("bar");
             using UITest ui = UITest.Mount(() => Column(bar).Width(600).Theme(MaterialTheme.Light), new Size(600, 140));
             ui.RunUntilIdle();
 
@@ -324,7 +324,7 @@ public sealed class MaterialAppBarAndTabTests
     {
         Node navigation = Stack().Width(48).Height(48).TestId("navigation");
         Node actions = Stack().Width(96).Height(48).TestId("actions");
-        Node bar = MaterialAppBar.SmallCentered(Text("Title"), navigation, actions).TestId("bar");
+        Node bar = MaterialUI.CenterAlignedSmallAppBar(Text("Title"), navigation, actions).TestId("bar");
         using UITest ui = UITest.Mount(
             () => Column(bar.Direction(LayoutDirection.RightToLeft)).Width(600).Theme(MaterialTheme.Light),
             new Size(600, 140));
@@ -348,7 +348,7 @@ public sealed class MaterialAppBarAndTabTests
             MaterialAppBarItem.Action("Three", Glyphs.More, () => clicked.Add("three")),
         ];
 
-        using (UITest ui = UITest.Mount(() => Column(MaterialAppBarRow.Row(Items()).TestId("row")), new Size(400, 80)))
+        using (UITest ui = UITest.Mount(() => Column(MaterialUI.AppBarRow(Items()).TestId("row")), new Size(400, 80)))
         {
             ui.RunUntilIdle();
             Assert.IsFalse(ui.FindByTestId("app-bar-overflow").IsVisible, "three actions fit a 400 dp row");
@@ -357,7 +357,7 @@ public sealed class MaterialAppBarAndTabTests
         }
 
         clicked.Clear();
-        using (UITest ui = UITest.Mount(() => Column(MaterialAppBarRow.Row(Items()).Width(96).TestId("row")), new Size(200, 80)))
+        using (UITest ui = UITest.Mount(() => Column(MaterialUI.AppBarRow(Items()).Width(96).TestId("row")), new Size(200, 80)))
         {
             ui.RunUntilIdle();
             Node overflow = ui.FindByTestId("app-bar-overflow");
@@ -382,7 +382,7 @@ public sealed class MaterialAppBarAndTabTests
         ];
 
         using (UITest ui = UITest.Mount(
-            () => Column(MaterialAppBarRow.Row(Items(), maxItems: 2).Width(400).TestId("row")), new Size(400, 80)))
+            () => Column(MaterialUI.AppBarRow(Items(), maxItems: 2).Width(400).TestId("row")), new Size(400, 80)))
         {
             ui.RunUntilIdle();
             Assert.IsTrue(ui.FindByTestId("app-bar-overflow").IsVisible,
@@ -390,7 +390,7 @@ public sealed class MaterialAppBarAndTabTests
         }
 
         using (UITest ui = UITest.Mount(
-            () => Column(MaterialAppBarRow.Column(Items(), maxItems: 2).TestId("column")), new Size(200, 400)))
+            () => Column(MaterialUI.AppBarColumn(Items(), maxItems: 2).TestId("column")), new Size(200, 400)))
         {
             ui.RunUntilIdle();
             Rect column = UITest.BoundsOf(ui.FindByTestId("column"));

@@ -17,23 +17,23 @@ sealed partial class ProgressPage : Component
     protected override Node Build() => Sections(
         Example("Determinate indicators",
             Column(
-                MaterialButton.Text("Advance progress", () => Progress = Progress >= 1 ? 0 : Math.Min(1, Progress + 0.2))
+                MaterialUI.TextButton("Advance progress", () => Progress = Progress >= 1 ? 0 : Math.Min(1, Progress + 0.2))
                     .AlignSelf(Align.Start),
                 Text(() => $"{Progress:P0}"),
-                MaterialProgress.Linear(() => Progress).AccessibleName("Linear progress"),
-                MaterialProgress.LinearWavy(() => Progress).AccessibleName("Wavy linear progress"),
-                Wrap(MaterialProgress.Circular(() => Progress).AccessibleName("Circular progress"),
-                    MaterialProgress.CircularWavy(() => Progress).AccessibleName("Wavy circular progress")).Gap(16)).Gap(12)),
+                MaterialUI.LinearProgress(() => Progress).AccessibleName("Linear progress"),
+                MaterialUI.WavyLinearProgress(() => Progress).AccessibleName("Wavy linear progress"),
+                Wrap(MaterialUI.CircularProgress(() => Progress).AccessibleName("Circular progress"),
+                    MaterialUI.WavyCircularProgress(() => Progress).AccessibleName("Wavy circular progress")).Gap(16)).Gap(12)),
         Example("Track thickness",
             Column(
                 Text("A flat indicator's stroke, its stop mark and the space before it follow the thickness it is given; a circular indicator's stroke does too.").Wrap(),
-                MaterialProgress.Linear(() => Progress).SetThickness(8).AccessibleName("Thick linear progress"),
-                Wrap(MaterialProgress.Circular(() => Progress).SetThickness(6).AccessibleName("Thick circular progress")).Gap(16))
+                MaterialUI.LinearProgress(() => Progress).SetThickness(8).AccessibleName("Thick linear progress"),
+                Wrap(MaterialUI.CircularProgress(() => Progress).SetThickness(6).AccessibleName("Thick circular progress")).Gap(16))
                 .Gap(12).AlignItems(Align.Start)),
         Example("Indeterminate indicators",
             Column(
-                MaterialProgress.Linear().AccessibleName("Indeterminate linear progress"),
-                MaterialProgress.LinearWavy().AccessibleName("Indeterminate wavy linear progress"),
-                Wrap(MaterialProgress.Circular().AccessibleName("Indeterminate circular progress"),
-                    MaterialProgress.CircularWavy().AccessibleName("Indeterminate wavy circular progress")).Gap(16)).Gap(12)));
+                MaterialUI.LinearProgress().AccessibleName("Indeterminate linear progress"),
+                MaterialUI.WavyLinearProgress().AccessibleName("Indeterminate wavy linear progress"),
+                Wrap(MaterialUI.CircularProgress().AccessibleName("Indeterminate circular progress"),
+                    MaterialUI.WavyCircularProgress().AccessibleName("Indeterminate wavy circular progress")).Gap(16)).Gap(12)));
 }

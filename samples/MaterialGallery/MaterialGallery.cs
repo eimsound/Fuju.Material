@@ -194,8 +194,8 @@ sealed partial class Gallery : Component
         AppWindow window = AppWindow.Current;
         return Row(
                 Row(
-                    MaterialIconButton.Standard("Back", Icons.ArrowBack, GoBack).Enabled(() => CanGoBack),
-                    MaterialIconButton.Standard("Toggle navigation", Icons.Menu, () => Expanded = !Expanded),
+                    MaterialUI.IconButton("Back", Icons.ArrowBack, GoBack).Enabled(() => CanGoBack),
+                    MaterialUI.IconButton("Toggle navigation", Icons.Menu, () => Expanded = !Expanded),
                     // A compact window has no room for the wordmark beside the search field; the icon keeps the identity.
                     Show(() => WindowWidth() >= CompactBreakpoint, () => Icon(Icons.Widgets).Width(22).Height(22)
                         .Color(MaterialColors.Primary)),
@@ -245,13 +245,13 @@ sealed partial class Gallery : Component
         }
 
         Node footer = expanded
-            ? MaterialButton.Text("Settings", () => Navigate(Settings.Id), Icons.Settings)
-            : MaterialIconButton.Standard("Settings", Icons.Settings, () => Navigate(Settings.Id));
+            ? MaterialUI.TextButton("Settings", () => Navigate(Settings.Id), Icons.Settings)
+            : MaterialUI.IconButton("Settings", Icons.Settings, () => Navigate(Settings.Id));
         Node? header = isSearching
             ? Text(pages.Length == 0 ? "No results" : "Search results")
                 .Wrap().TextStyle(MaterialTypography.LabelLarge).Color(MaterialColors.OnSurfaceVariant)
             : null;
-        return MaterialNavigationRail.Create(
+        return MaterialUI.NavigationRail(
                 () => Array.FindIndex(pages, page => page.Id == Current),
                 index => Navigate(pages[index].Id), entries.ToArray(),
                 expanded ? MaterialNavigationRailMode.Expanded : MaterialNavigationRailMode.Collapsed,
@@ -288,10 +288,10 @@ sealed partial class Gallery : Component
         {
             "home" => CatalogHome(),
             "settings" => Column(
-                MaterialSwitch.Create(() => FollowsSystem, value => FollowsSystem = value, "Follow the system appearance"),
-                MaterialSwitch.Create(() => Dark, value => Dark = value, "Dark palette").Enabled(() => !FollowsSystem),
-                MaterialSwitch.Create(() => DynamicColor, value => DynamicColor = value, "Dynamic colour from the system accent"),
-                MaterialSwitch.Create(() => ShowsCode, value => ShowsCode = value, "Show source by default"),
+                MaterialUI.Switch(() => FollowsSystem, value => FollowsSystem = value, "Follow the system appearance"),
+                MaterialUI.Switch(() => Dark, value => Dark = value, "Dark palette").Enabled(() => !FollowsSystem),
+                MaterialUI.Switch(() => DynamicColor, value => DynamicColor = value, "Dynamic colour from the system accent"),
+                MaterialUI.Switch(() => ShowsCode, value => ShowsCode = value, "Show source by default"),
                 Text(() => Appearance()).TextStyle(MaterialTypography.BodyMedium).Color(MaterialColors.OnSurfaceVariant))
                 .Gap(16).AlignItems(Align.Start),
             _ => page.Create!(),
@@ -308,9 +308,9 @@ sealed partial class Gallery : Component
         Column(
             Text("Browse by category").TextStyle(MaterialTypography.TitleLarge).Heading(2),
             Wrap(Components.GroupBy(page => page.Group).Select(group =>
-                MaterialCard.Outlined(Column(
+                MaterialUI.OutlinedCard(Column(
                         Text(group.Key).TextStyle(MaterialTypography.TitleMedium).Heading(3),
-                        Column(group.Select(page => MaterialButton.Text(page.Title,
+                        Column(group.Select(page => MaterialUI.TextButton(page.Title,
                             () => Navigate(page.Id), page.Icon()).AlignSelf(Align.Start)).ToArray()).Gap(2))
                     .AlignItems(Align.Stretch).Padding(12).Gap(8)).Width(228))
                 .ToArray()).Gap(12, 12))

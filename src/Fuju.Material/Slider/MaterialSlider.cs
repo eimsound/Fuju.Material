@@ -1,6 +1,6 @@
 using System.Numerics;
-using Fuju.Animation;
 using Fuju.Accessibility;
+using Fuju.Animation;
 using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Platform;
@@ -24,7 +24,7 @@ public static class MaterialSlider
     /// A geometry of the caller's own; it replaces <paramref name="size"/> entirely, so a slider can keep a size's track
     /// and ask for a different handle, <c>For(size).With(handleLength: 60)</c>.
     /// </param>
-    public static MaterialSliderNode Create(Func<double> value, Action<double> setValue, double minimum = 0,
+    internal static MaterialSliderNode Create(Func<double> value, Action<double> setValue, double minimum = 0,
         double maximum = 1, int steps = 0, string? name = null, MaterialSliderSize size = MaterialSliderSize.XSmall,
         MaterialSliderMetrics? metrics = null) =>
         new(value, setValue, minimum, maximum, steps, name, Orientation.Horizontal, topToBottom: true,
@@ -39,7 +39,7 @@ public static class MaterialSlider
     /// <param name="name">Accessible name.</param>
     /// <param name="size">The track and handle size; <see cref="MaterialSliderSize.XSmall"/> is the baseline.</param>
     /// <param name="metrics">A geometry of the caller's own; it replaces <paramref name="size"/> entirely.</param>
-    public static MaterialSliderNode Centered(Func<double> value, Action<double> setValue, double minimum = -1,
+    internal static MaterialSliderNode Centered(Func<double> value, Action<double> setValue, double minimum = -1,
         double maximum = 1, int steps = 0, string? name = null, MaterialSliderSize size = MaterialSliderSize.XSmall,
         MaterialSliderMetrics? metrics = null) =>
         new(value, setValue, minimum, maximum, steps, name, Orientation.Horizontal, topToBottom: true,
@@ -55,7 +55,7 @@ public static class MaterialSlider
     /// <param name="topToBottom">Whether the minimum is at the top, as Compose's <c>topToBottom</c>: the value grows downwards, and the up arrow lowers it.</param>
     /// <param name="size">The track and handle size; <see cref="MaterialSliderSize.XSmall"/> is the baseline.</param>
     /// <param name="metrics">A geometry of the caller's own; it replaces <paramref name="size"/> entirely.</param>
-    public static MaterialSliderNode CreateVertical(Func<double> value, Action<double> setValue, double minimum = 0,
+    internal static MaterialSliderNode CreateVertical(Func<double> value, Action<double> setValue, double minimum = 0,
         double maximum = 1, int steps = 0, string? name = null, bool topToBottom = true,
         MaterialSliderSize size = MaterialSliderSize.XSmall, MaterialSliderMetrics? metrics = null) =>
         new(value, setValue, minimum, maximum, steps, name, Orientation.Vertical, topToBottom, centered: false,
@@ -73,7 +73,7 @@ public static class MaterialSlider
     /// <param name="endName">Accessible name of the upper handle.</param>
     /// <param name="size">The track and handle size; <see cref="MaterialSliderSize.XSmall"/> is the baseline.</param>
     /// <param name="metrics">A geometry of the caller's own; it replaces <paramref name="size"/> entirely.</param>
-    public static MaterialRangeSliderNode Range(Func<double> start, Action<double> setStart, Func<double> end,
+    internal static MaterialRangeSliderNode Range(Func<double> start, Action<double> setStart, Func<double> end,
         Action<double> setEnd, double minimum = 0, double maximum = 1, int steps = 0, string? startName = "Start",
         string? endName = "End", MaterialSliderSize size = MaterialSliderSize.XSmall,
         MaterialSliderMetrics? metrics = null) =>

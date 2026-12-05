@@ -27,31 +27,31 @@ sealed partial class NavigationDrawerPage : Component
     private Node CurrentContent() => Column(
         Text(() => Entries[Selection].Label).TextStyle(MaterialTypography.TitleLarge).Heading(3),
         Text("This page changes when you select a destination.").Wrap(),
-        MaterialButton.Outlined("Close drawer", () => Open = false).AlignSelf(Align.Start))
+        MaterialUI.OutlinedButton("Close drawer", () => Open = false).AlignSelf(Align.Start))
         .Gap(12).Padding(16).AlignItems(Align.Start);
 
     protected override Node Build() => Sections(
-        Example("Permanent drawer", MaterialNavigationDrawer.CreatePermanent(
+        Example("Permanent drawer", MaterialUI.PermanentNavigationDrawer(
             () => Selection, value => Selection = value, Entries, CurrentContent(),
             header: Text("Mail").TextStyle(MaterialTypography.TitleMedium))),
         Example("Dismissible drawer", Column(
-            MaterialButton.FilledTonalToggle("Drawer open", () => DismissibleOpen, value => DismissibleOpen = value),
-            MaterialNavigationDrawer.CreateDismissible(() => DismissibleOpen, value => DismissibleOpen = value,
+            MaterialUI.FilledTonalToggleButton("Drawer open", () => DismissibleOpen, value => DismissibleOpen = value),
+            MaterialUI.DismissibleNavigationDrawer(() => DismissibleOpen, value => DismissibleOpen = value,
                 () => Selection, value => Selection = value, Entries,
                 Column(Text(() => "Current page: " + Entries[Selection].Label),
-                    MaterialButton.Text("Page action", () => Selection = (Selection + 1) % 3)
+                    MaterialUI.TextButton("Page action", () => Selection = (Selection + 1) % 3)
                         .TestId("dismissible-page-action"))
                     .Gap(12).Padding(16),
                 header: Text("Mail").TextStyle(MaterialTypography.TitleMedium))
                 .TestId("dismissible-navigation-drawer"))
             .Gap(12).AlignItems(Align.Start)),
         Example("Modal drawer", Column(
-            MaterialButton.FilledTonal("Open navigation", () => Open = true, Icons.Menu)
+            MaterialUI.FilledTonalButton("Open navigation", () => Open = true, Icons.Menu)
                 .TestId("open-navigation-drawer"),
-            MaterialNavigationDrawer.CreateModal(() => Open, value => Open = value,
+            MaterialUI.ModalNavigationDrawer(() => Open, value => Open = value,
                 () => Selection, value => Selection = value, Entries,
                 Column(Text(() => "Current page: " + Entries[Selection].Label),
-                    MaterialButton.Text("Close drawer", () => Open = false)).Gap(12).Padding(16),
+                    MaterialUI.TextButton("Close drawer", () => Open = false)).Gap(12).Padding(16),
                 header: Text("Mail").TextStyle(MaterialTypography.TitleMedium))
                 .TestId("modal-navigation-drawer"))
             .Gap(12).AlignItems(Align.Start)));

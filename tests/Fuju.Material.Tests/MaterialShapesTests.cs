@@ -387,9 +387,9 @@ public sealed class MaterialShapesTests
         MaterialSurfaceNode shaped = null!, square = null!;
         using var ui = UITest.Mount(
             () => Row(
-                    shaped = MaterialSurface.Create(Stack()).Width(60).Height(60)
+                    shaped = MaterialUI.Surface(Stack()).Width(60).Height(60)
                         .Fill(MaterialColors.PrimaryContainer).Shape(MaterialShapes.Heart),
-                    square = MaterialSurface.Create(Stack()).Width(60).Height(60)
+                    square = MaterialUI.Surface(Stack()).Width(60).Height(60)
                         .Fill(MaterialColors.PrimaryContainer)).Gap(20).Padding(10)
                 .AlignItems(Align.Start).Theme(MaterialTheme.Light),
             new Size(220, 90));
@@ -414,7 +414,7 @@ public sealed class MaterialShapesTests
         AppTheme.ReducesMotion = true;
         MaterialSurfaceNode shaped = null!;
         using var ui = UITest.Mount(
-            () => shaped = MaterialSurface.Create(Stack()).Width(60).Height(60)
+            () => shaped = MaterialUI.Surface(Stack()).Width(60).Height(60)
                 .Fill(MaterialColors.Surface).Shape(MaterialShapes.Pill).Border(2, MaterialColors.Outline),
             new Size(90, 90));
         ui.RunUntilIdle();
@@ -455,8 +455,8 @@ public sealed class MaterialShapesTests
         AppTheme.ReducesMotion = true;
         Node clickable = null!;
         using var ui = UITest.Mount(
-            () => Stack(clickable = MaterialSurface.Clickable(
-                    MaterialSurface.Create(Stack()).Width(100).Height(100)
+            () => Stack(clickable = MaterialUI.ClickableSurface(
+                    MaterialUI.Surface(Stack()).Width(100).Height(100)
                         .Fill(MaterialColors.PrimaryContainer).Shape(MaterialShapes.Heart),
                     static () => { }, "Heart"))
                 .Padding(10).Theme(MaterialTheme.Light),
@@ -487,7 +487,7 @@ public sealed class MaterialShapesTests
         Node open = null!;
         MaterialSheetSession session = null!;
         using var ui = UITest.Mount(
-            () => Column(open = MaterialButton.Filled("Open", () => session = MaterialBottomSheet.Show(
+            () => Column(open = MaterialUI.FilledButton("Open", () => session = MaterialUI.ModalBottomSheet(
                     WindowHost.Current!, Column(Text("Shaped sheet").Padding(24)).Gap(8), "Shaped sheet",
                     shape: MaterialShapes.SoftBoom)),
                 Text("Page")).Gap(16).Padding(16).Theme(MaterialTheme.Light),
@@ -517,7 +517,7 @@ public sealed class MaterialShapesTests
             MaterialColors.Primary, MaterialColors.OnPrimary, 28, 8, 4, MaterialShapes.Heart);
         Node toggle = null!;
         using var ui = UITest.Mount(
-            () => Stack(toggle = MaterialToggleButton.Create(static () => true, static _ => { }, "Checked", look: look))
+            () => Stack(toggle = MaterialUI.ToggleButton(static () => true, static _ => { }, "Checked", look: look))
                 .Padding(10).Theme(MaterialTheme.Light),
             new Size(160, 140));
         ui.RunUntilIdle();

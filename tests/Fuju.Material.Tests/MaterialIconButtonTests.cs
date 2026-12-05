@@ -29,7 +29,7 @@ public sealed class MaterialIconButtonTests
     public void MomentaryIconButtonHasAnAccessibleNameAndInvokesFromPointerAndAccessibility()
     {
         int activations = 0;
-        Node button = MaterialIconButton.Filled("Search", Glyphs.Search, () => activations++);
+        Node button = MaterialUI.FilledIconButton("Search", Glyphs.Search, () => activations++);
         using var ui = UITest.Mount(() => Column(button), new Size(160, 100));
 
         Assert.IsGreaterThanOrEqualTo(MaterialButton.TouchTargetSize, button.Bounds.Width);
@@ -47,7 +47,7 @@ public sealed class MaterialIconButtonTests
     public void ToggleIconButtonExposesItsCheckedStateAndChangesByKeyboardAndAccessibility()
     {
         var isChecked = new Signal<bool>(false);
-        Node button = MaterialIconButton.OutlinedToggle("Mute", Glyphs.Close, () => isChecked.Value, value => isChecked.Value = value);
+        Node button = MaterialUI.OutlinedToggleIconButton("Mute", Glyphs.Close, () => isChecked.Value, value => isChecked.Value = value);
         using var ui = UITest.Mount(() => Column(button), new Size(160, 100));
 
         Assert.IsFalse(ui.FindAccessible(SemanticRole.CheckBox, "Mute").Toggled);
@@ -79,7 +79,7 @@ public sealed class MaterialIconButtonTests
         foreach ((MaterialIconButtonSize size, float height, float icon, float narrow, float standard, float wide) in sizes)
         foreach (MaterialIconButtonWidth width in widths)
         {
-            Node button = MaterialIconButton.Standard("Search", Glyphs.Search, static () => { }, size, width: width);
+            Node button = MaterialUI.IconButton("Search", Glyphs.Search, static () => { }, size, width: width);
             using var ui = UITest.Mount(() => Column(button), new Size(300, 200));
             float inset = width switch
             {
@@ -98,7 +98,7 @@ public sealed class MaterialIconButtonTests
     public void PressMorphedShapeClipsRippleAndReducedMotionSnapsIt()
     {
         AppTheme.ReducesMotion = true;
-        Node button = MaterialIconButton.Filled("Search", Glyphs.Search, static () => { });
+        Node button = MaterialUI.FilledIconButton("Search", Glyphs.Search, static () => { });
         using var ui = UITest.Mount(() => Column(button).Theme(MaterialTheme.Light), new Size(160, 100));
         Node visual = button.Children[0];
         Assert.AreEqual(20, visual.CornerRadii.TopLeft, 0.01f, "Small round rests as a circle");
@@ -117,7 +117,7 @@ public sealed class MaterialIconButtonTests
     public void DisabledIconButtonsAreNotFocusableDoNotActivateAndExposeDisabledSemantics()
     {
         int activations = 0;
-        Node button = MaterialIconButton.FilledTonal("Archive", Glyphs.Close, () => activations++).Enabled(false);
+        Node button = MaterialUI.FilledTonalIconButton("Archive", Glyphs.Close, () => activations++).Enabled(false);
         using var ui = UITest.Mount(() => Column(button), new Size(160, 100));
 
         Assert.IsFalse(ui.Tab(), "disabled action is not a Tab stop");
@@ -134,14 +134,14 @@ public sealed class MaterialIconButtonTests
         float ltrWidth;
         float ltrHeight;
         float ltrRadius;
-        using (var ui = UITest.Mount(() => Column(MaterialIconButton.Outlined("Search", Glyphs.Search, static () => { }, MaterialIconButtonSize.Medium, MaterialIconButtonShape.Square, MaterialIconButtonWidth.Wide)), new Size(200, 100)))
+        using (var ui = UITest.Mount(() => Column(MaterialUI.OutlinedIconButton("Search", Glyphs.Search, static () => { }, MaterialIconButtonSize.Medium, MaterialIconButtonShape.Square, MaterialIconButtonWidth.Wide)), new Size(200, 100)))
         {
             Node visual = ui.Root.Children[0].Children[0];
             ltrWidth = visual.Bounds.Width;
             ltrHeight = visual.Bounds.Height;
             ltrRadius = visual.CornerRadii.TopLeft;
         }
-        using (var ui = UITest.Mount(() => Column(MaterialIconButton.Outlined("Search", Glyphs.Search, static () => { }, MaterialIconButtonSize.Medium, MaterialIconButtonShape.Square, MaterialIconButtonWidth.Wide)).Direction(LayoutDirection.RightToLeft), new Size(200, 100)))
+        using (var ui = UITest.Mount(() => Column(MaterialUI.OutlinedIconButton("Search", Glyphs.Search, static () => { }, MaterialIconButtonSize.Medium, MaterialIconButtonShape.Square, MaterialIconButtonWidth.Wide)).Direction(LayoutDirection.RightToLeft), new Size(200, 100)))
         {
             Node visual = ui.Root.Children[0].Children[0];
             Assert.AreEqual(ltrWidth, visual.Bounds.Width, 0.01f);
@@ -155,12 +155,12 @@ public sealed class MaterialIconButtonTests
     {
         (Func<Node> Create, ColorToken Container, string Name)[] treatments =
         [
-            (() => MaterialIconButton.Filled("Save", Glyphs.Checkmark, static () => { }), MaterialColors.Primary, "Filled"),
-            (() => MaterialIconButton.FilledTonal("Save", Glyphs.Checkmark, static () => { }), MaterialColors.SecondaryContainer, "FilledTonal"),
-            (() => MaterialIconButton.FilledToggle("Save", Glyphs.Checkmark, static () => false, static _ => { }), MaterialColors.SurfaceContainer, "Filled toggle unchecked"),
-            (() => MaterialIconButton.FilledToggle("Save", Glyphs.Checkmark, static () => true, static _ => { }), MaterialColors.Primary, "Filled toggle checked"),
-            (() => MaterialIconButton.FilledTonalToggle("Save", Glyphs.Checkmark, static () => false, static _ => { }), MaterialColors.SecondaryContainer, "Filled tonal toggle unchecked"),
-            (() => MaterialIconButton.FilledTonalToggle("Save", Glyphs.Checkmark, static () => true, static _ => { }), MaterialColors.Secondary, "Filled tonal toggle checked"),
+            (() => MaterialUI.FilledIconButton("Save", Glyphs.Checkmark, static () => { }), MaterialColors.Primary, "Filled"),
+            (() => MaterialUI.FilledTonalIconButton("Save", Glyphs.Checkmark, static () => { }), MaterialColors.SecondaryContainer, "FilledTonal"),
+            (() => MaterialUI.FilledToggleIconButton("Save", Glyphs.Checkmark, static () => false, static _ => { }), MaterialColors.SurfaceContainer, "Filled toggle unchecked"),
+            (() => MaterialUI.FilledToggleIconButton("Save", Glyphs.Checkmark, static () => true, static _ => { }), MaterialColors.Primary, "Filled toggle checked"),
+            (() => MaterialUI.FilledTonalToggleIconButton("Save", Glyphs.Checkmark, static () => false, static _ => { }), MaterialColors.SecondaryContainer, "Filled tonal toggle unchecked"),
+            (() => MaterialUI.FilledTonalToggleIconButton("Save", Glyphs.Checkmark, static () => true, static _ => { }), MaterialColors.Secondary, "Filled tonal toggle checked"),
         ];
 
         foreach (Theme theme in new[] { MaterialTheme.Light, MaterialTheme.Dark })
@@ -175,6 +175,6 @@ public sealed class MaterialIconButtonTests
     [TestMethod]
     public void EmptyAccessibleNamesAreRejected()
     {
-        Assert.Throws<ArgumentException>(() => MaterialIconButton.Standard(" ", Glyphs.Search, static () => { }));
+        Assert.Throws<ArgumentException>(() => MaterialUI.IconButton(" ", Glyphs.Search, static () => { }));
     }
 }

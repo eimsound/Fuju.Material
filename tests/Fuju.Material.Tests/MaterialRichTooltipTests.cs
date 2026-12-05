@@ -29,12 +29,12 @@ public sealed class MaterialRichTooltipTests
         using UITest ui = UITest.Mount(() =>
         {
             anchor = Stack(Text("More")).Focusable().TabStop(true).AccessibleName("More options");
-            popup = MaterialRichTooltip.Create(anchor, open, () =>
+            popup = MaterialUI.RichTooltip(anchor, open, () =>
             {
                 builds++;
                 apply = Stack(Text("Apply")).Focusable().TabStop(true).Clickable(() => actionInvoked = true).ClicksOnEnter()
                     .Role(Fuju.Accessibility.SemanticRole.Button).AccessibleName("Apply");
-                return MaterialRichTooltip.Surface(Text("More information"), Text("Additional contextual detail."), apply, open.Close);
+                return MaterialUI.RichTooltipSurface(Text("More information"), Text("Additional contextual detail."), apply, open.Close);
             });
             background = Stack(Text("Background")).Focusable().TabStop(true).Clickable(() => { })
                 .Role(Fuju.Accessibility.SemanticRole.Button).AccessibleName("Background action");
@@ -84,8 +84,8 @@ public sealed class MaterialRichTooltipTests
         using UITest ui = UITest.Mount(() =>
         {
             anchor = Stack(Text("Details")).Focusable().TabStop(true);
-            popup = MaterialRichTooltip.Create(anchor, open,
-                () => MaterialRichTooltip.Surface(Text("Title"), Text("Body"),
+            popup = MaterialUI.RichTooltip(anchor, open,
+                () => MaterialUI.RichTooltipSurface(Text("Title"), Text("Body"),
                     Stack(Text("Action")).Focusable().TabStop(true), open.Close));
             return Column(anchor).Theme(MaterialTheme.Light);
         }, new Size(360, 240));
@@ -132,8 +132,8 @@ public sealed class MaterialRichTooltipTests
         using UITest ui = UITest.Mount(() =>
         {
             anchor = Stack(Text("Details")).Focusable().TabStop(true);
-            popup = MaterialRichTooltip.Create(anchor, state,
-                () => MaterialRichTooltip.Surface(Text("Title"), Text("Body"), Stack(Text("Action")).Focusable(), state.Close));
+            popup = MaterialUI.RichTooltip(anchor, state,
+                () => MaterialUI.RichTooltipSurface(Text("Title"), Text("Body"), Stack(Text("Action")).Focusable(), state.Close));
             return Column(anchor).Theme(MaterialTheme.Light);
         }, new Size(360, 240));
         Assert.AreEqual(1f, popup.Popup!.Root!.GroupOpacity, 0.001f);
@@ -152,8 +152,8 @@ public sealed class MaterialRichTooltipTests
         using UITest ui = UITest.Mount(() =>
         {
             anchor = Stack(Text("Hover details")).MinWidth(100).MinHeight(40).Focusable();
-            popup = MaterialRichTooltip.Create(anchor, state,
-                () => MaterialRichTooltip.Surface(Text("Title"), Text("Detail"), Stack(Text("Action")).Focusable(), state.Close));
+            popup = MaterialUI.RichTooltip(anchor, state,
+                () => MaterialUI.RichTooltipSurface(Text("Title"), Text("Detail"), Stack(Text("Action")).Focusable(), state.Close));
             other = Stack(Text("Other control")).Focusable().TabStop(true);
             return Column(anchor, other).Theme(MaterialTheme.Light);
         }, new Size(360, 240));
@@ -185,8 +185,8 @@ public sealed class MaterialRichTooltipTests
         using UITest ui = UITest.Mount(() =>
         {
             anchor = Stack(Text("Open")).Focusable().TabStop(true);
-            MaterialRichTooltip.Create(anchor, state,
-                () => MaterialRichTooltip.Surface(Text("Title"), Text("Detail"), Stack(Text("Action")).Focusable(), state.Close));
+            MaterialUI.RichTooltip(anchor, state,
+                () => MaterialUI.RichTooltipSurface(Text("Title"), Text("Detail"), Stack(Text("Action")).Focusable(), state.Close));
             outside = Stack(Text("Outside")).Focusable().TabStop(true).Clickable(() => { });
             return Column(anchor, outside).Theme(MaterialTheme.Light);
         }, new Size(360, 240));
@@ -204,7 +204,7 @@ public sealed class MaterialRichTooltipTests
         using UITest ui = UITest.Mount(() =>
         {
             anchor = Stack(Text("Edge action")).MinWidth(72).MinHeight(40).Focusable();
-            MaterialRichTooltip.Create(anchor, state, () => MaterialRichTooltip.Surface(
+            MaterialUI.RichTooltip(anchor, state, () => MaterialUI.RichTooltipSurface(
                 Text("Helpful title"), Text("Rich tooltip content must wrap inside a narrow RTL work area."),
                 Stack(Text("Action")).Focusable(), state.Close));
             return Column(Spacer().Height(70), anchor).Direction(LayoutDirection.RightToLeft).Theme(MaterialTheme.Light);

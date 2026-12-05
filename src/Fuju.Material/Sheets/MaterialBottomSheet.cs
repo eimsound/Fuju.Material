@@ -24,7 +24,7 @@ public static class MaterialBottomSheet
     /// <param name="state">The sheet's stop and height, if the caller keeps it; a new one otherwise.</param>
     /// <param name="metrics">How tall each stop is; the Material measurements when omitted.</param>
     /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded top edge.</param>
-    public static Node Standard(Node content, Node sheet, MaterialBottomSheetState? state = null,
+    internal static Node Standard(Node content, Node sheet, MaterialBottomSheetState? state = null,
         MaterialSheetMetrics? metrics = null, MaterialPolygon? shape = null)
     {
         ArgumentNullException.ThrowIfNull(content); ArgumentNullException.ThrowIfNull(sheet);
@@ -59,7 +59,7 @@ public static class MaterialBottomSheet
     /// <param name="onDismiss">Runs once the sheet has closed.</param>
     /// <param name="metrics">How far a drag must retract the sheet to dismiss it; the Material measurements when omitted.</param>
     /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded top edge.</param>
-    public static MaterialSheetSession Show(WindowHost host, Node content, string accessibleName = "Bottom sheet",
+    internal static MaterialSheetSession Show(WindowHost host, Node content, string accessibleName = "Bottom sheet",
         Action? onDismiss = null, MaterialSheetMetrics? metrics = null, MaterialPolygon? shape = null)
     {
         ArgumentNullException.ThrowIfNull(host); ArgumentNullException.ThrowIfNull(content);

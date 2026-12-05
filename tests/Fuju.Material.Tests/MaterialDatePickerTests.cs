@@ -16,7 +16,7 @@ public sealed class MaterialDatePickerTests
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
         var state = new MaterialDatePickerState(culture: CultureInfo.InvariantCulture);
         state.DisplayedMonth = today;
-        using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)), new Size(360, 568));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), new Size(360, 568));
         int cellIndex = ((int)today.DayOfWeek - (int)state.FirstDayOfWeek + 7) % 7 + (today.Day - 1);
         Node todayCell = ui.FindByTestId($"date-cell-{cellIndex}");
         Node ordinaryCell = ui.FindByTestId($"date-cell-{(cellIndex == 0 ? 1 : 0)}");
@@ -37,7 +37,7 @@ public sealed class MaterialDatePickerTests
         var selected = new DateOnly(2024, 3, 10); // A US daylight-saving transition date.
         var state = new MaterialDatePickerState(selected, new DateOnly(2024, 3, 8), new DateOnly(2024, 3, 15), d => d.Day != 12,
             firstDayOfWeek: DayOfWeek.Sunday, dateFormat: DateFormat("MM/dd/yyyy", DayOfWeek.Sunday, "März"));
-        using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), new Size(400, 650));
 
         Assert.IsNotNull(ui.FindByText("März 2024"), "the supplied month name is used in the calendar heading");
         var chosenDay = ui.FindByTestId("date-cell-14");
@@ -84,7 +84,7 @@ public sealed class MaterialDatePickerTests
     public void MonthNavigationUpdatesBoundsAndKeepsButtonsUsable()
     {
         var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10), new DateOnly(2024, 3, 1), new DateOnly(2024, 5, 31));
-        using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)), new Size(400, 620));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), new Size(400, 620));
         ui.Click(ui.FindByTestId("date-nav-next-month"));
         Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth);
         ui.Click(ui.FindByTestId("date-nav-previous-month"));
@@ -97,7 +97,7 @@ public sealed class MaterialDatePickerTests
         var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10), firstDayOfWeek: DayOfWeek.Sunday, dateFormat: DateFormat("MM/dd/yyyy", DayOfWeek.Sunday));
         DateOnly? externallyObserved = null;
         state.SelectionChanged += date => externallyObserved = date;
-        using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)), new Size(380, 620));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), new Size(380, 620));
         var day = ui.FindByTestId("date-cell-14");
         Assert.IsTrue(ui.Focus(day));
         ui.Press(Key.FromNamed(NamedKey.ArrowRight));
@@ -127,7 +127,7 @@ public sealed class MaterialDatePickerTests
     public void RightToLeftMirrorsCalendarTracksAndArrowKeyMovement()
     {
         var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10), firstDayOfWeek: DayOfWeek.Sunday);
-        using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)).Direction(LayoutDirection.RightToLeft), new Size(380, 620));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)).Direction(LayoutDirection.RightToLeft), new Size(380, 620));
         var firstWeekdayCell = UITest.BoundsOf(ui.FindByTestId("date-cell-14")); // Sunday in first week row.
         var nextWeekdayCell = UITest.BoundsOf(ui.FindByTestId("date-cell-15"));
         Assert.IsTrue(firstWeekdayCell.X > nextWeekdayCell.X, "the first logical week column mirrors to the right edge");
@@ -144,7 +144,7 @@ public sealed class MaterialDatePickerTests
     {
         var state = new MaterialDatePickerState(new DateOnly(2024, 3, 31), minimumDate: new DateOnly(2024, 3, 1),
             maximumDate: new DateOnly(2024, 4, 30), firstDayOfWeek: DayOfWeek.Sunday);
-        using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)), new Size(380, 620));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), new Size(380, 620));
         Assert.IsTrue(ui.Focus(ui.FindByTestId("date-cell-35")));
         ui.Press(Key.FromNamed(NamedKey.ArrowRight));
         Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth);
@@ -159,7 +159,7 @@ public sealed class MaterialDatePickerTests
     public void YearMenuSelectsInsideBoundsAndCalendarFitsACompactWidth()
     {
         var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10), new DateOnly(2024, 3, 1), new DateOnly(2025, 12, 31));
-        using var ui = UITest.Mount(() => Column(MaterialDatePicker.Create(state)), new Size(320, 620));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), new Size(320, 620));
         ui.Click(ui.FindByTestId("date-month"));
         ui.Click(ui.FindByTestId("date-year-2025"));
         Assert.AreEqual(new DateOnly(2025, 3, 1), state.DisplayedMonth);

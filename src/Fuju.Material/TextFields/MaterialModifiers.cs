@@ -3,7 +3,7 @@ using Fuju.Graphics;
 namespace Fuju.Material;
 
 /// <summary>The label, supporting text, error, placeholder and icon slots of a <see cref="MaterialTextFieldNode"/>.</summary>
-public static partial class MaterialTextFieldModifiers
+public static partial class MaterialModifiers
 {
     /// <summary>
     /// Sets the label: shown in the input row while the field is empty and unfocused, and floated to the top when it is

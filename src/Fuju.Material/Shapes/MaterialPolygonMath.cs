@@ -67,11 +67,6 @@ internal static class MaterialPolygonMath
 
     internal static Point Scale(Point point, float by) => new(point.X * by, point.Y * by);
 
-    internal static Point Lerp(Point from, Point to, float amount) =>
-        new(from.X + ((to.X - from.X) * amount), from.Y + ((to.Y - from.Y) * amount));
-
-    internal static float Lerp(float from, float to, float amount) => from + ((to - from) * amount);
-
     /// <summary>
     /// Where the line through <paramref name="point"/> along <paramref name="direction"/> meets the line through
     /// <paramref name="otherPoint"/> along <paramref name="otherDirection"/>, or nothing when they are parallel.

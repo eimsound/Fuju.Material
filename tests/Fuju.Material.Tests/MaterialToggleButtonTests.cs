@@ -18,7 +18,7 @@ public sealed class MaterialToggleButtonTests
             MaterialColors.SurfaceContainerHighest, MaterialColors.OnSurface,
             MaterialColors.Primary, MaterialColors.OnPrimary,
             uncheckedCorner: 17, checkedCorner: 12, pressedCorner: 12);
-        Node toggle = MaterialToggleButton.Create(content, () => on.Value, v => on.Value = v, name: "AM", look: look, height: 34);
+        Node toggle = MaterialUI.ToggleButton(content, () => on.Value, v => on.Value = v, name: "AM", look: look, height: 34);
         using UITest ui = UITest.Mount(() => Column(toggle).Padding(10).Theme(MaterialTheme.Light), new Size(200, 140));
         ui.RunUntilIdle();
         Rect bounds = UITest.BoundsOf(content);
@@ -47,7 +47,7 @@ public sealed class MaterialToggleButtonTests
             MaterialColors.SurfaceContainerHighest, MaterialColors.OnSurface,
             MaterialColors.Primary, MaterialColors.OnPrimary,
             uncheckedCorner: 19, checkedCorner: 12, pressedCorner: 12);
-        Node toggle = MaterialToggleButton.Create(content, () => on.Value, v => on.Value = v, name: "AM", look: look, height: 38);
+        Node toggle = MaterialUI.ToggleButton(content, () => on.Value, v => on.Value = v, name: "AM", look: look, height: 38);
         using UITest ui = UITest.Mount(() => Column(toggle).Padding(10).Theme(MaterialTheme.Light), new Size(200, 140));
         ui.RunUntilIdle();
         Rect bounds = UITest.BoundsOf(content);
@@ -76,7 +76,7 @@ public sealed class MaterialToggleButtonTests
             MaterialColors.Primary, MaterialColors.OnPrimary,
             // Only the press differs, so a change at the corner can only come from the press shape.
             uncheckedCorner: 19, checkedCorner: 19, pressedCorner: 12);
-        Node toggle = MaterialToggleButton.Create(content, () => on.Value, v => on.Value = v, name: "AM", look: look, height: 38);
+        Node toggle = MaterialUI.ToggleButton(content, () => on.Value, v => on.Value = v, name: "AM", look: look, height: 38);
         using UITest ui = UITest.Mount(() => Column(toggle).Padding(10).Theme(MaterialTheme.Light), new Size(200, 140));
         ui.RunUntilIdle();
         Rect bounds = UITest.BoundsOf(content);
@@ -101,7 +101,7 @@ public sealed class MaterialToggleButtonTests
             MaterialColors.SurfaceContainerHighest, MaterialColors.OnSurface,
             MaterialColors.Primary, MaterialColors.OnPrimary,
             uncheckedCorner: 19, checkedCorner: 12, pressedCorner: 12);
-        Node toggle = MaterialToggleButton.Create(content, () => on, value => on = value, name: "AM", look: look, height: 38);
+        Node toggle = MaterialUI.ToggleButton(content, () => on, value => on = value, name: "AM", look: look, height: 38);
         using UITest ui = UITest.Mount(() => Column(toggle).Padding(10).Theme(MaterialTheme.Light), new Size(200, 140));
         ui.RunUntilIdle();
         Rect bounds = UITest.BoundsOf(content);
@@ -123,7 +123,7 @@ public sealed class MaterialToggleButtonTests
             MaterialColors.SurfaceContainerHighest, MaterialColors.OnSurface,
             MaterialColors.Primary, MaterialColors.OnPrimary,
             uncheckedCorner: 19, checkedCorner: 12, pressedCorner: 12);
-        Node toggle = MaterialToggleButton.Create(content, () => false, _ => { }, name: "AM", look: look, height: 38);
+        Node toggle = MaterialUI.ToggleButton(content, () => false, _ => { }, name: "AM", look: look, height: 38);
         using UITest ui = UITest.Mount(() => Column(toggle).Padding(10).Theme(MaterialTheme.Light), new Size(200, 140));
         ui.RunUntilIdle();
         Rect bounds = UITest.BoundsOf(content);
@@ -142,7 +142,7 @@ public sealed class MaterialToggleButtonTests
     public void CheckedContainerAndContentFollowTheToggleDefaults()
     {
         var on = new Signal<bool>(false);
-        Node toggle = MaterialToggleButton.Create(() => on.Value, value => on.Value = value, "Bold", name: "Bold");
+        Node toggle = MaterialUI.ToggleButton(() => on.Value, value => on.Value = value, "Bold", name: "Bold");
         using var ui = UITest.Mount(() => Column(toggle).Theme(MaterialTheme.Light), new Size(240, 160));
         ui.RunUntilIdle();
 
@@ -167,7 +167,7 @@ public sealed class MaterialToggleButtonTests
     public void CheckedShapeMorphsOverFramesAndThePressIsIndicated()
     {
         var on = new Signal<bool>(false);
-        Node toggle = MaterialToggleButton.Create(() => on.Value, value => on.Value = value, "Bold", size: MaterialButtonSize.Medium);
+        Node toggle = MaterialUI.ToggleButton(() => on.Value, value => on.Value = value, "Bold", size: MaterialButtonSize.Medium);
         using var ui = UITest.Mount(() => Column(toggle).Theme(MaterialTheme.Light), new Size(240, 160));
         ui.RunUntilIdle();
         Rect bounds = UITest.BoundsOf(toggle);
@@ -200,7 +200,7 @@ public sealed class MaterialToggleButtonTests
     public void ContentOfTheCallersOwnSitsInTheSameContainer()
     {
         var on = new Signal<bool>(true);
-        Node toggle = MaterialToggleButton.Create(
+        Node toggle = MaterialUI.ToggleButton(
             Stack(Text("9").TextStyle(MaterialTypography.TitleMedium)).Width(96).Height(80).AlignItems(Align.Center),
             () => on.Value, value => on.Value = value, name: "Hour", height: 80);
         using var ui = UITest.Mount(() => Column(toggle).Theme(MaterialTheme.Light), new Size(240, 200));

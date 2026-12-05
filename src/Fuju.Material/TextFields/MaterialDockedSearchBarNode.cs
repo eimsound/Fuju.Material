@@ -17,7 +17,7 @@ namespace Fuju.Material;
 /// <c>DockedExpandedTableMinHeight</c> 240 dp (coerced to the cap) and two thirds of the window.
 /// </para>
 /// <para>
-/// The other docked form, a dropdown beside the field, is <see cref="MaterialSearchBar.Create"/>; this one shares its field,
+/// The other docked form, a dropdown beside the field, is <see cref="MaterialUI.DockedSearchBarWithGap"/>; this one shares its field,
 /// its query binding, its keyboard navigation and the result builders.
 /// </para>
 /// </remarks>

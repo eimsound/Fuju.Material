@@ -13,8 +13,8 @@ public sealed class MaterialRadioButtonTests
     {
         var selected = new Signal<int>(0);
         var group = new RadioGroup();
-        RowLayout first = MaterialRadioButton.Add(group, () => selected.Value == 0, () => selected.Value = 0, "First");
-        RowLayout second = MaterialRadioButton.Add(group, () => selected.Value == 1, () => selected.Value = 1, "Second");
+        RowLayout first = MaterialUI.RadioButtonInGroup(group, () => selected.Value == 0, () => selected.Value = 0, "First");
+        RowLayout second = MaterialUI.RadioButtonInGroup(group, () => selected.Value == 1, () => selected.Value = 1, "Second");
         using var ui = UITest.Mount(() => Column(first, second), new Size(200, 150));
         Assert.AreEqual(true, ui.FindAccessible(SemanticRole.RadioButton, "First").Toggled);
         ui.Click(second);

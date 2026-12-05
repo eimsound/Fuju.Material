@@ -2,6 +2,7 @@ using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Styling;
 using Fuju.Theming;
+using static Fuju.Material.MaterialStyle;
 using static Fuju.UI;
 
 namespace Fuju.Material;
@@ -91,9 +92,4 @@ public static class MaterialNavigationRailStyles
         return Freeze(style);
     }
 
-    private static Style Freeze(Style style)
-    {
-        style.Freeze();
-        return style;
-    }
 }

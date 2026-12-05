@@ -1,6 +1,7 @@
 using Fuju.Accessibility;
 using Fuju.Animation;
 using Fuju.Graphics;
+using static Fuju.Material.MaterialMath;
 using static Fuju.UI;
 
 namespace Fuju.Material;
@@ -38,7 +39,7 @@ public static class MaterialCheckbox
     public static readonly TimeSpan UncheckDelay = TimeSpan.FromMilliseconds(100);
 
     /// <summary>Creates a two-state checkbox with an optional label.</summary>
-    public static MaterialCheckboxNode Create(Func<bool> isChecked, Action<bool> setChecked, string? label = null)
+    internal static MaterialCheckboxNode Create(Func<bool> isChecked, Action<bool> setChecked, string? label = null)
     {
         ArgumentNullException.ThrowIfNull(isChecked);
         ArgumentNullException.ThrowIfNull(setChecked);
@@ -48,7 +49,7 @@ public static class MaterialCheckbox
     }
 
     /// <summary>Creates a checkbox whose state is unchecked, checked, or indeterminate.</summary>
-    public static MaterialCheckboxNode Create(Func<bool?> state, Action<bool?> setState, string? label = null)
+    internal static MaterialCheckboxNode Create(Func<bool?> state, Action<bool?> setState, string? label = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(setState);
@@ -117,8 +118,6 @@ public static class MaterialCheckbox
         DrawFraction(context, new Point(leftX, leftY), new Point(crossX, crossY), new Point(rightX, rightY), mark,
             MaterialCheckbox.StrokeWidth, progress);
     }
-
-    private static float Lerp(float from, float to, float amount) => from + ((to - from) * amount);
 
     private static void DrawFraction(CanvasContext context, Point start, Point middle, Point end, Color color, float width, float fraction)
     {

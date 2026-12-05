@@ -17,9 +17,9 @@ public sealed class MaterialSplitButtonTests
     public void PrimaryAndControlledTrailingTriggerRemainSeparateActions()
     {
         int primary = 0, trailing = 0;
-        Node primaryButton = MaterialButton.Filled("Save", () => primary++);
-        Node trailingButton = MaterialButton.Filled("More options", () => trailing++);
-        Node split = MaterialSplitButton.Create(primaryButton, trailingButton);
+        Node primaryButton = MaterialUI.FilledButton("Save", () => primary++);
+        Node trailingButton = MaterialUI.FilledButton("More options", () => trailing++);
+        Node split = MaterialUI.SplitButton(primaryButton, trailingButton);
         using var ui = UITest.Mount(() => split, new Size(400, 120));
 
         Assert.AreEqual(MaterialSplitButton.Spacing,
@@ -37,9 +37,9 @@ public sealed class MaterialSplitButtonTests
     [TestMethod]
     public void SplitGeometryMirrorsAndInnerCornersMorphBetweenFrames()
     {
-        Node primary = MaterialButton.Filled("Save", static () => { });
-        Node trailing = MaterialIconButton.Standard("Options", Glyphs.More, static () => { });
-        Node split = MaterialSplitButton.Create(primary, trailing, MaterialButtonSize.Small);
+        Node primary = MaterialUI.FilledButton("Save", static () => { });
+        Node trailing = MaterialUI.IconButton("Options", Glyphs.More, static () => { });
+        Node split = MaterialUI.SplitButton(primary, trailing, MaterialButtonSize.Small);
         {
             using var ui = UITest.Mount(() => split, new Size(360, 120));
             Node primaryVisual = primary.Children[0];
@@ -60,10 +60,10 @@ public sealed class MaterialSplitButtonTests
             ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
         }
 
-        primary = MaterialButton.Filled("Save", static () => { });
-        trailing = MaterialIconButton.Standard("Options", Glyphs.More, static () => { });
+        primary = MaterialUI.FilledButton("Save", static () => { });
+        trailing = MaterialUI.IconButton("Options", Glyphs.More, static () => { });
         using var rtl = UITest.Mount(
-            () => Column(MaterialSplitButton.Create(primary, trailing, MaterialButtonSize.Small)).Direction(LayoutDirection.RightToLeft),
+            () => Column(MaterialUI.SplitButton(primary, trailing, MaterialButtonSize.Small)).Direction(LayoutDirection.RightToLeft),
             new Size(360, 120));
         Assert.AreEqual(4, primary.Children[0].CornerRadii.TopLeft, 0.01f);
         Assert.AreEqual(primary.Children[0].Bounds.Height / 2, primary.Children[0].CornerRadii.TopRight, 0.01f);
@@ -78,10 +78,10 @@ public sealed class MaterialSplitButtonTests
         foreach (bool rtl in new[] { false, true })
         {
             int primaryCalls = 0, trailingCalls = 0;
-            Node primary = MaterialButton.Filled("Save", () => primaryCalls++, size: size);
-            Node trailing = MaterialIconButton.Standard("Options", Glyphs.More, () => trailingCalls++,
+            Node primary = MaterialUI.FilledButton("Save", () => primaryCalls++, size: size);
+            Node trailing = MaterialUI.IconButton("Options", Glyphs.More, () => trailingCalls++,
                 size: size == MaterialButtonSize.XSmall ? MaterialIconButtonSize.XSmall : MaterialIconButtonSize.Small);
-            Node split = MaterialSplitButton.Create(primary, trailing, size);
+            Node split = MaterialUI.SplitButton(primary, trailing, size);
             using var ui = UITest.Mount(() => split.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight), new Size(360, 100));
 
             Node primaryVisual = primary.Children[0];
@@ -109,7 +109,7 @@ public sealed class MaterialSplitButtonTests
         int primaryCalls = 0, trailingCalls = 0;
         Node customPrimary = Stack().Width(72).Height(32).Clickable(() => primaryCalls++);
         Node customTrailing = Stack().Width(48).Height(32).Clickable(() => trailingCalls++);
-        Node customSplit = MaterialSplitButton.Create(customPrimary, customTrailing, MaterialButtonSize.XSmall);
+        Node customSplit = MaterialUI.SplitButton(customPrimary, customTrailing, MaterialButtonSize.XSmall);
         using (var ui = UITest.Mount(() => customSplit, new Size(240, 100)))
         {
             Assert.AreEqual(48, customPrimary.Bounds.Height, 0.01f);
@@ -120,9 +120,9 @@ public sealed class MaterialSplitButtonTests
             Assert.AreEqual(1, trailingCalls);
         }
 
-        // The relaxed child constraints are opted into by MaterialSplitButton.Create alone: a button
+        // The relaxed child constraints are opted into by MaterialUI.SplitButton alone: a button
         // outside a split still centres its token-sized visual inside the standard 48 px target.
-        Node regular = MaterialButton.Filled("Save", static () => { }, size: MaterialButtonSize.XSmall);
+        Node regular = MaterialUI.FilledButton("Save", static () => { }, size: MaterialButtonSize.XSmall);
         using var regularUi = UITest.Mount(() => Column(regular).AlignItems(Align.Start), new Size(300, 100));
         Assert.AreEqual(48, regular.Bounds.Height, 0.01f);
         Assert.AreEqual(32, regular.Children[0].Bounds.Height, 0.01f,
@@ -134,7 +134,7 @@ public sealed class MaterialSplitButtonTests
     {
         var expanded = new Signal<bool>(false);
         int primaryCalls = 0;
-        Node split = MaterialSplitButton.CreateControlledTrigger(MaterialButtonVariant.Filled, "Save",
+        Node split = MaterialUI.ControlledSplitButton(MaterialButtonVariant.Filled, "Save",
             () => primaryCalls++, "More options", Glyphs.More, () => expanded.Value,
             value => expanded.Value = value);
         using var ui = UITest.Mount(() => split, new Size(360, 120));
@@ -160,7 +160,7 @@ public sealed class MaterialSplitButtonTests
     public void IntegratedMenuTriggerSupportsKeyboardNavigationAndEscapeDismissal()
     {
         int primaryCalls = 0, menuCalls = 0;
-        Node split = MaterialSplitButton.CreateMenu(MaterialButtonVariant.Filled, "Save", () => primaryCalls++,
+        Node split = MaterialUI.MenuSplitButton(MaterialButtonVariant.Filled, "Save", () => primaryCalls++,
             "Save options", Glyphs.More, [MenuFlyoutItem("Save a copy", () => menuCalls++)]);
         using var ui = UITest.Mount(() => split, new Size(400, 140));
         Node trigger = split.Children[1];
@@ -193,7 +193,7 @@ public sealed class MaterialSplitButtonTests
         foreach (MaterialButtonSize size in sizes)
         {
             bool expanded = false;
-            Node split = MaterialSplitButton.Create(variant, "Primary", static () => { }, "Options", Glyphs.More,
+            Node split = MaterialUI.SplitButton(variant, "Primary", static () => { }, "Options", Glyphs.More,
                 () => expanded, value => expanded = value, size);
             using var ui = UITest.Mount(() => split, new Size(500, 180));
             Node primaryVisual = split.Children[0].Children[0];
@@ -209,9 +209,9 @@ public sealed class MaterialSplitButtonTests
     public void DisabledPrimaryIsSkippedAndCannotFireWhileTrailingRemainsFocusable()
     {
         int primaryCalls = 0;
-        Node primary = MaterialButton.Filled("Save", () => primaryCalls++).Enabled(false);
-        Node trailing = MaterialIconButton.Standard("Options", Glyphs.More, static () => { });
-        Node split = MaterialSplitButton.Create(primary, trailing);
+        Node primary = MaterialUI.FilledButton("Save", () => primaryCalls++).Enabled(false);
+        Node trailing = MaterialUI.IconButton("Options", Glyphs.More, static () => { });
+        Node split = MaterialUI.SplitButton(primary, trailing);
         using var ui = UITest.Mount(() => split, new Size(360, 120));
 
         ui.Click(primary);

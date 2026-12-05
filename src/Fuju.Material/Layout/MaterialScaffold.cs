@@ -197,5 +197,5 @@ public static class MaterialScaffold
 
     /// <summary>Creates a scaffold around the app's content; add its bars, button and snackbar to it.</summary>
     /// <param name="content">The content, laid out in the space the bars leave.</param>
-    public static MaterialScaffoldNode Create(Node content) => new(content);
+    internal static MaterialScaffoldNode Create(Node content) => new(content);
 }

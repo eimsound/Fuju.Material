@@ -10,16 +10,16 @@ namespace Fuju.Material;
 public static class MaterialProgress
 {
     /// <summary>A flat linear indicator, 240 by 4 logical pixels, or indeterminate when <paramref name="progress"/> is null.</summary>
-    public static MaterialProgressNode Linear(Func<double>? progress = null) => new(progress, circular: false, wavy: false);
+    internal static MaterialProgressNode Linear(Func<double>? progress = null) => new(progress, circular: false, wavy: false);
 
     /// <summary>A flat circular indicator, 40 by 40 logical pixels, or indeterminate when <paramref name="progress"/> is null.</summary>
-    public static MaterialProgressNode Circular(Func<double>? progress = null) => new(progress, circular: true, wavy: false);
+    internal static MaterialProgressNode Circular(Func<double>? progress = null) => new(progress, circular: true, wavy: false);
 
     /// <summary>A wavy linear indicator, 240 by 10 logical pixels, or indeterminate when <paramref name="progress"/> is null.</summary>
-    public static MaterialProgressNode LinearWavy(Func<double>? progress = null) => new(progress, circular: false, wavy: true);
+    internal static MaterialProgressNode LinearWavy(Func<double>? progress = null) => new(progress, circular: false, wavy: true);
 
     /// <summary>A wavy circular indicator, 48 by 48 logical pixels, or indeterminate when <paramref name="progress"/> is null.</summary>
-    public static MaterialProgressNode CircularWavy(Func<double>? progress = null) => new(progress, circular: true, wavy: true);
+    internal static MaterialProgressNode CircularWavy(Func<double>? progress = null) => new(progress, circular: true, wavy: true);
 }
 
 /// <summary>A passive Material progress indicator node.</summary>
@@ -44,13 +44,12 @@ public sealed class MaterialProgressNode : Node, IAnimator
     // Source: ProgressIndicator.kt, six-second global rotation and progress keyframes.
     private static readonly long CircularCycle = TimeSpan.FromSeconds(6).Ticks;
     // Source: androidx.compose.material3 1.5.0 tokens: LinearProgressIndicatorTokens.ActiveWaveWavelength (40 px),
-    // ActiveWaveAmplitude (3 px), and CircularProgressIndicatorTokens.ActiveWaveWavelength (15 px),
-    // ActiveWaveAmplitude (1.6 px). The wavy defaults use one wavelength per second.
+    // ActiveWaveAmplitude (3 px), and CircularProgressIndicatorTokens.ActiveWaveWavelength (15 px).
+    // The wavy defaults use one wavelength per second.
     private const float LinearDeterminateWaveLength = 40;
     private const float LinearIndeterminateWaveLength = 20;
     private const float CircularWaveLength = 15;
     private const float LinearWaveAmplitude = 3;
-    private const float CircularWaveAmplitude = 1.6f;
     // Source: ProgressIndicator.kt, first/second line head and tail keyframes (1750 ms cycle).
     private const int FirstDuration = 1000; // Source: ProgressIndicator.kt, FirstLineHeadDuration and FirstLineTailDuration.
     private const int FirstTailDelay = 250; // Source: ProgressIndicator.kt, FirstLineTailDelay.

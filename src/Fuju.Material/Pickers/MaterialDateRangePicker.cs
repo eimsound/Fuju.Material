@@ -1,5 +1,5 @@
-using System.Globalization;
 using System.Collections.Generic;
+using System.Globalization;
 using Fuju.Accessibility;
 using Fuju.Input;
 using Fuju.Platform;
@@ -139,7 +139,7 @@ public sealed class MaterialDateRangePickerState
 public static class MaterialDateRangePicker
 {
     /// <summary>Creates an embeddable range picker node using caller-owned state.</summary>
-    public static Node Create(MaterialDateRangePickerState state, bool showModeToggle = true)
+    internal static Node Create(MaterialDateRangePickerState state, bool showModeToggle = true)
     {
         ArgumentNullException.ThrowIfNull(state);
         var inputMode = new Signal<bool>(false);

@@ -18,30 +18,30 @@ sealed partial class FabPage : Component
     protected override Node Build() => Sections(
         Example("Small, standard and large FABs",
             Column(
-                Wrap(MaterialFab.Small("Add (small)", Icons.Add, () => Count++),
-                    MaterialFab.Standard("Add", Icons.Add, () => Count++),
-                    MaterialFab.Large("Add (large)", Icons.Add, () => Count++)).Gap(16).AlignItems(Align.Center),
+                Wrap(MaterialUI.SmallFab("Add (small)", Icons.Add, () => Count++),
+                    MaterialUI.Fab("Add", Icons.Add, () => Count++),
+                    MaterialUI.LargeFab("Add (large)", Icons.Add, () => Count++)).Gap(16).AlignItems(Align.Center),
                 Text(() => $"Items added: {Count}")).Gap(12)),
         Example("Medium and preset FABs", Wrap(
-            MaterialFab.Medium("Add (medium)", Icons.Add, () => Count++),
-            MaterialFab.Standard("Secondary", Icons.Add, () => Count++, MaterialFab.ColorPreset.Secondary),
-            MaterialFab.Standard("Tertiary", Icons.Add, () => Count++, MaterialFab.ColorPreset.Tertiary)).Gap(12)),
+            MaterialUI.MediumFab("Add (medium)", Icons.Add, () => Count++),
+            MaterialUI.Fab("Secondary", Icons.Add, () => Count++, MaterialFab.ColorPreset.Secondary),
+            MaterialUI.Fab("Tertiary", Icons.Add, () => Count++, MaterialFab.ColorPreset.Tertiary)).Gap(12)),
         Example("FABs drawn as shapes", Column(
             Text("A FAB takes a polygon from the shape family and is drawn as it, at any of the standard sizes.")
                 .Wrap().Foreground(MaterialColors.OnSurfaceVariant),
             Wrap(
-                MaterialFab.Shaped("Add (heart)", Icons.Favorite, () => Count++, MaterialShapes.Heart),
-                MaterialFab.Shaped("Add (cookie)", Icons.Add, () => Count++, MaterialShapes.Cookie9Sided, 56, 24,
+                MaterialUI.ShapedFab("Add (heart)", Icons.Favorite, () => Count++, MaterialShapes.Heart),
+                MaterialUI.ShapedFab("Add (cookie)", Icons.Add, () => Count++, MaterialShapes.Cookie9Sided, 56, 24,
                     MaterialFab.ColorPreset.Secondary),
-                MaterialFab.Shaped("Add (pill)", Icons.Add, () => Count++, MaterialShapes.Pill, 80, 28,
+                MaterialUI.ShapedFab("Add (pill)", Icons.Add, () => Count++, MaterialShapes.Pill, 80, 28,
                     MaterialFab.ColorPreset.Tertiary)).Gap(16).AlignItems(Align.Center))
             .Gap(12)),
         Example("Extended FAB sizes", Wrap(
-            MaterialFab.Extended("Create small", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Small),
-            MaterialFab.Extended("Create medium", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Medium),
-            MaterialFab.Extended("Create large", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Large)).Gap(12)),
+            MaterialUI.ExtendedFab("Create small", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Small),
+            MaterialUI.ExtendedFab("Create medium", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Medium),
+            MaterialUI.ExtendedFab("Create large", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Large)).Gap(12)),
         Example("Extended FAB collapse", Column(
-            MaterialButton.FilledTonalToggle("Extended", () => Extended, value => Extended = value),
-            MaterialFab.Extended("Create", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Medium,
+            MaterialUI.FilledTonalToggleButton("Extended", () => Extended, value => Extended = value),
+            MaterialUI.ExtendedFab("Create", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Medium,
                 () => Extended)).Gap(12)));
 }

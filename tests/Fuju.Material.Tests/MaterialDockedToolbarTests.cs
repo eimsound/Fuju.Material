@@ -15,10 +15,10 @@ public sealed class MaterialDockedToolbarTests
     {
         int invoked = 0;
         int firstInvoked = 0, lastInvoked = 0;
-        Node first = MaterialButton.Filled("First", () => { invoked++; firstInvoked++; });
-        Node middle = MaterialButton.Filled("Second", () => invoked++);
-        Node third = MaterialButton.Filled("Third", () => { invoked++; lastInvoked++; });
-        ScrollViewNode toolbar = (ScrollViewNode)MaterialDockedToolbar.Standard(first, middle, third);
+        Node first = MaterialUI.FilledButton("First", () => { invoked++; firstInvoked++; });
+        Node middle = MaterialUI.FilledButton("Second", () => invoked++);
+        Node third = MaterialUI.FilledButton("Third", () => { invoked++; lastInvoked++; });
+        ScrollViewNode toolbar = (ScrollViewNode)MaterialUI.DockedToolbar(first, middle, third);
         using var ui = UITest.Mount(() => Column(Spacer().Grow(), toolbar), new Size(180, 100));
 
         var semantics = ui.FindAccessible(SemanticRole.Toolbar, "Toolbar");
@@ -47,10 +47,10 @@ public sealed class MaterialDockedToolbarTests
     public void DockedToolbarArrowsMirrorInRtlAndSkipDisabledActions()
     {
         int lastCalls = 0;
-        Node first = MaterialButton.Filled("First", static () => { });
-        Node disabled = MaterialButton.Filled("Disabled", static () => { }).Enabled(false);
-        Node last = MaterialButton.Filled("Last", () => lastCalls++);
-        ScrollViewNode toolbar = (ScrollViewNode)MaterialDockedToolbar.Standard(first, disabled, last);
+        Node first = MaterialUI.FilledButton("First", static () => { });
+        Node disabled = MaterialUI.FilledButton("Disabled", static () => { }).Enabled(false);
+        Node last = MaterialUI.FilledButton("Last", () => lastCalls++);
+        ScrollViewNode toolbar = (ScrollViewNode)MaterialUI.DockedToolbar(first, disabled, last);
         using var ui = UITest.Mount(() => Column(toolbar).Direction(LayoutDirection.RightToLeft), new Size(180, 80));
         ui.Press(Key.Tab);
         Assert.AreSame(first, ui.Host.FocusedNode);
@@ -75,7 +75,7 @@ public sealed class MaterialDockedToolbarTests
             (false, MaterialColors.SurfaceContainer), (true, MaterialColors.PrimaryContainer),
         })
         {
-            Node toolbar = vibrant ? MaterialDockedToolbar.Vibrant() : MaterialDockedToolbar.Standard();
+            Node toolbar = vibrant ? MaterialUI.VibrantDockedToolbar() : MaterialUI.DockedToolbar();
             using var ui = UITest.Mount(() => Column(toolbar).Theme(MaterialTheme.Light), new Size(180, 80));
             Pixel actual = ui.Capture()[8, 8];
             Pixel expected = Pixel.Of(MaterialTheme.Light.Get(token));
@@ -88,8 +88,8 @@ public sealed class MaterialDockedToolbarTests
     public void ActionPressStillChangesPixelsWithReducedMotion()
     {
         AppTheme.ReducesMotion = true;
-        Node action = MaterialButton.Filled("Press", static () => { });
-        using var ui = UITest.Mount(() => Column(MaterialDockedToolbar.Standard(action)), new Size(220, 80));
+        Node action = MaterialUI.FilledButton("Press", static () => { });
+        using var ui = UITest.Mount(() => Column(MaterialUI.DockedToolbar(action)), new Size(220, 80));
         Image resting = ui.Capture();
         Point point = UITest.CenterOf(action);
         ui.Window.Move(point); ui.Window.Down(point); ui.RunUntilIdle();

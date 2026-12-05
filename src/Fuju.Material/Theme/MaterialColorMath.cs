@@ -33,15 +33,6 @@ internal static class MaterialColorMath
     internal static int ArgbFromLinrgb(double[] linrgb) =>
         ArgbFromRgb(Delinearized(linrgb[0]), Delinearized(linrgb[1]), Delinearized(linrgb[2]));
 
-    internal static int ArgbFromXyz(double x, double y, double z)
-    {
-        double[][] matrix = MaterialColorData.XyzToSrgb;
-        double r = (matrix[0][0] * x) + (matrix[0][1] * y) + (matrix[0][2] * z);
-        double g = (matrix[1][0] * x) + (matrix[1][1] * y) + (matrix[1][2] * z);
-        double b = (matrix[2][0] * x) + (matrix[2][1] * y) + (matrix[2][2] * z);
-        return ArgbFromRgb(Delinearized(r), Delinearized(g), Delinearized(b));
-    }
-
     internal static int ArgbFromLstar(double lstar)
     {
         int component = Delinearized(YFromLstar(lstar));

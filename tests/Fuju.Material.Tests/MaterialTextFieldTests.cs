@@ -80,7 +80,7 @@ public sealed class MaterialTextFieldTests
     public void AFilledFieldHasTheMaterialHeightWidthAndFillAndFloatsItsLabelWithoutMovingTheEditor()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Filled().Label("Email"));
+        using UITest ui = Show(field = MaterialUI.FilledTextField().Label("Email"));
         Rect bounds = UITest.BoundsOf(field);
         Assert.AreEqual(280f, bounds.Width, 0.01f, "the 280 px reference width");
         Assert.AreEqual(56f, bounds.Height, 0.01f, "the 56 px minimum height");
@@ -121,7 +121,7 @@ public sealed class MaterialTextFieldTests
     public void APopulatedUnfocusedFieldKeepsItsLabelFloated()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Filled().Label("Email"));
+        using UITest ui = Show(field = MaterialUI.FilledTextField().Label("Email"));
         Rect bounds = UITest.BoundsOf(field);
         Rect editor = UITest.BoundsOf(field.Editor);
         field.Editor.Text = "ada@example.com";
@@ -139,7 +139,7 @@ public sealed class MaterialTextFieldTests
     public void AnOutlinedFieldCutsTheTopStrokeAroundTheFloatedLabelOnly()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Outlined().Label("Email"));
+        using UITest ui = Show(field = MaterialUI.OutlinedTextField().Label("Email"));
         Rect bounds = UITest.BoundsOf(field);
         Color outline = MaterialTheme.Light.Get(MaterialColors.Outline);
         Color primary = MaterialTheme.Light.Get(MaterialColors.Primary);
@@ -170,7 +170,7 @@ public sealed class MaterialTextFieldTests
     public void TheSupportingTextAndAnErrorShareTheirSlotAndTheErrorTurnsTheDecorationRed()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Filled().Label("Email").Supporting("We keep it private"));
+        using UITest ui = Show(field = MaterialUI.FilledTextField().Label("Email").Supporting("We keep it private"));
         Rect bounds = UITest.BoundsOf(field);
         Rect editor = UITest.BoundsOf(field.Editor);
         Rect help = UITest.BoundsOf(ui.FindByText("We keep it private"));
@@ -201,7 +201,7 @@ public sealed class MaterialTextFieldTests
     public void SelectionUsesTheMaterialSelectionRoleAndThePlaceholderWaitsForTheFloatedLabel()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Filled().Label("Name").Placeholder("Your name"));
+        using UITest ui = Show(field = MaterialUI.FilledTextField().Label("Name").Placeholder("Your name"));
         Assert.AreEqual("Your name", field.PlaceholderText);
         Assert.AreEqual("", field.Editor.PlaceholderText, "the resting label leaves no room for the placeholder");
 
@@ -227,7 +227,7 @@ public sealed class MaterialTextFieldTests
     public void HoverStrengthensTheRestingBoundaryAndTheFocusOutlineGivesWayToThePointer()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Outlined().Label("Email"));
+        using UITest ui = Show(field = MaterialUI.OutlinedTextField().Label("Email"));
         Rect bounds = UITest.BoundsOf(field);
         Color outline = MaterialTheme.Light.Get(MaterialColors.Outline);
         Color hover = MaterialTheme.Light.Get(MaterialColors.OnSurface);
@@ -247,7 +247,7 @@ public sealed class MaterialTextFieldTests
     public void TheFieldFollowsTheStartEdgeInLeftToRightLayout()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Filled().Label("Email"));
+        using UITest ui = Show(field = MaterialUI.FilledTextField().Label("Email"));
         Rect bounds = UITest.BoundsOf(field);
         Rect label = UITest.BoundsOf(ui.FindByText("Email"));
         Assert.AreEqual(bounds.X + 16f, label.X, 0.01f, "the label starts 16 px from the start edge");
@@ -260,7 +260,7 @@ public sealed class MaterialTextFieldTests
         MaterialTextFieldNode field = null!;
         VectorPath icon = new PathBuilder().AddCircle(new Point(12, 12), 8).ToPath();
         using UITest ui = UITest.Mount(
-            () => Column(field = MaterialTextField.Filled().Label("Email").LeadingIcon(icon))
+            () => Column(field = MaterialUI.FilledTextField().Label("Email").LeadingIcon(icon))
                 .AlignItems(Align.Start)
                 .Direction(LayoutDirection.RightToLeft)
                 .Padding(20)
@@ -288,7 +288,7 @@ public sealed class MaterialTextFieldTests
         VectorPath icon = new PathBuilder().AddCircle(new Point(12, 12), 8).ToPath();
         int clicks = 0;
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Filled()
+        using UITest ui = Show(field = MaterialUI.FilledTextField()
             .Label("Search")
             .LeadingIcon(icon, "Search", () => clicks++));
         Rect bounds = UITest.BoundsOf(field);
@@ -312,7 +312,7 @@ public sealed class MaterialTextFieldTests
     {
         VectorPath icon = new PathBuilder().AddCircle(new Point(12, 12), 8).ToPath();
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Outlined().Label("Search").LeadingIcon(icon));
+        using UITest ui = Show(field = MaterialUI.OutlinedTextField().Label("Search").LeadingIcon(icon));
         IconNode decorative = ui.Find<IconNode>(static i => i.Bounds.Width == 48);
         ui.Window.Click(UITest.CenterOf(decorative));
         ui.RunUntilIdle();
@@ -323,7 +323,7 @@ public sealed class MaterialTextFieldTests
     public void ADisabledFieldUsesTheDisabledRolesAndTakesNoFocus()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Filled().Label("Name").Enabled(false));
+        using UITest ui = Show(field = MaterialUI.FilledTextField().Label("Name").Enabled(false));
         Rect bounds = UITest.BoundsOf(field);
         Color container = MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHighest);
         Color indicator = Composite(
@@ -342,7 +342,7 @@ public sealed class MaterialTextFieldTests
     public void TypingAndAnInputMethodCompositionKeepTheDecorationFromMovingTheInput()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Filled().Label("Name"));
+        using UITest ui = Show(field = MaterialUI.FilledTextField().Label("Name"));
         Rect fieldBounds = UITest.BoundsOf(field);
         Rect editor = UITest.BoundsOf(field.Editor);
         ui.Click(field);
@@ -372,7 +372,7 @@ public sealed class MaterialTextFieldTests
         using UITest ui = UITest.Mount(
             () =>
             {
-                field = MaterialTextField.Outlined().Label("Notes");
+                field = MaterialUI.OutlinedTextField().Label("Notes");
                 stack = Stack(field);
                 return Column(stack.Width(200).AlignItems(Align.Start)).AlignItems(Align.Start).Padding(20).Background(Background).Theme(MaterialTheme.Light);
             },
@@ -385,7 +385,7 @@ public sealed class MaterialTextFieldTests
     public void AReplayAfterALayoutProducesTheSameQuadsAndGlyphs()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Outlined().Label("Email").Error("Required"));
+        using UITest ui = Show(field = MaterialUI.OutlinedTextField().Label("Email").Error("Required"));
         Quad[] before = ui.Scene.Quads.ToArray();
         MonoSprite[] glyphs = ui.Scene.MonoSprites.ToArray();
         ui.Direction = ui.Direction; // Lays the window out again, painting every node again.
@@ -398,7 +398,7 @@ public sealed class MaterialTextFieldTests
     {
         MaterialTextFieldNode field = null!;
         TextEditorNode other = TextField("other");
-        using UITest ui = Show(Column(field = MaterialTextField.Filled().Label("Email"), other).AlignItems(Align.Start));
+        using UITest ui = Show(Column(field = MaterialUI.FilledTextField().Label("Email"), other).AlignItems(Align.Start));
         Rect bounds = UITest.BoundsOf(field);
         Rect resting = UITest.BoundsOf(ui.FindByText("Email"));
         Assert.AreEqual(bounds.Y + 16f, resting.Y, 0.01f, "the resting label starts in the input row");
@@ -435,7 +435,7 @@ public sealed class MaterialTextFieldTests
     public void TheOutlineCutoutOpensAsTheLabelMoves()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Outlined().Label("Email"));
+        using UITest ui = Show(field = MaterialUI.OutlinedTextField().Label("Email"));
         Rect bounds = UITest.BoundsOf(field);
         Color primary = MaterialTheme.Light.Get(MaterialColors.Primary);
 
@@ -457,7 +457,7 @@ public sealed class MaterialTextFieldTests
     public void ReducedMotionPutsTheLabelStraightIntoItsFloatedState()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Filled().Label("Email"));
+        using UITest ui = Show(field = MaterialUI.FilledTextField().Label("Email"));
         ui.Appearance = ui.Appearance with { ReducesMotion = true };
         Rect bounds = UITest.BoundsOf(field);
         ui.Click(field);
@@ -473,9 +473,9 @@ public sealed class MaterialTextFieldTests
     {
         MaterialTextFieldNode filled = null!, rounded = null!, outlined = null!;
         using UITest ui = Show(Column(
-            filled = MaterialTextField.Filled("x").Label("A"),
-            rounded = MaterialTextField.Filled("x").Label("B").Rounded(),
-            outlined = MaterialTextField.Outlined("x").Label("C").Rounded()).AlignItems(Align.Start));
+            filled = MaterialUI.FilledTextField("x").Label("A"),
+            rounded = MaterialUI.FilledTextField("x").Label("B").Rounded(),
+            outlined = MaterialUI.OutlinedTextField("x").Label("C").Rounded()).AlignItems(Align.Start));
         Color container = MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHighest);
         Rect plain = UITest.BoundsOf(filled), round = UITest.BoundsOf(rounded), outline = UITest.BoundsOf(outlined);
         Image image = ui.Capture();
@@ -489,7 +489,7 @@ public sealed class MaterialTextFieldTests
     public void TheTonalFilledPresetUsesSurfaceContainerAndHasNoIndicator()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Filled().Label("Email").Tonal());
+        using UITest ui = Show(field = MaterialUI.FilledTextField().Label("Email").Tonal());
         Rect bounds = UITest.BoundsOf(field);
         Color surface = MaterialTheme.Light.Get(MaterialColors.SurfaceContainer);
         Color error = MaterialTheme.Light.Get(MaterialColors.ErrorContainer);
@@ -522,7 +522,7 @@ public sealed class MaterialTextFieldTests
     public void TheTonalOutlinedPresetUsesOnPrimaryAndOutlineVariant()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Outlined().Label("Email").Tonal());
+        using UITest ui = Show(field = MaterialUI.OutlinedTextField().Label("Email").Tonal());
         Rect bounds = UITest.BoundsOf(field);
         Color fill = MaterialTheme.Light.Get(MaterialColors.OnPrimary);
         Color stroke = MaterialTheme.Light.Get(MaterialColors.OutlineVariant);
@@ -555,7 +555,7 @@ public sealed class MaterialTextFieldTests
     public void PrefixAndSuffixReserveTheirSpaceAndFadeWithTheFloatingLabel()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Filled().Label("Amount").Prefix("$").Suffix("USD"));
+        using UITest ui = Show(field = MaterialUI.FilledTextField().Label("Amount").Prefix("$").Suffix("USD"));
         Rect bounds = UITest.BoundsOf(field);
         Rect editor = UITest.BoundsOf(field.Editor);
         Assert.IsGreaterThan(16f, field.Editor.ContentPadding.Start, "the prefix takes the start padding");
@@ -583,7 +583,7 @@ public sealed class MaterialTextFieldTests
         MaterialTextFieldNode field = null!;
         VectorPath icon = new PathBuilder().AddCircle(new Point(12, 12), 8).ToPath();
         using UITest ui = UITest.Mount(
-            () => Column(field = MaterialTextField.Filled().Label("Amount")
+            () => Column(field = MaterialUI.FilledTextField().Label("Amount")
                     .LeadingIcon(icon).TrailingIcon(icon)
                     .Prefix("a deliberately long prefix").Suffix("a much longer suffix"))
                 .AlignItems(Align.Start).Theme(MaterialTheme.Light),
@@ -617,7 +617,7 @@ public sealed class MaterialTextFieldTests
     {
         MaterialTextFieldNode field = null!;
         using UITest ui = UITest.Mount(
-            () => Column(field = MaterialTextField.Outlined().Label("Amount")
+            () => Column(field = MaterialUI.OutlinedTextField().Label("Amount")
                     .LeadingIcon(null).Prefix("a deliberately long prefix")
                     .Supporting("Supporting details wrap across the narrow field"))
                 .AlignItems(Align.Start).Direction(LayoutDirection.RightToLeft).Theme(MaterialTheme.Light),
@@ -640,7 +640,7 @@ public sealed class MaterialTextFieldTests
     {
         MaterialTextFieldNode field = null!;
         using UITest ui = UITest.Mount(
-            () => Column(field = MaterialTextField.Filled("12").Label("Amount").Prefix("$").Suffix("USD").Tonal().Rounded())
+            () => Column(field = MaterialUI.FilledTextField("12").Label("Amount").Prefix("$").Suffix("USD").Tonal().Rounded())
                 .AlignItems(Align.Start)
                 .Direction(LayoutDirection.RightToLeft)
                 .Padding(20)
@@ -660,7 +660,7 @@ public sealed class MaterialTextFieldTests
         Theme generated = MaterialTheme.Expressive(Color.Hex(0x336699), ThemeVariant.Light);
         MaterialTextFieldNode field = null!;
         using UITest ui = UITest.Mount(
-            () => Column(field = MaterialTextField.Outlined().Label("Email").Tonal())
+            () => Column(field = MaterialUI.OutlinedTextField().Label("Email").Tonal())
                 .AlignItems(Align.Start)
                 .Padding(20)
                 .Background(Background)
@@ -682,7 +682,7 @@ public sealed class MaterialTextFieldTests
     public void TheLabelForegroundFadesOnTheEffectsTokenForFocusAndError()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Filled().Label("Email"));
+        using UITest ui = Show(field = MaterialUI.FilledTextField().Label("Email"));
         TextNode label = ui.FindByText("Email");
         Color resting = MaterialTheme.Light.Get(MaterialColors.OnSurfaceVariant);
         Color focused = MaterialTheme.Light.Get(MaterialColors.Primary);
@@ -712,7 +712,7 @@ public sealed class MaterialTextFieldTests
     public void AReadOnlyFieldSelectsButDoesNotEdit()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Filled("abc").Label("Name").ReadOnly(true));
+        using UITest ui = Show(field = MaterialUI.FilledTextField("abc").Label("Name").ReadOnly(true));
         ui.Click(field);
         ui.RunUntilIdle();
         Assert.IsTrue(field.Editor.IsFocused, "a read-only field still takes focus");
@@ -727,7 +727,7 @@ public sealed class MaterialTextFieldTests
     public void LargerTextGrowsTheFieldAndKeepsTheFloatingLabelOffTheInput()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialTextField.Filled().Label("Email"));
+        using UITest ui = Show(field = MaterialUI.FilledTextField().Label("Email"));
         ui.Appearance = ui.Appearance with { TextScale = 2 };
         Rect bounds = UITest.BoundsOf(field);
         Assert.IsGreaterThan(56f, bounds.Height, "the field grows with the text");
@@ -743,7 +743,7 @@ public sealed class MaterialTextFieldTests
     [TestMethod]
     public void ALabelAboveTheContainerSitsInItsOwnRowAndDoesNotMove()
     {
-        MaterialTextFieldNode field = MaterialTextField.Outlined("").Label("Full name", MaterialTextFieldLabelPosition.Above)
+        MaterialTextFieldNode field = MaterialUI.OutlinedTextField("").Label("Full name", MaterialTextFieldLabelPosition.Above)
             .Width(280);
         using UITest ui = Show(field);
         Rect whole = UITest.BoundsOf(field);
@@ -764,7 +764,7 @@ public sealed class MaterialTextFieldTests
     [TestMethod]
     public void ALabelAboveWrapsInsteadOfWideningTheField()
     {
-        MaterialTextFieldNode field = MaterialTextField.Filled("").Label(
+        MaterialTextFieldNode field = MaterialUI.FilledTextField("").Label(
             "A label long enough that it cannot fit on one narrow line", MaterialTextFieldLabelPosition.Above).Width(320);
         using UITest ui = Show(field, new Size(400, 260));
         Rect container = UITest.BoundsOf(field);
@@ -778,7 +778,7 @@ public sealed class MaterialTextFieldTests
     public void ASecureFieldDrawsBulletsAndKeepsItsTextOutOfSemantics()
     {
         var password = new Signal<string>("secret");
-        MaterialTextFieldNode field = MaterialTextField.OutlinedPassword(() => password.Value, value => password.Value = value)
+        MaterialTextFieldNode field = MaterialUI.OutlinedPasswordTextField(() => password.Value, value => password.Value = value)
             .Label("Password");
         using UITest ui = Show(field);
         ui.RunAnimations();
@@ -800,7 +800,7 @@ public sealed class MaterialTextFieldTests
     public void AMultiLineFieldGrowsAndEnterInsertsALineBreak()
     {
         MaterialTextFieldNode area = null!;
-        using UITest ui = Show(area = MaterialTextField.Filled("one\ntwo", multiline: true).Label("Notes"));
+        using UITest ui = Show(area = MaterialUI.FilledTextField("one\ntwo", multiline: true).Label("Notes"));
         Assert.IsTrue(UITest.BoundsOf(area).Height > 56f, "a multi-line field grows with its lines");
         Assert.IsTrue(ui.Focus(area.Editor));
         ui.Type("\nthree");

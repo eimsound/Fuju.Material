@@ -18,7 +18,7 @@ static class Examples
     {
         source = FormatSource(source);
         var showSource = new Signal<bool>(Gallery.ShowCode.Get()());
-        Node copy = MaterialButton.Text("Copy", static () => { }, Icons.ContentCopy).Clickable(async () =>
+        Node copy = MaterialUI.TextButton("Copy", static () => { }, Icons.ContentCopy).Clickable(async () =>
         {
             AppWindow window = AppWindow.Current;
             if (window.Clipboard is { } clipboard && await clipboard.SetTextAsync(source))
@@ -31,7 +31,7 @@ static class Examples
                         .Background(MaterialColors.SurfaceContainerLowest),
                     Column(
                         Row(
-                            MaterialButton.FilledTonalToggle("Code", () => showSource.Value, value => showSource.Value = value, Icons.Code)
+                            MaterialUI.FilledTonalToggleButton("Code", () => showSource.Value, value => showSource.Value = value, Icons.Code)
                                 .AccessibleName("Show code"),
                             Spacer().Grow(), copy)
                             .AlignItems(Align.Center).Padding(8, 4),

@@ -14,7 +14,7 @@ namespace Fuju.Material;
 public static class MaterialTabRow
 {
     /// <summary>Builds a labeled tab row. Selection is externally owned and updates through <paramref name="onSelected"/>.</summary>
-    public static Node Create(Func<int> selectedIndex, Action<int> onSelected, MaterialTab[] tabs,
+    internal static Node Create(Func<int> selectedIndex, Action<int> onSelected, MaterialTab[] tabs,
         MaterialTabKind kind = MaterialTabKind.Primary, MaterialTabLayout layout = MaterialTabLayout.Fixed,
         string accessibleName = "Tabs")
     {

@@ -6,6 +6,7 @@ using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Styling;
 using Fuju.Theming;
+using static Fuju.Material.MaterialStyle;
 using static Fuju.UI;
 
 namespace Fuju.Material;
@@ -30,9 +31,9 @@ internal sealed class MaterialTimePickerClockHeaderLayout : Layout
     {
         float maxWidth = constraints.HasBoundedWidth ? constraints.MaxWidth : 400;
         LayoutChild hour = children[0], minute = children[1], period = children[2];
-        hour.Measure(Constraints.Loose(new Size(Material3TimePickerTokens.TimeSegmentWidth, Material3TimePickerTokens.TimeSegmentHeight)));
-        minute.Measure(Constraints.Loose(new Size(Material3TimePickerTokens.TimeSegmentWidth, Material3TimePickerTokens.TimeSegmentHeight)));
-        period.Measure(Constraints.Loose(new Size(Material3TimePickerTokens.PeriodWidth, Material3TimePickerTokens.PeriodHeight)));
+        hour.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.TimeSegmentWidth, MaterialTimePickerTokens.TimeSegmentHeight)));
+        minute.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.TimeSegmentWidth, MaterialTimePickerTokens.TimeSegmentHeight)));
+        period.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.PeriodWidth, MaterialTimePickerTokens.PeriodHeight)));
         const float gap = 8;
         float fieldsWidth = hour.Size.Width + gap + minute.Size.Width;
         float horizontalWidth = fieldsWidth + (_hasPeriod ? gap + period.Size.Width : 0);
@@ -101,7 +102,7 @@ internal sealed class MaterialTimePickerAdaptiveLayout : Layout
         LayoutChild toggle = children[2];
         header.Measure(Constraints.Loose(new Size(maxWidth, 220)));
         toggle.Measure(Constraints.Loose(new Size(maxWidth, 48)));
-        dial.Measure(Constraints.Loose(new Size(Material3TimePickerTokens.DialSize, Material3TimePickerTokens.DialSize)));
+        dial.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.DialSize, MaterialTimePickerTokens.DialSize)));
 
         float verticalHeight = header.Size.Height + toggle.Size.Height + dial.Size.Height + 32;
         bool horizontal = maxWidth >= header.Size.Width + dial.Size.Width + 16 && maxHeight < verticalHeight;
@@ -120,7 +121,7 @@ internal sealed class MaterialTimePickerAdaptiveLayout : Layout
         }
 
         float availableDial = MathF.Max(0, maxHeight - header.Size.Height - toggle.Size.Height - 32);
-        float dialSide = MathF.Min(Material3TimePickerTokens.DialSize, MathF.Min(maxWidth, availableDial));
+        float dialSide = MathF.Min(MaterialTimePickerTokens.DialSize, MathF.Min(maxWidth, availableDial));
         dial.Measure(Constraints.Loose(new Size(dialSide, dialSide)));
         float contentWidth = MathF.Max(header.Size.Width, MathF.Max(dial.Size.Width, toggle.Size.Width));
         float contentHeight = header.Size.Height + dial.Size.Height + toggle.Size.Height + 32;
@@ -146,7 +147,7 @@ internal sealed class MaterialTimePickerCenteredEditor : Layout
 
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        Size size = constraints.Constrain(new Size(Material3TimePickerTokens.TimeSegmentWidth, Material3TimePickerTokens.TimeInputFieldHeight));
+        Size size = constraints.Constrain(new Size(MaterialTimePickerTokens.TimeSegmentWidth, MaterialTimePickerTokens.TimeInputFieldHeight));
         LayoutChild metric = children[0], editor = children[1];
         metric.Measure(Constraints.Loose(size));
         _textWidth.Value = metric.Size.Width;
@@ -180,17 +181,17 @@ internal sealed class MaterialTimePickerInputLayout : Layout
         float maxWidth = constraints.HasBoundedWidth ? constraints.MaxWidth : 400;
         float maxHeight = constraints.HasBoundedHeight ? constraints.MaxHeight : 200;
         LayoutChild hour = children[0], separator = children[1], minute = children[2], period = children[3], toggle = children[4];
-        hour.Measure(Constraints.Loose(new Size(Material3TimePickerTokens.TimeSegmentWidth, Material3TimePickerTokens.TimeInputFieldHeight)));
-        separator.Measure(Constraints.Loose(new Size(Material3TimePickerTokens.DisplaySeparatorWidth, Material3TimePickerTokens.TimeInputFieldHeight)));
-        minute.Measure(Constraints.Loose(new Size(Material3TimePickerTokens.TimeSegmentWidth, Material3TimePickerTokens.TimeInputFieldHeight)));
-        period.Measure(Constraints.Loose(new Size(Material3TimePickerTokens.PeriodWidth, Material3TimePickerTokens.PeriodInputHeight)));
+        hour.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.TimeSegmentWidth, MaterialTimePickerTokens.TimeInputFieldHeight)));
+        separator.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.DisplaySeparatorWidth, MaterialTimePickerTokens.TimeInputFieldHeight)));
+        minute.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.TimeSegmentWidth, MaterialTimePickerTokens.TimeInputFieldHeight)));
+        period.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.PeriodWidth, MaterialTimePickerTokens.PeriodInputHeight)));
         // Keep the icon button's 40px visual while allowing its 48px minimum interactive target.
         toggle.Measure(Constraints.Loose(new Size(maxWidth, 48)));
         bool horizontal = maxWidth >= 96 + separator.Size.Width + 96 + period.Size.Width + 32;
         float rowWidth = hour.Size.Width + separator.Size.Width + minute.Size.Width + (horizontal ? period.Size.Width : 0) + 32;
         float rowHeight = horizontal
-            ? MathF.Max(Material3TimePickerTokens.TimeInputFieldHeight, period.Size.Height)
-            : MathF.Max(Material3TimePickerTokens.TimeInputFieldHeight, MathF.Max(hour.Size.Height, separator.Size.Height));
+            ? MathF.Max(MaterialTimePickerTokens.TimeInputFieldHeight, period.Size.Height)
+            : MathF.Max(MaterialTimePickerTokens.TimeInputFieldHeight, MathF.Max(hour.Size.Height, separator.Size.Height));
         float height = rowHeight + (horizontal ? 48 : period.Size.Height + 8) + toggle.Size.Height;
         Size size = constraints.Constrain(new Size(MathF.Min(maxWidth, MathF.Max(rowWidth, toggle.Size.Width)), MathF.Min(maxHeight, height)));
         float x = MathF.Max(0, (size.Width - rowWidth) / 2);
@@ -240,32 +241,32 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
     }
     private float TargetIndex=>_segment()==(int)MaterialTimePickerPart.Minute?_time().Minute/5:_time().Hour%12;
     private float TargetRadius=>_segment()==(int)MaterialTimePickerPart.Hour&&_use24()&&_time().Hour>=12
-        ?Material3TimePickerTokens.DialInnerRadius:Material3TimePickerTokens.DialLabelRadius;
+        ?MaterialTimePickerTokens.DialInnerRadius:MaterialTimePickerTokens.DialLabelRadius;
     bool IAnimator.Tick(TimeSpan now,bool reduceMotion){bool running=_hand.Advance(now,reduceMotion);_selector.InvalidatePaint();if(!running)_registered=false;return running;}
     private void OnDrag(DragEventArgs e)
     {
         if (!IsEffectivelyEnabled)
             return;
         if(e.Phase is not (DragPhase.Started or DragPhase.Moved))return;
-        const float center=Material3TimePickerTokens.DialSize/2;Point p=e.Phase==DragPhase.Started?e.StartPosition:new Point(e.StartPosition.X+e.Total.X,e.StartPosition.Y+e.Total.Y);
+        const float center=MaterialTimePickerTokens.DialSize/2;Point p=e.Phase==DragPhase.Started?e.StartPosition:new Point(e.StartPosition.X+e.Total.X,e.StartPosition.Y+e.Total.Y);
         float dx=p.X-center,dy=p.Y-center;double degrees=Math.Atan2(dy,dx)*180/Math.PI+90;if(degrees<0)degrees+=360;
         int tick=(int)Math.Round(degrees/30,MidpointRounding.AwayFromZero)%12;
         if(_segment()==(int)MaterialTimePickerPart.Minute)_select(tick);
-        else if(_use24()&&Math.Sqrt(dx*dx+dy*dy)<(Material3TimePickerTokens.DialInnerRadius+Material3TimePickerTokens.DialLabelRadius)/2)_select(tick+12);
+        else if(_use24()&&Math.Sqrt(dx*dx+dy*dy)<(MaterialTimePickerTokens.DialInnerRadius+MaterialTimePickerTokens.DialLabelRadius)/2)_select(tick+12);
         else _select(tick);
     }
     protected override Size Arrange(LayoutChildren children,Constraints constraints)
     {
-        float side = MathF.Min(Material3TimePickerTokens.DialSize,
-            MathF.Min(constraints.HasBoundedWidth ? constraints.MaxWidth : Material3TimePickerTokens.DialSize,
-                constraints.HasBoundedHeight ? constraints.MaxHeight : Material3TimePickerTokens.DialSize));
+        float side = MathF.Min(MaterialTimePickerTokens.DialSize,
+            MathF.Min(constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialTimePickerTokens.DialSize,
+                constraints.HasBoundedHeight ? constraints.MaxHeight : MaterialTimePickerTokens.DialSize));
         float c = side / 2;
-        float scale = side / Material3TimePickerTokens.DialSize;
+        float scale = side / MaterialTimePickerTokens.DialSize;
         LayoutChild selector=children[0];selector.Measure(Constraints.Tight(new Size(side,side)));selector.Place(0,0);
         int childIndex = 1;
         for(int i=0;i<_labels.Length;i++)
         {
-            bool inner=_use24()&&i>=12;int value=i%12;double angle=value*Math.PI/6-Math.PI/2;float radius=(inner?Material3TimePickerTokens.DialInnerRadius:Material3TimePickerTokens.DialLabelRadius)*scale;
+            bool inner=_use24()&&i>=12;int value=i%12;double angle=value*Math.PI/6-Math.PI/2;float radius=(inner?MaterialTimePickerTokens.DialInnerRadius:MaterialTimePickerTokens.DialLabelRadius)*scale;
             if (i >= 12 && (!_use24() || _segment() != (int)MaterialTimePickerPart.Hour))
                 continue;
             LayoutChild label=children[childIndex++];
@@ -273,50 +274,4 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
         }
         return constraints.Constrain(new Size(side,side));
     }
-}
-
-/// <summary>Lazy shared styles for Material time selection.</summary>
-public static class MaterialTimePickerStyles
-{
-    private static Style? s_dial,s_dialLabel,s_dialLabelSelected,s_segment,s_unselectedSegment,s_period,s_selectedPeriod,s_periodInput,s_periodInputSelected,s_input,s_inputFocused,s_inputError;
-    /// <summary>256 dp high-contrast aware clock face.</summary>
-    public static Style Dial=>s_dial??=Freeze(new Style().Background(Material3TimePickerTokens.Dial).CornerRadius(MaterialCorners.Full));
-    /// <summary>A dial number the hand is not on, in the clock dial's unselected label role.</summary>
-    public static Style DialLabel=>s_dialLabel??=Freeze(new Style().Foreground(Material3TimePickerTokens.UnselectedText));
-    /// <summary>The dial number the hand is on, drawn on the primary handle (TimePickerTokens.ClockDialSelectedLabelTextColor).</summary>
-    public static Style DialLabelSelected=>s_dialLabelSelected??=Freeze(new Style().Foreground(Material3TimePickerTokens.SelectedText));
-    /// <summary>80 dp time segment selected with the primary container.</summary>
-    public static Style Segment=>s_segment??=Freeze(new Style().Background(Material3TimePickerTokens.SegmentSelected).Foreground(Material3TimePickerTokens.SegmentSelectedText).CornerRadius(MaterialCorners.Small));
-    /// <summary>Unselected hour/minute selector surface.</summary>
-    public static Style UnselectedSegment=>s_unselectedSegment??=Freeze(new Style().Background(Material3TimePickerTokens.Dial).Foreground(Material3TimePickerTokens.UnselectedText).CornerRadius(MaterialCorners.Small));
-    /// <summary>Unselected AM/PM selector.</summary>
-    public static Style UnselectedPeriod=>Period(false, 19);
-    /// <summary>Selected AM/PM selector.</summary>
-    public static Style SelectedPeriod=>Period(true, 19);
-
-    /// <summary>
-    /// The AM/PM selector's resting or selected style. TimePicker.kt's period toggle is two ToggleButtons whose shape
-    /// morphs on MotionSchemeKeyTokens.FastSpatial between the unselected circle — half the pill's height — and the
-    /// checked 12 dp rounded corner; the colours themselves swap at once, as its colours carry no animation.
-    /// </summary>
-    public static Style Period(bool selected, float unselectedRadius) => (selected, unselectedRadius == 17) switch
-    {
-        (true, true) => s_periodInputSelected ??= BuildPeriod(true, unselectedRadius),
-        (false, true) => s_periodInput ??= BuildPeriod(false, unselectedRadius),
-        (true, false) => s_selectedPeriod ??= BuildPeriod(true, unselectedRadius == 17 ? unselectedRadius : 19),
-        _ => s_period ??= BuildPeriod(false, unselectedRadius == 17 ? unselectedRadius : 19),
-    };
-
-    private static Style BuildPeriod(bool selected, float unselectedRadius) => Freeze(new Style()
-        .Background(selected ? Material3TimePickerTokens.PeriodSelected : Material3TimePickerTokens.PeriodUnselected)
-        .Foreground(selected ? Material3TimePickerTokens.PeriodSelectedText : Material3TimePickerTokens.PeriodUnselectedText)
-        .CornerRadius(selected ? 12f : unselectedRadius)
-        .Transition(StyleProperties.CornerRadii, MaterialMotion.SpatialFast));
-    /// <summary>Input time field colors and outline for normal, focused, and invalid entry.</summary>
-    public static Style InputField(bool isValid, bool isFocused) => !isValid
-        ? s_inputError ??= Freeze(new Style().Background(MaterialColors.ErrorContainer).Foreground(MaterialColors.OnErrorContainer).BorderWidth(2).BorderColor(MaterialColors.Error).CornerRadius(MaterialCorners.Small))
-        : isFocused
-            ? s_inputFocused ??= Freeze(new Style().Background(Material3TimePickerTokens.SegmentSelected).Foreground(Material3TimePickerTokens.SegmentSelectedText).BorderWidth(2).BorderColor(MaterialColors.Primary).CornerRadius(MaterialCorners.Small))
-            : s_input ??= Freeze(new Style().Background(MaterialColors.SurfaceContainerHighest).Foreground(MaterialColors.OnSurface).BorderWidth(1).BorderColor(MaterialColors.Outline).CornerRadius(MaterialCorners.Small));
-    private static Style Freeze(Style s){s.Freeze();return s;}
 }

@@ -1,6 +1,6 @@
+using Fuju.Graphics;
 using Fuju.Styling;
 using Fuju.Theming;
-using Fuju.Graphics;
 
 namespace Fuju.Material;
 

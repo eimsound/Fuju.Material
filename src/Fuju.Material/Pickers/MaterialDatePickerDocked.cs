@@ -11,7 +11,7 @@ public static class MaterialDatePickerDocked
 {
     /// <summary>Attaches a single-date popup to <paramref name="anchor"/>. Cancel and light-dismiss restore the opening
     /// selection; OK invokes <paramref name="onConfirm"/> and closes.</summary>
-    public static PopupNode Create(Node anchor, Func<bool> isOpen, Action close, MaterialDatePickerState state,
+    internal static PopupNode Create(Node anchor, Func<bool> isOpen, Action close, MaterialDatePickerState state,
         Action<DateOnly?> onConfirm, Action? onDismiss = null)
     {
         ArgumentNullException.ThrowIfNull(anchor); ArgumentNullException.ThrowIfNull(isOpen); ArgumentNullException.ThrowIfNull(close);
@@ -36,7 +36,7 @@ public static class MaterialDatePickerDocked
     }
 
     /// <summary>Attaches a range popup to <paramref name="anchor"/>. OK remains open until both dates are selected.</summary>
-    public static PopupNode CreateRange(Node anchor, Func<bool> isOpen, Action close, MaterialDateRangePickerState state,
+    internal static PopupNode CreateRange(Node anchor, Func<bool> isOpen, Action close, MaterialDateRangePickerState state,
         Action<DateOnly, DateOnly> onConfirm, Action? onDismiss = null)
     {
         ArgumentNullException.ThrowIfNull(anchor); ArgumentNullException.ThrowIfNull(isOpen); ArgumentNullException.ThrowIfNull(close);

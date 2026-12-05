@@ -3,6 +3,7 @@
 // cut-budget math, the flanking curves and the normalisation are that source's; the renderer is Fuju's.
 
 using Fuju.Graphics;
+using static Fuju.Material.MaterialMath;
 using static Fuju.Material.MaterialPolygonMath;
 
 namespace Fuju.Material;

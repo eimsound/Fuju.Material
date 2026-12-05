@@ -20,7 +20,7 @@ public sealed class MaterialDatePickerDialogTests
         DateOnly? confirmed = null;
         MaterialDatePickerDialogSession? session = null;
         var open = Stack(Text("Choose date")).MinHeight(40).Clickable(() =>
-            session = MaterialDatePickerDialog.Show(WindowHost.Current!, state, date => confirmed = date)).Role(SemanticRole.Button).AccessibleName("Open date picker");
+            session = MaterialUI.DatePickerDialog(WindowHost.Current!, state, date => confirmed = date)).Role(SemanticRole.Button).AccessibleName("Open date picker");
         using var ui = UITest.Mount(() => Column(open), new Size(480, 640));
 
         Assert.IsTrue(ui.Focus(open));
@@ -55,7 +55,7 @@ public sealed class MaterialDatePickerDialogTests
         MaterialDatePickerDialogSession? session = null;
         DateOnly? confirmedStart = null, confirmedEnd = null;
         var open = Stack(Text("Choose range")).MinHeight(40).Clickable(() =>
-            session = MaterialDatePickerDialog.ShowRange(WindowHost.Current!, state, (start, end) => { confirmedStart = start; confirmedEnd = end; })).Role(SemanticRole.Button).AccessibleName("Open range picker");
+            session = MaterialUI.DateRangePickerDialog(WindowHost.Current!, state, (start, end) => { confirmedStart = start; confirmedEnd = end; })).Role(SemanticRole.Button).AccessibleName("Open range picker");
         using var ui = UITest.Mount(() => Column(open), new Size(480, 640));
 
         ui.Click(open);
@@ -81,7 +81,7 @@ public sealed class MaterialDatePickerDialogTests
         int underlyingClicks = 0, dismissals = 0;
         MaterialDatePickerDialogSession? session = null;
         var open = Stack(Text("Choose date")).MinHeight(40).Clickable(() =>
-            session = MaterialDatePickerDialog.Show(WindowHost.Current!, state, _ => { }, () => dismissals++)).Role(SemanticRole.Button).AccessibleName("Open date picker");
+            session = MaterialUI.DatePickerDialog(WindowHost.Current!, state, _ => { }, () => dismissals++)).Role(SemanticRole.Button).AccessibleName("Open date picker");
         var background = Stack(Text("Background")).MinHeight(40).Clickable(() => underlyingClicks++);
         using var ui = UITest.Mount(() => Column(open, background), new Size(480, 640));
         Assert.IsTrue(ui.Focus(open));
@@ -107,7 +107,7 @@ public sealed class MaterialDatePickerDialogTests
         int dismissals = 0;
         MaterialDatePickerDialogSession? session = null;
         var open = Stack(Text("Choose date")).MinHeight(40).Clickable(() =>
-            session = MaterialDatePickerDialog.Show(WindowHost.Current!, state, _ => { }, () => dismissals++, dismissOnClickOutside: false));
+            session = MaterialUI.DatePickerDialog(WindowHost.Current!, state, _ => { }, () => dismissals++, dismissOnClickOutside: false));
         using var ui = UITest.Mount(() => Column(open), new Size(480, 640));
         ui.Click(open);
         Rect backdropBounds = UITest.BoundsOf(ui.FindByTestId("date-dialog-backdrop"));
@@ -125,7 +125,7 @@ public sealed class MaterialDatePickerDialogTests
         var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10));
         MaterialDatePickerDialogSession? session = null;
         var open = Stack(Text("Choose date")).MinHeight(40).Clickable(() =>
-            session = MaterialDatePickerDialog.Show(WindowHost.Current!, state, _ => { }));
+            session = MaterialUI.DatePickerDialog(WindowHost.Current!, state, _ => { }));
         using (var ui = UITest.Mount(() => Column(open), new Size(480, 640)))
         {
             ui.Click(open);
@@ -144,7 +144,7 @@ public sealed class MaterialDatePickerDialogTests
         Fuju.Theming.AppTheme.ReducesMotion = true;
         session = null;
         Node reducedOpen = Stack(Text("Choose date")).MinHeight(40).Clickable(() =>
-            session = MaterialDatePickerDialog.Show(WindowHost.Current!, state, _ => { }));
+            session = MaterialUI.DatePickerDialog(WindowHost.Current!, state, _ => { }));
         using var reducedUi = UITest.Mount(() => Column(reducedOpen), new Size(480, 640));
         reducedUi.Click(reducedOpen);
         session!.Cancel();

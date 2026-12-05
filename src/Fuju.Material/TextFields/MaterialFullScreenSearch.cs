@@ -36,7 +36,7 @@ public static class MaterialFullScreenSearch
     /// <param name="onQueryChanged">Receives each edited query.</param>
     /// <param name="results">Builds the results, in the search's own scrolling viewport.</param>
     /// <param name="expansion">Whether the search covers the window or keeps its margins.</param>
-    public static MaterialFullScreenSearchSession Show(WindowHost host, Func<string> query,
+    internal static MaterialFullScreenSearchSession Show(WindowHost host, Func<string> query,
         Action<string> onQueryChanged, Func<Node> results, Expansion expansion = Expansion.FullScreen)
     {
         ArgumentNullException.ThrowIfNull(host);

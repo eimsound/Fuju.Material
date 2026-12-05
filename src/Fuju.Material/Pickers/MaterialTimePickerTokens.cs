@@ -1,10 +1,10 @@
-using Fuju.Theming;
 using Fuju.Animation;
+using Fuju.Theming;
 
 namespace Fuju.Material;
 
 /// <summary>Material 3 TimePicker roles and geometry transcribed from TimePickerTokens.kt.</summary>
-public static class Material3TimePickerTokens
+public static class MaterialTimePickerTokens
 {
     // Source: androidx.compose.material3 1.5.0, commit 919e948eaa351c590e7e6fc89d4014fad7a6e78c,
     // tokens/TimePickerTokens.kt and TimePicker.kt. Clock dial size 256, selected selector 48, track 2, center 8.

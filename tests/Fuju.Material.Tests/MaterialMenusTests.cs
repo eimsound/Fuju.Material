@@ -29,7 +29,7 @@ public sealed class MaterialMenusTests
                 using var ui = UITest.Mount(() =>
                 {
                     anchor = Stack(Text("Reduced")).MinHeight(40).Clickable(static () => { });
-                    MaterialMenus.Attach(anchor, () => [MaterialMenus.Item("Item", static () => { })], variant);
+                    MaterialMenus.Attach(anchor, () => [MaterialUI.MenuItem("Item", static () => { })], variant);
                     return Column(anchor).Theme(MaterialTheme.Light);
                 }, new Size(280, 180));
                 ui.Click(anchor!);
@@ -42,7 +42,7 @@ public sealed class MaterialMenusTests
             using (var ui = UITest.Mount(() =>
             {
                 defaultAnchor = Stack(Text("Default")).MinHeight(40).Clickable(static () => { });
-                MaterialMenus.Attach(defaultAnchor, () => [MaterialMenus.Item("Item", static () => { })]);
+                MaterialMenus.Attach(defaultAnchor, () => [MaterialUI.MenuItem("Item", static () => { })]);
                 return Column(defaultAnchor).Theme(MaterialTheme.Light);
             }, new Size(280, 180)))
             {
@@ -91,7 +91,7 @@ public sealed class MaterialMenusTests
                 {
                     anchor = Stack(Text("Actions")).Width(112).Height(48).Clickable(static () => { })
                         .Role(SemanticRole.Button).AccessibleName("Actions");
-                    MaterialMenus.Attach(anchor, () => [MaterialMenus.Item("Run", static () => { })], variant);
+                    MaterialMenus.Attach(anchor, () => [MaterialUI.MenuItem("Run", static () => { })], variant);
                     return Column(anchor).Theme(MaterialTheme.Light);
                 }, new Size(280, 180));
 
@@ -148,9 +148,9 @@ public sealed class MaterialMenusTests
                         .Role(SemanticRole.Button).AccessibleName("Choose");
                     MaterialMenus.Attach(anchor, () =>
                     [
-                        MaterialMenus.Toggle("Compact", () => checkedValue, value => checkedValue = value),
-                        MaterialMenus.Separator(),
-                        MaterialMenus.Radio("Large", () => radioSelected, () => radioSelected = true)
+                        MaterialUI.ToggleMenuItem("Compact", () => checkedValue, value => checkedValue = value),
+                        MaterialUI.MenuSeparator(),
+                        MaterialUI.RadioMenuItem("Large", () => radioSelected, () => radioSelected = true)
                     ], variant);
                     return Column(anchor).Theme(MaterialTheme.Light);
                 }, new Size(320, 200));
@@ -202,7 +202,7 @@ public sealed class MaterialMenusTests
             MaterialMenus.Attach(anchor, () =>
             {
                 builds++;
-                return [MaterialMenus.Item("Run", () => calls++)];
+                return [MaterialUI.MenuItem("Run", () => calls++)];
             });
             return Column(anchor);
         }, new Size(320, 200));
@@ -230,10 +230,10 @@ public sealed class MaterialMenusTests
                 .Role(SemanticRole.Button).AccessibleName("Actions");
             MaterialMenus.Attach(anchor, () =>
             [
-                MaterialMenus.Item("Disabled", static () => { }, isEnabled: static () => false),
-                MaterialMenus.Item("First", () => calls++),
+                MaterialUI.MenuItem("Disabled", static () => { }, isEnabled: static () => false),
+                MaterialUI.MenuItem("First", () => calls++),
                 MenuFlyoutSeparator(),
-                MaterialMenus.Item("Last", () => calls++)
+                MaterialUI.MenuItem("Last", () => calls++)
             ]);
             return Column(anchor, Stack(Text("Outside")).Width(80).Height(40).TestId("outside"));
         }, new Size(360, 240));
@@ -274,7 +274,7 @@ public sealed class MaterialMenusTests
         {
             anchor = Stack(Text("Actions")).MinHeight(40).Clickable(static () => { })
                 .Role(SemanticRole.Button).AccessibleName("Actions");
-            MaterialMenus.Attach(anchor, () => [MaterialMenus.Item("A long action label", static () => { })]);
+            MaterialMenus.Attach(anchor, () => [MaterialUI.MenuItem("A long action label", static () => { })]);
             return Column(Spacer().Height(35), anchor).Direction(LayoutDirection.RightToLeft);
         }, new Size(220, 160));
         ui.Click(anchor!);
@@ -297,7 +297,7 @@ public sealed class MaterialMenusTests
             anchor = Stack(Text("Actions")).MinHeight(40).Clickable(static () => { })
                 .Role(SemanticRole.Button).AccessibleName("Actions");
             MaterialMenus.Attach(anchor, () => Enumerable.Range(1, 8)
-                .Select(i => MaterialMenus.Item($"Action {i}", () => chosen = i)).ToArray());
+                .Select(i => MaterialUI.MenuItem($"Action {i}", () => chosen = i)).ToArray());
             return Column(Spacer().Height(145), anchor).Direction(LayoutDirection.RightToLeft);
         }, new Size(240, 240));
         ui.Click(anchor!);
@@ -335,8 +335,8 @@ public sealed class MaterialMenusTests
             anchor = Stack(Text("Menu")).MinHeight(40).Clickable(static () => { });
             MaterialMenus.Attach(anchor, () =>
             [
-                MaterialMenus.Item("Plain", static () => { }),
-                MaterialMenus.Item("Export", () => clicks++, supporting: "Saves every row as a comma separated file"),
+                MaterialUI.MenuItem("Plain", static () => { }),
+                MaterialUI.MenuItem("Export", () => clicks++, supporting: "Saves every row as a comma separated file"),
             ]);
             return Column(anchor).Theme(MaterialTheme.Light);
         }, new Size(360, 240));
@@ -367,7 +367,7 @@ public sealed class MaterialMenusTests
                 anchor = Stack(Text("Menu")).MinHeight(40).Clickable(static () => { }).Direction(rightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
                 MaterialMenus.Attach(anchor, () =>
                 [
-                    MaterialMenus.Item("Export", static () => { }, trailing: "Ctrl+E"),
+                    MaterialUI.MenuItem("Export", static () => { }, trailing: "Ctrl+E"),
                 ]);
                 return Column(anchor).Theme(MaterialTheme.Light).Direction(rightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
             }, new Size(360, 240));

@@ -74,13 +74,6 @@ public sealed class MaterialTimePickerState
             _time.Value = new TimeOnly(hour24, m);
         }
     }
-    internal void SetHour(int hour)
-    {
-        int h24 = Use24HourClock ? hour : (hour % 12) + (_time.Value.Hour >= 12 ? 12 : 0);
-        SetTime(new TimeOnly(h24, _time.Value.Minute));
-        if (Segment == MaterialTimePickerPart.Hour) Segment = MaterialTimePickerPart.Minute;
-    }
-    internal void SetMinute(int minute) => SetTime(new TimeOnly(_time.Value.Hour, Math.Clamp(minute, 0, 59)));
     /// <summary>Toggles between AM and PM without changing the displayed 12-hour value.</summary>
     public void TogglePeriod() => SetTime(_time.Value.AddHours(12));
     /// <summary>Sets AM or PM while retaining the 12-hour clock value.</summary>

@@ -24,7 +24,7 @@ public static class MaterialRadioButton
     public const float TouchTargetSize = 48;
 
     /// <summary>Creates a standalone radio button.</summary>
-    public static RowLayout Create(Func<bool> isSelected, Action select, string? label = null)
+    internal static RowLayout Create(Func<bool> isSelected, Action select, string? label = null)
     {
         ArgumentNullException.ThrowIfNull(isSelected);
         ArgumentNullException.ThrowIfNull(select);
@@ -48,7 +48,7 @@ public static class MaterialRadioButton
     }
 
     /// <summary>Adds a radio button to a Fuju radio group.</summary>
-    public static RowLayout Add(RadioGroup group, Func<bool> isSelected, Action select, string? label = null, Func<bool>? isEnabled = null)
+    internal static RowLayout Add(RadioGroup group, Func<bool> isSelected, Action select, string? label = null, Func<bool>? isEnabled = null)
     {
         ArgumentNullException.ThrowIfNull(group);
         ArgumentNullException.ThrowIfNull(isSelected);

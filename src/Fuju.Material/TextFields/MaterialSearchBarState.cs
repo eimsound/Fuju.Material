@@ -7,7 +7,7 @@ namespace Fuju.Material;
 /// </summary>
 /// <remarks>
 /// The bar animates itself, so this records what was asked for and what the bar reports having reached;
-/// <see cref="IsAnimating"/> is true while they differ. Passing one to <see cref="MaterialSearchBar.Create"/> gives the
+/// <see cref="IsAnimating"/> is true while they differ. Passing one to <see cref="MaterialUI.DockedSearchBarWithGap"/> gives the
 /// caller that control, and the bar then expands because the state says so rather than when its field is focused.
 /// </remarks>
 public sealed class MaterialSearchBarState

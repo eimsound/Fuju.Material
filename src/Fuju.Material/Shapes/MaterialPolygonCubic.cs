@@ -1,6 +1,7 @@
 // Adapted from androidx.graphics:graphics-shapes 1.0.1 (Cubic.kt), Copyright 2022-2024 The Android Open Source Project,
 // Apache License 2.0. Material3 1.5.0 pins androidx.graphics:graphics-shapes:1.0.1.
 
+using static Fuju.Material.MaterialMath;
 using static Fuju.Material.MaterialPolygonMath;
 
 namespace Fuju.Material;
@@ -83,9 +84,6 @@ public readonly struct MaterialPolygonCubic : IEquatable<MaterialPolygonCubic>
         return found;
     }
 
-    /// <summary>Whether the curve is a straight line, which the reference draws for an unrounded corner's edge.</summary>
-    internal bool IsStraight => Distance(Anchor0, Anchor1) < Tolerance;
-
     /// <summary>The point at a fraction along the curve, from the reference's <c>Cubic.pointOnCurve</c>.</summary>
     public Point PointOnCurve(float t)
     {
@@ -95,12 +93,6 @@ public readonly struct MaterialPolygonCubic : IEquatable<MaterialPolygonCubic>
             (a * Anchor0.X) + (b * Control0.X) + (c * Control1.X) + (d * Anchor1.X),
             (a * Anchor0.Y) + (b * Control0.Y) + (c * Control1.Y) + (d * Anchor1.Y));
     }
-
-    /// <summary>The curve's end heading, as a unit vector from its second control point to its last anchor.</summary>
-    internal Point EndDirection => Direction(Anchor1.X - Control1.X, Anchor1.Y - Control1.Y);
-
-    /// <summary>The curve's start heading, as a unit vector from its first anchor to its first control point.</summary>
-    internal Point StartDirection => Direction(Control0.X - Anchor0.X, Control0.Y - Anchor0.Y);
 
     /// <summary>Splits the curve in two at a fraction along it, from the reference's <c>Cubic.split</c>.</summary>
     public (MaterialPolygonCubic Start, MaterialPolygonCubic End) Split(float t)

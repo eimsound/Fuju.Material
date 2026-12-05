@@ -21,9 +21,9 @@ public sealed class MaterialButtonGroupTests
         {
             var bold = new Signal<bool>(initiallySelected);
             var italic = new Signal<bool>(false);
-            Node first = MaterialButton.FilledToggle("Bold", () => bold.Value, value => bold.Value = value);
-            Node second = MaterialButton.FilledToggle("Italic", () => italic.Value, value => italic.Value = value);
-            Node group = MaterialButtonGroup.ConnectedToggle(
+            Node first = MaterialUI.FilledToggleButton("Bold", () => bold.Value, value => bold.Value = value);
+            Node second = MaterialUI.FilledToggleButton("Italic", () => italic.Value, value => italic.Value = value);
+            Node group = MaterialUI.ConnectedToggleButtonGroup(
                 new MaterialButtonGroupItem(first, () => bold.Value),
                 new MaterialButtonGroupItem(second, () => italic.Value));
             using var ui = UITest.Mount(() => Column(group).Padding(24).Background(Color.White), new Size(320, 120));
@@ -115,9 +115,9 @@ public sealed class MaterialButtonGroupTests
         AppTheme.ReducesMotion = false;
         var bold = new Signal<bool>(false);
         var italic = new Signal<bool>(false);
-        Node first = MaterialButton.FilledToggle("Bold", () => bold.Value, value => bold.Value = value);
-        Node second = MaterialButton.FilledToggle("Italic", () => italic.Value, value => italic.Value = value);
-        Node group = MaterialButtonGroup.ConnectedToggle(
+        Node first = MaterialUI.FilledToggleButton("Bold", () => bold.Value, value => bold.Value = value);
+        Node second = MaterialUI.FilledToggleButton("Italic", () => italic.Value, value => italic.Value = value);
+        Node group = MaterialUI.ConnectedToggleButtonGroup(
             new MaterialButtonGroupItem(first, () => bold.Value),
             new MaterialButtonGroupItem(second, () => italic.Value));
         using var ui = UITest.Mount(
@@ -155,9 +155,9 @@ public sealed class MaterialButtonGroupTests
     public void StandardGroupKeepsEachButtonIndependentlyOperableAndUsesTwelvePixelGap()
     {
         int first = 0, second = 0;
-        Node a = MaterialButton.Filled("First", () => first++);
-        Node b = MaterialButton.Filled("Second", () => second++);
-        Node group = MaterialButtonGroup.Standard(a, b);
+        Node a = MaterialUI.FilledButton("First", () => first++);
+        Node b = MaterialUI.FilledButton("Second", () => second++);
+        Node group = MaterialUI.ButtonGroup(a, b);
         using var ui = UITest.Mount(() => group, new Size(400, 120));
 
         Assert.AreEqual(12, UITest.BoundsOf(b).X - (UITest.BoundsOf(a).X + UITest.BoundsOf(a).Width), 0.01f);
@@ -171,9 +171,9 @@ public sealed class MaterialButtonGroupTests
     public void ConnectedGroupUsesTwoPixelGapAndDoesNotShareToggleActions()
     {
         bool one = false, two = false;
-        Node a = MaterialButton.FilledToggle("One", () => one, value => one = value);
-        Node b = MaterialButton.FilledToggle("Two", () => two, value => two = value);
-        Node group = MaterialButtonGroup.Connected(a, b);
+        Node a = MaterialUI.FilledToggleButton("One", () => one, value => one = value);
+        Node b = MaterialUI.FilledToggleButton("Two", () => two, value => two = value);
+        Node group = MaterialUI.ConnectedButtonGroup(a, b);
         using var ui = UITest.Mount(() => group, new Size(400, 120));
 
         Assert.AreEqual(2, UITest.BoundsOf(b).X - (UITest.BoundsOf(a).X + UITest.BoundsOf(a).Width), 0.01f);
@@ -186,9 +186,9 @@ public sealed class MaterialButtonGroupTests
     [TestMethod]
     public void ConnectedCornersAreOuterPillsInnerTokenCornersAndMirrorInRtl()
     {
-        Node a = MaterialButton.FilledToggle("One", static () => false, static _ => { });
-        Node b = MaterialButton.FilledToggle("Two", static () => false, static _ => { });
-        using (var ui = UITest.Mount(() => MaterialButtonGroup.Connected(a, b), new Size(360, 120)))
+        Node a = MaterialUI.FilledToggleButton("One", static () => false, static _ => { });
+        Node b = MaterialUI.FilledToggleButton("Two", static () => false, static _ => { });
+        using (var ui = UITest.Mount(() => MaterialUI.ConnectedButtonGroup(a, b), new Size(360, 120)))
         {
             Assert.AreEqual(a.Children[0].Bounds.Height / 2, a.Children[0].CornerRadii.TopLeft, 0.01f);
             Assert.AreEqual(8, a.Children[0].CornerRadii.TopRight, 0.01f);
@@ -196,10 +196,10 @@ public sealed class MaterialButtonGroupTests
             Assert.AreEqual(b.Children[0].Bounds.Height / 2, b.Children[0].CornerRadii.TopRight, 0.01f);
         }
 
-        a = MaterialButton.FilledToggle("One", static () => false, static _ => { });
-        b = MaterialButton.FilledToggle("Two", static () => false, static _ => { });
+        a = MaterialUI.FilledToggleButton("One", static () => false, static _ => { });
+        b = MaterialUI.FilledToggleButton("Two", static () => false, static _ => { });
         using var rtl = UITest.Mount(
-            () => Column(MaterialButtonGroup.Connected(a, b)).Direction(LayoutDirection.RightToLeft), new Size(360, 120));
+            () => Column(MaterialUI.ConnectedButtonGroup(a, b)).Direction(LayoutDirection.RightToLeft), new Size(360, 120));
         Assert.AreEqual(8, a.Children[0].CornerRadii.TopLeft, 0.01f);
         Assert.AreEqual(a.Children[0].Bounds.Height / 2, a.Children[0].CornerRadii.TopRight, 0.01f);
         Assert.AreEqual(b.Children[0].Bounds.Height / 2, b.Children[0].CornerRadii.TopLeft, 0.01f);
@@ -209,9 +209,9 @@ public sealed class MaterialButtonGroupTests
     [TestMethod]
     public void ConnectedPressedInnerCornerMorphsThroughAnIntermediateFrame()
     {
-        Node a = MaterialButton.FilledToggle("One", static () => false, static _ => { });
-        Node b = MaterialButton.FilledToggle("Two", static () => false, static _ => { });
-        using var ui = UITest.Mount(() => MaterialButtonGroup.Connected(a, b), new Size(360, 120));
+        Node a = MaterialUI.FilledToggleButton("One", static () => false, static _ => { });
+        Node b = MaterialUI.FilledToggleButton("Two", static () => false, static _ => { });
+        using var ui = UITest.Mount(() => MaterialUI.ConnectedButtonGroup(a, b), new Size(360, 120));
         Point point = UITest.CenterOf(a);
         ui.Window.Move(point);
         ui.Window.Down(point);
@@ -228,9 +228,9 @@ public sealed class MaterialButtonGroupTests
     {
         var first = new Signal<bool>(false);
         var second = new Signal<bool>(false);
-        Node a = MaterialButton.FilledToggle("One", () => first.Value, value => first.Value = value);
-        Node b = MaterialButton.FilledToggle("Two", () => second.Value, value => second.Value = value);
-        using var ui = UITest.Mount(() => MaterialButtonGroup.ConnectedToggle(
+        Node a = MaterialUI.FilledToggleButton("One", () => first.Value, value => first.Value = value);
+        Node b = MaterialUI.FilledToggleButton("Two", () => second.Value, value => second.Value = value);
+        using var ui = UITest.Mount(() => MaterialUI.ConnectedToggleButtonGroup(
             new MaterialButtonGroupItem(a, () => first.Value),
             new MaterialButtonGroupItem(b, () => second.Value)), new Size(360, 120));
 
@@ -246,9 +246,9 @@ public sealed class MaterialButtonGroupTests
     [TestMethod]
     public void PressedStandardItemBumpsWidthAndCompressesNeighborBetweenFrames()
     {
-        Node a = MaterialButton.Filled("Save", static () => { });
-        Node b = MaterialButton.Outlined("More options", static () => { });
-        using var ui = UITest.Mount(() => MaterialButtonGroup.Standard(a, b), new Size(400, 120));
+        Node a = MaterialUI.FilledButton("Save", static () => { });
+        Node b = MaterialUI.OutlinedButton("More options", static () => { });
+        using var ui = UITest.Mount(() => MaterialUI.ButtonGroup(a, b), new Size(400, 120));
         float initialA = UITest.BoundsOf(a).Width;
         float initialB = UITest.BoundsOf(b).Width;
         Point center = UITest.CenterOf(a);
@@ -266,10 +266,10 @@ public sealed class MaterialButtonGroupTests
     [TestMethod]
     public void OverflowTriggerStaysOutOfTheRowWhenEveryActionFits()
     {
-        Node a = MaterialButton.Filled("Copy", static () => { });
-        Node b = MaterialButton.FilledTonal("Paste", static () => { });
-        Node c = MaterialButton.Outlined("Cut", static () => { });
-        Node group = MaterialButtonGroup.StandardWithOverflow(
+        Node a = MaterialUI.FilledButton("Copy", static () => { });
+        Node b = MaterialUI.FilledTonalButton("Paste", static () => { });
+        Node c = MaterialUI.OutlinedButton("Cut", static () => { });
+        Node group = MaterialUI.ButtonGroupWithOverflow(
             new MaterialButtonGroupAction(a, "Copy", static () => { }),
             new MaterialButtonGroupAction(b, "Paste", static () => { }),
             new MaterialButtonGroupAction(c, "Cut", static () => { }));
@@ -288,9 +288,9 @@ public sealed class MaterialButtonGroupTests
     [TestMethod]
     public void OverflowTriggerIsTheFilledMoreOptionsButtonUnderAPlainTooltip()
     {
-        Node a = MaterialButton.Filled("Copy", static () => { });
-        Node b = MaterialButton.FilledTonal("Paste", static () => { });
-        Node group = MaterialButtonGroup.StandardWithOverflow(
+        Node a = MaterialUI.FilledButton("Copy", static () => { });
+        Node b = MaterialUI.FilledTonalButton("Paste", static () => { });
+        Node group = MaterialUI.ButtonGroupWithOverflow(
             [
                 new MaterialButtonGroupAction(a, "Copy", static () => { }),
                 new MaterialButtonGroupAction(b, "Paste", static () => { }),
@@ -317,10 +317,10 @@ public sealed class MaterialButtonGroupTests
     [TestMethod]
     public void PressedLastVisibleOverflowActionDoesNotUseHiddenNeighborToGrowPastTrigger()
     {
-        Node a = MaterialButton.Filled("A", static () => { });
-        Node b = MaterialButton.Filled("B", static () => { });
-        Node c = MaterialButton.Filled("C", static () => { });
-        Node group = MaterialButtonGroup.StandardWithOverflow(
+        Node a = MaterialUI.FilledButton("A", static () => { });
+        Node b = MaterialUI.FilledButton("B", static () => { });
+        Node c = MaterialUI.FilledButton("C", static () => { });
+        Node group = MaterialUI.ButtonGroupWithOverflow(
             new MaterialButtonGroupAction(a, "A", static () => { }),
             new MaterialButtonGroupAction(b, "B", static () => { }),
             new MaterialButtonGroupAction(c, "C", static () => { }));
@@ -351,9 +351,9 @@ public sealed class MaterialButtonGroupTests
     {
         AppTheme.ReducesMotion = true;
         int clicks = 0;
-        Node a = MaterialButton.Filled("Save", () => clicks++);
-        Node b = MaterialButton.Outlined("More", static () => { }).Enabled(false);
-        using var ui = UITest.Mount(() => MaterialButtonGroup.Standard(a, b), new Size(400, 120));
+        Node a = MaterialUI.FilledButton("Save", () => clicks++);
+        Node b = MaterialUI.OutlinedButton("More", static () => { }).Enabled(false);
+        using var ui = UITest.Mount(() => MaterialUI.ButtonGroup(a, b), new Size(400, 120));
         float initialA = UITest.BoundsOf(a).Width;
         Point center = UITest.CenterOf(a);
         ui.Window.Move(center);
@@ -375,9 +375,9 @@ public sealed class MaterialButtonGroupTests
         MaterialButtonGroupAction[] actions = Enumerable.Range(0, 4).Select(i =>
         {
             string label = $"Action {i + 1}";
-            return new MaterialButtonGroupAction(MaterialButton.Filled(label, () => calls[i]++), label, () => calls[i]++);
+            return new MaterialButtonGroupAction(MaterialUI.FilledButton(label, () => calls[i]++), label, () => calls[i]++);
         }).ToArray();
-        Node group = MaterialButtonGroup.StandardWithOverflow(actions);
+        Node group = MaterialUI.ButtonGroupWithOverflow(actions);
         using var ui = UITest.Mount(() => Column(group), new Size(180, 120));
         Node overflow = ui.FindAccessible(SemanticRole.Button, "More options").Node!;
 
@@ -438,11 +438,11 @@ public sealed class MaterialButtonGroupTests
         var calls = new int[3];
         var actions = Enumerable.Range(0, 3).Select(i =>
         {
-            var button = MaterialButton.Filled($"Wide {i}", () => calls[i]++);
+            var button = MaterialUI.FilledButton($"Wide {i}", () => calls[i]++);
             if (i == 2) button.Enabled(false);
             return new MaterialButtonGroupAction(button, $"Wide {i}", () => calls[i]++);
         }).ToArray();
-        Node group = MaterialButtonGroup.StandardWithOverflow(actions);
+        Node group = MaterialUI.ButtonGroupWithOverflow(actions);
         using var ui = UITest.Mount(() => Column(group), new Size(500, 120));
         Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "More options"));
         Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "Wide 0").Bounds.X < ui.FindAccessible(SemanticRole.Button, "Wide 1").Bounds.X,
@@ -475,9 +475,9 @@ public sealed class MaterialButtonGroupTests
         var actions = Enumerable.Range(0, 4).Select(i =>
         {
             string label = $"RTL {i}";
-            return new MaterialButtonGroupAction(MaterialButton.Filled(label, static () => { }), label, static () => { });
+            return new MaterialButtonGroupAction(MaterialUI.FilledButton(label, static () => { }), label, static () => { });
         }).ToArray();
-        Node group = MaterialButtonGroup.StandardWithOverflow(actions);
+        Node group = MaterialUI.ButtonGroupWithOverflow(actions);
         using var ui = UITest.Mount(() => Column(group).Direction(LayoutDirection.RightToLeft), new Size(180, 120));
         Node overflow = ui.FindAccessible(SemanticRole.Button, "More options").Node!;
         Node first = ui.FindAccessible(SemanticRole.Button, "RTL 0").Node!;
@@ -491,9 +491,9 @@ public sealed class MaterialButtonGroupTests
         var actions = Enumerable.Range(0, 4).Select(i =>
         {
             string label = $"LTR {i}";
-            return new MaterialButtonGroupAction(MaterialButton.Filled(label, static () => { }), label, static () => { });
+            return new MaterialButtonGroupAction(MaterialUI.FilledButton(label, static () => { }), label, static () => { });
         }).ToArray();
-        Node group = MaterialButtonGroup.StandardWithOverflow(actions);
+        Node group = MaterialUI.ButtonGroupWithOverflow(actions);
         using var ui = UITest.Mount(() => Column(group), new Size(180, 120));
         Node overflow = ui.FindAccessible(SemanticRole.Button, "More options").Node!;
         Node first = ui.FindAccessible(SemanticRole.Button, "LTR 0").Node!;
@@ -510,16 +510,16 @@ public sealed class MaterialButtonGroupTests
     [TestMethod]
     public void StandardWithOverflowRestoresCallerFocusableAndSemanticHiddenSettings()
     {
-        Node explicitlyNotFocusable = MaterialButton.Filled("Not focusable", static () => { }).Focusable(false);
-        Node explicitlyHidden = MaterialButton.Filled("Hidden semantic", static () => { }).AccessibilityHidden(true);
+        Node explicitlyNotFocusable = MaterialUI.FilledButton("Not focusable", static () => { }).Focusable(false);
+        Node explicitlyHidden = MaterialUI.FilledButton("Hidden semantic", static () => { }).AccessibilityHidden(true);
         var actions = new[]
         {
-            new MaterialButtonGroupAction(MaterialButton.Filled("One", static () => { }), "One", static () => { }),
-            new MaterialButtonGroupAction(MaterialButton.Filled("Two", static () => { }), "Two", static () => { }),
+            new MaterialButtonGroupAction(MaterialUI.FilledButton("One", static () => { }), "One", static () => { }),
+            new MaterialButtonGroupAction(MaterialUI.FilledButton("Two", static () => { }), "Two", static () => { }),
             new MaterialButtonGroupAction(explicitlyNotFocusable, "Not focusable", static () => { }),
             new MaterialButtonGroupAction(explicitlyHidden, "Hidden semantic", static () => { })
         };
-        Node group = MaterialButtonGroup.StandardWithOverflow(actions);
+        Node group = MaterialUI.ButtonGroupWithOverflow(actions);
         using var ui = UITest.Mount(() => Column(group), new Size(500, 120));
         Assert.IsFalse(explicitlyNotFocusable.IsFocusable);
         Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "Hidden semantic"));
@@ -539,10 +539,10 @@ public sealed class MaterialButtonGroupTests
     public void StandardWithOverflowClipsPointerHitsOutsideItsVisibleRow()
     {
         int hiddenCalls = 0;
-        Node group = MaterialButtonGroup.StandardWithOverflow(
-            new MaterialButtonGroupAction(MaterialButton.Filled("A", static () => { }), "A", static () => { }),
-            new MaterialButtonGroupAction(MaterialButton.Filled("B", static () => { }), "B", static () => { }),
-            new MaterialButtonGroupAction(MaterialButton.Filled("C", () => hiddenCalls++), "C", () => hiddenCalls++))
+        Node group = MaterialUI.ButtonGroupWithOverflow(
+            new MaterialButtonGroupAction(MaterialUI.FilledButton("A", static () => { }), "A", static () => { }),
+            new MaterialButtonGroupAction(MaterialUI.FilledButton("B", static () => { }), "B", static () => { }),
+            new MaterialButtonGroupAction(MaterialUI.FilledButton("C", () => hiddenCalls++), "C", () => hiddenCalls++))
             .Width(120);
         using var ui = UITest.Mount(() => Column(group), new Size(300, 100));
         Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "C"));

@@ -186,7 +186,7 @@ public static class MaterialSnackbar
 {
     /// <summary>Creates a Material snackbar. Actions are inline by default and keyboard-operable.</summary>
     /// <remarks>Call this method on the window's UI thread when the returned node is mounted or updated.</remarks>
-    public static Node Create(string message, string? actionLabel = null, Action? onAction = null,
+    internal static Node Create(string message, string? actionLabel = null, Action? onAction = null,
         Action? onDismiss = null, bool actionOnNewLine = false)
     {
         ArgumentNullException.ThrowIfNull(message);

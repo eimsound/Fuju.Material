@@ -1,6 +1,7 @@
 using Fuju.Graphics;
 using Fuju.Styling;
 using Fuju.Theming;
+using static Fuju.Material.MaterialStyle;
 using static Fuju.UI;
 
 namespace Fuju.Material;
@@ -55,5 +56,4 @@ public static class MaterialNavigationBarStyles
     public static Style StateLayerFor(bool selected) => selected ? StateLayer : s_inactiveLayer ??= Freeze(new Style().CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault)
         .Hover(s => s.Background(InactiveHoverLayer)).Pressed(s => s.Background(InactivePressedLayer)));
-    private static Style Freeze(Style s) { s.Freeze(); return s; }
 }

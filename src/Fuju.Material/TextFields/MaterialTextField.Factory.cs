@@ -17,39 +17,39 @@ public static class MaterialTextField
     /// <summary>A filled field holding its own text, starting with <paramref name="text"/>.</summary>
     /// <param name="text">The initial text.</param>
     /// <param name="multiline">Whether the field takes several lines; a multi-line field wraps and grows with its text.</param>
-    public static MaterialTextFieldNode Filled(string text = "", bool multiline = false) =>
+    internal static MaterialTextFieldNode Filled(string text = "", bool multiline = false) =>
         Create(MaterialTextFieldVariant.Filled, multiline, text, null, null);
 
     /// <summary>A filled field bound two ways to a value, as <c>UI.TextField(Func&lt;string&gt;, Action&lt;string&gt;)</c> is.</summary>
     /// <param name="text">The tracked value shown.</param>
     /// <param name="onChanged">Called with the new text after each change the user makes.</param>
     /// <param name="multiline">Whether the field takes several lines; a multi-line field wraps and grows with its text.</param>
-    public static MaterialTextFieldNode Filled(Func<string> text, Action<string> onChanged, bool multiline = false) =>
+    internal static MaterialTextFieldNode Filled(Func<string> text, Action<string> onChanged, bool multiline = false) =>
         Create(MaterialTextFieldVariant.Filled, multiline, null, text, onChanged);
 
     /// <summary>An outlined field holding its own text, starting with <paramref name="text"/>.</summary>
     /// <param name="text">The initial text.</param>
     /// <param name="multiline">Whether the field takes several lines; a multi-line field wraps and grows with its text.</param>
-    public static MaterialTextFieldNode Outlined(string text = "", bool multiline = false) =>
+    internal static MaterialTextFieldNode Outlined(string text = "", bool multiline = false) =>
         Create(MaterialTextFieldVariant.Outlined, multiline, text, null, null);
 
     /// <summary>An outlined field bound two ways to a value, as <c>UI.TextField(Func&lt;string&gt;, Action&lt;string&gt;)</c> is.</summary>
     /// <param name="text">The tracked value shown.</param>
     /// <param name="onChanged">Called with the new text after each change the user makes.</param>
     /// <param name="multiline">Whether the field takes several lines; a multi-line field wraps and grows with its text.</param>
-    public static MaterialTextFieldNode Outlined(Func<string> text, Action<string> onChanged, bool multiline = false) =>
+    internal static MaterialTextFieldNode Outlined(Func<string> text, Action<string> onChanged, bool multiline = false) =>
         Create(MaterialTextFieldVariant.Outlined, multiline, null, text, onChanged);
 
     /// <summary>A filled secure field: its text is drawn as bullets and copied nowhere.</summary>
     /// <param name="password">The tracked password.</param>
     /// <param name="onChanged">Called with the new password after each change the user makes.</param>
-    public static MaterialTextFieldNode FilledPassword(Func<string> password, Action<string> onChanged) =>
+    internal static MaterialTextFieldNode FilledPassword(Func<string> password, Action<string> onChanged) =>
         Create(MaterialTextFieldVariant.Filled, multiline: false, text: null, boundText: password, onChanged, password: true);
 
     /// <summary>An outlined secure field: its text is drawn as bullets and copied nowhere.</summary>
     /// <param name="password">The tracked password.</param>
     /// <param name="onChanged">Called with the new password after each change the user makes.</param>
-    public static MaterialTextFieldNode OutlinedPassword(Func<string> password, Action<string> onChanged) =>
+    internal static MaterialTextFieldNode OutlinedPassword(Func<string> password, Action<string> onChanged) =>
         Create(MaterialTextFieldVariant.Outlined, multiline: false, text: null, boundText: password, onChanged, password: true);
 
     private static MaterialTextFieldNode Create(

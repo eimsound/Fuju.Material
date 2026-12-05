@@ -17,10 +17,10 @@ public sealed class MaterialFloatingToolbarTests
     {
         bool expanded = false;
         int first = 0, second = 0;
-        MaterialFabMenuNode menu = MaterialFabMenu.Create(() => expanded, value => expanded = value,
+        MaterialFabMenuNode menu = MaterialUI.FabMenu(() => expanded, value => expanded = value,
             "More", Glyphs.Add, Glyphs.Close,
-            MaterialFabMenu.Item("New file", Glyphs.Add, () => first++),
-            MaterialFabMenu.Item("Upload", Glyphs.Add, () => second++));
+            MaterialUI.FabMenuItem("New file", Glyphs.Add, () => first++),
+            MaterialUI.FabMenuItem("Upload", Glyphs.Add, () => second++));
         using var ui = UITest.Mount(() => Column(menu), new Size(280, 320));
         Assert.AreEqual(SemanticRole.Button, ui.FindAccessible(SemanticRole.Button, "More").Role);
         ui.PerformAccessibilityAction(ui.FindAccessible(SemanticRole.Button, "More"), SemanticAction.Click);
@@ -42,10 +42,10 @@ public sealed class MaterialFloatingToolbarTests
     public void FabMenuProgressesInHeightAndExitsOutsideFocusTraversal()
     {
         bool expanded = false;
-        MaterialFabMenuNode menu = MaterialFabMenu.Create(() => expanded, value => expanded = value,
+        MaterialFabMenuNode menu = MaterialUI.FabMenu(() => expanded, value => expanded = value,
             "More", Glyphs.Add, Glyphs.Close,
-            MaterialFabMenu.Item("One", Glyphs.Add, static () => { }),
-            MaterialFabMenu.Item("Two", Glyphs.Add, static () => { }));
+            MaterialUI.FabMenuItem("One", Glyphs.Add, static () => { }),
+            MaterialUI.FabMenuItem("Two", Glyphs.Add, static () => { }));
         using var ui = UITest.Mount(() => Column(menu), new Size(260, 300));
         Image collapsed = ui.Capture();
         ui.PerformAccessibilityAction(ui.FindAccessible(SemanticRole.Button, "More"), SemanticAction.Click);
@@ -93,14 +93,14 @@ public sealed class MaterialFloatingToolbarTests
         {
             bool expanded = true;
             int lastActionCalls = 0;
-            MaterialFabMenuNode menu = MaterialFabMenu.Create(() => expanded, value => expanded = value,
+            MaterialFabMenuNode menu = MaterialUI.FabMenu(() => expanded, value => expanded = value,
                 "More", Glyphs.Add, Glyphs.Close,
-                MaterialFabMenu.Item("Action 1", Glyphs.Add, static () => { }),
-                MaterialFabMenu.Item("Action 2", Glyphs.Add, static () => { }),
-                MaterialFabMenu.Item("Action 3", Glyphs.Add, static () => { }),
-                MaterialFabMenu.Item("Action 4", Glyphs.Add, static () => { }),
-                MaterialFabMenu.Item("Action 5", Glyphs.Add, static () => { }),
-                MaterialFabMenu.Item("Action 6", Glyphs.Add, () => lastActionCalls++));
+                MaterialUI.FabMenuItem("Action 1", Glyphs.Add, static () => { }),
+                MaterialUI.FabMenuItem("Action 2", Glyphs.Add, static () => { }),
+                MaterialUI.FabMenuItem("Action 3", Glyphs.Add, static () => { }),
+                MaterialUI.FabMenuItem("Action 4", Glyphs.Add, static () => { }),
+                MaterialUI.FabMenuItem("Action 5", Glyphs.Add, static () => { }),
+                MaterialUI.FabMenuItem("Action 6", Glyphs.Add, () => lastActionCalls++));
             using var ui = UITest.Mount(() => Column(menu), new Size(300, windowHeight));
             Node last = ui.FindAccessible(SemanticRole.Button, "Action 6").Node!;
             ScrollViewNode scroll = (ScrollViewNode)menu.Children[0].Children[0];
@@ -128,14 +128,14 @@ public sealed class MaterialFloatingToolbarTests
         AppTheme.ReducesMotion = true;
         bool expanded = true;
         int lastActionCalls = 0;
-        MaterialFabMenuNode menu = MaterialFabMenu.Create(() => expanded, value => expanded = value,
+        MaterialFabMenuNode menu = MaterialUI.FabMenu(() => expanded, value => expanded = value,
             "More", Glyphs.Add, Glyphs.Close,
-            MaterialFabMenu.Item("Action 1", Glyphs.Add, static () => { }),
-            MaterialFabMenu.Item("Action 2", Glyphs.Add, static () => { }),
-            MaterialFabMenu.Item("Action 3", Glyphs.Add, static () => { }),
-            MaterialFabMenu.Item("Action 4", Glyphs.Add, static () => { }),
-            MaterialFabMenu.Item("Action 5", Glyphs.Add, static () => { }),
-            MaterialFabMenu.Item("Action 6", Glyphs.Add, () => lastActionCalls++));
+            MaterialUI.FabMenuItem("Action 1", Glyphs.Add, static () => { }),
+            MaterialUI.FabMenuItem("Action 2", Glyphs.Add, static () => { }),
+            MaterialUI.FabMenuItem("Action 3", Glyphs.Add, static () => { }),
+            MaterialUI.FabMenuItem("Action 4", Glyphs.Add, static () => { }),
+            MaterialUI.FabMenuItem("Action 5", Glyphs.Add, static () => { }),
+            MaterialUI.FabMenuItem("Action 6", Glyphs.Add, () => lastActionCalls++));
         using var ui = UITest.Mount(() => Column(menu), new Size(300, 180));
         Node last = ui.FindAccessible(SemanticRole.Button, "Action 6").Node!;
         ScrollViewNode scroll = (ScrollViewNode)menu.Children[0].Children[0];
@@ -159,9 +159,9 @@ public sealed class MaterialFloatingToolbarTests
         AppTheme.ReducesMotion = true;
         bool expanded = false;
         int outsideCalls = 0;
-        MaterialFabMenuNode menu = MaterialFabMenu.Create(() => expanded, value => expanded = value,
+        MaterialFabMenuNode menu = MaterialUI.FabMenu(() => expanded, value => expanded = value,
             "More", Glyphs.Add, Glyphs.Close,
-            MaterialFabMenu.Item("Action", Glyphs.Add, static () => { }));
+            MaterialUI.FabMenuItem("Action", Glyphs.Add, static () => { }));
         Node outside = Text("Outside").Clickable(() => outsideCalls++).Role(SemanticRole.Button).AccessibleName("Outside");
         using var ui = UITest.Mount(() => Column(menu, outside), new Size(240, 260));
         menu.Toggle.Focus();
@@ -179,9 +179,9 @@ public sealed class MaterialFloatingToolbarTests
     {
         var expanded = new Signal<bool>(false);
         int callbacks = 0, actions = 0;
-        MaterialFabMenuNode menu = MaterialFabMenu.Create(() => expanded.Value, value => { callbacks++; expanded.Value = value; },
+        MaterialFabMenuNode menu = MaterialUI.FabMenu(() => expanded.Value, value => { callbacks++; expanded.Value = value; },
             "More", Glyphs.Add, Glyphs.Close,
-            MaterialFabMenu.Item("Action", Glyphs.Add, () => actions++));
+            MaterialUI.FabMenuItem("Action", Glyphs.Add, () => actions++));
         using var ui = UITest.Mount(() => Column(menu), new Size(260, 280));
 
         expanded.Value = true;
@@ -208,8 +208,8 @@ public sealed class MaterialFloatingToolbarTests
     public void FloatingAndWithFabToolbarsPreserveAccessibleActionSlots()
     {
         int calls = 0;
-        Node action = MaterialIconButton.Standard("Undo", Glyphs.Add, () => calls++);
-        Node floating = MaterialFloatingToolbar.Horizontal(action);
+        Node action = MaterialUI.IconButton("Undo", Glyphs.Add, () => calls++);
+        Node floating = MaterialUI.HorizontalFloatingToolbar(action);
         using (var ui = UITest.Mount(() => Column(floating), new Size(260, 100)))
         {
             Assert.AreEqual(SemanticRole.Button, ui.FindAccessible(SemanticRole.Button, "Undo").Role);
@@ -217,8 +217,8 @@ public sealed class MaterialFloatingToolbarTests
             ui.Click(ui.FindAccessible(SemanticRole.Button, "Undo").Node!);
             Assert.AreEqual(1, calls);
         }
-        Node dockedAction = MaterialIconButton.Standard("Undo", Glyphs.Add, static () => { });
-        Node withFab = MaterialFloatingToolbar.HorizontalWithFab(MaterialFab.Standard("Create", Glyphs.Add, static () => { }), dockedAction);
+        Node dockedAction = MaterialUI.IconButton("Undo", Glyphs.Add, static () => { });
+        Node withFab = MaterialUI.HorizontalFloatingToolbarWithFab(MaterialUI.Fab("Create", Glyphs.Add, static () => { }), dockedAction);
         using var dockedUi = UITest.Mount(() => Column(withFab), new Size(300, 120));
         Assert.IsGreaterThan(0, withFab.Bounds.Width);
         Assert.AreEqual(2, withFab.Children.Length, "WithFab keeps the toolbar surface and FAB as independent siblings");
@@ -232,10 +232,10 @@ public sealed class MaterialFloatingToolbarTests
     {
         var expanded = new Signal<bool>(false);
         int changeCallbacks = 0, actionCalls = 0;
-        MaterialFloatingToolbarNode toolbar = MaterialFloatingToolbar.Create(() => expanded.Value,
+        MaterialFloatingToolbarNode toolbar = MaterialUI.FloatingToolbar(() => expanded.Value,
             value => { changeCallbacks++; expanded.Value = value; }, "Toolbar actions", Glyphs.Add, Glyphs.Close,
             vertical: false, vibrant: false,
-            afterSelection => MaterialIconButton.Standard("Undo", Glyphs.Add, () => { actionCalls++; afterSelection(); }));
+            afterSelection => MaterialUI.IconButton("Undo", Glyphs.Add, () => { actionCalls++; afterSelection(); }));
         ScrollViewNode scrollHost = ScrollView(Column(Enumerable.Range(0, 16)
             .Select(i => (Node)Text($"Document line {i}")).ToArray()), ScrollAxes.Vertical);
         toolbar.BindScrollHost(scrollHost);
@@ -265,9 +265,9 @@ public sealed class MaterialFloatingToolbarTests
     {
         bool expanded = false;
         int calls = 0;
-        MaterialFloatingToolbarNode toolbar = MaterialFloatingToolbar.Create(() => expanded, value => expanded = value,
+        MaterialFloatingToolbarNode toolbar = MaterialUI.FloatingToolbar(() => expanded, value => expanded = value,
             "Toolbar actions", Glyphs.Add, Glyphs.Close, vertical: false, vibrant: true,
-            afterSelection => MaterialIconButton.Standard("Cut", Glyphs.Add, () => { calls++; afterSelection(); }));
+            afterSelection => MaterialUI.IconButton("Cut", Glyphs.Add, () => { calls++; afterSelection(); }));
         using var ui = UITest.Mount(() => Column(Text("Document content"), toolbar).Gap(12), new Size(480, 180));
         Image collapsed = ui.Capture();
         Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "Cut"));
@@ -293,13 +293,13 @@ public sealed class MaterialFloatingToolbarTests
         MaterialFabMenuNode? menu = null;
         MaterialFloatingToolbarNode? toolbar = null;
         Node content = Column(
-            Show(() => visible.Value, () => menu = MaterialFabMenu.Create(
+            Show(() => visible.Value, () => menu = MaterialUI.FabMenu(
                 () => menuExpanded.Value, value => menuExpanded.Value = value,
-                "Menu", Glyphs.Add, Glyphs.Close, MaterialFabMenu.Item("Menu action", Glyphs.Add, static () => { }))),
-            Show(() => visible.Value, () => toolbar = MaterialFloatingToolbar.Create(
+                "Menu", Glyphs.Add, Glyphs.Close, MaterialUI.FabMenuItem("Menu action", Glyphs.Add, static () => { }))),
+            Show(() => visible.Value, () => toolbar = MaterialUI.FloatingToolbar(
                 () => toolbarExpanded.Value, value => toolbarExpanded.Value = value,
                 "Toolbar", Glyphs.Add, Glyphs.Close, vertical: false, vibrant: false,
-                after => MaterialIconButton.Standard("Toolbar action", Glyphs.Add, after))));
+                after => MaterialUI.IconButton("Toolbar action", Glyphs.Add, after))));
         using var ui = UITest.Mount(() => content, new Size(360, 280));
 
         Assert.IsNotNull(menu);
@@ -330,10 +330,10 @@ public sealed class MaterialFloatingToolbarTests
     public void VerticalToolbarMirrorsAndStacksItsFixedSlotsInRtl()
     {
         bool expanded = true;
-        Node toolbar = MaterialFloatingToolbar.Create(() => expanded, value => expanded = value,
+        Node toolbar = MaterialUI.FloatingToolbar(() => expanded, value => expanded = value,
             "More", Glyphs.Add, Glyphs.Close, vertical: true, vibrant: false,
-            after => MaterialIconButton.Standard("First", Glyphs.Add, after),
-            after => MaterialIconButton.Standard("Second", Glyphs.Add, after))
+            after => MaterialUI.IconButton("First", Glyphs.Add, after),
+            after => MaterialUI.IconButton("Second", Glyphs.Add, after))
             .Direction(LayoutDirection.RightToLeft);
         using var ui = UITest.Mount(() => Row(Text("Canvas"), toolbar).Gap(20), new Size(320, 360));
         Node first = ui.FindAccessible(SemanticRole.Button, "First").Node!;
@@ -350,9 +350,9 @@ public sealed class MaterialFloatingToolbarTests
     public void FabMenuAndWithFabToolbarFitNarrowRtlHost()
     {
         bool expanded = true;
-        MaterialFabMenuNode menu = MaterialFabMenu.Create(() => expanded, value => expanded = value,
+        MaterialFabMenuNode menu = MaterialUI.FabMenu(() => expanded, value => expanded = value,
             "More", Glyphs.Add, Glyphs.Close,
-            MaterialFabMenu.Item("Archive", Glyphs.Add, static () => { }));
+            MaterialUI.FabMenuItem("Archive", Glyphs.Add, static () => { }));
         using (var ui = UITest.Mount(() => Row(menu).Direction(LayoutDirection.RightToLeft), new Size(180, 240)))
         {
             Node item = ui.FindAccessible(SemanticRole.Button, "Archive").Node!;
@@ -363,9 +363,9 @@ public sealed class MaterialFloatingToolbarTests
             Assert.IsTrue(item.Bounds.Y < menu.Toggle.Bounds.Y, "menu actions remain above the toggle in RTL");
         }
 
-        Node withFab = MaterialFloatingToolbar.HorizontalWithFab(
-                MaterialFab.Standard("Create", Glyphs.Add, static () => { }),
-                MaterialIconButton.Standard("Undo", Glyphs.Add, static () => { }));
+        Node withFab = MaterialUI.HorizontalFloatingToolbarWithFab(
+                MaterialUI.Fab("Create", Glyphs.Add, static () => { }),
+                MaterialUI.IconButton("Undo", Glyphs.Add, static () => { }));
         using var toolbarUi = UITest.Mount(() => Row(Text("Canvas"), withFab).Gap(8)
             .Direction(LayoutDirection.RightToLeft), new Size(180, 100));
         Node surface = withFab.Children[0];
@@ -380,10 +380,10 @@ public sealed class MaterialFloatingToolbarTests
     public void HorizontalToolbarKeepsActionOrderAndFitsBesideDesktopContent()
     {
         bool expanded = true;
-        MaterialFloatingToolbarNode toolbar = MaterialFloatingToolbar.Create(() => expanded, value => expanded = value,
+        MaterialFloatingToolbarNode toolbar = MaterialUI.FloatingToolbar(() => expanded, value => expanded = value,
             "More", Glyphs.Add, Glyphs.Close, vertical: false, vibrant: false,
-            after => MaterialIconButton.Standard("Back", Glyphs.Add, after),
-            after => MaterialIconButton.Standard("Forward", Glyphs.Add, after));
+            after => MaterialUI.IconButton("Back", Glyphs.Add, after),
+            after => MaterialUI.IconButton("Forward", Glyphs.Add, after));
         using var ui = UITest.Mount(() => Row(Text("Wide editor canvas"), toolbar).Gap(16), new Size(680, 120));
         Node back = ui.FindAccessible(SemanticRole.Button, "Back").Node!;
         Node forward = ui.FindAccessible(SemanticRole.Button, "Forward").Node!;

@@ -23,7 +23,7 @@ public sealed class MaterialDateRangePickerTests
             state.DisplayedMonth = today;
             Rect bounds, previousBounds, nextBounds;
             Image frame;
-            using (var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)).Theme(theme), new Size(400, 650)))
+            using (var ui = UITest.Mount(() => Column(MaterialUI.DateRangePicker(state)).Theme(theme), new Size(400, 650)))
             {
                 string todayName = $"Date in selected range, {today.ToString("D", state.DateFormat)}";
                 AccessibleElement todayElement = ui.FindAccessible(SemanticRole.Button, todayName);
@@ -72,7 +72,7 @@ public sealed class MaterialDateRangePickerTests
             var endpointState = new MaterialDateRangePickerState(today, today.AddDays(2),
                 culture: CultureInfo.InvariantCulture, firstDayOfWeek: DayOfWeek.Sunday);
             endpointState.DisplayedMonth = today;
-            using var endpointUi = UITest.Mount(() => Column(MaterialDateRangePicker.Create(endpointState)).Theme(theme), new Size(400, 650));
+            using var endpointUi = UITest.Mount(() => Column(MaterialUI.DateRangePicker(endpointState)).Theme(theme), new Size(400, 650));
             AccessibleElement endpoint = endpointUi.FindAccessible(SemanticRole.Button,
                 $"Start date, {today.ToString("D", endpointState.DateFormat)}");
             Rect endpointBounds = UITest.BoundsOf(endpoint.Node!);
@@ -96,7 +96,7 @@ public sealed class MaterialDateRangePickerTests
         var state = new MaterialDateRangePickerState(today.AddDays(-2), today.AddDays(2),
             culture: CultureInfo.InvariantCulture, firstDayOfWeek: DayOfWeek.Sunday);
         state.DisplayedMonth = today;
-        using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DateRangePicker(state)).Theme(MaterialTheme.Light), new Size(400, 650));
         AccessibleElement middle = ui.FindAccessible(SemanticRole.Button,
             $"Date in selected range, {today.ToString("D", state.DateFormat)}");
         Node button = middle.Node!;
@@ -155,7 +155,7 @@ public sealed class MaterialDateRangePickerTests
         state.Select(new DateOnly(2024, 3, 25));
         state.Select(new DateOnly(2024, 3, 29));
         state.DisplayedMonth = new DateOnly(2024, 3, 1);
-        using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DateRangePicker(state)).Theme(MaterialTheme.Light), new Size(400, 650));
         var start = ui.FindByTestId("range-date-cell-29");
         var middle = ui.FindByTestId("range-date-cell-30");
         var disabled = ui.FindByTestId("range-date-cell-31");
@@ -185,7 +185,7 @@ public sealed class MaterialDateRangePickerTests
         Assert.IsTrue(state.Select(new DateOnly(2024, 4, 3)));
         Assert.AreEqual(new DateOnly(2024, 3, 30), state.SelectedStartDate);
         Assert.AreEqual(new DateOnly(2024, 4, 3), state.SelectedEndDate);
-        using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)).Direction(LayoutDirection.RightToLeft), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DateRangePicker(state)).Direction(LayoutDirection.RightToLeft), new Size(400, 650));
         Rect start = UITest.BoundsOf(ui.FindByTestId("range-date-cell-0"));
         Rect first = UITest.BoundsOf(ui.FindByTestId("range-date-cell-1"));
         Rect second = UITest.BoundsOf(ui.FindByTestId("range-date-cell-2"));
@@ -212,7 +212,7 @@ public sealed class MaterialDateRangePickerTests
         var state = new MaterialDateRangePickerState(startDate, endDate,
             culture: CultureInfo.InvariantCulture, firstDayOfWeek: DayOfWeek.Sunday);
         state.DisplayedMonth = startDate;
-        using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state).Direction(LayoutDirection.RightToLeft)
+        using var ui = UITest.Mount(() => Column(MaterialUI.DateRangePicker(state).Direction(LayoutDirection.RightToLeft)
             .Theme(MaterialTheme.Light)), new Size(400, 650));
         AccessibleElement start = ui.FindAccessible(SemanticRole.Button, $"Start date, {startDate:D}");
         AccessibleElement end = ui.FindAccessible(SemanticRole.Button, $"End date, {endDate:D}");
@@ -257,7 +257,7 @@ public sealed class MaterialDateRangePickerTests
     public void RangeKeyboardCrossesMonthWithFocusOnlyAndEnterCompletesTheRange()
     {
         var state = NewState(new DateOnly(2024, 3, 31));
-        using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DateRangePicker(state)), new Size(400, 650));
         Assert.IsTrue(ui.Focus(ui.FindByTestId("range-date-cell-35")));
         ui.Press(Key.FromNamed(NamedKey.ArrowRight));
         Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth);
@@ -274,7 +274,7 @@ public sealed class MaterialDateRangePickerTests
     public void RangeInputModeAppliesValidPairAndKeepsInvalidOrderVisible()
     {
         var state = NewState(new DateOnly(2024, 3, 10), new DateOnly(2024, 3, 12));
-        using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DateRangePicker(state)), new Size(400, 650));
         ui.Click(ui.FindByTestId("range-mode-toggle"));
         var start = (TextEditorNode)ui.FindByTestId("range-start-input");
         var end = (TextEditorNode)ui.FindByTestId("range-end-input");
@@ -295,7 +295,7 @@ public sealed class MaterialDateRangePickerTests
     {
         var state = new MaterialDateRangePickerState(new DateOnly(2024, 3, 10), null, new DateOnly(2024, 3, 1), new DateOnly(2025, 12, 31),
             firstDayOfWeek: DayOfWeek.Sunday, dateFormat: new DateTimeFormatInfo { ShortDatePattern = "MM/dd/yyyy", FirstDayOfWeek = DayOfWeek.Sunday });
-        using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DateRangePicker(state)), new Size(400, 650));
         ui.Click(ui.FindByTestId("range-month"));
         ui.Click(ui.FindByTestId("range-year-2025"));
         Assert.AreEqual(new DateOnly(2025, 3, 1), state.DisplayedMonth);
@@ -311,7 +311,7 @@ public sealed class MaterialDateRangePickerTests
             var state = new MaterialDateRangePickerState(new DateOnly(2024, 3, 25), new DateOnly(2024, 3, 29),
                 new DateOnly(2024, 3, 1), new DateOnly(2024, 3, 31), firstDayOfWeek: DayOfWeek.Sunday,
                 dateFormat: new DateTimeFormatInfo { ShortDatePattern = "MM/dd/yyyy", FirstDayOfWeek = DayOfWeek.Sunday });
-            using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)).Theme(theme), new Size(400, 650));
+            using var ui = UITest.Mount(() => Column(MaterialUI.DateRangePicker(state)).Theme(theme), new Size(400, 650));
             Rect cell = UITest.BoundsOf(ui.FindByTestId("range-date-cell-30"));
             Pixel fill = ui.Capture()[(int)(cell.X + cell.Width / 2), (int)(cell.Y + 4)];
             Assert.IsTrue(Pixel.Distance(Pixel.Of(theme.Get(MaterialColors.SecondaryContainer)), fill) <= 1,

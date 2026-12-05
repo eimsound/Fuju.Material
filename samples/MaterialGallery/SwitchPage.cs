@@ -16,7 +16,7 @@ sealed partial class SwitchPage : Component
     [State] private partial bool Bluetooth { get; set; } = true;
 
     protected override Node Build() => Sections(
-        Example("Standard switch", MaterialSwitch.Create(() => WiFi, value => WiFi = value, "Wi-Fi")),
-        Example("Switch with selected icon", MaterialSwitch.WithIcon(() => Bluetooth, value => Bluetooth = value, "Bluetooth")),
-        Example("Disabled switch", MaterialSwitch.Create(() => false, static _ => { }, "Location services").Enabled(false)));
+        Example("Standard switch", MaterialUI.Switch(() => WiFi, value => WiFi = value, "Wi-Fi")),
+        Example("Switch with selected icon", MaterialUI.SwitchWithIcon(() => Bluetooth, value => Bluetooth = value, "Bluetooth")),
+        Example("Disabled switch", MaterialUI.Switch(() => false, static _ => { }, "Location services").Enabled(false)));
 }

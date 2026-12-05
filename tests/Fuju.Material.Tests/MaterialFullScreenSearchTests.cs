@@ -23,7 +23,7 @@ public sealed class MaterialFullScreenSearchTests
         string query = "";
         MaterialFullScreenSearchSession? session = null;
         Node trigger = Stack(Text("Open search")).MinHeight(48).Focusable().TabStop(true)
-            .Clickable(() => session = MaterialFullScreenSearch.Show(WindowHost.Current!, () => query,
+            .Clickable(() => session = MaterialUI.FullScreenSearch(WindowHost.Current!, () => query,
                 value => query = value, () => Text("Result")));
         using UITest ui = UITest.Mount(() => trigger.Theme(MaterialTheme.Light), new Size(360, 240));
         Assert.IsTrue(ui.Focus(trigger));
@@ -44,7 +44,7 @@ public sealed class MaterialFullScreenSearchTests
         int backgroundClicks = 0;
         MaterialFullScreenSearchSession? session = null;
         Node trigger = Stack(Text("Open search")).MinHeight(48).Focusable().TabStop(true)
-            .Clickable(() => session = MaterialFullScreenSearch.Show(WindowHost.Current!, static () => "",
+            .Clickable(() => session = MaterialUI.FullScreenSearch(WindowHost.Current!, static () => "",
                 static _ => { }, () => Text("Results")));
         Node background = Stack(Text("Background")).MinHeight(48).Clickable(() => backgroundClicks++);
         using UITest ui = UITest.Mount(() => Column(trigger, background).Theme(MaterialTheme.Light), new Size(360, 240));
@@ -87,7 +87,7 @@ public sealed class MaterialFullScreenSearchTests
         string query = "";
         MaterialFullScreenSearchSession? session = null;
         Node trigger = Stack(Text("Open search")).MinHeight(48).Focusable().TabStop(true)
-            .Clickable(() => session = MaterialFullScreenSearch.Show(WindowHost.Current!, () => query,
+            .Clickable(() => session = MaterialUI.FullScreenSearch(WindowHost.Current!, () => query,
                 value => query = value, () => Text("Results")));
         using UITest ui = UITest.Mount(() => trigger.Theme(MaterialTheme.Light), new Size(360, 240));
         ui.Focus(trigger);
@@ -113,7 +113,7 @@ public sealed class MaterialFullScreenSearchTests
         Node? rendered = null;
         MaterialFullScreenSearchSession? session = null;
         Node trigger = Stack(Text("Open search")).MinHeight(48).Focusable().TabStop(true)
-            .Clickable(() => session = MaterialFullScreenSearch.Show(WindowHost.Current!, () => query,
+            .Clickable(() => session = MaterialUI.FullScreenSearch(WindowHost.Current!, () => query,
                 value => query = value, () => rendered = Text(query == "palette" ? "Palette result" : "Initial result")));
         using UITest ui = UITest.Mount(() => trigger.Theme(MaterialTheme.Light), new Size(360, 240));
         ui.Focus(trigger);
@@ -137,10 +137,10 @@ public sealed class MaterialFullScreenSearchTests
         MaterialFullScreenSearchSession? session = null;
         Node first = null!, last = null!;
         Node trigger = Stack(Text("Open search")).MinHeight(48).Focusable().TabStop(true)
-            .Clickable(() => session = MaterialFullScreenSearch.Show(WindowHost.Current!, () => query.Value,
+            .Clickable(() => session = MaterialUI.FullScreenSearch(WindowHost.Current!, () => query.Value,
                 value => query.Value = value, () => Column(
-                    first = MaterialButton.Filled("First", () => { activated = "first"; session!.Close(); }),
-                    last = MaterialButton.Filled("Last", () => { activated = "last"; session!.Close(); }))));
+                    first = MaterialUI.FilledButton("First", () => { activated = "first"; session!.Close(); }),
+                    last = MaterialUI.FilledButton("Last", () => { activated = "last"; session!.Close(); }))));
         using UITest ui = UITest.Mount(() => trigger.Theme(MaterialTheme.Light), new Size(360, 240));
         ui.Focus(trigger);
         ui.Click(trigger);
@@ -176,10 +176,10 @@ public sealed class MaterialFullScreenSearchTests
         MaterialFullScreenSearchSession? session = null;
         using UITest ui = UITest.Mount(() => Column(
             trigger = Stack(Text("Open")).MinHeight(48).Focusable().TabStop(true)
-                .Clickable(() => session = MaterialFullScreenSearch.Show(WindowHost.Current!, static () => "",
+                .Clickable(() => session = MaterialUI.FullScreenSearch(WindowHost.Current!, static () => "",
                     static _ => { }, () => Column(Enumerable.Range(0, 20).Select(i =>
                     {
-                        Node button = MaterialButton.Filled($"Result {i}", static () => { }).TestId($"result-{i}");
+                        Node button = MaterialUI.FilledButton($"Result {i}", static () => { }).TestId($"result-{i}");
                         if (i == 19) result = button;
                         return button;
                     }).ToArray())))).Direction(LayoutDirection.RightToLeft).Theme(MaterialTheme.Light), new Size(300, 200));
@@ -213,7 +213,7 @@ public sealed class MaterialFullScreenSearchTests
     public void AContainedSearchKeepsTheWindowsMargins()
     {
         MaterialFullScreenSearchSession? session = null;
-        Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session = MaterialFullScreenSearch.Show(
+        Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session = MaterialUI.FullScreenSearch(
             WindowHost.Current!, () => "", _ => { }, () => Column(Text("Result")), MaterialFullScreenSearch.Expansion.Contained));
         using UITest ui = UITest.Mount(() => Column(trigger), new Size(600, 400));
         ui.Click(trigger);

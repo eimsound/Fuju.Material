@@ -53,7 +53,7 @@ sealed partial class ShapesPage : Component
                         MorphFrame(MaterialShapes.Cookie9Sided, MaterialShapes.Clover8Leaf, () => (float)MorphProgress))
                     .Gap(16),
                 Row(
-                        MaterialButton.FilledTonalToggle("Animate", () => Animate, value => Animate = value),
+                        MaterialUI.FilledTonalToggleButton("Animate", () => Animate, value => Animate = value),
                         Text(() => Animate ? "Pentagon, circle and nine-sided cookie, each half way."
                             : $"{MorphProgress:P0} of the way.").Wrap().Grow())
                     .Gap(12).AlignItems(Align.Center))
@@ -65,17 +65,17 @@ sealed partial class ShapesPage : Component
                     + "elevation follow the outline, while the content stays in the surface's own padding.").Wrap()
                     .Foreground(MaterialColors.OnSurfaceVariant),
                 Row(
-                        MaterialSurface.Create(
+                        MaterialUI.Surface(
                                 Column(Text("Heart").TextStyle(MaterialTypography.LabelLarge)).Gap(4)
                                     .AlignItems(Align.Center).Justify(Justify.Center))
                             .Width(120).Height(120).Fill(MaterialColors.PrimaryContainer)
                             .Shape(MaterialShapes.Heart),
-                        MaterialSurface.Create(
+                        MaterialUI.Surface(
                                 Column(Text("Cookie").TextStyle(MaterialTypography.LabelLarge)).Gap(4)
                                     .AlignItems(Align.Center).Justify(Justify.Center))
                             .Width(120).Height(120).Fill(MaterialColors.SecondaryContainer)
                             .Shape(MaterialShapes.Cookie9Sided),
-                        MaterialSurface.Create(
+                        MaterialUI.Surface(
                                 Column(Text("Pill").TextStyle(MaterialTypography.LabelLarge)).Gap(4)
                                     .AlignItems(Align.Center).Justify(Justify.Center))
                             .Width(160).Height(90).Fill(MaterialColors.TertiaryContainer)

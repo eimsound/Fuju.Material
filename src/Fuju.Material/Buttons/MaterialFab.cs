@@ -1,5 +1,5 @@
-using Fuju.Animation;
 using Fuju.Accessibility;
+using Fuju.Animation;
 using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Platform;
@@ -22,24 +22,24 @@ public static class MaterialFab
         Tertiary,
     }
     /// <summary>A standard 56 px icon FAB.</summary>
-    public static Node Standard(string name, VectorPath icon, Action onClick) => Icon(name, icon, onClick, 56, 24);
+    internal static Node Standard(string name, VectorPath icon, Action onClick) => Icon(name, icon, onClick, 56, 24);
     /// <summary>An 80 px medium icon FAB with a 28 px icon.</summary>
-    public static Node Medium(string name, VectorPath icon, Action onClick) => Icon(name, icon, onClick, 80, 28);
+    internal static Node Medium(string name, VectorPath icon, Action onClick) => Icon(name, icon, onClick, 80, 28);
     /// <summary>A standard icon FAB using the selected color preset.</summary>
-    public static Node Standard(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 56, 24, preset);
+    internal static Node Standard(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 56, 24, preset);
     /// <summary>A small icon FAB using the selected color preset.</summary>
-    public static Node Small(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 40, 24, preset);
+    internal static Node Small(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 40, 24, preset);
     /// <summary>A medium icon FAB using the selected color preset.</summary>
-    public static Node Medium(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 80, 28, preset);
+    internal static Node Medium(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 80, 28, preset);
     /// <summary>A large icon FAB using the selected color preset.</summary>
-    public static Node Large(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 96, 32, preset);
+    internal static Node Large(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 96, 32, preset);
     /// <summary>A small 40 px icon FAB.</summary>
-    public static Node Small(string name, VectorPath icon, Action onClick) => Icon(name, icon, onClick, 40, 24);
+    internal static Node Small(string name, VectorPath icon, Action onClick) => Icon(name, icon, onClick, 40, 24);
     /// <summary>A large 96 px icon FAB.</summary>
-    public static Node Large(string name, VectorPath icon, Action onClick) => Icon(name, icon, onClick, 96, 32);
+    internal static Node Large(string name, VectorPath icon, Action onClick) => Icon(name, icon, onClick, 96, 32);
 
     /// <summary>An extended FAB with a leading icon and visible label.</summary>
-    public static Node Extended(string label, VectorPath icon, Action onClick)
+    internal static Node Extended(string label, VectorPath icon, Action onClick)
     {
         Validate(label, icon, onClick);
         Node content = new ExtendedContent(UI.Icon(icon).Width(24).Height(24), UI.Text(label).TextStyle(MaterialTypography.LabelLarge), 16, 12, 56, 20, minWidth: 80);
@@ -47,7 +47,7 @@ public static class MaterialFab
     }
 
     /// <summary>An expressive Extended FAB with a leading icon and visible label.</summary>
-    public static Node Extended(string label, VectorPath icon, Action onClick, ExtendedFabSize size)
+    internal static Node Extended(string label, VectorPath icon, Action onClick, ExtendedFabSize size)
         => Extended(label, icon, onClick, size, static () => true);
 
     /// <summary>An observable expansion state suitable for controlling an Extended FAB.</summary>
@@ -59,7 +59,7 @@ public static class MaterialFab
     }
 
     /// <summary>An expressive Extended FAB controlled by observable expansion state.</summary>
-    public static Node Extended(string label, VectorPath icon, Action onClick, ExtendedFabSize size, ExtendedFabExpansion expansion)
+    internal static Node Extended(string label, VectorPath icon, Action onClick, ExtendedFabSize size, ExtendedFabExpansion expansion)
     {
         ArgumentNullException.ThrowIfNull(expansion);
         return Extended(label, icon, onClick, size, () => expansion.Expanded);
@@ -67,7 +67,7 @@ public static class MaterialFab
 
     /// <summary>An expressive Extended FAB whose label expands and collapses with the supplied state.</summary>
     /// <remarks><paramref name="expanded"/> must read observable state so changes can be tracked while mounted.</remarks>
-    public static Node Extended(string label, VectorPath icon, Action onClick, ExtendedFabSize size, Func<bool> expanded)
+    internal static Node Extended(string label, VectorPath icon, Action onClick, ExtendedFabSize size, Func<bool> expanded)
     {
         Validate(label, icon, onClick);
         ArgumentNullException.ThrowIfNull(expanded);
@@ -106,7 +106,7 @@ public static class MaterialFab
     /// factory. Its press shows as the state layer inside the polygon, since Fuju clips to a rounded rectangle rather than to a
     /// path — waiting on eimsound/Fuju#2, which adds clipping to an arbitrary path.
     /// </remarks>
-    public static Node Shaped(string name, VectorPath icon, Action onClick, MaterialPolygon shape, float side = 56,
+    internal static Node Shaped(string name, VectorPath icon, Action onClick, MaterialPolygon shape, float side = 56,
         float iconSide = 24, ColorPreset preset = ColorPreset.Primary)
     {
         Validate(name, icon, onClick);

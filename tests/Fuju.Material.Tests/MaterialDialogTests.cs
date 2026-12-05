@@ -27,8 +27,8 @@ public sealed class MaterialDialogTests
     {
         int backgroundClicks = 0, dismissals = 0;
         MaterialDialogSession? session = null;
-        Node confirm = MaterialButton.Filled("OK", () => session!.Close());
-        var opener = Stack(Text("Open")).MinHeight(48).Clickable(() => session = MaterialDialog.Show(WindowHost.Current!, "Confirm", Text("Continue?"),
+        Node confirm = MaterialUI.FilledButton("OK", () => session!.Close());
+        var opener = Stack(Text("Open")).MinHeight(48).Clickable(() => session = MaterialUI.Dialog(WindowHost.Current!, "Confirm", Text("Continue?"),
             confirm,
             Stack(Text("Cancel")).MinHeight(40).Clickable(() => session!.Close()).Role(SemanticRole.Button).AccessibleName("Cancel"),
             onDismiss: () => dismissals++)).Role(SemanticRole.Button).AccessibleName("Open dialog");
@@ -60,9 +60,9 @@ public sealed class MaterialDialogTests
         AppTheme.ReducesMotion = false;
         int backgroundClicks = 0, dismissals = 0;
         MaterialDialogSession? session = null;
-        Node confirm = MaterialButton.Filled("Confirm action", static () => { });
+        Node confirm = MaterialUI.FilledButton("Confirm action", static () => { });
         Node marker = Stack().Width(240).Height(24).Background(Color.Hex(0xFFFF00FF)).TestId("dialog-marker");
-        Node trigger = Stack(Text("Open")).MinHeight(48).Focusable().TabStop(true).Clickable(() => session = MaterialDialog.Show(
+        Node trigger = Stack(Text("Open")).MinHeight(48).Focusable().TabStop(true).Clickable(() => session = MaterialUI.Dialog(
             WindowHost.Current!, "Confirm", Column(Text("Continue?"), marker), confirm, onDismiss: () => dismissals++));
         Node background = Stack(Text("Background")).MinHeight(48).Clickable(() => backgroundClicks++);
         using var ui = UITest.Mount(() => Column(trigger, background).Theme(MaterialTheme.Light), new Size(640, 480));
@@ -106,8 +106,8 @@ public sealed class MaterialDialogTests
         AppTheme.ReducesMotion = false;
         MaterialDialogSession? session = null;
         Node marker = Stack().Width(180).Height(18).Background(Color.Hex(0xFFFF00FF));
-        Node trigger = Stack(Text("Open")).MinHeight(48).Focusable().TabStop(true).Clickable(() => session = MaterialDialog.ShowFullScreen(
-            WindowHost.Current!, "Full screen", Column(marker), MaterialButton.Filled("Save", static () => { })));
+        Node trigger = Stack(Text("Open")).MinHeight(48).Focusable().TabStop(true).Clickable(() => session = MaterialUI.FullScreenDialog(
+            WindowHost.Current!, "Full screen", Column(marker), MaterialUI.FilledButton("Save", static () => { })));
         using var ui = UITest.Mount(() => trigger.Theme(MaterialTheme.Light), new Size(420, 420));
         ui.Focus(trigger); ui.Click(trigger);
         Image image = ui.Capture();
@@ -128,15 +128,15 @@ public sealed class MaterialDialogTests
     {
         AppTheme.ReducesMotion = false;
         int notices = 0; MaterialDialogSession? session = null; Fuju.WindowHost? host = null;
-        Node trigger = Stack(Text("Open")).MinHeight(48).Focusable().TabStop(true).Clickable(() => session = MaterialDialog.Show(
-            host ??= WindowHost.Current!, "Dialog", Text("Body"), MaterialButton.Filled("OK", static () => { }), onDismiss: () => notices++));
+        Node trigger = Stack(Text("Open")).MinHeight(48).Focusable().TabStop(true).Clickable(() => session = MaterialUI.Dialog(
+            host ??= WindowHost.Current!, "Dialog", Text("Body"), MaterialUI.FilledButton("OK", static () => { }), onDismiss: () => notices++));
         using var ui = UITest.Mount(() => trigger, new Size(420, 320)); ui.Focus(trigger); ui.Click(trigger);
         session!.Close();
         ui.Press(Key.Escape);
         ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
         Assert.AreEqual(0, notices, "Escape cannot upgrade the first programmatic Close");
         Assert.IsTrue(trigger.IsFocused);
-        session = MaterialDialog.Show(host!, "Dialog", Text("Body"), MaterialButton.Filled("OK", static () => { }), onDismiss: () => notices++);
+        session = MaterialUI.Dialog(host!, "Dialog", Text("Body"), MaterialUI.FilledButton("OK", static () => { }), onDismiss: () => notices++);
         Node overlay = ui.FindByTestId("material-dialog");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
         session.Dismiss();
@@ -192,7 +192,7 @@ public sealed class MaterialDialogTests
             hidden = Stack(Text("Hidden")).MinHeight(40).Focusable().TabStop(true).Visible(false);
             dismiss = Stack(Text("Cancel")).MinHeight(40).Focusable().TabStop(true);
             confirm = Stack(Text("OK")).MinHeight(40).Focusable().TabStop(true);
-            session = MaterialDialog.Show(WindowHost.Current!, "Review", Column(custom, input, disabled, hidden, Text("Details")), confirm, dismiss, initialFocus: custom, onDismiss: () => dismissals++);
+            session = MaterialUI.Dialog(WindowHost.Current!, "Review", Column(custom, input, disabled, hidden, Text("Details")), confirm, dismiss, initialFocus: custom, onDismiss: () => dismissals++);
         }).Role(SemanticRole.Button).AccessibleName("Open dialog");
         using var ui = UITest.Mount(() => Column(opener), new Size(640, 480));
         Assert.IsTrue(ui.Focus(opener));
@@ -226,7 +226,7 @@ public sealed class MaterialDialogTests
         MaterialDialogSession? session = null;
         foreach (Size size in new[] { new Size(900, 720), new Size(480, 720) })
         {
-            var opener = Stack(Text("Open full screen")).MinHeight(48).Clickable(() => session = MaterialDialog.ShowFullScreen(
+            var opener = Stack(Text("Open full screen")).MinHeight(48).Clickable(() => session = MaterialUI.FullScreenDialog(
                 WindowHost.Current!, "Edit details", Column(Enumerable.Range(0, 24).Select(i => Text($"Paragraph {i}").MinHeight(44)).ToArray()).TestId("full-screen-content"),
                 Stack(Text("Save")).Focusable().TestId("full-screen-confirm"), Stack(Text("Cancel")).Focusable().TestId("full-screen-cancel")));
             using var ui = UITest.Mount(() => Column(opener), size);

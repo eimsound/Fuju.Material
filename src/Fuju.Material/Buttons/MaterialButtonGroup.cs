@@ -1,5 +1,5 @@
-using Fuju.Animation;
 using Fuju.Accessibility;
+using Fuju.Animation;
 using static Fuju.UI;
 
 namespace Fuju.Material;
@@ -62,13 +62,13 @@ public readonly struct MaterialButtonGroupAction
 public static class MaterialButtonGroup
 {
     /// <summary>Builds a standard group with token spacing and the pressed-width bump.</summary>
-    public static Node Standard(params Node[] buttons) => Create(false, MaterialButtonSize.Small, buttons);
+    internal static Node Standard(params Node[] buttons) => Create(false, MaterialButtonSize.Small, buttons);
 
     /// <summary>
     /// Builds a Small standard group that moves trailing actions into a keyboard-operable menu when the row is too
     /// narrow. Each descriptor explicitly supplies the menu equivalent; the library never guesses an action from a Node.
     /// </summary>
-    public static Node StandardWithOverflow(params MaterialButtonGroupAction[] actions) =>
+    internal static Node StandardWithOverflow(params MaterialButtonGroupAction[] actions) =>
         StandardWithOverflow(actions, overflowIcon: null);
 
     /// <summary>The overflow trigger's content description, as <c>Strings.ButtonGroupMoreOptions</c> reads.</summary>
@@ -79,7 +79,7 @@ public static class MaterialButtonGroup
     /// narrow, drawing the trigger with <paramref name="overflowIcon"/> — Compose's default is <c>Icons.Filled.MoreVert</c>
     /// — or with the core's own dots when none is given.
     /// </summary>
-    public static Node StandardWithOverflow(MaterialButtonGroupAction[] actions, VectorPath? overflowIcon)
+    internal static Node StandardWithOverflow(MaterialButtonGroupAction[] actions, VectorPath? overflowIcon)
     {
         ArgumentNullException.ThrowIfNull(actions);
         if (actions.Length < 2) throw new ArgumentException("A button group needs at least two actions.", nameof(actions));
@@ -98,16 +98,16 @@ public static class MaterialButtonGroup
     }
 
     /// <summary>Builds a connected group at Small height.</summary>
-    public static Node Connected(params Node[] buttons) => Create(true, MaterialButtonSize.Small, buttons);
+    internal static Node Connected(params Node[] buttons) => Create(true, MaterialButtonSize.Small, buttons);
 
     /// <summary>Builds a connected group whose outer radius follows the given button height.</summary>
-    public static Node Connected(MaterialButtonSize size, params Node[] buttons) => Create(true, size, buttons);
+    internal static Node Connected(MaterialButtonSize size, params Node[] buttons) => Create(true, size, buttons);
 
     /// <summary>Builds a connected selection group with Material's full pill shape for selected items.</summary>
-    public static Node ConnectedToggle(params MaterialButtonGroupItem[] items) => ConnectedToggle(MaterialButtonSize.Small, items);
+    internal static Node ConnectedToggle(params MaterialButtonGroupItem[] items) => ConnectedToggle(MaterialButtonSize.Small, items);
 
     /// <summary>Builds a connected selection group at the requested size.</summary>
-    public static Node ConnectedToggle(MaterialButtonSize size, params MaterialButtonGroupItem[] items)
+    internal static Node ConnectedToggle(MaterialButtonSize size, params MaterialButtonGroupItem[] items)
     {
         ArgumentNullException.ThrowIfNull(items);
         if (items.Length < 2) throw new ArgumentException("A button group needs at least two items.", nameof(items));

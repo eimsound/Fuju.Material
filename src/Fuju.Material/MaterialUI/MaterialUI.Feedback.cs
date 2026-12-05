@@ -1,0 +1,100 @@
+using System.Globalization;
+using Fuju;
+using Fuju.Accessibility;
+using Fuju.Animation;
+using Fuju.Graphics;
+using Fuju.Input;
+using Fuju.Platform;
+using Fuju.Styling;
+using Fuju.Theming;
+
+namespace Fuju.Material;
+
+public static partial class MaterialUI
+{
+    /// <summary>An uncontained shape-morphing indicator driven by progress from zero to one.</summary>
+    /// <param name="progress">The progress to show, from 0 to 1.</param>
+    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="shapes">
+    /// The shapes to morph through, from <see cref="MaterialShapes"/> or a polygon of the caller's own; the default is the
+    /// reference's circle into a soft burst.
+    /// </param>
+    public static MaterialLoadingIndicatorNode DeterminateLoadingIndicator(Func<double> progress, string? name = "Loading", IReadOnlyList<MaterialPolygon>? shapes = null) => MaterialLoadingIndicator.Determinate(progress, name, shapes);
+
+    /// <summary>A contained shape-morphing indicator driven by progress from zero to one.</summary>
+    /// <param name="progress">The progress to show, from 0 to 1.</param>
+    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="shapes">The shapes to morph through; the default is the reference's circle into a soft burst.</param>
+    public static MaterialLoadingIndicatorNode ContainedDeterminateLoadingIndicator(Func<double> progress, string? name = "Loading", IReadOnlyList<MaterialPolygon>? shapes = null) => MaterialLoadingIndicator.ContainedDeterminate(progress, name, shapes);
+
+    /// <summary>An uncontained indicator that loops through the Material shape sequence.</summary>
+    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="shapes">The shapes to morph through; the default is the reference's seven.</param>
+    public static MaterialLoadingIndicatorNode IndeterminateLoadingIndicator(string? name = "Loading", IReadOnlyList<MaterialPolygon>? shapes = null) => MaterialLoadingIndicator.Indeterminate(name, shapes);
+
+    /// <summary>A contained indicator that loops through the Material shape sequence.</summary>
+    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="shapes">The shapes to morph through; the default is the reference's seven.</param>
+    public static MaterialLoadingIndicatorNode ContainedIndeterminateLoadingIndicator(string? name = "Loading", IReadOnlyList<MaterialPolygon>? shapes = null) => MaterialLoadingIndicator.ContainedIndeterminate(name, shapes);
+
+    /// <summary>A flat linear indicator, 240 by 4 logical pixels, or indeterminate when <paramref name="progress"/> is null.</summary>
+    public static MaterialProgressNode LinearProgress(Func<double>? progress = null) => MaterialProgress.Linear(progress);
+
+    /// <summary>A flat circular indicator, 40 by 40 logical pixels, or indeterminate when <paramref name="progress"/> is null.</summary>
+    public static MaterialProgressNode CircularProgress(Func<double>? progress = null) => MaterialProgress.Circular(progress);
+
+    /// <summary>A wavy linear indicator, 240 by 10 logical pixels, or indeterminate when <paramref name="progress"/> is null.</summary>
+    public static MaterialProgressNode WavyLinearProgress(Func<double>? progress = null) => MaterialProgress.LinearWavy(progress);
+
+    /// <summary>A wavy circular indicator, 48 by 48 logical pixels, or indeterminate when <paramref name="progress"/> is null.</summary>
+    public static MaterialProgressNode WavyCircularProgress(Func<double>? progress = null) => MaterialProgress.CircularWavy(progress);
+
+    /// <summary>Attaches an anchored, nonmodal rich tooltip controlled by <paramref name="state"/>.</summary>
+    public static PopupNode RichTooltip(Node anchor, MaterialRichTooltipState state, Func<Node> contentFactory) => MaterialRichTooltip.Create(anchor, state, contentFactory);
+
+    /// <summary>Builds one rich tooltip surface. Call from <see cref="MaterialRichTooltip.Create"/>'s content factory so every opening
+    /// gets fresh nodes.</summary>
+    public static Node RichTooltipSurface(Node title, Node content, Node action, Action close) => MaterialRichTooltip.Surface(title, content, action, close);
+
+    /// <summary>Creates a Material snackbar. Actions are inline by default and keyboard-operable.</summary>
+    /// <remarks>Call this method on the window's UI thread when the returned node is mounted or updated.</remarks>
+    public static Node Snackbar(string message, string? actionLabel = null, Action? onAction = null, Action? onDismiss = null, bool actionOnNewLine = false) => MaterialSnackbar.Create(message, actionLabel, onAction, onDismiss, actionOnNewLine);
+
+    /// <summary>Shows a basic dialog with caller-built content and actions. The confirmation action receives initial focus by default.</summary>
+    public static MaterialDialogSession Dialog(WindowHost host, string title, Node content, Node confirmButton, Node? dismissButton = null, Node? icon = null, Node? initialFocus = null, Action? onDismiss = null, bool dismissOnClickOutside = true) => MaterialDialog.Show(host, title, content, confirmButton, dismissButton, icon, initialFocus, onDismiss, dismissOnClickOutside);
+
+    /// <summary>Shows a full-screen dialog with a pinned title and action bar. Dismissal is explicit or via Escape.</summary>
+    public static MaterialDialogSession FullScreenDialog(WindowHost host, string title, Node content, Node confirmButton, Node? dismissButton = null, Node? initialFocus = null, Action? onDismiss = null) => MaterialDialog.ShowFullScreen(host, title, content, confirmButton, dismissButton, initialFocus, onDismiss);
+
+    /// <summary>Creates a standard bottom sheet alongside the caller's content.</summary>
+    /// <remarks>
+    /// The sheet's stops are measured against the height it is given: its peek stop is <see
+    /// cref="MaterialSheetMetrics.PeekHeight"/> (56 dp, SheetDefaults' SheetPeekHeight) and its expanded stop is <see
+    /// cref="MaterialSheetMetrics.ExpandedShare"/> of it, so give it a bounded height (<c>.Height(360)</c>, a stretched
+    /// row, a window-sized region). In an unbounded column it can only be as tall as its own content and the stops
+    /// coincide, so the handle has nothing to move. Dragging the handle resizes the sheet freely and leaves it where it
+    /// is released, so it can rest part way open; a tap switches between the two stops.
+    /// </remarks>
+    /// <param name="content">The page the sheet rises over.</param>
+    /// <param name="sheet">The sheet's own content, which scrolls inside it.</param>
+
+    /// <param name="state">The sheet's stop and height, if the caller keeps it; a new one otherwise.</param>
+    /// <param name="metrics">How tall each stop is; the Material measurements when omitted.</param>
+    /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded top edge.</param>
+    public static Node BottomSheet(Node content, Node sheet, MaterialBottomSheetState? state = null, MaterialSheetMetrics? metrics = null, MaterialPolygon? shape = null) => MaterialBottomSheet.Standard(content, sheet, state, metrics, shape);
+
+    /// <summary>Shows a modal bottom sheet over the current window and returns a handle to close it.</summary>
+    /// <param name="host">The window to show it over.</param>
+    /// <param name="content">The sheet's content, which scrolls inside it.</param>
+    /// <param name="accessibleName">The dialog's name.</param>
+    /// <param name="onDismiss">Runs once the sheet has closed.</param>
+    /// <param name="metrics">How far a drag must retract the sheet to dismiss it; the Material measurements when omitted.</param>
+    /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded top edge.</param>
+    public static MaterialSheetSession ModalBottomSheet(WindowHost host, Node content, string accessibleName = "Bottom sheet", Action? onDismiss = null, MaterialSheetMetrics? metrics = null, MaterialPolygon? shape = null) => MaterialBottomSheet.Show(host, content, accessibleName, onDismiss, metrics, shape);
+
+    /// <summary>Creates a standard side sheet alongside the caller's content.</summary>
+    public static Node SideSheet(Node content, Node sheet, bool? rightToLeft = null, MaterialPolygon? shape = null) => MaterialSideSheet.Standard(content, sheet, rightToLeft, shape);
+
+    /// <summary>Shows a modal side sheet over the current window.</summary>
+    public static MaterialSheetSession ModalSideSheet(WindowHost host, Node content, string accessibleName = "Side sheet", Action? onDismiss = null, bool? rightToLeft = null, MaterialSheetMetrics? metrics = null, MaterialPolygon? shape = null) => MaterialSideSheet.ShowModal(host, content, accessibleName, onDismiss, rightToLeft, metrics, shape);
+}

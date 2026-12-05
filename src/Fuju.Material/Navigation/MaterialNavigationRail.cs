@@ -66,7 +66,7 @@ public static class MaterialNavigationRail
     public static readonly Insets GroupHeadingPadding = new(16, 12, 12, 4);
 
     /// <summary>Mounts an expanded navigation rail as a modal overlay at the logical start edge.</summary>
-    public static MaterialModalNavigationRailSession ShowModal(WindowHost host, Func<int> selectedIndex, Action<int> onSelected,
+    internal static MaterialModalNavigationRailSession ShowModal(WindowHost host, Func<int> selectedIndex, Action<int> onSelected,
         MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRail.ExpandedWidth,
         string accessibleName = "Primary navigation", bool? rightToLeft = null) =>
         MaterialModalNavigationRailSession.Show(host, selectedIndex, onSelected, entries, expandedWidth, accessibleName, rightToLeft);
@@ -83,7 +83,7 @@ public static class MaterialNavigationRail
     /// <param name="header">Optional content above the destinations, such as a menu button or a logo.</param>
     /// <param name="footer">Optional content below them.</param>
     /// <param name="accessibleName">The navigation's name.</param>
-    public static Node Wide(MaterialWideNavigationRailState state, Func<int> selectedIndex, Action<int> onSelected,
+    internal static Node Wide(MaterialWideNavigationRailState state, Func<int> selectedIndex, Action<int> onSelected,
         MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRail.ExpandedWidth,
         Node? header = null, Node? footer = null, string accessibleName = "Primary navigation")
     {
@@ -93,7 +93,7 @@ public static class MaterialNavigationRail
     }
 
     /// <summary>Builds a rail whose width follows the supplied expanded state without rebuilding its destinations.</summary>
-    public static Node CreateAnimated(Func<bool> expanded, Func<int> selectedIndex, Action<int> onSelected,
+    internal static Node CreateAnimated(Func<bool> expanded, Func<int> selectedIndex, Action<int> onSelected,
         MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRail.ExpandedWidth,
         Node? header = null, Node? footer = null, string accessibleName = "Primary navigation",
         MaterialWideNavigationRailState? state = null)
@@ -116,7 +116,7 @@ public static class MaterialNavigationRail
     /// <param name="header">Optional content above the scrollable destinations.</param>
     /// <param name="footer">Optional content below the scrollable destinations.</param>
     /// <param name="accessibleName">The navigation landmark's accessible name.</param>
-    public static Node Create(
+    internal static Node Create(
         Func<int> selectedIndex,
         Action<int> onSelected,
         MaterialNavigationRailEntry[] entries,
@@ -531,5 +531,5 @@ public static class MaterialNavigationRail
     private static Style IndicatorStyle => s_indicator ??= new Style()
         .Background(MaterialNavigationRailStyles.ActiveIndicator)
         .CornerRadius(MaterialNavigationRailStyles.IndicatorRadius)
-        .FreezeAndReturn();
+        .Frozen();
 }

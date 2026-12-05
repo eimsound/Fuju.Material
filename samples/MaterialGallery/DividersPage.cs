@@ -17,18 +17,18 @@ sealed partial class DividersPage : Component
             Column(
                 Text("Account").TextStyle(MaterialTypography.TitleSmall),
                 Text("Manage your profile and preferences."),
-                MaterialDivider.Horizontal(),
+                MaterialUI.HorizontalDivider(),
                 Text("Privacy").TextStyle(MaterialTypography.TitleSmall),
                 Text("Review your privacy settings."),
-                MaterialDivider.Horizontal(startInset: 24),
+                MaterialUI.HorizontalDivider(startInset: 24),
                 Text("Notifications").TextStyle(MaterialTypography.TitleSmall))
                 .Gap(8).AlignItems(Align.Stretch)),
         Example("Vertical dividers in a command row",
             Row(
-                MaterialButton.Text("Bold", () => { }),
-                MaterialButton.Text("Italic", () => { }),
-                MaterialDivider.Vertical(topInset: 4, bottomInset: 4).Height(32),
-                MaterialButton.Text("Copy", () => { }),
-                MaterialButton.Text("Share", () => { }))
+                MaterialUI.TextButton("Bold", () => { }),
+                MaterialUI.TextButton("Italic", () => { }),
+                MaterialUI.VerticalDivider(topInset: 4, bottomInset: 4).Height(32),
+                MaterialUI.TextButton("Copy", () => { }),
+                MaterialUI.TextButton("Share", () => { }))
                 .Gap(4).AlignItems(Align.Center)));
 }

@@ -16,7 +16,7 @@ public sealed class MaterialDateRangePickerMotionTests
     public void RangeMonthNavigationHasVisibleMiddleAndSettledFramesAndRespectsReducedMotion()
     {
         var state = new MaterialDateRangePickerState(new DateOnly(2024, 3, 10), new DateOnly(2024, 3, 12));
-        using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DateRangePicker(state)).Theme(MaterialTheme.Light), new Size(400, 650));
         ui.Click(ui.FindByTestId("range-nav-next-month"));
         Image start = ui.Capture();
         ui.Window.Frame(TimeSpan.FromMilliseconds(48));
@@ -39,7 +39,7 @@ public sealed class MaterialDateRangePickerMotionTests
     {
         var state = new MaterialDateRangePickerState(new DateOnly(2024, 3, 10), minimumDate: new DateOnly(2024, 1, 1),
             maximumDate: new DateOnly(2025, 12, 31), firstDayOfWeek: DayOfWeek.Sunday);
-        using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DateRangePicker(state)).Theme(MaterialTheme.Light), new Size(400, 650));
         ui.Click(ui.FindByTestId("range-month"));
         ui.Window.Frame(TimeSpan.FromMilliseconds(40));
         Image middle = ui.Capture();
@@ -66,7 +66,7 @@ public sealed class MaterialDateRangePickerMotionTests
     {
         var state = new MaterialDateRangePickerState(minimumDate: new DateOnly(2024, 3, 1), maximumDate: new DateOnly(2024, 3, 31),
             firstDayOfWeek: DayOfWeek.Sunday);
-        using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DateRangePicker(state)).Theme(MaterialTheme.Light), new Size(400, 650));
         Node endpoint = ui.FindByTestId("range-date-cell-29");
         Rect bounds = UITest.BoundsOf(endpoint);
         int x = (int)(bounds.X + bounds.Width / 2), y = (int)(bounds.Y + 4);
@@ -87,7 +87,7 @@ public sealed class MaterialDateRangePickerMotionTests
         AppTheme.ReducesMotion = true;
         var state = new MaterialDateRangePickerState(minimumDate: new DateOnly(2024, 3, 1), maximumDate: new DateOnly(2024, 3, 31),
             firstDayOfWeek: DayOfWeek.Sunday);
-        using var ui = UITest.Mount(() => Column(MaterialDateRangePicker.Create(state)).Theme(MaterialTheme.Light), new Size(400, 650));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DateRangePicker(state)).Theme(MaterialTheme.Light), new Size(400, 650));
         Node endpoint = ui.FindByTestId("range-date-cell-29");
         Rect bounds = UITest.BoundsOf(endpoint);
         ui.Click(endpoint);

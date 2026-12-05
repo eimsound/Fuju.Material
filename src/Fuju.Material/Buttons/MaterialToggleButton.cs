@@ -127,7 +127,7 @@ public static class MaterialToggleButton
     /// <param name="look">The container roles and corners, when they are not <see cref="MaterialToggleButtonStyles.Look"/>'s.</param>
     /// <param name="role">The accessibility role, a check box as ToggleButton.kt sets.</param>
     /// <param name="visualAlignment">Where the container sits in its at-least-48-pixel target.</param>
-    public static Node Create(Func<bool> isChecked, Action<bool> onCheckedChange, string label,
+    internal static Node Create(Func<bool> isChecked, Action<bool> onCheckedChange, string label,
         MaterialButtonSize size = MaterialButtonSize.Small, VectorPath? icon = null, string? name = null,
         float? height = null, Func<TextStyleToken>? labelStyle = null, MaterialToggleButtonLook? look = null,
         SemanticRole role = SemanticRole.CheckBox, Align visualAlignment = Align.Center)
@@ -156,7 +156,7 @@ public static class MaterialToggleButton
     /// <param name="look">The container roles and corners, when they are not <see cref="MaterialToggleButtonStyles.Look"/>'s.</param>
     /// <param name="role">The accessibility role, a check box as ToggleButton.kt sets.</param>
     /// <param name="visualAlignment">Where the container sits in its at-least-48-pixel target.</param>
-    public static Node Create(Node content, Func<bool> isChecked, Action<bool> onCheckedChange,
+    internal static Node Create(Node content, Func<bool> isChecked, Action<bool> onCheckedChange,
         MaterialButtonSize size = MaterialButtonSize.Small, string? name = null, float? height = null,
         MaterialToggleButtonLook? look = null, SemanticRole role = SemanticRole.CheckBox, Align visualAlignment = Align.Center)
     {

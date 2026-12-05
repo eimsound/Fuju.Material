@@ -12,21 +12,21 @@ namespace Fuju.Material;
 public static class MaterialFloatingToolbar
 {
     /// <summary>A horizontal floating toolbar with 64 px minimum height.</summary>
-    public static Node Horizontal(params Node[] actions) => Build(actions, vertical: false, withFab: false, null);
+    internal static Node Horizontal(params Node[] actions) => Build(actions, vertical: false, withFab: false, null);
     /// <summary>The official horizontal floating-toolbar-with-FAB form, with separate toolbar and FAB surfaces.</summary>
-    public static Node HorizontalWithFab(Node fab, params Node[] actions) => Build(actions, vertical: false, withFab: true, fab);
+    internal static Node HorizontalWithFab(Node fab, params Node[] actions) => Build(actions, vertical: false, withFab: true, fab);
     /// <summary>A horizontal floating toolbar with the vibrant primary-container treatment.</summary>
-    public static Node VibrantHorizontal(params Node[] actions) => Build(actions, vertical: false, withFab: false, null, vibrant: true);
+    internal static Node VibrantHorizontal(params Node[] actions) => Build(actions, vertical: false, withFab: false, null, vibrant: true);
     /// <summary>The official horizontal vibrant floating-toolbar-with-FAB form.</summary>
-    public static Node VibrantHorizontalWithFab(Node fab, params Node[] actions) => Build(actions, vertical: false, withFab: true, fab, vibrant: true);
+    internal static Node VibrantHorizontalWithFab(Node fab, params Node[] actions) => Build(actions, vertical: false, withFab: true, fab, vibrant: true);
     /// <summary>A vertical floating toolbar with 64 px minimum width.</summary>
-    public static Node Vertical(params Node[] actions) => Build(actions, vertical: true, withFab: false, null);
+    internal static Node Vertical(params Node[] actions) => Build(actions, vertical: true, withFab: false, null);
     /// <summary>The official vertical floating-toolbar-with-FAB form, with separate toolbar and FAB surfaces.</summary>
-    public static Node VerticalWithFab(Node fab, params Node[] actions) => Build(actions, vertical: true, withFab: true, fab);
+    internal static Node VerticalWithFab(Node fab, params Node[] actions) => Build(actions, vertical: true, withFab: true, fab);
     /// <summary>A vertical floating toolbar with the vibrant primary-container treatment.</summary>
-    public static Node VibrantVertical(params Node[] actions) => Build(actions, vertical: true, withFab: false, null, vibrant: true);
+    internal static Node VibrantVertical(params Node[] actions) => Build(actions, vertical: true, withFab: false, null, vibrant: true);
     /// <summary>The official vertical vibrant floating-toolbar-with-FAB form.</summary>
-    public static Node VibrantVerticalWithFab(Node fab, params Node[] actions) => Build(actions, vertical: true, withFab: true, fab, vibrant: true);
+    internal static Node VibrantVerticalWithFab(Node fab, params Node[] actions) => Build(actions, vertical: true, withFab: true, fab, vibrant: true);
 
     /// <summary>Creates a controlled floating toolbar bound to tracked caller state. Its toggle remains available as action slots enter and exit.</summary>
     /// <param name="expanded">A getter that reads reactive Fuju state. External changes update the toolbar without invoking <paramref name="onExpandedChange"/>.</param>
@@ -37,7 +37,7 @@ public static class MaterialFloatingToolbar
     /// <param name="vertical">Whether the toolbar is vertical.</param>
     /// <param name="vibrant">Whether it uses the primary-container treatment.</param>
     /// <param name="actions">Factories in leading-to-trailing or top-to-bottom order. Each receives a close-after-selection action.</param>
-    public static MaterialFloatingToolbarNode Create(Func<bool> expanded, Action<bool> onExpandedChange,
+    internal static MaterialFloatingToolbarNode Create(Func<bool> expanded, Action<bool> onExpandedChange,
         string toggleName, VectorPath openIcon, VectorPath closeIcon, bool vertical = false, bool vibrant = false,
         params Func<Action, Node>[] actions)
     {

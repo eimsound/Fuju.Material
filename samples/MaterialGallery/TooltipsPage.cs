@@ -18,15 +18,15 @@ sealed partial class TooltipsPage : Component
     protected override Node Build()
     {
         // A plain tooltip is the core's presenter styled by Material, so any control given one has the plain form.
-        Node plain = MaterialButton.Outlined("Hover for a plain tooltip", static () => { }, Icons.Info)
+        Node plain = MaterialUI.OutlinedButton("Hover for a plain tooltip", static () => { }, Icons.Info)
             .ToolTip("Saves the current draft");
 
-        Node rich = MaterialButton.Filled("Open a rich tooltip", () => _rich.Open(), Icons.Info)
+        Node rich = MaterialUI.FilledButton("Open a rich tooltip", () => _rich.Open(), Icons.Info)
             .TestId("open-rich-tooltip");
-        MaterialRichTooltip.Create(rich, _rich, () => MaterialRichTooltip.Surface(
+        MaterialUI.RichTooltip(rich, _rich, () => MaterialUI.RichTooltipSurface(
             Text("Rich tooltip"),
             Text("Holds a short explanation, and may offer one action beside the close control.").Wrap(),
-            MaterialButton.Text("Learn more", () => _rich.Close()),
+            MaterialUI.TextButton("Learn more", () => _rich.Close()),
             () => _rich.Close()));
 
         return Sections(

@@ -29,11 +29,11 @@ public static class MaterialSegmentedButton
     public const float HorizontalInset = 12;
 
     /// <summary>Creates a single-choice row. Activating the selected item keeps it selected.</summary>
-    public static RowLayout SingleChoice(Func<int> selectedIndex, Action<int> onSelected, params MaterialSegmentedButtonItem[] items) =>
+    internal static RowLayout SingleChoice(Func<int> selectedIndex, Action<int> onSelected, params MaterialSegmentedButtonItem[] items) =>
         Build(selectedIndex, onSelected, items, multiChoice: false);
 
     /// <summary>Creates a multi-choice row. Each item toggles independently.</summary>
-    public static RowLayout MultiChoice(Func<IReadOnlySet<int>> selectedIndices, Action<int, bool> onSelectionChanged, params MaterialSegmentedButtonItem[] items)
+    internal static RowLayout MultiChoice(Func<IReadOnlySet<int>> selectedIndices, Action<int, bool> onSelectionChanged, params MaterialSegmentedButtonItem[] items)
     {
         ArgumentNullException.ThrowIfNull(selectedIndices);
         ArgumentNullException.ThrowIfNull(onSelectionChanged);

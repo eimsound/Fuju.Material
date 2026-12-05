@@ -26,9 +26,9 @@ public sealed class MaterialCardTests
     {
         (Func<Node, Node> Create, ColorToken Color, float Elevation, bool Outlined)[] cases =
         [
-            (MaterialCard.Elevated, MaterialColors.SurfaceContainerLow, 1, false),
-            (MaterialCard.Filled, MaterialColors.SurfaceContainerHighest, 0, false),
-            (MaterialCard.Outlined, MaterialColors.Surface, 0, true),
+            (MaterialUI.ElevatedCard, MaterialColors.SurfaceContainerLow, 1, false),
+            (MaterialUI.FilledCard, MaterialColors.SurfaceContainerHighest, 0, false),
+            (MaterialUI.OutlinedCard, MaterialColors.Surface, 0, true),
         ];
 
         foreach ((Func<Node, Node> create, ColorToken color, float elevation, bool outlined) in cases)
@@ -61,7 +61,7 @@ public sealed class MaterialCardTests
     public void ClickableCardIsNamedButtonAndPointerKeyboardAndAccessibilityActivateItOnce()
     {
         int activations = 0;
-        Node card = MaterialCard.Filled(Stack(Text("Story")), () => activations++, "Open story");
+        Node card = MaterialUI.FilledCard(Stack(Text("Story")), () => activations++, "Open story");
         using var ui = UITest.Mount(() => Column(card).Padding(20).Theme(MaterialTheme.Light), new Size(240, 160));
 
         AccessibleElement accessible = ui.FindAccessible(SemanticRole.Button, "Open story");
@@ -81,9 +81,9 @@ public sealed class MaterialCardTests
         int parentActivations = 0;
         int childActivations = 0;
         Node child = Stack(Text("Inner action")).Width(100).Height(40).Clickable(() => childActivations++);
-        Node passive = MaterialCard.Outlined(child);
+        Node passive = MaterialUI.OutlinedCard(child);
         Node nestedChild = Stack(Text("Inner action")).Width(100).Height(40).Clickable(() => childActivations++);
-        Node clickable = MaterialCard.Elevated(
+        Node clickable = MaterialUI.ElevatedCard(
             Stack(nestedChild),
             () => parentActivations++,
             "Open details");
@@ -109,7 +109,7 @@ public sealed class MaterialCardTests
     public void DisabledClickableCardDoesNotActivateAndRemainsSemanticallyDisabled()
     {
         int activations = 0;
-        Node card = MaterialCard.Outlined(Stack(Text("Unavailable")), () => activations++, "Unavailable", enabled: false);
+        Node card = MaterialUI.OutlinedCard(Stack(Text("Unavailable")), () => activations++, "Unavailable", enabled: false);
         using var ui = UITest.Mount(() => Column(card).Padding(20), new Size(220, 120));
 
         AccessibleElement accessible = ui.FindAccessible(SemanticRole.Button, "Unavailable");
@@ -122,7 +122,7 @@ public sealed class MaterialCardTests
     public void DisabledFilledCardKeepsItsContainerOpaqueAndDimsOnlyItsContent()
     {
         Node content = Stack().Width(100).Height(60).Background(Color.White);
-        Node card = MaterialCard.Filled(content, Noop, "Unavailable", enabled: false);
+        Node card = MaterialUI.FilledCard(content, Noop, "Unavailable", enabled: false);
         using var ui = UITest.Mount(() => Column(card).Padding(20).Theme(MaterialTheme.Light), new Size(160, 100));
 
         Color enabledContainer = MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHighest);
@@ -150,7 +150,7 @@ public sealed class MaterialCardTests
     public void ClickableCardPaintsHoverAndPressFeedbackOverItsContent()
     {
         Node content = Stack().Width(100).Height(60).Background(Color.White);
-        Node card = MaterialCard.Filled(content, Noop, "Open");
+        Node card = MaterialUI.FilledCard(content, Noop, "Open");
         using var ui = UITest.Mount(() => Column(card).Padding(20).Theme(MaterialTheme.Light), new Size(160, 100));
         Point center = UITest.CenterOf(card);
         Image resting = ui.Capture();
@@ -174,7 +174,7 @@ public sealed class MaterialCardTests
     public void KeyboardFocusPaintsTheMaterialInsetIndicator()
     {
         Node content = Stack().Width(100).Height(60).Background(Color.White);
-        Node card = MaterialCard.Outlined(content, Noop, "Open");
+        Node card = MaterialUI.OutlinedCard(content, Noop, "Open");
         using var ui = UITest.Mount(() => Column(card).Padding(20).Theme(MaterialTheme.Light), new Size(160, 100));
         Pixel before = ui.Capture()[(int)UITest.CenterOf(card).X, (int)UITest.CenterOf(card).Y];
 
@@ -189,7 +189,7 @@ public sealed class MaterialCardTests
     [TestMethod]
     public void ClickableCardChangesElevationForHoverAndPressAndRetainsItsPaint()
     {
-        Node card = MaterialCard.Elevated(Stack().Width(100).Height(60), Noop, "Open");
+        Node card = MaterialUI.ElevatedCard(Stack().Width(100).Height(60), Noop, "Open");
         using var ui = UITest.Mount(
             () => Column(card).Padding(20).Theme(MaterialTheme.Light),
             new Size(180, 120));
@@ -226,7 +226,7 @@ public sealed class MaterialCardTests
     [TestMethod]
     public void SteadyFramesWhileTheCardIsHoveredAllocateNothing()
     {
-        Node card = MaterialCard.Elevated(Stack().Width(100).Height(60), Noop, "Open");
+        Node card = MaterialUI.ElevatedCard(Stack().Width(100).Height(60), Noop, "Open");
         using var ui = UITest.Mount(() => Column(card).Padding(20), new Size(180, 120));
         ui.Hover(card);
         ui.AdvanceTime(TimeSpan.FromMilliseconds(130));
@@ -251,13 +251,13 @@ public sealed class MaterialCardTests
         Theme[] themes = [MaterialTheme.Light, MaterialTheme.Dark, MaterialTheme.HighContrast];
         foreach (Theme theme in themes)
         {
-            Node card = MaterialCard.Filled(Stack().Width(100).Height(60));
+            Node card = MaterialUI.FilledCard(Stack().Width(100).Height(60));
             using var ui = UITest.Mount(() => Column(card).Theme(theme), new Size(120, 80));
             Quad surface = ui.Scene.Quads[0];
             Assert.AreEqual(theme.Get(MaterialColors.SurfaceContainerHighest), surface.Background);
         }
 
-        Node rtlCard = MaterialCard.Filled(Stack().Width(100).Height(60));
+        Node rtlCard = MaterialUI.FilledCard(Stack().Width(100).Height(60));
         using var rtl = UITest.Mount(
             () => Column(rtlCard).Direction(LayoutDirection.RightToLeft),
             new Size(120, 80));
@@ -282,9 +282,9 @@ public sealed class MaterialCardTests
         Node rounded = null!, shaped = null!, outlined = null!;
         using var ui = UITest.Mount(
             () => Row(
-                    rounded = MaterialCard.Filled(Stack()).Width(100).Height(100),
-                    shaped = MaterialCard.Filled(Stack(), MaterialShapes.Heart).Width(100).Height(100),
-                    outlined = MaterialCard.Outlined(Stack(), MaterialShapes.Pill).Width(100).Height(100))
+                    rounded = MaterialUI.FilledCard(Stack()).Width(100).Height(100),
+                    shaped = MaterialUI.FilledCard(Stack(), MaterialShapes.Heart).Width(100).Height(100),
+                    outlined = MaterialUI.OutlinedCard(Stack(), MaterialShapes.Pill).Width(100).Height(100))
                 .Gap(16).Padding(10).AlignItems(Align.Start).Theme(MaterialTheme.Light),
             new Size(380, 140));
         ui.RunUntilIdle();

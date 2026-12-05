@@ -21,7 +21,7 @@ public static class MaterialNavigationDrawer
     public const float IconSize = 24;
 
     /// <summary>Creates a permanent drawer and its content in a responsive horizontal layout.</summary>
-    public static Node CreatePermanent(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries,
+    internal static Node CreatePermanent(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries,
         Node content, Node? header = null, string accessibleName = "Primary navigation")
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -31,13 +31,13 @@ public static class MaterialNavigationDrawer
 
     /// <summary>Creates a host that shows the page and opens a modal drawer overlay when <paramref name="isOpen"/> becomes true.</summary>
     /// <remarks>The window's modal overlay owns pointer and keyboard input while open, moves focus into the drawer, and restores the previous focus when dismissed.</remarks>
-    public static MaterialModalNavigationDrawerNode CreateModal(Func<bool> isOpen, Action<bool> onOpenChanged,
+    internal static MaterialModalNavigationDrawerNode CreateModal(Func<bool> isOpen, Action<bool> onOpenChanged,
         Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries, Node content,
         Node? header = null, string accessibleName = "Primary navigation") =>
         new(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName);
 
     /// <summary>Creates a non-modal drawer that shares the page viewport and pushes its content as it opens.</summary>
-    public static MaterialDismissibleNavigationDrawerNode CreateDismissible(Func<bool> isOpen, Action<bool> onOpenChanged,
+    internal static MaterialDismissibleNavigationDrawerNode CreateDismissible(Func<bool> isOpen, Action<bool> onOpenChanged,
         Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries, Node content,
         Node? header = null, string accessibleName = "Primary navigation") =>
         new(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName);

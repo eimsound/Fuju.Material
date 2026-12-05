@@ -1,7 +1,7 @@
-using System.Globalization;
 using System.Collections.Generic;
-using Fuju.Animation;
+using System.Globalization;
 using Fuju.Accessibility;
+using Fuju.Animation;
 using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Styling;
@@ -104,7 +104,7 @@ public sealed class MaterialDatePickerState
 public static class MaterialDatePicker
 {
     /// <summary>Creates a date picker surface for caller-owned state. It may be embedded in a dialog or used inline.</summary>
-    public static Node Create(MaterialDatePickerState state, bool showModeToggle = true)
+    internal static Node Create(MaterialDatePickerState state, bool showModeToggle = true)
     {
         ArgumentNullException.ThrowIfNull(state);
         var inputMode = new Signal<bool>(false);

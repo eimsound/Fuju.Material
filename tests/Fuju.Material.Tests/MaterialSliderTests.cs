@@ -15,7 +15,7 @@ public sealed class MaterialSliderTests
     public void DiscreteSliderClampsAndQuantizesPointerKeyboardAndAccessibleValues()
     {
         Signal<double> value = new(0);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, 0, 10, 4, "Volume");
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, 0, 10, 4, "Volume");
         using var ui = UITest.Mount(() => Column(slider), new Size(240, 80));
         Assert.AreEqual(SemanticRole.Slider, ui.FindAccessible(SemanticRole.Slider, "Volume").Role);
 
@@ -59,7 +59,7 @@ public sealed class MaterialSliderTests
     public void CenteredSliderPaintsFromMidpointToThumbOnEitherSide()
     {
         Signal<double> value = new(0.75);
-        MaterialSliderNode slider = MaterialSlider.Centered(() => value.Value, v => value.Value = v);
+        MaterialSliderNode slider = MaterialUI.CenteredSlider(() => value.Value, v => value.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
         Rect bounds = UITest.BoundsOf(slider);
         float middle = TrackMiddle(bounds);
@@ -83,7 +83,7 @@ public sealed class MaterialSliderTests
     public void CenteredDiscreteRtlUsesPhysicalMidpointAndHasNoZeroLengthActiveSegment()
     {
         Signal<double> value = new(0.5);
-        MaterialSliderNode slider = MaterialSlider.Centered(() => value.Value, v => value.Value = v, minimum: 0, maximum: 1, steps: 3);
+        MaterialSliderNode slider = MaterialUI.CenteredSlider(() => value.Value, v => value.Value = v, minimum: 0, maximum: 1, steps: 3);
         using var ui = UITest.Mount(() => Column(slider).Direction(LayoutDirection.RightToLeft).Theme(MaterialTheme.Light), new Size(240, 80));
         Rect bounds = UITest.BoundsOf(slider);
         float middle = TrackMiddle(bounds);
@@ -117,7 +117,7 @@ public sealed class MaterialSliderTests
         try
         {
             Signal<double> value = new(0.5);
-            MaterialSliderNode slider = MaterialSlider.Centered(() => value.Value, v => value.Value = v, minimum: 0, maximum: 1);
+            MaterialSliderNode slider = MaterialUI.CenteredSlider(() => value.Value, v => value.Value = v, minimum: 0, maximum: 1);
             using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
             Assert.IsTrue(ui.Focus(slider));
             ui.Press(Key.FromNamed(NamedKey.ArrowRight));
@@ -141,7 +141,7 @@ public sealed class MaterialSliderTests
     public void DynamicValuesAndRightToLeftLayoutKeepTheHandleInSync()
     {
         Signal<double> value = new(0.25);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Direction(LayoutDirection.RightToLeft), new Size(240, 80));
         float before = UITest.BoundsOf(slider.Thumb).X;
         value.Value = 0.75;
@@ -155,7 +155,7 @@ public sealed class MaterialSliderTests
     public void SingleSliderRtlDragMovesTheValueWithThePhysicalPointer()
     {
         Signal<double> value = new(0.5);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Direction(LayoutDirection.RightToLeft), new Size(240, 80));
         Point thumb = UITest.CenterOf(slider.Thumb);
         Point right = new(thumb.X + 24, thumb.Y);
@@ -174,7 +174,7 @@ public sealed class MaterialSliderTests
     public void SteadyPressedSliderFramesAllocateNothing()
     {
         Signal<double> value = new(0.5);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
         using var ui = UITest.Mount(() => Column(slider), new Size(240, 80));
         Point point = UITest.CenterOf(slider.Thumb);
         ui.Window.Move(point); ui.Window.Down(point); ui.RunUntilIdle();
@@ -195,7 +195,7 @@ public sealed class MaterialSliderTests
     public void TrackBreaksOffEightPixelsEitherSideOfTheHandleAndShowsTheSurfaceThroughTheGap()
     {
         Signal<double> value = new(0.5);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
         Image shot = ui.Capture();
         Rect bounds = UITest.BoundsOf(slider);
@@ -216,7 +216,7 @@ public sealed class MaterialSliderTests
     public void TrackKeepsTheFullCornerAtItsOwnEndsAndTheInsideCornerTowardsTheHandle()
     {
         Signal<double> value = new(0.5);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
         Image shot = ui.Capture();
         Rect bounds = UITest.BoundsOf(slider);
@@ -237,7 +237,7 @@ public sealed class MaterialSliderTests
     public void DiscreteSliderPlacesTicksAndItsHandleOnTheInsetGridAndKeepsTheStopMarkOffTheEnd()
     {
         Signal<double> value = new(0.25);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, steps: 3);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, steps: 3);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
         Image shot = ui.Capture();
         Rect bounds = UITest.BoundsOf(slider);
@@ -265,8 +265,8 @@ public sealed class MaterialSliderTests
     {
         Signal<double> down = new(0.25);
         Signal<double> up = new(0.25);
-        MaterialSliderNode topToBottom = MaterialSlider.CreateVertical(() => down.Value, v => down.Value = v, name: "Level");
-        MaterialSliderNode bottomToTop = MaterialSlider.CreateVertical(() => up.Value, v => up.Value = v, 0, 1, 0, "Inverted level", topToBottom: false);
+        MaterialSliderNode topToBottom = MaterialUI.VerticalSlider(() => down.Value, v => down.Value = v, name: "Level");
+        MaterialSliderNode bottomToTop = MaterialUI.VerticalSlider(() => up.Value, v => up.Value = v, 0, 1, 0, "Inverted level", topToBottom: false);
         using var ui = UITest.Mount(() => Row(topToBottom, bottomToTop).Gap(24).Theme(MaterialTheme.Light), new Size(160, 200));
 
         Assert.AreEqual(
@@ -290,7 +290,7 @@ public sealed class MaterialSliderTests
     public void VerticalSliderStepsAndDragsAlongItsOwnAxis()
     {
         Signal<double> value = new(0.5);
-        MaterialSliderNode slider = MaterialSlider.CreateVertical(() => value.Value, v => value.Value = v, name: "Level");
+        MaterialSliderNode slider = MaterialUI.VerticalSlider(() => value.Value, v => value.Value = v, name: "Level");
         using var ui = UITest.Mount(() => Row(slider), new Size(120, 200));
         Assert.IsTrue(ui.Focus(slider));
 
@@ -314,7 +314,7 @@ public sealed class MaterialSliderTests
     public void RangeSliderBreaksOffTheGapBesideBothThumbsAndRoundsOnlyItsOuterEnds()
     {
         Signal<double> start = new(0.25), end = new(0.75);
-        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+        MaterialRangeSliderNode slider = MaterialUI.RangeSlider(() => start.Value, v => start.Value = v,
             () => end.Value, v => end.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
         Image shot = ui.Capture();
@@ -342,7 +342,7 @@ public sealed class MaterialSliderTests
     public void RightToLeftMirrorsTheTrackSegmentsAroundTheHandle()
     {
         Signal<double> value = new(0.5);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Direction(LayoutDirection.RightToLeft).Theme(MaterialTheme.Light), new Size(240, 80));
         Image shot = ui.Capture();
         Rect bounds = UITest.BoundsOf(slider);
@@ -362,7 +362,7 @@ public sealed class MaterialSliderTests
     public void TrackFollowsTheHandleWhenTheValueChangesAndWhileItIsDragged()
     {
         Signal<double> value = new(0.25);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
         AssertSingleTrackFollowsHandle(ui, slider, "as mounted");
 
@@ -385,7 +385,7 @@ public sealed class MaterialSliderTests
     public void RangeTrackFollowsBothHandlesWhenAValueChanges()
     {
         Signal<double> start = new(0.25), end = new(0.75);
-        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+        MaterialRangeSliderNode slider = MaterialUI.RangeSlider(() => start.Value, v => start.Value = v,
             () => end.Value, v => end.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
         AssertRangeTrackFollowsHandles(ui, slider, "as mounted");
@@ -434,7 +434,7 @@ public sealed class MaterialSliderTests
     public void ADragFollowsThePointerFromWhereItWasPressed()
     {
         Signal<double> value = new(0.9);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light).Padding(40), new Size(300, 120));
         Rect bounds = UITest.BoundsOf(slider);
         float travel = bounds.Width - MaterialSliderMetrics.HandleWidth;
@@ -458,7 +458,7 @@ public sealed class MaterialSliderTests
     public void AClickTakesTheValueAtOnceAndTheHandleMovesOverToIt()
     {
         Signal<double> value = new(0.2);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light).Padding(40), new Size(300, 120));
         ui.RunUntilIdle();
         ui.Window.TestRenderer!.KeepsPresentedFrame = true;
@@ -496,7 +496,7 @@ public sealed class MaterialSliderTests
         try
         {
             Signal<double> value = new(0.2);
-            MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+            MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
             using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light).Padding(40), new Size(300, 120));
             ui.RunUntilIdle();
             Rect bounds = UITest.BoundsOf(slider);
@@ -520,7 +520,7 @@ public sealed class MaterialSliderTests
     public void ARangePressAwayFromBothHandlesMovesTheNearerOneAndFollowsThePointer()
     {
         Signal<double> start = new(0.1), end = new(0.9);
-        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+        MaterialRangeSliderNode slider = MaterialUI.RangeSlider(() => start.Value, v => start.Value = v,
             () => end.Value, v => end.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light).Padding(40), new Size(300, 120));
         Rect bounds = UITest.BoundsOf(slider);
@@ -542,7 +542,7 @@ public sealed class MaterialSliderTests
     public void AClickOnADiscreteTrackSelectsTheStopUnderThePointer()
     {
         Signal<double> value = new(0);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, 0, 10, 4);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, 0, 10, 4);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light).Padding(40), new Size(300, 120));
         Rect bounds = UITest.BoundsOf(slider);
         float travel = bounds.Width - MaterialSliderMetrics.HandleWidth;
@@ -561,7 +561,7 @@ public sealed class MaterialSliderTests
     public void TheHandleIsPaintedWithItsTrackAndNarrowsWhilePressed()
     {
         Signal<double> value = new(0.5);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
         Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
         int row = (int)TrackMiddle(UITest.BoundsOf(slider));
@@ -580,7 +580,7 @@ public sealed class MaterialSliderTests
     public void RangeHandlesFollowTheirOwnValuesInRightToLeftToo()
     {
         Signal<double> start = new(0.2), end = new(0.7);
-        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+        MaterialRangeSliderNode slider = MaterialUI.RangeSlider(() => start.Value, v => start.Value = v,
             () => end.Value, v => end.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Direction(LayoutDirection.RightToLeft).Theme(MaterialTheme.Light), new Size(240, 80));
         Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
@@ -624,7 +624,7 @@ public sealed class MaterialSliderTests
     public void RangeSliderKeepsThumbsOrderedAndSeparatedAndExposesBothValues()
     {
         Signal<double> start = new(0.25), end = new(0.75);
-        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+        MaterialRangeSliderNode slider = MaterialUI.RangeSlider(() => start.Value, v => start.Value = v,
             () => end.Value, v => end.Value = v, 0, 1, 3);
         using var ui = UITest.Mount(() => Column(slider), new Size(240, 80));
         AccessibleElement a = ui.FindAccessible(SemanticRole.Slider, "Start");
@@ -653,7 +653,7 @@ public sealed class MaterialSliderTests
     public void RangeSliderRtlDragsTheThumbUnderThePointerFromBothSides()
     {
         Signal<double> start = new(0.21), end = new(0.68);
-        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+        MaterialRangeSliderNode slider = MaterialUI.RangeSlider(() => start.Value, v => start.Value = v,
             () => end.Value, v => end.Value = v);
         using var ui = UITest.Mount(() => Column(slider).Direction(LayoutDirection.RightToLeft), new Size(240, 80));
 
@@ -695,8 +695,8 @@ public sealed class MaterialSliderTests
     public void ASliderSharingItsValueMovesOverWhenAnotherChangedIt()
     {
         Signal<double> shared = new(0.2);
-        MaterialSliderNode first = MaterialSlider.Create(() => shared.Value, v => shared.Value = v);
-        MaterialSliderNode second = MaterialSlider.Create(() => shared.Value, v => shared.Value = v, name: "Second");
+        MaterialSliderNode first = MaterialUI.Slider(() => shared.Value, v => shared.Value = v);
+        MaterialSliderNode second = MaterialUI.Slider(() => shared.Value, v => shared.Value = v, name: "Second");
         using var ui = UITest.Mount(() => Column(first, second).Gap(12).Theme(MaterialTheme.Light), new Size(240, 150));
         ui.RunUntilIdle();
         ui.Window.TestRenderer!.KeepsPresentedFrame = true;
@@ -755,7 +755,7 @@ public sealed class MaterialSliderTests
         {
             MaterialSliderMetrics metrics = MaterialSliderMetrics.For(size);
             var value = new Signal<double>(0);
-            MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume", size: size);
+            MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume", size: size);
             using UITest ui = UITest.Mount(
                 () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
                 new Size(320, 200));
@@ -788,7 +788,7 @@ public sealed class MaterialSliderTests
         {
             MaterialSliderMetrics metrics = MaterialSliderMetrics.For(size);
             var value = new Signal<double>(0);
-            MaterialSliderNode slider = MaterialSlider.CreateVertical(() => value.Value, v => value.Value = v, name: "Volume", size: size);
+            MaterialSliderNode slider = MaterialUI.VerticalSlider(() => value.Value, v => value.Value = v, name: "Volume", size: size);
             using UITest ui = UITest.Mount(() => Row(slider).Padding(20), new Size(320, 240));
             ui.RunUntilIdle();
 
@@ -817,7 +817,7 @@ public sealed class MaterialSliderTests
     public void AnInsetIconSitsInsideTheLeadingEndWithAMargin()
     {
         var value = new Signal<double>(0.75);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume",
             size: MaterialSliderSize.Medium);
         using UITest ui = UITest.Mount(
             () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
@@ -858,7 +858,7 @@ public sealed class MaterialSliderTests
     public void TheInsetIconDoesNotMoveWhenTheHandlePassesIt()
     {
         var value = new Signal<double>(0.75);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume",
             size: MaterialSliderSize.Medium);
         using UITest ui = UITest.Mount(
             () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
@@ -892,7 +892,7 @@ public sealed class MaterialSliderTests
     public void TheInsetIconChangesWhenTheValueCrossesAStage()
     {
         var value = new Signal<double>(0.25);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume",
                 size: MaterialSliderSize.Large)
             .InsetIconForValue(v => v < 0.5 ? Glyphs.Dash : Glyphs.Checkmark);
         using UITest ui = UITest.Mount(
@@ -914,7 +914,7 @@ public sealed class MaterialSliderTests
     public void TheInsetIconInvertsOverTheActiveTrack()
     {
         var value = new Signal<double>(0.25);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume",
                 size: MaterialSliderSize.Medium)
             .InsetIcon(Glyphs.Checkmark);
         using UITest ui = UITest.Mount(
@@ -953,7 +953,7 @@ public sealed class MaterialSliderTests
     {
         var start = new Signal<double>(0.2);
         var end = new Signal<double>(0.8);
-        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+        MaterialRangeSliderNode slider = MaterialUI.RangeSlider(() => start.Value, v => start.Value = v,
             () => end.Value, v => end.Value = v, startName: "Start", endName: "End");
         Color surface = MaterialTheme.Light.Get(MaterialColors.Surface);
         using UITest ui = UITest.Mount(() => Column(slider).Padding(20).Background(surface), new Size(320, 120));
@@ -979,7 +979,7 @@ public sealed class MaterialSliderTests
     public void TheValueLabelAppearsWhileTheSliderIsPressed()
     {
         var value = new Signal<double>(0.4);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume")
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume")
             .ValueLabel(() =>
                 Math.Round(value.Value * 100).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%");
         Node elsewhere = UI.Text("somewhere else").Focusable();
@@ -1049,7 +1049,7 @@ public sealed class MaterialSliderTests
 
         (int Left, int Top, int Right, int Bottom) Measure(float margin)
         {
-            MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+            MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume",
                 size: MaterialSliderSize.Medium);
             using UITest ui = UITest.Mount(
                 () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
@@ -1069,7 +1069,7 @@ public sealed class MaterialSliderTests
         Assert.AreEqual(near.Top, far.Top, 1, "the vertical margin does not change with it");
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
         {
-            MaterialSliderNode slider = MaterialSlider.Create(static () => 0.5, static _ => { }, name: "Volume");
+            MaterialSliderNode slider = MaterialUI.Slider(static () => 0.5, static _ => { }, name: "Volume");
             slider.InsetIcon(Glyphs.ValidationSuccess, margin: -1);
         });
     }
@@ -1078,7 +1078,7 @@ public sealed class MaterialSliderTests
     public void ALongValueLabelIsTrimmedToTheSliderInsteadOfOverflowingIt()
     {
         var value = new Signal<double>(0.5);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume",
                 size: MaterialSliderSize.Medium)
             .ValueLabel(() => "a value label far too long for this slider")
             .Width(120);
@@ -1106,7 +1106,7 @@ public sealed class MaterialSliderTests
     public void AVerticalSliderRefusesAValueLabel()
     {
         Assert.ThrowsExactly<InvalidOperationException>(() =>
-            MaterialSlider.CreateVertical(static () => 0.5, static _ => { }, name: "Volume")
+            MaterialUI.VerticalSlider(static () => 0.5, static _ => { }, name: "Volume")
                 .ValueLabel(static () => "50%"));
     }
 
@@ -1114,7 +1114,7 @@ public sealed class MaterialSliderTests
     public void TheValueLabelShowsForKeyboardFocusToo()
     {
         var value = new Signal<double>(0.5);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume")
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume")
             .ValueLabel(() => "50%");
         using UITest ui = UITest.Mount(
             () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
@@ -1136,7 +1136,7 @@ public sealed class MaterialSliderTests
     public void TheValueLabelAndInsetIconCanBothBeRemoved()
     {
         var value = new Signal<double>(0.5);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume",
             size: MaterialSliderSize.Medium);
         using UITest ui = UITest.Mount(
             () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
@@ -1160,7 +1160,7 @@ public sealed class MaterialSliderTests
     public void TheLargestSizeCarriesAnIconAndALabel()
     {
         var value = new Signal<double>(0.3);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume",
                 size: MaterialSliderSize.XLarge)
             .InsetIcon(Glyphs.ValidationSuccess)
             .ValueLabel(() => "30%");
@@ -1187,7 +1187,7 @@ public sealed class MaterialSliderTests
     {
         MaterialSliderMetrics medium = MaterialSliderMetrics.For(MaterialSliderSize.Medium);
         var value = new Signal<double>(0.5);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume",
             metrics: medium.With(handleLength: 60));
         Color surface = MaterialTheme.Light.Get(MaterialColors.Surface);
         using UITest ui = UITest.Mount(() => Column(slider).Padding(20).Background(surface), new Size(320, 140));
@@ -1213,7 +1213,7 @@ public sealed class MaterialSliderTests
     public void GeometryReplacesTheSizeAndItsMeasurementsAreValidated()
     {
         var value = new Signal<double>(0.5);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v, name: "Volume",
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume",
             size: MaterialSliderSize.XLarge, metrics: MaterialSliderMetrics.For(MaterialSliderSize.Small));
         using UITest ui = UITest.Mount(() => Column(slider).Padding(20), new Size(320, 240));
         ui.RunUntilIdle();
@@ -1232,7 +1232,7 @@ public sealed class MaterialSliderTests
         var start = new Signal<double>(0.2);
         var end = new Signal<double>(0.8);
         MaterialSliderMetrics geometry = MaterialSliderMetrics.For(MaterialSliderSize.Large).With(handleLength: 72);
-        MaterialRangeSliderNode slider = MaterialSlider.Range(() => start.Value, v => start.Value = v,
+        MaterialRangeSliderNode slider = MaterialUI.RangeSlider(() => start.Value, v => start.Value = v,
             () => end.Value, v => end.Value = v, metrics: geometry);
         using UITest ui = UITest.Mount(() => Column(slider).Padding(20), new Size(320, 240));
         ui.RunUntilIdle();
@@ -1246,7 +1246,7 @@ public sealed class MaterialSliderTests
     public void TheInsetIconAndTheStopMarkFollowRightToLeftLayout()
     {
         var value = new Signal<double>(0.5);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
         slider.InsetIcon(Glyphs.ValidationSuccess);
         using UITest ui = UITest.Mount(
             () => Column(slider.Direction(LayoutDirection.RightToLeft))
@@ -1301,7 +1301,7 @@ public sealed class MaterialSliderTests
     public void ADisabledSlidersIconTakesTheDisabledContentInk()
     {
         var value = new Signal<double>(0);
-        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
         slider.InsetIcon(Glyphs.ValidationSuccess);
         using UITest ui = UITest.Mount(
             () => Column(slider.Enabled(false).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface))),
@@ -1327,7 +1327,7 @@ public sealed class MaterialSliderTests
     public void ACentredSliderWithStepsKeepsItsStopMarks()
     {
         var value = new Signal<double>(0.5);
-        MaterialSliderNode slider = MaterialSlider.Centered(() => value.Value, v => value.Value = v, steps: 4);
+        MaterialSliderNode slider = MaterialUI.CenteredSlider(() => value.Value, v => value.Value = v, steps: 4);
         using UITest ui = UITest.Mount(
             () => Column(slider.Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface))),
             new Size(320, 120));

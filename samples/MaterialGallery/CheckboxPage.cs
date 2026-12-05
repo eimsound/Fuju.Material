@@ -17,15 +17,15 @@ sealed partial class CheckboxPage : Component
     [State] private partial bool Accept { get; set; }
 
     protected override Node Build() => Sections(
-        Example("Two-state checkbox", MaterialCheckbox.Create(() => IncludeArchived, value => IncludeArchived = value, "Include archived items")),
+        Example("Two-state checkbox", MaterialUI.Checkbox(() => IncludeArchived, value => IncludeArchived = value, "Include archived items")),
         Example("Mixed and disabled states",
             Column(
-                MaterialCheckbox.Create(() => AllTasks, value => AllTasks = value, "Select all tasks"),
+                MaterialUI.Checkbox(() => AllTasks, value => AllTasks = value, "Select all tasks"),
                 Text(() => AllTasks switch { true => "All selected", false => "None selected", null => "Some selected" }),
-                MaterialCheckbox.Create(() => false, static _ => { }, "Locked option").Enabled(false))
+                MaterialUI.Checkbox(() => false, static _ => { }, "Locked option").Enabled(false))
                 .AlignItems(Align.Start).Gap(8)),
         Example("Invalid state",
             Column(
                 Text("An invalid checkbox draws its box and mark in the error roles and is announced as invalid.").Wrap(),
-                MaterialCheckbox.Create(() => Accept, value => Accept = value, "Accept the terms").Invalid()).Gap(12).AlignItems(Align.Start)));
+                MaterialUI.Checkbox(() => Accept, value => Accept = value, "Accept the terms").Invalid()).Gap(12).AlignItems(Align.Start)));
 }

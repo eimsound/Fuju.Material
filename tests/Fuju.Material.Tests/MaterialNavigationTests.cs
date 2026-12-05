@@ -38,7 +38,7 @@ public sealed class MaterialNavigationTests
             int clicks = 0;
             Node pageAction = Stack(Text("Page action")).MinHeight(48).Clickable(() => clicks++)
                 .Focusable().TabStop(true).Role(SemanticRole.Button).AccessibleName("Page action");
-            Node drawer = MaterialNavigationDrawer.CreateDismissible(() => open.Value, v => open.Value = v,
+            Node drawer = MaterialUI.DismissibleNavigationDrawer(() => open.Value, v => open.Value = v,
                 () => selected.Value, i => selected.Value = i, Entries(), pageAction);
             using UITest ui = UITest.Mount(() => drawer.Direction(direction), new Size(800, 500));
             float endX = direction == LayoutDirection.LeftToRight ? 360 : -360;
@@ -72,8 +72,8 @@ public sealed class MaterialNavigationTests
     {
         var open = new Signal<bool>(true);
         var selected = new Signal<int>(1);
-        Node page = Column(MaterialButton.Text("Page action", static () => { }));
-        Node drawer = MaterialNavigationDrawer.CreateDismissible(() => open.Value, value => open.Value = value,
+        Node page = Column(MaterialUI.TextButton("Page action", static () => { }));
+        Node drawer = MaterialUI.DismissibleNavigationDrawer(() => open.Value, value => open.Value = value,
             () => selected.Value, value => selected.Value = value, Entries(), page);
         using UITest ui = UITest.Mount(() => drawer, new Size(240, 280));
         ui.Host.Clock.ReducesMotion = false;
@@ -107,7 +107,7 @@ public sealed class MaterialNavigationTests
     public void StandardAndShortBarsExposeReactiveSingleSelection()
     {
         var selected = new Signal<int>(0);
-        Node bar = MaterialNavigationBar.Create(() => selected.Value, i => selected.Value = i, Entries());
+        Node bar = MaterialUI.NavigationBar(() => selected.Value, i => selected.Value = i, Entries());
         using (UITest ui = UITest.Mount(() => Column(bar), new Size(480, 160)))
         {
             Assert.AreEqual(SemanticRole.Navigation, ui.FindAccessible(SemanticRole.Navigation, "Primary navigation").Role);
@@ -121,7 +121,7 @@ public sealed class MaterialNavigationTests
                 "a bar with labels takes NavigationBarTokens.TallContainerHeight");
         }
 
-        Node shortBar = MaterialNavigationBar.CreateShort(() => selected.Value, i => selected.Value = i,
+        Node shortBar = MaterialUI.ShortNavigationBar(() => selected.Value, i => selected.Value = i,
             Entries(), MaterialNavigationIconPosition.Start, MaterialShortNavigationArrangement.Centered);
         using UITest shortUi = UITest.Mount(() => Column(shortBar), new Size(480, 120));
         Assert.AreEqual(SemanticRole.Tab, shortUi.FindAccessible(SemanticRole.Tab, "Profile").Role);
@@ -132,7 +132,7 @@ public sealed class MaterialNavigationTests
     public void BarIndicatorGrowsWithMotionAndPointerPressProducesRippleFeedback()
     {
         var selected = new Signal<int>(0);
-        Node bar = MaterialNavigationBar.Create(() => selected.Value, i => selected.Value = i, Entries());
+        Node bar = MaterialUI.NavigationBar(() => selected.Value, i => selected.Value = i, Entries());
         using UITest ui = UITest.Mount(() => Column(bar), new Size(480, 160));
         ui.Host.Clock.ReducesMotion = false;
         Node homeIndicator = ui.FindByTestId("navigation-indicator-0");
@@ -174,7 +174,7 @@ public sealed class MaterialNavigationTests
     public void BarIndicatorTracksExternalStateReversalAndReducedMotion()
     {
         var selected = new Signal<int>(0);
-        Node bar = MaterialNavigationBar.Create(() => selected.Value, i => selected.Value = i, Entries());
+        Node bar = MaterialUI.NavigationBar(() => selected.Value, i => selected.Value = i, Entries());
         using UITest ui = UITest.Mount(() => Column(bar), new Size(480, 160));
         ui.Host.Clock.ReducesMotion = false;
         Node home = ui.FindByTestId("navigation-indicator-0");
@@ -218,7 +218,7 @@ public sealed class MaterialNavigationTests
     public void PermanentDrawerSelectsAndBoundsToMaterialWidth()
     {
         var selected = new Signal<int>(0);
-        Node drawer = MaterialNavigationDrawer.CreatePermanent(() => selected.Value, i => selected.Value = i,
+        Node drawer = MaterialUI.PermanentNavigationDrawer(() => selected.Value, i => selected.Value = i,
             Entries(), Text("Page"));
         using UITest ui = UITest.Mount(() => Row(drawer), new Size(900, 500));
         Assert.AreEqual(SemanticRole.Navigation, ui.FindAccessible(SemanticRole.Navigation, "Primary navigation").Role);
@@ -233,7 +233,7 @@ public sealed class MaterialNavigationTests
     public void DrawerItemIsTheIndicatorAndKeepsItsLabelInsideTheDrawer()
     {
         var selected = new Signal<int>(0);
-        Node drawer = MaterialNavigationDrawer.CreatePermanent(() => selected.Value, i => selected.Value = i,
+        Node drawer = MaterialUI.PermanentNavigationDrawer(() => selected.Value, i => selected.Value = i,
             Entries(), Text("Page"));
         using UITest ui = UITest.Mount(() => Row(drawer), new Size(900, 500));
         Rect sheet = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Navigation, "Primary navigation").Node!);
@@ -251,7 +251,7 @@ public sealed class MaterialNavigationTests
     public void DrawerRoundsItsEndCornersOnly()
     {
         var selected = new Signal<int>(0);
-        Node drawer = MaterialNavigationDrawer.CreatePermanent(() => selected.Value, i => selected.Value = i,
+        Node drawer = MaterialUI.PermanentNavigationDrawer(() => selected.Value, i => selected.Value = i,
             Entries(), Text("Page"));
         using UITest ui = UITest.Mount(() => Row(drawer).Theme(MaterialTheme.Light), new Size(900, 500));
         Image shot = ui.Capture();
@@ -272,7 +272,7 @@ public sealed class MaterialNavigationTests
     public void BarIndicationStaysInsideTheIndicatorRatherThanTheWholeItem()
     {
         var selected = new Signal<int>(0);
-        using var ui = UITest.Mount(() => Column(MaterialNavigationBar.Create(() => selected.Value, i => selected.Value = i,
+        using var ui = UITest.Mount(() => Column(MaterialUI.NavigationBar(() => selected.Value, i => selected.Value = i,
                 Entries()).Width(360)).Theme(MaterialTheme.Light), new Size(380, 120));
         ui.RunUntilIdle();
         Rect item = UITest.BoundsOf(ui.FindByTestId("navigation-item-1"));
@@ -302,7 +302,7 @@ public sealed class MaterialNavigationTests
     {
         var selected = new Signal<int>(0);
         using UITest bar = UITest.Mount(() => Column(Spacer().Grow(),
-                MaterialNavigationBar.Create(() => selected.Value, i => selected.Value = i, Entries()).Width(360),
+                MaterialUI.NavigationBar(() => selected.Value, i => selected.Value = i, Entries()).Width(360),
                 Spacer().Height(40))
             .Theme(MaterialTheme.Light), new Size(380, 200));
         Image shot = bar.Capture();
@@ -323,7 +323,7 @@ public sealed class MaterialNavigationTests
         using (UITest ui = UITest.Mount(() => Column(Dynamic(() =>
             {
                 barBuilds++;
-                return bar = MaterialNavigationBar.Create(() => selected.Value, i => selected.Value = i, Entries());
+                return bar = MaterialUI.NavigationBar(() => selected.Value, i => selected.Value = i, Entries());
             })), new Size(420, 200)))
         {
             ui.RunUntilIdle();
@@ -337,7 +337,7 @@ public sealed class MaterialNavigationTests
         using (UITest ui = UITest.Mount(() => Column(Dynamic(() =>
             {
                 drawerBuilds++;
-                return drawer = MaterialNavigationDrawer.CreatePermanent(() => selected.Value, i => selected.Value = i,
+                return drawer = MaterialUI.PermanentNavigationDrawer(() => selected.Value, i => selected.Value = i,
                     Entries(), Text("Page"));
             })), new Size(700, 400)))
         {
@@ -355,7 +355,7 @@ public sealed class MaterialNavigationTests
         using (UITest ui = UITest.Mount(() => Column(Dynamic(() =>
             {
                 modalBuilds++;
-                return modal = MaterialNavigationDrawer.CreateModal(() => open.Value, value => open.Value = value,
+                return modal = MaterialUI.ModalNavigationDrawer(() => open.Value, value => open.Value = value,
                     () => selected.Value, i => selected.Value = i, Entries(), Text("Page"));
             })), new Size(700, 400)))
         {
@@ -379,7 +379,7 @@ public sealed class MaterialNavigationTests
         Node backgroundAction = Text("Background action").Clickable(() => backgroundActivations++).Role(SemanticRole.Button)
             .AccessibleName("Background action").ClicksOnEnter();
         ColumnLayout content = Column(openButton, backgroundAction);
-        MaterialModalNavigationDrawerNode drawer = MaterialNavigationDrawer.CreateModal(() => open.Value,
+        MaterialModalNavigationDrawerNode drawer = MaterialUI.ModalNavigationDrawer(() => open.Value,
             value => open.Value = value, () => selected.Value, i => selected.Value = i, Entries(), content,
             header: Text("Mail"));
         using UITest ui = UITest.Mount(() => drawer, new Size(480, 500));
@@ -438,8 +438,8 @@ public sealed class MaterialNavigationTests
     public void ModalDrawerHeaderCanBeReusedAfterNormalAndInterruptedExit()
     {
         var open = new Signal<bool>(false);
-        Node opener = MaterialButton.FilledTonal("Open", () => open.Value = true);
-        MaterialModalNavigationDrawerNode drawer = MaterialNavigationDrawer.CreateModal(() => open.Value,
+        Node opener = MaterialUI.FilledTonalButton("Open", () => open.Value = true);
+        MaterialModalNavigationDrawerNode drawer = MaterialUI.ModalNavigationDrawer(() => open.Value,
             value => open.Value = value, () => 0, static _ => { }, Entries(), Column(opener), header: Text("Mail"));
         using UITest ui = UITest.Mount(() => drawer, new Size(480, 500));
 
@@ -472,7 +472,7 @@ public sealed class MaterialNavigationTests
     {
         var open = new Signal<bool>(false);
         var selected = new Signal<int>(0);
-        MaterialModalNavigationDrawerNode drawer = MaterialNavigationDrawer.CreateModal(() => open.Value,
+        MaterialModalNavigationDrawerNode drawer = MaterialUI.ModalNavigationDrawer(() => open.Value,
             value => open.Value = value, () => selected.Value, i => selected.Value = i, Entries(), Text("Page"));
         using UITest ui = UITest.Mount(() => Column(drawer).Direction(LayoutDirection.RightToLeft), new Size(480, 500));
 
@@ -523,7 +523,7 @@ public sealed class MaterialNavigationTests
     [TestMethod]
     public void BarItemsCentreTheirIconAndLabelInTheirShareOfTheBar()
     {
-        Node bar = MaterialNavigationBar.Create(() => 0, _ => { },
+        Node bar = MaterialUI.NavigationBar(() => 0, _ => { },
             [MaterialNavigationEntry.Destination("Home"), MaterialNavigationEntry.Destination("Search")])
             .Width(400);
         using UITest ui = UITest.Mount(() => Column(bar).Padding(20), new Size(440, 200));
@@ -548,7 +548,7 @@ public sealed class MaterialNavigationTests
         {
             var selection = new Signal<int>(0);
             Node content = Text("Page");
-            Node drawer = MaterialNavigationDrawer.CreatePermanent(() => selection.Value, v => selection.Value = v,
+            Node drawer = MaterialUI.PermanentNavigationDrawer(() => selection.Value, v => selection.Value = v,
                 [MaterialNavigationEntry.Destination("Inbox", Glyphs.Checkmark),
                  MaterialNavigationEntry.Destination("Archive", Glyphs.Checkmark)], content).TestId("drawer");
             using UITest ui = UITest.Mount(() => drawer.Theme(MaterialTheme.Light), new Size(600, 300));

@@ -17,7 +17,7 @@ public sealed class MaterialSegmentedButtonTests
     public void SingleChoiceIsReactiveAccessibleAndActivatesByKeyboard()
     {
         var selected = new Signal<int>(0);
-        Node group = MaterialSegmentedButton.SingleChoice(() => selected.Value, value => selected.Value = value,
+        Node group = MaterialUI.SingleChoiceSegmentedButton(() => selected.Value, value => selected.Value = value,
             new("Day"), new("Week", enabled: false, selectedIcon: Glyphs.Checkmark), new("Month"));
         using var ui = UITest.Mount(() => Column(group).Padding(12), new Size(320, 100));
 
@@ -41,7 +41,7 @@ public sealed class MaterialSegmentedButtonTests
     public void MultiChoiceTogglesIndependentlyAndDisabledItemStaysDisabled()
     {
         var selected = new Signal<HashSet<int>>(new HashSet<int>());
-        Node group = MaterialSegmentedButton.MultiChoice(() => selected.Value,
+        Node group = MaterialUI.MultiChoiceSegmentedButton(() => selected.Value,
             (index, value) =>
             {
                 var next = new HashSet<int>(selected.Value);
@@ -63,7 +63,7 @@ public sealed class MaterialSegmentedButtonTests
     [TestMethod]
     public void ConnectedSegmentsOverlapOutlinesAndUseOuterCornersInLtrAndRtl()
     {
-        Node group = MaterialSegmentedButton.SingleChoice(() => 0, _ => { }, new("One"), new("Two"), new("Three"));
+        Node group = MaterialUI.SingleChoiceSegmentedButton(() => 0, _ => { }, new("One"), new("Two"), new("Three"));
         using (var ui = UITest.Mount(() => Column(group).Padding(12), new Size(360, 100)))
         {
             Node first = group.Children[0], middle = group.Children[1], last = group.Children[2];
@@ -74,7 +74,7 @@ public sealed class MaterialSegmentedButtonTests
             AssertPaintedEdges(ui, leadingOnRight: false);
         }
 
-        Node rtlGroup = MaterialSegmentedButton.SingleChoice(() => 0, _ => { }, new("One"), new("Two"), new("Three"));
+        Node rtlGroup = MaterialUI.SingleChoiceSegmentedButton(() => 0, _ => { }, new("One"), new("Two"), new("Three"));
         using var rtl = UITest.Mount(() => Column(rtlGroup).Padding(12).Direction(LayoutDirection.RightToLeft), new Size(360, 100));
         Assert.IsGreaterThan(rtlGroup.Children[2].Bounds.X, rtlGroup.Children[0].Bounds.X,
             "In RTL, the first logical segment occupies the right outer edge and the last occupies the left edge.");
@@ -85,7 +85,7 @@ public sealed class MaterialSegmentedButtonTests
     public void SelectedIconSubstitutesIntoTheLeadingSlotAndMirrorsWithRtl()
     {
         var selected = new Signal<int>(0);
-        Node group = MaterialSegmentedButton.SingleChoice(() => selected.Value, value => selected.Value = value,
+        Node group = MaterialUI.SingleChoiceSegmentedButton(() => selected.Value, value => selected.Value = value,
             new("Find", icon: Glyphs.Search, selectedIcon: Glyphs.Checkmark), new("Other"));
         using (var ltr = UITest.Mount(() => Column(group).Padding(8), new Size(280, 100)))
         {
@@ -104,7 +104,7 @@ public sealed class MaterialSegmentedButtonTests
             Assert.AreEqual(1, inactive.GroupOpacity, 0.01f);
             Assert.AreEqual(0, icon.GroupOpacity, 0.01f);
         }
-        Node rtlGroup = MaterialSegmentedButton.SingleChoice(() => 0, _ => { },
+        Node rtlGroup = MaterialUI.SingleChoiceSegmentedButton(() => 0, _ => { },
             new MaterialSegmentedButtonItem("Find", icon: Glyphs.Search, selectedIcon: Glyphs.Checkmark),
             new MaterialSegmentedButtonItem("Disabled", enabled: false), new MaterialSegmentedButtonItem("Last"));
         using var rtl = UITest.Mount(() => Column(rtlGroup).Padding(8).Direction(LayoutDirection.RightToLeft), new Size(220, 100));
@@ -120,7 +120,7 @@ public sealed class MaterialSegmentedButtonTests
     public void LabelOnlySegmentReservesLeadingSlotAndKeepsItsWidthWhenSelected()
     {
         var selected = new Signal<int>(-1);
-        Node group = MaterialSegmentedButton.SingleChoice(() => selected.Value, value => selected.Value = value,
+        Node group = MaterialUI.SingleChoiceSegmentedButton(() => selected.Value, value => selected.Value = value,
             new MaterialSegmentedButtonItem("Sort"));
         using var ui = UITest.Mount(() => Column(group).Padding(8), new Size(180, 100));
         Node target = group.Children[0];
@@ -139,7 +139,7 @@ public sealed class MaterialSegmentedButtonTests
     public void LabelOnlySelectionMovesLabelThroughAnAnimatedMiddleFrameWithoutResizing()
     {
         var selected = new Signal<int>(-1);
-        Node group = MaterialSegmentedButton.SingleChoice(() => selected.Value, value => selected.Value = value,
+        Node group = MaterialUI.SingleChoiceSegmentedButton(() => selected.Value, value => selected.Value = value,
             new MaterialSegmentedButtonItem("Sort"));
         using var ui = UITest.Mount(() => Column(group).Padding(8), new Size(180, 100));
         Node target = group.Children[0];
@@ -165,7 +165,7 @@ public sealed class MaterialSegmentedButtonTests
     public void CustomGlyphsCrossfadeInPlaceAndReverseFromTheirCurrentProgress()
     {
         var selected = new Signal<int>(-1);
-        Node group = MaterialSegmentedButton.SingleChoice(() => selected.Value, value => selected.Value = value,
+        Node group = MaterialUI.SingleChoiceSegmentedButton(() => selected.Value, value => selected.Value = value,
             new MaterialSegmentedButtonItem("Find", icon: Glyphs.Search, selectedIcon: Glyphs.Checkmark));
         using var ui = UITest.Mount(() => Column(group).Padding(8), new Size(220, 100));
         Node active = ui.FindByTestId("segmented-active-glyph"), inactive = ui.FindByTestId("segmented-inactive-glyph");
@@ -195,7 +195,7 @@ public sealed class MaterialSegmentedButtonTests
     public void RtlSelectionAndDeselectionMirrorLabelMotionAndReducedMotionSnaps()
     {
         var selected = new Signal<int>(1);
-        Node group = MaterialSegmentedButton.SingleChoice(() => selected.Value, value => selected.Value = value,
+        Node group = MaterialUI.SingleChoiceSegmentedButton(() => selected.Value, value => selected.Value = value,
             new("Sort"), new("Other", icon: Glyphs.Search));
         using var ui = UITest.Mount(() => Column(group).Padding(8).Direction(LayoutDirection.RightToLeft), new Size(300, 100));
         ui.Host.Clock.ReducesMotion = false;
@@ -232,9 +232,9 @@ public sealed class MaterialSegmentedButtonTests
     {
         AppTheme.ReducesMotion = true;
         var selected = new Signal<int>(0);
-        Node group = MaterialSegmentedButton.SingleChoice(() => selected.Value, value => selected.Value = value,
+        Node group = MaterialUI.SingleChoiceSegmentedButton(() => selected.Value, value => selected.Value = value,
             new("Selected", enabled: false), new("Unselected", enabled: false));
-        Node active = MaterialSegmentedButton.MultiChoice(() => new HashSet<int>(), static (_, _) => { }, new MaterialSegmentedButtonItem("Press me"));
+        Node active = MaterialUI.MultiChoiceSegmentedButton(() => new HashSet<int>(), static (_, _) => { }, new MaterialSegmentedButtonItem("Press me"));
         using var ui = UITest.Mount(() => Column(group, active).Padding(8).Background(Color.White).Theme(MaterialTheme.Light), new Size(320, 140));
 
         Node selectedTarget = group.Children[0], unselectedTarget = group.Children[1];

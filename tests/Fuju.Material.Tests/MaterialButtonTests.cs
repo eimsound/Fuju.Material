@@ -23,11 +23,11 @@ public sealed class MaterialButtonTests
 
     private static Node Button(MaterialButtonVariant variant, string label = "Save", Action? onClick = null) => variant switch
     {
-        MaterialButtonVariant.Elevated => MaterialButton.Elevated(label, onClick ?? Noop),
-        MaterialButtonVariant.Filled => MaterialButton.Filled(label, onClick ?? Noop),
-        MaterialButtonVariant.FilledTonal => MaterialButton.FilledTonal(label, onClick ?? Noop),
-        MaterialButtonVariant.Outlined => MaterialButton.Outlined(label, onClick ?? Noop),
-        _ => MaterialButton.Text(label, onClick ?? Noop),
+        MaterialButtonVariant.Elevated => MaterialUI.ElevatedButton(label, onClick ?? Noop),
+        MaterialButtonVariant.Filled => MaterialUI.FilledButton(label, onClick ?? Noop),
+        MaterialButtonVariant.FilledTonal => MaterialUI.FilledTonalButton(label, onClick ?? Noop),
+        MaterialButtonVariant.Outlined => MaterialUI.OutlinedButton(label, onClick ?? Noop),
+        _ => MaterialUI.TextButton(label, onClick ?? Noop),
     };
 
     private static Node VisualOf(Node button) => button.Children[0];
@@ -139,10 +139,10 @@ public sealed class MaterialButtonTests
     private static Node ToggleButton(MaterialButtonVariant variant, Signal<bool> state, string label = "Toggle",
         MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) => variant switch
     {
-        MaterialButtonVariant.Elevated => MaterialButton.ElevatedToggle(label, () => state.Value, v => state.Value = v, shape: shape, size: size),
-        MaterialButtonVariant.Filled => MaterialButton.FilledToggle(label, () => state.Value, v => state.Value = v, shape: shape, size: size),
-        MaterialButtonVariant.FilledTonal => MaterialButton.FilledTonalToggle(label, () => state.Value, v => state.Value = v, shape: shape, size: size),
-        _ => MaterialButton.OutlinedToggle(label, () => state.Value, v => state.Value = v, shape: shape, size: size),
+        MaterialButtonVariant.Elevated => MaterialUI.ElevatedToggleButton(label, () => state.Value, v => state.Value = v, shape: shape, size: size),
+        MaterialButtonVariant.Filled => MaterialUI.FilledToggleButton(label, () => state.Value, v => state.Value = v, shape: shape, size: size),
+        MaterialButtonVariant.FilledTonal => MaterialUI.FilledTonalToggleButton(label, () => state.Value, v => state.Value = v, shape: shape, size: size),
+        _ => MaterialUI.OutlinedToggleButton(label, () => state.Value, v => state.Value = v, shape: shape, size: size),
     };
 
     private static Color ToggleContainer(MaterialButtonVariant variant, bool isChecked) => variant switch
@@ -207,8 +207,8 @@ public sealed class MaterialButtonTests
     {
         int first = 0;
         int second = 0;
-        Node a = MaterialButton.Filled("One", () => first++);
-        Node b = MaterialButton.Filled("Two", () => second++);
+        Node a = MaterialUI.FilledButton("One", () => first++);
+        Node b = MaterialUI.FilledButton("Two", () => second++);
         using var ui = UITest.Mount(() => Column(a, b).Padding(20), new Size(300, 300));
 
         // A holds the capture. A second pointer presses B's target ring: B records an origin but never becomes pressed.
@@ -250,8 +250,8 @@ public sealed class MaterialButtonTests
 
         foreach ((MaterialButtonSize size, float height, float inset, float vertical, float iconSize, float gap, float squareCorner, float pressed, float outline, float font, float line) in sizes)
         {
-            Node round = MaterialButton.Outlined("Common button", Noop, Glyphs.Checkmark, size: size);
-            Node squareButton = MaterialButton.Outlined("Common button", Noop, Glyphs.Checkmark, shape: MaterialButtonShape.Square, size: size);
+            Node round = MaterialUI.OutlinedButton("Common button", Noop, Glyphs.Checkmark, size: size);
+            Node squareButton = MaterialUI.OutlinedButton("Common button", Noop, Glyphs.Checkmark, shape: MaterialButtonShape.Square, size: size);
             using (var ui = UITest.Mount(() => Column(round).Padding(20), new Size(600, 400)))
             {
                 Node visual = VisualOf(round);
@@ -295,7 +295,7 @@ public sealed class MaterialButtonTests
     {
         foreach (MaterialButtonSize size in Enum.GetValues<MaterialButtonSize>())
         {
-            Node button = MaterialButton.Filled("OK", Noop, size: size);
+            Node button = MaterialUI.FilledButton("OK", Noop, size: size);
             using var ui = UITest.Mount(() => Column(button).Padding(20), new Size(300, 300));
             float height = size switch
             {
@@ -315,14 +315,14 @@ public sealed class MaterialButtonTests
     public void AToggleCanStartCheckedAndATextToggleIsRejected()
     {
         var state = new Signal<bool>(true);
-        Node toggle = MaterialButton.FilledToggle("On", () => state.Value, v => state.Value = v);
+        Node toggle = MaterialUI.FilledToggleButton("On", () => state.Value, v => state.Value = v);
         using var ui = UITest.Mount(() => Column(toggle).Padding(20), new Size(300, 200));
         Node visual = VisualOf(toggle);
         Assert.AreEqual(MaterialButton.SquareCornerRadius, visual.CornerRadii.TopLeft, 0.01f, "a checked toggle starts in its selected square");
         Assert.IsTrue(HasBackground(ui, visual, MaterialTheme.Light.Get(MaterialColors.Primary)));
 
         Assert.ThrowsExactly<ArgumentException>(() =>
-            MaterialButton.Toggle(MaterialButtonVariant.Text, "No", () => false, _ => { }));
+            MaterialUI.ButtonToggle(MaterialButtonVariant.Text, "No", () => false, _ => { }));
     }
 
     [TestMethod]
@@ -373,7 +373,7 @@ public sealed class MaterialButtonTests
     public void ASquareToggleRestsSquareAndSelectsToRound()
     {
         var state = new Signal<bool>(false);
-        Node toggle = MaterialButton.FilledToggle(
+        Node toggle = MaterialUI.FilledToggleButton(
             "Filter", () => state.Value, v => state.Value = v, shape: MaterialButtonShape.Square);
         using var ui = UITest.Mount(() => Column(toggle).Padding(20), new Size(300, 200));
         Node visual = VisualOf(toggle);
@@ -442,7 +442,7 @@ public sealed class MaterialButtonTests
     public void AToggleExposesItsCheckedStateAndTogglesFromTheKeyboardAndAssistiveClick()
     {
         var state = new Signal<bool>(false);
-        Node button = MaterialButton.FilledToggle("Mute", () => state.Value, v => state.Value = v);
+        Node button = MaterialUI.FilledToggleButton("Mute", () => state.Value, v => state.Value = v);
         using var ui = UITest.Mount(() => Column(button).Padding(20), new Size(300, 200));
 
         AccessibleElement element = ui.FindAccessible(SemanticRole.CheckBox, "Mute");
@@ -464,7 +464,7 @@ public sealed class MaterialButtonTests
     public void ADisabledToggleTakesNoInputAndUsesTheDisabledRoles()
     {
         var state = new Signal<bool>(false);
-        Node button = MaterialButton.FilledToggle("Mute", () => state.Value, v => state.Value = v);
+        Node button = MaterialUI.FilledToggleButton("Mute", () => state.Value, v => state.Value = v);
         button.Enabled(false);
         using var ui = UITest.Mount(() => Column(button).Padding(20), new Size(300, 200));
 
@@ -483,7 +483,7 @@ public sealed class MaterialButtonTests
     [TestMethod]
     public void TheElevationShadowAnimatesBetweenItsStateValues()
     {
-        Node button = MaterialButton.Elevated("Save", Noop);
+        Node button = MaterialUI.ElevatedButton("Save", Noop);
         using var ui = UITest.Mount(() => Column(button).Padding(20), new Size(300, 200));
         ui.Hover(button);
         (float Sigma, float Offset) rest = ShadowsOf(ui);
@@ -562,7 +562,7 @@ public sealed class MaterialButtonTests
     {
         int clicks = 0;
         var phases = new List<DragPhase>();
-        Node button = MaterialButton.Filled("Save", () => clicks++);
+        Node button = MaterialUI.FilledButton("Save", () => clicks++);
         Node parent = Stack(button)
             .Draggable(e => phases.Add(e.Phase), threshold: 3);
         using var ui = UITest.Mount(() => Column(parent).Padding(20), new Size(300, 200));
@@ -634,7 +634,7 @@ public sealed class MaterialButtonTests
     [TestMethod]
     public void TheLabelTakesSixteenInsetsAndALeadingIconIsTwentyWithAnEightGap()
     {
-        Node button = MaterialButton.Filled("Save changes", Noop);
+        Node button = MaterialUI.FilledButton("Save changes", Noop);
         using (var ui = UITest.Mount(() => Column(button).Padding(20), new Size(300, 200)))
         {
             Node visual = VisualOf(button);
@@ -645,7 +645,7 @@ public sealed class MaterialButtonTests
             Assert.AreEqual(MaterialButton.LabelInset, row.Bounds.Width - (text.Bounds.X + text.Bounds.Width), 0.01f, "and ends 16 before the end");
         }
 
-        Node withIcon = MaterialButton.Filled("Save changes", Noop, Glyphs.Checkmark);
+        Node withIcon = MaterialUI.FilledButton("Save changes", Noop, Glyphs.Checkmark);
         using (var iconUi = UITest.Mount(() => Column(withIcon).Padding(20), new Size(300, 200)))
         {
             Node iconRow = VisualOf(withIcon).Children[1];
@@ -681,7 +681,7 @@ public sealed class MaterialButtonTests
     [TestMethod]
     public void TheSquareShapeRestsAtCornerMediumAndMorphsToCornerSmall()
     {
-        Node button = MaterialButton.Filled("Save", Noop, shape: MaterialButtonShape.Square);
+        Node button = MaterialUI.FilledButton("Save", Noop, shape: MaterialButtonShape.Square);
         using var ui = UITest.Mount(() => Column(button).Padding(20), new Size(300, 200));
         Node visual = VisualOf(button);
         Assert.AreEqual(MaterialButton.SquareCornerRadius, visual.CornerRadii.TopLeft, 0.01f, "square rests at 12");
@@ -787,8 +787,8 @@ public sealed class MaterialButtonTests
     {
         int first = 0;
         int second = 0;
-        Node a = MaterialButton.Filled("One", () => first++);
-        Node b = MaterialButton.Filled("Two", () => second++);
+        Node a = MaterialUI.FilledButton("One", () => first++);
+        Node b = MaterialUI.FilledButton("Two", () => second++);
         using var ui = UITest.Mount(() => Row(a, b).Padding(20), new Size(400, 200));
 
         Rect bounds = UITest.BoundsOf(a);
@@ -847,11 +847,11 @@ public sealed class MaterialButtonTests
     [TestMethod]
     public void TheElevatedTreatmentCastsItsStateElevationsAndTheFilledOneOnlyOnHover()
     {
-        Node elevated = MaterialButton.Elevated("Save", Noop);
+        Node elevated = MaterialUI.ElevatedButton("Save", Noop);
         using (var ui = UITest.Mount(() => Column(elevated).Padding(20), new Size(300, 200)))
             Assert.IsGreaterThan(0, ui.Scene.Shadows.Length, "elevated at rest: level 1");
 
-        Node filled = MaterialButton.Filled("Save", Noop);
+        Node filled = MaterialUI.FilledButton("Save", Noop);
         using (var filledUi = UITest.Mount(() => Column(filled).Padding(20), new Size(300, 200)))
         {
             Assert.AreEqual(0, filledUi.Scene.Shadows.Length, "filled at rest: level 0");
@@ -900,7 +900,7 @@ public sealed class MaterialButtonTests
     [TestMethod]
     public void AFilledButtonTakesTheThemeTypeScaleAndGrowsWithIt()
     {
-        Node button = MaterialButton.Filled("Save", Noop);
+        Node button = MaterialUI.FilledButton("Save", Noop);
         Theme twice = MaterialTheme.Light.With(b => b.Set(MaterialTypography.LabelLarge, new TextStyle(FontFamily.System, 28, 40, 500)));
         using var ui = UITest.Mount(() => Column(button).Padding(20).Theme(twice), new Size(300, 300));
         Node visual = VisualOf(button);
@@ -912,7 +912,7 @@ public sealed class MaterialButtonTests
     [TestMethod]
     public void ThePressFeedbackIsClippedToTheLiveShapeNotTheRestPill()
     {
-        Node button = MaterialButton.Filled("Save", Noop);
+        Node button = MaterialUI.FilledButton("Save", Noop);
         Color surface = MaterialTheme.Light.Get(MaterialColors.Surface);
         using var ui = UITest.Mount(
             () => Column(button).Padding(20).Background(surface).Theme(MaterialTheme.Light),
@@ -961,7 +961,7 @@ public sealed class MaterialButtonTests
     [TestMethod]
     public void InRightToLeftLayoutTheLeadingIconIsOnTheRightAndTheInsetsMirror()
     {
-        Node button = MaterialButton.Filled("Save changes", Noop, Glyphs.Checkmark);
+        Node button = MaterialUI.FilledButton("Save changes", Noop, Glyphs.Checkmark);
         using var ui = UITest.Mount(
             () => Column(button).Padding(20).Direction(LayoutDirection.RightToLeft),
             new Size(300, 200));
@@ -979,7 +979,7 @@ public sealed class MaterialButtonTests
     public void ReducedMotionSnapsTheMorphStateLayerAndFocusRing()
     {
         AppTheme.ReducesMotion = true;
-        Node button = MaterialButton.Filled("Save", Noop);
+        Node button = MaterialUI.FilledButton("Save", Noop);
         using var ui = UITest.Mount(
             () => Column(button).Padding(20).Background(Color.White).Theme(MaterialTheme.Light),
             new Size(300, 200));

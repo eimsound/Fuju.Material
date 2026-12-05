@@ -10,7 +10,7 @@ public static class MaterialSideSheet
     /// <summary>Maximum width of a side sheet.</summary>
     public const float MaximumWidth = 400;
     /// <summary>Creates a standard side sheet alongside the caller's content.</summary>
-    public static Node Standard(Node content, Node sheet, bool? rightToLeft = null, MaterialPolygon? shape = null)
+    internal static Node Standard(Node content, Node sheet, bool? rightToLeft = null, MaterialPolygon? shape = null)
     {
         ArgumentNullException.ThrowIfNull(content); ArgumentNullException.ThrowIfNull(sheet);
         Node panel = MaterialSheetSession.Surface(sheet, MaximumWidth, "Side sheet", null, SheetEdge.Side, rightToLeft);
@@ -20,7 +20,7 @@ public static class MaterialSideSheet
         return layout;
     }
     /// <summary>Shows a modal side sheet over the current window.</summary>
-    public static MaterialSheetSession ShowModal(WindowHost host, Node content, string accessibleName = "Side sheet",
+    internal static MaterialSheetSession ShowModal(WindowHost host, Node content, string accessibleName = "Side sheet",
         Action? onDismiss = null, bool? rightToLeft = null, MaterialSheetMetrics? metrics = null,
         MaterialPolygon? shape = null)
     {

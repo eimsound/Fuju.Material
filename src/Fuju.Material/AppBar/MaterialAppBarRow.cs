@@ -24,14 +24,14 @@ public static class MaterialAppBarRow
     /// The most items that may show, the overflow indicator included; <see cref="int.MaxValue"/> for as many as fit.
     /// </param>
     /// <param name="accessibleName">The row's name, which its overflow menu also names.</param>
-    public static Node Row(MaterialAppBarItem[] items, int maxItems = int.MaxValue, string accessibleName = "Actions") =>
+    internal static Node Row(MaterialAppBarItem[] items, int maxItems = int.MaxValue, string accessibleName = "Actions") =>
         Build(items, maxItems, accessibleName, vertical: false);
 
     /// <summary>Builds a column of app bar actions, which overflows at its end the same way.</summary>
     /// <param name="items">The actions, in reading order.</param>
     /// <param name="maxItems">The most items that may show, the overflow indicator included.</param>
     /// <param name="accessibleName">The column's name, which its overflow menu also names.</param>
-    public static Node Column(MaterialAppBarItem[] items, int maxItems = int.MaxValue, string accessibleName = "Actions") =>
+    internal static Node Column(MaterialAppBarItem[] items, int maxItems = int.MaxValue, string accessibleName = "Actions") =>
         Build(items, maxItems, accessibleName, vertical: true);
 
     private static Node Build(MaterialAppBarItem[] items, int maxItems, string name, bool vertical)

@@ -33,7 +33,7 @@ sealed partial class SearchPage : Component
                 .Foreground(MaterialColors.OnSurfaceVariant);
         }
 
-        return Column(matches.Select(name => MaterialListItem.Create(
+        return Column(matches.Select(name => MaterialUI.ListItem(
                 Text(name).TextStyle(MaterialTypography.BodyLarge),
                 leading: Stack().Width(40).Height(40).CornerRadius(8).Background(MaterialColors.SecondaryContainer),
                 supporting: Text("Topic"),
@@ -56,7 +56,7 @@ sealed partial class SearchPage : Component
                     + "is one field the whole time, so what you type while it opens stays typed. Open, it is laid out as the "
                     + "full-screen search is — Back in a 48 dp slot, the field 16 dp in — because it is the same search view; "
                     + "what differs is that this one lives in the page and grows out of its own field."),
-                MaterialSearchBar.SearchBar(() => Query, value => Query = value, "Search", value => Selected = value,
+                MaterialUI.SearchBar(() => Query, value => Query = value, "Search", value => Selected = value,
                         () => Results())
                     .Width(320).AlignSelf(Align.Start),
                 Text(() => Selected.Length == 0 ? "Click the field to search." : $"Selected: {Selected}"))
@@ -66,7 +66,7 @@ sealed partial class SearchPage : Component
             Column(
                 Note("The bar that stays put: field, divider and a bounded table inside one container. The table runs from "
                     + "240 dp to two thirds of the window, and the bar from 360 to 720 dp wide."),
-                MaterialSearchBar.DockedSearchBar(() => Query, value => Query = value, "Search", value => Selected = value,
+                MaterialUI.DockedSearchBar(() => Query, value => Query = value, "Search", value => Selected = value,
                         () => Results())
                     .AlignSelf(Align.Start),
                 Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}"))
@@ -76,7 +76,7 @@ sealed partial class SearchPage : Component
             Column(
                 Note("The field with its own surface and a separate table hanging 2 dp below it, cornered 12 dp rather than "
                     + "28, and never taller than half the window."),
-                MaterialSearchBar.DockedSearchBarWithGap(() => Query, value => Query = value, "Search",
+                MaterialUI.DockedSearchBarWithGap(() => Query, value => Query = value, "Search",
                         value => Selected = value, () => Results())
                     .Width(320).AlignSelf(Align.Start),
                 Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}"))
@@ -86,12 +86,12 @@ sealed partial class SearchPage : Component
             Column(
                 Note("A search field in an app bar row, with the bar's own navigation and actions beside it. It is a bar rather "
                     + "than a dropdown: pressing the field opens the search view over the window."),
-                MaterialSearchBar.TopSearchBar(() => Query, value => Query = value, "Search",
+                MaterialUI.TopSearchBar(() => Query, value => Query = value, "Search",
                     () => Results(),
-                    navigation: MaterialIconButton.Standard("Back", Icons.ArrowBack, static () => { }),
+                    navigation: MaterialUI.IconButton("Back", Icons.ArrowBack, static () => { }),
                     actions: Row(
-                        MaterialIconButton.Standard("Voice", Icons.Mic, static () => { }),
-                        MaterialIconButton.Standard("More", Icons.MoreVert, static () => { })).Gap(4))
+                        MaterialUI.IconButton("Voice", Icons.Mic, static () => { }),
+                        MaterialUI.IconButton("More", Icons.MoreVert, static () => { })).Gap(4))
                     .AlignSelf(Align.Stretch),
                 Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}"))
                 .Gap(12).AlignItems(Align.Stretch)),
@@ -101,12 +101,12 @@ sealed partial class SearchPage : Component
                 Note("A bar's expansion belongs to its caller: Expand, Collapse and Toggle move it, and SnapTo takes a "
                     + "fraction — a bar rests on whichever value the fraction is nearest, as the reference's does."),
                 Row(
-                    MaterialButton.FilledTonal("Expand", () => _searchState.Expand()).TestId("search-expand"),
-                    MaterialButton.Outlined("Collapse", () => _searchState.Collapse()).TestId("search-collapse"),
-                    MaterialButton.Text("Toggle", () => _searchState.Toggle()).TestId("search-toggle"),
-                    MaterialButton.Text("Half way", () => _searchState.SnapTo(0.5f)).TestId("search-half"))
+                    MaterialUI.FilledTonalButton("Expand", () => _searchState.Expand()).TestId("search-expand"),
+                    MaterialUI.OutlinedButton("Collapse", () => _searchState.Collapse()).TestId("search-collapse"),
+                    MaterialUI.TextButton("Toggle", () => _searchState.Toggle()).TestId("search-toggle"),
+                    MaterialUI.TextButton("Half way", () => _searchState.SnapTo(0.5f)).TestId("search-half"))
                     .Gap(8),
-                MaterialSearchBar.DockedSearchBar(() => Query, value => Query = value, "Search", value => Selected = value,
+                MaterialUI.DockedSearchBar(() => Query, value => Query = value, "Search", value => Selected = value,
                         () => Results(), _searchState)
                     .Width(420).AlignSelf(Align.Start),
                 Text(() => $"{_searchState.CurrentValue}{(_searchState.IsAnimating ? ", moving" : "")}"))
@@ -116,11 +116,11 @@ sealed partial class SearchPage : Component
             Column(
                 Note("The same search view, opened as an overlay rather than grown from a field: it keeps the window's margins, "
                     + "sits in a rounded container over the dimmed page, and closes back to where you were."),
-                MaterialButton.Outlined("Open contained search", () =>
+                MaterialUI.OutlinedButton("Open contained search", () =>
                 {
                     if (_containedSession is { IsOpen: true })
                         return;
-                    _containedSession = MaterialFullScreenSearch.Show(WindowHost.Current!, () => Query, value => Query = value,
+                    _containedSession = MaterialUI.FullScreenSearch(WindowHost.Current!, () => Query, value => Query = value,
                         () => Results(() => _containedSession?.Close()),
                         MaterialFullScreenSearch.Expansion.Contained);
                 }).TestId("open-contained-search")).Gap(12).AlignItems(Align.Start)),
@@ -129,11 +129,11 @@ sealed partial class SearchPage : Component
             Column(
                 Note("The same overlay with no margins at all, covering the window until Escape or a result closes it. Nothing "
                     + "grows here: it appears, and it goes away."),
-                MaterialButton.Filled("Open full-screen search", () =>
+                MaterialUI.FilledButton("Open full-screen search", () =>
                 {
                     if (_fullScreenSession is { IsOpen: true })
                         return;
-                    _fullScreenSession = MaterialFullScreenSearch.Show(WindowHost.Current!, () => Query, value => Query = value,
+                    _fullScreenSession = MaterialUI.FullScreenSearch(WindowHost.Current!, () => Query, value => Query = value,
                         () => Results(() => _fullScreenSession?.Close()));
                 }).TestId("open-full-search")).Gap(12).AlignItems(Align.Start)));
 }

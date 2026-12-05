@@ -1,5 +1,6 @@
 using Fuju.Styling;
 using Fuju.Theming;
+using static Fuju.Material.MaterialStyle;
 
 namespace Fuju.Material;
 
@@ -11,5 +12,4 @@ public static class MaterialSwitchStyles
     private static Style? s_root;
     /// <summary>Label and focus style for the switch's interactive row.</summary>
     public static Style Root => s_root ??= Freeze(new Style().Foreground(MaterialColors.OnSurface).CornerRadius(MaterialCorners.Full).Disabled(static s => s.Foreground(MaterialColors.OnSurfaceVariant)));
-    private static Style Freeze(Style style) { style.Freeze(); return style; }
 }

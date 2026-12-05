@@ -18,8 +18,8 @@ public sealed class MaterialBadgeDividerListTests
     {
         var value = new Signal<string>("7");
         Node anchor = Stack().Width(48).Height(48).Background(MaterialColors.Primary);
-        Node badge = MaterialBadge.Content(() => value.Value);
-        Node attached = MaterialBadge.Attached(anchor, badge);
+        Node badge = MaterialUI.ValueBadge(() => value.Value);
+        Node attached = MaterialUI.AttachBadge(anchor, badge);
         using (var ui = UITest.Mount(() => Column(attached), new Size(120, 80)))
         {
             Node badgeVisual = ((DynamicNode)badge).Content!;
@@ -35,8 +35,8 @@ public sealed class MaterialBadgeDividerListTests
         }
 
         Node rtlAnchor = Stack().Width(48).Height(48);
-        Node rtlBadge = MaterialBadge.Dot();
-        Node rtl = MaterialBadge.Attached(rtlAnchor, rtlBadge).Direction(LayoutDirection.RightToLeft);
+        Node rtlBadge = MaterialUI.DotBadge();
+        Node rtl = MaterialUI.AttachBadge(rtlAnchor, rtlBadge).Direction(LayoutDirection.RightToLeft);
         using var rtlUi = UITest.Mount(() => Column(rtl), new Size(120, 80));
         Assert.IsTrue(rtlBadge.Bounds.Left < rtlAnchor.Bounds.Left + 10, "RTL badge should attach to logical start (physical left).");
     }
@@ -49,7 +49,7 @@ public sealed class MaterialBadgeDividerListTests
             _ = theme.Get(MaterialBadgeTokens.Container);
             _ = theme.Get(MaterialBadgeTokens.Content);
             _ = theme.Get(MaterialDividerTokens.Color);
-            Node horizontal = MaterialDivider.Horizontal(startInset: 12, endInset: 20);
+            Node horizontal = MaterialUI.HorizontalDivider(startInset: 12, endInset: 20);
             using var ui = UITest.Mount(() => Column(horizontal).Width(200).Theme(theme), new Size(200, 40));
             Assert.AreEqual(200, horizontal.Bounds.Width, 0.1f);
             Assert.AreEqual(MaterialDividerTokens.Thickness, horizontal.Bounds.Height, 0.1f);
@@ -60,7 +60,7 @@ public sealed class MaterialBadgeDividerListTests
             Assert.AreEqual(horizontal.Bounds.Right - 20, line.Bounds.Right, 0.1f);
         }
 
-        Node vertical = MaterialDivider.Vertical(topInset: 8, bottomInset: 12);
+        Node vertical = MaterialUI.VerticalDivider(topInset: 8, bottomInset: 12);
         using var verticalUi = UITest.Mount(() => Row(vertical).Height(100), new Size(40, 100));
         Assert.AreEqual(MaterialDividerTokens.Thickness, vertical.Bounds.Width, 0.1f);
         Assert.AreEqual(100, vertical.Bounds.Height, 0.1f);
@@ -74,15 +74,15 @@ public sealed class MaterialBadgeDividerListTests
     [TestMethod]
     public void ListItemsUseCommonHeightsSupportGroupingAndExposeReactiveSelectableState()
     {
-        Node one = MaterialListItem.Create(Text("One"));
-        Node two = MaterialListItem.Create(Text("Two"), supporting: Text("Supporting"));
-        Node three = MaterialListItem.Create(Text("Three"), overline: Text("Overline"), supporting: Text("More support"));
-        Node twoWithOverline = MaterialListItem.Create(Text("Overline only"), overline: Text("Overline"));
+        Node one = MaterialUI.ListItem(Text("One"));
+        Node two = MaterialUI.ListItem(Text("Two"), supporting: Text("Supporting"));
+        Node three = MaterialUI.ListItem(Text("Three"), overline: Text("Overline"), supporting: Text("More support"));
+        Node twoWithOverline = MaterialUI.ListItem(Text("Overline only"), overline: Text("Overline"));
         var selected = new Signal<bool>(false);
-        Node selectable = MaterialListItem.Selectable(Text("Selectable"), () => selected.Value, v => selected.Value = v,
+        Node selectable = MaterialUI.SelectableListItem(Text("Selectable"), () => selected.Value, v => selected.Value = v,
             leading: Text("L"), trailing: Text("T"), accessibleName: "Selectable row");
-        Node disabled = MaterialListItem.Selectable(Text("Disabled"), () => false, _ => Assert.Fail("Disabled item activated."), enabled: false);
-        using (var ui = UITest.Mount(() => Column(MaterialListItem.Group(false, one, two, twoWithOverline, three, selectable, disabled)).Width(340).Theme(MaterialTheme.Light), new Size(360, 440)))
+        Node disabled = MaterialUI.SelectableListItem(Text("Disabled"), () => false, _ => Assert.Fail("Disabled item activated."), enabled: false);
+        using (var ui = UITest.Mount(() => Column(MaterialUI.ListGroup(false, one, two, twoWithOverline, three, selectable, disabled)).Width(340).Theme(MaterialTheme.Light), new Size(360, 440)))
         {
 
         Assert.AreEqual(MaterialListTokens.OneLineHeight, one.Bounds.Height, 0.1f);
@@ -109,9 +109,9 @@ public sealed class MaterialBadgeDividerListTests
         Assert.IsFalse(selected.Value);
         }
 
-        Node segmentA = MaterialListItem.Create(Text("Segment A"), segmented: true);
-        Node segmentB = MaterialListItem.Create(Text("Segment B"), segmented: true);
-        Node segmented = MaterialListItem.Group(true, segmentA, segmentB);
+        Node segmentA = MaterialUI.ListItem(Text("Segment A"), segmented: true);
+        Node segmentB = MaterialUI.ListItem(Text("Segment B"), segmented: true);
+        Node segmented = MaterialUI.ListGroup(true, segmentA, segmentB);
         using var segmentedUi = UITest.Mount(() => Column(segmented).Width(300), new Size(320, 150));
         Assert.AreEqual(MaterialListTokens.SegmentedGap, segmented.Bounds.Height - segmentA.Bounds.Height - segmentB.Bounds.Height, 0.1f);
     }
@@ -120,7 +120,7 @@ public sealed class MaterialBadgeDividerListTests
     public void ListItemWrapsAtNarrowWidthsAndShowsHoverAndBoundedPressFeedback()
     {
         Node support = Text("Supporting copy long enough to wrap across a very narrow list item");
-        Node item = MaterialListItem.Selectable(Text("A long headline that also wraps"), () => false, _ => { }, supporting: support,
+        Node item = MaterialUI.SelectableListItem(Text("A long headline that also wraps"), () => false, _ => { }, supporting: support,
             accessibleName: "Wrapped item");
         using var ui = UITest.Mount(() => Column(item).Width(180).Theme(MaterialTheme.Light), new Size(200, 180));
         Assert.IsTrue(support.Bounds.Height > 20, "supporting text wraps into multiple lines at narrow widths");
@@ -144,7 +144,7 @@ public sealed class MaterialBadgeDividerListTests
     public void ListHoverStateSnapsToItsTargetWhenReducedMotionIsEnabled()
     {
         AppTheme.ReducesMotion = true;
-        Node item = MaterialListItem.Selectable(Text("Reduced motion"), () => false, _ => { });
+        Node item = MaterialUI.SelectableListItem(Text("Reduced motion"), () => false, _ => { });
         using var ui = UITest.Mount(() => Column(item).Width(220).Theme(MaterialTheme.Light), new Size(240, 100));
         Point point = UITest.CenterOf(item);
         ui.Hover(item);
@@ -158,9 +158,9 @@ public sealed class MaterialBadgeDividerListTests
     [TestMethod]
     public void ABadgeShowsFourCharactersAtMost()
     {
-        Node small = MaterialBadge.Content("12");
-        Node big = MaterialBadge.Number(1234);
-        Node longText = MaterialBadge.Content("Pending");
+        Node small = MaterialUI.ValueBadge("12");
+        Node big = MaterialUI.CountBadge(1234);
+        Node longText = MaterialUI.ValueBadge("Pending");
         using var ui = UITest.Mount(() => Column(small, big, longText), new Size(200, 120));
         ui.RunUntilIdle();
 
@@ -174,8 +174,8 @@ public sealed class MaterialBadgeDividerListTests
     [TestMethod]
     public void ASingleChoiceListAnnouncesRadioButtons()
     {
-        Node radio = MaterialListItem.Radio(Text("Comfortable"), static () => true, static _ => { });
-        Node check = MaterialListItem.Selectable(Text("Grid"), static () => true, static _ => { });
+        Node radio = MaterialUI.RadioListItem(Text("Comfortable"), static () => true, static _ => { });
+        Node check = MaterialUI.SelectableListItem(Text("Grid"), static () => true, static _ => { });
         using var ui = UITest.Mount(() => Column(radio, check), new Size(320, 200));
         ui.RunUntilIdle();
 

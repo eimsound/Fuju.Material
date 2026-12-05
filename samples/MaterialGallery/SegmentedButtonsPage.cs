@@ -17,10 +17,10 @@ sealed partial class SegmentedButtonsPage : Component
 
     protected override Node Build() => Sections(
         Example("Single choice",
-            MaterialSegmentedButton.SingleChoice(() => Period, value => Period = value,
+            MaterialUI.SingleChoiceSegmentedButton(() => Period, value => Period = value,
                 new("Day"), new("Week"), new("Month")).AccessibleName("Time period")),
         Example("Multiple choices",
-            MaterialSegmentedButton.MultiChoice(() => _formats.Value, SetFormat,
+            MaterialUI.MultiChoiceSegmentedButton(() => _formats.Value, SetFormat,
                 new("Bold", icon: Icons.FormatBold), new("Italic", icon: Icons.FormatItalic),
                 new("Line", enabled: false)).AccessibleName("Text formatting")));
 

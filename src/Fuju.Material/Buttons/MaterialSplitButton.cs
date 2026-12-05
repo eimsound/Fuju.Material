@@ -1,6 +1,6 @@
+using Fuju;
 using Fuju.Animation;
 using Fuju.Graphics;
-using Fuju;
 
 namespace Fuju.Material;
 
@@ -18,31 +18,31 @@ public static class MaterialSplitButton
     public const float Spacing = 2;
 
     /// <summary>Builds a filled split button at Small size.</summary>
-    public static Node Filled(string label, Action onPrimary, string trailingName, VectorPath trailingIcon,
+    internal static Node Filled(string label, Action onPrimary, string trailingName, VectorPath trailingIcon,
         Func<bool> isExpanded, Action<bool> onExpandedChange, MaterialButtonSize size = MaterialButtonSize.Small,
         VectorPath? leadingIcon = null) => Create(MaterialButtonVariant.Filled, label, onPrimary, trailingName,
             trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
 
     /// <summary>Builds a filled tonal split button.</summary>
-    public static Node FilledTonal(string label, Action onPrimary, string trailingName, VectorPath trailingIcon,
+    internal static Node FilledTonal(string label, Action onPrimary, string trailingName, VectorPath trailingIcon,
         Func<bool> isExpanded, Action<bool> onExpandedChange, MaterialButtonSize size = MaterialButtonSize.Small,
         VectorPath? leadingIcon = null) => Create(MaterialButtonVariant.FilledTonal, label, onPrimary, trailingName,
             trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
 
     /// <summary>Builds an elevated split button.</summary>
-    public static Node Elevated(string label, Action onPrimary, string trailingName, VectorPath trailingIcon,
+    internal static Node Elevated(string label, Action onPrimary, string trailingName, VectorPath trailingIcon,
         Func<bool> isExpanded, Action<bool> onExpandedChange, MaterialButtonSize size = MaterialButtonSize.Small,
         VectorPath? leadingIcon = null) => Create(MaterialButtonVariant.Elevated, label, onPrimary, trailingName,
             trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
 
     /// <summary>Builds an outlined split button.</summary>
-    public static Node Outlined(string label, Action onPrimary, string trailingName, VectorPath trailingIcon,
+    internal static Node Outlined(string label, Action onPrimary, string trailingName, VectorPath trailingIcon,
         Func<bool> isExpanded, Action<bool> onExpandedChange, MaterialButtonSize size = MaterialButtonSize.Small,
         VectorPath? leadingIcon = null) => Create(MaterialButtonVariant.Outlined, label, onPrimary, trailingName,
             trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
 
     /// <summary>Builds the chosen split treatment and size with an independently controlled trailing toggle.</summary>
-    public static Node Create(MaterialButtonVariant variant, string label, Action onPrimary, string trailingName,
+    internal static Node Create(MaterialButtonVariant variant, string label, Action onPrimary, string trailingName,
         VectorPath trailingIcon, Func<bool> isExpanded, Action<bool> onExpandedChange,
         MaterialButtonSize size = MaterialButtonSize.Small, VectorPath? leadingIcon = null)
     {
@@ -67,7 +67,7 @@ public static class MaterialSplitButton
     /// <paramref name="onExpandedChange"/> with the next value; <paramref name="isExpanded"/> drives its selected
     /// shape. Fuju's current semantic builder has no expanded-state property for that external host to forward.
     /// </remarks>
-    public static Node CreateControlledTrigger(MaterialButtonVariant variant, string label, Action onPrimary,
+    internal static Node CreateControlledTrigger(MaterialButtonVariant variant, string label, Action onPrimary,
         string trailingName, VectorPath trailingIcon, Func<bool> isExpanded, Action<bool> onExpandedChange,
         MaterialButtonSize size = MaterialButtonSize.Small, VectorPath? leadingIcon = null)
     {
@@ -87,7 +87,7 @@ public static class MaterialSplitButton
 
     /// <summary>Builds the split layout with Fuju's menu popup attached to the trailing control.</summary>
     /// <remarks>The standard Fuju menu host owns expanded state, arrow-key navigation, Escape and outside dismissal.</remarks>
-    public static Node CreateMenu(MaterialButtonVariant variant, string label, Action onPrimary, string trailingName,
+    internal static Node CreateMenu(MaterialButtonVariant variant, string label, Action onPrimary, string trailingName,
         VectorPath trailingIcon, MenuEntry[] menuItems, MaterialButtonSize size = MaterialButtonSize.Small,
         VectorPath? leadingIcon = null)
     {
@@ -105,7 +105,7 @@ public static class MaterialSplitButton
     }
 
     /// <summary>Combines existing action controls with split-button shape geometry at the specified size.</summary>
-    public static Node Create(Node primaryAction, Node trailingAction, MaterialButtonSize size = MaterialButtonSize.Small)
+    internal static Node Create(Node primaryAction, Node trailingAction, MaterialButtonSize size = MaterialButtonSize.Small)
     {
         ArgumentNullException.ThrowIfNull(primaryAction);
         ArgumentNullException.ThrowIfNull(trailingAction);

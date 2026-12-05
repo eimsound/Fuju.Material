@@ -1,11 +1,11 @@
+using System.Runtime.CompilerServices;
 using Fuju.Accessibility;
 using Fuju.Animation;
-using Fuju.Input;
-using Fuju.Theming;
 using Fuju.Graphics;
+using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Styling;
-using System.Runtime.CompilerServices;
+using Fuju.Theming;
 using static Fuju.UI;
 
 namespace Fuju.Material;
@@ -45,7 +45,7 @@ public static class MaterialDatePickerDialog
         Elevation.ForDepth(6, dark: false), Elevation.ForDepth(6, dark: true), default);
 
     /// <summary>Shows a single-date modal picker. Cancelling restores the original selected date and month.</summary>
-    public static MaterialDatePickerDialogSession Show(WindowHost host, MaterialDatePickerState state,
+    internal static MaterialDatePickerDialogSession Show(WindowHost host, MaterialDatePickerState state,
         Action<DateOnly?> onConfirm, Action? onDismiss = null, bool dismissOnClickOutside = true)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -58,7 +58,7 @@ public static class MaterialDatePickerDialog
     }
 
     /// <summary>Shows a date-range modal. Confirmation requires both endpoints; cancellation restores range and month.</summary>
-    public static MaterialDatePickerDialogSession ShowRange(WindowHost host, MaterialDateRangePickerState state,
+    internal static MaterialDatePickerDialogSession ShowRange(WindowHost host, MaterialDateRangePickerState state,
         Action<DateOnly, DateOnly> onConfirm, Action? onDismiss = null, bool dismissOnClickOutside = true)
     {
         ArgumentNullException.ThrowIfNull(host);

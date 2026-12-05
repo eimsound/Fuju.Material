@@ -53,7 +53,7 @@ public static class MaterialMenus
     /// <param name="trailing">
     /// Text at the item's end, from Menu.kt's <c>trailingContent</c> — a shortcut hint or a count that continues the row.
     /// </param>
-    public static MenuEntry Item(string label, Action onClick, VectorPath? icon = null, Func<bool>? isEnabled = null,
+    internal static MenuEntry Item(string label, Action onClick, VectorPath? icon = null, Func<bool>? isEnabled = null,
         string? supporting = null, string? trailing = null)
     {
         MenuFlyoutItemEntry entry = MenuFlyoutItem(label, onClick, icon, isEnabled: isEnabled);
@@ -62,15 +62,15 @@ public static class MaterialMenus
     }
 
     /// <summary>Creates a tracked toggle row.</summary>
-    public static MenuEntry Toggle(string label, Func<bool> isChecked, Action<bool> onChanged, VectorPath? icon = null,
+    internal static MenuEntry Toggle(string label, Func<bool> isChecked, Action<bool> onChanged, VectorPath? icon = null,
         string? accelerator = null, Func<bool>? isEnabled = null) =>
         ToggleMenuFlyoutItem(label, isChecked, onChanged, icon, accelerator, isEnabled);
 
     /// <summary>Creates a tracked radio row for a selected value.</summary>
-    public static MenuEntry Radio(string label, Func<bool> isSelected, Action onSelected, VectorPath? icon = null,
+    internal static MenuEntry Radio(string label, Func<bool> isSelected, Action onSelected, VectorPath? icon = null,
         string? accelerator = null, Func<bool>? isEnabled = null) =>
         RadioMenuFlyoutItem(label, isSelected, onSelected, icon, accelerator, isEnabled);
 
     /// <summary>Creates a separator between menu groups.</summary>
-    public static MenuEntry Separator() => MenuFlyoutSeparator();
+    internal static MenuEntry Separator() => MenuFlyoutSeparator();
 }

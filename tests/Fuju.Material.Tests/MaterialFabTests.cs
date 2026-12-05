@@ -23,10 +23,10 @@ public sealed class MaterialFabTests
             int calls = 0;
             Node fab = side switch
             {
-                56 => MaterialFab.Standard("Create", Glyphs.Add, () => calls++),
-                40 => MaterialFab.Small("Create", Glyphs.Add, () => calls++),
-                80 => MaterialFab.Medium("Create", Glyphs.Add, () => calls++),
-                _ => MaterialFab.Large("Create", Glyphs.Add, () => calls++),
+                56 => MaterialUI.Fab("Create", Glyphs.Add, () => calls++),
+                40 => MaterialUI.SmallFab("Create", Glyphs.Add, () => calls++),
+                80 => MaterialUI.MediumFab("Create", Glyphs.Add, () => calls++),
+                _ => MaterialUI.LargeFab("Create", Glyphs.Add, () => calls++),
             };
             using var ui = UITest.Mount(() => Column(fab), new Size(180, 150));
             Assert.AreEqual(SemanticRole.Button, ui.FindAccessible(SemanticRole.Button, "Create").Role);
@@ -61,7 +61,7 @@ public sealed class MaterialFabTests
                 MaterialFab.ColorPreset.Secondary => MaterialColors.OnSecondaryContainer,
                 _ => MaterialColors.OnTertiaryContainer,
             });
-            Node fab = MaterialFab.Standard("Action", Glyphs.Add, static () => { }, preset);
+            Node fab = MaterialUI.Fab("Action", Glyphs.Add, static () => { }, preset);
             using var ui = UITest.Mount(() => Column(fab).Padding(16).Theme(theme), new Size(120, 100));
             Rect body = UITest.BoundsOf(fab.Children[0].Children[1]);
             Rect icon = UITest.BoundsOf(fab.Children[0].Children[1].Children[0].Children[0]);
@@ -94,7 +94,7 @@ public sealed class MaterialFabTests
     public void ExtendedFabHasVisibleLeadingIconAndMouseKeyboardAndSemanticActivation()
     {
         int calls = 0;
-        Node fab = MaterialFab.Extended("Compose", Glyphs.Add, () => calls++);
+        Node fab = MaterialUI.ExtendedFab("Compose", Glyphs.Add, () => calls++);
         using var ui = UITest.Mount(() => Column(fab), new Size(220, 100));
         Assert.AreEqual(SemanticRole.Button, ui.FindAccessible(SemanticRole.Button, "Compose").Role);
         Assert.IsTrue(ui.Tab());
@@ -135,7 +135,7 @@ public sealed class MaterialFabTests
         ];
         foreach (var v in variants)
         {
-            Node fab = MaterialFab.Extended("Create", Glyphs.Add, static () => { }, v.Size);
+            Node fab = MaterialUI.ExtendedFab("Create", Glyphs.Add, static () => { }, v.Size);
             using var ui = UITest.Mount(() => Column(fab), new Size(320, 140));
             Node body = fab.Children[0].Children[1];
             Node icon = body.Children[0].Children[0];
@@ -157,7 +157,7 @@ public sealed class MaterialFabTests
         AppTheme.ReducesMotion = false;
         var expansion = new MaterialFab.ExtendedFabExpansion();
         int calls = 0;
-        Node fab = MaterialFab.Extended("Create", Glyphs.Add, () => calls++, MaterialFab.ExtendedFabSize.Small, expansion);
+        Node fab = MaterialUI.ExtendedFab("Create", Glyphs.Add, () => calls++, MaterialFab.ExtendedFabSize.Small, expansion);
         using var ui = UITest.Mount(() => Column(fab), new Size(220, 100));
         Node body = fab.Children[0].Children[1];
         Node label = body.Children[0].Children[1];
@@ -199,7 +199,7 @@ public sealed class MaterialFabTests
     public void ControlledExtendedFabKeepsKeyboardFocusAndActivation()
     {
         var expansion = new MaterialFab.ExtendedFabExpansion(); int calls = 0;
-        Node fab = MaterialFab.Extended("Create", Glyphs.Add, () => calls++, MaterialFab.ExtendedFabSize.Small, expansion);
+        Node fab = MaterialUI.ExtendedFab("Create", Glyphs.Add, () => calls++, MaterialFab.ExtendedFabSize.Small, expansion);
         using var ui = UITest.Mount(() => Column(fab), new Size(220, 100));
         Assert.IsTrue(ui.Tab()); expansion.Expanded = false; ui.RunUntilIdle();
         Assert.IsTrue(fab.IsFocused);
@@ -213,7 +213,7 @@ public sealed class MaterialFabTests
     {
         AppTheme.ReducesMotion = true;
         var expansion = new MaterialFab.ExtendedFabExpansion();
-        Node fab = MaterialFab.Extended("Create", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small, expansion);
+        Node fab = MaterialUI.ExtendedFab("Create", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small, expansion);
         using var ui = UITest.Mount(() => Column(fab), new Size(220, 100)); Node body = fab.Children[0].Children[1];
         expansion.Expanded = false; ui.RunUntilIdle(); ui.Window.Frame();
         Assert.AreEqual(56, body.Bounds.Width, .1f);
@@ -226,7 +226,7 @@ public sealed class MaterialFabTests
         var expansion = new MaterialFab.ExtendedFabExpansion();
         AppTheme.ReducesMotion = true;
         ScrollViewNode scroll = ScrollView(Column(Enumerable.Range(0, 20).Select(i => Text($"Line {i}")).ToArray()), ScrollAxes.Vertical).Height(100);
-        Node fab = MaterialFab.Extended("Create", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small, expansion);
+        Node fab = MaterialUI.ExtendedFab("Create", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small, expansion);
         using (var ui = UITest.Mount(() => Column(fab, scroll), new Size(220, 220)))
         {
             scroll.OnScroll(e => expansion.Expanded = e.DeltaY < 0);
@@ -246,7 +246,7 @@ public sealed class MaterialFabTests
             Assert.IsTrue(fab.IsFocused);
         }
 
-        using var rtl = UITest.Mount(() => Column(MaterialFab.Extended("Create", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small).Direction(LayoutDirection.RightToLeft)), new Size(220, 100));
+        using var rtl = UITest.Mount(() => Column(MaterialUI.ExtendedFab("Create", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small).Direction(LayoutDirection.RightToLeft)), new Size(220, 100));
         Node bodyRtl = rtl.Root.Children[0].Children[0].Children[1];
         Rect bounds = UITest.BoundsOf(bodyRtl), icon = UITest.BoundsOf(bodyRtl.Children[0].Children[0]);
         Assert.AreEqual(16, bounds.Right - icon.Right, .5f);
@@ -257,7 +257,7 @@ public sealed class MaterialFabTests
     {
         var expansion = new Signal<bool>(true);
         var mounted = new Signal<bool>(true);
-        Node fab = MaterialFab.Extended("Create", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small, () => expansion.Value);
+        Node fab = MaterialUI.ExtendedFab("Create", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small, () => expansion.Value);
         using var ui = UITest.Mount(() => Column(Dynamic(() => mounted.Value ? fab : Spacer().Width(1).Height(1))), new Size(220, 100));
         mounted.Value = false; ui.RunUntilIdle();
         expansion.Value = false; ui.RunUntilIdle();
@@ -272,7 +272,7 @@ public sealed class MaterialFabTests
     {
         foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
         {
-            Node fab = MaterialFab.Extended("A label that cannot fit", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small).Direction(direction);
+            Node fab = MaterialUI.ExtendedFab("A label that cannot fit", Glyphs.Add, static () => { }, MaterialFab.ExtendedFabSize.Small).Direction(direction);
             using var ui = UITest.Mount(() => Column(fab), new Size(84, 90));
             Node body = fab.Children[0].Children[1];
             Assert.IsTrue(body.ClipsContent);
@@ -293,7 +293,7 @@ public sealed class MaterialFabTests
     public void DisabledFabDoesNotActivateAndKeepsDisabledSemantics()
     {
         int calls = 0;
-        Node fab = MaterialFab.Standard("Create", Glyphs.Add, () => calls++).Enabled(false);
+        Node fab = MaterialUI.Fab("Create", Glyphs.Add, () => calls++).Enabled(false);
         using var ui = UITest.Mount(() => Column(fab), new Size(120, 100));
         Assert.IsFalse(ui.Tab());
         ui.Click(fab);
@@ -307,7 +307,7 @@ public sealed class MaterialFabTests
     public void HoverElevationHasAnIntermediateFrameAndSnapsWithReducedMotion()
     {
         AppTheme.ReducesMotion = false;
-        Node fab = MaterialFab.Standard("Create", Glyphs.Add, static () => { });
+        Node fab = MaterialUI.Fab("Create", Glyphs.Add, static () => { });
         using var ui = UITest.Mount(() => Column(fab).Padding(24), new Size(140, 120));
         float rest = LargestShadowSigma(ui);
         ui.Window.Move(UITest.CenterOf(fab));
@@ -337,7 +337,7 @@ public sealed class MaterialFabTests
     public void PressAndFocusRenderFeedbackAndExtendedFabMirrorsItsLeadingIcon()
     {
         AppTheme.ReducesMotion = true;
-        Node fab = MaterialFab.Standard("Create", Glyphs.Add, static () => { });
+        Node fab = MaterialUI.Fab("Create", Glyphs.Add, static () => { });
         using (var ui = UITest.Mount(() => Column(fab), new Size(120, 100)))
         {
             ui.RunUntilIdle();
@@ -365,7 +365,7 @@ public sealed class MaterialFabTests
         }
         AppTheme.ReducesMotion = null;
         float ltrWidth;
-        using (var ui = UITest.Mount(() => Column(MaterialFab.Extended("Compose", Glyphs.Add, static () => { })), new Size(240, 100)))
+        using (var ui = UITest.Mount(() => Column(MaterialUI.ExtendedFab("Compose", Glyphs.Add, static () => { })), new Size(240, 100)))
         {
             Node body = ui.Root.Children[0].Children[0].Children[1];
             ltrWidth = body.Bounds.Width;
@@ -377,7 +377,7 @@ public sealed class MaterialFabTests
             Assert.AreEqual(12, t.X - i.Right, .5f);
             Assert.AreEqual(20, b.Right - t.Right, .5f);
         }
-        using (var ui = UITest.Mount(() => Column(MaterialFab.Extended("Compose", Glyphs.Add, static () => { })).Direction(LayoutDirection.RightToLeft), new Size(240, 100)))
+        using (var ui = UITest.Mount(() => Column(MaterialUI.ExtendedFab("Compose", Glyphs.Add, static () => { })).Direction(LayoutDirection.RightToLeft), new Size(240, 100)))
         {
             Node body = ui.Root.Children[0].Children[0].Children[1];
             Assert.AreEqual(ltrWidth, body.Bounds.Width, .01f);
@@ -395,7 +395,7 @@ public sealed class MaterialFabTests
     [TestMethod]
     public void IconFabRejectsMissingAccessibleName()
     {
-        Assert.Throws<ArgumentException>(() => MaterialFab.Standard(" ", Glyphs.Add, static () => { }));
+        Assert.Throws<ArgumentException>(() => MaterialUI.Fab(" ", Glyphs.Add, static () => { }));
     }
 
     [TestMethod]
@@ -405,8 +405,8 @@ public sealed class MaterialFabTests
         Node rounded = null!, heart = null!;
         using var ui = UITest.Mount(
             () => Row(
-                    rounded = MaterialFab.Standard("Add", Glyphs.Search, static () => { }),
-                    heart = MaterialFab.Shaped("Add", Glyphs.Search, static () => { }, MaterialShapes.Heart))
+                    rounded = MaterialUI.Fab("Add", Glyphs.Search, static () => { }),
+                    heart = MaterialUI.ShapedFab("Add", Glyphs.Search, static () => { }, MaterialShapes.Heart))
                 .Gap(20).Padding(16).AlignItems(Align.Center).Theme(MaterialTheme.Light),
             new Size(260, 130));
         ui.RunUntilIdle();

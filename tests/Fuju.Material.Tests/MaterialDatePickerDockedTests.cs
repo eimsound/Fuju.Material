@@ -22,7 +22,7 @@ public sealed class MaterialDatePickerDockedTests
         {
             anchor = Stack(Text("Open date")).MinHeight(40).Clickable(() => isOpen.Value = true)
                 .Role(SemanticRole.Button).AccessibleName("Open date picker").TestId("docked-trigger");
-            _ = MaterialDatePickerDocked.Create(anchor, () => isOpen.Value, () => isOpen.Value = false, state,
+            _ = MaterialUI.DockedDatePicker(anchor, () => isOpen.Value, () => isOpen.Value = false, state,
                 value => confirmed = value, () => dismissals++);
             return Column(anchor);
         }, new Size(480, 720));
@@ -78,7 +78,7 @@ public sealed class MaterialDatePickerDockedTests
         {
             anchor = Stack(Text("Open range")).MinHeight(40).Clickable(() => isOpen.Value = true)
                 .Role(SemanticRole.Button).AccessibleName("Open range picker");
-            _ = MaterialDatePickerDocked.CreateRange(anchor, () => isOpen.Value, () => isOpen.Value = false, state,
+            _ = MaterialUI.DockedDateRangePicker(anchor, () => isOpen.Value, () => isOpen.Value = false, state,
                 (start, end) => { confirmedStart = start; confirmedEnd = end; });
             return Column(anchor);
         }, new Size(480, 720));

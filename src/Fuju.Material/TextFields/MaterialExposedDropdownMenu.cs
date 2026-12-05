@@ -33,7 +33,7 @@ public static class MaterialExposedDropdownMenu
     /// <param name="label">The field's label, shown in the floating position like any text field's.</param>
     /// <param name="name">The accessible name; the label when omitted.</param>
     /// <param name="testId">A test identifier for the field; the chevron takes it with a <c>-chevron</c> suffix.</param>
-    public static Node Filled(Func<int> selectedIndex, Action<int> onSelected, IReadOnlyList<string> options,
+    internal static Node Filled(Func<int> selectedIndex, Action<int> onSelected, IReadOnlyList<string> options,
         string? label = null, string? name = null, string? testId = null) =>
         Create(MaterialTextFieldVariant.Filled, selectedIndex, onSelected, options, label, name, testId);
 
@@ -44,7 +44,7 @@ public static class MaterialExposedDropdownMenu
     /// <param name="label">The field's label, shown in the floating position like any text field's.</param>
     /// <param name="name">The accessible name; the label when omitted.</param>
     /// <param name="testId">A test identifier for the field; the chevron takes it with a <c>-chevron</c> suffix.</param>
-    public static Node Outlined(Func<int> selectedIndex, Action<int> onSelected, IReadOnlyList<string> options,
+    internal static Node Outlined(Func<int> selectedIndex, Action<int> onSelected, IReadOnlyList<string> options,
         string? label = null, string? name = null, string? testId = null) =>
         Create(MaterialTextFieldVariant.Outlined, selectedIndex, onSelected, options, label, name, testId);
 
@@ -56,7 +56,7 @@ public static class MaterialExposedDropdownMenu
     /// <param name="label">The field's label, shown in the floating position like any text field's.</param>
     /// <param name="name">The accessible name; the label when omitted.</param>
     /// <param name="testId">A test identifier for the field; the chevron takes it with a <c>-chevron</c> suffix.</param>
-    public static Node Create(MaterialTextFieldVariant variant, Func<int> selectedIndex, Action<int> onSelected,
+    internal static Node Create(MaterialTextFieldVariant variant, Func<int> selectedIndex, Action<int> onSelected,
         IReadOnlyList<string> options, string? label = null, string? name = null, string? testId = null)
     {
         ArgumentNullException.ThrowIfNull(selectedIndex);
@@ -153,9 +153,6 @@ internal sealed class MaterialChevron : Layout, IAnimator
         _canvas = Canvas(Paint);
         AddChild(_canvas);
     }
-
-    /// <summary>The angle the chevron is drawn at, for tests and diagnostics.</summary>
-    internal float Angle => _angle.Value.X;
 
     internal void Bind(Func<bool> isOpen)
     {

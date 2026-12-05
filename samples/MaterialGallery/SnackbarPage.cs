@@ -16,8 +16,8 @@ sealed class SnackbarPage : Component
 
     protected override Node Build() => Example("Queue a message or an undo action",
         Column(
-            Wrap(MaterialButton.Filled("Show message", () => _ = _host.Show("Changes saved")),
-                MaterialButton.Outlined("Show undo action", () => _ = _host.Show("Item archived", "Undo",
+            Wrap(MaterialUI.FilledButton("Show message", () => _ = _host.Show("Changes saved")),
+                MaterialUI.OutlinedButton("Show undo action", () => _ = _host.Show("Item archived", "Undo",
                     withDismissAction: true))).Gap(8),
             Stack(_host).AlignItems(Align.Stretch).Height(116)).Gap(12));
 }

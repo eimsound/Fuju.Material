@@ -19,7 +19,7 @@ public sealed class MaterialSwipeToDismissBoxTests
         var dismissed = new Counter();
         MaterialSwipeToDismissBoxNode box = null!;
         using var ui = UITest.Mount(
-            () => box = MaterialSwipeToDismissBox.Create(state, Row(Text("Swipe me")).Padding(16),
+            () => box = MaterialUI.SwipeToDismissBox(state, Row(Text("Swipe me")).Padding(16),
                 Stack().Background(MaterialColors.PrimaryContainer), towardsEnd => dismissed.Record(towardsEnd)),
             new Size(300, 120));
         ui.RunUntilIdle();
@@ -44,7 +44,7 @@ public sealed class MaterialSwipeToDismissBoxTests
         var dismissed = new Counter();
         MaterialSwipeToDismissBoxNode box = null!;
         using var ui = UITest.Mount(
-            () => box = MaterialSwipeToDismissBox.Create(state, Row(Text("Swipe me")).Padding(16),
+            () => box = MaterialUI.SwipeToDismissBox(state, Row(Text("Swipe me")).Padding(16),
                 Stack().Background(MaterialColors.PrimaryContainer), towardsEnd => dismissed.Record(towardsEnd)),
             new Size(300, 120));
         ui.RunUntilIdle();
@@ -67,7 +67,7 @@ public sealed class MaterialSwipeToDismissBoxTests
         var dismissed = new Counter();
         MaterialSwipeToDismissBoxNode box = null!;
         using var ui = UITest.Mount(
-            () => box = MaterialSwipeToDismissBox.Create(state, Row(Text("Swipe me")).Padding(16),
+            () => box = MaterialUI.SwipeToDismissBox(state, Row(Text("Swipe me")).Padding(16),
                 Stack().Background(MaterialColors.PrimaryContainer), towardsEnd => dismissed.Record(towardsEnd),
                 enableStartToEnd: false),
             new Size(300, 120));
@@ -95,7 +95,7 @@ public sealed class MaterialSwipeToDismissBoxTests
         var dismissed = new Counter();
         MaterialSwipeToDismissBoxNode box = null!;
         using var ui = UITest.Mount(
-            () => box = MaterialSwipeToDismissBox.Create(state, Row(Text("Swipe me")).Padding(16),
+            () => box = MaterialUI.SwipeToDismissBox(state, Row(Text("Swipe me")).Padding(16),
                 Stack().Background(MaterialColors.PrimaryContainer), towardsEnd => dismissed.Record(towardsEnd),
                 gesturesEnabled: false),
             new Size(300, 120));
@@ -124,7 +124,7 @@ public sealed class MaterialSwipeToDismissBoxTests
         var dismissed = new Counter();
         MaterialSwipeToDismissBoxNode box = null!;
         using var ui = UITest.Mount(
-            () => box = MaterialSwipeToDismissBox.Create(state, Row(Text("Swipe me")).Padding(16),
+            () => box = MaterialUI.SwipeToDismissBox(state, Row(Text("Swipe me")).Padding(16),
                 Stack().Background(MaterialColors.PrimaryContainer), towardsEnd => dismissed.Record(towardsEnd))
                 .Direction(LayoutDirection.RightToLeft),
             new Size(300, 120));

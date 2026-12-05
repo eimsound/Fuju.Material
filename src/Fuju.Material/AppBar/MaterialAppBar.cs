@@ -7,19 +7,6 @@ using static Fuju.UI;
 
 namespace Fuju.Material;
 
-/// <summary>Material 3 top app bar dimensions from AppBarSmall/MediumFlexible/LargeFlexibleTokens in pinned Compose Material3 1.5.0: 64, 112/136 and 120/152 logical pixels, respectively, with/without subtitle.</summary>
-public static class MaterialAppBarTokens
-{
-    /// <summary>Small and collapsed app bar height (AppBarSmallTokens.ContainerHeight).</summary>
-    public const float SmallHeight = 64;
-    /// <summary>Medium flexible expanded height without subtitle (AppBarMediumFlexibleTokens.ContainerHeight).</summary>
-    public const float MediumFlexibleHeight = 112;
-    /// <summary>Large flexible expanded height without subtitle (AppBarLargeFlexibleTokens.ContainerHeight).</summary>
-    public const float LargeFlexibleHeight = 120;
-    /// <summary>Large title inset.</summary>
-    public const float LargeTitleInset = 16;
-}
-
 /// <summary>Scroll-linked app bar state that a scroll host can bind to with <see cref="Bind(Node)"/>.</summary>
 public sealed class MaterialAppBarScrollBehavior
 {
@@ -62,7 +49,7 @@ public static class MaterialAppBar
     public const float SlotReserve = 56;
 
     /// <summary>Creates the 64-pixel small app bar with navigation, actions, and a title that an optional search field replaces.</summary>
-    public static Node Small(Node title, Node? navigation = null, Node? actions = null, Node? search = null,
+    internal static Node Small(Node title, Node? navigation = null, Node? actions = null, Node? search = null,
         string accessibleName = "App bar") => Build(title, navigation, actions, search, 64, 64, null, accessibleName);
 
     /// <summary>
@@ -74,7 +61,7 @@ public static class MaterialAppBar
     /// <param name="navigation">The navigation icon at the bar's start, or <see langword="null"/>.</param>
     /// <param name="actions">The actions at the bar's end, or <see langword="null"/>.</param>
     /// <param name="accessibleName">The toolbar's name.</param>
-    public static Node SmallCentered(Node title, Node? navigation = null, Node? actions = null,
+    internal static Node SmallCentered(Node title, Node? navigation = null, Node? actions = null,
         string accessibleName = "App bar")
     {
         ArgumentNullException.ThrowIfNull(title);
@@ -85,31 +72,31 @@ public static class MaterialAppBar
     }
 
     /// <summary>Creates a medium flexible app bar, collapsing from 112 pixels to the 64-pixel small bar.</summary>
-    public static Node MediumFlexible(Node title, Node? navigation = null, Node? actions = null, Node? subtitle = null,
+    internal static Node MediumFlexible(Node title, Node? navigation = null, Node? actions = null, Node? subtitle = null,
         MaterialAppBarScrollBehavior? scrollBehavior = null, string accessibleName = "App bar") =>
         Build(title, navigation, actions, null, 64, subtitle is null ? 112 : 136, scrollBehavior, accessibleName, subtitle);
 
     /// <summary>Creates a large flexible app bar, collapsing from 152 pixels to the 64-pixel small bar.</summary>
-    public static Node LargeFlexible(Node title, Node? navigation = null, Node? actions = null, Node? subtitle = null,
+    internal static Node LargeFlexible(Node title, Node? navigation = null, Node? actions = null, Node? subtitle = null,
         MaterialAppBarScrollBehavior? scrollBehavior = null, string accessibleName = "App bar") =>
         Build(title, navigation, actions, null, 64, subtitle is null ? 120 : 152, scrollBehavior, accessibleName, subtitle);
 
     /// <summary>Creates a medium flexible app bar with caller-owned expanded and compact title slots.</summary>
-    public static Node MediumFlexibleWithTitles(Node expandedTitle, Node compactTitle, Node? navigation = null,
+    internal static Node MediumFlexibleWithTitles(Node expandedTitle, Node compactTitle, Node? navigation = null,
         Node? actions = null, Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null,
         string accessibleName = "App bar") =>
         Build(expandedTitle, navigation, actions, null, 64, subtitle is null ? 112 : 136,
             scrollBehavior, accessibleName, subtitle, compactTitle);
 
     /// <summary>Creates a large flexible app bar with caller-owned expanded and compact title slots.</summary>
-    public static Node LargeFlexibleWithTitles(Node expandedTitle, Node compactTitle, Node? navigation = null,
+    internal static Node LargeFlexibleWithTitles(Node expandedTitle, Node compactTitle, Node? navigation = null,
         Node? actions = null, Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null,
         string accessibleName = "App bar") =>
         Build(expandedTitle, navigation, actions, null, 64, subtitle is null ? 120 : 152,
             scrollBehavior, accessibleName, subtitle, compactTitle);
 
     /// <summary>Creates a compact search app bar with caller-provided search field and optional navigation/actions.</summary>
-    public static Node Search(Node searchField, Node? navigation = null, Node? actions = null,
+    internal static Node Search(Node searchField, Node? navigation = null, Node? actions = null,
         string accessibleName = "Search app bar") => Build(searchField, navigation, actions, null, 64, 64, null, accessibleName);
 
     private static Node Build(Node title, Node? navigation, Node? actions, Node? search, float collapsed, float expanded,

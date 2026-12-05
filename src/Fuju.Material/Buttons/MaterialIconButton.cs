@@ -48,26 +48,26 @@ public static class MaterialIconButton
             false, false, onClick, null, null, height, iconSize, visualWidth);
     }
     /// <summary>A standard, transparent icon button.</summary>
-    public static Node Standard(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Create(MaterialButtonVariant.Text, name, icon, onClick, size, shape, width);
+    internal static Node Standard(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Create(MaterialButtonVariant.Text, name, icon, onClick, size, shape, width);
     /// <summary>An elevated icon button.</summary>
     /// <summary>A filled icon button.</summary>
-    public static Node Filled(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Create(MaterialButtonVariant.Filled, name, icon, onClick, size, shape, width);
+    internal static Node Filled(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Create(MaterialButtonVariant.Filled, name, icon, onClick, size, shape, width);
     /// <summary>A filled tonal icon button.</summary>
-    public static Node FilledTonal(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Create(MaterialButtonVariant.FilledTonal, name, icon, onClick, size, shape, width);
+    internal static Node FilledTonal(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Create(MaterialButtonVariant.FilledTonal, name, icon, onClick, size, shape, width);
     /// <summary>An outlined icon button.</summary>
-    public static Node Outlined(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Create(MaterialButtonVariant.Outlined, name, icon, onClick, size, shape, width);
+    internal static Node Outlined(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Create(MaterialButtonVariant.Outlined, name, icon, onClick, size, shape, width);
 
     /// <summary>A standard icon toggle button.</summary>
-    public static Node StandardToggle(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Toggle(MaterialButtonVariant.Text, name, icon, isChecked, onCheckedChange, size, shape, width);
+    internal static Node StandardToggle(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Toggle(MaterialButtonVariant.Text, name, icon, isChecked, onCheckedChange, size, shape, width);
     /// <summary>A filled icon toggle button.</summary>
-    public static Node FilledToggle(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Toggle(MaterialButtonVariant.Filled, name, icon, isChecked, onCheckedChange, size, shape, width);
+    internal static Node FilledToggle(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Toggle(MaterialButtonVariant.Filled, name, icon, isChecked, onCheckedChange, size, shape, width);
     /// <summary>A filled tonal icon toggle button.</summary>
-    public static Node FilledTonalToggle(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Toggle(MaterialButtonVariant.FilledTonal, name, icon, isChecked, onCheckedChange, size, shape, width);
+    internal static Node FilledTonalToggle(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Toggle(MaterialButtonVariant.FilledTonal, name, icon, isChecked, onCheckedChange, size, shape, width);
     /// <summary>An outlined icon toggle button.</summary>
-    public static Node OutlinedToggle(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Toggle(MaterialButtonVariant.Outlined, name, icon, isChecked, onCheckedChange, size, shape, width);
+    internal static Node OutlinedToggle(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Toggle(MaterialButtonVariant.Outlined, name, icon, isChecked, onCheckedChange, size, shape, width);
 
     /// <summary>Creates a momentary treatment; use the named factories for the usual variants.</summary>
-    public static Node Create(MaterialButtonVariant variant, string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform)
+    internal static Node Create(MaterialButtonVariant variant, string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("An accessible name is required for an icon button.", nameof(name));
         ArgumentNullException.ThrowIfNull(icon);
@@ -77,7 +77,7 @@ public static class MaterialIconButton
     }
 
     /// <summary>Creates a toggle treatment; its accessible name describes its action.</summary>
-    public static Node Toggle(MaterialButtonVariant variant, string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform)
+    internal static Node Toggle(MaterialButtonVariant variant, string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("An accessible name is required for an icon button.", nameof(name));
         ArgumentNullException.ThrowIfNull(icon);

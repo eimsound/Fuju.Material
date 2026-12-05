@@ -24,15 +24,15 @@ sealed partial class ButtonGroupsPage : Component
             Column(Row(StandardActions().Width(180), Spacer().Grow()),
                 Text(() => LastAction).Wrap()).Gap(12)),
         Example("Connected toggles",
-            MaterialButtonGroup.ConnectedToggle(
-                new MaterialButtonGroupItem(MaterialButton.FilledToggle("Bold", () => Bold, value => Bold = value), () => Bold),
-                new MaterialButtonGroupItem(MaterialButton.FilledToggle("Italic", () => Italic, value => Italic = value), () => Italic))));
+            MaterialUI.ConnectedToggleButtonGroup(
+                new MaterialButtonGroupItem(MaterialUI.FilledToggleButton("Bold", () => Bold, value => Bold = value), () => Bold),
+                new MaterialButtonGroupItem(MaterialUI.FilledToggleButton("Italic", () => Italic, value => Italic = value), () => Italic))));
 
-    private Node StandardActions() => MaterialButtonGroup.StandardWithOverflow(
+    private Node StandardActions() => MaterialUI.ButtonGroupWithOverflow(
         [
-            new MaterialButtonGroupAction(MaterialButton.Filled("Copy", () => LastAction = "Copied"), "Copy", () => LastAction = "Copied"),
-            new MaterialButtonGroupAction(MaterialButton.FilledTonal("Paste", () => LastAction = "Pasted"), "Paste", () => LastAction = "Pasted"),
-            new MaterialButtonGroupAction(MaterialButton.Outlined("Cut", () => LastAction = "Cut"), "Cut", () => LastAction = "Cut"),
+            new MaterialButtonGroupAction(MaterialUI.FilledButton("Copy", () => LastAction = "Copied"), "Copy", () => LastAction = "Copied"),
+            new MaterialButtonGroupAction(MaterialUI.FilledTonalButton("Paste", () => LastAction = "Pasted"), "Paste", () => LastAction = "Pasted"),
+            new MaterialButtonGroupAction(MaterialUI.OutlinedButton("Cut", () => LastAction = "Cut"), "Cut", () => LastAction = "Cut"),
         ],
         Icons.MoreVert);
 }

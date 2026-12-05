@@ -22,7 +22,7 @@ change, not as a separate example.
   Escape, outside dismissal), `SemanticRole.ComboBox` named by the label with the selected option as its value, a
   chevron that turns over on `SpatialFast` while the menu is open, and focus returning to the field after a selection.
   `MaterialTextFieldNode`'s icon slot now takes any node (`SetSlot`), which is what lets the moving chevron live there.
-- API: `MaterialExposedDropdownMenu.Filled/Outlined/Create(variant, selectedIndex, onSelected, options, label, name, testId)`.
+- API: `MaterialUI.FilledExposedDropdownMenu/Outlined/Create(variant, selectedIndex, onSelected, options, label, name, testId)`.
 - Tests: `MaterialExposedDropdownMenuTests` — value/role/name, options in the menu, selection written once with focus
   return, keyboard open/arrow/select, out-of-range index showing an empty field, chevron frames, RTL mirroring.
 - Remaining: the menu is the core flyout's single-level list, so grouped options and per-option supporting text wait on
@@ -39,7 +39,7 @@ change, not as a separate example.
 
 ### [~] Secure text field
 - Reference: `SecureTextField.kt:128` (`TextObfuscationMode`, reveal affordance).
-- Landed: `MaterialTextField.FilledPassword` / `OutlinedPassword` over the core's password editor — bullets (U+25CF),
+- Landed: `MaterialUI.FilledPasswordTextField` / `OutlinedPassword` over the core's password editor — bullets (U+25CF),
   `PasswordInput` role, the password kept out of the semantic value, no copy or cut on the document, the IME told it is
   a password, and the field's own clear button suppressed.
 - Adaptation on record: reveal is the core's **hold-to-reveal** button (WinUI `Peek`), not the reference's click-to-
@@ -101,11 +101,11 @@ change, not as a separate example.
 ### [x] `MaterialSurface`
 - Reference: `Surface.kt:100,202,335,470` (passive, clickable, selectable; shape, colour, content colour, tonal
   elevation, shadow, border).
-- Landed: `MaterialSurface.Create(content)` with `.Fill/.Content/.Corner/.Tonal/.Shadow/.Border`, and
-  `MaterialSurface.Clickable(surface, onClick, name)` / `.Selectable(surface, isSelected, onSelected, name, role)` over
+- Landed: `MaterialUI.Surface(content)` with `.Fill/.Content/.Corner/.Tonal/.Shadow/.Border`, and
+  `MaterialUI.ClickableSurface(surface, onClick, name)` / `.Selectable(surface, isSelected, onSelected, name, role)` over
   the shared `MaterialRipple` and the package's focus ring. Tonal elevation follows
   `ColorScheme.surfaceColorAtElevation`: the surface-tint role over the surface role at `((4.5·ln(depth+1))+2)%`, applied
-  only when the background *is* the surface role, as Compose does. `MaterialSurface.ContentColorFor` pairs background and
+  only when the background *is* the surface role, as Compose does. `MaterialUI.SurfaceContentColor` pairs background and
   content roles.
 - Tests: `MaterialSurfaceTests` — fill and paired content role, the tonal tint and its surface-only rule, the corner and
   border, the pairing table, a clickable button's semantics and press indication, a selectable surface's state, and the
@@ -127,7 +127,7 @@ change, not as a separate example.
 - Reference: `Scaffold.kt:87` and its `ScaffoldLayout`: the FAB 16 dp from the edge and above the bottom bar (or over it
   for `EndOverlay`), the snackbar centred above whichever of the FAB and the bar comes last, and the bars' heights handed
   to the content as padding.
-- Landed: `MaterialScaffold.Create(content)` with `WithTopBar`, `WithBottomBar`, `WithFab(position)`, `WithSnackbar` (a
+- Landed: `MaterialUI.Scaffold(content)` with `WithTopBar`, `WithBottomBar`, `WithFab(position)`, `WithSnackbar` (a
   tracked read, so a host that shows and hides one lays the scaffold out again) and `BarsPadding`.
 - Adaptation on record: the content is laid out *in the space the bars leave* rather than at the window origin with
   padding, because these bars are opaque window furniture and Fuju clips a child to its parent. Compose's FAB and
@@ -148,7 +148,7 @@ change, not as a separate example.
   sheets carry none, as the reference's side sheets do not.
 - The sheet's measurements are **options**: `MaterialSheetMetrics(peekHeight:, expandedShare:, retractShare:)`, with the
   Material numbers as its defaults (peek **SheetPeekHeight 56 dp** from `SheetDefaults.kt`, expanded .9, retract .65).
-  `MaterialBottomSheet.Standard` and `MaterialBottomSheet.Show` take them; `With(...)` replaces one at a time.
+  `MaterialUI.BottomSheet` and `MaterialUI.ModalBottomSheet` take them; `With(...)` replaces one at a time.
 - **Both sheets are freely resizable** (ours, on the user's direction, against the reference): Compose settles a
   released drag on its anchors — `PositionalThreshold 56 dp`, else `VelocityThreshold 125 dp/s`, else back where it
   started — so a sheet is always fully open or fully shut. Here a drag leaves the sheet at the height it was released
@@ -210,7 +210,7 @@ change, not as a separate example.
   - `DropdownMenuGroupLabel`: `labelLarge`, minimum height 32 dp, padding start 12 / end 4, minimum width 112, and it is
     group furniture rather than an item, so traversal skips it.
   - `MenuDefaults.GroupSpacing` is 2 dp and `groupShape(index, count)` picks leading/middle/trailing/standalone shapes.
-- Landed: `MaterialMenus.Item(..., supporting:, trailing:)`. The core entry carries a label, an icon and an accelerator
+- Landed: `MaterialUI.MenuItem(..., supporting:, trailing:)`. The core entry carries a label, an icon and an accelerator
   only, so the extra lines live beside it in a side table keyed by the entry, and `MaterialMenuPresenter.Item` lays out
   the items that carry them: the label and the supporting line share a column, the trailing text sits at the row's
   logical end (mirroring with the row in RTL), and both use the reference's typography tokens.
@@ -270,7 +270,7 @@ change, not as a separate example.
   `WideNavigationRailValue { Collapsed, Expanded }` with `expand`, `collapse`, `toggle`, `snapTo`, a target and a current
   value.
 - Landed: `MaterialWideNavigationRailValue`, `MaterialWideNavigationRailState` (target, current, is-animating, the four
-  moves) and `MaterialNavigationRail.Wide(...)`, which drives the existing animated rail from the state. The rail's
+  moves) and `MaterialUI.WideNavigationRail(...)`, which drives the existing animated rail from the state. The rail's
   container follows the width — surface to surface container, corner 0 to 16 — for the animated rail as it moves and for
   the static expanded form.
 - Ours: the collapsed rail keeps its labels (the reference shows icons alone), and the expanded shadow (level 2) is left
@@ -281,7 +281,7 @@ change, not as a separate example.
 
 ### [x] App bar: centred small title
 - Reference: `AppBar.kt`'s `CenterAlignedTopAppBar`, with `TopAppBarHorizontalPadding` 4 and the flexible title inset.
-- Landed: `MaterialAppBar.SmallCentered(...)`. A small layout places the title at the bar's own centre first and then the
+- Landed: `MaterialUI.CenterAlignedSmallAppBar(...)`. A small layout places the title at the bar's own centre first and then the
   navigation icon and actions over it at the two ends, so a wider slot narrows the title rather than moving it; both slots
   keep their own heights. `CollapsedHeight` (64), `HorizontalPadding` (4) and `SlotReserve` (a 48 dp icon plus the title's
   inset) sit on the control, named for their source.
@@ -294,7 +294,7 @@ change, not as a separate example.
   actions: the items sit along the axis while they fit, `maxItemCount` caps how many show — the last place belongs to the
   overflow indicator — and the rest are offered in the menu that indicator opens (`AppBarOverflowIndicator`, a MoreVert
   icon button).
-- Landed: `MaterialAppBarItem` (an action, or a custom node the caller draws) and `MaterialAppBarRow.Row` / `.Column` with
+- Landed: `MaterialAppBarItem` (an action, or a custom node the caller draws) and `MaterialUI.AppBarRow` / `.Column` with
   `maxItems`. One layout measures each item, keeps what the length allows and shows the overflow indicator, whose menu is
   built from the items the row could not show.
 - Ours: the items are plain icon buttons rather than a DSL scope of composables, and an item's menu entry invokes the same
@@ -312,12 +312,12 @@ change, not as a separate example.
 
   | Composables | Host and shape | Ours |
   | --- | --- | --- |
-  | `SearchBar` (expressive) | one field whose surface **grows and morphs** from the field's pill (corner 28) to `fullScreenShape` (CornerNone), content under a divider; driven by `SearchBarState` | ✅ `MaterialSearchBar.SearchBar` |
+  | `SearchBar` (expressive) | one field whose surface **grows and morphs** from the field's pill (corner 28) to `fullScreenShape` (CornerNone), content under a divider; driven by `SearchBarState` | ✅ `MaterialUI.SearchBar` |
   | `ExpandedFullScreenSearchBar`, `ExpandedFullScreenContainedSearchBar` | the same, pre-expanded and dialog-hosted | ✅ `MaterialFullScreenSearch` (FullScreen / Contained) |
-  | `DockedSearchBar` (expressive) | its own `Surface` + `Column`: field, `HorizontalDivider` in `Outline`, and a *bounded* table `heightIn(min(min(240, cap), cap))` with `cap = 2/3` of the window; width `SearchBarMinWidth` 360 | ✅ `MaterialSearchBar.DockedSearchBar` |
-  | `ExpandedDockedSearchBarWithGap` | **dialog/popup-hosted** (`PopupProperties(focusable = true)`): the field with a separate dropdown surface, `dockedDropdownShape` 12, `dockedDropdownGapSize` 2, scrim, table capped at **1/2** the window with a 240 floor | ✅ `MaterialSearchBar.DockedSearchBarWithGap` — the numbers match to the token |
+  | `DockedSearchBar` (expressive) | its own `Surface` + `Column`: field, `HorizontalDivider` in `Outline`, and a *bounded* table `heightIn(min(min(240, cap), cap))` with `cap = 2/3` of the window; width `SearchBarMinWidth` 360 | ✅ `MaterialUI.DockedSearchBar` |
+  | `ExpandedDockedSearchBarWithGap` | **dialog/popup-hosted** (`PopupProperties(focusable = true)`): the field with a separate dropdown surface, `dockedDropdownShape` 12, `dockedDropdownGapSize` 2, scrim, table capped at **1/2** the window with a 240 floor | ✅ `MaterialUI.DockedSearchBarWithGap` — the numbers match to the token |
   | `ExpandedDockedSearchBar` | the bounded-table form, pre-expanded | ✅ `MaterialSearchBarState` starts a bar expanded |
-  | `TopSearchBar` / `AppBarWithSearch` | the field inside an app bar row, 4/8 paddings, field 360–720 | ✅ `MaterialSearchBar.TopSearchBar` |
+  | `TopSearchBar` / `AppBarWithSearch` | the field inside an app bar row, 4/8 paddings, field 360–720 | ✅ `MaterialUI.TopSearchBar` |
   | baseline `SearchBar` / `DockedSearchBar` (`expanded`/`onExpandedChange`) | the pre-expressive APIs | — |
 
 - So this package's docked search bar mirrors `ExpandedDockedSearchBarWithGap`, whose dropdown gap, shape and half-height
@@ -325,7 +325,7 @@ change, not as a separate example.
   `DockedSearchBar` are separate implementations rather than one component with a flag, and the with-gap form is a
   dialog-hosted composable of its own.
 - Missing, in the order they would be worth adding:
-  1. ✅ **`SearchBar`** — `MaterialSearchBar.SearchBar(...)` returns `MaterialSearchBarMorphNode`: the field in the page
+  1. ✅ **`SearchBar`** — `MaterialUI.SearchBar(...)` returns `MaterialSearchBarMorphNode`: the field in the page
      grows into a search view filling the window and shrinks back into the page. It is one field node for both states — it
      moves into the surface and back — so text, caret and input state carry across and no keystroke is dropped. Grown, it
      uses the same `MaterialSearchHeader` as the full-screen search (Back in the 48 dp slot, field 16 dp in), so the two
@@ -337,11 +337,11 @@ change, not as a separate example.
      pointer release, because the press is what focuses the field.
   2. ✅ **`SearchBarState`**: `MaterialSearchBarValue { Collapsed, Expanded }` and `MaterialSearchBarState` with
      `TargetValue`, `CurrentValue`, `Progress`, `IsAnimating`, `Expand`, `Collapse`, `Toggle` and `SnapTo`, which
-     `MaterialSearchBar.Create(..., state)` takes. The bar then expands because the state says so rather than when its
+     `MaterialUI.DockedSearchBarWithGap(..., state)` takes. The bar then expands because the state says so rather than when its
      field is focused, reports the progress it draws back to the state, and an invalid value is refused. Without a state
      it behaves as before. Ours: the reference's moves are suspending (`animateToExpanded`/`animateToCollapsed`/
      `snapTo(fraction)`), where these start the bar's own animation and return.
-  3. ✅ **`DockedSearchBar`** as the single-surface, divider, two-thirds form: `MaterialSearchBar.Docked(...)` and its
+  3. ✅ **`DockedSearchBar`** as the single-surface, divider, two-thirds form: `MaterialUI.DockedSearchBar(...)` and its
      `MaterialDockedSearchBarNode`. One container on the surface container role with `DockedContainerShape`'s 28 dp corner,
      between `SearchBarMinWidth` 360 and `SearchBarMaxWidth` 720 wide, the field at 56 dp, a divider in `Outline` while it is
      open, and a table from `min(DockedExpandedTableMinHeight 240, cap)` to `cap = 2/3` of the window. The bar is clipped so
@@ -377,8 +377,8 @@ change, not as a separate example.
   field growing beside a fixed 48 dp slot so the text does not jump. Only where the results go differs (a bounded table on
   the page, or the window), which is the difference between the two forms in the reference too.
 - The API follows the reference's names: `MaterialSearchBarDefaults` (the measurements, shapes and colours of
-  `SearchBarDefaults` and its tokens, public), `MaterialSearchBar.DockedSearchBar` (`DockedSearchBar`),
-  `MaterialSearchBar.DockedSearchBarWithGap` (`ExpandedDockedSearchBarWithGap`), `MaterialSearchBar.TopSearchBar`
+  `SearchBarDefaults` and its tokens, public), `MaterialUI.DockedSearchBar` (`DockedSearchBar`),
+  `MaterialUI.DockedSearchBarWithGap` (`ExpandedDockedSearchBarWithGap`), `MaterialUI.TopSearchBar`
   (`TopSearchBar`, a field in an app bar row) and `MaterialSearchBarState.SnapTo(float fraction)` beside the value form.
   `Create` and `Docked` stay as aliases so nothing that used them breaks.
 - One component draws the closed search wherever it stands: `MaterialSearchPill` (the container, a 48 dp slot with the glyph,
@@ -406,7 +406,7 @@ change, not as a separate example.
   `WideNavigationRailValue { Collapsed, Expanded }` with `expand`, `collapse`, `toggle`, `snapTo`, a target and a current
   value.
 - Landed: `MaterialWideNavigationRailValue`, `MaterialWideNavigationRailState` (target, current, is-animating, the four
-  moves) and `MaterialNavigationRail.Wide(...)`, which drives the existing animated rail from the state. The rail's
+  moves) and `MaterialUI.WideNavigationRail(...)`, which drives the existing animated rail from the state. The rail's
   container follows the width — surface to surface container, corner 0 to 16 — for the animated rail as it moves and for
   the static expanded form.
 - Ours: the collapsed rail keeps its labels (the reference shows icons alone), and the expanded shadow (level 2) is left
@@ -417,7 +417,7 @@ change, not as a separate example.
 
 ### [x] App bar: centred small title
 - Reference: `AppBar.kt`'s `CenterAlignedTopAppBar`, with `TopAppBarHorizontalPadding` 4 and the flexible title inset.
-- Landed: `MaterialAppBar.SmallCentered(...)`. A small layout places the title at the bar's own centre first and then the
+- Landed: `MaterialUI.CenterAlignedSmallAppBar(...)`. A small layout places the title at the bar's own centre first and then the
   navigation icon and actions over it at the two ends, so a wider slot narrows the title rather than moving it; both slots
   keep their own heights. `CollapsedHeight` (64), `HorizontalPadding` (4) and `SlotReserve` (a 48 dp icon plus the title's
   inset) sit on the control, named for their source.
@@ -430,7 +430,7 @@ change, not as a separate example.
   actions: the items sit along the axis while they fit, `maxItemCount` caps how many show — the last place belongs to the
   overflow indicator — and the rest are offered in the menu that indicator opens (`AppBarOverflowIndicator`, a MoreVert
   icon button).
-- Landed: `MaterialAppBarItem` (an action, or a custom node the caller draws) and `MaterialAppBarRow.Row` / `.Column` with
+- Landed: `MaterialAppBarItem` (an action, or a custom node the caller draws) and `MaterialUI.AppBarRow` / `.Column` with
   `maxItems`. One layout measures each item, keeps what the length allows and shows the overflow indicator, whose menu is
   built from the items the row could not show.
 - Ours: the items are plain icon buttons rather than a DSL scope of composables, and an item's menu entry invokes the same
@@ -459,7 +459,7 @@ change, not as a separate example.
 ### [x] List item single-choice mode
 - Reference: the pinned source's `ListItem` takes no role — a caller passes `Modifier.selectable` with the one it wants —
   so the two roles this package needs are named factories, which is **ours**.
-- Landed: `MaterialListItem.Radio(...)`, the same row as `Selectable` announced as a radio button.
+- Landed: `MaterialUI.RadioListItem(...)`, the same row as `Selectable` announced as a radio button.
 - Tests: `ASingleChoiceListAnnouncesRadioButtons`.
 
 ### [x] Checkbox error state
@@ -477,7 +477,7 @@ change, not as a separate example.
   reference's thirty-five), `MaterialPolygonMorph` (from `Morph.kt` with its measuring and feature mapping) and
   `MaterialCornerRounding`, all in `src/Fuju.Material/Shapes/`.
 - The loading indicator draws its sequence from the family; `MaterialSurface.Shape`, `MaterialCard`'s shaped overloads,
-  `MaterialFab.Shaped`, both sheets and `MaterialToggleButtonLook.Shape` take a polygon.
+  `MaterialUI.ShapedFab`, both sheets and `MaterialToggleButtonLook.Shape` take a polygon.
 - Ours: the corner tokens are `MaterialCorners` now (they held the name `MaterialShapes`), a shaped component paints nothing
   outside its outline and shows its press as the shape's state layer, and a shaped toggle keeps one shape rather than morphing
   corners.
@@ -514,10 +514,10 @@ change, not as a separate example.
 
 ## Phase 9 — motion
 
-Ordered as they are worth doing: the scroll picker completes a component, the parallax completes the carousel, and the FAB's
-scroll transform refines one that already works.
+Ordered as they are worth doing: the parallax completes the carousel, and the FAB's scroll transform refines one that already
+works.
 
-### The wheels and the other forms are one value
+### ✅ The wheels and the other forms are one value
 - A wheel that is away from the tree cannot animate, so the option it was asked for is recorded on the state and it mounts on that
   one rather than on the position it left. Laying a wheel out is what puts the numbers on it, so the picker lays the wheels out when
   it shows them; a wheel that is away takes its target at layout, and one that is still moving lays out where it has reached.
@@ -572,7 +572,7 @@ scroll transform refines one that already works.
 - Tests: an item's offset and scale follow its distance from the leading edge; reduced motion draws every item flat.
 
 ### ✅ `SwipeToDismissBox`
-- `MaterialSwipeToDismissBox.Create(state, content, background, onDismiss, enableStartToEnd, enableEndToStart,
+- `MaterialUI.SwipeToDismissBox(state, content, background, onDismiss, enableStartToEnd, enableEndToStart,
   gesturesEnabled)` and `MaterialSwipeToDismissBoxState`, from `SwipeToDismissBox.kt`: the row drags over its background and
   settles in place or dismisses, past `positionalThreshold` (56 dp) or faster than `DismissVelocityThreshold` (125 dp/s).
   The settle is AnchoredDraggableDefaults.SnapAnimationSpec's 300 ms tween, `onDismiss` runs once when the row comes to rest
@@ -646,7 +646,7 @@ is built; this list is what to add to the Gallery once it exists.
 | Sliders | continuous, discrete, range, vertical, centered, XS–XL sizes, a caller's own geometry with two probes driving the handle's length and the track's thickness live, inset icon, value label, disabled (continuous with an icon, discrete, range and centred) | custom thumb and track painters (not implemented) |
 | Text fields | filled, outlined with adornments, error, multiline, read-only, counter, label above, secure field, exposed dropdown | — |
 | Search | `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, a state-driven bar, contained and full-screen | — |
-| Time picker | clock and input in 12/24 hour, dialog draft | scroll picker (not implemented) |
+| Time picker | clock, input and scroll in 12/24 hour, dialog draft | — |
 | Date picker | single and range, text input, docked, modal | range text input, full-screen dialog |
 | Navigation bar | standard and short, labels-for-selection, responsive arrangements | — |
 | Navigation rail | collapsed, animated, expanded, wide with a state, modal expanded | — |
@@ -669,6 +669,15 @@ is built; this list is what to add to the Gallery once it exists.
 
 These are deliberate and should not be "fixed" by a future item:
 
+- **One factory entry, `MaterialUI`.** Controls are created only through `MaterialUI` (the skill's one static class,
+  as `FluentUI` is Fluent's), grouped by family in `src/Fuju.Material/MaterialUI/`. A family's own type keeps its
+  public constants, nested enums and metrics (`MaterialButton.TouchTargetSize`, `MaterialFab.ColorPreset`,
+  `MaterialFullScreenSearch.Expansion`) but its factories are `internal`; the only public way to create a control is
+  `MaterialUI`. Method names follow the reference's vocabulary rather than the old family-first names:
+  `FilledButton`, `OutlinedTextField`, `NavigationRail`, `ModalBottomSheet`, `AttachBadge`.
+- **Two name collisions, resolved by the reference.** `MaterialButton.Toggle` is `MaterialUI.ButtonToggle` while
+  `MaterialToggleButton.Create` is `MaterialUI.ToggleButton`, because Compose's `ToggleButton` is the latter;
+  `MaterialSearchBar.Create` was the old name of `DockedSearchBarWithGap`, so it forwards to that one name.
 - **Chip input width floor is 96 px**, above the official 88 dp, so the remove action keeps its own 48×48 target
   (recorded in `MaterialDesignReference.md`).
 - **Text field label transition swaps text styles** instead of interpolating glyph metrics, because the core exposes no

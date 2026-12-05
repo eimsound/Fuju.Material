@@ -254,7 +254,7 @@ continuous rounded-polygon rendering.
 `tokens/TimePickerTokens.kt` defines a 256 logical pixel clock face, 48 pixel selector handle, 2 pixel selector track,
 8 pixel centre marker, 96 by 80 pixel hour/minute segments and 52 by 80 pixel vertical period selector. The dial uses
 `SurfaceContainerHighest`, `Primary` and `OnPrimary`; selected time segments use `PrimaryContainer` and
-`OnPrimaryContainer`; selected AM/PM uses `TertiaryContainer` and `OnTertiaryContainer`. `Material3TimePickerTokens`
+`OnPrimaryContainer`; selected AM/PM uses `TertiaryContainer` and `OnTertiaryContainer`. `MaterialTimePickerTokens`
 aliases these roles with explicit system high-contrast mappings. `MaterialTimePickerState` stores canonical 24-hour
 time and separately tracks partial input, preserving the last valid value when the edit is invalid.
 

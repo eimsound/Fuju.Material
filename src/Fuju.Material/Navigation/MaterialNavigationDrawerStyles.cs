@@ -1,6 +1,7 @@
 using Fuju.Graphics;
 using Fuju.Styling;
 using Fuju.Theming;
+using static Fuju.Material.MaterialStyle;
 using static Fuju.UI;
 
 namespace Fuju.Material;
@@ -62,5 +63,4 @@ public static class MaterialNavigationDrawerStyles
             .Hover(s => s.Background(ActiveHoverLayer)).Pressed(s => s.Background(ActivePressedLayer)))
         : s_item ??= Freeze(new Style().CornerRadius(MaterialCorners.Full).Transition(StyleProperties.Background, MaterialMotion.EffectsDefault)
             .Hover(s => s.Background(HoverLayer)).Pressed(s => s.Background(PressedLayer)));
-    private static Style Freeze(Style s) { s.Freeze(); return s; }
 }

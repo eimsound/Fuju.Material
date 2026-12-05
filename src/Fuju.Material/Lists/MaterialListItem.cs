@@ -10,12 +10,12 @@ namespace Fuju.Material;
 public static class MaterialListItem
 {
     /// <summary>Builds a non-interactive item with leading, supporting and trailing content slots.</summary>
-    public static Node Create(Node headline, Node? leading = null, Node? supporting = null, Node? trailing = null,
+    internal static Node Create(Node headline, Node? leading = null, Node? supporting = null, Node? trailing = null,
         Node? overline = null, bool segmented = false, bool enabled = true) =>
         Build(headline, leading, supporting, trailing, overline, null, null, segmented, enabled);
 
     /// <summary>Builds an interactive selectable item backed by reactive checked state.</summary>
-    public static Node Selectable(Node headline, Func<bool> isSelected, Action<bool> setSelected,
+    internal static Node Selectable(Node headline, Func<bool> isSelected, Action<bool> setSelected,
         Node? leading = null, Node? supporting = null, Node? trailing = null, Node? overline = null,
         bool segmented = false, bool enabled = true, string? accessibleName = null) =>
         BuildSelectable(headline, isSelected, setSelected, leading, supporting, trailing, overline, segmented, enabled,
@@ -29,7 +29,7 @@ public static class MaterialListItem
     /// Ours: the pinned source's <c>ListItem</c> takes no selection role — a caller passes <c>Modifier.selectable</c> with
     /// the role it wants — so this package offers the two roles it needs as named factories.
     /// </remarks>
-    public static Node Radio(Node headline, Func<bool> isSelected, Action<bool> setSelected,
+    internal static Node Radio(Node headline, Func<bool> isSelected, Action<bool> setSelected,
         Node? leading = null, Node? supporting = null, Node? trailing = null, Node? overline = null,
         bool segmented = false, bool enabled = true, string? accessibleName = null) =>
         BuildSelectable(headline, isSelected, setSelected, leading, supporting, trailing, overline, segmented, enabled,
@@ -48,13 +48,13 @@ public static class MaterialListItem
     }
 
     /// <summary>Creates a non-interactive group heading.</summary>
-    public static Node Heading(string label) =>
+    internal static Node Heading(string label) =>
         Text(label).TextStyle(MaterialTypography.TitleSmall).Foreground(MaterialListTokens.Supporting)
             .Padding(new Insets(MaterialListTokens.HorizontalPadding, 16, MaterialListTokens.HorizontalPadding, 8))
             .Role(SemanticRole.Heading).AccessibleName(label);
 
     /// <summary>Groups items continuously with standard spacing, or with the compact segmented gap.</summary>
-    public static Node Group(bool segmented, params Node[] items)
+    internal static Node Group(bool segmented, params Node[] items)
     {
         ArgumentNullException.ThrowIfNull(items);
         return Column(items).Gap(segmented ? MaterialListTokens.SegmentedGap : 0).AlignItems(Align.Stretch).Role(SemanticRole.List);

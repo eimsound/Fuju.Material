@@ -103,7 +103,7 @@ public sealed class MaterialSnackbarTests
     [TestMethod]
     public void StandaloneActionRequiresCallbackButHostActionMayCompleteWithoutOne()
     {
-        Assert.Throws<ArgumentNullException>(() => MaterialSnackbar.Create("Deleted", "Undo"));
+        Assert.Throws<ArgumentNullException>(() => MaterialUI.Snackbar("Deleted", "Undo"));
 
         MaterialSnackbarHost host = null!;
         using UITest ui = UITest.Mount(() => Stack(host = new MaterialSnackbarHost()).Theme(MaterialTheme.Light), new Size(420, 240));
@@ -163,7 +163,7 @@ public sealed class MaterialSnackbarTests
     [TestMethod]
     public void SingleLineMessageIsVerticallyCenteredWithoutActions()
     {
-        Node snackbar = MaterialSnackbar.Create("Saved").Width(300);
+        Node snackbar = MaterialUI.Snackbar("Saved").Width(300);
         using UITest ui = UITest.Mount(() => Column(snackbar), new Size(360, 120));
         Rect surface = UITest.BoundsOf(snackbar);
         Rect message = UITest.BoundsOf(ui.FindByText("Saved"));

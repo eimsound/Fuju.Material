@@ -28,7 +28,7 @@ public sealed class MaterialScaffoldTests
     public void TheBarsTakeTheirRowsAndTheContentFillsBetweenThem()
     {
         Node content = Stack();
-        MaterialScaffoldNode scaffold = MaterialScaffold.Create(content)
+        MaterialScaffoldNode scaffold = MaterialUI.Scaffold(content)
             .WithTopBar(Bar(64))
             .WithBottomBar(Bar(80));
         using UITest ui = Show(scaffold);
@@ -47,7 +47,7 @@ public sealed class MaterialScaffoldTests
     [TestMethod]
     public void TheFabSitsAtTheLogicalEndAboveTheBottomBar()
     {
-        MaterialScaffoldNode scaffold = MaterialScaffold.Create(Stack()).WithBottomBar(Bar(80)).WithFab(Fab());
+        MaterialScaffoldNode scaffold = MaterialUI.Scaffold(Stack()).WithBottomBar(Bar(80)).WithFab(Fab());
         using UITest ui = Show(scaffold);
         ui.RunUntilIdle();
 
@@ -60,7 +60,7 @@ public sealed class MaterialScaffoldTests
     [TestMethod]
     public void EndOverlayPutsTheFabOverTheBottomBar()
     {
-        MaterialScaffoldNode scaffold = MaterialScaffold.Create(Stack()).WithBottomBar(Bar(80))
+        MaterialScaffoldNode scaffold = MaterialUI.Scaffold(Stack()).WithBottomBar(Bar(80))
             .WithFab(Fab(), MaterialFabPosition.EndOverlay);
         using UITest ui = Show(scaffold);
         ui.RunUntilIdle();
@@ -73,7 +73,7 @@ public sealed class MaterialScaffoldTests
     [TestMethod]
     public void TheFabFollowsThePositionAndTheWindowDirection()
     {
-        MaterialScaffoldNode start = MaterialScaffold.Create(Stack()).WithFab(Fab(), MaterialFabPosition.Start);
+        MaterialScaffoldNode start = MaterialUI.Scaffold(Stack()).WithFab(Fab(), MaterialFabPosition.Start);
         using (UITest ui = Show(start))
         {
             ui.RunUntilIdle();
@@ -81,7 +81,7 @@ public sealed class MaterialScaffoldTests
                 "Start puts it 16 px from the logical start");
         }
 
-        MaterialScaffoldNode centered = MaterialScaffold.Create(Stack()).WithFab(Fab(), MaterialFabPosition.Center);
+        MaterialScaffoldNode centered = MaterialUI.Scaffold(Stack()).WithFab(Fab(), MaterialFabPosition.Center);
         using (UITest ui = Show(centered))
         {
             ui.RunUntilIdle();
@@ -89,7 +89,7 @@ public sealed class MaterialScaffoldTests
                 "Center centres it");
         }
 
-        MaterialScaffoldNode mirrored = MaterialScaffold.Create(Stack().Direction(LayoutDirection.RightToLeft))
+        MaterialScaffoldNode mirrored = MaterialUI.Scaffold(Stack().Direction(LayoutDirection.RightToLeft))
             .WithFab(Fab());
         using (UITest ui = Show(mirrored))
         {
@@ -103,7 +103,7 @@ public sealed class MaterialScaffoldTests
     [TestMethod]
     public void TheSnackbarIsCentredAboveTheFabOrTheBar()
     {
-        MaterialScaffoldNode aboveFab = MaterialScaffold.Create(Stack()).WithBottomBar(Bar(80)).WithFab(Fab())
+        MaterialScaffoldNode aboveFab = MaterialUI.Scaffold(Stack()).WithBottomBar(Bar(80)).WithFab(Fab())
             .WithSnackbar(() => Snackbar());
         using (UITest ui = Show(aboveFab))
         {
@@ -114,7 +114,7 @@ public sealed class MaterialScaffoldTests
                 snackbar.Y, 0.01f, "and sits its 12 dp inset above the FAB, which is above the bar");
         }
 
-        MaterialScaffoldNode aboveBar = MaterialScaffold.Create(Stack()).WithBottomBar(Bar(80))
+        MaterialScaffoldNode aboveBar = MaterialUI.Scaffold(Stack()).WithBottomBar(Bar(80))
             .WithSnackbar(() => Snackbar());
         using (UITest ui = Show(aboveBar))
         {
@@ -128,7 +128,7 @@ public sealed class MaterialScaffoldTests
     public void TheSnackbarSlotFollowsItsTrackedRead()
     {
         var shown = new Signal<bool>(false);
-        MaterialScaffoldNode scaffold = MaterialScaffold.Create(Stack()).WithBottomBar(Bar(80))
+        MaterialScaffoldNode scaffold = MaterialUI.Scaffold(Stack()).WithBottomBar(Bar(80))
             .WithSnackbar(() => shown.Value ? Snackbar() : null);
         using UITest ui = Show(scaffold);
         ui.RunUntilIdle();

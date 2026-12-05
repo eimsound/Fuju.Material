@@ -18,7 +18,7 @@ public sealed class MaterialSearchBarTests
         AppTheme.ReducesMotion = false;
         try
         {
-            var search = MaterialSearchBar.Create(static () => "", static _ => { }, "Search", static _ => { },
+            var search = MaterialUI.DockedSearchBarWithGap(static () => "", static _ => { }, "Search", static _ => { },
                 () => Text("Result").Padding(24));
             using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 280));
             Assert.IsTrue(ui.Focus(search.Field));
@@ -65,7 +65,7 @@ public sealed class MaterialSearchBarTests
         string? submitted = null;
         MaterialSearchBarNode search = null!;
         using UITest ui = UITest.Mount(() => Column(
-                search = MaterialSearchBar.Create(() => query, value => query = value, "Gallery search", value => submitted = value,
+                search = MaterialUI.DockedSearchBarWithGap(() => query, value => query = value, "Gallery search", value => submitted = value,
                     () => Text("Search results")))
             .Padding(16)
             .Theme(MaterialTheme.Light), new Size(480, 260));
@@ -106,12 +106,12 @@ public sealed class MaterialSearchBarTests
         MaterialSearchBarNode search = null!;
         using UITest ui = UITest.Mount(
             () => Column(
-                    MaterialButton.Filled("Before search", static () => { }),
-                    search = MaterialSearchBar.Create(() => query, value => query = value, "Search", value => submitted = value,
+                    MaterialUI.FilledButton("Before search", static () => { }),
+                    search = MaterialUI.DockedSearchBarWithGap(() => query, value => query = value, "Search", value => submitted = value,
                         () => Column(
-                            first = MaterialButton.Filled("First result", () => activated = "first"),
+                            first = MaterialUI.FilledButton("First result", () => activated = "first"),
                             Show(() => showSecond.Value,
-                                () => second = MaterialButton.Filled("Second result", () => activated = "second"),
+                                () => second = MaterialUI.FilledButton("Second result", () => activated = "second"),
                                 () => Text("No second result")))))
                 .Theme(MaterialTheme.Light),
             new Size(360, 220));
@@ -153,9 +153,9 @@ public sealed class MaterialSearchBarTests
     public void KeyboardSelectionScrollsOverflowingResultsIntoView()
     {
         string? activated = null;
-        var search = MaterialSearchBar.Create(static () => "", static _ => { }, "Search", static _ => { },
+        var search = MaterialUI.DockedSearchBarWithGap(static () => "", static _ => { }, "Search", static _ => { },
             () => Column(Enumerable.Range(1, 24).Select(index =>
-                MaterialButton.Text($"Result {index}", () => activated = $"Result {index}")).ToArray()));
+                MaterialUI.TextButton($"Result {index}", () => activated = $"Result {index}")).ToArray()));
         using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 280));
         Assert.IsTrue(ui.Focus(search.Field));
         var viewport = Descendant<ScrollViewNode>(search.Popup.Popup!.Root!);
@@ -175,8 +175,8 @@ public sealed class MaterialSearchBarTests
         MaterialSearchBarNode search = null!;
         bool activated = false;
         using UITest ui = UITest.Mount(
-            () => Column(search = MaterialSearchBar.Create(() => query, value => query = value, "Search", static _ => { },
-                    () => MaterialButton.Filled("Open result", () => activated = true)))
+            () => Column(search = MaterialUI.DockedSearchBarWithGap(() => query, value => query = value, "Search", static _ => { },
+                    () => MaterialUI.FilledButton("Open result", () => activated = true)))
                 .Width(300)
                 .Direction(LayoutDirection.RightToLeft)
                 .Padding(12)
@@ -214,7 +214,7 @@ public sealed class MaterialSearchBarTests
         string query = string.Empty;
         MaterialSearchBarNode search = null!;
         using UITest ui = UITest.Mount(
-            () => Column(search = MaterialSearchBar.Create(() => query, value => query = value, "Search", static _ => { },
+            () => Column(search = MaterialUI.DockedSearchBarWithGap(() => query, value => query = value, "Search", static _ => { },
                     () => Column(Enumerable.Range(1, 36).Select(index => Text($"Result {index}").MinHeight(36)).ToArray())))
                 .Theme(MaterialTheme.Light),
             new Size(420, 280));
@@ -249,7 +249,7 @@ public sealed class MaterialSearchBarTests
             string query = string.Empty;
             MaterialSearchBarNode search = null!;
             using UITest ui = UITest.Mount(
-                () => Column(search = MaterialSearchBar.Create(() => query, value => query = value, "Search", static _ => { },
+                () => Column(search = MaterialUI.DockedSearchBarWithGap(() => query, value => query = value, "Search", static _ => { },
                         () => Column(Enumerable.Range(1, 24).Select(index => Text($"Result {index}").MinHeight(32)).ToArray())))
                     .Theme(MaterialTheme.Light),
                 new Size(420, 280));
@@ -306,7 +306,7 @@ public sealed class MaterialSearchBarTests
         try
         {
             var state = new MaterialSearchBarState();
-            var search = MaterialSearchBar.Create(static () => "", static _ => { }, "Search", static _ => { },
+            var search = MaterialUI.DockedSearchBarWithGap(static () => "", static _ => { }, "Search", static _ => { },
                 () => Text("Result"), state);
             using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 300));
             ui.RunUntilIdle();
@@ -339,8 +339,8 @@ public sealed class MaterialSearchBarTests
         try
         {
             var state = new MaterialSearchBarState();
-            var bar = MaterialSearchBar.Docked(static () => "", static _ => { }, "Search", static _ => { },
-                () => Column(MaterialButton.Text("One", static () => { }), MaterialButton.Text("Two", static () => { })),
+            var bar = MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
+                () => Column(MaterialUI.TextButton("One", static () => { }), MaterialUI.TextButton("Two", static () => { })),
                 state);
             using UITest ui = UITest.Mount(() => Column(bar).Padding(16).Theme(MaterialTheme.Light), new Size(900, 600));
             ui.RunUntilIdle();
@@ -374,10 +374,10 @@ public sealed class MaterialSearchBarTests
         try
         {
             string? activated = null;
-            var bar = MaterialSearchBar.Docked(static () => "", static _ => { }, "Search", static _ => { },
+            var bar = MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
                 () => Column(
-                    MaterialButton.Text("First", () => activated = "first"),
-                    MaterialButton.Text("Second", () => activated = "second")));
+                    MaterialUI.TextButton("First", () => activated = "first"),
+                    MaterialUI.TextButton("Second", () => activated = "second")));
             using UITest ui = UITest.Mount(() => Column(bar).Padding(16).Theme(MaterialTheme.Light), new Size(900, 600));
             ui.RunUntilIdle();
             Assert.IsTrue(ui.Focus(bar.Field));
@@ -400,8 +400,8 @@ public sealed class MaterialSearchBarTests
         AppTheme.ReducesMotion = false;
         try
         {
-            var bar = MaterialSearchBar.Docked(static () => "", static _ => { }, "Search", static _ => { },
-                () => Column(MaterialButton.Text("One", static () => { })), new MaterialSearchBarState());
+            var bar = MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
+                () => Column(MaterialUI.TextButton("One", static () => { })), new MaterialSearchBarState());
             using UITest ui = UITest.Mount(() => Column(bar).Padding(16), new Size(900, 600));
             ui.RunUntilIdle();
             Assert.IsTrue(ui.Focus(bar.Field));
@@ -435,9 +435,9 @@ public sealed class MaterialSearchBarTests
         foreach (bool docked in new[] { true, false })
         {
             Node bar = docked
-                ? MaterialSearchBar.Docked(static () => "", static _ => { }, "Search", static _ => { },
+                ? MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
                     () => Column(Text("One")))
-                : MaterialSearchBar.Create(static () => "", static _ => { }, "Search", static _ => { },
+                : MaterialUI.DockedSearchBarWithGap(static () => "", static _ => { }, "Search", static _ => { },
                     () => Column(Text("One")));
             using UITest ui = UITest.Mount(() => Column(bar).Padding(16).Theme(MaterialTheme.Light), new Size(600, 400));
             ui.RunUntilIdle();
@@ -485,7 +485,7 @@ public sealed class MaterialSearchBarTests
     {
         AppTheme.ReducesMotion = true;
         string query = string.Empty;
-        var search = MaterialSearchBar.SearchBar(() => query, value => query = value, "Search", static _ => { },
+        var search = MaterialUI.SearchBar(() => query, value => query = value, "Search", static _ => { },
             () => Column(Text("One")));
         using var ui = UITest.Mount(() => Stack(search).Padding(16).Theme(MaterialTheme.Light), new Size(600, 400));
         ui.RunUntilIdle();
@@ -529,7 +529,7 @@ public sealed class MaterialSearchBarTests
     public void EscapeClosesTheMorphingSearchBar()
     {
         AppTheme.ReducesMotion = true;
-        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
             () => Column(Text("One")));
         using var ui = UITest.Mount(() => Stack(search).Padding(16).Theme(MaterialTheme.Light), new Size(600, 400));
         ui.RunUntilIdle();
@@ -549,7 +549,7 @@ public sealed class MaterialSearchBarTests
     public void TheGrownSearchPaintsOverTheWindow()
     {
         AppTheme.ReducesMotion = true;
-        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
             () => Column(Text("One")));
         using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
         ui.RunUntilIdle();
@@ -585,7 +585,7 @@ public sealed class MaterialSearchBarTests
     public void TheGrowthRunsToTheWindowOnItsOwnClock()
     {
         // Real motion: the growth is a delayed tween, so it has to be driven by elapsed time rather than by reduced motion.
-        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
             () => Column(Text("One")));
         using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
         ui.RunUntilIdle();
@@ -606,7 +606,7 @@ public sealed class MaterialSearchBarTests
     [TestMethod]
     public void TheSurfaceGrowsWithTheProgressRatherThanStayingWhereItStarted()
     {
-        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
             () => Column(Text("One")));
         using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
         ui.RunUntilIdle();
@@ -636,7 +636,7 @@ public sealed class MaterialSearchBarTests
     public void TheSearchOpensAndClosesMoreThanOnce()
     {
         AppTheme.ReducesMotion = true;
-        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
             () => Column(Text("One")));
         using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
         ui.RunUntilIdle();
@@ -662,7 +662,7 @@ public sealed class MaterialSearchBarTests
     public void ClickingTheBarOpensAndClosesItRatherThanThrowing()
     {
         AppTheme.ReducesMotion = true;
-        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
             () => Column(Text("One")));
         using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
         ui.RunUntilIdle();
@@ -687,7 +687,7 @@ public sealed class MaterialSearchBarTests
     public void TheGrownSearchHasTheHeadersLeadingSlotAndItsInk()
     {
         AppTheme.ReducesMotion = true;
-        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
             () => Column(Text("One")));
         using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
         ui.RunUntilIdle();
@@ -731,13 +731,13 @@ public sealed class MaterialSearchBarTests
     public void EverySearchFieldIsTheSameComponent()
     {
         AppTheme.ReducesMotion = true;
-        var morph = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+        var morph = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
             () => Column(Text("One")));
-        var docked = MaterialSearchBar.DockedSearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+        var docked = MaterialUI.DockedSearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
             () => Column(Text("One")));
-        MaterialSearchBarNode gap = MaterialSearchBar.DockedSearchBarWithGap(static () => string.Empty, static _ => { },
+        MaterialSearchBarNode gap = MaterialUI.DockedSearchBarWithGap(static () => string.Empty, static _ => { },
             "Search", static _ => { }, () => Column(Text("One")));
-        MaterialTopSearchBarNode top = MaterialSearchBar.TopSearchBar(static () => string.Empty, static _ => { },
+        MaterialTopSearchBarNode top = MaterialUI.TopSearchBar(static () => string.Empty, static _ => { },
             "Search", () => Column(Text("One")));
         using var ui = UITest.Mount(() => Column(top, morph, docked, gap).Gap(24).Padding(24).Theme(MaterialTheme.Light),
             new Size(600, 500));
@@ -765,7 +765,7 @@ public sealed class MaterialSearchBarTests
     public void ThePlaceholderSitsCentredInItsField()
     {
         AppTheme.ReducesMotion = true;
-        Node bar = MaterialSearchBar.DockedSearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+        Node bar = MaterialUI.DockedSearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
             () => Column(Text("One")));
         using var ui = UITest.Mount(() => Column(bar).Padding(24).Theme(MaterialTheme.Light), new Size(600, 200));
         ui.RunUntilIdle();
@@ -793,8 +793,8 @@ public sealed class MaterialSearchBarTests
     public void TheTopSearchBarIsAnAppBarThatOpensTheSearchView()
     {
         AppTheme.ReducesMotion = true;
-        var top = MaterialSearchBar.TopSearchBar(static () => string.Empty, static _ => { }, "Search",
-            () => Column(Text("One")), navigation: MaterialButton.Text("Back", static () => { }));
+        var top = MaterialUI.TopSearchBar(static () => string.Empty, static _ => { }, "Search",
+            () => Column(Text("One")), navigation: MaterialUI.TextButton("Back", static () => { }));
         using var ui = UITest.Mount(() => Column(top, Text("Body")).Gap(16).Padding(16).Theme(MaterialTheme.Light),
             new Size(600, 320));
         ui.RunUntilIdle();
@@ -820,7 +820,7 @@ public sealed class MaterialSearchBarTests
     public void ClosingTheSearchGivesTheFieldItsOwnWidthBack()
     {
         AppTheme.ReducesMotion = true;
-        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
             () => Column(Text("One")));
         using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
         ui.RunUntilIdle();

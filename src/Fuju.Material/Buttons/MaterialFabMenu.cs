@@ -18,7 +18,7 @@ public static class MaterialFabMenu
     /// <param name="openIcon">Icon shown while collapsed.</param>
     /// <param name="closeIcon">Icon shown while expanded.</param>
     /// <param name="items">Item factories in top-to-bottom order. Each receives an after-selection callback.</param>
-    public static MaterialFabMenuNode Create(Func<bool> expanded, Action<bool> onExpandedChange,
+    internal static MaterialFabMenuNode Create(Func<bool> expanded, Action<bool> onExpandedChange,
         string toggleName, VectorPath openIcon, VectorPath closeIcon, params Func<Action, Node>[] items)
     {
         ArgumentNullException.ThrowIfNull(expanded);
@@ -32,7 +32,7 @@ public static class MaterialFabMenu
     }
 
     /// <summary>Creates a labeled pill action that dismisses the menu and returns focus after its callback runs.</summary>
-    public static Func<Action, Node> Item(string label, VectorPath icon, Action onClick)
+    internal static Func<Action, Node> Item(string label, VectorPath icon, Action onClick)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(label);
         ArgumentNullException.ThrowIfNull(icon);

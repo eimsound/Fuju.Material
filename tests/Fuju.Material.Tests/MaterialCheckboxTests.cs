@@ -11,7 +11,7 @@ public sealed class MaterialCheckboxTests
     public void ThreeStateCheckboxCyclesAndExposesMixedState()
     {
         var value = new Signal<bool?>(null);
-        MaterialCheckboxNode control = MaterialCheckbox.Create(() => value.Value, v => value.Value = v, "All items");
+        MaterialCheckboxNode control = MaterialUI.Checkbox(() => value.Value, v => value.Value = v, "All items");
         using var ui = UITest.Mount(() => Column(control), new Size(200, 100));
         Assert.AreEqual(48, UITest.BoundsOf(control).Height);
         Assert.IsTrue(ui.FindAccessible(SemanticRole.CheckBox, "All items").IsMixed);
@@ -33,7 +33,7 @@ public sealed class MaterialCheckboxTests
     public void DisabledCheckboxIgnoresPointerActivation()
     {
         var value = new Signal<bool>(false);
-        MaterialCheckboxNode control = MaterialCheckbox.Create(() => value.Value, v => value.Value = v, "Disabled").Enabled(false);
+        MaterialCheckboxNode control = MaterialUI.Checkbox(() => value.Value, v => value.Value = v, "Disabled").Enabled(false);
         using var ui = UITest.Mount(() => Column(control), new Size(200, 100));
         ui.Click(control);
         Assert.IsFalse(value.Value);
@@ -52,8 +52,8 @@ public sealed class MaterialCheckboxTests
     public void AnInvalidCheckboxPaintsTheErrorRolesAndSaysSo()
     {
         var value = new Signal<bool>(false);
-        MaterialCheckboxNode valid = MaterialCheckbox.Create(() => value.Value, v => value.Value = v, "Valid");
-        MaterialCheckboxNode invalid = MaterialCheckbox.Create(() => value.Value, v => value.Value = v, "Invalid").Invalid();
+        MaterialCheckboxNode valid = MaterialUI.Checkbox(() => value.Value, v => value.Value = v, "Valid");
+        MaterialCheckboxNode invalid = MaterialUI.Checkbox(() => value.Value, v => value.Value = v, "Invalid").Invalid();
         using var ui = UITest.Mount(() => Column(valid, invalid).Theme(MaterialTheme.Light), new Size(200, 160));
         ui.RunUntilIdle();
 

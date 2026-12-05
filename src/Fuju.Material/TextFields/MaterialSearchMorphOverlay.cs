@@ -1,3 +1,4 @@
+using static Fuju.Material.MaterialMath;
 using static Fuju.UI;
 
 namespace Fuju.Material;
@@ -44,6 +45,4 @@ internal sealed class MaterialSearchMorphOverlay : Layout
         children[1].Place(Math.Max(0, Math.Min(x, size.Width - width)), Math.Max(0, Math.Min(y, size.Height - height)));
         return size;
     }
-
-    private static float Lerp(float from, float to, float amount) => from + ((to - from) * amount);
 }

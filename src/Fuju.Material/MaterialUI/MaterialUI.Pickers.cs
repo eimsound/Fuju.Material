@@ -1,0 +1,106 @@
+using System.Globalization;
+using Fuju;
+using Fuju.Accessibility;
+using Fuju.Animation;
+using Fuju.Graphics;
+using Fuju.Input;
+using Fuju.Platform;
+using Fuju.Styling;
+using Fuju.Theming;
+
+namespace Fuju.Material;
+
+public static partial class MaterialUI
+{
+    /// <summary>Creates a date picker surface for caller-owned state. It may be embedded in a dialog or used inline.</summary>
+    public static Node DatePicker(MaterialDatePickerState state, bool showModeToggle = true) => MaterialDatePicker.Create(state, showModeToggle);
+
+    /// <summary>Shows a single-date modal picker. Cancelling restores the original selected date and month.</summary>
+    public static MaterialDatePickerDialogSession DatePickerDialog(WindowHost host, MaterialDatePickerState state, Action<DateOnly?> onConfirm, Action? onDismiss = null, bool dismissOnClickOutside = true) => MaterialDatePickerDialog.Show(host, state, onConfirm, onDismiss, dismissOnClickOutside);
+
+    /// <summary>Shows a date-range modal. Confirmation requires both endpoints; cancellation restores range and month.</summary>
+    public static MaterialDatePickerDialogSession DateRangePickerDialog(WindowHost host, MaterialDateRangePickerState state, Action<DateOnly, DateOnly> onConfirm, Action? onDismiss = null, bool dismissOnClickOutside = true) => MaterialDatePickerDialog.ShowRange(host, state, onConfirm, onDismiss, dismissOnClickOutside);
+
+    /// <summary>Attaches a single-date popup to <paramref name="anchor"/>. Cancel and light-dismiss restore the opening
+    /// selection; OK invokes <paramref name="onConfirm"/> and closes.</summary>
+    public static PopupNode DockedDatePicker(Node anchor, Func<bool> isOpen, Action close, MaterialDatePickerState state, Action<DateOnly?> onConfirm, Action? onDismiss = null) => MaterialDatePickerDocked.Create(anchor, isOpen, close, state, onConfirm, onDismiss);
+
+    /// <summary>Attaches a range popup to <paramref name="anchor"/>. OK remains open until both dates are selected.</summary>
+    public static PopupNode DockedDateRangePicker(Node anchor, Func<bool> isOpen, Action close, MaterialDateRangePickerState state, Action<DateOnly, DateOnly> onConfirm, Action? onDismiss = null) => MaterialDatePickerDocked.CreateRange(anchor, isOpen, close, state, onConfirm, onDismiss);
+
+    /// <summary>Creates an embeddable range picker node using caller-owned state.</summary>
+    public static Node DateRangePicker(MaterialDateRangePickerState state, bool showModeToggle = true) => MaterialDateRangePicker.Create(state, showModeToggle);
+
+    /// <summary>Creates a picker backed by caller-owned observable state.</summary>
+    public static MaterialTimePickerNode TimePicker(MaterialTimePickerState state, string accessibleName = "Select time") => MaterialTimePicker.Create(state, accessibleName);
+
+    /// <summary>Creates a picker backed by caller-owned time getter and setter.</summary>
+    public static MaterialTimePickerNode TimePicker(Func<TimeOnly> time, Action<TimeOnly> setTime, bool use24HourClock = false, CultureInfo? culture = null, DateTimeFormatInfo? timeFormat = null, string accessibleName = "Select time") => MaterialTimePicker.Create(time, setTime, use24HourClock, culture, timeFormat, accessibleName);
+
+    /// <summary>
+    /// The dialog's own label for a form, from TimePickerDialogDefaults.Title: "Select Time" for the clock and the wheels,
+    /// "Enter Time" for text input.
+    /// </summary>
+    /// <param name="mode">The form the dialog shows.</param>
+    public static string TimePickerDialogTitle(MaterialTimePickerDisplayMode mode) => MaterialTimePickerDialog.TitleFor(mode);
+
+    /// <summary>
+    /// Builds Material surface content with an isolated draft; Confirm commits and Cancel leaves caller state untouched. The
+    /// title is the one the form calls for unless the caller names its own, and the draft's form follows the state's.
+    /// </summary>
+    public static Node TimePickerDialogBody(MaterialTimePickerState state, Action<TimeOnly> onConfirm, Action onCancel, string? title = null) => MaterialTimePickerDialog.Create(state, onConfirm, onCancel, title);
+
+    /// <summary>Shows a modal picker with an isolated draft, committing only when Confirm is invoked.</summary>
+    public static MaterialTimePickerDialogSession TimePickerDialog(WindowHost host, MaterialTimePickerState state, Action<TimeOnly>? onConfirm = null, Action? onCancel = null, string? title = null) => MaterialTimePickerDialog.Show(host, state, onConfirm, onCancel, title);
+
+    /// <summary>Creates an action item with an optional leading icon and a tracked enabled state.</summary>
+    /// <param name="label">The item's label.</param>
+    /// <param name="onClick">What invoking it does; the menu then closes.</param>
+    /// <param name="icon">A leading icon, or <see langword="null"/>.</param>
+    /// <param name="isEnabled">Whether it is enabled; tracked. <see langword="null"/> for always.</param>
+    /// <param name="supporting">
+    /// A second line under the label, from Menu.kt's <c>supportingText</c>: bodyMedium under a labelLarge label, which
+    /// makes the row taller than an item without one.
+    /// </param>
+    /// <param name="trailing">
+    /// Text at the item's end, from Menu.kt's <c>trailingContent</c> — a shortcut hint or a count that continues the row.
+    /// </param>
+    public static MenuEntry MenuItem(string label, Action onClick, VectorPath? icon = null, Func<bool>? isEnabled = null, string? supporting = null, string? trailing = null) => MaterialMenus.Item(label, onClick, icon, isEnabled, supporting, trailing);
+
+    /// <summary>Creates a tracked toggle row.</summary>
+    public static MenuEntry ToggleMenuItem(string label, Func<bool> isChecked, Action<bool> onChanged, VectorPath? icon = null, string? accelerator = null, Func<bool>? isEnabled = null) => MaterialMenus.Toggle(label, isChecked, onChanged, icon, accelerator, isEnabled);
+
+    /// <summary>Creates a tracked radio row for a selected value.</summary>
+    public static MenuEntry RadioMenuItem(string label, Func<bool> isSelected, Action onSelected, VectorPath? icon = null, string? accelerator = null, Func<bool>? isEnabled = null) => MaterialMenus.Radio(label, isSelected, onSelected, icon, accelerator, isEnabled);
+
+    /// <summary>Creates a separator between menu groups.</summary>
+    public static MenuEntry MenuSeparator() => MaterialMenus.Separator();
+
+    /// <summary>Creates a passive surface around the content.</summary>
+    /// <param name="content">The content, laid out at the surface's own size.</param>
+    public static MaterialSurfaceNode Surface(Node content) => MaterialSurface.Create(content);
+
+    /// <summary>Makes a configured surface clickable: a button that presses like one, with the shared ripple, focus ring
+    /// and button semantics.</summary>
+    /// <param name="surface">The surface, configured before it is handed over — its fill, shape and content role are what
+    /// the button draws and clips to.</param>
+    /// <param name="onClick">What activating it does.</param>
+    /// <param name="name">The accessible name.</param>
+    public static Node ClickableSurface(MaterialSurfaceNode surface, Action onClick, string name) => MaterialSurface.Clickable(surface, onClick, name);
+
+    /// <summary>Makes a configured surface selectable: a check box in semantics that shows the shared press indication and
+    /// keeps a selected state the caller owns.</summary>
+    /// <param name="surface">The surface, configured before it is handed over.</param>
+    /// <param name="isSelected">Reads the selected state; tracked.</param>
+    /// <param name="onSelected">Called with the next state when the surface is activated.</param>
+    /// <param name="name">The accessible name.</param>
+    /// <param name="role">The role assistive technologies see; a check box by default.</param>
+    public static Node SelectableSurface(MaterialSurfaceNode surface, Func<bool> isSelected, Action<bool> onSelected, string name, SemanticRole role = SemanticRole.CheckBox) => MaterialSurface.Selectable(surface, isSelected, onSelected, name, role);
+
+    /// <summary>
+    /// The content role paired with a background role, as Compose's <c>contentColorFor</c>: a container's content on the
+    /// container, the on-surface role for every surface role, and the pairing each of the fixed roles carries.
+    /// </summary>
+    /// <param name="fill">The background role.</param>
+    public static ColorToken SurfaceContentColor(ColorToken fill) => MaterialSurface.ContentColorFor(fill);
+}

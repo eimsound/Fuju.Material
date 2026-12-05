@@ -7,7 +7,7 @@ namespace Fuju.Material;
 public static class MaterialDivider
 {
     /// <summary>Creates a full-width horizontal divider with a logical start/end inset.</summary>
-    public static Node Horizontal(float thickness = MaterialDividerTokens.Thickness, float startInset = 0, float endInset = 0)
+    internal static Node Horizontal(float thickness = MaterialDividerTokens.Thickness, float startInset = 0, float endInset = 0)
     {
         Validate(thickness, startInset, endInset);
         Node line = Stack().Height(thickness).Grow().Background(MaterialDividerTokens.Color);
@@ -15,7 +15,7 @@ public static class MaterialDivider
     }
 
     /// <summary>Creates a full-height vertical divider with a logical top/bottom inset.</summary>
-    public static Node Vertical(float thickness = MaterialDividerTokens.Thickness, float topInset = 0, float bottomInset = 0)
+    internal static Node Vertical(float thickness = MaterialDividerTokens.Thickness, float topInset = 0, float bottomInset = 0)
     {
         Validate(thickness, topInset, bottomInset);
         Node line = Stack().Width(thickness).Grow().Background(MaterialDividerTokens.Color);

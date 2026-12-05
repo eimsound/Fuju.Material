@@ -47,33 +47,33 @@ sealed partial class DatePickerPage : Component
     private void OpenModal()
     {
         WindowHost host = WindowHost.Current ?? throw new InvalidOperationException("The date picker needs an active window.");
-        MaterialDatePickerDialog.Show(host, _modal,
+        MaterialUI.DatePickerDialog(host, _modal,
             value => Result = value is { } date ? "Confirmed: " + date.ToString("D", _modal.DateFormat) : "Confirmed without a date",
             () => Result = "Cancelled");
     }
 
     protected override Node Build()
     {
-        Node anchor = MaterialButton.FilledTonal("Choose a date", () => DockedOpen = !DockedOpen, Icons.CalendarToday)
+        Node anchor = MaterialUI.FilledTonalButton("Choose a date", () => DockedOpen = !DockedOpen, Icons.CalendarToday)
             .TestId("date-docked-anchor");
-        MaterialDatePickerDocked.Create(anchor, () => DockedOpen, () => DockedOpen = false, _docked,
+        MaterialUI.DockedDatePicker(anchor, () => DockedOpen, () => DockedOpen = false, _docked,
             value => Result = value is { } date ? "Docked: " + date.ToString("D", _docked.DateFormat) : "Docked: none");
         return Sections(
             Example("Single date and text input", Column(
-                MaterialButton.FilledTonalToggle("Right to left", () => RightToLeft, value => RightToLeft = value),
-                MaterialDatePicker.Create(_single).Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight),
+                MaterialUI.FilledTonalToggleButton("Right to left", () => RightToLeft, value => RightToLeft = value),
+                MaterialUI.DatePicker(_single).Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight),
                 Text(() => SingleSelection)
                     .TextStyle(MaterialTypography.BodyLarge).TestId("date-single-selection"))
                 .Gap(8).AlignItems(Align.Start)),
             Example("Date range", Column(
-                MaterialDateRangePicker.Create(_range).Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight),
+                MaterialUI.DateRangePicker(_range).Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight),
                 Text(() => RangeSelection)
                     .TextStyle(MaterialTypography.BodyLarge).TestId("date-range-selection"))
                 .Gap(8).AlignItems(Align.Start)),
             Example("Docked picker with commit or cancel", Column(anchor,
                 Text(() => Result).TestId("date-docked-result")).Gap(8).AlignItems(Align.Start)),
             Example("Modal picker draft", Column(
-                MaterialButton.FilledTonal("Open date picker dialog", OpenModal, Icons.CalendarToday)
+                MaterialUI.FilledTonalButton("Open date picker dialog", OpenModal, Icons.CalendarToday)
                     .TestId("open-date-picker-dialog"),
                 Text(() => Result).TestId("date-picker-dialog-result"))
                 .Gap(8).AlignItems(Align.Start)));

@@ -426,8 +426,6 @@ internal sealed class MaterialHct
 
     internal int ToInt() => Argb;
 
-    internal static bool IsBlue(double hue) => hue >= 250 && hue < 270;
-
     internal static bool IsYellow(double hue) => hue >= 105 && hue < 125;
 
     internal static bool IsCyan(double hue) => hue >= 170 && hue < 207;

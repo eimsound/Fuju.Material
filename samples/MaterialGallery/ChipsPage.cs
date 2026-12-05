@@ -20,16 +20,16 @@ sealed partial class ChipsPage : Component
     protected override Node Build() => Sections(
         Example("Assist and suggestion chips",
             Column(
-                Wrap(MaterialChip.Assist("Download", () => Status = "Download requested.", Icons.Download),
-                    MaterialChip.Suggestion("Try again", () => Status = "Retry requested.")).Gap(8),
+                Wrap(MaterialUI.AssistChip("Download", () => Status = "Download requested.", Icons.Download),
+                    MaterialUI.SuggestionChip("Try again", () => Status = "Retry requested.")).Gap(8),
                 Text(() => Status)).Gap(12)),
         Example("Elevated chips", Wrap(
-            MaterialChip.ElevatedAssist("Add to note", () => { }, Icons.Add),
-            MaterialChip.ElevatedFilter("Elevated filter", () => !Filtered, value => Filtered = value),
-            MaterialChip.ElevatedSuggestion("Try a suggestion", () => { })).Gap(8)),
+            MaterialUI.ElevatedAssistChip("Add to note", () => { }, Icons.Add),
+            MaterialUI.ElevatedFilterChip("Elevated filter", () => !Filtered, value => Filtered = value),
+            MaterialUI.ElevatedSuggestionChip("Try a suggestion", () => { })).Gap(8)),
         Example("Filter and removable input chips",
-            Wrap(MaterialChip.Filter("Unread", () => Filtered, value => Filtered = value),
+            Wrap(MaterialUI.FilterChip("Unread", () => Filtered, value => Filtered = value),
                 Show(() => HasInput,
-                    () => MaterialChip.Input("Alex", () => InputSelected, value => InputSelected = value, () => HasInput = false, Icons.Close),
-                    () => MaterialChip.Suggestion("Restore Alex", () => HasInput = true))).Gap(8)));
+                    () => MaterialUI.InputChip("Alex", () => InputSelected, value => InputSelected = value, () => HasInput = false, Icons.Close),
+                    () => MaterialUI.SuggestionChip("Restore Alex", () => HasInput = true))).Gap(8)));
 }

@@ -18,7 +18,7 @@ public static class MaterialDialog
         Color.Hex(0x000000).WithAlpha(.32f), // Source: pinned Compose Material3 Dialog default scrim.
         HighContrastRole.Transparent);
     /// <summary>Shows a basic dialog with caller-built content and actions. The confirmation action receives initial focus by default.</summary>
-    public static MaterialDialogSession Show(WindowHost host, string title, Node content, Node confirmButton,
+    internal static MaterialDialogSession Show(WindowHost host, string title, Node content, Node confirmButton,
         Node? dismissButton = null, Node? icon = null, Node? initialFocus = null,
         Action? onDismiss = null, bool dismissOnClickOutside = true)
     {
@@ -32,7 +32,7 @@ public static class MaterialDialog
     }
 
     /// <summary>Shows a full-screen dialog with a pinned title and action bar. Dismissal is explicit or via Escape.</summary>
-    public static MaterialDialogSession ShowFullScreen(WindowHost host, string title, Node content, Node confirmButton,
+    internal static MaterialDialogSession ShowFullScreen(WindowHost host, string title, Node content, Node confirmButton,
         Node? dismissButton = null, Node? initialFocus = null, Action? onDismiss = null)
     {
         ArgumentNullException.ThrowIfNull(host);

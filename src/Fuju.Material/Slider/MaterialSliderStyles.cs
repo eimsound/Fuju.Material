@@ -1,4 +1,5 @@
 using Fuju.Styling;
+using static Fuju.Material.MaterialStyle;
 
 namespace Fuju.Material;
 
@@ -29,9 +30,4 @@ public static class MaterialSliderStyles
         .Padding(new Insets(8, 4, 8, 4))
         .TextStyle(MaterialTypography.LabelMedium));
 
-    private static Style Freeze(Style style)
-    {
-        style.Freeze();
-        return style;
-    }
 }

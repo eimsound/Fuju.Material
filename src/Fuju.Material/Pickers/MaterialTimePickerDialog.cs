@@ -18,14 +18,14 @@ public static class MaterialTimePickerDialog
     /// "Enter Time" for text input.
     /// </summary>
     /// <param name="mode">The form the dialog shows.</param>
-    public static string TitleFor(MaterialTimePickerDisplayMode mode) =>
+    internal static string TitleFor(MaterialTimePickerDisplayMode mode) =>
         mode == MaterialTimePickerDisplayMode.Input ? "Enter Time" : "Select Time";
 
     /// <summary>
     /// Builds Material surface content with an isolated draft; Confirm commits and Cancel leaves caller state untouched. The
     /// title is the one the form calls for unless the caller names its own, and the draft's form follows the state's.
     /// </summary>
-    public static Node Create(MaterialTimePickerState state, Action<TimeOnly> onConfirm, Action onCancel, string? title = null)
+    internal static Node Create(MaterialTimePickerState state, Action<TimeOnly> onConfirm, Action onCancel, string? title = null)
     {
         ArgumentNullException.ThrowIfNull(state);ArgumentNullException.ThrowIfNull(onConfirm);ArgumentNullException.ThrowIfNull(onCancel);
         title ??= TitleFor(state.Mode);
@@ -37,12 +37,12 @@ public static class MaterialTimePickerDialog
         Node confirm=Text("OK").Clickable(()=>{if(!picker.IsInputValid)return;state.SetTime(draft.Time);onConfirm(draft.Time);}).Role(SemanticRole.Button).AccessibleName("Confirm time").Enabled(()=>picker.IsInputValid);
         Node cancel=Text("Cancel").Clickable(onCancel).Role(SemanticRole.Button).AccessibleName("Cancel time");
         return Column(Text(title).FontSize(20),picker,Row(Spacer().Grow(),cancel,confirm).AlignItems(Align.Center).Gap(16))
-            .AlignItems(Align.Center).Gap(16).Padding(24).Background(Material3TimePickerTokens.Surface).CornerRadius(28)
+            .AlignItems(Align.Center).Gap(16).Padding(24).Background(MaterialTimePickerTokens.Surface).CornerRadius(28)
             .TestId("material-time-picker-dialog").Role(SemanticRole.Dialog).Semantics(s=>s.Name(title).Modal(true));
     }
 
     /// <summary>Shows a modal picker with an isolated draft, committing only when Confirm is invoked.</summary>
-    public static MaterialTimePickerDialogSession Show(WindowHost host, MaterialTimePickerState state,
+    internal static MaterialTimePickerDialogSession Show(WindowHost host, MaterialTimePickerState state,
         Action<TimeOnly>? onConfirm = null, Action? onCancel = null, string? title = null)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -82,7 +82,7 @@ public sealed class MaterialTimePickerDialogSession : IDisposable
         Node cancel = Text("Cancel").Clickable(Cancel).Role(SemanticRole.Button).AccessibleName("Cancel time");
         _root = Column(Text(title).FontSize(20), Picker, Row(Spacer().Grow(), cancel, confirm)
                 .AlignItems(Align.Center).Gap(16))
-            .AlignItems(Align.Center).Gap(16).Padding(24).Background(Material3TimePickerTokens.Surface).CornerRadius(28)
+            .AlignItems(Align.Center).Gap(16).Padding(24).Background(MaterialTimePickerTokens.Surface).CornerRadius(28)
             .TestId("material-time-picker-dialog").Role(SemanticRole.Dialog).Semantics(s=>s.Name(title).Modal(true))
             .Focusable().TabStop(false).FocusScope(contain: true);
         if (host.Root is { } content)

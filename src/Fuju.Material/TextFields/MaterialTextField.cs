@@ -56,7 +56,7 @@ public enum MaterialTextFieldVariant : byte
 /// <para>
 /// Create one with <see cref="MaterialTextField.Filled(string, bool)"/> or
 /// <see cref="MaterialTextField.Outlined(string, bool)"/> (or their bound forms), then set its label, supporting text and
-/// icons with the modifiers of <see cref="MaterialTextFieldModifiers"/>.
+/// icons with the modifiers of <see cref="MaterialModifiers"/>.
 /// </para>
 /// <example>
 /// <code>

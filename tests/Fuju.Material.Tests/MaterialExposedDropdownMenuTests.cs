@@ -24,7 +24,7 @@ public sealed class MaterialExposedDropdownMenuTests
     {
         Func<int> index = selected ?? (static () => 0);
         Action<int> set = onSelected ?? (static _ => { });
-        return MaterialExposedDropdownMenu.Outlined(index, set, Options, label, testId: Id);
+        return MaterialUI.OutlinedExposedDropdownMenu(index, set, Options, label, testId: Id);
     }
 
     [TestMethod]

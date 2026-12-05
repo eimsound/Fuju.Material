@@ -14,7 +14,7 @@ public sealed class MaterialSwitchTests
     public void SwitchTogglesAndMirrorsItsThumbInRtl()
     {
         var value = new Signal<bool>(false);
-        RowLayout control = MaterialSwitch.WithIcon(() => value.Value, v => value.Value = v, "Wi-Fi");
+        RowLayout control = MaterialUI.SwitchWithIcon(() => value.Value, v => value.Value = v, "Wi-Fi");
         using var ui = UITest.Mount(() => Column(control).Direction(LayoutDirection.RightToLeft), new Size(200, 100));
         Node thumb = ui.FindByTestId("material-switch-thumb");
         float offLocalX = thumb.Bounds.X;
@@ -49,7 +49,7 @@ public sealed class MaterialSwitchTests
     public void ToggleAnimatesThumbThroughIntermediateGeometry()
     {
         var value = new Signal<bool>(false);
-        RowLayout control = MaterialSwitch.Create(() => value.Value, v => value.Value = v);
+        RowLayout control = MaterialUI.Switch(() => value.Value, v => value.Value = v);
         using var ui = UITest.Mount(() => Column(control), new Size(120, 80));
         Node thumb = ui.FindByTestId("material-switch-thumb");
         float offLocalX = thumb.Bounds.X;
@@ -81,7 +81,7 @@ public sealed class MaterialSwitchTests
     public void SpaceTogglesSwitchAndEnterDoesNot()
     {
         var value = new Signal<bool>(false);
-        RowLayout control = MaterialSwitch.Create(() => value.Value, v => value.Value = v, "Wi-Fi");
+        RowLayout control = MaterialUI.Switch(() => value.Value, v => value.Value = v, "Wi-Fi");
         using var ui = UITest.Mount(() => Column(control), new Size(200, 100));
         Assert.IsTrue(control.Focus());
         ui.Press(Fuju.Key.Enter);
@@ -95,7 +95,7 @@ public sealed class MaterialSwitchTests
     {
         AppTheme.ReducesMotion = true;
         var value = new Signal<bool>(false);
-        RowLayout control = MaterialSwitch.Create(() => value.Value, v => value.Value = v);
+        RowLayout control = MaterialUI.Switch(() => value.Value, v => value.Value = v);
         using var ui = UITest.Mount(() => Column(control), new Size(100, 80));
         Node thumb = ui.FindByTestId("material-switch-thumb");
         float offX = UITest.BoundsOf(thumb).X;
