@@ -585,11 +585,23 @@ works.
   edge the item is leaving, and its content moves the other way by the same distance. `MaterialUI.UncontainedCarousel`
   wraps each item in that mask; the snapping, multi-browse and hero forms keep their keyline arrangement.
 - The effect is scroll-driven, so the pinned source has no reduced-motion switch and neither does this; the gallery's
-  uncontained row shows it as its cards cross the viewport edge.
+  uncontained and mixed-aspect rows show it as their cards cross the viewport edge.
 - Ours: the item's layout, semantics and focus stay at its own bounds; only painting is masked, matching the reference's
   layer clip. The mask shape is the item's bounds, not a caller shape.
 - Tests: the visible, leading, trailing and clamped readings, the aspect-ratio stops and their interpolation, and a card's
   content moving 30 px against its frame as it leaves; the full suite stays green.
+
+### ✅ The carousel's remaining forms: mixed aspects and full screen
+- Reference: `Keylines.kt` `uncontainedKeylineList`, `Carousel.kt` `HorizontalUncontainedCarousel`; full screen is
+  official spec, absent from the pinned source.
+- `MaterialUI.UncontainedCarousel(items, itemWidths, …)` gives every item its own width, keeps the free scrolling and the
+  parallax; `MaterialUI.FullScreenCarousel(items, …)` fills its width, leaves the 16 dp gap, has no side inset, and snaps
+  one item at a time, re-aligning the focused page when the window resizes.
+- Ours: the pinned source's uncontained carousel gives every item one width and leaves mixed aspects to the parallax
+  effect on a caller-built list; the overload brings that row into the carousel. Full screen has no pinned form, so it
+  follows the official spec.
+- Tests: mixed widths stay at their own sizes and positions while scrolling, the overload validates its array, the
+  full-screen items fill the viewport with the gap, page by keyboard and re-measure on resize, and the gallery shows both.
 
 ### ✅ `SwipeToDismissBox`
 - `MaterialUI.SwipeToDismissBox(state, content, background, onDismiss, enableStartToEnd, enableEndToStart,

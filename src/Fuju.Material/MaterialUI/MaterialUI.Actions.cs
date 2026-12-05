@@ -769,12 +769,38 @@ public static partial class MaterialUI
         MaterialCarousel.Horizontal(items, itemWidth, accessibleName, itemSpacing);
 
     /// <summary>Horizontal carousel with free scrolling, no settling, and the reference's parallax at the edges.</summary>
+    /// <param name="items">Carousel item nodes, in reading order.</param>
+    /// <param name="itemWidth">Stable width shared by every card in logical pixels.</param>
+    /// <param name="accessibleName">Accessible name for the carousel region.</param>
+    /// <param name="itemSpacing">Gap between items.</param>
     public static Node UncontainedCarousel(
         Node[] items,
         float itemWidth = 180,
         string accessibleName = "Carousel",
         float itemSpacing = 8) =>
         MaterialCarousel.HorizontalUncontained(items, itemWidth, accessibleName, itemSpacing);
+
+    /// <summary>Free-scrolling carousel whose items keep their own widths, for a mixed-aspect row.</summary>
+    /// <param name="items">Carousel item nodes, in reading order.</param>
+    /// <param name="itemWidths">The width of each item, in the same order and count as <paramref name="items"/>.</param>
+    /// <param name="accessibleName">Accessible name for the carousel region.</param>
+    /// <param name="itemSpacing">Gap between items.</param>
+    public static Node UncontainedCarousel(
+        Node[] items,
+        float[] itemWidths,
+        string accessibleName = "Carousel",
+        float itemSpacing = 8) =>
+        MaterialCarousel.HorizontalMixed(items, itemWidths, accessibleName, itemSpacing);
+
+    /// <summary>Edge-to-edge carousel whose items fill its width and snap one at a time.</summary>
+    /// <param name="items">Carousel item nodes, in reading order.</param>
+    /// <param name="accessibleName">Accessible name for the carousel region.</param>
+    /// <param name="itemSpacing">Gap between items.</param>
+    public static Node FullScreenCarousel(
+        Node[] items,
+        string accessibleName = "Carousel",
+        float itemSpacing = 16) =>
+        MaterialCarousel.HorizontalFullScreen(items, accessibleName, itemSpacing);
 
     /// <summary>Horizontal carousel with interpolated focal and compact card widths.</summary>
     public static Node MultiBrowseCarousel(

@@ -32,9 +32,27 @@ public static class MaterialCarousel
         if (!float.IsFinite(itemWidth) || itemWidth <= 0 || !float.IsFinite(itemSpacing) || itemSpacing < 0)
             throw new ArgumentOutOfRangeException(nameof(itemWidth), "Card width and spacing must be finite and non-negative.");
 
-        CarouselViewport? viewport = null;
-        Node[] cells = new Node[items.Length];
+        CarouselSites sites = new();
         MaterialCarouselParallaxPane[]? panes = parallax ? new MaterialCarouselParallaxPane[items.Length] : null;
+        Node[] cells = CreateCells(items, accessibleName, sites, panes);
+        CarouselStrip strip = new(cells, itemWidth, itemSpacing, panes: panes);
+        CarouselViewport viewport = new(strip);
+        sites.Viewport = viewport;
+        return viewport
+            .Role(SemanticRole.Group).AccessibleName(accessibleName).TestId("material-carousel");
+    }
+
+    /// <summary>The viewport the cells scroll, shared with the key handlers that the cells create.</summary>
+    private sealed class CarouselSites
+    {
+        internal CarouselViewport? Viewport;
+    }
+
+    /// <summary>Builds one focusable, named cell per item, wrapping the content in a parallax pane when asked.</summary>
+    private static Node[] CreateCells(Node[] items, string accessibleName, CarouselSites sites,
+        MaterialCarouselParallaxPane[]? panes)
+    {
+        Node[] cells = new Node[items.Length];
         for (int i = 0; i < items.Length; i++)
         {
             int index = i;
@@ -51,7 +69,10 @@ public static class MaterialCarousel
                 .OnControlKeyDown(e =>
                 {
                     if (e.Kind != KeyEventKind.Down || e.Handled ||
-                        e.Key.Named is not (NamedKey.ArrowLeft or NamedKey.ArrowRight)) return;
+                        e.Key.Named is not (NamedKey.ArrowLeft or NamedKey.ArrowRight))
+                    {
+                        return;
+                    }
                     int direction = e.Key.Named == NamedKey.ArrowRight ? 1 : -1;
                     if (cells[index].IsRightToLeft)
                     {
@@ -59,16 +80,12 @@ public static class MaterialCarousel
                     }
                     int target = Math.Clamp(index + direction, 0, cells.Length - 1);
                     cells[target].Focus();
-                    viewport?.ScrollToItem(target);
+                    sites.Viewport?.ScrollToItem(target);
                     e.Handled = true;
                 })
                 .Focusable(true);
         }
-
-        CarouselStrip strip = new(cells, itemWidth, itemSpacing, panes: panes);
-        viewport = new(strip);
-        return viewport
-            .Role(SemanticRole.Group).AccessibleName(accessibleName).TestId("material-carousel");
+        return cells;
     }
 
     private sealed class CarouselViewport : Layout, IAnimator
@@ -218,7 +235,7 @@ public static class MaterialCarousel
             LayoutChild child = children[0];
             bool resized = _strip.SetViewportWidth(constraints.MaxWidth);
             child.Measure(constraints);
-            if (resized && _strip.IsHero)
+            if (resized && (_strip.IsHero || _strip.IsFullScreen))
             {
                 int focused = Array.FindIndex(_items, static item => item.IsFocused);
                 if (focused >= 0)
@@ -250,6 +267,70 @@ public static class MaterialCarousel
         return viewport;
     }
 
+    /// <summary>Free-scrolling carousel whose items keep their own widths, for a mixed-aspect row.</summary>
+    /// <remarks>Official Material 3 uncontained carousel with items of different aspects; the pinned source's
+    /// dedicated carousel gives every item one width and leaves mixed aspects to the parallax effect on a list.</remarks>
+    internal static Node HorizontalMixed(Node[] items, float[] itemWidths, string accessibleName = "Carousel",
+        float itemSpacing = 8)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(itemWidths);
+        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
+        if (items.Length == 0)
+        {
+            throw new ArgumentException("At least one item is required.", nameof(items));
+        }
+        if (itemWidths.Length != items.Length)
+        {
+            throw new ArgumentException("Every item needs its own width.", nameof(itemWidths));
+        }
+        for (int i = 0; i < itemWidths.Length; i++)
+        {
+            if (!float.IsFinite(itemWidths[i]) || itemWidths[i] <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(itemWidths),
+                    "Item widths must be finite and positive.");
+            }
+        }
+        if (!float.IsFinite(itemSpacing) || itemSpacing < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(itemSpacing), "Spacing must be finite and non-negative.");
+        }
+
+        CarouselSites sites = new();
+        MaterialCarouselParallaxPane[] panes = new MaterialCarouselParallaxPane[items.Length];
+        Node[] cells = CreateCells(items, accessibleName, sites, panes);
+        CarouselStrip strip = new(cells, 0, itemSpacing, panes: panes, itemWidths: itemWidths);
+        CarouselViewport viewport = new(strip);
+        sites.Viewport = viewport;
+        viewport.SetSnapping(false);
+        return viewport.Role(SemanticRole.Group).AccessibleName(accessibleName).TestId("material-carousel");
+    }
+
+    /// <summary>Edge-to-edge carousel whose items fill its width and snap one at a time.</summary>
+    /// <remarks>Official Material 3 full-screen carousel layout: no side inset, a 16 dp gap and a page per item;
+    /// absent from the pinned source, which has no full-screen form.</remarks>
+    internal static Node HorizontalFullScreen(Node[] items, string accessibleName = "Carousel", float itemSpacing = 16)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
+        if (items.Length == 0)
+        {
+            throw new ArgumentException("At least one item is required.", nameof(items));
+        }
+        if (!float.IsFinite(itemSpacing) || itemSpacing < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(itemSpacing), "Spacing must be finite and non-negative.");
+        }
+
+        CarouselSites sites = new();
+        Node[] cells = CreateCells(items, accessibleName, sites, panes: null);
+        CarouselStrip strip = new(cells, 0, itemSpacing, fullScreen: true);
+        CarouselViewport viewport = new(strip);
+        sites.Viewport = viewport;
+        return viewport.Role(SemanticRole.Group).AccessibleName(accessibleName).TestId("material-carousel");
+    }
+
     /// <summary>Horizontal carousel with interpolated focal and compact card widths.</summary>
     internal static Node HorizontalMultiBrowse(Node[] items, float itemWidth = 180, float compactWidth = 96,
         string accessibleName = "Carousel", float itemSpacing = 8)
@@ -272,32 +353,11 @@ public static class MaterialCarousel
         if (!float.IsFinite(itemWidth) || itemWidth <= 0 || !float.IsFinite(compactWidth) || compactWidth <= 0 ||
             compactWidth > itemWidth || !float.IsFinite(itemSpacing) || itemSpacing < 0)
             throw new ArgumentOutOfRangeException(nameof(itemWidth));
-        CarouselViewport? viewport = null;
-        Node[] cells = new Node[items.Length];
-        for (int i = 0; i < items.Length; i++)
-        {
-            int index = i;
-            cells[i] = Stack(items[i]).AlignItems(Align.Stretch).Role(SemanticRole.Group)
-                .AccessibleName($"{accessibleName} item {i + 1} of {items.Length}")
-                .OnControlKeyDown(e =>
-                {
-                    if (e.Kind != KeyEventKind.Down || e.Handled || e.Key.Named is not (NamedKey.ArrowLeft or NamedKey.ArrowRight))
-                    {
-                        return;
-                    }
-                    int direction = e.Key.Named == NamedKey.ArrowRight ? 1 : -1;
-                    if (cells[index].IsRightToLeft)
-                    {
-                        direction = -direction;
-                    }
-                    int target = Math.Clamp(index + direction, 0, cells.Length - 1);
-                    cells[target].Focus();
-                    viewport?.ScrollToItem(target);
-                    e.Handled = true;
-                }).Focusable(true);
-        }
+        CarouselSites sites = new();
+        Node[] cells = CreateCells(items, accessibleName, sites, panes: null);
         CarouselStrip strip = new(cells, itemWidth, itemSpacing, compactWidth, hero);
-        viewport = new(strip);
+        CarouselViewport viewport = new(strip);
+        sites.Viewport = viewport;
         return viewport.Role(SemanticRole.Group).AccessibleName(accessibleName).TestId("material-carousel");
     }
 
@@ -311,13 +371,15 @@ public static class MaterialCarousel
         private float _cardWidth;
         private readonly float _requestedCompactWidth;
         private readonly MaterialCarouselParallaxPane[]? _panes;
+        private readonly float[]? _itemWidths;
+        private readonly bool _fullScreen;
         private float _compactWidth;
         private float _displayOffset;
         private float _itemHeight;
         private readonly bool _hero;
 
         internal CarouselStrip(Node[] items, float requestedWidth, float spacing, float compactWidth = 0, bool hero = false,
-            MaterialCarouselParallaxPane[]? panes = null)
+            MaterialCarouselParallaxPane[]? panes = null, float[]? itemWidths = null, bool fullScreen = false)
         {
             Items = items;
             _requestedWidth = requestedWidth;
@@ -325,6 +387,8 @@ public static class MaterialCarousel
             _requestedCompactWidth = compactWidth;
             _compactWidth = compactWidth;
             _panes = panes;
+            _itemWidths = itemWidths;
+            _fullScreen = fullScreen;
             _hero = hero;
             foreach (Node item in items)
             {
@@ -334,6 +398,7 @@ public static class MaterialCarousel
 
         internal Node[] Items { get; }
         internal bool IsHero => _hero;
+        internal bool IsFullScreen => _fullScreen;
         internal void SetDisplayOffset(float offset)
         {
             if (MathF.Abs(offset - _displayOffset) < .01f)
@@ -352,17 +417,19 @@ public static class MaterialCarousel
         }
         private void UpdateParallax()
         {
-            if (_panes is null || !(_itemHeight > 0) || !(_cardWidth > 0))
+            if (_panes is null || !(_itemHeight > 0) || !(_cardWidth > 0 || _itemWidths is not null))
             {
                 return;
             }
             float viewport = float.IsFinite(_viewportWidth) ? MathF.Max(0, _viewportWidth) : _cardWidth;
-            float step = _cardWidth + _spacing;
+            float x = 0;
             for (int i = 0; i < _panes.Length; i++)
             {
+                float width = _itemWidths is { } widths ? MathF.Max(1, widths[i]) : _cardWidth;
                 MaterialCarouselParallaxInfo info = MaterialCarouselParallax.Calculate(
-                    (i * step) - _displayOffset, _cardWidth, _itemHeight, 0, viewport);
+                    x - _displayOffset, width, _itemHeight, 0, viewport);
                 _panes[i].SetParallax(info);
+                x += width + _spacing;
             }
         }
         internal bool SetViewportWidth(float width)
@@ -372,6 +439,17 @@ public static class MaterialCarousel
                 return false;
             }
             _viewportWidth = width;
+            if (_fullScreen)
+            {
+                _cardWidth = MathF.Max(0, width);
+                InvalidateLayout();
+                return true;
+            }
+            if (_itemWidths is not null)
+            {
+                UpdateParallax();
+                return false;
+            }
             if (_requestedCompactWidth > 0)
             {
                 float withPeek = width - PeekWidth - _spacing;
@@ -435,17 +513,43 @@ public static class MaterialCarousel
             }
             // The first pass can be unbounded; keep a useful preferred card until a finite viewport arrives.
             float available = float.IsFinite(_viewportWidth) ? MathF.Max(0, _viewportWidth) : _requestedWidth + PeekWidth + _spacing;
-            float withPeek = available - PeekWidth - _spacing;
-            _cardWidth = withPeek >= MinimumCardWidth
-                ? MathF.Min(_requestedWidth, withPeek)
-                : MathF.Min(_requestedWidth, available); // At very narrow widths keep a complete card; omit peek.
             float x = 0;
-            for (int i = 0; i < children.Count; i++)
+            if (_fullScreen)
             {
-                LayoutChild child = children[i];
-                child.Measure(new Constraints(_cardWidth, _cardWidth, constraints.MinHeight, constraints.MaxHeight));
-                child.Place(x, 0);
-                x += _cardWidth + _spacing;
+                _cardWidth = available > 0 ? available : MathF.Max(1, constraints.MaxWidth);
+                for (int i = 0; i < children.Count; i++)
+                {
+                    LayoutChild child = children[i];
+                    child.Measure(new Constraints(_cardWidth, _cardWidth, constraints.MinHeight, constraints.MaxHeight));
+                    child.Place(x, 0);
+                    x += _cardWidth + _spacing;
+                }
+            }
+            else if (_itemWidths is { } widths)
+            {
+                _cardWidth = MathF.Max(1, widths.Length > 0 ? widths[0] : _requestedWidth);
+                for (int i = 0; i < children.Count; i++)
+                {
+                    LayoutChild child = children[i];
+                    float width = MathF.Max(1, widths[i]);
+                    child.Measure(new Constraints(width, width, constraints.MinHeight, constraints.MaxHeight));
+                    child.Place(x, 0);
+                    x += width + _spacing;
+                }
+            }
+            else
+            {
+                float withPeek = available - PeekWidth - _spacing;
+                _cardWidth = withPeek >= MinimumCardWidth
+                    ? MathF.Min(_requestedWidth, withPeek)
+                    : MathF.Min(_requestedWidth, available); // At very narrow widths keep a complete card; omit peek.
+                for (int i = 0; i < children.Count; i++)
+                {
+                    LayoutChild child = children[i];
+                    child.Measure(new Constraints(_cardWidth, _cardWidth, constraints.MinHeight, constraints.MaxHeight));
+                    child.Place(x, 0);
+                    x += _cardWidth + _spacing;
+                }
             }
             if (children.Count > 0)
             {
@@ -453,7 +557,7 @@ public static class MaterialCarousel
             }
             _itemHeight = children.Count == 0 ? 0 : children[0].Size.Height;
             UpdateParallax();
-            float reserve = MathF.Max(0, available - _cardWidth);
+            float reserve = _fullScreen || _itemWidths is not null ? 0 : MathF.Max(0, available - _cardWidth);
             return constraints.Constrain(new Size(x + reserve, _itemHeight));
         }
     }

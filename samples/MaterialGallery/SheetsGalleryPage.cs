@@ -14,11 +14,16 @@ sealed class CarouselPage : Component
 {
     protected override Node Build()
     {
-        Node[] Cards(string prefix, int count, float width) => Enumerable.Range(1, count).Select(i =>
-            MaterialUI.FilledCard(Column(Text($"{prefix} {i}").TextStyle(MaterialTypography.TitleMedium),
-                Text(new[] { "Amber · warm light", "Cobalt · deep blue", "Coral · vivid color", "Emerald · green", "Indigo · dusk", "Lilac · soft violet" }[(i - 1) % 6]),
-                Text($"Distinct item {i} of {count}")).Gap(8).Padding(16)
-                .Background(MaterialColors.SurfaceContainerHigh).CornerRadius(16)).MinHeight(160).Width(width)).ToArray();
+        Node Card(string prefix, int index, int count, float width, bool sized = true)
+        {
+            Node card = MaterialUI.FilledCard(Column(Text($"{prefix} {index}").TextStyle(MaterialTypography.TitleMedium),
+                Text(new[] { "Amber · warm light", "Cobalt · deep blue", "Coral · vivid color", "Emerald · green", "Indigo · dusk", "Lilac · soft violet" }[(index - 1) % 6]),
+                Text($"Distinct item {index} of {count}")).Gap(8).Padding(16)
+                .Background(MaterialColors.SurfaceContainerHigh).CornerRadius(16)).MinHeight(160);
+            return sized ? card.Width(width) : card;
+        }
+        Node[] Cards(string prefix, int count, float width) =>
+            Enumerable.Range(1, count).Select(i => Card(prefix, i, count, width)).ToArray();
         return Column(
             Example("Horizontal snap carousel", Column(
                 Text("Equal-width cards snap to each item. Use the horizontal scroll area or arrow keys to reach the last card; the next card peeks into view when space allows."),
@@ -35,7 +40,21 @@ sealed class CarouselPage : Component
                 Text("Each snapped card is centered with symmetric edge space, so the focal item is never clipped."),
                 MaterialUI.HeroCarousel(Cards("Hero", 5, 260), 260, 96, "Hero cards", 8)
                     .TestId("gallery-carousel-hero")).Gap(12)),
-            Example("Narrow viewport", MaterialUI.HorizontalCarousel(Cards("Narrow", 4, 190), 190, "Narrow cards").Width(336).MinHeight(190)))
+            Example("Narrow viewport", MaterialUI.HorizontalCarousel(Cards("Narrow", 4, 190), 190, "Narrow cards").Width(336).MinHeight(190)),
+            Example("Mixed-aspect uncontained", Column(
+                Text("Each item keeps the width its content gives it; the mixed row scrolls freely and every card still rides the parallax effect."),
+                MaterialUI.UncontainedCarousel(
+                    new[]
+                    {
+                        Card("Wide", 1, 4, 260), Card("Portrait", 2, 4, 110),
+                        Card("Banner", 3, 4, 300), Card("Square", 4, 4, 150)
+                    },
+                    new[] { 260f, 110f, 300f, 150f }, "Mixed cards", 8).TestId("gallery-carousel-mixed")).Gap(12)),
+            Example("Full-screen", Column(
+                Text("Edge-to-edge items fill the carousel and snap one at a time, with the reference's 16 dp gap."),
+                MaterialUI.FullScreenCarousel(Enumerable.Range(1, 4)
+                    .Select(i => Card("Full", i, 4, 0, sized: false)).ToArray(),
+                    "Full cards", 16).TestId("gallery-carousel-full")).Gap(12)))
             .Gap(16);
     }
 }
