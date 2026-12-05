@@ -520,9 +520,14 @@ change, not as a separate example.
 - Reference: `carousel/CarouselParallaxScrollEffect.kt`.
 - Plan: item-scale parallax while scrolling, disabled under reduced motion.
 
-### [ ] `SwipeToDismissBox`
-- Reference: `SwipeToDismissBox.kt` anchors and background slots.
-- Plan: a swipeable row with start/end anchors, keyboard alternative, and the dismiss callback fired once.
+### ✅ `SwipeToDismissBox`
+- `MaterialSwipeToDismissBox.Create(state, content, background, onDismiss, enableStartToEnd, enableEndToStart,
+  gesturesEnabled)` and `MaterialSwipeToDismissBoxState`, from `SwipeToDismissBox.kt`: the row drags over its background and
+  settles in place or dismisses, past `positionalThreshold` (56 dp) or faster than `DismissVelocityThreshold` (125 dp/s).
+  The settle is AnchoredDraggableDefaults.SnapAnimationSpec's 300 ms tween, `onDismiss` runs once when the row comes to rest
+  dismissed, and the state is scriptable (`Reset`, `Dismiss`) for a caller that offers a button instead of a swipe.
+  Ours: no keyboard gesture — the reference has none — and the dismissal callback carries a bool (towards the reading
+  direction's end) rather than the enum, since a delegate over an enum boxes it (FUJU0205).
 
 ### [ ] FAB ↔ extended transform on scroll
 - Reference: `FloatingActionButton.kt` `Modifier.animateFloatingActionButton`.

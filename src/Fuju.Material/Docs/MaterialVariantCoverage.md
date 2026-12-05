@@ -67,7 +67,7 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 | Reference file | What it provides | Why it matters here |
 |---|---|---|
 | `Scrollbar.kt`, `ScrollField.kt` | Scroll indicator; cyclic snapping field | Desktop scroll affordance; scroll picker needs `ScrollField` |
-| `SwipeToDismissBox.kt` | Swipe-to-dismiss with anchors, background slots | Lists and snackbar-style rows |
+| `SwipeToDismissBox.kt` | Swipe-to-dismiss with anchors, background slots | ✅ `MaterialSwipeToDismissBox` |
 | `SecureTextField.kt` | Password field with obfuscation and reveal | Forms |
 | `DragHandle.kt` / `SheetDefaults.kt` | Sheet handle with Button semantics and defaults | Sheet accessibility |
 | `AppBarRow.kt` / `AppBarColumn.kt` / `AppBarDsl.kt` | Expressive multi-row app bars | Expressive app bars |
@@ -100,7 +100,7 @@ Consequences today:
 |---|---|---|
 | FAB ↔ extended transform on scroll | `Modifier.animateFloatingActionButton` (`FloatingActionButton.kt`) | ✘ — extended width animation exists, but no scroll-driven icon/label fade + shape transform |
 | Carousel parallax + snap strategies | `carousel/CarouselParallaxScrollEffect.kt`, `Strategy.kt` | ✘ |
-| Swipe to dismiss | `SwipeToDismissBox.kt` | ✘ |
+| Swipe to dismiss | `SwipeToDismissBox.kt` | ✅ |
 | Sheet partial-expand anchors | `SheetState` anchors | ◐ — two stops, no anchor API |
 | Time picker scroll fling/settle | `ScrollField.kt` | ✘ (no scroll picker) |
 | Shape morphing between polygons | `MaterialCorners` + `RoundedPolygon` morph | ✘ (§4) |

@@ -13,6 +13,10 @@ namespace MaterialGallery;
 sealed partial class ListsPage : Component
 {
     [State] private partial bool Selected { get; set; }
+    [State] private partial int Rows { get; set; } = 3;
+    private readonly MaterialSwipeToDismissBoxState _swipeInbox = new();
+    private readonly MaterialSwipeToDismissBoxState _swipeArchive = new();
+    [State] private partial string LastDismissed { get; set; } = "";
     [State] private partial int Density { get; set; }
 
     protected override Node Build() => Sections(
@@ -46,5 +50,41 @@ sealed partial class ListsPage : Component
             MaterialListItem.Group(true,
                 MaterialListItem.Create(Text("Sound"), supporting: Text("Choose a notification sound."), segmented: true),
                 MaterialListItem.Create(Text("Vibration"), supporting: Text("Control vibration patterns."), segmented: true),
-                MaterialListItem.Create(Text("Do not disturb"), segmented: true, enabled: false))));
+                MaterialListItem.Create(Text("Do not disturb"), segmented: true, enabled: false))),
+        Example("Swipe to dismiss", Column(
+            Text("A row dismisses past 56 dp, or on a flick faster than 125 dp per second; the background shows the action "
+                    + "the swipe performs.").Wrap().Foreground(MaterialColors.OnSurfaceVariant),
+            Row(
+                    SwipeRow(_swipeInbox, "Inbox message", Icons.Delete, () => LastDismissed = "Deleted an inbox message"),
+                    SwipeRow(_swipeArchive, "Archived thread", Icons.Archive, () => LastDismissed = "Archived a thread"))
+                .Gap(16).AlignItems(Align.Start),
+            Row(
+                    MaterialButton.Text("Reset", () =>
+                    {
+                        _swipeInbox.Reset();
+                        _swipeArchive.Reset();
+                        LastDismissed = "";
+                    }),
+                    Text(() => LastDismissed.Length == 0 ? "Swipe a row, or drag it." : LastDismissed))
+                .Gap(12).AlignItems(Align.Center))
+            .Gap(12).AlignItems(Align.Stretch)));
+
+    /// <summary>A row that dismisses either way, with the action it performs showing under it.</summary>
+    private Node SwipeRow(MaterialSwipeToDismissBoxState state, string label, VectorPath icon, Action dismissed)
+    {
+        Node background = Row(Spacer().Grow(), Icon(icon).Width(24).Height(24)).Padding(16)
+            .Background(MaterialColors.SecondaryContainer).Foreground(MaterialColors.OnSecondaryContainer);
+        return MaterialSwipeToDismissBox.Create(state,
+            MaterialListItem.Create(Text(label), supporting: Text("Swipe either way")).Background(MaterialColors.Surface)
+                .TestId("swipe-row"),
+            background,
+            _ =>
+            {
+                dismissed();
+                // A dismissed row is put back, since the page is a demonstration rather than a real list.
+                state.Reset();
+            },
+            enableStartToEnd: true, enableEndToStart: true).Width(320);
+    }
 }
+
