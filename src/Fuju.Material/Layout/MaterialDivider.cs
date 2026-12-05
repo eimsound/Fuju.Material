@@ -24,8 +24,17 @@ public static class MaterialDivider
 
     private static void Validate(float thickness, float first, float second)
     {
-        if (!float.IsFinite(thickness) || thickness <= 0) throw new ArgumentOutOfRangeException(nameof(thickness));
-        if (!float.IsFinite(first) || first < 0) throw new ArgumentOutOfRangeException(nameof(first));
-        if (!float.IsFinite(second) || second < 0) throw new ArgumentOutOfRangeException(nameof(second));
+        if (!float.IsFinite(thickness) || thickness <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(thickness));
+        }
+        if (!float.IsFinite(first) || first < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(first));
+        }
+        if (!float.IsFinite(second) || second < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(second));
+        }
     }
 }

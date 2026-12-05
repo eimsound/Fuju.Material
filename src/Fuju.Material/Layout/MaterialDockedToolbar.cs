@@ -26,16 +26,31 @@ public static class MaterialDockedToolbar
                     e.Key.Named is not (NamedKey.ArrowLeft or NamedKey.ArrowRight)) return;
                 Node? focused = e.Target;
                 int current = Array.FindIndex(slots, slot => focused is not null && slot.IsAncestorOrSelf(focused));
-                if (current < 0) return;
+                if (current < 0)
+                {
+                    return;
+                }
                 int step = e.Key.Named == NamedKey.ArrowRight ? 1 : -1;
-                if (focused!.IsRightToLeft) step = -step;
+                if (focused!.IsRightToLeft)
+                {
+                    step = -step;
+                }
                 int next = current;
                 for (int i = 0; i < slots.Length; i++)
                 {
                     next += step;
-                    if (next < 0 || next >= slots.Length) return;
-                    if (!slots[next].IsEffectivelyEnabled) continue;
-                    if (!slots[next].Focus()) return;
+                    if (next < 0 || next >= slots.Length)
+                    {
+                        return;
+                    }
+                    if (!slots[next].IsEffectivelyEnabled)
+                    {
+                        continue;
+                    }
+                    if (!slots[next].Focus())
+                    {
+                        return;
+                    }
                     Scroller.BringIntoView(slots[next]);
                     e.Handled = true;
                     return;
