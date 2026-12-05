@@ -19,7 +19,7 @@ public sealed class MaterialScrollFieldTests
         var state = new MaterialScrollFieldState(60, 7);
         MaterialScrollFieldNode field = null!;
         using var ui = UITest.Mount(
-            () => Stack(field = MaterialScrollFieldNode.Create(state, i => $"{i:00}", "Option")).Width(120).Padding(10)
+            () => Stack(field = MaterialUI.ScrollField(state, i => $"{i:00}", "Option")).Width(120).Padding(10)
                 .Theme(MaterialTheme.Light),
             new Size(160, 200));
         ui.RunUntilIdle();
@@ -41,7 +41,7 @@ public sealed class MaterialScrollFieldTests
         var state = new MaterialScrollFieldState(12, 11);
         MaterialScrollFieldNode field = null!;
         using var ui = UITest.Mount(
-            () => Stack(field = MaterialScrollFieldNode.Create(state, i => i.ToString(), "Hour")).Width(120).Padding(10)
+            () => Stack(field = MaterialUI.ScrollField(state, i => i.ToString(), "Hour")).Width(120).Padding(10)
                 .Theme(MaterialTheme.Light),
             new Size(160, 200));
         ui.RunUntilIdle();
@@ -60,7 +60,7 @@ public sealed class MaterialScrollFieldTests
         var state = new MaterialScrollFieldState(24, 3);
         MaterialScrollFieldNode field = null!;
         using var ui = UITest.Mount(
-            () => Stack(field = MaterialScrollFieldNode.Create(state, i => i.ToString(), "Hour")).Width(120).Padding(10)
+            () => Stack(field = MaterialUI.ScrollField(state, i => i.ToString(), "Hour")).Width(120).Padding(10)
                 .Theme(MaterialTheme.Light),
             new Size(160, 200));
         ui.RunUntilIdle();
@@ -91,7 +91,7 @@ public sealed class MaterialScrollFieldTests
         var state = new MaterialScrollFieldState(60, 0);
         MaterialScrollFieldNode field = null!;
         using var ui = UITest.Mount(
-            () => Stack(field = MaterialScrollFieldNode.Create(state, i => $"{i:00}", "Minute")).Width(120).Padding(10)
+            () => Stack(field = MaterialUI.ScrollField(state, i => $"{i:00}", "Minute")).Width(120).Padding(10)
                 .Theme(MaterialTheme.Light),
             new Size(160, 200));
         ui.RunUntilIdle();
@@ -111,7 +111,7 @@ public sealed class MaterialScrollFieldTests
         var state = new MaterialScrollFieldState(60, 5);
         var reported = new List<int>();
         using var ui = UITest.Mount(
-            () => Stack(MaterialScrollFieldNode.Create(state, i => $"{i:00}", "Minute")).Width(120).Padding(10)
+            () => Stack(MaterialUI.ScrollField(state, i => $"{i:00}", "Minute")).Width(120).Padding(10)
                 .Theme(MaterialTheme.Light),
             new Size(160, 200));
         state.SelectedChanged += reported.Add;
@@ -135,7 +135,7 @@ public sealed class MaterialScrollFieldTests
         ScrollViewNode page = null!;
         using var ui = UITest.Mount(
             () => page = ScrollView(Column(
-                        field = MaterialScrollFieldNode.Create(state, i => $"{i:00}", "Minute").Width(120),
+                        field = MaterialUI.ScrollField(state, i => $"{i:00}", "Minute").Width(120),
                         Spacer().Height(600))
                     .Gap(12).Padding(12), ScrollAxes.Vertical).ScrollBars(true).Theme(MaterialTheme.Light),
             new Size(300, 300));
@@ -162,7 +162,7 @@ public sealed class MaterialScrollFieldTests
         var state = new MaterialScrollFieldState(60, 30);
         MaterialScrollFieldNode field = null!;
         using var ui = UITest.Mount(
-            () => Stack(field = MaterialScrollFieldNode.Create(state, i => $"{i:00}", "Minute")).Width(120).Padding(10)
+            () => Stack(field = MaterialUI.ScrollField(state, i => $"{i:00}", "Minute")).Width(120).Padding(10)
                 .Theme(MaterialTheme.Light),
             new Size(160, 200));
         ui.RunUntilIdle();
@@ -208,7 +208,7 @@ public sealed class MaterialScrollFieldTests
         var visible = new Signal<bool>(true);
         using var ui = UITest.Mount(
             () => Column(Show(() => visible.Value,
-                    () => field = MaterialScrollFieldNode.Create(state, i => $"{i:00}", "Minute").Width(120),
+                    () => field = MaterialUI.ScrollField(state, i => $"{i:00}", "Minute").Width(120),
                     () => Spacer().Height(0)))
                 .Padding(10).Theme(MaterialTheme.Light),
             new Size(200, 300));
@@ -240,7 +240,7 @@ public sealed class MaterialScrollFieldTests
         var state = new MaterialScrollFieldState(60, 59);
         MaterialScrollFieldNode field = null!;
         using var ui = UITest.Mount(
-            () => Stack(field = MaterialScrollFieldNode.Create(state, i => $"{i:00}", "Minute")).Width(120).Padding(10)
+            () => Stack(field = MaterialUI.ScrollField(state, i => $"{i:00}", "Minute")).Width(120).Padding(10)
                 .Theme(MaterialTheme.Light),
             new Size(160, 200));
         ui.RunUntilIdle();

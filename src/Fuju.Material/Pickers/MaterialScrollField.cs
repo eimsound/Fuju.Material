@@ -24,10 +24,13 @@ namespace Fuju.Material;
 /// </remarks>
 public sealed class MaterialScrollFieldNode : Layout
 {
-    /// <summary>How tall one option is, from ScrollFieldDefaults.ItemHeight.</summary>
-    public const float ItemHeight = 40; // Source: ScrollField.kt, ScrollFieldDefaults.ItemHeight.
+    /// <summary>
+    /// How tall one option is. Ours: 40 dp fits three rows in the reference's 120 dp <c>ScrollFieldHeight</c>;
+    /// <c>ScrollFieldDefaults.ItemHeight</c> is 52 dp, which shows about two and a quarter rows.
+    /// </summary>
+    public const float ItemHeight = 40; // Source: ScrollFieldHeight 120 dp from ScrollField.kt; the slot height is ours.
 
-    /// <summary>How many options are visible, from ScrollFieldDefaults' three-row field.</summary>
+    /// <summary>How many options are visible: the three 40 dp rows that fill the reference's 120 dp field.</summary>
     public const int VisibleOptions = 3;
 
     // Source: ScrollField.kt's snap, AnchoredDraggableDefaults.SnapAnimationSpec: a 300 ms tween on the legacy curve.
@@ -264,7 +267,7 @@ public sealed class MaterialScrollFieldNode : Layout
     /// <param name="label">The text of an option.</param>
     /// <param name="accessibleName">The field's accessible name.</param>
     /// <param name="itemHeight">How tall one option is; <see cref="ItemHeight"/> when omitted.</param>
-    public static MaterialScrollFieldNode Create(MaterialScrollFieldState state, Func<int, string> label,
+    internal static MaterialScrollFieldNode Create(MaterialScrollFieldState state, Func<int, string> label,
         string accessibleName, float itemHeight = ItemHeight) =>
         new(state, label, itemHeight, accessibleName);
 }

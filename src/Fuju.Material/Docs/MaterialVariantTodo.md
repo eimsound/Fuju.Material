@@ -675,6 +675,9 @@ These are deliberate and should not be "fixed" by a future item:
   `MaterialFullScreenSearch.Expansion`) but its factories are `internal`; the only public way to create a control is
   `MaterialUI`. Method names follow the reference's vocabulary rather than the old family-first names:
   `FilledButton`, `OutlinedTextField`, `NavigationRail`, `ModalBottomSheet`, `AttachBadge`.
+- **The scroll wheel's slot is 40 dp**, not `ScrollFieldDefaults.ItemHeight`'s 52 dp: three 40 dp rows fill the
+  reference's 120 dp `ScrollFieldHeight`, where 52 dp would show about two and a quarter rows. The field height is the
+  reference's; the slot height is ours.
 - **Two name collisions, resolved by the reference.** `MaterialButton.Toggle` is `MaterialUI.ButtonToggle` while
   `MaterialToggleButton.Create` is `MaterialUI.ToggleButton`, because Compose's `ToggleButton` is the latter;
   `MaterialSearchBar.Create` was the old name of `DockedSearchBarWithGap`, so it forwards to that one name.

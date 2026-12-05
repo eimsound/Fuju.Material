@@ -156,14 +156,8 @@ public sealed class MaterialTimePickerNode : Layout
             .Foreground(MaterialColors.Error).Visible(() => !IsInputValid).Semantics(s => s.LiveRegion(LiveRegion.Polite, atomic: true))
             .AccessibleName(() => InputErrorText()).TestId("time-picker-input-error").Width(280);
         Node input = Column(inputRow, inputError).AlignItems(Align.Center)
-            .Enter(static s => s.Opacity(0), MaterialTimePickerTokens.ModeTransition)
-            .EnterTiming(StyleProperties.Opacity, MaterialTimePickerTokens.ModeTransitionEnter)
-            .Exit(static s => s.Opacity(0), MaterialTimePickerTokens.ModeTransition)
-            .ExitTiming(StyleProperties.Opacity, MaterialTimePickerTokens.ModeTransitionExit);
-        Node clockBranch = clock.Enter(static s => s.Opacity(0), MaterialTimePickerTokens.ModeTransition)
-            .EnterTiming(StyleProperties.Opacity, MaterialTimePickerTokens.ModeTransitionEnter)
-            .Exit(static s => s.Opacity(0), MaterialTimePickerTokens.ModeTransition)
-            .ExitTiming(StyleProperties.Opacity, MaterialTimePickerTokens.ModeTransitionExit);
+            .WithModeTransition();
+        Node clockBranch = clock.WithModeTransition();
         Node scrollBranch = BuildScrollBranch();
         // One branch at a time, each shown by its own condition: a branch that was swapped out and back keeps its nodes,
         // which a single Show with three arms cannot promise.
@@ -339,10 +333,10 @@ public sealed class MaterialTimePickerNode : Layout
                 return;
             CommitWheelTime(_hourScroll!.SelectedIndex, index);
         };
-        MaterialScrollFieldNode hours = _hourScrollField = MaterialScrollFieldNode.Create(_hourScroll, HourWheelLabel, "Hour")
+        MaterialScrollFieldNode hours = _hourScrollField = MaterialUI.ScrollField(_hourScroll, HourWheelLabel, "Hour")
             .Width(MaterialTimePickerTokens.TimeSegmentWidth).TestId("time-picker-scroll-hour");
         MaterialScrollFieldNode minutes = _minuteScrollField =
-            MaterialScrollFieldNode.Create(_minuteScroll, index => FormatDigits(index, 2), "Minute")
+            MaterialUI.ScrollField(_minuteScroll, index => FormatDigits(index, 2), "Minute")
             .Width(MaterialTimePickerTokens.TimeSegmentWidth).TestId("time-picker-scroll-minute");
         Node body = Row(hours,
                 Stack(Text(":").TextStyle(MaterialTypography.DisplayLarge).TextAlign(TextAlignment.Center))
@@ -354,10 +348,7 @@ public sealed class MaterialTimePickerNode : Layout
             .AlignItems(Align.Center);
         Node branch = Column(body, BuildScrollToggle(MaterialTimePickerDisplayMode.Input))
             .AlignItems(Align.Center)
-            .Enter(static s => s.Opacity(0), MaterialTimePickerTokens.ModeTransition)
-            .EnterTiming(StyleProperties.Opacity, MaterialTimePickerTokens.ModeTransitionEnter)
-            .Exit(static s => s.Opacity(0), MaterialTimePickerTokens.ModeTransition)
-            .ExitTiming(StyleProperties.Opacity, MaterialTimePickerTokens.ModeTransitionExit);
+            .WithModeTransition();
         SyncScrollFields();
         return branch;
     }

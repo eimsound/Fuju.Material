@@ -12,6 +12,15 @@ namespace Fuju.Material;
 
 public static partial class MaterialUI
 {
+    /// <summary>A field of options, snapping to the one under its centre.</summary>
+    /// <param name="state">The field's position, which the caller keeps to read the selected option.</param>
+    /// <param name="label">The text of an option.</param>
+    /// <param name="accessibleName">The field's accessible name.</param>
+    /// <param name="itemHeight">How tall one option is; <see cref="MaterialScrollFieldNode.ItemHeight"/> when omitted.</param>
+    public static MaterialScrollFieldNode ScrollField(MaterialScrollFieldState state, Func<int, string> label,
+        string accessibleName, float itemHeight = MaterialScrollFieldNode.ItemHeight) =>
+        MaterialScrollFieldNode.Create(state, label, accessibleName, itemHeight);
+
     /// <summary>Creates a date picker surface for caller-owned state. It may be embedded in a dialog or used inline.</summary>
     public static Node DatePicker(MaterialDatePickerState state, bool showModeToggle = true) => MaterialDatePicker.Create(state, showModeToggle);
 
