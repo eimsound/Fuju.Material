@@ -517,16 +517,19 @@ change, not as a separate example.
 Ordered as they are worth doing: the scroll picker completes a component, the parallax completes the carousel, and the FAB's
 scroll transform refines one that already works.
 
-### [ ] Rebuild the picker's form instead of showing and hiding it
-- What is wrong: with the wheels shown, switching to text input and back leaves the picker running frames for ever — the harness's
-  `RunAnimations` never idles after that round trip — and in the application the wheels then answer a drag but not the mouse wheel.
-  The three forms are kept built and shown one at a time by `Show` (and, in one attempt, by `IsVisible`), which mounts and unmounts
-  them or leaves them mounted out of sight with their effects running.
-- Plan: build only the form the mode names, as Compose does with `TimePicker`, `TimeInput` and `TimeScroll` being separate
-  composables: a mode change replaces the form's node, and the wheels' state is rebuilt from the picker's time, which is where it
-  already comes from. That removes the Show/IsVisible juggling, the branch transitions and the remount, and with them the two
-  failures above.
-- Tests: after every round trip of the three modes the window idles, the wheels answer the mouse wheel, and the time survives.
+### [ ] Put the scroll form back in the time picker
+- Withdrawn: the picker had `MaterialTimePickerDisplayMode.Scroll` and showed the wheels beside the dial and the text input by
+  swapping the three forms with `Show`. In the harness, showing the wheels and then switching to text input and back leaves the
+  window drawing frames for ever (`RunAnimations` never idles; the clock reports one animator left running), and in the
+  application the wheels then answer a drag but not the mouse wheel. Each attempt to patch it — mounting the wheel on an option,
+  guarding the settle, hiding the forms instead of showing them — moved the symptom, not the cause.
+- The wheel itself stays: `MaterialScrollFieldState` and `MaterialScrollFieldNode` are tested on their own (drag, wheel, keyboard,
+  wrap, snapping, one option per step) and the gallery has no example of them while the picker does not carry the form.
+- Plan, next: build only the form the mode names, as Compose does with `TimePicker`, `TimeInput` and `TimeScroll` as separate
+  composables, rather than keeping three forms and showing one. A mode change then makes one form's nodes and drops the others',
+  with no cross-fade, no hidden-but-live effects and no remount of the same wheel.
+- Tests: after every round trip of the two forms the window idles; a round trip through text input and back leaves the wheels
+  answering the mouse wheel; the time survives.
 
 ### ✅ Time picker forms, named and paired as the reference names and pairs them
 - `MaterialTimePickerDisplayMode` is `Picker`, `Input`, `Scroll` — TimePickerDisplayMode's three — where the dial was called
