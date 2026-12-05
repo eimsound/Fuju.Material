@@ -201,4 +201,33 @@ public sealed class MaterialColorSchemeTests
         Assert.AreEqual(HighContrastColors.Default.Highlight, highContrast.Get(MaterialColors.Primary));
         Assert.AreEqual(HighContrastColors.Default.WindowText, highContrast.Get(MaterialColors.OnSurface));
     }
+
+    [TestMethod]
+    public void ASchemeCanReplaceOneRoleAndKeepTheRest()
+    {
+        // Compose's lightColorScheme(primary = ...): every role optional, the rest at their baseline.
+        Color brand = Color.Hex(0xFF1B6E4A);
+        MaterialColorScheme custom = MaterialColorScheme.Light(primary: brand);
+        Theme theme = MaterialTheme.With(custom);
+
+        Assert.AreEqual(brand, theme.Get(MaterialColors.Primary), "the role that was given is the one drawn");
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.Secondary), theme.Get(MaterialColors.Secondary),
+            "and every other role stays at its baseline");
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.Surface), theme.Get(MaterialColors.Surface));
+
+        // A default scheme is exactly the static preset it starts from.
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.Primary), MaterialTheme.With(MaterialColorScheme.Light()).Get(MaterialColors.Primary));
+        Assert.AreEqual(MaterialTheme.Dark.Get(MaterialColors.Surface), MaterialTheme.With(MaterialColorScheme.Dark()).Get(MaterialColors.Surface));
+    }
+
+    [TestMethod]
+    public void AGreenSchemeDrawsItsOwnTextRole()
+    {
+        MaterialColorScheme custom = MaterialColorScheme.Light(primary: Color.Hex(0xFF000000), onPrimary: Color.Hex(0xFFFFFFFF));
+        Theme theme = MaterialTheme.With(custom);
+        Assert.AreEqual(Color.Hex(0xFF000000), theme.Get(MaterialColors.Primary));
+        Assert.AreEqual(Color.Hex(0xFFFFFFFF), theme.Get(MaterialColors.OnPrimary),
+            "a role the caller paired with a background is taken as given rather than derived");
+    }
 }
+

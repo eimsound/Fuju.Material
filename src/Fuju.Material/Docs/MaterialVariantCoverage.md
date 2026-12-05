@@ -80,7 +80,8 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 `MaterialCorners.kt` defines 28 `RoundedPolygon` shapes — `Arch, Arrow, Boom, Bun, Burst, Circle, ClamShell, Diamond,
 Fan, Flower, Gem, Ghostish, Heart, Oval, Pentagon, Pill, PixelCircle, PixelTriangle, Puffy, PuffyDiamond, SemiCircle,
 Slanted, SoftBoom, SoftBurst, Square, Sunny, Triangle, VerySunny` — and the cookie family `Cookie4Sided`,
-`Cookie6Sided`, `Cookie7Sided`, `Cookie9Sided`, `Cookie12Sided`, plus the `transformed` helper. `src/Fuju.Material/Theme/MaterialCorners.cs` exposes only the **corner-radius
+`Cookie6Sided`, `Cookie7Sided`, `Cookie9Sided`, `Cookie12Sided`, plus the `transformed` helper. (Content unchanged.)
+`src/Fuju.Material/Theme/MaterialCorners.cs` exposes only the **corner-radius
 scale** (`None` … `Full`, 0–48 dp) and no polygons.
 
 Consequences today:

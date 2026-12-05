@@ -61,6 +61,18 @@ public static class MaterialTheme
     /// </summary>
     public static Theme HighContrast => s_highContrast ??= Theme.HighContrast;
 
+    /// <summary>
+    /// A theme carrying a colour scheme's roles, from Compose's <c>MaterialTheme(colorScheme = ...)</c>: the scheme may be a
+    /// baseline one with a role replaced (<see cref="MaterialColorScheme.Light"/>), one generated from a seed
+    /// (<see cref="MaterialColorScheme.Expressive"/>), or one the caller assembled itself.
+    /// </summary>
+    /// <param name="scheme">The colour scheme to draw with.</param>
+    public static Theme With(MaterialColorScheme scheme)
+    {
+        ArgumentNullException.ThrowIfNull(scheme);
+        return Apply(scheme.IsDark ? Theme.Dark : Theme.Light, scheme);
+    }
+
     /// <summary>The Material theme of a variant, as <see cref="AppTheme"/> would resolve it.</summary>
     /// <param name="variant">Light, dark or high contrast.</param>
     public static Theme For(ThemeVariant variant) => variant switch

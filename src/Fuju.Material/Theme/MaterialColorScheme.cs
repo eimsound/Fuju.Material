@@ -233,6 +233,322 @@ public sealed class MaterialColorScheme
     /// <summary>The highest surface container.</summary>
     public Color SurfaceContainerHighest { get; }
 
+
+    /// <summary>
+    /// A scheme whose roles are the baseline light ones, with any role replaced, from Compose's <c>lightColorScheme</c>:
+    /// every parameter is optional and defaults to the baseline.
+    /// </summary>
+    /// <param name="primary">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onPrimary">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="primaryContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onPrimaryContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="primaryFixed">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="primaryFixedDim">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onPrimaryFixed">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onPrimaryFixedVariant">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="secondary">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onSecondary">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="secondaryContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onSecondaryContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="secondaryFixed">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="secondaryFixedDim">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onSecondaryFixed">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onSecondaryFixedVariant">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="tertiary">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onTertiary">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="tertiaryContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onTertiaryContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="tertiaryFixed">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="tertiaryFixedDim">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onTertiaryFixed">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onTertiaryFixedVariant">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="error">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onError">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="errorContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onErrorContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="background">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onBackground">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surface">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onSurface">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceVariant">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onSurfaceVariant">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceTint">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="inverseSurface">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="inverseOnSurface">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="inversePrimary">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="outline">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="outlineVariant">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="scrim">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceBright">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceDim">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceContainerLowest">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceContainerLow">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceContainerHigh">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceContainerHighest">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    public static MaterialColorScheme Light(
+        Color? primary = null,
+        Color? onPrimary = null,
+        Color? primaryContainer = null,
+        Color? onPrimaryContainer = null,
+        Color? primaryFixed = null,
+        Color? primaryFixedDim = null,
+        Color? onPrimaryFixed = null,
+        Color? onPrimaryFixedVariant = null,
+        Color? secondary = null,
+        Color? onSecondary = null,
+        Color? secondaryContainer = null,
+        Color? onSecondaryContainer = null,
+        Color? secondaryFixed = null,
+        Color? secondaryFixedDim = null,
+        Color? onSecondaryFixed = null,
+        Color? onSecondaryFixedVariant = null,
+        Color? tertiary = null,
+        Color? onTertiary = null,
+        Color? tertiaryContainer = null,
+        Color? onTertiaryContainer = null,
+        Color? tertiaryFixed = null,
+        Color? tertiaryFixedDim = null,
+        Color? onTertiaryFixed = null,
+        Color? onTertiaryFixedVariant = null,
+        Color? error = null,
+        Color? onError = null,
+        Color? errorContainer = null,
+        Color? onErrorContainer = null,
+        Color? background = null,
+        Color? onBackground = null,
+        Color? surface = null,
+        Color? onSurface = null,
+        Color? surfaceVariant = null,
+        Color? onSurfaceVariant = null,
+        Color? surfaceTint = null,
+        Color? inverseSurface = null,
+        Color? inverseOnSurface = null,
+        Color? inversePrimary = null,
+        Color? outline = null,
+        Color? outlineVariant = null,
+        Color? scrim = null,
+        Color? surfaceBright = null,
+        Color? surfaceDim = null,
+        Color? surfaceContainerLowest = null,
+        Color? surfaceContainerLow = null,
+        Color? surfaceContainer = null,
+        Color? surfaceContainerHigh = null,
+        Color? surfaceContainerHighest = null)
+    {
+        Fuju.Theming.Theme baseline = MaterialTheme.Light;
+        return new MaterialColorScheme(
+            baseline.Get(MaterialColors.Primary),
+            false,
+            0,
+            [
+                primary ?? baseline.Get(MaterialColors.Primary),
+                onPrimary ?? baseline.Get(MaterialColors.OnPrimary),
+                primaryContainer ?? baseline.Get(MaterialColors.PrimaryContainer),
+                onPrimaryContainer ?? baseline.Get(MaterialColors.OnPrimaryContainer),
+                primaryFixed ?? baseline.Get(MaterialColors.PrimaryFixed),
+                primaryFixedDim ?? baseline.Get(MaterialColors.PrimaryFixedDim),
+                onPrimaryFixed ?? baseline.Get(MaterialColors.OnPrimaryFixed),
+                onPrimaryFixedVariant ?? baseline.Get(MaterialColors.OnPrimaryFixedVariant),
+                secondary ?? baseline.Get(MaterialColors.Secondary),
+                onSecondary ?? baseline.Get(MaterialColors.OnSecondary),
+                secondaryContainer ?? baseline.Get(MaterialColors.SecondaryContainer),
+                onSecondaryContainer ?? baseline.Get(MaterialColors.OnSecondaryContainer),
+                secondaryFixed ?? baseline.Get(MaterialColors.SecondaryFixed),
+                secondaryFixedDim ?? baseline.Get(MaterialColors.SecondaryFixedDim),
+                onSecondaryFixed ?? baseline.Get(MaterialColors.OnSecondaryFixed),
+                onSecondaryFixedVariant ?? baseline.Get(MaterialColors.OnSecondaryFixedVariant),
+                tertiary ?? baseline.Get(MaterialColors.Tertiary),
+                onTertiary ?? baseline.Get(MaterialColors.OnTertiary),
+                tertiaryContainer ?? baseline.Get(MaterialColors.TertiaryContainer),
+                onTertiaryContainer ?? baseline.Get(MaterialColors.OnTertiaryContainer),
+                tertiaryFixed ?? baseline.Get(MaterialColors.TertiaryFixed),
+                tertiaryFixedDim ?? baseline.Get(MaterialColors.TertiaryFixedDim),
+                onTertiaryFixed ?? baseline.Get(MaterialColors.OnTertiaryFixed),
+                onTertiaryFixedVariant ?? baseline.Get(MaterialColors.OnTertiaryFixedVariant),
+                error ?? baseline.Get(MaterialColors.Error),
+                onError ?? baseline.Get(MaterialColors.OnError),
+                errorContainer ?? baseline.Get(MaterialColors.ErrorContainer),
+                onErrorContainer ?? baseline.Get(MaterialColors.OnErrorContainer),
+                background ?? baseline.Get(MaterialColors.Background),
+                onBackground ?? baseline.Get(MaterialColors.OnBackground),
+                surface ?? baseline.Get(MaterialColors.Surface),
+                onSurface ?? baseline.Get(MaterialColors.OnSurface),
+                surfaceVariant ?? baseline.Get(MaterialColors.SurfaceVariant),
+                onSurfaceVariant ?? baseline.Get(MaterialColors.OnSurfaceVariant),
+                surfaceTint ?? baseline.Get(MaterialColors.SurfaceTint),
+                inverseSurface ?? baseline.Get(MaterialColors.InverseSurface),
+                inverseOnSurface ?? baseline.Get(MaterialColors.InverseOnSurface),
+                inversePrimary ?? baseline.Get(MaterialColors.InversePrimary),
+                outline ?? baseline.Get(MaterialColors.Outline),
+                outlineVariant ?? baseline.Get(MaterialColors.OutlineVariant),
+                scrim ?? baseline.Get(MaterialColors.Scrim),
+                surfaceBright ?? baseline.Get(MaterialColors.SurfaceBright),
+                surfaceDim ?? baseline.Get(MaterialColors.SurfaceDim),
+                surfaceContainerLowest ?? baseline.Get(MaterialColors.SurfaceContainerLowest),
+                surfaceContainerLow ?? baseline.Get(MaterialColors.SurfaceContainerLow),
+                surfaceContainer ?? baseline.Get(MaterialColors.SurfaceContainer),
+                surfaceContainerHigh ?? baseline.Get(MaterialColors.SurfaceContainerHigh),
+                surfaceContainerHighest ?? baseline.Get(MaterialColors.SurfaceContainerHighest),
+            ]);
+    }
+
+    /// <summary>The baseline dark scheme, with any role replaced, from Compose's <c>darkColorScheme</c>.</summary>
+    /// <param name="primary">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onPrimary">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="primaryContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onPrimaryContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="primaryFixed">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="primaryFixedDim">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onPrimaryFixed">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onPrimaryFixedVariant">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="secondary">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onSecondary">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="secondaryContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onSecondaryContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="secondaryFixed">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="secondaryFixedDim">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onSecondaryFixed">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onSecondaryFixedVariant">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="tertiary">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onTertiary">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="tertiaryContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onTertiaryContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="tertiaryFixed">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="tertiaryFixedDim">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onTertiaryFixed">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onTertiaryFixedVariant">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="error">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onError">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="errorContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onErrorContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="background">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onBackground">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surface">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onSurface">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceVariant">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="onSurfaceVariant">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceTint">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="inverseSurface">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="inverseOnSurface">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="inversePrimary">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="outline">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="outlineVariant">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="scrim">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceBright">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceDim">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceContainerLowest">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceContainerLow">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceContainer">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceContainerHigh">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    /// <param name="surfaceContainerHighest">The role to replace, or <see langword="null"/> for the baseline one.</param>
+    public static MaterialColorScheme Dark(
+        Color? primary = null,
+        Color? onPrimary = null,
+        Color? primaryContainer = null,
+        Color? onPrimaryContainer = null,
+        Color? primaryFixed = null,
+        Color? primaryFixedDim = null,
+        Color? onPrimaryFixed = null,
+        Color? onPrimaryFixedVariant = null,
+        Color? secondary = null,
+        Color? onSecondary = null,
+        Color? secondaryContainer = null,
+        Color? onSecondaryContainer = null,
+        Color? secondaryFixed = null,
+        Color? secondaryFixedDim = null,
+        Color? onSecondaryFixed = null,
+        Color? onSecondaryFixedVariant = null,
+        Color? tertiary = null,
+        Color? onTertiary = null,
+        Color? tertiaryContainer = null,
+        Color? onTertiaryContainer = null,
+        Color? tertiaryFixed = null,
+        Color? tertiaryFixedDim = null,
+        Color? onTertiaryFixed = null,
+        Color? onTertiaryFixedVariant = null,
+        Color? error = null,
+        Color? onError = null,
+        Color? errorContainer = null,
+        Color? onErrorContainer = null,
+        Color? background = null,
+        Color? onBackground = null,
+        Color? surface = null,
+        Color? onSurface = null,
+        Color? surfaceVariant = null,
+        Color? onSurfaceVariant = null,
+        Color? surfaceTint = null,
+        Color? inverseSurface = null,
+        Color? inverseOnSurface = null,
+        Color? inversePrimary = null,
+        Color? outline = null,
+        Color? outlineVariant = null,
+        Color? scrim = null,
+        Color? surfaceBright = null,
+        Color? surfaceDim = null,
+        Color? surfaceContainerLowest = null,
+        Color? surfaceContainerLow = null,
+        Color? surfaceContainer = null,
+        Color? surfaceContainerHigh = null,
+        Color? surfaceContainerHighest = null)
+    {
+        Fuju.Theming.Theme baseline = MaterialTheme.Dark;
+        return new MaterialColorScheme(
+            baseline.Get(MaterialColors.Primary),
+            true,
+            0,
+            [
+                primary ?? baseline.Get(MaterialColors.Primary),
+                onPrimary ?? baseline.Get(MaterialColors.OnPrimary),
+                primaryContainer ?? baseline.Get(MaterialColors.PrimaryContainer),
+                onPrimaryContainer ?? baseline.Get(MaterialColors.OnPrimaryContainer),
+                primaryFixed ?? baseline.Get(MaterialColors.PrimaryFixed),
+                primaryFixedDim ?? baseline.Get(MaterialColors.PrimaryFixedDim),
+                onPrimaryFixed ?? baseline.Get(MaterialColors.OnPrimaryFixed),
+                onPrimaryFixedVariant ?? baseline.Get(MaterialColors.OnPrimaryFixedVariant),
+                secondary ?? baseline.Get(MaterialColors.Secondary),
+                onSecondary ?? baseline.Get(MaterialColors.OnSecondary),
+                secondaryContainer ?? baseline.Get(MaterialColors.SecondaryContainer),
+                onSecondaryContainer ?? baseline.Get(MaterialColors.OnSecondaryContainer),
+                secondaryFixed ?? baseline.Get(MaterialColors.SecondaryFixed),
+                secondaryFixedDim ?? baseline.Get(MaterialColors.SecondaryFixedDim),
+                onSecondaryFixed ?? baseline.Get(MaterialColors.OnSecondaryFixed),
+                onSecondaryFixedVariant ?? baseline.Get(MaterialColors.OnSecondaryFixedVariant),
+                tertiary ?? baseline.Get(MaterialColors.Tertiary),
+                onTertiary ?? baseline.Get(MaterialColors.OnTertiary),
+                tertiaryContainer ?? baseline.Get(MaterialColors.TertiaryContainer),
+                onTertiaryContainer ?? baseline.Get(MaterialColors.OnTertiaryContainer),
+                tertiaryFixed ?? baseline.Get(MaterialColors.TertiaryFixed),
+                tertiaryFixedDim ?? baseline.Get(MaterialColors.TertiaryFixedDim),
+                onTertiaryFixed ?? baseline.Get(MaterialColors.OnTertiaryFixed),
+                onTertiaryFixedVariant ?? baseline.Get(MaterialColors.OnTertiaryFixedVariant),
+                error ?? baseline.Get(MaterialColors.Error),
+                onError ?? baseline.Get(MaterialColors.OnError),
+                errorContainer ?? baseline.Get(MaterialColors.ErrorContainer),
+                onErrorContainer ?? baseline.Get(MaterialColors.OnErrorContainer),
+                background ?? baseline.Get(MaterialColors.Background),
+                onBackground ?? baseline.Get(MaterialColors.OnBackground),
+                surface ?? baseline.Get(MaterialColors.Surface),
+                onSurface ?? baseline.Get(MaterialColors.OnSurface),
+                surfaceVariant ?? baseline.Get(MaterialColors.SurfaceVariant),
+                onSurfaceVariant ?? baseline.Get(MaterialColors.OnSurfaceVariant),
+                surfaceTint ?? baseline.Get(MaterialColors.SurfaceTint),
+                inverseSurface ?? baseline.Get(MaterialColors.InverseSurface),
+                inverseOnSurface ?? baseline.Get(MaterialColors.InverseOnSurface),
+                inversePrimary ?? baseline.Get(MaterialColors.InversePrimary),
+                outline ?? baseline.Get(MaterialColors.Outline),
+                outlineVariant ?? baseline.Get(MaterialColors.OutlineVariant),
+                scrim ?? baseline.Get(MaterialColors.Scrim),
+                surfaceBright ?? baseline.Get(MaterialColors.SurfaceBright),
+                surfaceDim ?? baseline.Get(MaterialColors.SurfaceDim),
+                surfaceContainerLowest ?? baseline.Get(MaterialColors.SurfaceContainerLowest),
+                surfaceContainerLow ?? baseline.Get(MaterialColors.SurfaceContainerLow),
+                surfaceContainer ?? baseline.Get(MaterialColors.SurfaceContainer),
+                surfaceContainerHigh ?? baseline.Get(MaterialColors.SurfaceContainerHigh),
+                surfaceContainerHighest ?? baseline.Get(MaterialColors.SurfaceContainerHighest),
+            ]);
+    }
+
     /// <summary>
     /// Generates the SPEC_2025, phone-platform Expressive scheme for a seed, a mode and a contrast level.
     /// </summary>
@@ -250,6 +566,25 @@ public sealed class MaterialColorScheme
             (int)MathF.Round(color.R * 255),
             (int)MathF.Round(color.G * 255),
             (int)MathF.Round(color.B * 255));
+
+    private MaterialColorScheme(Color seed, bool isDark, double contrastLevel, Color[] roles)
+    {
+        Seed = seed;
+        IsDark = isDark;
+        ContrastLevel = contrastLevel;
+        (Primary, OnPrimary, PrimaryContainer, OnPrimaryContainer, PrimaryFixed, PrimaryFixedDim, OnPrimaryFixed,
+            OnPrimaryFixedVariant, Secondary, OnSecondary, SecondaryContainer, OnSecondaryContainer, SecondaryFixed,
+            SecondaryFixedDim, OnSecondaryFixed, OnSecondaryFixedVariant, Tertiary, OnTertiary, TertiaryContainer,
+            OnTertiaryContainer, TertiaryFixed, TertiaryFixedDim, OnTertiaryFixed, OnTertiaryFixedVariant, Error, OnError,
+            ErrorContainer, OnErrorContainer, Background, OnBackground, Surface, OnSurface, SurfaceVariant,
+            OnSurfaceVariant, SurfaceTint, InverseSurface, InverseOnSurface, InversePrimary, Outline, OutlineVariant, Scrim,
+            SurfaceBright, SurfaceDim, SurfaceContainerLowest, SurfaceContainerLow, SurfaceContainer, SurfaceContainerHigh,
+            SurfaceContainerHighest) = (roles[0], roles[1], roles[2], roles[3], roles[4], roles[5], roles[6], roles[7],
+            roles[8], roles[9], roles[10], roles[11], roles[12], roles[13], roles[14], roles[15], roles[16], roles[17],
+            roles[18], roles[19], roles[20], roles[21], roles[22], roles[23], roles[24], roles[25], roles[26], roles[27],
+            roles[28], roles[29], roles[30], roles[31], roles[32], roles[33], roles[34], roles[35], roles[36], roles[37],
+            roles[38], roles[39], roles[40], roles[41], roles[42], roles[43], roles[44], roles[45], roles[46], roles[47]);
+    }
 
     private static Color Colour(int argb) =>
         Color.Rgba((byte)((argb >> 16) & 255), (byte)((argb >> 8) & 255), (byte)(argb & 255), (byte)((argb >> 24) & 255));

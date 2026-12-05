@@ -507,6 +507,15 @@ change, not as a separate example.
   `MaterialTheme.Dark` is the baseline `darkColorScheme()`, because Compose ships no expressive dark preset. A light theme
   whose containers are pastel and a dark theme whose containers are not is Compose's own asymmetry.
 
+### ✅ A colour scheme of the caller's own
+- `MaterialColorScheme.Light(...)` and `.Dark(...)` take every role as an optional colour, defaulting to the baseline — Compose's
+  `lightColorScheme(primary = ..., onPrimary = ...)` — and `MaterialTheme.With(scheme)` applies one, Compose's
+  `MaterialTheme(colorScheme = ...)`. A scheme may be baseline-with-overrides, generated from a seed
+  (`MaterialColorScheme.Expressive`), or assembled by the caller.
+- Tests: one replaced role is the one drawn and the rest stay baseline; a default scheme equals the static preset; a role the
+  caller pairs with a background is taken as given.
+- The gallery's surfaces page shows a green scheme beside the baseline.
+
 ### [ ] Port the TONAL_SPOT branches of ColorSpec2025, then make dynamic colour use them
 - Reference: ColorSpec2025.java, the `s.variant == TONAL_SPOT` branch of each role (about twenty of them: `primary`,
   `primaryContainer`, `secondary`, `secondaryContainer`, `tertiary`, `tertiaryContainer`, `surface`/`surfaceDim`/

@@ -57,5 +57,17 @@ sealed partial class SurfacePage : Component
                 () => Remember,
                 value => Remember = value,
                 "Remember this choice").TestId("surface-selectable"),
-            Text(() => Remember ? "Remembered" : "Not remembered")).Gap(12).AlignItems(Align.Start)));
+            Text(() => Remember ? "Remembered" : "Not remembered")).Gap(12).AlignItems(Align.Start)),
+        Example("A scheme of the caller's own", Column(
+            Text("A theme can be built from a colour scheme the caller assembled, as Compose's "
+                    + "MaterialTheme(colorScheme = lightColorScheme(primary = ...)) does: the roles given are drawn, the rest "
+                    + "stay at their baseline.").Wrap().Foreground(MaterialColors.OnSurfaceVariant),
+            Wrap(
+                    MaterialButton.Filled("Primary", static () => { }),
+                    MaterialButton.FilledTonal("Primary container", static () => { }),
+                    MaterialButton.Outlined("Outlined", static () => { })).Gap(8)
+                .Theme(MaterialTheme.With(MaterialColorScheme.Light(primary: Color.Hex(0xFF1B6E4A),
+                    primaryContainer: Color.Hex(0xFFA8F2C8), onPrimaryContainer: Color.Hex(0xFF00210F)))))
+            .Gap(12).AlignItems(Align.Stretch)));
 }
+
