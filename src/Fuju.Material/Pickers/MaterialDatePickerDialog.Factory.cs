@@ -10,26 +10,6 @@ using static Fuju.UI;
 
 namespace Fuju.Material;
 
-/// <summary>A modal Material date-picker session with explicit confirm and cancel operations.</summary>
-public sealed class MaterialDatePickerDialogSession : IDisposable
-{
-    private readonly Func<bool> _confirm;
-    private readonly Action _cancel;
-    private readonly Action _dismiss;
-    internal MaterialDatePickerDialogSession(Func<bool> confirm, Action cancel, Action dismiss) { _confirm = confirm; _cancel = cancel; _dismiss = dismiss; }
-    /// <summary>Whether this session is still shown.</summary>
-    public bool IsOpen { get; private set; } = true;
-    /// <summary>Confirms and closes. A range dialog stays open if its range is incomplete.</summary>
-    public bool Confirm() => IsOpen && _confirm();
-    /// <summary>Restores the selection captured when shown and closes.</summary>
-    public void Cancel() { if (IsOpen) _cancel(); }
-    /// <summary>Restores the selection and notifies the caller after an outside-click or Escape dismissal.</summary>
-    public void Dismiss() { if (IsOpen) _dismiss(); }
-    /// <summary>Closes as a cancellation.</summary>
-    public void Dispose() => Cancel();
-    internal void MarkClosed() => IsOpen = false;
-}
-
 /// <summary>Creates modal Material picker dialogs. Inline and docked surfaces can use the picker factories directly.</summary>
 public static class MaterialDatePickerDialog
 {
@@ -68,7 +48,10 @@ public static class MaterialDatePickerDialog
         DateOnly originalMonth = state.DisplayedMonth;
         return ShowCore(host, MaterialDateRangePicker.Create(state), () =>
         {
-            if (state.SelectedStartDate is not { } start || state.SelectedEndDate is not { } end) return false;
+            if (state.SelectedStartDate is not { } start || state.SelectedEndDate is not { } end)
+            {
+                return false;
+            }
             onConfirm(start, end);
             return true;
         }, () => { state.SetSelection(originalStart, originalEnd); state.DisplayedMonth = originalMonth; }, onDismiss, "Select date range", dismissOnClickOutside);
@@ -100,13 +83,19 @@ public static class MaterialDatePickerDialog
             .TestId("date-picker-dialog");
         session = new MaterialDatePickerDialogSession(() =>
         {
-            if (!onConfirm()) return false;
+            if (!onConfirm())
+            {
+                return false;
+            }
             Close();
             return true;
         }, () => { restore(); Close(); }, () => { restore(); Close(); onDismiss?.Invoke(); });
         void Close()
         {
-            if (session is not { IsOpen: true }) return;
+            if (session is not { IsOpen: true })
+            {
+                return;
+            }
             session.MarkClosed();
             if (host.Clock.ReducesMotion)
             {
@@ -140,15 +129,25 @@ public static class MaterialDatePickerDialog
         public bool Tick(TimeSpan now, bool reduceMotion)
         {
             // Ours: keep the passive overlay through the same 167 ms visual close window; reduced motion removes it on the next frame.
-            if (_end < 0) _end = now.Ticks + TimeSpan.FromMilliseconds(reduceMotion ? 0 : 167).Ticks; // Ours: match the close transition duration above.
-            if (now.Ticks < _end) return true;
+            if (_end < 0)
+            {
+                // Ours: match the close transition duration above.
+                _end = now.Ticks + TimeSpan.FromMilliseconds(reduceMotion ? 0 : 167).Ticks;
+            }
+            if (now.Ticks < _end)
+            {
+                return true;
+            }
             Finish();
             return false;
         }
 
         public void Finish()
         {
-            if (_removed) return;
+            if (_removed)
+            {
+                return;
+            }
             _removed = true;
             host.RemoveOverlay(overlay);
             if (PendingExits.TryGetValue(host, out DialogExit? active) && ReferenceEquals(active, this))

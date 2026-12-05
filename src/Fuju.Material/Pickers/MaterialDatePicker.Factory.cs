@@ -10,96 +10,6 @@ using static Fuju.UI;
 
 namespace Fuju.Material;
 
-/// <summary>Caller-owned selection and constraints for a Material date picker.</summary>
-public sealed class MaterialDatePickerState
-{
-    private readonly Signal<int> _revision = new(0);
-    private DateOnly? _selected;
-    private DateOnly _displayed;
-
-    /// <summary>Creates state with an optional initially selected date and inclusive bounds.</summary>
-    public MaterialDatePickerState(DateOnly? selectedDate = null, DateOnly? minimumDate = null,
-        DateOnly? maximumDate = null, Func<DateOnly, bool>? isDateEnabled = null,
-        CultureInfo? culture = null, DayOfWeek? firstDayOfWeek = null, DateTimeFormatInfo? dateFormat = null)
-    {
-        if (minimumDate > maximumDate) throw new ArgumentException("The minimum date must not follow the maximum date.");
-        MinimumDate = minimumDate;
-        MaximumDate = maximumDate;
-        IsDateEnabled = isDateEnabled ?? (static _ => true);
-        Culture = culture ?? CultureInfo.CurrentCulture;
-        DateFormat = dateFormat ?? Culture.DateTimeFormat;
-        FirstDayOfWeek = firstDayOfWeek ?? DateFormat.FirstDayOfWeek;
-        if (selectedDate is { } initial && !IsSelectable(initial))
-            throw new ArgumentOutOfRangeException(nameof(selectedDate), "The selected date must satisfy the configured date constraints.");
-        _selected = selectedDate;
-        DateOnly initialMonth = selectedDate ?? DateOnly.FromDateTime(DateTime.Today);
-        if (MinimumDate is { } minimum && initialMonth < minimum) initialMonth = minimum;
-        if (MaximumDate is { } maximum && initialMonth > maximum) initialMonth = maximum;
-        _displayed = new DateOnly(initialMonth.Year, initialMonth.Month, 1);
-    }
-
-    /// <summary>The committed date, or null before a choice has been made.</summary>
-    public DateOnly? SelectedDate
-    {
-        get => _selected;
-        set
-        {
-            if (value is { } d && !IsSelectable(d)) throw new ArgumentOutOfRangeException(nameof(value), "Date is outside the selectable range.");
-            if (_selected == value) return;
-            _selected = value;
-            _revision.Value++;
-            SelectionChanged?.Invoke(value);
-        }
-    }
-    /// <summary>Raised after a calendar or valid text entry changes the committed selection.</summary>
-    public event Action<DateOnly?>? SelectionChanged;
-    /// <summary>The first day of the month currently displayed.</summary>
-    public DateOnly DisplayedMonth { get => _displayed; set { _displayed = new DateOnly(value.Year, value.Month, 1); _revision.Value++; } }
-    /// <summary>Inclusive minimum selectable date.</summary>
-    public DateOnly? MinimumDate { get; }
-    /// <summary>Inclusive maximum selectable date.</summary>
-    public DateOnly? MaximumDate { get; }
-    /// <summary>Additional date filter, used in addition to the inclusive bounds.</summary>
-    public Func<DateOnly, bool> IsDateEnabled { get; }
-    /// <summary>Presentation and parsing culture.</summary>
-    public CultureInfo Culture { get; }
-    /// <summary>Culture-specific calendar names and parsing/formatting patterns. Supply this to localize in invariant-globalization deployments.</summary>
-    public DateTimeFormatInfo DateFormat { get; }
-    /// <summary>First weekday shown in the calendar.</summary>
-    public DayOfWeek FirstDayOfWeek { get; }
-    internal int Revision => _revision.Value;
-    internal bool TryGetCalendarDate(int cell, out DateOnly date)
-    {
-        int offset = ((int)DisplayedMonth.DayOfWeek - (int)FirstDayOfWeek + 7) % 7;
-        int dayNumber = DisplayedMonth.DayNumber - offset + cell;
-        if ((uint)dayNumber > (uint)DateOnly.MaxValue.DayNumber) { date = default; return false; }
-        date = DateOnly.FromDayNumber(dayNumber);
-        return true;
-    }
-    /// <summary>Whether a date satisfies the bounds and custom constraint.</summary>
-    public bool IsSelectable(DateOnly date) => (MinimumDate is null || date >= MinimumDate) &&
-        (MaximumDate is null || date <= MaximumDate) && IsDateEnabled(date);
-    /// <summary>Moves the visible month while preserving the day selection.</summary>
-    public void MoveMonth(int months)
-    {
-        int month = (DisplayedMonth.Year - 1) * 12 + DisplayedMonth.Month - 1;
-        int min = (MinimumDate?.Year - 1 ?? 0) * 12 + (MinimumDate?.Month ?? 1) - 1;
-        int max = (MaximumDate?.Year - 1 ?? 9998) * 12 + (MaximumDate?.Month ?? 12) - 1;
-        int target = (int)Math.Clamp((long)month + months, min, max);
-        DisplayedMonth = new DateOnly(target / 12 + 1, target % 12 + 1, 1);
-    }
-    /// <summary>Moves the visible month to the given year.</summary>
-    public void ShowYear(int year) => DisplayedMonth = new DateOnly(Math.Clamp(year, MinimumDate?.Year ?? 1, MaximumDate?.Year ?? 9999), DisplayedMonth.Month, 1);
-    /// <summary>Attempts an explicit culture-aware text entry; invalid or disabled dates leave selection intact.</summary>
-    public bool TrySetText(string? text)
-    {
-        if (!DateOnly.TryParse(text, DateFormat, DateTimeStyles.AllowWhiteSpaces, out var date) || !IsSelectable(date)) return false;
-        SelectedDate = date;
-        DisplayedMonth = date;
-        return true;
-    }
-}
-
 /// <summary>Material 3 calendar and text-entry date picker.</summary>
 public static class MaterialDatePicker
 {
@@ -115,63 +25,139 @@ public static class MaterialDatePicker
         var error = new Signal<bool>(false);
         var keyboardDate = new Signal<DateOnly?>(state.SelectedDate);
         var calendarCells = new List<Node>(42);
-        var view = Build(state, showModeToggle, inputMode, yearMode, calendarEpoch, navigationDirection, keyboardDate, calendarCells, input, error);
+        var view = Build(state, showModeToggle, inputMode, yearMode, calendarEpoch, navigationDirection, keyboardDate,
+            calendarCells, input, error);
+
         Binding<string>.Start(view, () =>
         {
             _ = state.Revision;
             return state.SelectedDate?.ToString("d", state.DateFormat) ?? string.Empty;
         }, (_, value) => input.Value = value);
-        view.OnControlKeyDown(e => { if (!inputMode.Value && !yearMode.Value) HandleKey(state, e, view.IsRightToLeft, keyboardDate, calendarCells, (direction, move) =>
+
+        void Navigate(int direction, Action move) =>
+            MoveMonth(state, navigationDirection, calendarEpoch, direction, move);
+        view.OnControlKeyDown(e =>
         {
-            DateOnly before = state.DisplayedMonth; move();
-            if (state.DisplayedMonth != before) { navigationDirection.Value = direction; calendarEpoch.Value = !calendarEpoch.Value; }
-        }); }, first: true);
+            if (inputMode.Value || yearMode.Value)
+                return;
+            HandleKey(state, e, view.IsRightToLeft, keyboardDate, calendarCells, Navigate);
+        }, first: true);
         return view;
     }
 
-    private static Node Build(MaterialDatePickerState state, bool showToggle, Signal<bool> inputMode, Signal<bool> yearMode,
-        Signal<bool> calendarEpoch, Signal<int> navigationDirection, Signal<DateOnly?> keyboardDate, List<Node> calendarCells,
-        Signal<string> input, Signal<bool> error)
+    /// <summary>Turns the month or year over, and remembers which way the calendar slid.</summary>
+    private static void MoveMonth(MaterialDatePickerState state, Signal<int> navigationDirection,
+        Signal<bool> calendarEpoch, int direction, Action move)
     {
-        void Navigate(int direction, Action move)
+        DateOnly before = state.DisplayedMonth;
+        move();
+        if (state.DisplayedMonth != before)
         {
-            DateOnly before = state.DisplayedMonth;
-            move();
-            if (state.DisplayedMonth != before) { navigationDirection.Value = direction; calendarEpoch.Value = !calendarEpoch.Value; }
+            navigationDirection.Value = direction;
+            calendarEpoch.Value = !calendarEpoch.Value;
         }
-        var root = Column().Gap(8).Padding(16).Background(MaterialColors.SurfaceContainerHigh)
-            .Foreground(MaterialColors.OnSurface).CornerRadius(28).TestId("date-picker-inline");
-        root.Add(Row(
-            BoundButton(state, "‹", "Previous month", () => Navigate(-1, () => state.MoveMonth(-1)), () => state.MinimumDate is null || state.DisplayedMonth > new DateOnly(state.MinimumDate.Value.Year, state.MinimumDate.Value.Month, 1)),
-            BoundButton(state, "−", "Previous year", () => Navigate(-1, () => state.ShowYear(state.DisplayedMonth.Year - 1)), () => state.MinimumDate is null || state.DisplayedMonth.Year > state.MinimumDate.Value.Year),
-            Button(() => { _ = state.Revision; return state.DisplayedMonth.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", state.DateFormat); }, () => yearMode.Value = !yearMode.Value, () => "Choose year").TestId("date-month"),
-            BoundButton(state, "+", "Next year", () => Navigate(1, () => state.ShowYear(state.DisplayedMonth.Year + 1)), () => state.MaximumDate is null || state.DisplayedMonth.Year < state.MaximumDate.Value.Year),
-            BoundButton(state, "›", "Next month", () => Navigate(1, () => state.MoveMonth(1)), () => state.MaximumDate is null || state.DisplayedMonth < new DateOnly(state.MaximumDate.Value.Year, state.MaximumDate.Value.Month, 1))).Gap(4).AlignItems(Align.Center));
+    }
+
+    private static Node Build(MaterialDatePickerState state, bool showToggle, Signal<bool> inputMode,
+        Signal<bool> yearMode, Signal<bool> calendarEpoch, Signal<int> navigationDirection,
+        Signal<DateOnly?> keyboardDate, List<Node> calendarCells, Signal<string> input, Signal<bool> error)
+    {
+        void Navigate(int direction, Action move) =>
+            MoveMonth(state, navigationDirection, calendarEpoch, direction, move);
+
+        var root = Column().Gap(8).Padding(16)
+            .Background(MaterialColors.SurfaceContainerHigh)
+            .Foreground(MaterialColors.OnSurface)
+            .CornerRadius(28)
+            .TestId("date-picker-inline");
+        root.Add(Header(state, yearMode, Navigate));
         if (showToggle)
+        {
             // DatePicker.kt's DisplayModeToggleButton: the icon button of the mode the picker is not in, with the plain
             // tooltip that names it.
             root.Add(Show(() => inputMode.Value,
                 () => ModeButton("Switch to calendar mode", MaterialDatePickerIcons.Calendar, inputMode, error),
                 () => ModeButton("Switch to input mode", MaterialDatePickerIcons.Input, inputMode, error)));
-        root.Add(Show(() => inputMode.Value,
+        }
+
+        root.Add(CalendarOrInput(state, inputMode, yearMode, calendarEpoch, navigationDirection, keyboardDate,
+            calendarCells, input, error));
+        return root;
+    }
+
+    /// <summary>The month and year controls above the calendar's page.</summary>
+    private static Node Header(MaterialDatePickerState state, Signal<bool> yearMode, Action<int, Action> navigate)
+    {
+        static DateOnly FirstOfMonth(DateOnly date) => new(date.Year, date.Month, 1);
+        bool CanGoBackAMonth() =>
+            state.MinimumDate is null || state.DisplayedMonth > FirstOfMonth(state.MinimumDate.Value);
+        bool CanGoForwardAMonth() =>
+            state.MaximumDate is null || state.DisplayedMonth < FirstOfMonth(state.MaximumDate.Value);
+        bool CanGoBackAYear() =>
+            state.MinimumDate is null || state.DisplayedMonth.Year > state.MinimumDate.Value.Year;
+        bool CanGoForwardAYear() =>
+            state.MaximumDate is null || state.DisplayedMonth.Year < state.MaximumDate.Value.Year;
+
+        return Row(
+            BoundButton(state, "‹", "Previous month", () => navigate(-1, () => state.MoveMonth(-1)), CanGoBackAMonth),
+            BoundButton(state, "−", "Previous year", () => navigate(-1, () => state.ShowYear(state.DisplayedMonth.Year - 1)), CanGoBackAYear),
+            Button(
+                () =>
+                {
+                    _ = state.Revision;
+                    return state.DisplayedMonth.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", state.DateFormat);
+                },
+                () => yearMode.Value = !yearMode.Value,
+                () => "Choose year").TestId("date-month"),
+            BoundButton(state, "+", "Next year", () => navigate(1, () => state.ShowYear(state.DisplayedMonth.Year + 1)), CanGoForwardAYear),
+            BoundButton(state, "›", "Next month", () => navigate(1, () => state.MoveMonth(1)), CanGoForwardAMonth))
+            .Gap(4).AlignItems(Align.Center);
+    }
+
+    /// <summary>The input page, the year grid, and the calendar, each sliding in over the last.</summary>
+    private static Node CalendarOrInput(MaterialDatePickerState state, Signal<bool> inputMode, Signal<bool> yearMode,
+        Signal<bool> calendarEpoch, Signal<int> navigationDirection, Signal<DateOnly?> keyboardDate,
+        List<Node> calendarCells, Signal<string> input, Signal<bool> error)
+    {
+        Node CalendarPage() => AnimatedMode(
+            Calendar(state, input, calendarCells, keyboardDate),
+            enterFrom: navigationDirection.Value * 48,
+            exitTo: -navigationDirection.Value * 48);
+
+        return Show(() => inputMode.Value,
             () => AnimatedMode(InputForm(state, inputMode, input, error), enterFrom: 48, exitTo: 48),
             () => Show(() => yearMode.Value,
                 () => AnimatedMode(YearPicker(state, yearMode), enterFrom: 48, exitTo: -48),
-                () => Show(() => calendarEpoch.Value,
-                    () => AnimatedMode(Calendar(state, input, calendarCells, keyboardDate), enterFrom: navigationDirection.Value * 48, exitTo: -navigationDirection.Value * 48),
-                    () => AnimatedMode(Calendar(state, input, calendarCells, keyboardDate), enterFrom: navigationDirection.Value * 48, exitTo: -navigationDirection.Value * 48)))));
-        return root;
+                () => Show(() => calendarEpoch.Value, CalendarPage, CalendarPage)));
     }
 
     private static Node InputForm(MaterialDatePickerState state, Signal<bool> inputMode, Signal<string> input, Signal<bool> error)
     {
-        var field = TextField(() => input.Value, value => { input.Value = value; error.Value = false; })
+        var field = TextField(() => input.Value, value => SetInput(input, error, value))
             .AccessibleName("Date").TestId("date-input");
         field.PlaceholderText = state.DateFormat.ShortDatePattern;
         return Column(field,
             Show(() => error.Value, () => Text("Enter a valid, selectable date").Foreground(MaterialColors.Error).TestId("date-validation-error")),
-            Button("Apply", () => { if (state.TrySetText(input.Value)) { error.Value = false; inputMode.Value = false; } else error.Value = true; }, () => "Apply date").TestId("date-apply"))
+            Button("Apply", () => Apply(state, inputMode, input, error), () => "Apply date").TestId("date-apply"))
             .Gap(8);
+    }
+
+    private static void SetInput(Signal<string> input, Signal<bool> error, string value)
+    {
+        input.Value = value;
+        error.Value = false;
+    }
+
+    private static void Apply(MaterialDatePickerState state, Signal<bool> inputMode, Signal<string> input, Signal<bool> error)
+    {
+        if (state.TrySetText(input.Value))
+        {
+            error.Value = false;
+            inputMode.Value = false;
+            return;
+        }
+
+        error.Value = true;
     }
 
     private static Node Calendar(MaterialDatePickerState state, Signal<string> input, List<Node> cells, Signal<DateOnly?> keyboardDate)
@@ -195,7 +181,10 @@ public static class MaterialDatePicker
                 },
                 () =>
                 {
-                    if (!state.TryGetCalendarDate(cell, out var d) || !state.IsSelectable(d)) return;
+                    if (!state.TryGetCalendarDate(cell, out var d) || !state.IsSelectable(d))
+                    {
+                        return;
+                    }
                     keyboardDate.Value = d;
                     state.SelectedDate = d;
                     input.Value = d.ToString("d", state.DateFormat);
@@ -214,9 +203,18 @@ public static class MaterialDatePicker
             button.Style(() =>
             {
                 _ = state.Revision;
-                if (!state.TryGetCalendarDate(cell, out var d)) return DayStyle;
-                if (state.SelectedDate == d) return SelectedDayStyle;
-                if (d == DateOnly.FromDateTime(DateTime.Today)) return TodayStyle;
+                if (!state.TryGetCalendarDate(cell, out var d))
+                {
+                    return DayStyle;
+                }
+                if (state.SelectedDate == d)
+                {
+                    return SelectedDayStyle;
+                }
+                if (d == DateOnly.FromDateTime(DateTime.Today))
+                {
+                    return TodayStyle;
+                }
                 return d.Month == state.DisplayedMonth.Month ? DayStyle : AdjacentDayStyle;
             });
             grid.Add(button);
@@ -303,7 +301,10 @@ public static class MaterialDatePicker
     private static void HandleKey(MaterialDatePickerState state, KeyEventArgs e, bool isRightToLeft,
         Signal<DateOnly?> keyboardDate, List<Node> cells, Action<int, Action> navigate)
     {
-        if (e.Kind != KeyEventKind.Down || e.Handled) return;
+        if (e.Kind != KeyEventKind.Down || e.Handled)
+        {
+            return;
+        }
         DateOnly current = keyboardDate.Value ?? state.SelectedDate ?? state.DisplayedMonth;
         int delta = e.Key.Named switch
         {
@@ -334,12 +335,18 @@ public static class MaterialDatePicker
                     {
                         int offset = ((int)state.DisplayedMonth.DayOfWeek - (int)state.FirstDayOfWeek + 7) % 7;
                         int index = candidate.DayNumber - state.DisplayedMonth.DayNumber + offset;
-                        if ((uint)index < (uint)cells.Count) cells[index].Focus();
+                        if ((uint)index < (uint)cells.Count)
+                        {
+                            cells[index].Focus();
+                        }
                     }
                     e.Handled = true;
                     return;
                 }
-                if (state.MinimumDate is { } min && candidate < min && delta < 0 || state.MaximumDate is { } max && candidate > max && delta > 0) return;
+                if (state.MinimumDate is { } min && candidate < min && delta < 0 || state.MaximumDate is { } max && candidate > max && delta > 0)
+                {
+                    return;
+                }
             }
         }
         else if (e.Key.Named is NamedKey.PageUp or NamedKey.PageDown)

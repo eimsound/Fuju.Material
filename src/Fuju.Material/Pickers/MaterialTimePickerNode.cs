@@ -10,40 +10,6 @@ using static Fuju.UI;
 
 namespace Fuju.Material;
 
-/// <summary>Time input mode presented by <see cref="MaterialTimePickerNode"/>.</summary>
-public enum MaterialTimePickerDisplayMode : byte
-{
-    /// <summary>Displays the clock dial, which is TimePicker.kt's <c>Picker</c> mode.</summary>
-    Picker,
-    /// <summary>Displays validated hour and minute text fields.</summary>
-    Input,
-
-    /// <summary>Displays two scrolling wheels, one for hours and one for minutes, as TimeScroll does.</summary>
-    Scroll
-}
-/// <summary>The active clock hand.</summary>
-public enum MaterialTimePickerPart : byte
-{
-    /// <summary>The hour hand or field.</summary>
-    Hour,
-    /// <summary>The minute hand or field.</summary>
-    Minute
-}
-
-/// <summary>Material 3 clock dial and validated keyboard time entry.</summary>
-public static class MaterialTimePicker
-{
-    /// <summary>Creates a picker backed by caller-owned observable state.</summary>
-    internal static MaterialTimePickerNode Create(MaterialTimePickerState state, string accessibleName = "Select time") => new(state, accessibleName);
-    /// <summary>Creates a picker backed by caller-owned time getter and setter.</summary>
-    internal static MaterialTimePickerNode Create(Func<TimeOnly> time, Action<TimeOnly> setTime, bool use24HourClock = false, CultureInfo? culture = null, DateTimeFormatInfo? timeFormat = null, string accessibleName = "Select time")
-    {
-        ArgumentNullException.ThrowIfNull(time); ArgumentNullException.ThrowIfNull(setTime);
-        CultureInfo resolvedCulture = culture ?? CultureInfo.CurrentCulture;
-        return new MaterialTimePickerNode(time, setTime, use24HourClock, resolvedCulture, timeFormat ?? resolvedCulture.DateTimeFormat, accessibleName);
-    }
-}
-
 /// <summary>A Material time picker control with dial, text mode, keyboard and pointer support.</summary>
 public sealed class MaterialTimePickerNode : Layout
 {
@@ -51,6 +17,9 @@ public sealed class MaterialTimePickerNode : Layout
     private readonly Action<TimeOnly> _set;
     private readonly bool _24;
     private readonly CultureInfo _culture;
+    /// <summary>How many hours one turn of the dial marks.</summary>
+    private const int Hours = 12;
+
     private readonly DateTimeFormatInfo _timeFormat;
     private readonly MaterialTimePickerState? _state;
     private readonly Signal<byte> _segment = new(0);
@@ -58,18 +27,17 @@ public sealed class MaterialTimePickerNode : Layout
     private readonly Layout _face;
     private readonly MaterialTimePickerDial _dial;
     private readonly TextNode[] _labels = new TextNode[24];
-    private readonly int[] _values = new int[24];
     private readonly CanvasNode _selector;
     private readonly Node _hour;
     private readonly Node _minute;
     private readonly TextNode _hourText;
     private readonly TextNode _minuteText;
-    private readonly TextEditorNode _hourField;
-    private readonly TextEditorNode _minuteField;
-    private readonly MaterialTimePickerCenteredEditor _hourInputFrame;
-    private readonly MaterialTimePickerCenteredEditor _minuteInputFrame;
-    private readonly Signal<string> _hourDraft;
-    private readonly Signal<string> _minuteDraft;
+    private TextEditorNode _hourField = null!;
+    private TextEditorNode _minuteField = null!;
+    private MaterialTimePickerCenteredEditor _hourInputFrame = null!;
+    private MaterialTimePickerCenteredEditor _minuteInputFrame = null!;
+    private Signal<string> _hourDraft = null!;
+    private Signal<string> _minuteDraft = null!;
     private readonly Signal<bool> _inputValid = new(true);
     private MaterialScrollFieldState? _hourScroll;
     private MaterialScrollFieldNode? _hourScrollField;
@@ -78,11 +46,13 @@ public sealed class MaterialTimePickerNode : Layout
     private bool _syncingScroll;
 
     internal MaterialTimePickerNode(MaterialTimePickerState state, string name)
-        : this(() => state.Time, time => state.Time = time, state.Use24HourClock, state.Culture, state.TimeFormat, name, state)
+        : this(() => state.Time, time => state.Time = time, state.Use24HourClock, state.Culture,
+            state.TimeFormat, name, state)
     {
     }
 
-    internal MaterialTimePickerNode(Func<TimeOnly> get, Action<TimeOnly> set, bool use24, CultureInfo culture, DateTimeFormatInfo timeFormat, string name, MaterialTimePickerState? state = null)
+    internal MaterialTimePickerNode(Func<TimeOnly> get, Action<TimeOnly> set, bool use24, CultureInfo culture,
+        DateTimeFormatInfo timeFormat, string name, MaterialTimePickerState? state = null)
     {
         _get = get;
         _set = set;
@@ -90,90 +60,129 @@ public sealed class MaterialTimePickerNode : Layout
         _culture = culture;
         _timeFormat = (DateTimeFormatInfo)timeFormat.Clone();
         _state = state;
-        _hourText=Text(() => HourString()).FontSize(48).MaxLines(1);
-        _minuteText=Text(() => FormatDigits(_get().Minute, 2)).FontSize(48).MaxLines(1);
-        _hour=BuildSegment(_hourText, MaterialTimePickerPart.Hour, "Hour");
-        _minute=BuildSegment(_minuteText, MaterialTimePickerPart.Minute, "Minute");
-        _selector=Canvas(c=>PaintSelector(c));
-        for(int i=0;i<24;i++)
+
+        _hourText = Text(() => HourString()).FontSize(48).MaxLines(1);
+        _minuteText = Text(() => FormatDigits(_get().Minute, 2)).FontSize(48).MaxLines(1);
+        _hour = BuildSegment(_hourText, MaterialTimePickerPart.Hour, "Hour");
+        _minute = BuildSegment(_minuteText, MaterialTimePickerPart.Minute, "Minute");
+        _selector = Canvas(PaintSelector);
+        _dial = CreateDial();
+        _face = _dial.Style(MaterialTimePickerStyles.Dial);
+
+        Node header = new MaterialTimePickerClockHeaderLayout(_hour, _minute,
+            _24 ? null : BuildPeriodToggle());
+        var clock = new MaterialTimePickerAdaptiveLayout(
+            header, _face, BuildModeToggle(MaterialTimePickerDisplayMode.Input));
+        Node clockBranch = clock.WithModeTransition();
+        Node input = CreateInputBranch();
+        Node scrollBranch = BuildScrollBranch();
+
+        // One branch at a time, each shown by its own condition: a branch that was swapped out and back keeps its nodes,
+        // which a single Show with three arms cannot promise.
+        AddChild(Stack(
+            Show(() => Mode == MaterialTimePickerDisplayMode.Picker, () => clockBranch,
+                static () => Spacer().Width(0).Height(0)),
+            Show(() => Mode == MaterialTimePickerDisplayMode.Input, () => input,
+                static () => Spacer().Width(0).Height(0)),
+            Show(() => Mode == MaterialTimePickerDisplayMode.Scroll, () => scrollBranch,
+                static () => Spacer().Width(0).Height(0)))
+            .AlignItems(Align.Center));
+
+        this.Role(SemanticRole.Group).AccessibleName(name).Focusable().TabStop(true).OnControlKeyDown(OnKey);
+        Binding<TimeOnly>.Start(this, get, static (n, _) => ((MaterialTimePickerNode)n).Refresh());
+        if (state is not null)
         {
-            int value=i;
-            _values[i]=value;
-            _labels[i]=Text(()=>DialLabel(value)).FontSize(14).MaxLines(1)
-                .Visible(() => value < 12 || (_24 && Segment == MaterialTimePickerPart.Hour))
-                .Style(() => IsDialLabelSelected(value) ? MaterialTimePickerStyles.DialLabelSelected : MaterialTimePickerStyles.DialLabel);
-            _labels[i].Clickable(()=>SelectValue(value)).AccessibleName(LabelFor(value));
+            Binding<int>.Start(this, () => (int)state.Mode,
+                static (n, value) => ((MaterialTimePickerNode)n).OnBoundMode(value));
+            Binding<int>.Start(this, () => (int)state.Segment,
+                static (n, value) => ((MaterialTimePickerNode)n).OnBoundSegment(value));
         }
-        _dial=new MaterialTimePickerDial(_selector,_labels,_values,()=>_24,_get,()=> (int)Segment,SelectValue);
-        _face=_dial.Style(MaterialTimePickerStyles.Dial);
-        _hourDraft=new(_state?.HourText ?? HourString());
-        _minuteDraft=new(_state?.MinuteText ?? FormatDigits(_get().Minute, 2));
+    }
+
+    /// <summary>Builds the twelve labels around the selector and the dial that moves its hand over them.</summary>
+    private MaterialTimePickerDial CreateDial()
+    {
+        for (int i = 0; i < _labels.Length; i++)
+        {
+            int value = i;
+            _labels[i] = Text(() => DialLabel(value)).FontSize(14).MaxLines(1)
+                .Visible(() => value < Hours || (_24 && Segment == MaterialTimePickerPart.Hour))
+                .Style(() => IsDialLabelSelected(value)
+                    ? MaterialTimePickerStyles.DialLabelSelected
+                    : MaterialTimePickerStyles.DialLabel);
+            _labels[i].Clickable(() => SelectValue(value)).AccessibleName(LabelFor(value));
+        }
+
+        return new MaterialTimePickerDial(_selector, _labels, () => _24, _get, () => (int)Segment, SelectValue);
+    }
+
+    /// <summary>Builds the text-entry page: its two fields, their frames, the period and the mode toggles.</summary>
+    private Node CreateInputBranch()
+    {
+        _hourDraft = new(_state?.HourText ?? HourString());
+        _minuteDraft = new(_state?.MinuteText ?? FormatDigits(_get().Minute, 2));
         TextNode hourMetric = Text(() => _hourDraft.Value).TextStyle(MaterialTypography.DisplayMedium).MaxLines(1)
             .Foreground(Color.Transparent).AccessibilityHidden().TestId("time-picker-hour-metric");
         TextNode minuteMetric = Text(() => _minuteDraft.Value).TextStyle(MaterialTypography.DisplayMedium).MaxLines(1)
             .Foreground(Color.Transparent).AccessibilityHidden().TestId("time-picker-minute-metric");
         var hourTextWidth = new Signal<float>(0);
         var minuteTextWidth = new Signal<float>(0);
-        _hourField = TextField(() => _hourDraft.Value, OnHourInput).AccessibleName("Hour").MaxLength(2).ClearButton(false)
+
+        _hourField = TextField(() => _hourDraft.Value, OnHourInput)
+            .AccessibleName("Hour").MaxLength(2).ClearButton(false)
             .TextStyle(MaterialTypography.DisplayMedium)
-            .Width(MaterialTimePickerTokens.TimeSegmentWidth).Height(MaterialTimePickerTokens.TimeInputFieldHeight);
-        _minuteField = TextField(() => _minuteDraft.Value, OnMinuteInput).AccessibleName("Minute").MaxLength(2).ClearButton(false)
+            .Width(MaterialTimePickerTokens.TimeSegmentWidth)
+            .Height(MaterialTimePickerTokens.TimeInputFieldHeight);
+        _minuteField = TextField(() => _minuteDraft.Value, OnMinuteInput)
+            .AccessibleName("Minute").MaxLength(2).ClearButton(false)
             .TextStyle(MaterialTypography.DisplayMedium)
-            .Width(MaterialTimePickerTokens.TimeSegmentWidth).Height(MaterialTimePickerTokens.TimeInputFieldHeight);
-        _hourField.Padding(() => CenterTextInsets(hourTextWidth.Value))
-            .Background(Color.Transparent).Border(0, Color.Transparent)
-            .Hover(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
-            .Hover(static s => s.Background(Color.Transparent))
-            .Focused(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
-            .Focused(static s => s.Background(Color.Transparent))
-            .FocusVisible(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
-            .FocusVisible(static s => s.Background(Color.Transparent));
-        _minuteField.Padding(() => CenterTextInsets(minuteTextWidth.Value))
-            .Background(Color.Transparent).Border(0, Color.Transparent)
-            .Hover(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
-            .Hover(static s => s.Background(Color.Transparent))
-            .Focused(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
-            .Focused(static s => s.Background(Color.Transparent))
-            .FocusVisible(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
-            .FocusVisible(static s => s.Background(Color.Transparent));
-        _hourInputFrame = new MaterialTimePickerCenteredEditor(_hourField, hourMetric, hourTextWidth);
-        _minuteInputFrame = new MaterialTimePickerCenteredEditor(_minuteField, minuteMetric, minuteTextWidth);
+            .Width(MaterialTimePickerTokens.TimeSegmentWidth)
+            .Height(MaterialTimePickerTokens.TimeInputFieldHeight);
+        FrameField(_hourField, hourTextWidth);
+        FrameField(_minuteField, minuteTextWidth);
         _hourField.OnFocusChanged(_ => UpdateInputAppearance());
         _minuteField.OnFocusChanged(_ => UpdateInputAppearance());
         UpdateInputAppearance();
-        Node header = new MaterialTimePickerClockHeaderLayout(_hour, _minute, _24 ? null : BuildPeriodToggle());
-        Node clockToggle = BuildModeToggle(MaterialTimePickerDisplayMode.Input);
-        // Text input switches back to the dial and on to the wheels, which is the pair ScrollDisplayModeToggle serves.
-        Node inputToggle = Row(BuildModeToggle(MaterialTimePickerDisplayMode.Picker),
+
+        _hourInputFrame = new MaterialTimePickerCenteredEditor(_hourField, hourMetric, hourTextWidth);
+        _minuteInputFrame = new MaterialTimePickerCenteredEditor(_minuteField, minuteMetric, minuteTextWidth);
+
+        Node inputToggle = Row(
+            BuildModeToggle(MaterialTimePickerDisplayMode.Picker),
             BuildScrollToggle(MaterialTimePickerDisplayMode.Scroll)).Gap(4).AlignItems(Align.Center);
-        var clock = new MaterialTimePickerAdaptiveLayout(header, _face, clockToggle);
         Node inputRow = new MaterialTimePickerInputLayout(
-                _hourInputFrame,
-                Text(":").TestId("time-picker-input-separator").TextStyle(MaterialTypography.DisplayLarge).TextAlign(TextAlignment.Center)
-                    .Width(MaterialTimePickerTokens.DisplaySeparatorWidth).Height(MaterialTimePickerTokens.TimeInputFieldHeight),
-                _minuteInputFrame, _24 ? null : BuildPeriodToggle(input: true), inputToggle);
+            _hourInputFrame,
+            Text(":").TestId("time-picker-input-separator")
+                .TextStyle(MaterialTypography.DisplayLarge)
+                .TextAlign(TextAlignment.Center)
+                .Width(MaterialTimePickerTokens.DisplaySeparatorWidth)
+                .Height(MaterialTimePickerTokens.TimeInputFieldHeight),
+            _minuteInputFrame,
+            _24 ? null : BuildPeriodToggle(input: true),
+            inputToggle);
         TextNode inputError = Text(() => InputErrorText()).MaxLines(2).TextStyle(MaterialTypography.BodySmall)
-            .Foreground(MaterialColors.Error).Visible(() => !IsInputValid).Semantics(s => s.LiveRegion(LiveRegion.Polite, atomic: true))
-            .AccessibleName(() => InputErrorText()).TestId("time-picker-input-error").Width(280);
-        Node input = Column(inputRow, inputError).AlignItems(Align.Center)
-            .WithModeTransition();
-        Node clockBranch = clock.WithModeTransition();
-        Node scrollBranch = BuildScrollBranch();
-        // One branch at a time, each shown by its own condition: a branch that was swapped out and back keeps its nodes,
-        // which a single Show with three arms cannot promise.
-        AddChild(Stack(
-                Show(() => Mode == MaterialTimePickerDisplayMode.Picker, () => clockBranch, static () => Spacer().Width(0).Height(0)),
-                Show(() => Mode == MaterialTimePickerDisplayMode.Input, () => input, static () => Spacer().Width(0).Height(0)),
-                Show(() => Mode == MaterialTimePickerDisplayMode.Scroll, () => scrollBranch, static () => Spacer().Width(0).Height(0)))
-            .AlignItems(Align.Center));
-        this.Role(SemanticRole.Group).AccessibleName(name).Focusable().TabStop(true).OnControlKeyDown(OnKey);
-        Binding<TimeOnly>.Start(this, get, static (n,_)=>((MaterialTimePickerNode)n).Refresh());
-        if (state is not null)
-        {
-            Binding<int>.Start(this, () => (int)state.Mode, static (n, value) => ((MaterialTimePickerNode)n).OnBoundMode(value));
-            Binding<int>.Start(this, () => (int)state.Segment, static (n, value) => ((MaterialTimePickerNode)n).OnBoundSegment(value));
-        }
+            .Foreground(MaterialColors.Error)
+            .Visible(() => !IsInputValid)
+            .Semantics(s => s.LiveRegion(LiveRegion.Polite, atomic: true))
+            .AccessibleName(() => InputErrorText())
+            .TestId("time-picker-input-error")
+            .Width(280);
+        return Column(inputRow, inputError).AlignItems(Align.Center).WithModeTransition();
     }
+
+    /// <summary>The core editor's own frame is hidden, so the field looks like the picker's segment rather than a text box.</summary>
+    private static void FrameField(TextEditorNode field, Signal<float> textWidth)
+    {
+        field.Padding(() => CenterTextInsets(textWidth.Value))
+            .Background(Color.Transparent).Border(0, Color.Transparent)
+            .Hover(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
+            .Hover(static s => s.Background(Color.Transparent))
+            .Focused(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
+            .Focused(static s => s.Background(Color.Transparent))
+            .FocusVisible(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
+            .FocusVisible(static s => s.Background(Color.Transparent));
+    }
+
     /// <summary>The current value in canonical 24-hour form.</summary>
     public TimeOnly Time => _get();
     /// <summary>Clock face node, for layout inspection or direct pointer automation.</summary>
@@ -202,8 +211,14 @@ public sealed class MaterialTimePickerNode : Layout
         get => _state?.Mode ?? (MaterialTimePickerDisplayMode)_mode.Value;
         set
         {
-            if (Mode == value) return;
-            if (_state is not null) _state.Mode = value;
+            if (Mode == value)
+            {
+                return;
+            }
+            if (_state is not null)
+            {
+                _state.Mode = value;
+            }
             _mode.Value = (byte)value;
             Refresh();
             FocusModeEntryAfterSwitch(value);
@@ -258,8 +273,14 @@ public sealed class MaterialTimePickerNode : Layout
 
     private string InputErrorText()
     {
-        if (!IsHourInputValid()) return $"Enter an hour from {(_24 ? "0–23" : "1–12")}.";
-        if (!IsMinuteInputValid()) return "Enter minutes from 0–59.";
+        if (!IsHourInputValid())
+        {
+            return $"Enter an hour from {(_24 ? "0–23" : "1–12")}.";
+        }
+        if (!IsMinuteInputValid())
+        {
+            return "Enter minutes from 0–59.";
+        }
         return string.Empty;
     }
 
@@ -471,7 +492,10 @@ public sealed class MaterialTimePickerNode : Layout
     {
         var result = new System.Text.StringBuilder(value.Length);
         foreach (char c in value)
-            if (char.GetUnicodeCategory(c) == UnicodeCategory.DecimalDigitNumber) result.Append(c);
+            if (char.GetUnicodeCategory(c) == UnicodeCategory.DecimalDigitNumber)
+            {
+                result.Append(c);
+            }
         return result.ToString();
     }
     private static int ParseInput(string text) => MaterialTimePickerState.TryParseDigits(text, out int value) ? value : -1;
@@ -586,7 +610,10 @@ public sealed class MaterialTimePickerNode : Layout
     }
     private void OnBoundSegment(int value)
     {
-        if (_segment.Value == value) return;
+        if (_segment.Value == value)
+        {
+            return;
+        }
         _segment.Value = (byte)value;
         Refresh();
     }
@@ -595,7 +622,10 @@ public sealed class MaterialTimePickerNode : Layout
         semantics.Value(_get().ToString(_24 ? "HH:mm" : "h:mm tt", _culture));
     private void OnKey(KeyEventArgs e)
     {
-        if(e.Target!=this||!IsEffectivelyEnabled)return;
+        if(e.Target!=this||!IsEffectivelyEnabled)
+        {
+            return;
+        }
         if(e.Key.Named is NamedKey.ArrowUp or NamedKey.ArrowRight){ Adjust(1);e.Handled=true; }
         else if(e.Key.Named is NamedKey.ArrowDown or NamedKey.ArrowLeft){ Adjust(-1);e.Handled=true; }
         else if(e.Key.Named==NamedKey.Tab&&Segment==MaterialTimePickerPart.Hour){Segment=MaterialTimePickerPart.Minute; e.Handled=true;}
@@ -603,7 +633,10 @@ public sealed class MaterialTimePickerNode : Layout
     }
     private void Adjust(int delta)
     {
-        if(Segment==MaterialTimePickerPart.Hour) SetTime(_get().AddHours(delta));
+        if(Segment==MaterialTimePickerPart.Hour)
+        {
+            SetTime(_get().AddHours(delta));
+        }
         else SetTime(_get().AddMinutes(delta));
     }
     private void PaintSelector(CanvasContext c)

@@ -49,11 +49,14 @@ public static class MaterialTimePickerTokens
     /// <summary>Clock/input crossfade timing from Material motion.</summary>
     // Ours: the pinned Compose Crossfade resolves DefaultEffects through an effects spring. Fuju's Show enter/exit
     // contract is duration based, so use the matching standard decelerate/accelerate opacity timing below.
-    public static readonly MotionToken ModeTransition = MotionToken.Define(Animation.Motion.Milliseconds(250, MaterialMotion.StandardDecelerate)); // Source: pinned TimePicker.kt Crossfade; duration approximation of DefaultEffects.
+    public static readonly MotionToken ModeTransition =
+        MotionToken.Define(Animation.Motion.Milliseconds(250, MaterialMotion.StandardDecelerate)); // Source: pinned TimePicker.kt Crossfade; duration approximation of DefaultEffects.
     /// <summary>Compose Crossfade enter timing approximation (DefaultEffects).</summary>
-    public static readonly Animation.Motion ModeTransitionEnter = Animation.Motion.Milliseconds(250, MaterialMotion.StandardDecelerate); // Source: pinned TimePicker.kt Crossfade; duration approximation of DefaultEffects.
+    public static readonly Animation.Motion ModeTransitionEnter =
+        Animation.Motion.Milliseconds(250, MaterialMotion.StandardDecelerate); // Source: pinned TimePicker.kt Crossfade; duration approximation of DefaultEffects.
     /// <summary>Compose Crossfade exit timing approximation (FastEffects).</summary>
-    public static readonly Animation.Motion ModeTransitionExit = Animation.Motion.Milliseconds(167, MaterialMotion.StandardAccelerate); // Source: pinned TimePicker.kt Crossfade; duration approximation of FastEffects.
+    public static readonly Animation.Motion ModeTransitionExit =
+        Animation.Motion.Milliseconds(167, MaterialMotion.StandardAccelerate); // Source: pinned TimePicker.kt Crossfade; duration approximation of FastEffects.
     /// <summary>Clock dial surface role.</summary>
     public static readonly ColorToken Dial = ColorToken.DefineAlias(MaterialColors.SurfaceContainerHighest, HighContrastRole.ButtonFace);
     /// <summary>Selected indicator role.</summary>

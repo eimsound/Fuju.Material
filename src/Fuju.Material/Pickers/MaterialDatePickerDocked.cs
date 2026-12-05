@@ -51,7 +51,10 @@ public static class MaterialDatePickerDocked
             Node cancel = ActionButton("Cancel", () => { state.SetSelection(originalStart, originalEnd); state.DisplayedMonth = originalMonth; close(); });
             Node confirm = ActionButton("OK", () =>
             {
-                if (state.SelectedStartDate is not { } start || state.SelectedEndDate is not { } end) return;
+                if (state.SelectedStartDate is not { } start || state.SelectedEndDate is not { } end)
+                {
+                    return;
+                }
                 onConfirm(start, end);
                 close();
             });

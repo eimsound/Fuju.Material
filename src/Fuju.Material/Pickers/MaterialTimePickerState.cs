@@ -87,19 +87,31 @@ public sealed class MaterialTimePickerState
     internal static string FormatWithDigits(int value, int minimumDigits, string[] nativeDigits)
     {
         string ascii = value.ToString(minimumDigits == 2 ? "00" : "0", CultureInfo.InvariantCulture);
-        if (nativeDigits.Length != 10 || nativeDigits[0] == "0") return ascii;
+        if (nativeDigits.Length != 10 || nativeDigits[0] == "0")
+        {
+            return ascii;
+        }
         var result = new System.Text.StringBuilder(ascii.Length);
-        foreach (char digit in ascii) result.Append(nativeDigits[digit - '0']);
+        foreach (char digit in ascii)
+        {
+            result.Append(nativeDigits[digit - '0']);
+        }
         return result.ToString();
     }
     internal static bool TryParseDigits(string text, out int value)
     {
         value = 0;
-        if (text.Length == 0) return false;
+        if (text.Length == 0)
+        {
+            return false;
+        }
         foreach (char digit in text)
         {
             int numeric = (int)char.GetNumericValue(digit);
-            if (numeric is < 0 or > 9 || char.GetUnicodeCategory(digit) != UnicodeCategory.DecimalDigitNumber) return false;
+            if (numeric is < 0 or > 9 || char.GetUnicodeCategory(digit) != UnicodeCategory.DecimalDigitNumber)
+            {
+                return false;
+            }
             value = value * 10 + numeric;
         }
         return true;
