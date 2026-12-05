@@ -189,14 +189,19 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
         float rotation = state.morphRotation + state.globalRotation;
         float radians = rotation * MathF.PI / 180, sin = MathF.Sin(radians), cos = MathF.Cos(radians);
         IReadOnlyList<MaterialPolygonCubic> cubics = _morphs[state.index].CubicsAt(state.morph);
+        // The frame is centred on the outline it is drawing, as LoadingIndicator.kt's processPath does: a shape whose own
+        // centre is not the middle of its box — a pentagon's bounds are not centred on its middle — would otherwise orbit as
+        // the indicator turns.
+        Rect frame = CubicBounds(cubics);
+        float middleX = frame.X + (frame.Width / 2), middleY = frame.Y + (frame.Height / 2);
         _path.Clear();
         for (int i = 0; i < cubics.Count; i++)
         {
             MaterialPolygonCubic cubic = cubics[i];
-            Transform(cubic.Anchor0, activeScale, width / 2, height / 2, sin, cos, out float ax, out float ay);
-            Transform(cubic.Control0, activeScale, width / 2, height / 2, sin, cos, out float c0x, out float c0y);
-            Transform(cubic.Control1, activeScale, width / 2, height / 2, sin, cos, out float c1x, out float c1y);
-            Transform(cubic.Anchor1, activeScale, width / 2, height / 2, sin, cos, out float bx, out float by);
+            Transform(cubic.Anchor0, activeScale, width / 2, height / 2, sin, cos, out float ax, out float ay, middleX, middleY);
+            Transform(cubic.Control0, activeScale, width / 2, height / 2, sin, cos, out float c0x, out float c0y, middleX, middleY);
+            Transform(cubic.Control1, activeScale, width / 2, height / 2, sin, cos, out float c1x, out float c1y, middleX, middleY);
+            Transform(cubic.Anchor1, activeScale, width / 2, height / 2, sin, cos, out float bx, out float by, middleX, middleY);
             if (i == 0)
                 _path.MoveTo(ax, ay);
             _path.CubicTo(c0x, c0y, c1x, c1y, bx, by);
@@ -244,10 +249,37 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
         return 1 - MathF.Exp(-SpringDamping * omega * seconds) * (MathF.Cos(damped * seconds) + coefficient * MathF.Sin(damped * seconds));
     }
 
-    private static void Transform(Point point, float scale, float cx, float cy, float sin, float cos, out float x, out float y)
+    /// <summary>The box an outline covers, from its anchors and control points, as a path's own bounds are.</summary>
+    private static Rect CubicBounds(IReadOnlyList<MaterialPolygonCubic> cubics)
     {
-        float dx = (point.X - .5f) * scale, dy = (point.Y - .5f) * scale;
-        x = cx + dx * cos - dy * sin;
-        y = cy + dx * sin + dy * cos;
+        if (cubics.Count == 0)
+            return default;
+        float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+        foreach (MaterialPolygonCubic cubic in cubics)
+        {
+            Include(cubic.Anchor0); Include(cubic.Control0); Include(cubic.Control1); Include(cubic.Anchor1);
+        }
+
+        return new Rect(minX, minY, maxX - minX, maxY - minY);
+
+        void Include(Point point)
+        {
+            minX = MathF.Min(minX, point.X);
+            minY = MathF.Min(minY, point.Y);
+            maxX = MathF.Max(maxX, point.X);
+            maxY = MathF.Max(maxY, point.Y);
+        }
+    }
+
+    /// <summary>
+    /// Places a point of the outline in the box: scaled about the outline's own middle, then turned about the box's middle, as
+    /// the reference scales the path and turns the canvas.
+    /// </summary>
+    private static void Transform(Point point, float scale, float cx, float cy, float sin, float cos, out float x,
+        out float y, float middleX, float middleY)
+    {
+        float dx = (point.X - middleX) * scale, dy = (point.Y - middleY) * scale;
+        x = cx + (dx * cos) - (dy * sin);
+        y = cy + (dx * sin) + (dy * cos);
     }
 }

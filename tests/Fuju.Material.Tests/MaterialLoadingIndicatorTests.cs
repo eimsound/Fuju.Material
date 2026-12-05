@@ -170,4 +170,51 @@ public sealed class MaterialLoadingIndicatorTests
                     return true;
         return false;
     }
+
+    [TestMethod]
+    public void TheShapeIsCentredInTheIndicatorWhateverItsOwnMiddleIs()
+    {
+        // A pentagon's own middle is not the middle of its box — its bounds sit below its centre — so a frame drawn by its
+        // own coordinates orbits the indicator's centre as it turns. The reference centres each frame on the frame's bounds;
+        // this holds that, by measuring where the ink lands.
+        (string Name, IReadOnlyList<MaterialPolygon> Shapes)[] sequences =
+        [
+            ("pentagon", [MaterialShapes.Pentagon, MaterialShapes.Pentagon]),
+            ("pentagon and heart", [MaterialShapes.Pentagon, MaterialShapes.Heart]),
+            ("the reference's loop", MaterialLoadingIndicator.DefaultShapes),
+        ];
+
+        foreach ((string name, IReadOnlyList<MaterialPolygon> shapes) in sequences)
+        {
+            MaterialLoadingIndicatorNode node = null!;
+            using UITest ui = UITest.Mount(
+                () => Stack(node = MaterialLoadingIndicator.Determinate(static () => .5, "Loading", shapes))
+                    .Theme(MaterialTheme.Light),
+                new Size(80, 80));
+            Image frame = ui.Capture();
+            Rect bounds = node.Bounds;
+            (float Left, float Top, float Right, float Bottom) ink = Ink(frame, bounds);
+            float centreX = (ink.Left + ink.Right) / 2, centreY = (ink.Top + ink.Bottom) / 2;
+            Assert.AreEqual(bounds.X + (bounds.Width / 2), centreX, 1f, $"{name} is centred across the indicator");
+            Assert.AreEqual(bounds.Y + (bounds.Height / 2), centreY, 1f, $"{name} is centred down the indicator");
+        }
+    }
+
+    private static (float Left, float Top, float Right, float Bottom) Ink(Image frame, Rect bounds)
+    {
+        float left = float.MaxValue, top = float.MaxValue, right = float.MinValue, bottom = float.MinValue;
+        for (int y = (int)bounds.Y; y < (int)(bounds.Y + bounds.Height); y++)
+        for (int x = (int)bounds.X; x < (int)(bounds.X + bounds.Width); x++)
+        {
+            if (frame[x, y].A <= 0 || frame[x, y].R > 200)
+                continue;
+            left = MathF.Min(left, x);
+            top = MathF.Min(top, y);
+            right = MathF.Max(right, x);
+            bottom = MathF.Max(bottom, y);
+        }
+
+        return (left, top, right, bottom);
+    }
 }
+
