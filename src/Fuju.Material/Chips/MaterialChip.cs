@@ -68,7 +68,7 @@ public static class MaterialChip
     /// <param name="onRemove">Called only by the trailing remove button.</param>
     /// <param name="removeIcon">The visible glyph for the independent remove button.</param>
     /// <param name="leadingIcon">Optional leading icon.</param>
-    /// <remarks>The body and remove actions each reserve a separate 48×48 target, so the label-free minimum width is 96 px. The label and optional leading slot add to that width; use a horizontally scrollable or otherwise sufficiently wide container when needed.</remarks>
+    /// <remarks>The capsule hugs the label and the trailing glyph; the body keeps a 48 px high target that runs under the label, and the remove action keeps a 32 by 48 px target over its glyph, so the two targets overlap only in the blank space after the label. A label-free chip is about 48 px wide; a longer label widens it.</remarks>
     internal static Node Input(string label, Func<bool> isSelected, Action<bool> onSelectedChange, Action onRemove, VectorPath removeIcon, VectorPath? leadingIcon = null)
     {
         ArgumentNullException.ThrowIfNull(isSelected);
@@ -147,7 +147,7 @@ public static class MaterialChip
         var morph = new ChipMorph(radii, initialSelected);
         InputChipLayout? layout = null;
 
-        InputChipHitTarget remove = new(centerVisual: true);
+        InputChipHitTarget remove = new(centerVisual: true, targetWidth: 32);
         Node removeGlyph = UI.Icon(removeIcon).Width(IconSize).Height(IconSize).TestId("input-remove-icon")
             .Style(() => MaterialChipStyles.InputTrailing(isSelected(), layout?.IsEffectivelyEnabled ?? true));
         Node removeContent = UI.Stack(removeGlyph).Width(32).Height(32).AlignItems(Align.Center);
@@ -190,10 +190,13 @@ public static class MaterialChip
         return layout;
     }
 
-    /// <summary>A passive 32 px capsule behind two separate 48×48 interactive targets.</summary>
+    /// <summary>A content-hugging 32 px capsule behind a body and a remove target whose heights stay 48 px.</summary>
     private sealed class InputChipLayout : Layout
     {
-        private const float TargetSize = 48;
+        private const float TargetHeight = 48;
+        private const float RemoveTargetWidth = 32;
+        private const float RemoveIconGap = 8;
+        private const float EndInset = 8;
 
         public InputChipLayout(Node surface, InputChipHitTarget body, InputChipHitTarget remove)
         {
@@ -204,34 +207,34 @@ public static class MaterialChip
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
-            float minBodyWidth = Math.Max(TargetSize, constraints.MinWidth - TargetSize);
-            float maxBodyWidth = float.IsFinite(constraints.MaxWidth)
-                ? Math.Max(minBodyWidth, constraints.MaxWidth - TargetSize)
-                : float.PositiveInfinity;
-            Size bodySize = children[1].Measure(new Constraints(minBodyWidth, maxBodyWidth, TargetSize, TargetSize));
-            Size removeSize = children[2].Measure(Constraints.Tight(new Size(TargetSize, TargetSize)));
-            float width = Math.Max(constraints.MinWidth, bodySize.Width + removeSize.Width);
-            float height = Math.Max(TargetSize, constraints.MinHeight);
-            if (float.IsFinite(constraints.MaxWidth) && constraints.MaxWidth >= 2 * TargetSize)
-                width = Math.Min(width, constraints.MaxWidth);
-            if (float.IsFinite(constraints.MaxHeight) && constraints.MaxHeight >= TargetSize)
-                height = Math.Min(height, constraints.MaxHeight);
+            LayoutChild body = children[1], remove = children[2];
+            body.Measure(new Constraints(0, float.PositiveInfinity, TargetHeight, TargetHeight));
+            float contentWidth = ((InputChipHitTarget)body.Node).VisualWidth;
+            float surfaceWidth = contentWidth + RemoveIconGap + MaterialChip.IconSize + EndInset;
+            float width = constraints.HasBoundedWidth ? MathF.Min(surfaceWidth, constraints.MaxWidth) : surfaceWidth;
+            float height = MathF.Max(TargetHeight, constraints.MinHeight);
+            if (constraints.HasBoundedHeight)
+                height = MathF.Min(height, constraints.MaxHeight);
 
+            // The body target starts at the chip's start; the remove target sits over the icon, one pixel after the
+            // label's content, so its 32 px cell never covers a glyph.
+            float removeX = contentWidth + 1;
+            remove.Measure(Constraints.Tight(new Size(RemoveTargetWidth, TargetHeight)));
             children[0].Measure(Constraints.Tight(new Size(width, Height)));
             children[0].Place(0, (height - Height) / 2);
-            // Layout places in logical start-to-end coordinates; Fuju mirrors these child positions for RTL.
-            children[1].Place(0, (height - bodySize.Height) / 2);
-            children[2].Place(bodySize.Width, (height - removeSize.Height) / 2);
-            // Below 96 px available width, keep the two non-overlapping targets intact and let the parent scroll/clip
-            // the component; shrinking either semantic target would violate the documented Input-chip contract.
+            body.Place(0, (height - body.Size.Height) / 2);
+            remove.Place(MathF.Min(removeX, MathF.Max(0, width - RemoveTargetWidth)), (height - TargetHeight) / 2);
             return new Size(width, height);
         }
     }
 
-    /// <summary>Separates the 48 px hit/semantic bounds from a 32 px visual and ripple child.</summary>
-    private sealed class InputChipHitTarget(bool centerVisual) : Layout
+    /// <summary>Separates a target's hit/semantic bounds from its 32 px visual and ripple child.</summary>
+    private sealed class InputChipHitTarget(bool centerVisual, float targetWidth = 48) : Layout
     {
-        private const float TargetSize = 48;
+        private const float TargetHeight = 48;
+
+        /// <summary>The visual's width as last measured, which the chip's surface follows.</summary>
+        internal float VisualWidth { get; private set; }
 
         public void SetVisual(Node visual)
         {
@@ -241,9 +244,9 @@ public static class MaterialChip
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
             Size visual = children[0].Measure(new Constraints(0, constraints.MaxWidth, 0, Math.Min(Height, constraints.MaxHeight)));
-            float width = Math.Max(TargetSize, visual.Width);
-            float height = Math.Max(TargetSize, visual.Height);
-            Size size = constraints.Constrain(new Size(width, height));
+            VisualWidth = visual.Width;
+            float width = Math.Max(targetWidth, visual.Width);
+            Size size = constraints.Constrain(new Size(width, MathF.Max(TargetHeight, visual.Height)));
             float x = centerVisual ? (size.Width - visual.Width) / 2 : 0;
             children[0].Place(x, (size.Height - visual.Height) / 2);
             return size;

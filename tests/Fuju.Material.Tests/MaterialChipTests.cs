@@ -133,7 +133,7 @@ public sealed class MaterialChipTests
         Node body = input.Children[1];
 
         Rect target = UITest.BoundsOf(remove);
-        Assert.AreEqual(48, target.Width, 0.01f);
+        Assert.AreEqual(32, target.Width, 0.01f);
         Assert.AreEqual(48, target.Height, 0.01f);
 
         Point edge = new(target.Right - 1, target.Bottom - 1);
@@ -178,9 +178,10 @@ public sealed class MaterialChipTests
         Assert.AreEqual(8, shell.Y - overall.Y, 0.01f, "the 32 px capsule is vertically centered in 48 px targets");
         Assert.AreEqual(48, bodyBounds.Height, 0.01f);
         Assert.IsGreaterThanOrEqualTo(48, bodyBounds.Width);
-        Assert.AreEqual(48, removeBounds.Width, 0.01f);
+        Assert.AreEqual(32, removeBounds.Width, 0.01f);
         Assert.AreEqual(48, removeBounds.Height, 0.01f);
-        Assert.IsTrue(bodyBounds.Right <= removeBounds.Left, "body and remove hit regions do not overlap");
+        Assert.AreEqual(labelBounds.Right + 1, removeBounds.Left, 0.5f,
+            "the remove target begins one pixel after the label and extends under its 32 px cell");
         Rect bodyAccessibleBounds = ui.FindAccessible(SemanticRole.CheckBox, "Recipient").Bounds;
         Rect removeAccessibleBounds = ui.FindAccessible(SemanticRole.Button, "Remove Recipient").Bounds;
         Assert.AreEqual(bodyBounds, bodyAccessibleBounds, "the body semantic node exposes its full hit cell");
@@ -190,12 +191,12 @@ public sealed class MaterialChipTests
         Assert.AreEqual(Center(removeBounds).X, Center(iconBounds).X, 0.01f);
         Assert.AreEqual(Center(shell).Y, Center(iconBounds).Y, 0.01f);
         Assert.AreEqual(8, labelBounds.Left - overall.Left, 0.01f, "Input retains the pinned logical start inset");
-        Assert.AreEqual(15, iconBounds.X - labelBounds.Right, 0.5f,
-            "the measured 48 px target forces a centered 15 px label-to-icon gap after reclaiming the body end inset");
-        Assert.AreEqual(labelBounds.Width + 56, overall.Width, 0.5f,
-            "the natural width is label + 8 px start inset + 48 px remove cell");
-        Assert.AreEqual(15, shell.Right - iconBounds.Right, 0.01f,
-            "centering the 18 px glyph in a 48 px target distributes the 30 px target expansion as 15 px inset");
+        Assert.AreEqual(8, iconBounds.X - labelBounds.Right, 0.5f,
+            "the label and the remove glyph keep the reference's 8 px gap");
+        Assert.AreEqual(labelBounds.Width + 42, overall.Width, 0.5f,
+            "the natural width is label + 8 px start inset + 8 px gap + 18 px icon + 8 px end inset");
+        Assert.AreEqual(8, shell.Right - iconBounds.Right, 0.01f,
+            "the 18 px glyph keeps the reference's 8 px end inset");
 
         Pixel surfacePixel = ui.Capture()[(int)(removeBounds.Left + 3), (int)Center(shell).Y];
         Assert.IsTrue(Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Surface)), surfacePixel) <= 1,
@@ -237,7 +238,7 @@ public sealed class MaterialChipTests
         {
             Rect remove = UITest.BoundsOf(input.Children[2]);
             Rect neighborBounds = UITest.BoundsOf(neighbor);
-            Assert.IsTrue(remove.Right + 8 <= neighborBounds.Left, "the 48 px remove target leaves the authored gap before its neighbor");
+            Assert.IsTrue(remove.Right + 8 <= neighborBounds.Left, "the remove target leaves the authored gap before its neighbor");
             Point[] edges =
             [
                 new(remove.Left + 1, Center(remove).Y),
@@ -304,9 +305,9 @@ public sealed class MaterialChipTests
             Assert.AreEqual(overall.X, shell.X, 0.01f);
             Assert.AreEqual(overall.Width, shell.Width, 0.01f, "RTL capsule covers the mirrored action cells");
             Assert.AreEqual(8, shell.Y - overall.Y, 0.01f);
-            Assert.IsTrue(removeBounds.Right <= bodyBounds.Left,
-                $"RTL mirrors the two independent action columns; input={Describe(UITest.BoundsOf(input))}, inputRtl={input.IsRightToLeft}, body={Describe(bodyBounds)}, remove={Describe(removeBounds)}");
-            Assert.AreEqual(48, removeBounds.Width, 0.01f);
+            Assert.IsTrue(removeBounds.Left < bodyBounds.Left,
+                $"RTL mirrors the trailing action to the logical end; input={Describe(UITest.BoundsOf(input))}, inputRtl={input.IsRightToLeft}, body={Describe(bodyBounds)}, remove={Describe(removeBounds)}");
+            Assert.AreEqual(32, removeBounds.Width, 0.01f);
             Assert.AreEqual(48, bodyBounds.Height, 0.01f);
             Assert.AreEqual(18, icon.Width, 0.01f);
             Assert.AreEqual(Center(removeBounds).X, Center(icon).X, 0.01f);
@@ -328,7 +329,8 @@ public sealed class MaterialChipTests
             Rect narrowRemove = UITest.BoundsOf(narrowInput.Children[2]);
             Assert.AreEqual(naturalLabelWidth, narrowLabel.Width, 0.5f, "the chip keeps the full visible label at the narrow width");
             Assert.IsLessThanOrEqualTo(128, narrowRoot.Width + 8, "the chip fits the available width after parent insets");
-            Assert.IsTrue(narrowBody.Right <= narrowRemove.Left);
+            Assert.AreEqual(32, narrowRemove.Width, 0.01f);
+            Assert.IsTrue(narrowRemove.Right <= narrowRoot.Right + 1, "the remove target stays within the chip's end");
         }
 
         selected.Value = false;
@@ -343,7 +345,7 @@ public sealed class MaterialChipTests
         Assert.IsTrue(removeSemantics.IsDisabled);
         Rect bodyHit = UITest.BoundsOf(input.Children[1]), removeHit = UITest.BoundsOf(input.Children[2]);
         AccessibleElement removeAccessible = disabledUi.FindAccessible(SemanticRole.Button, "Remove Disabled");
-        Assert.AreEqual(removeHit, removeAccessible.Bounds, "disabled remove semantics retain the 48 px target");
+        Assert.AreEqual(removeHit, removeAccessible.Bounds, "disabled remove semantics retain the 32 px target");
         Point bodyPoint = Center(bodyHit), removePoint = Center(removeHit);
         disabledUi.Window.Move(bodyPoint); disabledUi.Window.Down(bodyPoint); disabledUi.Window.Up(bodyPoint);
         disabledUi.Window.Move(removePoint); disabledUi.Window.Down(removePoint); disabledUi.Window.Up(removePoint);

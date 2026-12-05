@@ -718,8 +718,10 @@ These are deliberate and should not be "fixed" by a future item:
   (16) selected and CornerSmall (8) pressed — where the plain `FilterChipTokens.ContainerShape` is CornerSmall (8). The
   package offers no `shapes:` parameter, so it takes the Expressive configuration the official variants show; Assist and
   Suggestion chips keep the reference's CornerSmall.
-- **Chip input width floor is 96 px**, above the official 88 dp, so the remove action keeps its own 48×48 target
-  (recorded in `MaterialDesignReference.md`).
+- **The chip input capsule hugs its content.** The body keeps a 48 px high target under the label and the remove action
+  a 32 by 48 px target over its glyph; the two overlap only in the blank space after the label. The earlier 96 px floor
+  came from two 48 px wide action cells, which left a visible gap between the label and the remove glyph that Material
+  does not draw (recorded in `MaterialDesignReference.md`).
 - **Text field label transition swaps text styles** instead of interpolating glyph metrics, because the core exposes no
   letter-spacing API.
 - **Toggle button container colour crossfades** on `EffectsDefault` although `ToggleButton.kt` swaps it in one frame —
