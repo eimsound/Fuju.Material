@@ -714,6 +714,10 @@ These are deliberate and should not be "fixed" by a future item:
 - **Two name collisions, resolved by the reference.** `MaterialButton.Toggle` is `MaterialUI.ButtonToggle` while
   `MaterialToggleButton.Create` is `MaterialUI.ToggleButton`, because Compose's `ToggleButton` is the latter;
   `MaterialSearchBar.Create` was the old name of `DockedSearchBarWithGap`, so it forwards to that one name.
+- **Filter and Input chips use the Expressive shape morph** — `ChipShapes`' CornerMedium (12) unselected, CornerFull
+  (16) selected and CornerSmall (8) pressed — where the plain `FilterChipTokens.ContainerShape` is CornerSmall (8). The
+  package offers no `shapes:` parameter, so it takes the Expressive configuration the official variants show; Assist and
+  Suggestion chips keep the reference's CornerSmall.
 - **Chip input width floor is 96 px**, above the official 88 dp, so the remove action keeps its own 48×48 target
   (recorded in `MaterialDesignReference.md`).
 - **Text field label transition swaps text styles** instead of interpolating glyph metrics, because the core exposes no

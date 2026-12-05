@@ -36,6 +36,19 @@ public sealed class MaterialChipTests
     }
 
     [TestMethod]
+    public void AnAssistChipUsesTheReferenceCornerSmall()
+    {
+        Node assist = MaterialUI.AssistChip("Assist", static () => { });
+        using var ui = UITest.Mount(
+            () => Column(assist).Padding(16).Theme(MaterialTheme.Light),
+            new Size(260, 120));
+        ui.RunUntilIdle();
+        AssertHasSurfaceQuad(ui, UITest.BoundsOf(assist),
+            MaterialTheme.Light.Get(MaterialColors.Surface), 8,
+            "AssistChipTokens.ContainerShape is CornerSmall");
+    }
+
+    [TestMethod]
     public void FilterExposesCheckedStateAndTogglesOnClickAndKeyboard()
     {
         var selected = new Signal<bool>(false);
@@ -348,14 +361,14 @@ public sealed class MaterialChipTests
         return -1;
     }
 
-    private static void AssertHasSurfaceQuad(UITest ui, Rect surface, Color color, float radius)
+    private static void AssertHasSurfaceQuad(UITest ui, Rect surface, Color color, float radius, string? message = null)
     {
         bool found = false;
         foreach (Quad quad in ui.Scene.Quads)
             if (Near(quad.Bounds, surface) && Pixel.Of(quad.Background) == Pixel.Of(color) &&
                 MathF.Abs(quad.CornerRadii.TopLeft - radius) < 0.01f)
                 found = true;
-        Assert.IsTrue(found, $"capsule surface is painted with the expected fill and {radius}px corners");
+        Assert.IsTrue(found, message ?? $"capsule surface is painted with the expected fill and {radius}px corners");
     }
 
     [TestMethod]

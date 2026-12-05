@@ -20,6 +20,14 @@ internal static class MaterialChipStyles
         new Shadow(0, 3, new Color(0, 0, 0, 0.30f)), // Ours: desktop shadow approximation of ElevationTokens.Level2.
         new Shadow(2, 6, new Color(0, 0, 0, 0.15f))); // Ours: as above.
 
+    // Source: each chip token file's DisabledLabelTextColor at DisabledAlpha (0.38) and disabled outline at 0.12.
+    internal static readonly ColorToken DisabledContent = ColorToken.Define(
+        Color.Hex(0x1D1B20).WithAlpha(0.38f), // Source: ColorLightTokens.kt OnSurface at DisabledAlpha.
+        Color.Hex(0xE6E0E9).WithAlpha(0.38f), HighContrastRole.WindowText); // Ours: as above in dark.
+    private static readonly ColorToken DisabledOutline = ColorToken.Define(
+        Color.Hex(0x1D1B20).WithAlpha(0.12f), // Source: ColorLightTokens.kt OnSurface at the disabled outline opacity.
+        Color.Hex(0xE6E0E9).WithAlpha(0.12f), HighContrastRole.WindowText); // Ours: as above in dark.
+
     internal static Style Leading(MaterialChip.Kind kind, bool elevated, bool selected)
     {
         int index = ((int)kind * 2 + (elevated ? 1 : 0)) * 2 + (selected ? 1 : 0);
@@ -46,7 +54,7 @@ internal static class MaterialChipStyles
         int index = (enabled ? 0 : 2) + (selected ? 1 : 0);
         return s_inputTrailing[index] ??= enabled
             ? IconStyle(selected ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurfaceVariant)
-            : DisabledIconStyle();
+            : IconStyle(DisabledContent);
     }
 
     internal static Style For(MaterialChip.Kind kind, bool elevated, bool selected)
@@ -78,9 +86,14 @@ internal static class MaterialChipStyles
         bool outline = !elevated && !(selectable && selected);
         var style = new Style()
             .Foreground(content)
-            .CornerRadius(selectable && selected ? MaterialCorners.Full : MaterialCorners.Medium)
+            .CornerRadius(selectable
+                ? selected ? MaterialCorners.Full : MaterialCorners.Medium
+                : MaterialCorners.Small)
             .Padding(new Insets(0))
-            .Disabled(static s => s.Opacity(MaterialStateLayer.Disabled));
+            .Disabled(s => s
+                .Foreground(DisabledContent)
+                .Background(Color.Transparent)
+                .Border(outline ? 1 : 0, DisabledOutline));
 
         if (selectable && selected)
             style.Background(MaterialColors.SecondaryContainer);
@@ -103,14 +116,8 @@ internal static class MaterialChipStyles
 
     private static Style IconStyle(ColorToken color)
     {
-        var style = new Style().Foreground(color);
-        style.Freeze();
-        return style;
-    }
-
-    private static Style DisabledIconStyle()
-    {
-        var style = new Style().Foreground(MaterialColors.OnSurface).Opacity(0.38f);
+        var style = new Style().Foreground(color)
+            .Disabled(static s => s.Foreground(DisabledContent));
         style.Freeze();
         return style;
     }

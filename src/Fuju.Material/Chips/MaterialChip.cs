@@ -103,7 +103,7 @@ public static class MaterialChip
         MaterialRipple ripple = new(MaterialChipStyles.Content(kind, elevated, selected))
         {
             Shape = () => morph is null
-                ? new CornerRadii(root?.IsPressed == true ? PressedRadius : MediumRadius)
+                ? new CornerRadii(root?.IsPressed == true ? PressedRadius : SmallRadius)
                 : radii.Value,
             ContentColorSource = isSelected is null ? null : () => MaterialChipStyles.Content(kind, elevated, isSelected()),
             DisabledFill = MaterialChipStyles.DisabledFill(kind, elevated, selected),
@@ -136,7 +136,11 @@ public static class MaterialChip
     private static Node BuildInput(string label, VectorPath? leadingIcon, VectorPath removeIcon, Func<bool> isSelected,
         Action<bool> onSelectedChange, Action onRemove)
     {
+        InputChipHitTarget body = new(centerVisual: false);
         RowLayout content = Content(label, leadingIcon, null, Kind.Input, false, isSelected, separateTrailingAction: true);
+        content.Foreground(() => body.IsEffectivelyEnabled
+            ? isSelected() ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurfaceVariant
+            : MaterialChipStyles.DisabledContent);
         bool initialSelected = isSelected();
         // Source: pinned ChipsTokens.kt maps the default Input shape to CornerMedium and selected to CornerFull.
         var radii = Animated.Create(new CornerRadii(initialSelected ? FullRadius : MediumRadius));
@@ -145,12 +149,14 @@ public static class MaterialChip
 
         InputChipHitTarget remove = new(centerVisual: true);
         Node removeGlyph = UI.Icon(removeIcon).Width(IconSize).Height(IconSize).TestId("input-remove-icon")
-            .Style(() => MaterialChipStyles.InputTrailing(isSelected(), layout?.IsEnabled ?? true));
+            .Style(() => MaterialChipStyles.InputTrailing(isSelected(), layout?.IsEffectivelyEnabled ?? true));
         Node removeContent = UI.Stack(removeGlyph).Width(32).Height(32).AlignItems(Align.Center);
         MaterialRipple removeRipple = new(MaterialColors.OnSurfaceVariant, MaterialCorners.Full)
         {
             Shape = () => radii.Value,
-            ContentColorSource = () => isSelected() ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurfaceVariant,
+            ContentColorSource = () => !remove.IsEffectivelyEnabled
+                ? MaterialChipStyles.DisabledContent
+                : isSelected() ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurfaceVariant,
         };
         Node removeVisual = removeRipple.Wrap(removeContent, remove);
         removeVisual.InteractionStateFrom(remove);
@@ -161,11 +167,12 @@ public static class MaterialChip
         MaterialRipple bodyRipple = new(MaterialChipStyles.Content(Kind.Input, false, initialSelected))
         {
             Shape = () => radii.Value,
-            ContentColorSource = () => MaterialChipStyles.Content(Kind.Input, false, isSelected()),
+            ContentColorSource = () => body.IsEffectivelyEnabled
+                ? MaterialChipStyles.Content(Kind.Input, false, isSelected())
+                : MaterialChipStyles.DisabledContent,
             DisabledFill = MaterialChipStyles.DisabledFill(Kind.Input, false, initialSelected),
             DisabledFillOpacity = MaterialChipStyles.DisabledFillOpacity(Kind.Input, false, initialSelected),
         };
-        InputChipHitTarget body = new(centerVisual: false);
         Node bodyVisual = bodyRipple.Wrap(content, body);
         bodyVisual.InteractionStateFrom(body);
         body.SetVisual(bodyVisual);
@@ -315,8 +322,9 @@ public static class MaterialChip
 
     // Source: pinned ChipsTokens.kt and ShapeKeyTokens.kt: CornerMedium=12, CornerSmall=8, CornerFull=50%;
     // a 32 px chip therefore animates to a 16 px radius instead of interpolating an unbounded sentinel.
-    private const float MediumRadius = 12;
-    private const float PressedRadius = 8;
+    private const float SmallRadius = 8; // Source: ChipsTokens.ContainerShape, ShapeKeyTokens.CornerSmall.
+    private const float MediumRadius = 12; // Source: ChipsTokens.UnselectedShape for the selectable chips.
+    private const float PressedRadius = 8; // Source: ChipsTokens.PressedShape, ShapeKeyTokens.CornerSmall.
     private const float FullRadius = 16;
 
     private sealed class ChipStateObserver(Node source, ChipMorph morph) : Node
