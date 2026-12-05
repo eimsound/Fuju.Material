@@ -55,7 +55,9 @@ public sealed class MaterialScrollFieldNode : Layout
         _shown = state.Position;
         this.AccessibleName(accessibleName).Role(SemanticRole.SpinButton).Focusable();
         this.Draggable(OnDrag);
-        this.OnScroll(OnWheel);
+        // The wheel of a mouse turns this field where the pointer is over it, before the page it sits in scrolls: a reader
+        // turning the wheel over a time picker means the time, not the page.
+        this.OnPreviewScroll(OnWheel);
         this.OnControlKeyDown(OnKeyDown);
         // The wheel is a window onto a longer list: the options past its first and last rows are the field's fade, not its
         // overflow, so they are clipped to the three rows it shows.

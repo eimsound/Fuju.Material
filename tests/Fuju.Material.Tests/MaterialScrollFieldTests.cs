@@ -124,4 +124,34 @@ public sealed class MaterialScrollFieldTests
         ui.RunUntilIdle();
         CollectionAssert.AreEqual(new[] { 6, 7 }, reported, "each new option is reported once");
     }
+
+    [TestMethod]
+    public void TheFieldTakesTheWheelBeforeThePageAroundIt()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialScrollFieldState(60, 30);
+        MaterialScrollFieldNode field = null!;
+        ScrollViewNode page = null!;
+        using var ui = UITest.Mount(
+            () => page = ScrollView(Column(
+                        field = MaterialScrollFieldNode.Create(state, i => $"{i:00}", "Minute").Width(120),
+                        Spacer().Height(600))
+                    .Gap(12).Padding(12), ScrollAxes.Vertical).ScrollBars(true).Theme(MaterialTheme.Light),
+            new Size(300, 300));
+        ui.RunUntilIdle();
+
+        // Over the field a notch turns the wheel, and the page stays where it is.
+        ui.Scroll(field, 0, 40);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(31, state.SelectedIndex, "the notch turned the field");
+        Assert.AreEqual(0f, page.ScrollOffset.Y, 0.5f, "and did not scroll the page under it");
+
+        // Over anything else the page scrolls, which is what the field must not take away.
+        ui.Scroll(page, 0, 40);
+        ui.RunUntilIdle();
+        Assert.AreEqual(31, state.SelectedIndex, "the page's own scroll leaves the field alone");
+        Assert.IsTrue(page.ScrollOffset.Y > 0, "and scrolls the page");
+    }
 }
+
