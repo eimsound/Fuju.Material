@@ -1,0 +1,37 @@
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using Fuju;
+using Fuju.Accessibility;
+using Fuju.Material;
+using Fuju.Theming;
+using Icons = Fuju.MaterialIcons.Outlined;
+using static Fuju.UI;
+using static MaterialGallery.Examples;
+
+namespace MaterialGallery;
+
+sealed partial class FabPage : Component
+{
+    [State] private partial int Count { get; set; }
+    [State] private partial bool Extended { get; set; } = true;
+
+    protected override Node Build() => Sections(
+        Example("Small, standard and large FABs",
+            Column(
+                Wrap(MaterialFab.Small("Add (small)", Icons.Add, () => Count++),
+                    MaterialFab.Standard("Add", Icons.Add, () => Count++),
+                    MaterialFab.Large("Add (large)", Icons.Add, () => Count++)).Gap(16).AlignItems(Align.Center),
+                Text(() => $"Items added: {Count}")).Gap(12)),
+        Example("Medium and preset FABs", Wrap(
+            MaterialFab.Medium("Add (medium)", Icons.Add, () => Count++),
+            MaterialFab.Standard("Secondary", Icons.Add, () => Count++, MaterialFab.ColorPreset.Secondary),
+            MaterialFab.Standard("Tertiary", Icons.Add, () => Count++, MaterialFab.ColorPreset.Tertiary)).Gap(12)),
+        Example("Extended FAB sizes", Wrap(
+            MaterialFab.Extended("Create small", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Small),
+            MaterialFab.Extended("Create medium", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Medium),
+            MaterialFab.Extended("Create large", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Large)).Gap(12)),
+        Example("Extended FAB collapse", Column(
+            MaterialButton.FilledTonalToggle("Extended", () => Extended, value => Extended = value),
+            MaterialFab.Extended("Create", Icons.Add, () => Count++, MaterialFab.ExtendedFabSize.Medium,
+                () => Extended)).Gap(12)));
+}

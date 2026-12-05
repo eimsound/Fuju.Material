@@ -1,7 +1,12 @@
+using System.Globalization;
+using System.Runtime.CompilerServices;
 using Fuju;
+using Fuju.Accessibility;
 using Fuju.Material;
 using Fuju.Theming;
+using Icons = Fuju.MaterialIcons.Outlined;
 using static Fuju.UI;
+using static MaterialGallery.Examples;
 
 namespace MaterialGallery;
 
