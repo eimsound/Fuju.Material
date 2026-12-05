@@ -50,6 +50,7 @@ public sealed class MaterialScrollFieldTests
         ui.RunAnimations();
         ui.RunUntilIdle();
         Assert.AreEqual(0, state.SelectedIndex, "the option after the last is the first");
+        Assert.AreEqual(12f, state.Position, 0.01f, "and the wheel carried on past it rather than running back to the top");
     }
 
     [TestMethod]
@@ -230,6 +231,35 @@ public sealed class MaterialScrollFieldTests
         ui.Window.Up(new Point(centre.X, centre.Y - 26));
         ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
         ui.RunUntilIdle();
+    }
+
+    [TestMethod]
+    public void PastTheLastOptionTheWheelCarriesOn()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialScrollFieldState(60, 59);
+        MaterialScrollFieldNode field = null!;
+        using var ui = UITest.Mount(
+            () => Stack(field = MaterialScrollFieldNode.Create(state, i => $"{i:00}", "Minute")).Width(120).Padding(10)
+                .Theme(MaterialTheme.Light),
+            new Size(160, 200));
+        ui.RunUntilIdle();
+
+        // 59 to 00 is one step down, not a run back up the whole list.
+        field.Focus();
+        ui.RunUntilIdle();
+        ui.Press(NamedKey.ArrowDown);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(0, state.SelectedIndex, "the option after the last is the first");
+        Assert.AreEqual(60f, state.Position, 0.01f, "and the position carried on past it");
+
+        // Asking for an option moves the wheel to the nearest one of that value, which keeps the direction it was going.
+        state.ScrollToOption(1);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(1, state.SelectedIndex);
+        Assert.AreEqual(61f, state.Position, 0.01f, "still going on, rather than back to the start of the list");
     }
 }
 

@@ -182,7 +182,7 @@ public sealed class MaterialScrollFieldNode : Layout
     private void Select(int index) => State.Select(index);
 
     /// <summary>Animates to the option the state was asked for, whether that came from a drag, the wheel, a key or the caller.</summary>
-    private void OnTargetChanged(int index) => SettleTo(index);
+    private void OnTargetChanged(float target) => SettleTo(target);
 
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)

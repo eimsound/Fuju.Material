@@ -5,8 +5,9 @@ namespace Fuju.Material;
 /// ScrollField.kt's <c>ScrollFieldState</c>.
 /// </summary>
 /// <remarks>
-/// Ours: the reference keeps a <c>PagerState</c> and wraps by scrolling a finite pager; this keeps a fractional position over a
-/// list that repeats, so a wheel can turn past its last option into its first without a seam.
+/// Ours: the reference keeps a <c>PagerState</c> and wraps by scrolling a finite pager; this keeps a fractional position that is
+/// never wrapped, over a list whose labels repeat, so a wheel turning past its last option carries on into its first instead of
+/// running back through the whole list to reach it.
 /// </remarks>
 public sealed class MaterialScrollFieldState
 {
@@ -30,6 +31,13 @@ public sealed class MaterialScrollFieldState
     /// <summary>The option selected now.</summary>
     public int SelectedIndex => _selected;
 
+    /// <summary>Where an option next lies along the wheel's unrolled length, counting from where it is now.</summary>
+    internal float TargetOf(int index)
+    {
+        float wrapped = Wrap(index);
+        return wrapped + (ItemCount * MathF.Round((_position - wrapped) / ItemCount));
+    }
+
     /// <summary>Where the wheel is, in options: 2.4 is a fifth of the way from option 2 to option 3.</summary>
     public float Position => _position;
 
@@ -45,10 +53,11 @@ public sealed class MaterialScrollFieldState
     public void Select(int index)
     {
         int wrapped = Wrap(index);
-        if (!IsScrollInProgress && wrapped == _selected && _position == wrapped)
+        float target = TargetOf(wrapped);
+        if (!IsScrollInProgress && wrapped == _selected && MathF.Abs(_position - target) < 0.001f)
             return;
         _selected = wrapped;
-        TargetChanged?.Invoke(wrapped);
+        TargetChanged?.Invoke(target);
         SelectedChanged?.Invoke(wrapped);
     }
 
@@ -57,8 +66,11 @@ public sealed class MaterialScrollFieldState
     /// </summary>
     public event Action<int>? SelectedChanged;
 
-    /// <summary>Asks the field to animate to an option, raised by <see cref="Select"/>.</summary>
-    internal event Action<int>? TargetChanged;
+    /// <summary>
+    /// Asks the field to animate to a position on its unrolled length, raised by <see cref="Select"/>; it is not an option index,
+    /// because the wheel keeps turning in the direction it was going rather than back to the nearest equal option.
+    /// </summary>
+    internal event Action<float>? TargetChanged;
 
     /// <summary>Records where the field is drawing itself, which the field calls as it moves.</summary>
     internal void Advance(float position, int selected, bool scrolling)
