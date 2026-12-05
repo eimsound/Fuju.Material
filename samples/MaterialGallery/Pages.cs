@@ -731,7 +731,17 @@ sealed partial class SearchPage : Component
     private MaterialFullScreenSearchSession? _containedSession;
     private readonly MaterialSearchBarState _searchState = new();
 
-    protected override Node Build() => Sections(Example("DockedSearchBarWithGap",
+    protected override Node Build() => Sections(Example("SearchBar (morphing)",
+        Column(
+            Text("SearchBar.kt's SearchBar: the field itself grows into a search view that fills the window and squares off "
+                + "from its 28 dp corner, then shrinks back. One field serves both states, so what you type while it opens "
+                + "stays typed; Escape closes it.").Wrap(),
+            MaterialSearchBar.SearchBar(() => Query, value => Query = value, "Search example", value => Selected = value,
+                () => Dynamic(() => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
+                    .Select(name => MaterialButton.Text(name, () => Selected = name)).ToArray())))
+                .Width(320),
+            Text(() => Selected.Length == 0 ? "Focus the field to open the search." : $"Selected: {Selected}")).Gap(12)),
+        Example("DockedSearchBarWithGap",
         Column(MaterialSearchBar.DockedSearchBarWithGap(() => Query, value => Query = value, "Search example", value => Selected = value,
                 () => Dynamic(() => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
                     .Select(name => MaterialButton.Text(name, () => Selected = name)).ToArray())))

@@ -52,6 +52,25 @@ public static class MaterialSearchBar
     public const float ResultsMinHeight = MaterialSearchBarTokens.ResultsMinHeight;
 
     /// <summary>
+    /// Creates the reference's <c>SearchBar</c>: a field in the page that grows into a search view filling the window, one
+    /// field node throughout, and shrinks back to itself when it closes.
+    /// </summary>
+    /// <param name="query">The current query.</param>
+    /// <param name="onQueryChanged">Receives each edited query.</param>
+    /// <param name="accessibleName">The field's accessible name.</param>
+    /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
+    /// <param name="results">Builds the results the search view shows.</param>
+    /// <param name="state">The search's expansion, if the caller drives it.</param>
+    public static MaterialSearchBarMorphNode SearchBar(
+        Func<string> query,
+        Action<string> onQueryChanged,
+        string accessibleName,
+        Action<string> onSubmit,
+        Func<Node> results,
+        MaterialSearchBarState? state = null) =>
+        new(query, onQueryChanged, accessibleName, onSubmit, results, state);
+
+    /// <summary>
     /// Creates the reference's <c>DockedSearchBar</c>: the field, a divider and a bounded results table in one container.
     /// </summary>
     /// <param name="query">The current query.</param>

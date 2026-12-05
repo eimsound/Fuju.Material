@@ -480,4 +480,60 @@ public sealed class MaterialSearchBarTests
         Assert.AreEqual(MaterialSearchBarValue.Expanded, state.TargetValue);
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => state.SnapTo(float.NaN));
     }
+    [TestMethod]
+    public void TheMorphingSearchBarKeepsOneFieldForBothStates()
+    {
+        string query = string.Empty;
+        var search = MaterialSearchBar.SearchBar(() => query, value => query = value, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Stack(search).Padding(16).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+
+        Assert.AreSame(search, search.Field.Parent, "closed, the field sits in the bar itself");
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+
+        search.Expand();
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+
+        Assert.IsTrue(search.IsExpanded);
+        Assert.AreEqual(1, ui.Host.OverlayRoots.Length, "opening shows one surface over the page");
+        Assert.AreSame(search.Field, search.Field.Parent!.Children[0], "the same field node moves into the grown surface");
+        Assert.IsTrue(search.Field.IsFocused, "and takes the focus, so typing goes on where it left off");
+
+        ui.Type("ab");
+        ui.RunUntilIdle();
+        Assert.AreEqual("ab", query, "one editor means no keystroke is dropped crossing the two states");
+        Assert.AreEqual("ab", search.Field.Text);
+
+        search.Collapse();
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+
+        Assert.IsFalse(search.IsExpanded);
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length, "closing takes the surface away again");
+        Assert.AreSame(search, search.Field.Parent, "and returns the field to the bar");
+        Assert.AreEqual("ab", search.Field.Text, "keeping what was typed");
+        Assert.AreEqual("ab", query);
+    }
+
+    [TestMethod]
+    public void EscapeClosesTheMorphingSearchBar()
+    {
+        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Stack(search).Padding(16).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+        search.Expand();
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+
+        ui.Press(NamedKey.Escape);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+
+        Assert.IsFalse(search.IsExpanded, "Escape closes the search");
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+    }
+
 }

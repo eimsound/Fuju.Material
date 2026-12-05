@@ -330,7 +330,12 @@ change, not as a separate example.
   `DockedSearchBar` are separate implementations rather than one component with a flag, and the with-gap form is a
   dialog-hosted composable of its own.
 - Missing, in the order they would be worth adding:
-  1. **`SearchBar`**: the field's surface growing and morphing into the window. A first attempt (an overlay whose surface
+  1. ~~**`SearchBar`**~~ **done**: `MaterialSearchBar.SearchBar(...)` returns `MaterialSearchBarMorphNode`, which grows
+     the field into a search view filling the window. One field node serves both states (it moves into the grown surface
+     and back out), so text, caret and input state carry across and no keystroke is dropped; the surface paints its corner
+     from the expansion (28 dp closed, square open), the results fade on the reference's two content specs, and Escape or
+     the state's `Collapse()` return the field to the page. Opening is a press on the field, or `Expand()`.
+
      takes the field node out of the bar, grows from the bar's bounds to the window and paints its corner from the
      expansion's progress) was written and then withdrawn: the field moves and the overlay mounts, but painting throws a
      null reference inside the surface's first frame, so it needs its own focused pass rather than being left half-built.
