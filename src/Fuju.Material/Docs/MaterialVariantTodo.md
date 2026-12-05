@@ -505,8 +505,8 @@ change, not as a separate example.
 
 ## Phase 8 — shape family
 
-### [ ] `MaterialShapes` polygon family
-- Reference: `MaterialShapes.kt` — 28 `RoundedPolygon` shapes plus `Cookie4/6/7/9/12Sided` and `transformed`.
+### [ ] `MaterialCorners` polygon family
+- Reference: `MaterialCorners.kt` — 28 `RoundedPolygon` shapes plus `Cookie4/6/7/9/12Sided` and `transformed`.
 - Today: corner-radius tokens only; `MaterialLoadingIndicator` recomputes the seven shapes it needs internally.
 - Plan: the public polygon family (vertex data or a construction helper), morphing between two polygons, and a
   `shape:` parameter on the components that take a radius today (FAB, card, sheet, toggle).

@@ -26,7 +26,7 @@ sealed partial class FloatingToolbarPage : Component
                 .Select(i => Text($"Document paragraph {i}. Scroll here to collapse or reveal the toolbar.")
                     .Wrap().Padding(12, 10)).ToArray()).Gap(4), ScrollAxes.Vertical)
             .ScrollBars(true).Height(180).Grow().Background(MaterialColors.SurfaceContainerLow)
-            .CornerRadius(MaterialShapes.Medium);
+            .CornerRadius(MaterialCorners.Medium);
         toolbar.BindScrollHost(document);
 
         return Sections(

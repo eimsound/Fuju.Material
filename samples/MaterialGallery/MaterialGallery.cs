@@ -161,7 +161,7 @@ sealed partial class Gallery : Component
             .ClearButton(true)
             .Background(MaterialColors.SurfaceContainerHighest)
             .Foreground(MaterialColors.OnSurface)
-            .CornerRadius(MaterialShapes.Full)
+            .CornerRadius(MaterialCorners.Full)
             .TextStyle(MaterialTypography.BodyMedium)
             .Padding(14, 11).Height(44).MinHeight(44).MinWidth(96).MaxWidth(340).Grow()
             .TestId("search");
@@ -216,7 +216,7 @@ sealed partial class Gallery : Component
 
     private static Node CaptionButton(Func<VectorPath> icon, string label, FrameHit role) =>
         Stack(Icon(icon).Width(17).Height(17)).Width(38).Height(40)
-            .AlignItems(Align.Center).CornerRadius(MaterialShapes.Medium)
+            .AlignItems(Align.Center).CornerRadius(MaterialCorners.Medium)
             .Hover(s => s.Background(MaterialColors.SurfaceContainerHighest))
             .WindowButton(role).AccessibleName(label);
 

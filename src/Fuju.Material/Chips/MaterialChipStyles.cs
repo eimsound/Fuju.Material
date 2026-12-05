@@ -74,7 +74,7 @@ internal static class MaterialChipStyles
         bool outline = !elevated && !(selectable && selected);
         var style = new Style()
             .Foreground(content)
-            .CornerRadius(selectable && selected ? MaterialShapes.Full : MaterialShapes.Medium)
+            .CornerRadius(selectable && selected ? MaterialCorners.Full : MaterialCorners.Medium)
             .Padding(new Insets(0))
             .Disabled(static s => s.Opacity(MaterialStateLayer.Disabled));
 
@@ -91,7 +91,7 @@ internal static class MaterialChipStyles
         if (outline)
             style.Border(1, MaterialColors.OutlineVariant); // Source: each flat chip token file's FlatOutlineWidth or UnselectedOutlineWidth.
 
-        style.Pressed(static s => s.CornerRadius(MaterialShapes.Small));
+        style.Pressed(static s => s.CornerRadius(MaterialCorners.Small));
 
         style.Freeze();
         return style;

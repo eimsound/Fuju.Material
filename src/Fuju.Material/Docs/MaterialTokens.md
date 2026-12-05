@@ -127,7 +127,7 @@ This is a documented typography parity gap in the package-only integration.
 `extraLargeIncreased` 32, `extraExtraLarge` 48, `cornerNone` 0. They are `MetricToken`s.
 
 `cornerFull` is a circle or a pill, not a length. Fuju's renderer clamps corner radii proportionally when they exceed
-the shape, so `MaterialShapes.Full` is 999, which is half the shortest side for any component less than 1998 logical
+the shape, so `MaterialCorners.Full` is 999, which is half the shortest side for any component less than 1998 logical
 pixels across: a pill on a button and a circle on a square. That value is ours.
 
 Fuju has a token only for rounding every corner. A shape that rounds some corners, such as the filled text field's
@@ -244,7 +244,7 @@ focus and dismissal use Fuju's public popup and overlay APIs.
 
 `LoadingIndicator.kt` supplies the 48 logical pixel container, 38 pixel active shape, progress intervals, global
 rotation, shape order and spring timing. The polygon profiles are based on AndroidX Compose Material 3's
-`MaterialShapes.kt`; rounded polygon corner construction follows `androidx.graphics:graphics-shapes` 1.0.1
+`MaterialCorners.kt`; rounded polygon corner construction follows `androidx.graphics:graphics-shapes` 1.0.1
 `RoundedPolygon.kt` (Apache-2.0, Copyright 2022–2024 The Android Open Source Project). Fuju samples the morph into a
 fixed polygon path for allocation-free desktop frames, so a few intermediate contours differ from Compose's
 continuous rounded-polygon rendering.

@@ -15,7 +15,7 @@ namespace Fuju.Material;
 /// </remarks>
 /// <example>
 /// <code>
-/// MaterialSurface.Create(card).Fill(MaterialColors.SurfaceContainerLow).Corner(MaterialShapes.Large);
+/// MaterialSurface.Create(card).Fill(MaterialColors.SurfaceContainerLow).Corner(MaterialCorners.Large);
 /// </code>
 /// </example>
 public sealed class MaterialSurfaceNode : Layout
@@ -23,7 +23,7 @@ public sealed class MaterialSurfaceNode : Layout
     private readonly Node _content;
     private ColorToken _fill = MaterialColors.Surface;
     private ColorToken _contentColor = MaterialColors.OnSurface;
-    private MetricToken _corner = MaterialShapes.None;
+    private MetricToken _corner = MaterialCorners.None;
     private MetricToken _tonal = MaterialElevation.Level0;
     private Elevation _shadow;
     private float _borderWidth;
@@ -69,7 +69,7 @@ public sealed class MaterialSurfaceNode : Layout
     }
 
     /// <summary>Sets the corner the surface is drawn with; a square surface by default.</summary>
-    /// <param name="corner">The corner radius token, such as <see cref="MaterialShapes.Large"/>.</param>
+    /// <param name="corner">The corner radius token, such as <see cref="MaterialCorners.Large"/>.</param>
     public MaterialSurfaceNode Corner(MetricToken corner)
     {
         _corner = corner;

@@ -46,7 +46,7 @@ public static class MaterialFabMenu
                 try { onClick(); }
                 finally { afterSelection(); }
             };
-            return new MaterialRipple(MaterialColors.OnPrimaryContainer, MaterialShapes.Full)
+            return new MaterialRipple(MaterialColors.OnPrimaryContainer, MaterialCorners.Full)
                 .Wrap(contents).Background(MaterialColors.PrimaryContainer).Foreground(MaterialColors.OnPrimaryContainer)
                 .Style(MaterialFabMenuStyles.Item)
                 .MinWidth(56).MinHeight(56).Clickable(activate).Role(SemanticRole.Button).AccessibleName(label).ClicksOnEnter();

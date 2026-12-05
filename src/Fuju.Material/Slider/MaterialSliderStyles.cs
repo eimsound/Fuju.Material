@@ -12,7 +12,7 @@ public static class MaterialSliderStyles
 
     /// <summary>The root focus indicator.</summary>
     public static Style Root => s_root ??= Freeze(new Style()
-        .CornerRadius(MaterialShapes.Full)
+        .CornerRadius(MaterialCorners.Full)
         .FocusVisible(static style => style.FocusVisual()));
 
     /// <summary>The handle's focus indicator; the handle paints its own stateful pill.</summary>
@@ -25,7 +25,7 @@ public static class MaterialSliderStyles
     /// </summary>
     public static Style ValueLabel => s_valueLabel ??= Freeze(new Style()
         .Background(MaterialColors.InverseSurface).Foreground(MaterialColors.InverseOnSurface)
-        .CornerRadius(MaterialShapes.Small)
+        .CornerRadius(MaterialCorners.Small)
         .Padding(new Insets(8, 4, 8, 4))
         .TextStyle(MaterialTypography.LabelMedium));
 

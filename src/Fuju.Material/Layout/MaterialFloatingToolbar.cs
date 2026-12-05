@@ -67,7 +67,7 @@ public static class MaterialFloatingToolbar
     internal static Node Surface(Node content, bool vertical, bool vibrant) => content
         .Background(vibrant ? MaterialColors.PrimaryContainer : MaterialColors.SurfaceContainer)
         .Foreground(vibrant ? MaterialColors.OnPrimaryContainer : MaterialColors.OnSurface)
-        .CornerRadius(MaterialShapes.Full).Padding(new Insets(8, 0, 8, 0))
+        .CornerRadius(MaterialCorners.Full).Padding(new Insets(8, 0, 8, 0))
         .MinWidth(vertical ? 64 : 0).MinHeight(vertical ? 0 : 64)
         .Role(SemanticRole.Toolbar).AccessibleName("Toolbar");
 }

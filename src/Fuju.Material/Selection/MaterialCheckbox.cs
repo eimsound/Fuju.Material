@@ -69,7 +69,7 @@ public static class MaterialCheckbox
 
         var indicator = new MaterialCheckboxIndicator(state, () => node.IsInvalid)
             .Width(MaterialCheckbox.StateLayerSize).Height(MaterialCheckbox.StateLayerSize);
-        var ripple = new MaterialRipple(MaterialColors.Primary, MaterialShapes.Full)
+        var ripple = new MaterialRipple(MaterialColors.Primary, MaterialCorners.Full)
         {
             Shape = () => new CornerRadii(10),
             ContentColorSource = () => state() == true || state() is null ? MaterialColors.Primary : MaterialColors.OnSurface,

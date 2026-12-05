@@ -25,7 +25,7 @@ namespace Fuju.Material;
 ///     .Wrap(Stack(Text("Save")).Padding(new Insets(24, 10)))
 ///     .Background(MaterialColors.Primary)
 ///     .Foreground(MaterialColors.OnPrimary)
-///     .CornerRadius(MaterialShapes.Full)
+///     .CornerRadius(MaterialCorners.Full)
 ///     .Clickable(save);
 /// </code>
 /// </example>
@@ -64,8 +64,8 @@ namespace Fuju.Material;
 /// </para>
 /// <para>
 /// <b>Shape.</b> The ripple and state layer are clipped to the corner radii given to the constructor, so a control
-/// passes the same radius it gives its style: <see cref="MaterialShapes.Full"/> for a filled button, a
-/// <see cref="MaterialShapes"/> size, or <see cref="WithCorners"/> when the shape rounds some corners only. The wrapper
+/// passes the same radius it gives its style: <see cref="MaterialCorners.Full"/> for a filled button, a
+/// <see cref="MaterialCorners"/> size, or <see cref="WithCorners"/> when the shape rounds some corners only. The wrapper
 /// takes the content's size; padding belongs on the content, not on the wrapper, so that the ripple covers the whole
 /// component. <see cref="Shape"/> makes the clipping follow a shape that moves.
 /// </para>
@@ -138,13 +138,13 @@ public sealed class MaterialRipple
     /// <param name="color">The component's content colour, such as <see cref="MaterialColors.OnPrimary"/>.</param>
     /// <exception cref="ArgumentException"><paramref name="color"/> is not a defined token.</exception>
     public MaterialRipple(ColorToken color)
-        : this(color, MaterialShapes.Full)
+        : this(color, MaterialCorners.Full)
     {
     }
 
     /// <summary>Creates a ripple in the content colour, clipped to a corner radius token.</summary>
     /// <param name="color">The component's content colour, such as <see cref="MaterialColors.OnPrimary"/>.</param>
-    /// <param name="cornerRadius">The same corner radius the control's style uses, such as <see cref="MaterialShapes.Small"/>.</param>
+    /// <param name="cornerRadius">The same corner radius the control's style uses, such as <see cref="MaterialCorners.Small"/>.</param>
     /// <exception cref="ArgumentException"><paramref name="color"/> or <paramref name="cornerRadius"/> is not defined.</exception>
     public MaterialRipple(ColorToken color, MetricToken cornerRadius)
         : this(color, cornerRadius, default, fixedCornerRadii: false)
@@ -174,7 +174,7 @@ public sealed class MaterialRipple
     /// <param name="cornerRadii">The corners the control's style uses.</param>
     /// <exception cref="ArgumentException"><paramref name="color"/> is not a defined token.</exception>
     public MaterialRipple(ColorToken color, CornerRadii cornerRadii)
-        : this(color, MaterialShapes.Full, cornerRadii, fixedCornerRadii: true)
+        : this(color, MaterialCorners.Full, cornerRadii, fixedCornerRadii: true)
     {
         if (!color.IsDefined)
             throw new ArgumentException("The colour must be a defined token.", nameof(color));
@@ -191,7 +191,7 @@ public sealed class MaterialRipple
     {
         if (!color.IsDefined)
             throw new ArgumentException("The colour must be a defined token.", nameof(color));
-        return new MaterialRipple(color, MaterialShapes.Full, cornerRadii, fixedCornerRadii: true);
+        return new MaterialRipple(color, MaterialCorners.Full, cornerRadii, fixedCornerRadii: true);
     }
 
     /// <summary>The fixed content colour the state layer and ripple are drawn in; <see cref="ContentColorSource"/> overrides it.</summary>

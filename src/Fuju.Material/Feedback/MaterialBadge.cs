@@ -17,7 +17,7 @@ public static class MaterialBadge
 
     /// <summary>Creates the small, decorative status dot.</summary>
     public static Node Dot() => Stack().Width(MaterialBadgeTokens.Size).Height(MaterialBadgeTokens.Size)
-        .Background(MaterialBadgeTokens.Container).CornerRadius(MaterialShapes.Full);
+        .Background(MaterialBadgeTokens.Container).CornerRadius(MaterialCorners.Full);
 
     /// <summary>Creates a content badge. Text is read dynamically when <paramref name="value"/> changes.</summary>
     public static Node Content(string value)
@@ -67,7 +67,7 @@ public static class MaterialBadge
         Text(Shorten(value)).TextStyle(MaterialTypography.LabelSmall).Foreground(MaterialBadgeTokens.Content)
             .Padding(new Insets(MaterialBadgeTokens.HorizontalPadding, 0))
             .MinWidth(MaterialBadgeTokens.LargeSize).MinHeight(MaterialBadgeTokens.LargeSize)
-            .Background(MaterialBadgeTokens.Container).CornerRadius(MaterialShapes.Full)
+            .Background(MaterialBadgeTokens.Container).CornerRadius(MaterialCorners.Full)
             .AccessibleName(value);
 
     private sealed class BadgedLayout : Layout

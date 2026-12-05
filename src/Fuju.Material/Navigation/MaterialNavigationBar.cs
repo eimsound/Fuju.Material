@@ -51,7 +51,7 @@ public static class MaterialNavigationBar
             indicator.Add(indicatorNode);
             // NavigationBar.kt's IndicatorRipple: the indication is clipped to the 56 by 32 indicator, while the whole
             // item stays the click target, so the ripple and the focus ring are the pill rather than the item.
-            var ripple = new MaterialRipple(MaterialNavigationBarStyles.SelectedColor, MaterialShapes.Full)
+            var ripple = new MaterialRipple(MaterialNavigationBarStyles.SelectedColor, MaterialCorners.Full)
             {
                 ContentColorSource = () => selected() == index ? MaterialNavigationBarStyles.SelectedColor : MaterialNavigationBarStyles.InactiveColor,
             };

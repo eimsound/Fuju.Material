@@ -59,7 +59,7 @@ public static class MaterialSwitch
 
         var track = new MaterialSwitchTrack(isChecked, target, withIcon)
             .Width(MaterialSwitch.TrackWidth).Height(MaterialSwitch.TrackHeight);
-        var trackFeedback = new MaterialRipple(MaterialColors.Secondary, MaterialShapes.Full)
+        var trackFeedback = new MaterialRipple(MaterialColors.Secondary, MaterialCorners.Full)
         {
             KeyboardRipple = false,
             FocusIndicator = MaterialFocusIndicator.InsetRing,
@@ -103,7 +103,7 @@ internal sealed class MaterialSwitchTrack : Layout, IAnimator
             .TestId("material-switch-track");
         _thumbCanvas = Canvas(PaintThumb).Width(MaterialSwitch.StateLayerSize).Height(MaterialSwitch.StateLayerSize)
             .TestId("material-switch-thumb-canvas");
-        _thumbRipple = new MaterialRipple(MaterialColors.OnPrimaryContainer, MaterialShapes.Full)
+        _thumbRipple = new MaterialRipple(MaterialColors.OnPrimaryContainer, MaterialCorners.Full)
         {
             ContentColorSource = () => _checked() ? MaterialColors.OnPrimaryContainer : MaterialColors.SurfaceContainerHighest,
             FocusIndicator = MaterialFocusIndicator.Opacity,

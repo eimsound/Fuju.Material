@@ -247,15 +247,15 @@ public static class MaterialDatePicker
 
     private static Style? s_dayStyle, s_selectedDayStyle, s_todayStyle, s_adjacentDayStyle;
     private static Style? s_yearStyle, s_selectedYearStyle;
-    private static Style DayStyle => s_dayStyle ??= new Style().Foreground(MaterialColors.OnSurface).CornerRadius(MaterialShapes.Full)
+    private static Style DayStyle => s_dayStyle ??= new Style().Foreground(MaterialColors.OnSurface).CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
-    private static Style SelectedDayStyle => s_selectedDayStyle ??= new Style().Background(MaterialColors.Primary).Foreground(MaterialColors.OnPrimary).CornerRadius(MaterialShapes.Full)
+    private static Style SelectedDayStyle => s_selectedDayStyle ??= new Style().Background(MaterialColors.Primary).Foreground(MaterialColors.OnPrimary).CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
     // Source: DatePickerModalTokens.DateTodayContainerOutlineColor/Width and DateTodayLabelTextColor.
-    private static Style TodayStyle => s_todayStyle ??= new Style().Foreground(MaterialColors.Primary).Border(1, MaterialColors.Primary).CornerRadius(MaterialShapes.Full);
-    private static Style AdjacentDayStyle => s_adjacentDayStyle ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialShapes.Full);
-    private static Style YearStyle => s_yearStyle ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialShapes.Full);
-    private static Style SelectedYearStyle => s_selectedYearStyle ??= new Style().Background(MaterialColors.Primary).Foreground(MaterialColors.OnPrimary).CornerRadius(MaterialShapes.Full)
+    private static Style TodayStyle => s_todayStyle ??= new Style().Foreground(MaterialColors.Primary).Border(1, MaterialColors.Primary).CornerRadius(MaterialCorners.Full);
+    private static Style AdjacentDayStyle => s_adjacentDayStyle ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialCorners.Full);
+    private static Style YearStyle => s_yearStyle ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialCorners.Full);
+    private static Style SelectedYearStyle => s_selectedYearStyle ??= new Style().Background(MaterialColors.Primary).Foreground(MaterialColors.OnPrimary).CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
 
     // Source: DatePicker.kt AnimatedContent uses DefaultSpatial and DefaultEffects motion with a 48 dp parallax.
@@ -294,7 +294,7 @@ public static class MaterialDatePicker
     private static Node Button(Func<string> label, Action onClick, Func<string> accessibleName)
     {
         StackLayout visual = Stack(Text(label).TextStyle(MaterialTypography.LabelLarge).TextAlign(TextAlignment.Center))
-            .MinHeight(40).AlignItems(Align.Center).CornerRadius(MaterialShapes.Full);
+            .MinHeight(40).AlignItems(Align.Center).CornerRadius(MaterialCorners.Full);
         var ripple = new MaterialRipple(MaterialColors.OnSurface);
         return ripple.Wrap(visual).Clickable(onClick).ClicksOnEnter()
             .Role(SemanticRole.Button).AccessibleName(accessibleName);

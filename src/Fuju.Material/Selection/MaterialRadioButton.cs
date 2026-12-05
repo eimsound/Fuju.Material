@@ -36,7 +36,7 @@ public static class MaterialRadioButton
 
         var icon = new MaterialRadioIndicator(isSelected)
             .Width(MaterialRadioButton.StateLayerSize).Height(MaterialRadioButton.StateLayerSize);
-        var ripple = new MaterialRipple(MaterialColors.OnSurfaceVariant, MaterialShapes.Full)
+        var ripple = new MaterialRipple(MaterialColors.OnSurfaceVariant, MaterialCorners.Full)
         {
             ContentColorSource = () => isSelected() ? MaterialColors.Primary : MaterialColors.OnSurface,
         };

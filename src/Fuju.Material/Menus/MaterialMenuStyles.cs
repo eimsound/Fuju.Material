@@ -23,7 +23,7 @@ internal static class MaterialMenuStyles
     internal static Style Vibrant => s_vibrant ??= Make(MaterialColors.TertiaryContainer, MaterialColors.OnTertiaryContainer);
     private static Style Make(ColorToken background, ColorToken foreground)
     {
-        var style = new Style().Background(background).Foreground(foreground).CornerRadius(MaterialShapes.Medium).Elevation(ThemeElevation.Popup);
+        var style = new Style().Background(background).Foreground(foreground).CornerRadius(MaterialCorners.Medium).Elevation(ThemeElevation.Popup);
         style.Freeze();
         return style;
     }

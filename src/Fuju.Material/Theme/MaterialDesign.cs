@@ -123,7 +123,7 @@ public class MaterialPopupPresenter : PopupPresenter
         .Border(1, ThemeColors.SurfaceBorder)
         .Foreground(ThemeColors.Foreground)
         .BackgroundInsideBorder()
-        .CornerRadius(MaterialShapes.Small)
+        .CornerRadius(MaterialCorners.Small)
         .Elevation(ThemeElevation.Popup));
 
     /// <inheritdoc/>
@@ -149,7 +149,7 @@ internal static class MaterialTooltipStyles
         var style = new Style()
         .Background(MaterialColors.InverseSurface)
         .Foreground(MaterialColors.InverseOnSurface)
-        .CornerRadius(MaterialShapes.ExtraSmall)
+        .CornerRadius(MaterialCorners.ExtraSmall)
         .TextStyle(MaterialTypography.BodySmall);
         style.Freeze();
         return style;
@@ -175,7 +175,7 @@ public class MaterialTextFieldPresenter : TextFieldPresenter
     /// buttons do; the core's own is a small square suited to a compact desktop field.
     /// </summary>
     public override Style InnerButton => _innerButton ??= Freeze(new Style()
-        .CornerRadius(MaterialShapes.Full)
+        .CornerRadius(MaterialCorners.Full)
         .Foreground(ThemeColors.ForegroundSecondary)
         .Hover(static s => s.Background(ThemeColors.HoverFill).Foreground(ThemeColors.HoverForeground))
         .Pressed(static s => s.Background(ThemeColors.PressedFill).Foreground(ThemeColors.HoverForeground)));
@@ -185,7 +185,7 @@ public class MaterialTextFieldPresenter : TextFieldPresenter
         .Background(ThemeColors.Surface)
         .Foreground(ThemeColors.Foreground)
         .Border(1, ThemeColors.SurfaceBorder)
-        .CornerRadius(MaterialShapes.ExtraSmall)
+        .CornerRadius(MaterialCorners.ExtraSmall)
         .BackgroundInsideBorder(true)
         .Padding(new Insets(12, 8, 12, 8))
         .Cursor(CursorShape.Text)

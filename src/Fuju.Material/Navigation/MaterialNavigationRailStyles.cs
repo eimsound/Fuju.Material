@@ -29,7 +29,7 @@ public static class MaterialNavigationRailStyles
 
 
     /// <summary>The Material active indicator's full pill shape.</summary>
-    public static readonly MetricToken IndicatorRadius = MaterialShapes.Full;
+    public static readonly MetricToken IndicatorRadius = MaterialCorners.Full;
 
     /// <summary>The destination icon and label while selected.</summary>
     public static readonly ColorToken ActiveContent = MaterialColors.Secondary;

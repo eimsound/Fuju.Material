@@ -44,7 +44,7 @@ static class Examples
                         .Background(MaterialColors.SurfaceContainerLow)
                         .Border(new Insets(0, 1, 0, 0), MaterialColors.OutlineVariant))
                     .AlignItems(Align.Stretch)
-                    .Border(1, MaterialColors.OutlineVariant).CornerRadius(MaterialShapes.Medium).Clip())
+                    .Border(1, MaterialColors.OutlineVariant).CornerRadius(MaterialCorners.Medium).Clip())
             .AlignItems(Align.Stretch).Gap(8);
     }
 

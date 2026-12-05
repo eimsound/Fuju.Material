@@ -79,7 +79,7 @@ public sealed class MaterialSheetSession : IDisposable
     /// </summary>
     internal static Node DragHandle()
     {
-        Node bar = Stack().Width(32).Height(4).CornerRadius(MaterialShapes.Full).Background(MaterialColors.OnSurfaceVariant)
+        Node bar = Stack().Width(32).Height(4).CornerRadius(MaterialCorners.Full).Background(MaterialColors.OnSurfaceVariant)
             .AccessibilityHidden();
         return Stack(bar).MinHeight(48).MinWidth(48).AlignItems(Align.Center)
             .Cursor(CursorShape.ResizeUpDown)

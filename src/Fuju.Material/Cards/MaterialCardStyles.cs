@@ -48,7 +48,7 @@ internal static class MaterialCardStyles
         var style = new Style()
             .Background(Color.Transparent)
             .Foreground(MaterialColors.OnSurface)
-            .CornerRadius(MaterialShapes.Medium)
+            .CornerRadius(MaterialCorners.Medium)
             .Shadow(elevation > 0 ? Level1 : NoElevation);
 
         if (clickable)

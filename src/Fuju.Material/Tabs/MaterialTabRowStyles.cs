@@ -44,7 +44,7 @@ internal static class MaterialTabRowStyles
 
     private static Style BuildIndicator(ColorToken color)
     {
-        var style = new Style().Background(color).CornerRadius(MaterialShapes.Full);
+        var style = new Style().Background(color).CornerRadius(MaterialCorners.Full);
         style.Freeze();
         return style;
     }

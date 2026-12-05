@@ -96,7 +96,7 @@ public sealed class MaterialSurfaceTests
     public void TheCornerRoundsTheFillAndTheBorderIsDrawnAtItsWidth()
     {
         MaterialSurfaceNode rounded = MaterialSurface.Create(Stack().Width(120).Height(60))
-            .Corner(MaterialShapes.ExtraLarge);
+            .Corner(MaterialCorners.ExtraLarge);
         using (UITest ui = Show(rounded))
         {
             Rect bounds = UITest.BoundsOf(rounded);
@@ -109,7 +109,7 @@ public sealed class MaterialSurfaceTests
         }
 
         MaterialSurfaceNode bordered = MaterialSurface.Create(Stack().Width(120).Height(60))
-            .Corner(MaterialShapes.Medium).Border(2, MaterialColors.Primary);
+            .Corner(MaterialCorners.Medium).Border(2, MaterialColors.Primary);
         using (UITest ui = Show(bordered))
         {
             Rect bounds = UITest.BoundsOf(bordered);

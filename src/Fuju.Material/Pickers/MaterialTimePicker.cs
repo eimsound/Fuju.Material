@@ -400,7 +400,7 @@ public sealed class MaterialTimePickerNode : Layout
             .Style(() => Segment == part ? MaterialTimePickerStyles.Segment : MaterialTimePickerStyles.UnselectedSegment);
         // The selector's Surface clips to its own shape; a Full clip would draw the state layer as a stadium over the
         // rounded container and read as a shadow.
-        var ripple = new MaterialRipple(Material3TimePickerTokens.Selected, MaterialShapes.Small)
+        var ripple = new MaterialRipple(Material3TimePickerTokens.Selected, MaterialCorners.Small)
         {
             ContentColorSource = () => Segment == part ? Material3TimePickerTokens.SelectedText : Material3TimePickerTokens.UnselectedText,
         };

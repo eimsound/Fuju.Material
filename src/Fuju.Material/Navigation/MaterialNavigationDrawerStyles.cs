@@ -51,16 +51,16 @@ public static class MaterialNavigationDrawerStyles
     public static Style ModalContainerElevation => s_modalContainer ??=
         Freeze(new Style().CornerRadius(RelativeCornerRadii.End(16)).Shadow(ModalLevel1));
     /// <summary>Active pill indicator.</summary>
-    public static Style Indicator => s_indicator ??= Freeze(new Style().Background(ActiveIndicator).CornerRadius(MaterialShapes.Full)
+    public static Style Indicator => s_indicator ??= Freeze(new Style().Background(ActiveIndicator).CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault));
     /// <summary>Disabled destination opacity.</summary>
     public static Style Disabled => s_disabled ??= Freeze(new Style().Disabled(static s => s.Opacity(MaterialStateLayer.Disabled)));
     /// <summary>Destination pill hover and pressed treatment for the current selection state.</summary>
     public static Style Item(bool selected) => selected
-        ? s_activeItem ??= Freeze(new Style().Background(ActiveIndicator).CornerRadius(MaterialShapes.Full)
+        ? s_activeItem ??= Freeze(new Style().Background(ActiveIndicator).CornerRadius(MaterialCorners.Full)
             .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault)
             .Hover(s => s.Background(ActiveHoverLayer)).Pressed(s => s.Background(ActivePressedLayer)))
-        : s_item ??= Freeze(new Style().CornerRadius(MaterialShapes.Full).Transition(StyleProperties.Background, MaterialMotion.EffectsDefault)
+        : s_item ??= Freeze(new Style().CornerRadius(MaterialCorners.Full).Transition(StyleProperties.Background, MaterialMotion.EffectsDefault)
             .Hover(s => s.Background(HoverLayer)).Pressed(s => s.Background(PressedLayer)));
     private static Style Freeze(Style s) { s.Freeze(); return s; }
 }

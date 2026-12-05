@@ -43,16 +43,16 @@ public static class MaterialNavigationBarStyles
     private static Style? s_indicator, s_layer, s_inactiveLayer;
     private static Style? s_disabled;
     /// <summary>Full pill active indicator style.</summary>
-    public static Style Indicator => s_indicator ??= Freeze(new Style().Background(IndicatorColor).CornerRadius(MaterialShapes.Full)
+    public static Style Indicator => s_indicator ??= Freeze(new Style().Background(IndicatorColor).CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault));
     /// <summary>Disabled destination opacity.</summary>
     public static Style Disabled => s_disabled ??= Freeze(new Style().Disabled(static s => s.Opacity(MaterialStateLayer.Disabled)));
     /// <summary>Hover and pressed state layer.</summary>
-    public static Style StateLayer => s_layer ??= Freeze(new Style().CornerRadius(MaterialShapes.Full)
+    public static Style StateLayer => s_layer ??= Freeze(new Style().CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault)
         .Hover(s => s.Background(HoverLayer)).Pressed(s => s.Background(PressedLayer)));
     /// <summary>Hover and press state layer in selected or unselected content color.</summary>
-    public static Style StateLayerFor(bool selected) => selected ? StateLayer : s_inactiveLayer ??= Freeze(new Style().CornerRadius(MaterialShapes.Full)
+    public static Style StateLayerFor(bool selected) => selected ? StateLayer : s_inactiveLayer ??= Freeze(new Style().CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault)
         .Hover(s => s.Background(InactiveHoverLayer)).Pressed(s => s.Background(InactivePressedLayer)));
     private static Style Freeze(Style s) { s.Freeze(); return s; }

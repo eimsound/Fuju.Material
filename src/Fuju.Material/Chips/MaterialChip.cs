@@ -145,7 +145,7 @@ public static class MaterialChip
         Node removeGlyph = UI.Icon(removeIcon).Width(IconSize).Height(IconSize).TestId("input-remove-icon")
             .Style(() => MaterialChipStyles.InputTrailing(isSelected(), layout?.IsEnabled ?? true));
         Node removeContent = UI.Stack(removeGlyph).Width(32).Height(32).AlignItems(Align.Center);
-        MaterialRipple removeRipple = new(MaterialColors.OnSurfaceVariant, MaterialShapes.Full)
+        MaterialRipple removeRipple = new(MaterialColors.OnSurfaceVariant, MaterialCorners.Full)
         {
             Shape = () => radii.Value,
             ContentColorSource = () => isSelected() ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurfaceVariant,

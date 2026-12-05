@@ -1,4 +1,4 @@
-// Adapted from AndroidX Compose Material3 1.5.0 MaterialShapes.kt and androidx.graphics:graphics-shapes
+// Adapted from AndroidX Compose Material3 1.5.0 MaterialCorners.kt and androidx.graphics:graphics-shapes
 // 1.0.1 RoundedPolygon.kt (Copyright 2022-2024 The Android Open Source Project), Apache License 2.0.
 // The Material3 source is pinned at AndroidX revision 919e948eaa351c590e7e6fc89d4014fad7a6e78c.
 // The shape library source (RoundedPolygon.kt, Morph.kt) is at
@@ -186,7 +186,7 @@ internal sealed class MaterialLoadingShapeGeometry
 
     private static List<Vertex> Vertices(MaterialLoadingShape shape, bool determinateCircleRotation)
     {
-        // Source: MaterialShapes.kt, softBurst/cookie9/pentagon/pill/sunny/cookie4/oval; all points are AOSP values.
+        // Source: MaterialCorners.kt, softBurst/cookie9/pentagon/pill/sunny/cookie4/oval; all points are AOSP values.
         if (shape is MaterialLoadingShape.Oval) return Circle(10, 0, 0, 1, 1, .64f, -45);
         if (shape is MaterialLoadingShape.Circle) return Circle(10, 0, 0, 1, 1, 1, determinateCircleRotation ? 18 : 0);
         if (shape is MaterialLoadingShape.Cookie9) return Star(9, .8f, .5f, -90);

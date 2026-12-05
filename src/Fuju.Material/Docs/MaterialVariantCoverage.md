@@ -77,10 +77,10 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 
 ## 4. Shapes: the expressive polygon family
 
-`MaterialShapes.kt` defines 28 `RoundedPolygon` shapes — `Arch, Arrow, Boom, Bun, Burst, Circle, ClamShell, Diamond,
+`MaterialCorners.kt` defines 28 `RoundedPolygon` shapes — `Arch, Arrow, Boom, Bun, Burst, Circle, ClamShell, Diamond,
 Fan, Flower, Gem, Ghostish, Heart, Oval, Pentagon, Pill, PixelCircle, PixelTriangle, Puffy, PuffyDiamond, SemiCircle,
 Slanted, SoftBoom, SoftBurst, Square, Sunny, Triangle, VerySunny` — and the cookie family `Cookie4Sided`,
-`Cookie6Sided`, `Cookie7Sided`, `Cookie9Sided`, `Cookie12Sided`, plus the `transformed` helper. `src/Fuju.Material/Theme/MaterialShapes.cs` exposes only the **corner-radius
+`Cookie6Sided`, `Cookie7Sided`, `Cookie9Sided`, `Cookie12Sided`, plus the `transformed` helper. `src/Fuju.Material/Theme/MaterialCorners.cs` exposes only the **corner-radius
 scale** (`None` … `Full`, 0–48 dp) and no polygons.
 
 Consequences today:
@@ -100,7 +100,7 @@ Consequences today:
 | Swipe to dismiss | `SwipeToDismissBox.kt` | ✘ |
 | Sheet partial-expand anchors | `SheetState` anchors | ◐ — two stops, no anchor API |
 | Time picker scroll fling/settle | `ScrollField.kt` | ✘ (no scroll picker) |
-| Shape morphing between polygons | `MaterialShapes` + `RoundedPolygon` morph | ✘ (§4) |
+| Shape morphing between polygons | `MaterialCorners` + `RoundedPolygon` morph | ✘ (§4) |
 
 Everything else sampled in the audit (button press morph, toggle corners, ripple, state layers, indicator springs,
 dialog/sheet/rail/search enter-exit, app bar collapse alpha, tab indicator) matches the pinned values and is covered by
@@ -142,6 +142,6 @@ test live in [MaterialVariantTodo.md](MaterialVariantTodo.md).
 8. **App bar: centred small + `AppBarRow`/`AppBarColumn`** — Expressive app bars.
 9. **Search docked/top/contained** — completes the Search family.
 10. **Progress variable thickness**, **badge cap**, **list radio mode**, **checkbox error state** — small, isolated fixes.
-11. **`MaterialShapes` polygon family** — enables polygon morphing and future shape parameters; largest single item.
+11. **`MaterialCorners` polygon family** — enables polygon morphing and future shape parameters; largest single item.
 12. **Carousel parallax**, **swipe to dismiss**, **FAB scroll transform**, **scroll picker** — motion-heavy items, each a
     component of its own.

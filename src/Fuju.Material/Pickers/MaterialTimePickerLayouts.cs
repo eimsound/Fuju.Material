@@ -280,15 +280,15 @@ public static class MaterialTimePickerStyles
 {
     private static Style? s_dial,s_dialLabel,s_dialLabelSelected,s_segment,s_unselectedSegment,s_period,s_selectedPeriod,s_periodInput,s_periodInputSelected,s_input,s_inputFocused,s_inputError;
     /// <summary>256 dp high-contrast aware clock face.</summary>
-    public static Style Dial=>s_dial??=Freeze(new Style().Background(Material3TimePickerTokens.Dial).CornerRadius(MaterialShapes.Full));
+    public static Style Dial=>s_dial??=Freeze(new Style().Background(Material3TimePickerTokens.Dial).CornerRadius(MaterialCorners.Full));
     /// <summary>A dial number the hand is not on, in the clock dial's unselected label role.</summary>
     public static Style DialLabel=>s_dialLabel??=Freeze(new Style().Foreground(Material3TimePickerTokens.UnselectedText));
     /// <summary>The dial number the hand is on, drawn on the primary handle (TimePickerTokens.ClockDialSelectedLabelTextColor).</summary>
     public static Style DialLabelSelected=>s_dialLabelSelected??=Freeze(new Style().Foreground(Material3TimePickerTokens.SelectedText));
     /// <summary>80 dp time segment selected with the primary container.</summary>
-    public static Style Segment=>s_segment??=Freeze(new Style().Background(Material3TimePickerTokens.SegmentSelected).Foreground(Material3TimePickerTokens.SegmentSelectedText).CornerRadius(MaterialShapes.Small));
+    public static Style Segment=>s_segment??=Freeze(new Style().Background(Material3TimePickerTokens.SegmentSelected).Foreground(Material3TimePickerTokens.SegmentSelectedText).CornerRadius(MaterialCorners.Small));
     /// <summary>Unselected hour/minute selector surface.</summary>
-    public static Style UnselectedSegment=>s_unselectedSegment??=Freeze(new Style().Background(Material3TimePickerTokens.Dial).Foreground(Material3TimePickerTokens.UnselectedText).CornerRadius(MaterialShapes.Small));
+    public static Style UnselectedSegment=>s_unselectedSegment??=Freeze(new Style().Background(Material3TimePickerTokens.Dial).Foreground(Material3TimePickerTokens.UnselectedText).CornerRadius(MaterialCorners.Small));
     /// <summary>Unselected AM/PM selector.</summary>
     public static Style UnselectedPeriod=>Period(false, 19);
     /// <summary>Selected AM/PM selector.</summary>
@@ -314,9 +314,9 @@ public static class MaterialTimePickerStyles
         .Transition(StyleProperties.CornerRadii, MaterialMotion.SpatialFast));
     /// <summary>Input time field colors and outline for normal, focused, and invalid entry.</summary>
     public static Style InputField(bool isValid, bool isFocused) => !isValid
-        ? s_inputError ??= Freeze(new Style().Background(MaterialColors.ErrorContainer).Foreground(MaterialColors.OnErrorContainer).BorderWidth(2).BorderColor(MaterialColors.Error).CornerRadius(MaterialShapes.Small))
+        ? s_inputError ??= Freeze(new Style().Background(MaterialColors.ErrorContainer).Foreground(MaterialColors.OnErrorContainer).BorderWidth(2).BorderColor(MaterialColors.Error).CornerRadius(MaterialCorners.Small))
         : isFocused
-            ? s_inputFocused ??= Freeze(new Style().Background(Material3TimePickerTokens.SegmentSelected).Foreground(Material3TimePickerTokens.SegmentSelectedText).BorderWidth(2).BorderColor(MaterialColors.Primary).CornerRadius(MaterialShapes.Small))
-            : s_input ??= Freeze(new Style().Background(MaterialColors.SurfaceContainerHighest).Foreground(MaterialColors.OnSurface).BorderWidth(1).BorderColor(MaterialColors.Outline).CornerRadius(MaterialShapes.Small));
+            ? s_inputFocused ??= Freeze(new Style().Background(Material3TimePickerTokens.SegmentSelected).Foreground(Material3TimePickerTokens.SegmentSelectedText).BorderWidth(2).BorderColor(MaterialColors.Primary).CornerRadius(MaterialCorners.Small))
+            : s_input ??= Freeze(new Style().Background(MaterialColors.SurfaceContainerHighest).Foreground(MaterialColors.OnSurface).BorderWidth(1).BorderColor(MaterialColors.Outline).CornerRadius(MaterialCorners.Small));
     private static Style Freeze(Style s){s.Freeze();return s;}
 }

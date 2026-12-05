@@ -50,7 +50,7 @@ internal static class MaterialFabStyles
         // Pinned ExtendedFabSmallTokens/ExtendedFabPrimaryTokens use CornerLarge (16). ExtendedFabMediumTokens
         // names CornerLargeIncreased but keeps it commented as unavailable; use the available CornerLarge token.
         // ExtendedFabLargeTokens uses CornerExtraLarge (28). Icon FABs use FabSmall/large tokens as below.
-        return index switch { 1 => MaterialShapes.Medium, 2 => MaterialShapes.ExtraLarge, 5 => MaterialShapes.ExtraLarge, _ => MaterialShapes.Large };
+        return index switch { 1 => MaterialCorners.Medium, 2 => MaterialCorners.ExtraLarge, 5 => MaterialCorners.ExtraLarge, _ => MaterialCorners.Large };
     }
 
     private static Style Build(int index, MaterialFab.ColorPreset preset)

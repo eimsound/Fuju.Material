@@ -326,20 +326,20 @@ public static class MaterialDateRangePicker
 
     private static DateOnly FirstMonth(DateOnly date) => new(date.Year, date.Month, 1);
     private static Style? s_rangeDay, s_rangeEndpoint, s_rangeAdjacent, s_rangeFill, s_rangeToday, s_year, s_selectedYear;
-    private static Style RangeDayStyle => s_rangeDay ??= new Style().Foreground(MaterialColors.OnSurface).CornerRadius(MaterialShapes.Full)
+    private static Style RangeDayStyle => s_rangeDay ??= new Style().Foreground(MaterialColors.OnSurface).CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
-    private static Style RangeAdjacentStyle => s_rangeAdjacent ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialShapes.Full)
+    private static Style RangeAdjacentStyle => s_rangeAdjacent ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
-    private static Style RangeEndpointStyle => s_rangeEndpoint ??= new Style().Background(MaterialColors.SecondaryContainer).Foreground(MaterialColors.OnSecondaryContainer).CornerRadius(MaterialShapes.Full)
+    private static Style RangeEndpointStyle => s_rangeEndpoint ??= new Style().Background(MaterialColors.SecondaryContainer).Foreground(MaterialColors.OnSecondaryContainer).CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
     // Source: DatePickerModalTokens.DateTodayContainerOutlineColor/Width and DateTodayLabelTextColor.
-    private static Style RangeTodayStyle => s_rangeToday ??= new Style().Foreground(MaterialColors.Primary).CornerRadius(MaterialShapes.Full);
+    private static Style RangeTodayStyle => s_rangeToday ??= new Style().Foreground(MaterialColors.Primary).CornerRadius(MaterialCorners.Full);
     private static Style? s_todayOutline;
-    private static Style TodayOutlineStyle => s_todayOutline ??= new Style().Border(1, MaterialColors.Primary).CornerRadius(MaterialShapes.Full);
+    private static Style TodayOutlineStyle => s_todayOutline ??= new Style().Border(1, MaterialColors.Primary).CornerRadius(MaterialCorners.Full);
     private static Style RangeFillStyle => s_rangeFill ??= new Style().Background(MaterialColors.SecondaryContainer).Foreground(MaterialColors.OnSecondaryContainer).CornerRadius(0)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
-    private static Style YearStyle => s_year ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialShapes.Full);
-    private static Style SelectedYearStyle => s_selectedYear ??= new Style().Background(MaterialColors.Primary).Foreground(MaterialColors.OnPrimary).CornerRadius(MaterialShapes.Full)
+    private static Style YearStyle => s_year ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialCorners.Full);
+    private static Style SelectedYearStyle => s_selectedYear ??= new Style().Background(MaterialColors.Primary).Foreground(MaterialColors.OnPrimary).CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
 
     private static Node NavButton(MaterialDateRangePickerState state, string text, string name, Action click, Func<bool> enabled)
@@ -358,7 +358,7 @@ public static class MaterialDateRangePicker
     private static Node PickerButton(Func<string> text, Action click, Func<string> name)
     {
         StackLayout visual = Stack(Text(text).TextStyle(MaterialTypography.LabelLarge).TextAlign(TextAlignment.Center))
-            .MinHeight(40).AlignItems(Align.Center).CornerRadius(MaterialShapes.Full);
+            .MinHeight(40).AlignItems(Align.Center).CornerRadius(MaterialCorners.Full);
         var ripple = new MaterialRipple(MaterialColors.OnSurface);
         return ripple.Wrap(visual).Clickable(click).ClicksOnEnter().Role(SemanticRole.Button).AccessibleName(name);
     }

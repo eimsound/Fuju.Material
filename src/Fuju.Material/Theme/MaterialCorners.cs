@@ -13,7 +13,7 @@ namespace Fuju.Material;
 /// <para>
 /// The values are androidx.compose.material3 1.5.0's <c>ShapeTokens.kt</c>: 4, 8, 12, 16, 20, 28, 32 and 48 logical
 /// pixels. They are <see cref="MetricToken"/>s, so a control uses one where it would use a Fluent metric
-/// (<c>.CornerRadius(MaterialShapes.Large)</c>) and a theme can change it for a subtree.
+/// (<c>.CornerRadius(MaterialCorners.Large)</c>) and a theme can change it for a subtree.
 /// </para>
 /// <para>
 /// <see cref="Full"/> is a value of Fuju's own: Material's <c>cornerFull</c> is a circle or a pill whose radius is half
@@ -24,7 +24,7 @@ namespace Fuju.Material;
 /// its corners written out, because Fuju has no token form for some corners only.
 /// </para>
 /// </remarks>
-public static class MaterialShapes
+public static class MaterialCorners
 {
     // Source: androidx.compose.material3 1.5.0, tokens/ShapeTokens.kt (MaterialTokens.md, "Shape"). Full is ours.
 

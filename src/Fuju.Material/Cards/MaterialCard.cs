@@ -80,7 +80,7 @@ public static class MaterialCard
         // its own: the ripple's layers draw over the content without joining hit testing, so a nested control inside the
         // card keeps its clicks. The container, its disabled composites and the elevation transitions stay with the card,
         // and the card follows the drawn surface's interaction so hover and press reach its style.
-        var ripple = new MaterialRipple(MaterialColors.OnSurface, MaterialShapes.Medium)
+        var ripple = new MaterialRipple(MaterialColors.OnSurface, MaterialCorners.Medium)
         {
             ContentColorSource = static () => MaterialColors.OnSurface,
         };
@@ -165,7 +165,7 @@ internal sealed class MaterialCardNode : Layout
         }
 
         var bounds = new Rect(0, 0, size.Width, size.Height);
-        float radius = context.Theme.Get(MaterialShapes.Medium);
+        float radius = context.Theme.Get(MaterialCorners.Medium);
         var radii = new CornerRadii(radius);
         context.FillQuad(bounds, fill, border, new Edges(borderWidth), radii);
     }

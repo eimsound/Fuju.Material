@@ -83,10 +83,10 @@ public static class MaterialListItem
         Node result = body.MinHeight(minHeight).Background(() => selected?.Invoke() == true ? MaterialListTokens.SelectedContainer : MaterialColors.Surface)
             .Foreground(MaterialListTokens.Headline);
         if (segmented)
-            result.CornerRadius(MaterialShapes.ExtraSmall).Padding(new Insets(0, 0, 0, 0));
+            result.CornerRadius(MaterialCorners.ExtraSmall).Padding(new Insets(0, 0, 0, 0));
         if (selected is not null)
         {
-            var ripple = new MaterialRipple(MaterialColors.OnSurface, MaterialShapes.ExtraSmall)
+            var ripple = new MaterialRipple(MaterialColors.OnSurface, MaterialCorners.ExtraSmall)
             {
                 ContentColorSource = () => selected() ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurface,
             };

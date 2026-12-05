@@ -224,7 +224,7 @@ public static class MaterialSnackbar
 
         // Source: SnackbarTokens.kt single-line (48 dp) and two-line (68 dp) minimum heights.
         return Column(body).Background(MaterialColors.InverseSurface).Foreground(MaterialColors.InverseOnSurface)
-            .CornerRadius(MaterialShapes.ExtraSmall).Style(MaterialSnackbarStyles.Surface)
+            .CornerRadius(MaterialCorners.ExtraSmall).Style(MaterialSnackbarStyles.Surface)
             .Width(float.PositiveInfinity).MinHeight(actionOnNewLine && actions.Count > 0 ? 68 : 48);
     }
 
@@ -232,7 +232,7 @@ public static class MaterialSnackbar
     {
         Node content = Stack(Text(label).TextStyle(MaterialTypography.LabelLarge).Foreground(color))
             .AlignItems(Align.Center).Padding(new Insets(8, 0)).MinHeight(48).MinWidth(48);
-        Node button = new MaterialRipple(color, MaterialShapes.Full) { FocusIndicator = MaterialFocusIndicator.InsetRing }
+        Node button = new MaterialRipple(color, MaterialCorners.Full) { FocusIndicator = MaterialFocusIndicator.InsetRing }
             .Wrap(content).Clickable(onAction).Role(SemanticRole.Button).AccessibleName(label).ClicksOnEnter();
         return button;
     }
@@ -241,7 +241,7 @@ public static class MaterialSnackbar
     {
         Node content = Stack(Text("×").TextStyle(MaterialTypography.TitleLarge).Foreground(MaterialColors.InverseOnSurface))
             .Width(48).Height(48).AlignItems(Align.Center);
-        return new MaterialRipple(MaterialColors.InverseOnSurface, MaterialShapes.Full)
+        return new MaterialRipple(MaterialColors.InverseOnSurface, MaterialCorners.Full)
             { FocusIndicator = MaterialFocusIndicator.InsetRing }
             .Wrap(content).Clickable(onDismiss).Role(SemanticRole.Button).AccessibleName("Dismiss").ClicksOnEnter();
     }

@@ -85,7 +85,7 @@ public sealed partial class MaterialTextFieldNode
     private CornerRadii ResolveCorners(CanvasContext canvas)
     {
         if (_rounded)
-            return new CornerRadii(canvas.Resolve(MaterialShapes.Medium));
+            return new CornerRadii(canvas.Resolve(MaterialCorners.Medium));
         return Variant == MaterialTextFieldVariant.Filled
             ? new CornerRadii(MaterialTextFieldTokens.Corner, MaterialTextFieldTokens.Corner, 0, 0)
             : new CornerRadii(MaterialTextFieldTokens.Corner);
