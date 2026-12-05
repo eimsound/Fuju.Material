@@ -322,7 +322,7 @@ change, not as a separate example.
   | `DockedSearchBar` (expressive) | its own `Surface` + `Column`: field, `HorizontalDivider` in `Outline`, and a *bounded* table `heightIn(min(min(240, cap), cap))` with `cap = 2/3` of the window; width `SearchBarMinWidth` 360 | ✗ |
   | `ExpandedDockedSearchBarWithGap` | **dialog/popup-hosted** (`PopupProperties(focusable = true)`): the field with a separate dropdown surface, `dockedDropdownShape` 12, `dockedDropdownGapSize` 2, scrim, table capped at **1/2** the window with a 240 floor | ✅ **`MaterialSearchBar`** — the numbers match to the token |
   | `ExpandedDockedSearchBar` | the bounded-table form, pre-expanded | ✗ |
-  | `TopSearchBar` / `AppBarWithSearch` | the field inside an app bar row, 4/8 paddings, field 360–720 | ✅ `MaterialAppBar.Search` |
+  | `TopSearchBar` / `AppBarWithSearch` | the field inside an app bar row, 4/8 paddings, field 360–720 | ✅ `MaterialSearchBar.TopSearchBar` |
   | baseline `SearchBar` / `DockedSearchBar` (`expanded`/`onExpandedChange`) | the pre-expressive APIs | — |
 
 - So this package's docked search bar mirrors `ExpandedDockedSearchBarWithGap`, whose dropdown gap, shape and half-height
@@ -330,20 +330,16 @@ change, not as a separate example.
   `DockedSearchBar` are separate implementations rather than one component with a flag, and the with-gap form is a
   dialog-hosted composable of its own.
 - Missing, in the order they would be worth adding:
-  1. ~~**`SearchBar`**~~ **done**: `MaterialSearchBar.SearchBar(...)` returns `MaterialSearchBarMorphNode`, which grows
-     the field into a search view filling the window. One field node serves both states (it moves into the grown surface
-     and back out), so text, caret and input state carry across and no keystroke is dropped; the surface paints its corner
-     from the expansion (28 dp closed, square open), the results fade on the reference's two content specs, and Escape or
-     the state's `Collapse()` return the field to the page. Opening is a press on the field, or `Expand()`.
-
-     takes the field node out of the bar, grows from the bar's bounds to the window and paints its corner from the
-     expansion's progress) was written and then withdrawn: the field moves and the overlay mounts, but painting throws a
-     null reference inside the surface's first frame, so it needs its own focused pass rather than being left half-built.
-     The pieces it needs are known and reusable: `MaterialSearchField` for the field, `MaterialSearchBarState.Progress` for
-     the shape and the content fade, `MaterialSearchBarDefaults` for the corner (28 → square) and the header's 72 dp. Its field is one composable that the layout
-     measures once and places in both states, so text and IME state carry across; composing our `MaterialSearchBar` with
-     `MaterialFullScreenSearch` instead puts *two* editors on one query and drops keystrokes, which is why the attempt was
-     reverted. Doing it properly means `MaterialFullScreenSearch` taking the caller's field node.
+  1. ✅ **`SearchBar`** — `MaterialSearchBar.SearchBar(...)` returns `MaterialSearchBarMorphNode`: the field in the page
+     grows into a search view filling the window and shrinks back into the page. It is one field node for both states — it
+     moves into the surface and back — so text, caret and input state carry across and no keystroke is dropped. Grown, it
+     uses the same `MaterialSearchHeader` as the full-screen search (Back in the 48 dp slot, field 16 dp in), so the two
+     look alike on purpose; what differs is that this one grows out of its own field instead of appearing as an overlay.
+     The surface paints its corner from the expansion (28 dp closed, square open) and the results fade in once it is under
+     way; Escape, Back or `Collapse()` return the field to the page. Opening is a press on the field, or `Expand()`.
+  1a. `TopSearchBar` — an app bar row with the field in it; pressing the field opens the same search view the full-screen
+     and contained searches use (SearchBar.kt's `TopSearchBar` expands to a search view, not to a table). It opens on the
+     pointer release, because the press is what focuses the field.
   2. ✅ **`SearchBarState`**: `MaterialSearchBarValue { Collapsed, Expanded }` and `MaterialSearchBarState` with
      `TargetValue`, `CurrentValue`, `Progress`, `IsAnimating`, `Expand`, `Collapse`, `Toggle` and `SnapTo`, which
      `MaterialSearchBar.Create(..., state)` takes. The bar then expands because the state says so rather than when its
@@ -374,7 +370,8 @@ change, not as a separate example.
   overrides it with a full-round layer; the shape is the whole package's, so every Material text field gains it.
 - The search's Back button keeps its 48 dp target instead of stretching to the header's height, which turned its state layer
   into a tall stadium.
-- The header has its own layout, `SearchHeaderLayout`, mirroring what SearchBar.kt's `SearchBarLayout` does for the input field:
+- The header has its own layout, `MaterialSearchHeaderLayout` (the arrangement is `MaterialSearchLayout`, shared with the
+  closed bar's pill), mirroring what SearchBar.kt's `SearchBarLayout` does for the input field:
   the leading slot takes its width at the header's full height, and the field is **measured at the collapsed height (56 dp)
   and centred**, so the glyph and the text share one centre whatever height the header has. Measured in the harness: a 56 dp
   bar puts the icon's centre and the field's caret on 28. Before this, the row placed both at its top edge, which is the
@@ -389,7 +386,10 @@ change, not as a separate example.
   `MaterialSearchBar.DockedSearchBarWithGap` (`ExpandedDockedSearchBarWithGap`), `MaterialSearchBar.TopSearchBar`
   (`TopSearchBar`, a field in an app bar row) and `MaterialSearchBarState.SnapTo(float fraction)` beside the value form.
   `Create` and `Docked` stay as aliases so nothing that used them breaks.
-- Both presentations now draw the same field: one surface (a pill for the dropdown, the 28 dp container for the docked bar),
+- One component draws the closed search wherever it stands: `MaterialSearchPill` (the container, a 48 dp slot with the glyph,
+  and the flat field beside it) is what the bar in the page, the dropdown and an app bar's search slot all use, and the
+  numbers come from `MaterialSearchBarDefaults` alone — the internal token class and the header's own copies are gone.
+- Every search draws the same field: one surface (a pill for the dropdown, the 28 dp container for the docked bar),
   the search glyph at its leading edge inside that surface, its 24 dp glyph centred in a 48 dp slot offset by
   `SearchBarIconOffsetX` (4 dp) so the glyph's edge lands on the field's 16 dp content padding, as `SearchBarDefaults.InputField`
   does, a flat text field, and the clear button the field already had.
