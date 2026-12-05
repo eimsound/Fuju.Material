@@ -129,10 +129,17 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
         if (e.Phase is not (DragPhase.Started or DragPhase.Moved))
             return;
 
-        const float centre = MaterialTimePickerTokens.DialSize / 2;
+        // A press selects the number under the pointer; moving the pointer continues on the numbers it passes.
         Point pointer = e.Phase == DragPhase.Started
             ? e.StartPosition
             : new Point(e.StartPosition.X + e.Total.X, e.StartPosition.Y + e.Total.Y);
+        SelectAt(pointer);
+    }
+
+    /// <summary>Selects the hour or minute the pointer points at, in the segment the dial is showing.</summary>
+    private void SelectAt(Point pointer)
+    {
+        const float centre = MaterialTimePickerTokens.DialSize / 2;
         float dx = pointer.X - centre;
         float dy = pointer.Y - centre;
         double degrees = (Math.Atan2(dy, dx) * 180 / Math.PI) + 90;

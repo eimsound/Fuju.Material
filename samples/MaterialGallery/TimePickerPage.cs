@@ -53,14 +53,14 @@ sealed partial class TimePickerPage : Component
                 MaterialUI.FilledTonalToggleButton("24 hour", () => Use24Hour, value => SetHourFormat(value)))
                 .Gap(8).AlignItems(Align.Center),
             Show(() => Use24Hour,
-                () => MaterialUI.TimePicker(_state24).TestId("time-picker-inline"),
-                () => MaterialUI.TimePicker(_state12).TestId("time-picker-inline")),
+                () => MaterialUI.TimePicker(_state24).AlignSelf(Align.Center).TestId("time-picker-inline"),
+                () => MaterialUI.TimePicker(_state12).AlignSelf(Align.Center).TestId("time-picker-inline")),
             Text(() => "Selected: " + ActiveState.Time.ToString("t", _culture)).TextStyle(MaterialTypography.BodyLarge))
             .Gap(12).AlignItems(Align.Start)),
         Example("The scrolling wheel", Column(
             Text("Material 3's third form: two wheels, hours and minutes, that snap to the option under the line and turn past "
                     + "their last option into their first.").Wrap().Foreground(MaterialColors.OnSurfaceVariant),
-            MaterialUI.TimePicker(_scroll12).TestId("time-picker-scroll"),
+            MaterialUI.TimePicker(_scroll12).AlignSelf(Align.Center).TestId("time-picker-scroll"),
             Text(() => "Wheel: " + _scroll12.Time.ToString("t", _culture)).TextStyle(MaterialTypography.BodyLarge))
             .Gap(12).AlignItems(Align.Start)),
         Example("Confirm or cancel a dialog draft", Column(

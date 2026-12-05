@@ -1,19 +1,16 @@
-using System.Globalization;
-using Fuju.Accessibility;
-using Fuju.Animation;
-using Fuju.Graphics;
-using Fuju.Input;
-using Fuju.Platform;
-using Fuju.Styling;
-using Fuju.Theming;
-using static Fuju.Material.MaterialStyle;
 using static Fuju.UI;
 
 namespace Fuju.Material;
 
+/// <summary>The dial page: the time header beside or above the dial, with the form toggle under both.</summary>
 internal sealed class MaterialTimePickerAdaptiveLayout : Layout
 {
-    private readonly Node _header, _dial, _toggle;
+    private const float HeaderDialGap = 16;
+    private const float ToggleGap = 8;
+
+    private readonly Node _header;
+    private readonly Node _dial;
+    private readonly Node _toggle;
 
     public MaterialTimePickerAdaptiveLayout(Node header, Node dial, Node toggle)
     {
@@ -25,6 +22,7 @@ internal sealed class MaterialTimePickerAdaptiveLayout : Layout
         AddChild(toggle);
     }
 
+    /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         float maxWidth = constraints.HasBoundedWidth ? constraints.MaxWidth : 640;
@@ -33,35 +31,33 @@ internal sealed class MaterialTimePickerAdaptiveLayout : Layout
         LayoutChild dial = children[1];
         LayoutChild toggle = children[2];
         header.Measure(Constraints.Loose(new Size(maxWidth, 220)));
-        toggle.Measure(Constraints.Loose(new Size(maxWidth, 48)));
         dial.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.DialSize, MaterialTimePickerTokens.DialSize)));
+        toggle.Measure(Constraints.Loose(new Size(maxWidth, 48)));
 
-        float verticalHeight = header.Size.Height + toggle.Size.Height + dial.Size.Height + 32;
-        bool horizontal = maxWidth >= header.Size.Width + dial.Size.Width + 16 && maxHeight < verticalHeight;
-        if (horizontal)
+        bool sideBySide = maxWidth >= header.Size.Width + HeaderDialGap + dial.Size.Width;
+        if (sideBySide)
         {
-            float width = header.Size.Width + 16 + dial.Size.Width;
-            float height = MathF.Max(dial.Size.Height, header.Size.Height + 8 + toggle.Size.Height);
+            float contentWidth = header.Size.Width + HeaderDialGap + dial.Size.Width;
+            float upperHeight = MathF.Max(header.Size.Height, dial.Size.Height);
+            float width = MathF.Max(contentWidth, toggle.Size.Width);
+            float height = upperHeight + ToggleGap + toggle.Size.Height;
             Size size = constraints.Constrain(new Size(width, height));
-            float headerX = 0;
-            float dialX = size.Width - dial.Size.Width;
-            float headerY = MathF.Max(0, (size.Height - header.Size.Height - toggle.Size.Height - 8) / 2);
-            header.Place(headerX, headerY);
-            toggle.Place(headerX, headerY + header.Size.Height + 8);
-            dial.Place(dialX, MathF.Max(0, (size.Height - dial.Size.Height) / 2));
+            float left = (size.Width - contentWidth) / 2;
+            header.Place(left, (upperHeight - header.Size.Height) / 2);
+            dial.Place(left + header.Size.Width + HeaderDialGap, (upperHeight - dial.Size.Height) / 2);
+            toggle.Place((size.Width - toggle.Size.Width) / 2, upperHeight + ToggleGap);
             return size;
         }
 
-        float availableDial = MathF.Max(0, maxHeight - header.Size.Height - toggle.Size.Height - 32);
+        float availableDial = MathF.Max(0, maxHeight - header.Size.Height - toggle.Size.Height - HeaderDialGap - ToggleGap);
         float dialSide = MathF.Min(MaterialTimePickerTokens.DialSize, MathF.Min(maxWidth, availableDial));
         dial.Measure(Constraints.Loose(new Size(dialSide, dialSide)));
-        float contentWidth = MathF.Max(header.Size.Width, MathF.Max(dial.Size.Width, toggle.Size.Width));
-        float contentHeight = header.Size.Height + dial.Size.Height + toggle.Size.Height + 32;
-        Size verticalSize = constraints.Constrain(new Size(contentWidth, contentHeight));
-        float x = MathF.Max(0, (verticalSize.Width - contentWidth) / 2);
-        header.Place(x + MathF.Max(0, (contentWidth - header.Size.Width) / 2), 0);
-        dial.Place(x + MathF.Max(0, (contentWidth - dial.Size.Width) / 2), header.Size.Height + 16);
-        toggle.Place(x + MathF.Max(0, (contentWidth - toggle.Size.Width) / 2), header.Size.Height + dial.Size.Height + 32);
-        return verticalSize;
+        float stackedWidth = MathF.Max(header.Size.Width, MathF.Max(dial.Size.Width, toggle.Size.Width));
+        float stackedHeight = header.Size.Height + HeaderDialGap + dial.Size.Height + ToggleGap + toggle.Size.Height;
+        Size stacked = constraints.Constrain(new Size(stackedWidth, stackedHeight));
+        header.Place((stacked.Width - header.Size.Width) / 2, 0);
+        dial.Place((stacked.Width - dial.Size.Width) / 2, header.Size.Height + HeaderDialGap);
+        toggle.Place((stacked.Width - toggle.Size.Width) / 2, header.Size.Height + HeaderDialGap + dial.Size.Height + ToggleGap);
+        return stacked;
     }
 }

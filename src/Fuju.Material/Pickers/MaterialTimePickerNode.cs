@@ -110,7 +110,7 @@ public sealed class MaterialTimePickerNode : Layout
                 .Style(() => IsDialLabelSelected(value)
                     ? MaterialTimePickerStyles.DialLabelSelected
                     : MaterialTimePickerStyles.DialLabel);
-            _labels[i].Clickable(() => SelectValue(value)).AccessibleName(LabelFor(value));
+            _labels[i].AccessibleName(LabelFor(value));
         }
 
         return new MaterialTimePickerDial(_selector, _labels, () => _24, _get, () => (int)Segment, SelectValue);
@@ -140,8 +140,28 @@ public sealed class MaterialTimePickerNode : Layout
             .Height(MaterialTimePickerTokens.TimeInputFieldHeight);
         FrameField(_hourField, hourTextWidth);
         FrameField(_minuteField, minuteTextWidth);
-        _hourField.OnFocusChanged(_ => UpdateInputAppearance());
-        _minuteField.OnFocusChanged(_ => UpdateInputAppearance());
+        _hourField.OnPointerPressed(e =>
+        {
+            if (e.Button == PointerButton.Primary)
+                WindowHost?.Clock.Add(new SelectAllNextFrame(_hourField));
+        });
+        _minuteField.OnPointerPressed(e =>
+        {
+            if (e.Button == PointerButton.Primary)
+                WindowHost?.Clock.Add(new SelectAllNextFrame(_minuteField));
+        });
+        _hourField.OnFocusChanged(focused =>
+        {
+            if (focused)
+                _hourField.SelectAll();
+            UpdateInputAppearance();
+        });
+        _minuteField.OnFocusChanged(focused =>
+        {
+            if (focused)
+                _minuteField.SelectAll();
+            UpdateInputAppearance();
+        });
         UpdateInputAppearance();
 
         _hourInputFrame = new MaterialTimePickerCenteredEditor(_hourField, hourMetric, hourTextWidth);
@@ -168,6 +188,19 @@ public sealed class MaterialTimePickerNode : Layout
             .TestId("time-picker-input-error")
             .Width(280);
         return Column(inputRow, inputError).AlignItems(Align.Center).WithModeTransition();
+    }
+
+    /// <summary>
+    /// Selects the field's text after the click has placed the caret, as TimePicker.kt's fields do: a click on a time
+    /// field replaces its value rather than inserting into it.
+    /// </summary>
+    private sealed class SelectAllNextFrame(TextEditorNode field) : IAnimator
+    {
+        bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
+        {
+            field.SelectAll();
+            return false;
+        }
     }
 
     /// <summary>The core editor's own frame is hidden, so the field looks like the picker's segment rather than a text box.</summary>
@@ -359,17 +392,21 @@ public sealed class MaterialTimePickerNode : Layout
         MaterialScrollFieldNode minutes = _minuteScrollField =
             MaterialUI.ScrollField(_minuteScroll, index => FormatDigits(index, 2), "Minute")
             .Width(MaterialTimePickerTokens.TimeSegmentWidth).TestId("time-picker-scroll-minute");
+        Node side = _24
+            ? BuildScrollToggle(MaterialTimePickerDisplayMode.Input)
+            : Column(
+                BuildPeriodToggle(scroll: true),
+                BuildScrollToggle(MaterialTimePickerDisplayMode.Input)).Gap(16);
         Node body = Row(hours,
                 Stack(Text(":").TextStyle(MaterialTypography.DisplayLarge).TextAlign(TextAlignment.Center))
                     .Width(MaterialTimePickerTokens.DisplaySeparatorWidth)
                     .Height(MaterialScrollFieldNode.ItemHeight * MaterialScrollFieldNode.VisibleOptions)
                     .AlignItems(Align.Center)
                     .TestId("time-picker-scroll-separator"),
-                minutes, _24 ? Spacer().Width(0) : BuildPeriodToggle(scroll: true))
-            .AlignItems(Align.Center);
-        Node branch = Column(body, BuildScrollToggle(MaterialTimePickerDisplayMode.Input))
-            .AlignItems(Align.Center)
-            .WithModeTransition();
+                minutes,
+                side)
+            .AlignItems(Align.Start);
+        Node branch = body.WithModeTransition();
         SyncScrollFields();
         return branch;
     }
@@ -585,6 +622,7 @@ public sealed class MaterialTimePickerNode : Layout
     {
         _dial.Retarget();
         SyncScrollFields();
+        SyncInputDrafts();
         if (IsMounted)
         {
             InvalidateOwnLayout();
@@ -592,6 +630,22 @@ public sealed class MaterialTimePickerNode : Layout
             InvalidateSemantics();
         }
     }
+    /// <summary>
+    /// Writes the picker's time into the text fields when a caller, the dial or the wheels changed it. A field the reader
+    /// is typing in keeps its text, so a partially typed value is not rewritten under them.
+    /// </summary>
+    private void SyncInputDrafts()
+    {
+        if (_hourField.IsFocused || _minuteField.IsFocused)
+            return;
+        string hour = FormatHour(_get());
+        string minute = FormatDigits(_get().Minute, 2);
+        if (!string.Equals(_hourDraft.Value, hour, StringComparison.Ordinal))
+            _hourDraft.Value = hour;
+        if (!string.Equals(_minuteDraft.Value, minute, StringComparison.Ordinal))
+            _minuteDraft.Value = minute;
+    }
+
     private void OnBoundMode(int value)
     {
         if (_mode.Value == value)

@@ -48,6 +48,111 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    public void ATimeSetOnTheStateReachesTheTextFieldsInEveryForm()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30))
+        {
+            Mode = MaterialTimePickerDisplayMode.Input,
+        };
+        MaterialTimePickerNode? picker = null;
+        using UITest ui = UITest.Mount(
+            () => picker = MaterialUI.TimePicker(state).TestId("time-picker-sync"),
+            new Size(420, 420));
+        ui.RunUntilIdle();
+
+        state.Time = new TimeOnly(10, 37);
+        ui.RunUntilIdle();
+        Assert.AreEqual("10", picker!.HourInput.Text, "the hour field follows a time set on the state");
+        Assert.AreEqual("37", picker.MinuteInput.Text, "and the minute field");
+
+        // The dial reads the same value, and moving the dial writes it back to the fields.
+        picker.Mode = MaterialTimePickerDisplayMode.Picker;
+        ui.RunUntilIdle();
+        Assert.AreEqual(new TimeOnly(10, 37), state.Time);
+        picker.Mode = MaterialTimePickerDisplayMode.Input;
+        ui.RunUntilIdle();
+        Assert.AreEqual("10", picker.HourInput.Text);
+        Assert.AreEqual("37", picker.MinuteInput.Text);
+
+        // The wheels read it too; turning one writes the time the other forms show.
+        picker.Mode = MaterialTimePickerDisplayMode.Scroll;
+        ui.RunUntilIdle();
+        Assert.AreEqual(new TimeOnly(10, 37), state.Time);
+    }
+
+    [TestMethod]
+    public void TheInputPageKeepsItsPeriodBesideTheFieldsAndItsToggleBelow()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30))
+        {
+            Mode = MaterialTimePickerDisplayMode.Input,
+        };
+        MaterialTimePickerNode? picker = null;
+        using UITest ui = UITest.Mount(
+            () => picker = MaterialUI.TimePicker(state).TestId("time-picker-input-layout"),
+            new Size(640, 420));
+        ui.RunUntilIdle();
+
+        Rect hour = UITest.BoundsOf(picker!.HourInput);
+        Rect minute = UITest.BoundsOf(picker.MinuteInput);
+        Rect am = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-period-input-am"));
+        Rect toggle = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-mode-toggle-picker"));
+        Assert.IsGreaterThan(hour.Right, am.X, "the period sits to the fields' end");
+        Assert.IsGreaterThan(minute.Right, am.X, "past the minute field too");
+        Assert.IsTrue(toggle.Y >= am.Bottom, "the toggle is in the side column under the period");
+        Assert.IsTrue(toggle.X >= hour.Right, "and stays beside the fields rather than under them");
+        Assert.AreEqual(hour.Y, UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-period-input-visual-am")).Y, 0.5f,
+            "the AM visual starts at the hour field's top");
+    }
+
+    [TestMethod]
+    public void OneClickOnTheDialSelectsTheHourOnlyOnce()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30))
+        {
+            Mode = MaterialTimePickerDisplayMode.Picker,
+        };
+        MaterialTimePickerNode? picker = null;
+        using UITest ui = UITest.Mount(
+            () => picker = MaterialUI.TimePicker(state).TestId("time-picker-dial-click"),
+            new Size(520, 420));
+        ui.RunUntilIdle();
+
+        Rect dial = UITest.BoundsOf(picker!.ClockFace);
+        // Three o'clock is the outer ring's right edge.
+        ui.Window.Click(new Point(dial.X + (dial.Width / 2) + 96, dial.Y + (dial.Height / 2)));
+        ui.RunUntilIdle();
+        Assert.AreEqual(3, state.Time.Hour, "the click sets the hour it points at");
+        Assert.AreEqual(30, state.Time.Minute, "and the dial's move to minutes does not also select one");
+    }
+
+    [TestMethod]
+    public void AClickOnATimeFieldReplacesItsValue()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30))
+        {
+            Mode = MaterialTimePickerDisplayMode.Input,
+        };
+        MaterialTimePickerNode? picker = null;
+        using UITest ui = UITest.Mount(
+            () => picker = MaterialUI.TimePicker(state).TestId("time-picker-field-click"),
+            new Size(520, 420));
+        ui.RunUntilIdle();
+
+        Rect hour = UITest.BoundsOf(picker!.HourInput);
+        ui.Window.Click(new Point(hour.X + (hour.Width / 2), hour.Y + (hour.Height / 2)));
+        ui.RunUntilIdle();
+        ui.Type("10");
+        ui.RunUntilIdle();
+        Assert.AreEqual("10", picker.HourInput.Text, "a click selects the hour so typing replaces it");
+        Assert.AreEqual(10, state.Time.Hour, "and the new hour reaches the state");
+    }
+
+    [TestMethod]
     public void InvalidMinuteShowsRangeErrorAndCorrectedInputConfirms()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 15), true);

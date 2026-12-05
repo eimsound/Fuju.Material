@@ -550,6 +550,20 @@ works.
 - Tests: each form carries exactly the toggles the reference pairs it with, the wheel's toggle lands in text input, and the
   dialog's title follows the form.
 
+### ✅ The time picker's three forms share one value and one layout
+- The input fields now follow a time set on the state (or by the dial or the wheels) instead of keeping the text they
+  last held; a field that has focus keeps what is being typed. A click selects a field's text and a click on the dial
+  selects one number, not the hour and then a minute from the same pointer.
+- Layout follows TimeInputImpl and TimeScrollImpl: the period and the form toggle sit in a side column at the row's end
+  (the toggle under the period, on the fields' bottom edge in 24-hour mode), the wheels and that column are top-aligned,
+  and the dial's toggle sits under the header and dial rather than under the header alone. The gallery centres the
+  example in its card.
+- Ours: the inline picker keeps a form toggle in every form because one component merges the reference's `TimePicker`,
+  `TimeInput` and `TimeScroll`; the reference's inline `TimePicker` has none and its dialog puts the toggle in the action
+  row.
+- Tests: `ATimeSetOnTheStateReachesTheTextFieldsInEveryForm`, `TheInputPageKeepsItsPeriodBesideTheFieldsAndItsToggleBelow`,
+  `OneClickOnTheDialSelectsTheHourOnlyOnce`, `AClickOnATimeFieldReplacesItsValue`.
+
 ### ✅ Time picker scroll selector
 - `MaterialScrollFieldState` and `MaterialScrollFieldNode` (from `ScrollField.kt`): the wheel that snaps to the option under its
   centre — three rows, the selected one on the centre line, its neighbours faded, a 300 ms legacy tween to settle
