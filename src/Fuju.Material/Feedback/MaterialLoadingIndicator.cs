@@ -56,7 +56,9 @@ public static class MaterialLoadingIndicator
     /// <summary>The sequence a determinate indicator morphs through, from the same source's determinate polygons.</summary>
     public static IReadOnlyList<MaterialPolygon> DefaultDeterminateShapes { get; } =
     [
-        MaterialShapes.Circle, MaterialShapes.SoftBurst,
+        // Source: LoadingIndicatorDefaults.DeterminateIndicatorPolygons rotates the circle by 360/20 so its vertices
+        // line up with the soft burst it morphs into.
+        MaterialShapes.Circle.Rotated(18), MaterialShapes.SoftBurst,
     ];
 }
 

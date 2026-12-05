@@ -17,6 +17,7 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
     private readonly MaterialPolygonMorph[] _morphs;
     private readonly MaterialLoadingIndicatorPainter _painter = new();
     private readonly float _scaleFactor;
+    private MaterialLoadingIndicatorColors _colors = MaterialLoadingIndicatorColors.Default;
     private AnimationClock? _clock;
     private long _start = -1;
     private long _now;
@@ -61,6 +62,21 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
 
     /// <summary>The clamped determinate fraction or NaN for an indeterminate indicator.</summary>
     public double Progress => IsIndeterminate ? double.NaN : _shown;
+
+    /// <summary>The colour roles the indicator paints with.</summary>
+    public MaterialLoadingIndicatorColors Colors => _colors;
+
+    /// <summary>Sets the colour roles; a theme switch still resolves them.</summary>
+    public MaterialLoadingIndicatorNode SetColors(MaterialLoadingIndicatorColors colors)
+    {
+        if (_colors == colors)
+        {
+            return this;
+        }
+        _colors = colors;
+        InvalidatePaint();
+        return this;
+    }
 
     /// <summary>The current within-shape morph fraction.</summary>
     public double MorphFraction => IsIndeterminate
@@ -124,9 +140,9 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
             Bounds.Size,
             state,
             _contained,
-            context.Theme.Get(MaterialColors.Primary),
-            context.Theme.Get(MaterialColors.PrimaryContainer),
-            context.Theme.Get(MaterialColors.OnPrimaryContainer));
+            context.Theme.Get(_colors.Indicator),
+            context.Theme.Get(_colors.Container),
+            context.Theme.Get(_colors.OnContainer));
     }
 
     private void Start(WindowHost host)

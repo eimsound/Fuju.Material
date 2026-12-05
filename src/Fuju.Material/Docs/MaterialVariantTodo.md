@@ -625,6 +625,16 @@ works.
   `MaterialAppBarScrollBehavior`.
 - Tests: the label is gone at the collapsed scroll offset and back at the top; reduced motion switches instead of fading.
 
+### ✅ Loading indicator colours and the determinate circle's rotation
+- Reference: `LoadingIndicator.kt` exposes `color`, `containerColor` and `indicatorColor`; the pinned default
+  determinate pair is `Circle.transformed(rotateZ(360/20))` and `SoftBurst`, so the circle's vertices line up with the
+  burst it morphs into.
+- Landed: `SetColors(MaterialLoadingIndicatorColors)` with the shape, container and on-container roles (default primary
+  for the shape, primary-container and on-primary-container for the contained form), resolved from the theme at paint.
+  `DefaultDeterminateShapes` now starts from the 18° circle, as the reference's default does.
+- Tests: `CustomLoadingColorsReplaceTheDefaultRoles` checks the painted container and shape roles and that the default
+  is gone; the existing determinate endpoint test still passes with the rotated circle.
+
 ## Phase 10 — smaller gaps
 
 Each of these is a form a page already demonstrates the rest of; none blocks anything else.

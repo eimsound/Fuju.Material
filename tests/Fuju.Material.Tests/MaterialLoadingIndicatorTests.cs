@@ -37,6 +37,32 @@ public sealed class MaterialLoadingIndicatorTests
     }
 
     [TestMethod]
+    public void CustomLoadingColorsReplaceTheDefaultRoles()
+    {
+        var colors = new MaterialLoadingIndicatorColors(MaterialColors.OnTertiaryContainer,
+            MaterialColors.TertiaryContainer, MaterialColors.OnTertiaryContainer);
+        MaterialLoadingIndicatorNode node = null!;
+        using var ui = UITest.Mount(
+            () => Column(node = MaterialUI.ContainedDeterminateLoadingIndicator(() => 1)
+                .SetColors(colors)).Theme(MaterialTheme.Light),
+            new Size(80, 80));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(node);
+        Image image = ui.Capture();
+
+        Assert.AreEqual(colors, node.Colors);
+        Assert.IsTrue(HasColor(image, bounds, MaterialTheme.Light.Get(colors.Container)),
+            "the container uses the custom container role");
+        Assert.IsTrue(HasColor(image, bounds, MaterialTheme.Light.Get(colors.OnContainer)),
+            "the shape uses the custom on-container role");
+        Assert.IsFalse(HasColor(image, bounds, MaterialTheme.Light.Get(MaterialColors.PrimaryContainer)),
+            "the default container role is gone");
+        Assert.AreEqual(MaterialColors.PrimaryContainer,
+            new MaterialLoadingIndicatorColors(MaterialColors.Error).Container,
+            "a single indicator role keeps the default contained roles");
+    }
+
+    [TestMethod]
     public void DeterminateInputUpdatesAndClampsProgress()
     {
         var model = new Model { Progress = .2 };

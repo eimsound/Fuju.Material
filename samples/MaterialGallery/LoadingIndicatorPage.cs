@@ -25,6 +25,17 @@ sealed partial class LoadingIndicatorPage : Component
             Row(MaterialUI.FilledTonalToggleButton("Right to left", () => RightToLeft, value => RightToLeft = value))
                 .Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight))
             .Gap(8).AlignItems(Align.Start)),
+        Example("Colours", Column(
+                Text("The active shape, and the contained form's container and shape, take the caller's roles.").Wrap(),
+                Row(
+                    MaterialUI.ContainedDeterminateLoadingIndicator(() => Progress)
+                        .SetColors(new MaterialLoadingIndicatorColors(MaterialColors.OnTertiaryContainer,
+                            MaterialColors.TertiaryContainer, MaterialColors.OnTertiaryContainer))
+                        .TestId("loading-colors-contained"),
+                    MaterialUI.IndeterminateLoadingIndicator()
+                        .SetColors(new MaterialLoadingIndicatorColors(MaterialColors.Error))
+                        .TestId("loading-colors-uncontained")).Gap(16).AlignItems(Align.Center))
+                .Gap(12).AlignItems(Align.Start)),
         Example("Indeterminate morph and rotation", Row(
             MaterialUI.IndeterminateLoadingIndicator().TestId("loading-indeterminate-uncontained"),
             MaterialUI.ContainedIndeterminateLoadingIndicator().TestId("loading-indeterminate-contained"))
