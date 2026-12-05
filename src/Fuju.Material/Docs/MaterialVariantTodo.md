@@ -334,9 +334,12 @@ change, not as a separate example.
      measures once and places in both states, so text and IME state carry across; composing our `MaterialSearchBar` with
      `MaterialFullScreenSearch` instead puts *two* editors on one query and drops keystrokes, which is why the attempt was
      reverted. Doing it properly means `MaterialFullScreenSearch` taking the caller's field node.
-  2. **`SearchBarState`**: `SearchBarValue { Collapsed, Expanded }`, `progress`, `isAnimating`, `targetValue`,
-     `currentValue`, `animateToExpanded()`, `animateToCollapsed()`, `snapTo(fraction)`. Our docked bar expands on focus and
-     exposes no state object.
+  2. ✅ **`SearchBarState`**: `MaterialSearchBarValue { Collapsed, Expanded }` and `MaterialSearchBarState` with
+     `TargetValue`, `CurrentValue`, `Progress`, `IsAnimating`, `Expand`, `Collapse`, `Toggle` and `SnapTo`, which
+     `MaterialSearchBar.Create(..., state)` takes. The bar then expands because the state says so rather than when its
+     field is focused, reports the progress it draws back to the state, and an invalid value is refused. Without a state
+     it behaves as before. Ours: the reference's moves are suspending (`animateToExpanded`/`animateToCollapsed`/
+     `snapTo(fraction)`), where these start the bar's own animation and return.
   3. **`DockedSearchBar`** as the single-surface, divider, two-thirds form.
 - Landed this round: contained expansion (see below).
 

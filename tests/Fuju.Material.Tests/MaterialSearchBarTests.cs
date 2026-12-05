@@ -298,4 +298,37 @@ public sealed class MaterialSearchBarTests
         found = null;
         return false;
     }
+
+    [TestMethod]
+    public void AStateDrivesTheSearchBarsExpansion()
+    {
+        AppTheme.ReducesMotion = true;
+        try
+        {
+            var state = new MaterialSearchBarState();
+            var search = MaterialSearchBar.Create(static () => "", static _ => { }, "Search", static _ => { },
+                () => Text("Result"), state);
+            using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 300));
+            ui.RunUntilIdle();
+            Assert.AreEqual(MaterialSearchBarValue.Collapsed, state.CurrentValue, "the bar starts where its state does");
+            Assert.IsFalse(search.IsExpanded);
+
+            state.Expand();
+            ui.RunAnimations();
+            Assert.AreEqual(MaterialSearchBarValue.Expanded, state.TargetValue);
+            Assert.AreEqual(MaterialSearchBarValue.Expanded, state.CurrentValue, "reduced motion settles at once");
+            Assert.IsTrue(search.IsExpanded, "and the bar follows its state rather than its field's focus");
+            Assert.AreEqual(1f, state.Progress, 0.01f);
+
+            state.Toggle();
+            ui.RunAnimations();
+            Assert.AreEqual(MaterialSearchBarValue.Collapsed, state.CurrentValue);
+            Assert.IsFalse(search.IsExpanded);
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => state.SnapTo((MaterialSearchBarValue)7));
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = null;
+        }
+    }
 }

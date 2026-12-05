@@ -729,6 +729,7 @@ sealed partial class SearchPage : Component
 
     private MaterialFullScreenSearchSession? _fullScreenSession;
     private MaterialFullScreenSearchSession? _containedSession;
+    private readonly MaterialSearchBarState _searchState = new();
 
     protected override Node Build() => Sections(Example("Docked suggestions",
         Column(MaterialSearchBar.Create(() => Query, value => Query = value, "Search example", value => Selected = value,
@@ -736,6 +737,19 @@ sealed partial class SearchPage : Component
                     .Select(name => MaterialButton.Text(name, () => Selected = name)).ToArray())))
                 .Width(320),
             Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}")).Gap(12)),
+        Example("Search bar driven by a state", Column(
+            Text("The bar's expansion can belong to the caller: Expand, Collapse and Toggle move it, and the bar reports back "
+                + "the value it has reached.").Wrap(),
+            Row(
+                MaterialButton.FilledTonal("Expand", () => _searchState.Expand()).TestId("search-expand"),
+                MaterialButton.Outlined("Collapse", () => _searchState.Collapse()).TestId("search-collapse"),
+                MaterialButton.Text("Toggle", () => _searchState.Toggle()).TestId("search-toggle")).Gap(8),
+            MaterialSearchBar.Create(() => Query, value => Query = value, "Search example", value => Selected = value,
+                () => Dynamic(() => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
+                    .Select(name => MaterialButton.Text(name, () => Selected = name)).ToArray())),
+                _searchState).Width(420).AlignSelf(Align.Start),
+            Text(() => $"{_searchState.CurrentValue}{(_searchState.IsAnimating ? ", moving" : "")}"))
+            .Gap(12).AlignItems(Align.Stretch)),
         Example("Contained search", Column(
             Text("The same editor and results, contained by the window's margins in a rounded container over the dimmed page.").Wrap(),
             MaterialButton.Outlined("Open contained search", () =>

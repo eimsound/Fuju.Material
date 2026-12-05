@@ -17,19 +17,24 @@ public static class MaterialSearchBar
     /// <param name="accessibleName">The field's accessible name.</param>
     /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
     /// <param name="results">Builds expanded results. Arrow keys move among tab stops, and Enter invokes the active result's click action.</param>
+    /// <param name="state">
+    /// The bar's expansion, if the caller drives it; without one the bar expands when its field is focused, as it always
+    /// has.
+    /// </param>
     public static MaterialSearchBarNode Create(
         Func<string> query,
         Action<string> onQueryChanged,
         string accessibleName,
         Action<string> onSubmit,
-        Func<Node> results)
+        Func<Node> results,
+        MaterialSearchBarState? state = null)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(onQueryChanged);
         ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
         ArgumentNullException.ThrowIfNull(onSubmit);
         ArgumentNullException.ThrowIfNull(results);
-        return new MaterialSearchBarNode(query, onQueryChanged, accessibleName, onSubmit, results);
+        return new MaterialSearchBarNode(query, onQueryChanged, accessibleName, onSubmit, results, state);
     }
 }
 
@@ -48,13 +53,16 @@ public sealed class MaterialSearchBarNode : Layout
     private readonly Action<string> _onSubmit;
     private readonly Func<Node> _results;
     private readonly Signal<bool> _expanded = new(false);
+    private readonly MaterialSearchBarState? _state;
     private readonly Signal<string> _boundQuery;
     private SearchResultsViewport? _resultsViewport;
     private Node? _activeResult;
     private bool _pushing;
 
-    internal MaterialSearchBarNode(Func<string> query, Action<string> onQueryChanged, string name, Action<string> onSubmit, Func<Node> results)
+    internal MaterialSearchBarNode(Func<string> query, Action<string> onQueryChanged, string name, Action<string> onSubmit,
+        Func<Node> results, MaterialSearchBarState? state = null)
     {
+        _state = state;
         _onQueryChanged = onQueryChanged;
         _onSubmit = onSubmit;
         _results = results;
@@ -121,7 +129,23 @@ public sealed class MaterialSearchBarNode : Layout
     public bool IsExpanded => _expanded.Value;
 
     /// <inheritdoc/>
-    protected override void OnMount() => WindowHost?.GetOrCreateExtension(s_resizeExtension, static () => new SearchWindowResizeExtension()).Add(this);
+    protected override void OnMount()
+    {
+        WindowHost?.GetOrCreateExtension(s_resizeExtension, static () => new SearchWindowResizeExtension()).Add(this);
+        if (_state is { } driven)
+        {
+            driven.TargetChanged += OnTargetChanged;
+            _expanded.Value = driven.TargetValue == MaterialSearchBarValue.Expanded;
+            _resultsViewport?.SetExpanded(_expanded.Value);
+        }
+    }
+
+    /// <summary>Follows the state the caller drives the bar with.</summary>
+    private void OnTargetChanged(bool expanded)
+    {
+        _expanded.Value = expanded;
+        _resultsViewport?.SetExpanded(expanded);
+    }
 
     /// <summary>Expands the results surface when the field is focused.</summary>
     public void Expand()
@@ -163,11 +187,16 @@ public sealed class MaterialSearchBarNode : Layout
     /// <inheritdoc/>
     protected override void OnUnmount()
     {
+        if (_state is { } driven)
+            driven.TargetChanged -= OnTargetChanged;
         Collapse();
         WindowHost?.GetExtension(s_resizeExtension)?.Remove(this);
     }
 
     private void OwnerResized(Size size) => _resultsViewport?.RetargetOwnerHeight(size.Height);
+
+    /// <summary>Tells a caller-driven state how far the bar has drawn itself.</summary>
+    internal void ReportProgress(float progress) => _state?.Advance(progress);
 
     private void OnFieldChanged(string value)
     {
@@ -184,7 +213,15 @@ public sealed class MaterialSearchBarNode : Layout
     private void OnFocusChanged(bool focused)
     {
         if (focused)
+        {
+            if (_state is { } driven)
+            {
+                driven.Expand();
+                return;
+            }
+
             Expand();
+        }
         // Moving keyboard focus into a result control must leave the anchored surface open. The popup itself
         // light-dismisses when focus leaves its owning window or the user presses Escape.
     }
@@ -206,7 +243,10 @@ public sealed class MaterialSearchBarNode : Layout
             return;
         if (e.Key.Named == NamedKey.Escape && _expanded.Value)
         {
-            Collapse();
+            if (_state is { } driven)
+                driven.Collapse();
+            else
+                Collapse();
             e.Handled = true;
         }
         else if (_expanded.Value && e.Key.Named is NamedKey.ArrowDown or NamedKey.ArrowUp)
@@ -364,6 +404,7 @@ internal sealed class SearchResultsViewport : Layout, IAnimator
             _clock?.Remove(this);
             _height = _to = target;
             _start = -1;
+            _owner.ReportProgress(target > 0 ? 1 : 0);
             InvalidateLayout();
             return;
         }
@@ -381,6 +422,7 @@ internal sealed class SearchResultsViewport : Layout, IAnimator
         if (reduceMotion)
         {
             _height = _to;
+            _owner.ReportProgress(_to > 0 ? 1 : 0);
             InvalidateLayout();
             return false;
         }
@@ -389,6 +431,7 @@ internal sealed class SearchResultsViewport : Layout, IAnimator
         long elapsed = Math.Max(0, now.Ticks - _start - _delay);
         float progress = _duration <= 0 ? 1 : Math.Clamp(elapsed / (float)_duration, 0, 1);
         _height = _from + (_to - _from) * _easing.Evaluate(progress);
+        _owner.ReportProgress(progress);
         InvalidateLayout();
         return progress < 1;
     }
