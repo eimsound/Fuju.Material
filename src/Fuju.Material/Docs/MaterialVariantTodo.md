@@ -517,14 +517,12 @@ change, not as a separate example.
 Ordered as they are worth doing: the scroll picker completes a component, the parallax completes the carousel, and the FAB's
 scroll transform refines one that already works.
 
-### [ ] The wheels' sync with the other forms
-- Tried and still wrong: the picker's wheels did not take the time typed in the text fields or set on the dial when they were shown
-  again. A wheel that is away from the tree cannot animate, and `Select` recorded the *target* while the wheel kept its old drawn
-  position; mounting then used the drawn position, so the numbers came back where they were left. Recording the target on the state
-  and mounting on it fixed the hour wheel but not the minute one, which asked for a target sixty options away in the direction that
-  happened to be nearer (5 → 37 became −23) while the labels did not follow it — two things in one place, and the second needs the
-  wheel's unrolled position to jump to the nearest occurrence of the requested option rather than roll to it.
-- Withdrawn with the form for now, as before: the wheel is tested on its own and the picker has the dial and the text input.
+### The wheels and the other forms are one value
+- A wheel that is away from the tree cannot animate, so the option it was asked for is recorded on the state and it mounts on that
+  one rather than on the position it left. Laying a wheel out is what puts the numbers on it, so the picker lays the wheels out when
+  it shows them; a wheel that is away takes its target at layout, and one that is still moving lays out where it has reached.
+- A jump of more than half the list lands on the option instead of rolling through the whole list, which reads as a fault rather
+  than as a wheel turning. A finger on the wheel is the authority while it is there, so nothing is taken from it.
 
 ### ✅ The scroll form back in the time picker, and why it hung
 - The hang was a focus, not a form swap: `FocusModeEntry` moved focus to the clock's hour segment for every mode that was not text

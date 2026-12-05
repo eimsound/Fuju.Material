@@ -82,10 +82,16 @@ public sealed class MaterialScrollFieldState
     internal event Action<float>? TargetChanged;
 
     /// <summary>Records where the field is drawing itself, which the field calls as it moves.</summary>
-    internal void Advance(float position, int selected, bool scrolling)
+    internal void Advance(float position, int selected, bool scrolling) => Arrive(position, scrolling, selected);
+
+    /// <summary>
+    /// Records where the field is, and whether it is moving: what it draws, what it has settled on, and whether a picker may move
+    /// it to the time it holds.
+    /// </summary>
+    internal void Arrive(float position, bool scrolling, int? selected = null)
     {
         _position = position;
-        _selected = Wrap(selected);
+        _selected = Wrap(selected ?? Nearest(position));
         IsScrollInProgress = scrolling;
     }
 

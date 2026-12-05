@@ -1,6 +1,5 @@
 using Fuju.Accessibility;
 using Fuju.Animation;
-using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Theming;
@@ -9,13 +8,19 @@ using static Fuju.UI;
 namespace Fuju.Material;
 
 /// <summary>
-/// A wheel of options that snaps to the one under its centre, from ScrollField.kt: the field a Material time scroll picker is
-/// made of.
+/// A wheel of options that snaps to the one under its centre, from ScrollField.kt: the field a Material time scroll picker is made
+/// of.
 /// </summary>
 /// <remarks>
+/// <para>
 /// The options repeat, so a wheel turns past its last option into its first without a seam; the selected one sits on the centre
-/// line and its neighbours fade with distance from it. Ours: ScrollField.kt is a pager with a snap spec per drag; this turns the
-/// same way with Fuju's drag, wheel and keyboard, and settles on the nearest option with the reference's fast snap.
+/// line and its neighbours fade with distance from it.
+/// </para>
+/// <para>
+/// Ours: ScrollField.kt is a pager with a snap spec per drag; this keeps an unrolled fractional position over a repeating list and
+/// lands on it, which is what lets the wheel turn without a seam, move one option per key rather than one page, and jump to a far
+/// option instead of rolling through the whole list to reach it.
+/// </para>
 /// </remarks>
 public sealed class MaterialScrollFieldNode : Layout
 {
@@ -44,6 +49,8 @@ public sealed class MaterialScrollFieldNode : Layout
         ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
         State = state;
         _label = label;
+        ItemSize = itemHeight;
+        _shown = MathF.Round(state.TargetPosition);
         _labels = new TextNode[(VisibleOptions * 2) + 1];
         for (int i = 0; i < _labels.Length; i++)
         {
@@ -51,18 +58,13 @@ public sealed class MaterialScrollFieldNode : Layout
             AddChild(_labels[i]);
         }
 
-        ItemSize = itemHeight;
-        _shown = state.Position;
         this.AccessibleName(accessibleName).Role(SemanticRole.SpinButton).Focusable();
         this.Draggable(OnDrag);
         // The wheel of a mouse turns this field where the pointer is over it, before the page it sits in scrolls: a reader
         // turning the wheel over a time picker means the time, not the page.
         this.OnPreviewScroll(OnWheel);
         this.OnControlKeyDown(OnKeyDown);
-        // The wheel is a window onto a longer list: the options past its first and last rows are the field's fade, not its
-        // overflow, so they are clipped to the three rows it shows.
         ClipsContent = true;
-        State.TargetChanged += OnTargetChanged;
     }
 
     /// <summary>The field's position.</summary>
@@ -71,50 +73,82 @@ public sealed class MaterialScrollFieldNode : Layout
     /// <summary>How tall one option is.</summary>
     public float ItemSize { get; }
 
+    /// <summary>Lays the wheel out again, so the numbers it shows are the ones it holds.</summary>
+    internal void Relayout() => InvalidateLayout();
+
     /// <inheritdoc/>
     protected override void OnMount()
     {
-        // A wheel shown again after a form was switched starts on an option, never part way between two: an interrupted drag
-        // or settle leaves the state between options, and a wheel that starts there looks stuck on nothing.
-        // A wheel is pointed at by its state while it is in the tree: a wheel that is shown again after a form switch has to hear
-        // the state again, which a subscription made once in its constructor would not.
+        // One subscription, made while the wheel is in the tree: a form switch takes the wheel out and puts the same instance
+        // back, so a subscription made once in the constructor would be gone after the first round trip.
         State.TargetChanged += OnTargetChanged;
         _position = Animated.Create(MathF.Round(State.TargetPosition), WindowHost?.Clock);
         _shown = MathF.Round(State.TargetPosition);
-        _effect = Effect.Start(() =>
-        {
-            if (_position is null)
-                return;
-            if (_position.Value == _shown && !_dragging)
-            {
-                State.Advance(_shown, State.Nearest(_shown), _position.IsRunning);
-                // At rest between two options — after an animation was interrupted, say — the wheel puts itself on the
-                // nearest one rather than staying half way for good.
-                float nearest = MathF.Round(_position.Value);
-                if (!_position.IsRunning && MathF.Abs(nearest - _position.Value) > 0.001f)
-                    _position.SnapTo(nearest);
-                return;
-            }
-
-            _shown = _position.Value;
-            State.Advance(_shown, State.Nearest(_shown), _position.IsRunning || _dragging);
-            // The labels are children placed by the layout, so moving the wheel lays it out again rather than only repainting:
-            // a repaint alone leaves the numbers where they were and the wheel looking stuck.
-            InvalidateLayout();
-        });
+        _effect = Effect.Start(OnFrame);
     }
 
     /// <inheritdoc/>
     protected override void OnUnmount()
     {
-        // A wheel taken out of the tree is at rest: a state left saying it is still scrolling keeps a picker from moving it to the
-        // time it holds when the wheel comes back.
-        State.Advance(State.Position, State.Nearest(State.Position), false);
         State.TargetChanged -= OnTargetChanged;
+        // A wheel taken out of the tree is at rest, and it is at the option it was asked for: a state left saying it is still
+        // scrolling keeps the picker from moving it to the time it holds when the wheel comes back.
+        State.Arrive(State.TargetPosition, false);
         _effect?.Dispose();
         _effect = null;
         _position?.Stop();
         _position = null;
+    }
+
+    /// <summary>Follows the animated position into the drawn one, and keeps the wheel from resting between two options.</summary>
+    private void OnFrame()
+    {
+        if (_position is null || !IsMounted)
+            return;
+        float value = _position.Value;
+        // A wheel whose value is not a number has nothing to show and nothing to settle: it neither lays out nor spins.
+        if (!float.IsFinite(value))
+            return;
+        bool moved = MathF.Abs(value - _shown) > 0.0001f;
+        _shown = value;
+        State.Arrive(value, _position.IsRunning || _dragging);
+        if (moved)
+        {
+            // The labels are children placed by the layout, so moving the wheel lays it out again rather than only repainting:
+            // a repaint alone leaves the numbers where they were and the wheel looking stuck.
+            InvalidateLayout();
+            return;
+        }
+
+        // At rest between two options — after an interrupted drag or animation — the wheel puts itself on the nearest one.
+        float nearest = MathF.Round(value);
+        if (!_dragging && !_position.IsRunning && MathF.Abs(nearest - value) > 0.001f)
+        {
+            _position.SnapTo(nearest);
+            InvalidateLayout();
+        }
+    }
+
+    /// <summary>Animates to the option the state was asked for, whether that came from a drag, the wheel, a key or the caller.</summary>
+    private void OnTargetChanged(float target) => SettleTo(target);
+
+    private void SettleTo(float target)
+    {
+        if (_position is null || !float.IsFinite(target))
+            return;
+        float distance = MathF.Abs(target - _position.Value);
+        // Further than half the list, the same option lies nearer the other way round: rolling through the whole list to reach it
+        // reads as a fault rather than as a wheel turning, so the wheel lands on the option instead.
+        if (distance > State.ItemCount / 2f)
+        {
+            _position.SnapTo(target);
+            _shown = _position.Value;
+            InvalidateLayout();
+            return;
+        }
+
+        // The clock snaps a tween itself when motion is reduced, so the settle always asks for its own motion.
+        _ = _position.AnimateTo(target, Snap);
     }
 
     private void OnDrag(DragEventArgs e)
@@ -146,7 +180,7 @@ public sealed class MaterialScrollFieldNode : Layout
         float step = MathF.Sign(e.DeltaY);
         if (step == 0)
             return;
-        Select(State.Nearest(_position.Value + step));
+        State.Select(State.Nearest(_position.Value + step));
         e.Handled = true;
     }
 
@@ -158,17 +192,17 @@ public sealed class MaterialScrollFieldNode : Layout
         {
             case NamedKey.ArrowDown:
             case NamedKey.ArrowRight:
-                Select(State.Nearest(_position.Value + 1));
+                State.Select(State.Nearest(_position.Value + 1));
                 break;
             case NamedKey.ArrowUp:
             case NamedKey.ArrowLeft:
-                Select(State.Nearest(_position.Value - 1));
+                State.Select(State.Nearest(_position.Value - 1));
                 break;
             case NamedKey.Home:
-                Select(0);
+                State.Select(0);
                 break;
             case NamedKey.End:
-                Select(State.ItemCount - 1);
+                State.Select(State.ItemCount - 1);
                 break;
             default:
                 return;
@@ -177,19 +211,6 @@ public sealed class MaterialScrollFieldNode : Layout
         e.Handled = true;
     }
 
-    private void SettleTo(float target)
-    {
-        if (_position is null)
-            return;
-        _ = _position.AnimateTo(target,
-            WindowHost?.Clock is { ReducesMotion: true } ? new Motion(TimeSpan.Zero) : Snap);
-    }
-
-    private void Select(int index) => State.Select(index);
-
-    /// <summary>Animates to the option the state was asked for, whether that came from a drag, the wheel, a key or the caller.</summary>
-    private void OnTargetChanged(float target) => SettleTo(target);
-
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
@@ -197,6 +218,23 @@ public sealed class MaterialScrollFieldNode : Layout
         float width = constraints.HasBoundedWidth ? constraints.MaxWidth : ItemSize * 2;
         Size size = constraints.Constrain(new Size(width, height));
         float centre = size.Height / 2;
+        // Laying out is what makes the wheel show what it holds: a wheel asked for another option while it was away from the tree
+        // cannot have animated to it, so it takes the option here, and one that is still moving lays out where it has reached.
+        if (_position is { } animation && float.IsFinite(State.TargetPosition))
+        {
+            // A wheel that is away from the screen cannot animate — a form switch keeps it mounted but hidden, and its frames stop
+            // with it — so it takes the option it was asked for here instead of waiting for a frame that will not come.
+            // A finger on the wheel is the authority while it is there, so nothing is taken from it.
+            if (!_dragging && (!IsEffectivelyVisible || !animation.IsRunning) &&
+                MathF.Abs(animation.Value - State.TargetPosition) > 0.001f)
+            {
+                animation.Stop();
+                animation.SnapTo(State.TargetPosition);
+            }
+
+            if (float.IsFinite(animation.Value))
+                _shown = animation.Value;
+        }
         int first = (int)MathF.Floor(_shown);
         for (int i = 0; i < children.Count; i++)
         {
