@@ -753,6 +753,7 @@ sealed partial class RailPage : Component
     [State] private partial int Selection { get; set; }
     [State] private partial bool RailExpanded { get; set; }
     private MaterialModalNavigationRailSession? _modalRail;
+    private readonly MaterialWideNavigationRailState _wideRail = new();
 
     private static readonly MaterialNavigationRailEntry[] Entries =
     [
@@ -770,6 +771,16 @@ sealed partial class RailPage : Component
             MaterialButton.FilledTonalToggle("Expanded", () => RailExpanded, value => RailExpanded = value),
             Row(MaterialNavigationRail.CreateAnimated(() => RailExpanded, () => Selection, value => Selection = value,
                     Entries).Height(300).Padding(0),
+                Text(() => Entries[Selection].Label).Wrap().Grow()).Gap(12).AlignItems(Align.Center))),
+        Example("Wide rail with a state", Column(
+            Row(
+                MaterialButton.FilledTonal("Expand", () => _wideRail.Expand()).TestId("wide-rail-expand"),
+                MaterialButton.Outlined("Collapse", () => _wideRail.Collapse()).TestId("wide-rail-collapse"),
+                MaterialButton.Text("Toggle", () => _wideRail.Toggle()).TestId("wide-rail-toggle")).Gap(8),
+            Text("The reference's wide rail follows a state object: 96 dp on the surface role when collapsed, 220 to 360 dp "
+                + "on the surface container with a 16 dp corner once expanded.").Wrap(),
+            Row(MaterialNavigationRail.Wide(_wideRail, () => Selection, value => Selection = value, Entries)
+                    .Height(300).Padding(0).TestId("wide-rail"),
                 Text(() => Entries[Selection].Label).Wrap().Grow()).Gap(12).AlignItems(Align.Center))),
         Example("Expanded rail",
             Row(MaterialNavigationRail.Create(() => Selection, value => Selection = value, Entries,

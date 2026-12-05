@@ -238,12 +238,21 @@ change, not as a separate example.
 
 ## Phase 5 — navigation and bars
 
-### [ ] Wide navigation rail
-- Reference: `WideNavigationRail.kt`, `WideNavigationRailState.kt`.
-- Today: `CreateAnimated` interpolates the width of the collapsed rail; it is not the wide layout.
-- Plan: the wide rail's destination row (indicator + icon + label column, group headings, trailing menu) and a modal
-  wide rail with scrim and predictive-back-style dismissal.
-- Tests: row geometry at 220/300/360 px, label truncation, RTL, modal entry/exit focus ownership.
+### [x] Wide navigation rail
+- Reference: `WideNavigationRail.kt`, `WideNavigationRailState.kt`, `NavigationRailCollapsedTokens` and
+  `NavigationRailExpandedTokens`: collapsed 96 dp on the surface role with no corner, expanded 220–360 dp on the surface
+  container with a large corner (16) and an active indicator 56 wide by 32 high collapsed, 56 high expanded; the state is
+  `WideNavigationRailValue { Collapsed, Expanded }` with `expand`, `collapse`, `toggle`, `snapTo`, a target and a current
+  value.
+- Landed: `MaterialWideNavigationRailValue`, `MaterialWideNavigationRailState` (target, current, is-animating, the four
+  moves) and `MaterialNavigationRail.Wide(...)`, which drives the existing animated rail from the state. The rail's
+  container follows the width — surface to surface container, corner 0 to 16 — for the animated rail as it moves and for
+  the static expanded form.
+- Ours: the collapsed rail keeps its labels (the reference shows icons alone), and the expanded shadow (level 2) is left
+  to the container's tone rather than cast.
+- Tests: `TheWideRailFollowsItsStateAndChangesContainerWithIt` (96 dp collapsed, 220 expanded, the state's target, current
+  and animation flag, the surface-container tone with a rounded corner, a toggle heading back, and an out-of-range value
+  refused). The modal form keeps its own tests.
 
 ### [ ] App bar: centred small title
 - Reference: `AppBar.kt` `CenterAlignedTopAppBar`.

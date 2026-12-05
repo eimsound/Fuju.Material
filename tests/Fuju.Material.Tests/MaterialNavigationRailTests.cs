@@ -443,4 +443,55 @@ public sealed class MaterialNavigationRailTests
         Assert.IsTrue(ui.FindAccessible(SemanticRole.Tab, "Overview").Selected);
         Assert.AreEqual(240 - MaterialNavigationRailStyles.CollapsedWidth, UITest.BoundsOf(rail).X);
     }
+
+    [TestMethod]
+    public void TheWideRailFollowsItsStateAndChangesContainerWithIt()
+    {
+        AppTheme.ReducesMotion = true;
+        try
+        {
+            var state = new MaterialWideNavigationRailState();
+            Node rail = MaterialNavigationRail.Wide(state, () => 0, _ => { },
+                [MaterialNavigationRailEntry.Destination("Inbox", Glyphs.Checkmark),
+                 MaterialNavigationRailEntry.Destination("Archive")]).Height(240).TestId("wide-rail");
+            using UITest ui = UITest.Mount(() => Column(rail).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+                new Size(480, 300));
+            ui.RunUntilIdle();
+
+            Rect collapsed = UITest.BoundsOf(rail);
+            Assert.AreEqual(MaterialNavigationRailStyles.CollapsedWidth, collapsed.Width, 0.5f,
+                "a collapsed wide rail is 96 dp, from NavigationRailCollapsedTokens.ContainerWidth");
+            Assert.AreEqual(MaterialWideNavigationRailValue.Collapsed, state.TargetValue);
+            Assert.IsFalse(state.IsAnimating, "a settled rail is not animating");
+
+            state.Expand();
+            ui.RunAnimations();
+            Assert.AreEqual(MaterialWideNavigationRailValue.Expanded, state.TargetValue);
+            Assert.AreEqual(MaterialWideNavigationRailValue.Expanded, state.CurrentValue,
+                "reduced motion settles at once, and the state hears it");
+            Assert.AreEqual(MaterialNavigationRailStyles.ExpandedWidth, UITest.BoundsOf(rail).Width, 0.5f,
+                "expanded, the rail takes its minimum expanded width");
+
+            // The container changes with the width: the surface container at the expanded tone, and a large corner.
+            Image shot = ui.Capture();
+            Pixel container = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainer));
+            Rect wide = UITest.BoundsOf(rail);
+            Assert.IsTrue(Near(shot, (int)(wide.X + 4), (int)(wide.Y + wide.Height / 2), container),
+                "an expanded wide rail stands on the surface container role");
+            Assert.IsFalse(Near(shot, (int)(wide.X + 2), (int)(wide.Y + 2), container),
+                "and its corner is rounded, so the page shows through it");
+
+            state.Toggle();
+            ui.RunAnimations();
+            Assert.AreEqual(MaterialWideNavigationRailValue.Collapsed, state.TargetValue, "a toggle heads for the other value");
+            Assert.AreEqual(MaterialNavigationRailStyles.CollapsedWidth, UITest.BoundsOf(rail).Width, 0.5f);
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => state.SnapTo((MaterialWideNavigationRailValue)7));
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = null;
+        }
+    }
+
+    private static bool Near(Image shot, int x, int y, Pixel colour) => Pixel.Distance(shot[x, y], colour) <= 3;
 }

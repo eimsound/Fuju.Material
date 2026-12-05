@@ -109,6 +109,11 @@ public static class MaterialNavigationRailStyles
     /// <summary>The horizontal padding inside an expanded item.</summary>
     public const float ExpandedItemContentPadding = 16;
 
+    /// <summary>
+    /// The expanded rail's corner radius, from NavigationRailExpandedTokens.ContainerShape (ShapeKeyTokens.CornerLarge).
+    /// </summary>
+    public const float ExpandedCorner = 16;
+
     /// <summary>The collapsed destination's vertical content inset, a desktop spacing choice.</summary>
     public const float CollapsedItemVerticalPadding = 6;
 
@@ -202,17 +207,41 @@ public static class MaterialNavigationRail
         MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRailStyles.ExpandedWidth,
         string accessibleName = "Primary navigation", bool? rightToLeft = null) =>
         MaterialModalNavigationRailSession.Show(host, selectedIndex, onSelected, entries, expandedWidth, accessibleName, rightToLeft);
+    /// <summary>
+    /// Builds the reference's wide navigation rail: its container and its children follow
+    /// <see cref="MaterialWideNavigationRailState"/>, which the caller drives with <c>Expand</c>, <c>Collapse</c> or
+    /// <c>Toggle</c>.
+    /// </summary>
+    /// <param name="state">The rail's expand and collapse.</param>
+    /// <param name="selectedIndex">The selected destination; tracked.</param>
+    /// <param name="onSelected">Runs with the index of a destination the reader chose.</param>
+    /// <param name="entries">The destinations, and the headings only an expanded rail shows.</param>
+    /// <param name="expandedWidth">The expanded width, from 220 to 360 logical pixels.</param>
+    /// <param name="header">Optional content above the destinations, such as a menu button or a logo.</param>
+    /// <param name="footer">Optional content below them.</param>
+    /// <param name="accessibleName">The navigation's name.</param>
+    public static Node Wide(MaterialWideNavigationRailState state, Func<int> selectedIndex, Action<int> onSelected,
+        MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRailStyles.ExpandedWidth,
+        Node? header = null, Node? footer = null, string accessibleName = "Primary navigation")
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return CreateAnimated(() => state.TargetValue == MaterialWideNavigationRailValue.Expanded, selectedIndex,
+            onSelected, entries, expandedWidth, header, footer, accessibleName, state);
+    }
+
     /// <summary>Builds a rail whose width follows the supplied expanded state without rebuilding its destinations.</summary>
     public static Node CreateAnimated(Func<bool> expanded, Func<int> selectedIndex, Action<int> onSelected,
         MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRailStyles.ExpandedWidth,
-        Node? header = null, Node? footer = null, string accessibleName = "Primary navigation")
+        Node? header = null, Node? footer = null, string accessibleName = "Primary navigation",
+        MaterialWideNavigationRailState? state = null)
     {
         ArgumentNullException.ThrowIfNull(expanded);
         float maxWidth = Math.Clamp(expandedWidth, MaterialNavigationRailStyles.ExpandedWidth,
             MaterialNavigationRailStyles.ExpandedMaximumWidth);
         float initial = expanded() ? 1 : 0;
         return Reactive.Untracked(() => Build(selectedIndex, onSelected, entries, MaterialNavigationRailMode.Collapsed,
-            expandedWidth, header, footer, accessibleName, new AnimatedRailWidth(() => expanded() ? 1 : 0, initial, maxWidth)));
+            expandedWidth, header, footer, accessibleName,
+            new AnimatedRailWidth(() => expanded() ? 1 : 0, initial, maxWidth, state)));
     }
 
     /// <summary>Builds a navigation landmark with reactive selection and optional top and bottom content.</summary>
@@ -290,7 +319,6 @@ public static class MaterialNavigationRail
         ScrollViewNode scroll = UI.ScrollView(UI.Column(destinations), ScrollAxes.Vertical).ScrollBars(false);
         scroll.Focusable(false);
         ColumnLayout rail = UI.Column().AlignItems(Align.Stretch)
-            .Background(MaterialColors.Surface)
             .Padding(new Insets(0, MaterialNavigationRailStyles.TopPadding, 0, 0))
             .Role(SemanticRole.Navigation)
             .Semantics(s => s.Name(accessibleName));
@@ -299,6 +327,15 @@ public static class MaterialNavigationRail
         rail.Add(scroll.Grow());
         if (footer is not null)
             rail.Add(UI.Stack(footer).Padding(new Insets(MaterialNavigationRailStyles.SlotPadding)));
+        // A rail that does not animate keeps one container for its whole life; the animated one paints both in
+        // AnimatedRailWidth, since its role changes with the width. NavigationRailCollapsedTokens puts a collapsed rail on
+        // the surface role with no corner; NavigationRailExpandedTokens puts an expanded one on the surface container with a
+        // large corner.
+        if (animatedWidth is null && mode == MaterialNavigationRailMode.Expanded)
+            rail.Background(MaterialColors.SurfaceContainer)
+                .CornerRadius(new RelativeCornerRadii(MaterialNavigationRailStyles.ExpandedCorner));
+        else if (animatedWidth is null)
+            rail.Background(MaterialColors.Surface);
         if (animatedWidth is null)
             rail.Width(mode == MaterialNavigationRailMode.Expanded
                 ? Math.Clamp(expandedWidth, MaterialNavigationRailStyles.ExpandedWidth, MaterialNavigationRailStyles.ExpandedMaximumWidth)
@@ -317,29 +354,82 @@ public static class MaterialNavigationRail
         internal float Progress => Math.Clamp(_width?.Value ?? _target, 0, 1);
         private float Width => MaterialNavigationRailStyles.CollapsedWidth +
             (_expandedWidth - MaterialNavigationRailStyles.CollapsedWidth) * Progress;
-        internal AnimatedRailWidth(Func<float> target, float initial, float expandedWidth)
-        { this.target = target; _target = initial; _expandedWidth = expandedWidth; }
+        private readonly MaterialWideNavigationRailState? _state;
+        internal AnimatedRailWidth(Func<float> target, float initial, float expandedWidth,
+            MaterialWideNavigationRailState? state = null)
+        {
+            this.target = target;
+            _target = initial;
+            _expandedWidth = expandedWidth;
+            _state = state;
+        }
         private readonly Func<float> target;
         internal Node Wrap(Node child) { AddChild(child); return this; }
         protected override void OnMount()
         {
             _width = Animated.Create(_target, WindowHost?.Clock);
+            // A state the caller drives pushes its target here; a plain Func<bool> is read by the frame effect instead,
+            // since a property it reads is not tracked on its own.
+            if (_state is not null)
+                _state.TargetChanged += OnStateTargetChanged;
             _effect = Effect.Start(() =>
             {
-                Retarget(target());
+                if (_state is null)
+                    Retarget(target());
                 _ = _width?.Value;
                 InvalidateLayout();
             });
         }
+
+        private void OnStateTargetChanged(bool expanded) => Retarget(expanded ? 1 : 0);
         private void Retarget(float value)
         {
             if (value == _target) return;
             _target = value;
             if (_width is not { } animation) return;
-            if (WindowHost?.Clock.ReducesMotion == true) animation.SnapTo(value);
-            else _ = animation.AnimateTo(value, MaterialMotion.SpatialFast);
+            MaterialWideNavigationRailValue reached = value >= .5f
+                ? MaterialWideNavigationRailValue.Expanded
+                : MaterialWideNavigationRailValue.Collapsed;
+            if (WindowHost?.Clock.ReducesMotion == true)
+            {
+                animation.SnapTo(value);
+                _state?.Reach(reached);
+            }
+            else
+            {
+                _ = Settle(animation, value, reached);
+            }
+
             InvalidateLayout();
         }
+
+        /// <summary>Tells the state which value the rail has reached, once the width has finished moving.</summary>
+        private async Task Settle(Animated<float> animation, float value, MaterialWideNavigationRailValue reached)
+        {
+            if (await animation.AnimateTo(value, MaterialMotion.SpatialFast))
+                _state?.Reach(reached);
+        }
+        /// <summary>
+        /// The rail's container, which follows the width: NavigationRailCollapsedTokens puts a collapsed wide rail on the
+        /// surface role with no corner, NavigationRailExpandedTokens puts an expanded one on the surface container with a
+        /// large corner (16). Ours: the reference also casts a level-2 shadow, which this package leaves to the tone.
+        /// </summary>
+        protected override void PaintContent(PaintContext context)
+        {
+            float progress = Progress;
+            Size size = Bounds.Size;
+            if (size.Width <= 0 || size.Height <= 0)
+                return;
+            var corner = new CornerRadii(MaterialNavigationRailStyles.ExpandedCorner * progress);
+            Color surface = context.Theme.Get(MaterialColors.Surface);
+            context.FillQuad(new Rect(0, 0, size.Width, size.Height), surface, default, default, default);
+            if (progress <= 0.001f)
+                return;
+            // The container role is laid over the surface at the width's own progress, so the tone arrives with the labels.
+            Color container = context.Theme.Get(MaterialColors.SurfaceContainer).WithAlpha(progress);
+            context.FillQuad(new Rect(0, 0, size.Width, size.Height), container, default, default, corner);
+        }
+
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
             float width = Math.Max(0, Width);
@@ -349,6 +439,8 @@ public static class MaterialNavigationRail
         }
         protected override void OnUnmount()
         {
+            if (_state is not null)
+                _state.TargetChanged -= OnStateTargetChanged;
             _effect?.Dispose(); _effect = null;
             _width?.Stop(); _width = null;
         }
