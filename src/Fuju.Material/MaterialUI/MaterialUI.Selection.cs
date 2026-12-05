@@ -22,7 +22,13 @@ public static partial class MaterialUI
     public static RowLayout RadioButton(Func<bool> isSelected, Action select, string? label = null) => MaterialRadioButton.Create(isSelected, select, label);
 
     /// <summary>Adds a radio button to a Fuju radio group.</summary>
-    public static RowLayout RadioButtonInGroup(RadioGroup group, Func<bool> isSelected, Action select, string? label = null, Func<bool>? isEnabled = null) => MaterialRadioButton.Add(group, isSelected, select, label, isEnabled);
+    public static RowLayout RadioButtonInGroup(
+        RadioGroup group,
+        Func<bool> isSelected,
+        Action select,
+        string? label = null,
+        Func<bool>? isEnabled = null) =>
+        MaterialRadioButton.Add(group, isSelected, select, label, isEnabled);
 
     /// <summary>Creates a standard switch with an optional accessible label.</summary>
     public static RowLayout Switch(Func<bool> isChecked, Action<bool> setChecked, string? label = null) => MaterialSwitch.Create(isChecked, setChecked, label);
@@ -42,7 +48,16 @@ public static partial class MaterialUI
     /// A geometry of the caller's own; it replaces <paramref name="size"/> entirely, so a slider can keep a size's track
     /// and ask for a different handle, <c>For(size).With(handleLength: 60)</c>.
     /// </param>
-    public static MaterialSliderNode Slider(Func<double> value, Action<double> setValue, double minimum = 0, double maximum = 1, int steps = 0, string? name = null, MaterialSliderSize size = MaterialSliderSize.XSmall, MaterialSliderMetrics? metrics = null) => MaterialSlider.Create(value, setValue, minimum, maximum, steps, name, size, metrics);
+    public static MaterialSliderNode Slider(
+        Func<double> value,
+        Action<double> setValue,
+        double minimum = 0,
+        double maximum = 1,
+        int steps = 0,
+        string? name = null,
+        MaterialSliderSize size = MaterialSliderSize.XSmall,
+        MaterialSliderMetrics? metrics = null) =>
+        MaterialSlider.Create(value, setValue, minimum, maximum, steps, name, size, metrics);
 
     /// <summary>Creates a horizontal slider whose active track extends from the physical midpoint to its handle.</summary>
     /// <param name="value">Reads the current value.</param>
@@ -53,7 +68,16 @@ public static partial class MaterialUI
     /// <param name="name">Accessible name.</param>
     /// <param name="size">The track and handle size; <see cref="MaterialSliderSize.XSmall"/> is the baseline.</param>
     /// <param name="metrics">A geometry of the caller's own; it replaces <paramref name="size"/> entirely.</param>
-    public static MaterialSliderNode CenteredSlider(Func<double> value, Action<double> setValue, double minimum = -1, double maximum = 1, int steps = 0, string? name = null, MaterialSliderSize size = MaterialSliderSize.XSmall, MaterialSliderMetrics? metrics = null) => MaterialSlider.Centered(value, setValue, minimum, maximum, steps, name, size, metrics);
+    public static MaterialSliderNode CenteredSlider(
+        Func<double> value,
+        Action<double> setValue,
+        double minimum = -1,
+        double maximum = 1,
+        int steps = 0,
+        string? name = null,
+        MaterialSliderSize size = MaterialSliderSize.XSmall,
+        MaterialSliderMetrics? metrics = null) =>
+        MaterialSlider.Centered(value, setValue, minimum, maximum, steps, name, size, metrics);
 
     /// <summary>Creates a vertical slider, the size of a handle long.</summary>
     /// <param name="value">Reads the current value.</param>
@@ -65,7 +89,17 @@ public static partial class MaterialUI
     /// <param name="topToBottom">Whether the minimum is at the top, as Compose's <c>topToBottom</c>: the value grows downwards, and the up arrow lowers it.</param>
     /// <param name="size">The track and handle size; <see cref="MaterialSliderSize.XSmall"/> is the baseline.</param>
     /// <param name="metrics">A geometry of the caller's own; it replaces <paramref name="size"/> entirely.</param>
-    public static MaterialSliderNode VerticalSlider(Func<double> value, Action<double> setValue, double minimum = 0, double maximum = 1, int steps = 0, string? name = null, bool topToBottom = true, MaterialSliderSize size = MaterialSliderSize.XSmall, MaterialSliderMetrics? metrics = null) => MaterialSlider.CreateVertical(value, setValue, minimum, maximum, steps, name, topToBottom, size, metrics);
+    public static MaterialSliderNode VerticalSlider(
+        Func<double> value,
+        Action<double> setValue,
+        double minimum = 0,
+        double maximum = 1,
+        int steps = 0,
+        string? name = null,
+        bool topToBottom = true,
+        MaterialSliderSize size = MaterialSliderSize.XSmall,
+        MaterialSliderMetrics? metrics = null) =>
+        MaterialSlider.CreateVertical(value, setValue, minimum, maximum, steps, name, topToBottom, size, metrics);
 
     /// <summary>Creates a horizontal range slider with two ordered handles and a non-crossing minimum separation.</summary>
     /// <param name="start">Reads the lower value.</param>
@@ -79,13 +113,44 @@ public static partial class MaterialUI
     /// <param name="endName">Accessible name of the upper handle.</param>
     /// <param name="size">The track and handle size; <see cref="MaterialSliderSize.XSmall"/> is the baseline.</param>
     /// <param name="metrics">A geometry of the caller's own; it replaces <paramref name="size"/> entirely.</param>
-    public static MaterialRangeSliderNode RangeSlider(Func<double> start, Action<double> setStart, Func<double> end, Action<double> setEnd, double minimum = 0, double maximum = 1, int steps = 0, string? startName = "Start", string? endName = "End", MaterialSliderSize size = MaterialSliderSize.XSmall, MaterialSliderMetrics? metrics = null) => MaterialSlider.Range(start, setStart, end, setEnd, minimum, maximum, steps, startName, endName, size, metrics);
+    public static MaterialRangeSliderNode RangeSlider(
+        Func<double> start,
+        Action<double> setStart,
+        Func<double> end,
+        Action<double> setEnd,
+        double minimum = 0,
+        double maximum = 1,
+        int steps = 0,
+        string? startName = "Start",
+        string? endName = "End",
+        MaterialSliderSize size = MaterialSliderSize.XSmall,
+        MaterialSliderMetrics? metrics = null) =>
+        MaterialSlider.Range(start, setStart, end, setEnd, minimum, maximum, steps, startName, endName, size, metrics);
 
     /// <summary>Builds a non-interactive item with leading, supporting and trailing content slots.</summary>
-    public static Node ListItem(Node headline, Node? leading = null, Node? supporting = null, Node? trailing = null, Node? overline = null, bool segmented = false, bool enabled = true) => MaterialListItem.Create(headline, leading, supporting, trailing, overline, segmented, enabled);
+    public static Node ListItem(
+        Node headline,
+        Node? leading = null,
+        Node? supporting = null,
+        Node? trailing = null,
+        Node? overline = null,
+        bool segmented = false,
+        bool enabled = true) =>
+        MaterialListItem.Create(headline, leading, supporting, trailing, overline, segmented, enabled);
 
     /// <summary>Builds an interactive selectable item backed by reactive checked state.</summary>
-    public static Node SelectableListItem(Node headline, Func<bool> isSelected, Action<bool> setSelected, Node? leading = null, Node? supporting = null, Node? trailing = null, Node? overline = null, bool segmented = false, bool enabled = true, string? accessibleName = null) => MaterialListItem.Selectable(headline, isSelected, setSelected, leading, supporting, trailing, overline, segmented, enabled, accessibleName);
+    public static Node SelectableListItem(
+        Node headline,
+        Func<bool> isSelected,
+        Action<bool> setSelected,
+        Node? leading = null,
+        Node? supporting = null,
+        Node? trailing = null,
+        Node? overline = null,
+        bool segmented = false,
+        bool enabled = true,
+        string? accessibleName = null) =>
+        MaterialListItem.Selectable(headline, isSelected, setSelected, leading, supporting, trailing, overline, segmented, enabled, accessibleName);
 
     /// <summary>
     /// Builds a single-choice item: the same row as <see cref="MaterialListItem.Selectable"/>, announced as a radio button so a list of
@@ -95,7 +160,18 @@ public static partial class MaterialUI
     /// Ours: the pinned source's <c>ListItem</c> takes no selection role — a caller passes <c>Modifier.selectable</c> with
     /// the role it wants — so this package offers the two roles it needs as named factories.
     /// </remarks>
-    public static Node RadioListItem(Node headline, Func<bool> isSelected, Action<bool> setSelected, Node? leading = null, Node? supporting = null, Node? trailing = null, Node? overline = null, bool segmented = false, bool enabled = true, string? accessibleName = null) => MaterialListItem.Radio(headline, isSelected, setSelected, leading, supporting, trailing, overline, segmented, enabled, accessibleName);
+    public static Node RadioListItem(
+        Node headline,
+        Func<bool> isSelected,
+        Action<bool> setSelected,
+        Node? leading = null,
+        Node? supporting = null,
+        Node? trailing = null,
+        Node? overline = null,
+        bool segmented = false,
+        bool enabled = true,
+        string? accessibleName = null) =>
+        MaterialListItem.Radio(headline, isSelected, setSelected, leading, supporting, trailing, overline, segmented, enabled, accessibleName);
 
     /// <summary>Creates a non-interactive group heading.</summary>
     public static Node ListHeading(string label) => MaterialListItem.Heading(label);
@@ -120,5 +196,13 @@ public static partial class MaterialUI
     /// <param name="enableStartToEnd">Whether a swipe towards the reading direction's end dismisses it.</param>
     /// <param name="enableEndToStart">Whether a swipe against the reading direction dismisses it.</param>
     /// <param name="gesturesEnabled">Whether the row can be dragged at all; the state still scriptable when it cannot.</param>
-    public static MaterialSwipeToDismissBoxNode SwipeToDismissBox(MaterialSwipeToDismissBoxState state, Node content, Node? background = null, Action<bool>? onDismiss = null, bool enableStartToEnd = true, bool enableEndToStart = true, bool gesturesEnabled = true) => MaterialSwipeToDismissBox.Create(state, content, background, onDismiss, enableStartToEnd, enableEndToStart, gesturesEnabled);
+    public static MaterialSwipeToDismissBoxNode SwipeToDismissBox(
+        MaterialSwipeToDismissBoxState state,
+        Node content,
+        Node? background = null,
+        Action<bool>? onDismiss = null,
+        bool enableStartToEnd = true,
+        bool enableEndToStart = true,
+        bool gesturesEnabled = true) =>
+        MaterialSwipeToDismissBox.Create(state, content, background, onDismiss, enableStartToEnd, enableEndToStart, gesturesEnabled);
 }

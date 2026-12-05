@@ -17,13 +17,34 @@ public static partial class MaterialUI
     public static MaterialScaffoldNode Scaffold(Node content) => MaterialScaffold.Create(content);
 
     /// <summary>Creates the standard bar: vertically stacked icon and label, with selected indicator and single selection.</summary>
-    public static Node NavigationBar(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries, bool alwaysShowLabel = true, string accessibleName = "Primary navigation") => MaterialNavigationBar.Create(selectedIndex, onSelected, entries, alwaysShowLabel, accessibleName);
+    public static Node NavigationBar(
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        MaterialNavigationEntry[] entries,
+        bool alwaysShowLabel = true,
+        string accessibleName = "Primary navigation") =>
+        MaterialNavigationBar.Create(selectedIndex, onSelected, entries, alwaysShowLabel, accessibleName);
 
     /// <summary>Creates the short bar with top or start-positioned icons and equal-weight or centered arrangement.</summary>
-    public static Node ShortNavigationBar(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries, MaterialNavigationIconPosition iconPosition = MaterialNavigationIconPosition.Top, MaterialShortNavigationArrangement arrangement = MaterialShortNavigationArrangement.EqualWeight, string accessibleName = "Primary navigation") => MaterialNavigationBar.CreateShort(selectedIndex, onSelected, entries, iconPosition, arrangement, accessibleName);
+    public static Node ShortNavigationBar(
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        MaterialNavigationEntry[] entries,
+        MaterialNavigationIconPosition iconPosition = MaterialNavigationIconPosition.Top,
+        MaterialShortNavigationArrangement arrangement = MaterialShortNavigationArrangement.EqualWeight,
+        string accessibleName = "Primary navigation") =>
+        MaterialNavigationBar.CreateShort(selectedIndex, onSelected, entries, iconPosition, arrangement, accessibleName);
 
     /// <summary>Mounts an expanded navigation rail as a modal overlay at the logical start edge.</summary>
-    public static MaterialModalNavigationRailSession ModalNavigationRail(WindowHost host, Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRail.ExpandedWidth, string accessibleName = "Primary navigation", bool? rightToLeft = null) => MaterialNavigationRail.ShowModal(host, selectedIndex, onSelected, entries, expandedWidth, accessibleName, rightToLeft);
+    public static MaterialModalNavigationRailSession ModalNavigationRail(
+        WindowHost host,
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        MaterialNavigationRailEntry[] entries,
+        float expandedWidth = MaterialNavigationRail.ExpandedWidth,
+        string accessibleName = "Primary navigation",
+        bool? rightToLeft = null) =>
+        MaterialNavigationRail.ShowModal(host, selectedIndex, onSelected, entries, expandedWidth, accessibleName, rightToLeft);
 
     /// <summary>
     /// Builds the reference's wide navigation rail: its container and its children follow
@@ -38,10 +59,29 @@ public static partial class MaterialUI
     /// <param name="header">Optional content above the destinations, such as a menu button or a logo.</param>
     /// <param name="footer">Optional content below them.</param>
     /// <param name="accessibleName">The navigation's name.</param>
-    public static Node WideNavigationRail(MaterialWideNavigationRailState state, Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRail.ExpandedWidth, Node? header = null, Node? footer = null, string accessibleName = "Primary navigation") => MaterialNavigationRail.Wide(state, selectedIndex, onSelected, entries, expandedWidth, header, footer, accessibleName);
+    public static Node WideNavigationRail(
+        MaterialWideNavigationRailState state,
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        MaterialNavigationRailEntry[] entries,
+        float expandedWidth = MaterialNavigationRail.ExpandedWidth,
+        Node? header = null,
+        Node? footer = null,
+        string accessibleName = "Primary navigation") =>
+        MaterialNavigationRail.Wide(state, selectedIndex, onSelected, entries, expandedWidth, header, footer, accessibleName);
 
     /// <summary>Builds a rail whose width follows the supplied expanded state without rebuilding its destinations.</summary>
-    public static Node AnimatedNavigationRail(Func<bool> expanded, Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRail.ExpandedWidth, Node? header = null, Node? footer = null, string accessibleName = "Primary navigation", MaterialWideNavigationRailState? state = null) => MaterialNavigationRail.CreateAnimated(expanded, selectedIndex, onSelected, entries, expandedWidth, header, footer, accessibleName, state);
+    public static Node AnimatedNavigationRail(
+        Func<bool> expanded,
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        MaterialNavigationRailEntry[] entries,
+        float expandedWidth = MaterialNavigationRail.ExpandedWidth,
+        Node? header = null,
+        Node? footer = null,
+        string accessibleName = "Primary navigation",
+        MaterialWideNavigationRailState? state = null) =>
+        MaterialNavigationRail.CreateAnimated(expanded, selectedIndex, onSelected, entries, expandedWidth, header, footer, accessibleName, state);
 
     /// <summary>Builds a navigation landmark with reactive selection and optional top and bottom content.</summary>
     /// <param name="selectedIndex">Returns the selected destination's zero-based index; group headings are not counted.</param>
@@ -52,26 +92,75 @@ public static partial class MaterialUI
     /// <param name="header">Optional content above the scrollable destinations.</param>
     /// <param name="footer">Optional content below the scrollable destinations.</param>
     /// <param name="accessibleName">The navigation landmark's accessible name.</param>
-    public static Node NavigationRail(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationRailEntry[] entries, MaterialNavigationRailMode mode = MaterialNavigationRailMode.Collapsed, float expandedWidth = MaterialNavigationRail.ExpandedWidth, Node? header = null, Node? footer = null, string accessibleName = "Primary navigation") => MaterialNavigationRail.Create(selectedIndex, onSelected, entries, mode, expandedWidth, header, footer, accessibleName);
+    public static Node NavigationRail(
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        MaterialNavigationRailEntry[] entries,
+        MaterialNavigationRailMode mode = MaterialNavigationRailMode.Collapsed,
+        float expandedWidth = MaterialNavigationRail.ExpandedWidth,
+        Node? header = null,
+        Node? footer = null,
+        string accessibleName = "Primary navigation") =>
+        MaterialNavigationRail.Create(selectedIndex, onSelected, entries, mode, expandedWidth, header, footer, accessibleName);
 
     /// <summary>Creates a permanent drawer and its content in a responsive horizontal layout.</summary>
-    public static Node PermanentNavigationDrawer(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries, Node content, Node? header = null, string accessibleName = "Primary navigation") => MaterialNavigationDrawer.CreatePermanent(selectedIndex, onSelected, entries, content, header, accessibleName);
+    public static Node PermanentNavigationDrawer(
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        MaterialNavigationEntry[] entries,
+        Node content,
+        Node? header = null,
+        string accessibleName = "Primary navigation") =>
+        MaterialNavigationDrawer.CreatePermanent(selectedIndex, onSelected, entries, content, header, accessibleName);
 
     /// <summary>Creates a host that shows the page and opens a modal drawer overlay when <paramref name="isOpen"/> becomes true.</summary>
     /// <remarks>The window's modal overlay owns pointer and keyboard input while open, moves focus into the drawer, and restores the previous focus when dismissed.</remarks>
-    public static MaterialModalNavigationDrawerNode ModalNavigationDrawer(Func<bool> isOpen, Action<bool> onOpenChanged, Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries, Node content, Node? header = null, string accessibleName = "Primary navigation") => MaterialNavigationDrawer.CreateModal(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName);
+    public static MaterialModalNavigationDrawerNode ModalNavigationDrawer(
+        Func<bool> isOpen,
+        Action<bool> onOpenChanged,
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        MaterialNavigationEntry[] entries,
+        Node content,
+        Node? header = null,
+        string accessibleName = "Primary navigation") =>
+        MaterialNavigationDrawer.CreateModal(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName);
 
     /// <summary>Creates a non-modal drawer that shares the page viewport and pushes its content as it opens.</summary>
-    public static MaterialDismissibleNavigationDrawerNode DismissibleNavigationDrawer(Func<bool> isOpen, Action<bool> onOpenChanged, Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries, Node content, Node? header = null, string accessibleName = "Primary navigation") => MaterialNavigationDrawer.CreateDismissible(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName);
+    public static MaterialDismissibleNavigationDrawerNode DismissibleNavigationDrawer(
+        Func<bool> isOpen,
+        Action<bool> onOpenChanged,
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        MaterialNavigationEntry[] entries,
+        Node content,
+        Node? header = null,
+        string accessibleName = "Primary navigation") =>
+        MaterialNavigationDrawer.CreateDismissible(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName);
 
     /// <summary>Builds a labeled tab row. Selection is externally owned and updates through <paramref name="onSelected"/>.</summary>
-    public static Node TabRow(Func<int> selectedIndex, Action<int> onSelected, MaterialTab[] tabs, MaterialTabKind kind = MaterialTabKind.Primary, MaterialTabLayout layout = MaterialTabLayout.Fixed, string accessibleName = "Tabs") => MaterialTabRow.Create(selectedIndex, onSelected, tabs, kind, layout, accessibleName);
+    public static Node TabRow(
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        MaterialTab[] tabs,
+        MaterialTabKind kind = MaterialTabKind.Primary,
+        MaterialTabLayout layout = MaterialTabLayout.Fixed,
+        string accessibleName = "Tabs") =>
+        MaterialTabRow.Create(selectedIndex, onSelected, tabs, kind, layout, accessibleName);
 
     /// <summary>Creates a full-width horizontal divider with a logical start/end inset.</summary>
-    public static Node HorizontalDivider(float thickness = MaterialDividerTokens.Thickness, float startInset = 0, float endInset = 0) => MaterialDivider.Horizontal(thickness, startInset, endInset);
+    public static Node HorizontalDivider(
+        float thickness = MaterialDividerTokens.Thickness,
+        float startInset = 0,
+        float endInset = 0) =>
+        MaterialDivider.Horizontal(thickness, startInset, endInset);
 
     /// <summary>Creates a full-height vertical divider with a logical top/bottom inset.</summary>
-    public static Node VerticalDivider(float thickness = MaterialDividerTokens.Thickness, float topInset = 0, float bottomInset = 0) => MaterialDivider.Vertical(thickness, topInset, bottomInset);
+    public static Node VerticalDivider(
+        float thickness = MaterialDividerTokens.Thickness,
+        float topInset = 0,
+        float bottomInset = 0) =>
+        MaterialDivider.Vertical(thickness, topInset, bottomInset);
 
     /// <summary>Creates a full-width, 64-pixel docked toolbar. Actions retain 48-pixel targets and scroll horizontally when needed.</summary>
     public static Node DockedToolbar(params Node[] actions) => MaterialDockedToolbar.Standard(actions);
@@ -112,5 +201,14 @@ public static partial class MaterialUI
     /// <param name="vertical">Whether the toolbar is vertical.</param>
     /// <param name="vibrant">Whether it uses the primary-container treatment.</param>
     /// <param name="actions">Factories in leading-to-trailing or top-to-bottom order. Each receives a close-after-selection action.</param>
-    public static MaterialFloatingToolbarNode FloatingToolbar(Func<bool> expanded, Action<bool> onExpandedChange, string toggleName, VectorPath openIcon, VectorPath closeIcon, bool vertical = false, bool vibrant = false, params Func<Action, Node>[] actions) => MaterialFloatingToolbar.Create(expanded, onExpandedChange, toggleName, openIcon, closeIcon, vertical, vibrant, actions);
+    public static MaterialFloatingToolbarNode FloatingToolbar(
+        Func<bool> expanded,
+        Action<bool> onExpandedChange,
+        string toggleName,
+        VectorPath openIcon,
+        VectorPath closeIcon,
+        bool vertical = false,
+        bool vibrant = false,
+        params Func<Action, Node>[] actions) =>
+        MaterialFloatingToolbar.Create(expanded, onExpandedChange, toggleName, openIcon, closeIcon, vertical, vibrant, actions);
 }

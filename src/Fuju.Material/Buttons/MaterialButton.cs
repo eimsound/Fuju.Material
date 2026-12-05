@@ -6,16 +6,6 @@ using Fuju.Styling;
 
 namespace Fuju.Material;
 
-internal interface IMaterialShapeHost
-{
-    void SetMaterialShape(Func<CornerRadii> shape);
-}
-
-internal interface IMaterialSplitButtonTarget
-{
-    void UseSplitButtonTargetConstraints();
-}
-
 /// <summary>
 /// The Material 3 Expressive common buttons: elevated, filled, filled tonal, outlined and text, in the extra small,
 /// small, medium, large and extra large sizes androidx.compose.material3 1.5.0 defines, and the toggle forms of the

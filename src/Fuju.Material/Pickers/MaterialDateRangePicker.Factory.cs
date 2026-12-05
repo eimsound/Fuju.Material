@@ -235,7 +235,11 @@ public static class MaterialDateRangePicker
                     {
                         return "Unavailable date";
                     }
-                    string prefix = d == state.SelectedStartDate ? "Start date" : d == state.SelectedEndDate ? "End date" : IsInRange(state, d) ? "Date in selected range" : "Date";
+                    string prefix = d == state.SelectedStartDate
+                        ? "Start date"
+                        : d == state.SelectedEndDate
+                            ? "End date"
+                            : IsInRange(state, d) ? "Date in selected range" : "Date";
                     return $"{prefix}, {d.ToString("D", state.DateFormat)}";
                 }).TestId($"range-date-cell-{cell}");
             button.OnFocusChanged(focused => { if (focused && state.TryGetCalendarDate(cell, out var date)) keyboardDate.Value = date; });
@@ -309,10 +313,16 @@ public static class MaterialDateRangePicker
     private static Style RangeTodayStyle => s_rangeToday ??= new Style().Foreground(MaterialColors.Primary).CornerRadius(MaterialCorners.Full);
     private static Style? s_todayOutline;
     private static Style TodayOutlineStyle => s_todayOutline ??= new Style().Border(1, MaterialColors.Primary).CornerRadius(MaterialCorners.Full);
-    private static Style RangeFillStyle => s_rangeFill ??= new Style().Background(MaterialColors.SecondaryContainer).Foreground(MaterialColors.OnSecondaryContainer).CornerRadius(0)
+    private static Style RangeFillStyle => s_rangeFill ??= new Style()
+        .Background(MaterialColors.SecondaryContainer)
+        .Foreground(MaterialColors.OnSecondaryContainer)
+        .CornerRadius(0)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
     private static Style YearStyle => s_year ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialCorners.Full);
-    private static Style SelectedYearStyle => s_selectedYear ??= new Style().Background(MaterialColors.Primary).Foreground(MaterialColors.OnPrimary).CornerRadius(MaterialCorners.Full)
+    private static Style SelectedYearStyle => s_selectedYear ??= new Style()
+        .Background(MaterialColors.Primary)
+        .Foreground(MaterialColors.OnPrimary)
+        .CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
 
     private static Node NavButton(MaterialDateRangePickerState state, string text, string name, Action click, Func<bool> enabled)

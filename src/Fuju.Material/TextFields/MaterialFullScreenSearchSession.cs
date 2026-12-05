@@ -121,7 +121,11 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
     /// <summary>Reverses a closing transition while retaining the same mounted editor and overlay.</summary>
     public void Reopen()
     {
-        if (_closed) throw new InvalidOperationException("A completed search session cannot be reopened; open a new session from its trigger.");
+        if (_closed)
+        {
+            throw new InvalidOperationException(
+                "A completed search session cannot be reopened; open a new session from its trigger.");
+        }
         if (!_closing)
         {
             return;

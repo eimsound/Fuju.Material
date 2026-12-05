@@ -50,7 +50,7 @@ public static class MaterialTimePickerTokens
     // Ours: the pinned Compose Crossfade resolves DefaultEffects through an effects spring. Fuju's Show enter/exit
     // contract is duration based, so use the matching standard decelerate/accelerate opacity timing below.
     public static readonly MotionToken ModeTransition =
-        MotionToken.Define(Animation.Motion.Milliseconds(250, MaterialMotion.StandardDecelerate)); // Source: pinned TimePicker.kt Crossfade; duration approximation of DefaultEffects.
+        MotionToken.Define(Animation.Motion.Milliseconds(250, MaterialMotion.StandardDecelerate)); // Source: TimePicker.kt Crossfade.
     /// <summary>Compose Crossfade enter timing approximation (DefaultEffects).</summary>
     public static readonly Animation.Motion ModeTransitionEnter =
         Animation.Motion.Milliseconds(250, MaterialMotion.StandardDecelerate); // Source: pinned TimePicker.kt Crossfade; duration approximation of DefaultEffects.

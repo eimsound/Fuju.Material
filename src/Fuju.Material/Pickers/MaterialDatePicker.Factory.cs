@@ -247,19 +247,27 @@ public static class MaterialDatePicker
     private static Style? s_yearStyle, s_selectedYearStyle;
     private static Style DayStyle => s_dayStyle ??= new Style().Foreground(MaterialColors.OnSurface).CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
-    private static Style SelectedDayStyle => s_selectedDayStyle ??= new Style().Background(MaterialColors.Primary).Foreground(MaterialColors.OnPrimary).CornerRadius(MaterialCorners.Full)
+    private static Style SelectedDayStyle => s_selectedDayStyle ??= new Style()
+        .Background(MaterialColors.Primary)
+        .Foreground(MaterialColors.OnPrimary)
+        .CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
     // Source: DatePickerModalTokens.DateTodayContainerOutlineColor/Width and DateTodayLabelTextColor.
     private static Style TodayStyle => s_todayStyle ??= new Style().Foreground(MaterialColors.Primary).Border(1, MaterialColors.Primary).CornerRadius(MaterialCorners.Full);
     private static Style AdjacentDayStyle => s_adjacentDayStyle ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialCorners.Full);
     private static Style YearStyle => s_yearStyle ??= new Style().Foreground(MaterialColors.OnSurfaceVariant).CornerRadius(MaterialCorners.Full);
-    private static Style SelectedYearStyle => s_selectedYearStyle ??= new Style().Background(MaterialColors.Primary).Foreground(MaterialColors.OnPrimary).CornerRadius(MaterialCorners.Full)
+    private static Style SelectedYearStyle => s_selectedYearStyle ??= new Style()
+        .Background(MaterialColors.Primary)
+        .Foreground(MaterialColors.OnPrimary)
+        .CornerRadius(MaterialCorners.Full)
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
 
     // Source: DatePicker.kt AnimatedContent uses DefaultSpatial and DefaultEffects motion with a 48 dp parallax.
     // Ours: the public Fuju enter/exit API takes duration curves, so these approximate the reference spring with its emphasized curves.
-    private static readonly Motion ModeSpatialIn = Motion.Milliseconds(350, MaterialMotion.EmphasizedDecelerate); // Ours: timed desktop approximation of the reference spatial spring.
-    private static readonly Motion ModeSpatialOut = Motion.Milliseconds(350, MaterialMotion.EmphasizedAccelerate); // Ours: timed desktop approximation of the reference spatial spring.
+    private static readonly Motion ModeSpatialIn =
+        Motion.Milliseconds(350, MaterialMotion.EmphasizedDecelerate); // Ours: timed reference spatial spring.
+    private static readonly Motion ModeSpatialOut =
+        Motion.Milliseconds(350, MaterialMotion.EmphasizedAccelerate); // Ours: as above.
     private static readonly Motion ModeEffectsIn = Motion.Milliseconds(250, MaterialMotion.StandardDecelerate); // Ours: timed desktop approximation of DefaultEffects spring.
     private static readonly Motion ModeEffectsOut = Motion.Milliseconds(167, MaterialMotion.StandardAccelerate); // Ours: timed desktop approximation of FastEffects spring.
     private static readonly MotionToken ModeSpatial = MotionToken.Define(ModeSpatialIn);

@@ -16,7 +16,10 @@ public static class MaterialSideSheet
         Node panel = MaterialSheetSession.Surface(sheet, MaximumWidth, "Side sheet", null, SheetEdge.Side, rightToLeft);
         panel.Role(SemanticRole.Dialog).Semantics(s => s.Name("Side sheet").Modal(false));
         var layout = new MaterialStandardSideLayout(content, panel, MaximumWidth, rightToLeft);
-        if (rightToLeft is { } rtl) layout.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
+        if (rightToLeft is { } rtl)
+        {
+            layout.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
+        }
         return layout;
     }
     /// <summary>Shows a modal side sheet over the current window.</summary>

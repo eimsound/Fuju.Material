@@ -14,7 +14,13 @@ namespace Fuju.Material;
 public static partial class MaterialUI
 {
     /// <summary>Creates the 64-pixel small app bar with navigation, actions, and a title that an optional search field replaces.</summary>
-    public static Node SmallAppBar(Node title, Node? navigation = null, Node? actions = null, Node? search = null, string accessibleName = "App bar") => MaterialAppBar.Small(title, navigation, actions, search, accessibleName);
+    public static Node SmallAppBar(
+        Node title,
+        Node? navigation = null,
+        Node? actions = null,
+        Node? search = null,
+        string accessibleName = "App bar") =>
+        MaterialAppBar.Small(title, navigation, actions, search, accessibleName);
 
     /// <summary>
     /// Creates the 64-pixel small app bar whose title is centred in the bar, with the navigation icon and the actions
@@ -25,22 +31,62 @@ public static partial class MaterialUI
     /// <param name="navigation">The navigation icon at the bar's start, or <see langword="null"/>.</param>
     /// <param name="actions">The actions at the bar's end, or <see langword="null"/>.</param>
     /// <param name="accessibleName">The toolbar's name.</param>
-    public static Node CenterAlignedSmallAppBar(Node title, Node? navigation = null, Node? actions = null, string accessibleName = "App bar") => MaterialAppBar.SmallCentered(title, navigation, actions, accessibleName);
+    public static Node CenterAlignedSmallAppBar(
+        Node title,
+        Node? navigation = null,
+        Node? actions = null,
+        string accessibleName = "App bar") =>
+        MaterialAppBar.SmallCentered(title, navigation, actions, accessibleName);
 
     /// <summary>Creates a medium flexible app bar, collapsing from 112 pixels to the 64-pixel small bar.</summary>
-    public static Node MediumFlexibleAppBar(Node title, Node? navigation = null, Node? actions = null, Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null, string accessibleName = "App bar") => MaterialAppBar.MediumFlexible(title, navigation, actions, subtitle, scrollBehavior, accessibleName);
+    public static Node MediumFlexibleAppBar(
+        Node title,
+        Node? navigation = null,
+        Node? actions = null,
+        Node? subtitle = null,
+        MaterialAppBarScrollBehavior? scrollBehavior = null,
+        string accessibleName = "App bar") =>
+        MaterialAppBar.MediumFlexible(title, navigation, actions, subtitle, scrollBehavior, accessibleName);
 
     /// <summary>Creates a large flexible app bar, collapsing from 152 pixels to the 64-pixel small bar.</summary>
-    public static Node LargeFlexibleAppBar(Node title, Node? navigation = null, Node? actions = null, Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null, string accessibleName = "App bar") => MaterialAppBar.LargeFlexible(title, navigation, actions, subtitle, scrollBehavior, accessibleName);
+    public static Node LargeFlexibleAppBar(
+        Node title,
+        Node? navigation = null,
+        Node? actions = null,
+        Node? subtitle = null,
+        MaterialAppBarScrollBehavior? scrollBehavior = null,
+        string accessibleName = "App bar") =>
+        MaterialAppBar.LargeFlexible(title, navigation, actions, subtitle, scrollBehavior, accessibleName);
 
     /// <summary>Creates a medium flexible app bar with caller-owned expanded and compact title slots.</summary>
-    public static Node MediumFlexibleAppBarWithTitles(Node expandedTitle, Node compactTitle, Node? navigation = null, Node? actions = null, Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null, string accessibleName = "App bar") => MaterialAppBar.MediumFlexibleWithTitles(expandedTitle, compactTitle, navigation, actions, subtitle, scrollBehavior, accessibleName);
+    public static Node MediumFlexibleAppBarWithTitles(
+        Node expandedTitle,
+        Node compactTitle,
+        Node? navigation = null,
+        Node? actions = null,
+        Node? subtitle = null,
+        MaterialAppBarScrollBehavior? scrollBehavior = null,
+        string accessibleName = "App bar") =>
+        MaterialAppBar.MediumFlexibleWithTitles(expandedTitle, compactTitle, navigation, actions, subtitle, scrollBehavior, accessibleName);
 
     /// <summary>Creates a large flexible app bar with caller-owned expanded and compact title slots.</summary>
-    public static Node LargeFlexibleAppBarWithTitles(Node expandedTitle, Node compactTitle, Node? navigation = null, Node? actions = null, Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null, string accessibleName = "App bar") => MaterialAppBar.LargeFlexibleWithTitles(expandedTitle, compactTitle, navigation, actions, subtitle, scrollBehavior, accessibleName);
+    public static Node LargeFlexibleAppBarWithTitles(
+        Node expandedTitle,
+        Node compactTitle,
+        Node? navigation = null,
+        Node? actions = null,
+        Node? subtitle = null,
+        MaterialAppBarScrollBehavior? scrollBehavior = null,
+        string accessibleName = "App bar") =>
+        MaterialAppBar.LargeFlexibleWithTitles(expandedTitle, compactTitle, navigation, actions, subtitle, scrollBehavior, accessibleName);
 
     /// <summary>Creates a compact search app bar with caller-provided search field and optional navigation/actions.</summary>
-    public static Node SearchAppBar(Node searchField, Node? navigation = null, Node? actions = null, string accessibleName = "Search app bar") => MaterialAppBar.Search(searchField, navigation, actions, accessibleName);
+    public static Node SearchAppBar(
+        Node searchField,
+        Node? navigation = null,
+        Node? actions = null,
+        string accessibleName = "Search app bar") =>
+        MaterialAppBar.Search(searchField, navigation, actions, accessibleName);
 
     /// <summary>Builds a row of app bar actions that overflows at its end.</summary>
     /// <param name="items">The actions, in reading order.</param>
@@ -48,13 +94,21 @@ public static partial class MaterialUI
     /// The most items that may show, the overflow indicator included; <see cref="int.MaxValue"/> for as many as fit.
     /// </param>
     /// <param name="accessibleName">The row's name, which its overflow menu also names.</param>
-    public static Node AppBarRow(MaterialAppBarItem[] items, int maxItems = int.MaxValue, string accessibleName = "Actions") => MaterialAppBarRow.Row(items, maxItems, accessibleName);
+    public static Node AppBarRow(
+        MaterialAppBarItem[] items,
+        int maxItems = int.MaxValue,
+        string accessibleName = "Actions") =>
+        MaterialAppBarRow.Row(items, maxItems, accessibleName);
 
     /// <summary>Builds a column of app bar actions, which overflows at its end the same way.</summary>
     /// <param name="items">The actions, in reading order.</param>
     /// <param name="maxItems">The most items that may show, the overflow indicator included.</param>
     /// <param name="accessibleName">The column's name, which its overflow menu also names.</param>
-    public static Node AppBarColumn(MaterialAppBarItem[] items, int maxItems = int.MaxValue, string accessibleName = "Actions") => MaterialAppBarRow.Column(items, maxItems, accessibleName);
+    public static Node AppBarColumn(
+        MaterialAppBarItem[] items,
+        int maxItems = int.MaxValue,
+        string accessibleName = "Actions") =>
+        MaterialAppBarRow.Column(items, maxItems, accessibleName);
 
     /// <summary>Creates the small, decorative status dot.</summary>
     public static Node DotBadge() => MaterialBadge.Dot();
@@ -86,23 +140,53 @@ public static partial class MaterialUI
     /// <exception cref="ArgumentNullException"><paramref name="label"/> or <paramref name="onClick"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is not one of its values.</exception>
     /// <remarks><inheritdoc cref="MaterialButton.Create" path="/remarks"/></remarks>
-    public static Node ElevatedButton(string label, Action onClick, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) => MaterialButton.Elevated(label, onClick, leadingIcon, shape, size);
+    public static Node ElevatedButton(
+        string label,
+        Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.Elevated(label, onClick, leadingIcon, shape, size);
 
     /// <summary>A filled button: the primary fill with on-primary content.</summary>
     /// <inheritdoc cref="MaterialButton.Elevated(string, Action, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
-    public static Node FilledButton(string label, Action onClick, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) => MaterialButton.Filled(label, onClick, leadingIcon, shape, size);
+    public static Node FilledButton(
+        string label,
+        Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.Filled(label, onClick, leadingIcon, shape, size);
 
     /// <summary>A filled tonal button: the secondary-container fill with on-secondary-container content.</summary>
     /// <inheritdoc cref="MaterialButton.Elevated(string, Action, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
-    public static Node FilledTonalButton(string label, Action onClick, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) => MaterialButton.FilledTonal(label, onClick, leadingIcon, shape, size);
+    public static Node FilledTonalButton(
+        string label,
+        Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.FilledTonal(label, onClick, leadingIcon, shape, size);
 
     /// <summary>An outlined button: a transparent fill, an outline-variant stroke and on-surface-variant content.</summary>
     /// <inheritdoc cref="MaterialButton.Elevated(string, Action, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
-    public static Node OutlinedButton(string label, Action onClick, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) => MaterialButton.Outlined(label, onClick, leadingIcon, shape, size);
+    public static Node OutlinedButton(
+        string label,
+        Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.Outlined(label, onClick, leadingIcon, shape, size);
 
     /// <summary>A text button: transparent, borderless, with primary content.</summary>
     /// <inheritdoc cref="MaterialButton.Elevated(string, Action, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
-    public static Node TextButton(string label, Action onClick, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) => MaterialButton.Text(label, onClick, leadingIcon, shape, size);
+    public static Node TextButton(
+        string label,
+        Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.Text(label, onClick, leadingIcon, shape, size);
 
     /// <summary>An elevated toggle button: surface-container-low/primary unchecked, primary/on-primary checked.</summary>
     /// <param name="label">The visible label, also the accessible name.</param>
@@ -115,22 +199,50 @@ public static partial class MaterialUI
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is not one of its values.</exception>
     /// <remarks><inheritdoc cref="MaterialButton.Toggle" path="/remarks"/></remarks>
-    public static Node ElevatedToggleButton(string label, Func<bool> isChecked, Action<bool> onCheckedChange, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) => MaterialButton.ElevatedToggle(label, isChecked, onCheckedChange, leadingIcon, shape, size);
+    public static Node ElevatedToggleButton(
+        string label,
+        Func<bool> isChecked,
+        Action<bool> onCheckedChange,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.ElevatedToggle(label, isChecked, onCheckedChange, leadingIcon, shape, size);
 
     /// <summary>A filled toggle button: surface-container/on-surface-variant unchecked, primary/on-primary checked.</summary>
     /// <inheritdoc cref="MaterialButton.ElevatedToggle(string, Func{bool}, Action{bool}, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
-    public static Node FilledToggleButton(string label, Func<bool> isChecked, Action<bool> onCheckedChange, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) => MaterialButton.FilledToggle(label, isChecked, onCheckedChange, leadingIcon, shape, size);
+    public static Node FilledToggleButton(
+        string label,
+        Func<bool> isChecked,
+        Action<bool> onCheckedChange,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.FilledToggle(label, isChecked, onCheckedChange, leadingIcon, shape, size);
 
     /// <summary>A filled tonal toggle button: secondary-container unchecked, secondary/on-secondary checked.</summary>
     /// <inheritdoc cref="MaterialButton.ElevatedToggle(string, Func{bool}, Action{bool}, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
-    public static Node FilledTonalToggleButton(string label, Func<bool> isChecked, Action<bool> onCheckedChange, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) => MaterialButton.FilledTonalToggle(label, isChecked, onCheckedChange, leadingIcon, shape, size);
+    public static Node FilledTonalToggleButton(
+        string label,
+        Func<bool> isChecked,
+        Action<bool> onCheckedChange,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.FilledTonalToggle(label, isChecked, onCheckedChange, leadingIcon, shape, size);
 
     /// <summary>
     /// An outlined toggle button: transparent/on-surface-variant with an outline unchecked, inverse-surface/
     /// inverse-on-surface without one checked.
     /// </summary>
     /// <inheritdoc cref="MaterialButton.ElevatedToggle(string, Func{bool}, Action{bool}, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
-    public static Node OutlinedToggleButton(string label, Func<bool> isChecked, Action<bool> onCheckedChange, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) => MaterialButton.OutlinedToggle(label, isChecked, onCheckedChange, leadingIcon, shape, size);
+    public static Node OutlinedToggleButton(
+        string label,
+        Func<bool> isChecked,
+        Action<bool> onCheckedChange,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.OutlinedToggle(label, isChecked, onCheckedChange, leadingIcon, shape, size);
 
     /// <summary>Creates one of the five momentary treatments; the named factories are the usual way.</summary>
     /// <param name="variant">The treatment.</param>
@@ -149,7 +261,14 @@ public static partial class MaterialUI
     /// pointer tracker, so an ancestor that drags or scrolls keeps the pointer. It is a button to assistive
     /// technologies, named by its label, and its Invoke action runs <paramref name="onClick"/>.
     /// </remarks>
-    public static Node Button(MaterialButtonVariant variant, string label, Action onClick, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) => MaterialButton.Create(variant, label, onClick, leadingIcon, shape, size);
+    public static Node Button(
+        MaterialButtonVariant variant,
+        string label,
+        Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.Create(variant, label, onClick, leadingIcon, shape, size);
 
     /// <summary>Creates one of the four toggle treatments; the named factories are the usual way.</summary>
     /// <param name="variant">The treatment. <see cref="MaterialButtonVariant.Text"/> has no toggle form.</param>
@@ -170,7 +289,15 @@ public static partial class MaterialUI
     /// sets, its shape rests in the opposite form while checked, its outlined form's border animates away, and its
     /// elevation follows the same state transitions as the momentary button. The button takes no pointer tracker.
     /// </remarks>
-    public static Node ButtonToggle(MaterialButtonVariant variant, string label, Func<bool> isChecked, Action<bool> onCheckedChange, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) => MaterialButton.Toggle(variant, label, isChecked, onCheckedChange, leadingIcon, shape, size);
+    public static Node ButtonToggle(
+        MaterialButtonVariant variant,
+        string label,
+        Func<bool> isChecked,
+        Action<bool> onCheckedChange,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.Toggle(variant, label, isChecked, onCheckedChange, leadingIcon, shape, size);
 
     /// <summary>Builds a standard group with token spacing and the pressed-width bump.</summary>
     public static Node ButtonGroup(params Node[] buttons) => MaterialButtonGroup.Standard(buttons);
@@ -231,11 +358,23 @@ public static partial class MaterialUI
     public static Node ExtendedFab(string label, VectorPath icon, Action onClick, MaterialFab.ExtendedFabSize size) => MaterialFab.Extended(label, icon, onClick, size);
 
     /// <summary>An expressive Extended FAB controlled by observable expansion state.</summary>
-    public static Node ExtendedFab(string label, VectorPath icon, Action onClick, MaterialFab.ExtendedFabSize size, MaterialFab.ExtendedFabExpansion expansion) => MaterialFab.Extended(label, icon, onClick, size, expansion);
+    public static Node ExtendedFab(
+        string label,
+        VectorPath icon,
+        Action onClick,
+        MaterialFab.ExtendedFabSize size,
+        MaterialFab.ExtendedFabExpansion expansion) =>
+        MaterialFab.Extended(label, icon, onClick, size, expansion);
 
     /// <summary>An expressive Extended FAB whose label expands and collapses with the supplied state.</summary>
     /// <remarks><paramref name="expanded"/> must read observable state so changes can be tracked while mounted.</remarks>
-    public static Node ExtendedFab(string label, VectorPath icon, Action onClick, MaterialFab.ExtendedFabSize size, Func<bool> expanded) => MaterialFab.Extended(label, icon, onClick, size, expanded);
+    public static Node ExtendedFab(
+        string label,
+        VectorPath icon,
+        Action onClick,
+        MaterialFab.ExtendedFabSize size,
+        Func<bool> expanded) =>
+        MaterialFab.Extended(label, icon, onClick, size, expanded);
 
     /// <summary>
     /// An icon FAB drawn as a polygon from <see cref="MaterialShapes"/> — or one of the caller's own — instead of a rounded
@@ -253,7 +392,15 @@ public static partial class MaterialUI
     /// factory. Its press shows as the state layer inside the polygon, since Fuju clips to a rounded rectangle rather than to a
     /// path — waiting on eimsound/Fuju#2, which adds clipping to an arbitrary path.
     /// </remarks>
-    public static Node ShapedFab(string name, VectorPath icon, Action onClick, MaterialPolygon shape, float side = 56, float iconSide = 24, MaterialFab.ColorPreset preset = MaterialFab.ColorPreset.Primary) => MaterialFab.Shaped(name, icon, onClick, shape, side, iconSide, preset);
+    public static Node ShapedFab(
+        string name,
+        VectorPath icon,
+        Action onClick,
+        MaterialPolygon shape,
+        float side = 56,
+        float iconSide = 24,
+        MaterialFab.ColorPreset preset = MaterialFab.ColorPreset.Primary) =>
+        MaterialFab.Shaped(name, icon, onClick, shape, side, iconSide, preset);
 
     /// <summary>Creates a caller-controlled FAB menu bound to a tracked expanded-state getter.</summary>
     /// <param name="expanded">A getter that reads reactive Fuju state. External changes update the menu without invoking <paramref name="onExpandedChange"/>.</param>
@@ -262,62 +409,200 @@ public static partial class MaterialUI
     /// <param name="openIcon">Icon shown while collapsed.</param>
     /// <param name="closeIcon">Icon shown while expanded.</param>
     /// <param name="items">Item factories in top-to-bottom order. Each receives an after-selection callback.</param>
-    public static MaterialFabMenuNode FabMenu(Func<bool> expanded, Action<bool> onExpandedChange, string toggleName, VectorPath openIcon, VectorPath closeIcon, params Func<Action, Node>[] items) => MaterialFabMenu.Create(expanded, onExpandedChange, toggleName, openIcon, closeIcon, items);
+    public static MaterialFabMenuNode FabMenu(
+        Func<bool> expanded,
+        Action<bool> onExpandedChange,
+        string toggleName,
+        VectorPath openIcon,
+        VectorPath closeIcon,
+        params Func<Action, Node>[] items) =>
+        MaterialFabMenu.Create(expanded, onExpandedChange, toggleName, openIcon, closeIcon, items);
 
     /// <summary>Creates a labeled pill action that dismisses the menu and returns focus after its callback runs.</summary>
     public static Func<Action, Node> FabMenuItem(string label, VectorPath icon, Action onClick) => MaterialFabMenu.Item(label, icon, onClick);
 
     /// <summary>A standard, transparent icon button.</summary>
-    public static Node IconButton(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => MaterialIconButton.Standard(name, icon, onClick, size, shape, width);
+    public static Node IconButton(
+        string name,
+        VectorPath icon,
+        Action onClick,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        MaterialIconButton.Standard(name, icon, onClick, size, shape, width);
 
     /// <summary>An elevated icon button.</summary>
     /// <summary>A filled icon button.</summary>
-    public static Node FilledIconButton(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => MaterialIconButton.Filled(name, icon, onClick, size, shape, width);
+    public static Node FilledIconButton(
+        string name,
+        VectorPath icon,
+        Action onClick,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        MaterialIconButton.Filled(name, icon, onClick, size, shape, width);
 
     /// <summary>A filled tonal icon button.</summary>
-    public static Node FilledTonalIconButton(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => MaterialIconButton.FilledTonal(name, icon, onClick, size, shape, width);
+    public static Node FilledTonalIconButton(
+        string name,
+        VectorPath icon,
+        Action onClick,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        MaterialIconButton.FilledTonal(name, icon, onClick, size, shape, width);
 
     /// <summary>An outlined icon button.</summary>
-    public static Node OutlinedIconButton(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => MaterialIconButton.Outlined(name, icon, onClick, size, shape, width);
+    public static Node OutlinedIconButton(
+        string name,
+        VectorPath icon,
+        Action onClick,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        MaterialIconButton.Outlined(name, icon, onClick, size, shape, width);
 
     /// <summary>A standard icon toggle button.</summary>
-    public static Node ToggleIconButton(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => MaterialIconButton.StandardToggle(name, icon, isChecked, onCheckedChange, size, shape, width);
+    public static Node ToggleIconButton(
+        string name,
+        VectorPath icon,
+        Func<bool> isChecked,
+        Action<bool> onCheckedChange,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        MaterialIconButton.StandardToggle(name, icon, isChecked, onCheckedChange, size, shape, width);
 
     /// <summary>A filled icon toggle button.</summary>
-    public static Node FilledToggleIconButton(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => MaterialIconButton.FilledToggle(name, icon, isChecked, onCheckedChange, size, shape, width);
+    public static Node FilledToggleIconButton(
+        string name,
+        VectorPath icon,
+        Func<bool> isChecked,
+        Action<bool> onCheckedChange,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        MaterialIconButton.FilledToggle(name, icon, isChecked, onCheckedChange, size, shape, width);
 
     /// <summary>A filled tonal icon toggle button.</summary>
-    public static Node FilledTonalToggleIconButton(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => MaterialIconButton.FilledTonalToggle(name, icon, isChecked, onCheckedChange, size, shape, width);
+    public static Node FilledTonalToggleIconButton(
+        string name,
+        VectorPath icon,
+        Func<bool> isChecked,
+        Action<bool> onCheckedChange,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        MaterialIconButton.FilledTonalToggle(name, icon, isChecked, onCheckedChange, size, shape, width);
 
     /// <summary>An outlined icon toggle button.</summary>
-    public static Node OutlinedToggleIconButton(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => MaterialIconButton.OutlinedToggle(name, icon, isChecked, onCheckedChange, size, shape, width);
+    public static Node OutlinedToggleIconButton(
+        string name,
+        VectorPath icon,
+        Func<bool> isChecked,
+        Action<bool> onCheckedChange,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        MaterialIconButton.OutlinedToggle(name, icon, isChecked, onCheckedChange, size, shape, width);
 
     /// <summary>Creates a momentary treatment; use the named factories for the usual variants.</summary>
-    public static Node IconButton(MaterialButtonVariant variant, string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => MaterialIconButton.Create(variant, name, icon, onClick, size, shape, width);
+    public static Node IconButton(
+        MaterialButtonVariant variant,
+        string name,
+        VectorPath icon,
+        Action onClick,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        MaterialIconButton.Create(variant, name, icon, onClick, size, shape, width);
 
     /// <summary>Creates a toggle treatment; its accessible name describes its action.</summary>
-    public static Node ToggleIconButton(MaterialButtonVariant variant, string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => MaterialIconButton.Toggle(variant, name, icon, isChecked, onCheckedChange, size, shape, width);
+    public static Node ToggleIconButton(
+        MaterialButtonVariant variant,
+        string name,
+        VectorPath icon,
+        Func<bool> isChecked,
+        Action<bool> onCheckedChange,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        MaterialIconButton.Toggle(variant, name, icon, isChecked, onCheckedChange, size, shape, width);
 
     /// <summary>Creates a single-choice row. Activating the selected item keeps it selected.</summary>
-    public static RowLayout SingleChoiceSegmentedButton(Func<int> selectedIndex, Action<int> onSelected, params MaterialSegmentedButtonItem[] items) => MaterialSegmentedButton.SingleChoice(selectedIndex, onSelected, items);
+    public static RowLayout SingleChoiceSegmentedButton(
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        params MaterialSegmentedButtonItem[] items) =>
+        MaterialSegmentedButton.SingleChoice(selectedIndex, onSelected, items);
 
     /// <summary>Creates a multi-choice row. Each item toggles independently.</summary>
-    public static RowLayout MultiChoiceSegmentedButton(Func<IReadOnlySet<int>> selectedIndices, Action<int, bool> onSelectionChanged, params MaterialSegmentedButtonItem[] items) => MaterialSegmentedButton.MultiChoice(selectedIndices, onSelectionChanged, items);
+    public static RowLayout MultiChoiceSegmentedButton(
+        Func<IReadOnlySet<int>> selectedIndices,
+        Action<int, bool> onSelectionChanged,
+        params MaterialSegmentedButtonItem[] items) =>
+        MaterialSegmentedButton.MultiChoice(selectedIndices, onSelectionChanged, items);
 
     /// <summary>Builds a filled split button at Small size.</summary>
-    public static Node FilledSplitButton(string label, Action onPrimary, string trailingName, VectorPath trailingIcon, Func<bool> isExpanded, Action<bool> onExpandedChange, MaterialButtonSize size = MaterialButtonSize.Small, VectorPath? leadingIcon = null) => MaterialSplitButton.Filled(label, onPrimary, trailingName, trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
+    public static Node FilledSplitButton(
+        string label,
+        Action onPrimary,
+        string trailingName,
+        VectorPath trailingIcon,
+        Func<bool> isExpanded,
+        Action<bool> onExpandedChange,
+        MaterialButtonSize size = MaterialButtonSize.Small,
+        VectorPath? leadingIcon = null) =>
+        MaterialSplitButton.Filled(label, onPrimary, trailingName, trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
 
     /// <summary>Builds a filled tonal split button.</summary>
-    public static Node FilledTonalSplitButton(string label, Action onPrimary, string trailingName, VectorPath trailingIcon, Func<bool> isExpanded, Action<bool> onExpandedChange, MaterialButtonSize size = MaterialButtonSize.Small, VectorPath? leadingIcon = null) => MaterialSplitButton.FilledTonal(label, onPrimary, trailingName, trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
+    public static Node FilledTonalSplitButton(
+        string label,
+        Action onPrimary,
+        string trailingName,
+        VectorPath trailingIcon,
+        Func<bool> isExpanded,
+        Action<bool> onExpandedChange,
+        MaterialButtonSize size = MaterialButtonSize.Small,
+        VectorPath? leadingIcon = null) =>
+        MaterialSplitButton.FilledTonal(label, onPrimary, trailingName, trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
 
     /// <summary>Builds an elevated split button.</summary>
-    public static Node ElevatedSplitButton(string label, Action onPrimary, string trailingName, VectorPath trailingIcon, Func<bool> isExpanded, Action<bool> onExpandedChange, MaterialButtonSize size = MaterialButtonSize.Small, VectorPath? leadingIcon = null) => MaterialSplitButton.Elevated(label, onPrimary, trailingName, trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
+    public static Node ElevatedSplitButton(
+        string label,
+        Action onPrimary,
+        string trailingName,
+        VectorPath trailingIcon,
+        Func<bool> isExpanded,
+        Action<bool> onExpandedChange,
+        MaterialButtonSize size = MaterialButtonSize.Small,
+        VectorPath? leadingIcon = null) =>
+        MaterialSplitButton.Elevated(label, onPrimary, trailingName, trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
 
     /// <summary>Builds an outlined split button.</summary>
-    public static Node OutlinedSplitButton(string label, Action onPrimary, string trailingName, VectorPath trailingIcon, Func<bool> isExpanded, Action<bool> onExpandedChange, MaterialButtonSize size = MaterialButtonSize.Small, VectorPath? leadingIcon = null) => MaterialSplitButton.Outlined(label, onPrimary, trailingName, trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
+    public static Node OutlinedSplitButton(
+        string label,
+        Action onPrimary,
+        string trailingName,
+        VectorPath trailingIcon,
+        Func<bool> isExpanded,
+        Action<bool> onExpandedChange,
+        MaterialButtonSize size = MaterialButtonSize.Small,
+        VectorPath? leadingIcon = null) =>
+        MaterialSplitButton.Outlined(label, onPrimary, trailingName, trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
 
     /// <summary>Builds the chosen split treatment and size with an independently controlled trailing toggle.</summary>
-    public static Node SplitButton(MaterialButtonVariant variant, string label, Action onPrimary, string trailingName, VectorPath trailingIcon, Func<bool> isExpanded, Action<bool> onExpandedChange, MaterialButtonSize size = MaterialButtonSize.Small, VectorPath? leadingIcon = null) => MaterialSplitButton.Create(variant, label, onPrimary, trailingName, trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
+    public static Node SplitButton(
+        MaterialButtonVariant variant,
+        string label,
+        Action onPrimary,
+        string trailingName,
+        VectorPath trailingIcon,
+        Func<bool> isExpanded,
+        Action<bool> onExpandedChange,
+        MaterialButtonSize size = MaterialButtonSize.Small,
+        VectorPath? leadingIcon = null) =>
+        MaterialSplitButton.Create(variant, label, onPrimary, trailingName, trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
 
     /// <summary>Builds a split button whose trailing button reports controlled external popup state.</summary>
     /// <remarks>
@@ -325,14 +610,37 @@ public static partial class MaterialUI
     /// <paramref name="onExpandedChange"/> with the next value; <paramref name="isExpanded"/> drives its selected
     /// shape. Fuju's current semantic builder has no expanded-state property for that external host to forward.
     /// </remarks>
-    public static Node ControlledSplitButton(MaterialButtonVariant variant, string label, Action onPrimary, string trailingName, VectorPath trailingIcon, Func<bool> isExpanded, Action<bool> onExpandedChange, MaterialButtonSize size = MaterialButtonSize.Small, VectorPath? leadingIcon = null) => MaterialSplitButton.CreateControlledTrigger(variant, label, onPrimary, trailingName, trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
+    public static Node ControlledSplitButton(
+        MaterialButtonVariant variant,
+        string label,
+        Action onPrimary,
+        string trailingName,
+        VectorPath trailingIcon,
+        Func<bool> isExpanded,
+        Action<bool> onExpandedChange,
+        MaterialButtonSize size = MaterialButtonSize.Small,
+        VectorPath? leadingIcon = null) =>
+        MaterialSplitButton.CreateControlledTrigger(variant, label, onPrimary, trailingName, trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
 
     /// <summary>Builds the split layout with Fuju's menu popup attached to the trailing control.</summary>
     /// <remarks>The standard Fuju menu host owns expanded state, arrow-key navigation, Escape and outside dismissal.</remarks>
-    public static Node MenuSplitButton(MaterialButtonVariant variant, string label, Action onPrimary, string trailingName, VectorPath trailingIcon, MenuEntry[] menuItems, MaterialButtonSize size = MaterialButtonSize.Small, VectorPath? leadingIcon = null) => MaterialSplitButton.CreateMenu(variant, label, onPrimary, trailingName, trailingIcon, menuItems, size, leadingIcon);
+    public static Node MenuSplitButton(
+        MaterialButtonVariant variant,
+        string label,
+        Action onPrimary,
+        string trailingName,
+        VectorPath trailingIcon,
+        MenuEntry[] menuItems,
+        MaterialButtonSize size = MaterialButtonSize.Small,
+        VectorPath? leadingIcon = null) =>
+        MaterialSplitButton.CreateMenu(variant, label, onPrimary, trailingName, trailingIcon, menuItems, size, leadingIcon);
 
     /// <summary>Combines existing action controls with split-button shape geometry at the specified size.</summary>
-    public static Node SplitButton(Node primaryAction, Node trailingAction, MaterialButtonSize size = MaterialButtonSize.Small) => MaterialSplitButton.Create(primaryAction, trailingAction, size);
+    public static Node SplitButton(
+        Node primaryAction,
+        Node trailingAction,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialSplitButton.Create(primaryAction, trailingAction, size);
 
     /// <summary>Creates a toggle button with a label and an optional leading icon.</summary>
     /// <param name="isChecked">Reads the checked state; tracked.</param>
@@ -346,7 +654,19 @@ public static partial class MaterialUI
     /// <param name="look">The container roles and corners, when they are not <see cref="MaterialToggleButtonStyles.Look"/>'s.</param>
     /// <param name="role">The accessibility role, a check box as ToggleButton.kt sets.</param>
     /// <param name="visualAlignment">Where the container sits in its at-least-48-pixel target.</param>
-    public static Node ToggleButton(Func<bool> isChecked, Action<bool> onCheckedChange, string label, MaterialButtonSize size = MaterialButtonSize.Small, VectorPath? icon = null, string? name = null, float? height = null, Func<TextStyleToken>? labelStyle = null, MaterialToggleButtonLook? look = null, SemanticRole role = SemanticRole.CheckBox, Align visualAlignment = Align.Center) => MaterialToggleButton.Create(isChecked, onCheckedChange, label, size, icon, name, height, labelStyle, look, role, visualAlignment);
+    public static Node ToggleButton(
+        Func<bool> isChecked,
+        Action<bool> onCheckedChange,
+        string label,
+        MaterialButtonSize size = MaterialButtonSize.Small,
+        VectorPath? icon = null,
+        string? name = null,
+        float? height = null,
+        Func<TextStyleToken>? labelStyle = null,
+        MaterialToggleButtonLook? look = null,
+        SemanticRole role = SemanticRole.CheckBox,
+        Align visualAlignment = Align.Center) =>
+        MaterialToggleButton.Create(isChecked, onCheckedChange, label, size, icon, name, height, labelStyle, look, role, visualAlignment);
 
     /// <summary>Creates a toggle button around content of the caller's own, such as a clock's hour and minute readout.</summary>
     /// <param name="content">The content, laid out inside the container.</param>
@@ -358,7 +678,17 @@ public static partial class MaterialUI
     /// <param name="look">The container roles and corners, when they are not <see cref="MaterialToggleButtonStyles.Look"/>'s.</param>
     /// <param name="role">The accessibility role, a check box as ToggleButton.kt sets.</param>
     /// <param name="visualAlignment">Where the container sits in its at-least-48-pixel target.</param>
-    public static Node ToggleButton(Node content, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialButtonSize size = MaterialButtonSize.Small, string? name = null, float? height = null, MaterialToggleButtonLook? look = null, SemanticRole role = SemanticRole.CheckBox, Align visualAlignment = Align.Center) => MaterialToggleButton.Create(content, isChecked, onCheckedChange, size, name, height, look, role, visualAlignment);
+    public static Node ToggleButton(
+        Node content,
+        Func<bool> isChecked,
+        Action<bool> onCheckedChange,
+        MaterialButtonSize size = MaterialButtonSize.Small,
+        string? name = null,
+        float? height = null,
+        MaterialToggleButtonLook? look = null,
+        SemanticRole role = SemanticRole.CheckBox,
+        Align visualAlignment = Align.Center) =>
+        MaterialToggleButton.Create(content, isChecked, onCheckedChange, size, name, height, look, role, visualAlignment);
 
     /// <summary>Creates a passive elevated card with app supplied content.</summary>
     public static Node ElevatedCard(Node content) => MaterialCard.Elevated(content);
@@ -374,7 +704,13 @@ public static partial class MaterialUI
     /// <param name="accessibleName">The card's accessible name.</param>
     /// <param name="enabled">Whether the card responds to activation.</param>
     /// <param name="shape">The polygon the card is drawn as, or <see langword="null"/> for the medium corner radius.</param>
-    public static Node ElevatedCard(Node content, Action onClick, string accessibleName, bool enabled = true, MaterialPolygon? shape = null) => MaterialCard.Elevated(content, onClick, accessibleName, enabled, shape);
+    public static Node ElevatedCard(
+        Node content,
+        Action onClick,
+        string accessibleName,
+        bool enabled = true,
+        MaterialPolygon? shape = null) =>
+        MaterialCard.Elevated(content, onClick, accessibleName, enabled, shape);
 
     /// <summary>Creates a passive filled card with app supplied content.</summary>
     public static Node FilledCard(Node content) => MaterialCard.Filled(content);
@@ -390,7 +726,13 @@ public static partial class MaterialUI
     /// <param name="accessibleName">The card's accessible name.</param>
     /// <param name="enabled">Whether the card responds to activation.</param>
     /// <param name="shape">The polygon the card is drawn as, or <see langword="null"/> for the medium corner radius.</param>
-    public static Node FilledCard(Node content, Action onClick, string accessibleName, bool enabled = true, MaterialPolygon? shape = null) => MaterialCard.Filled(content, onClick, accessibleName, enabled, shape);
+    public static Node FilledCard(
+        Node content,
+        Action onClick,
+        string accessibleName,
+        bool enabled = true,
+        MaterialPolygon? shape = null) =>
+        MaterialCard.Filled(content, onClick, accessibleName, enabled, shape);
 
     /// <summary>Creates a passive outlined card with app supplied content.</summary>
     public static Node OutlinedCard(Node content) => MaterialCard.Outlined(content);
@@ -406,29 +748,68 @@ public static partial class MaterialUI
     /// <param name="accessibleName">The card's accessible name.</param>
     /// <param name="enabled">Whether the card responds to activation.</param>
     /// <param name="shape">The polygon the card is drawn as, or <see langword="null"/> for the medium corner radius.</param>
-    public static Node OutlinedCard(Node content, Action onClick, string accessibleName, bool enabled = true, MaterialPolygon? shape = null) => MaterialCard.Outlined(content, onClick, accessibleName, enabled, shape);
+    public static Node OutlinedCard(
+        Node content,
+        Action onClick,
+        string accessibleName,
+        bool enabled = true,
+        MaterialPolygon? shape = null) =>
+        MaterialCard.Outlined(content, onClick, accessibleName, enabled, shape);
 
     /// <summary>Creates an equal-card horizontal carousel with keyboard and scroll snapping.</summary>
     /// <param name="items">Carousel item nodes, in reading order.</param>
     /// <param name="itemWidth">Stable width shared by every card in logical pixels.</param>
     /// <param name="accessibleName">Accessible name for the carousel region.</param>
     /// <param name="itemSpacing">Gap between items.</param>
-    public static Node HorizontalCarousel(Node[] items, float itemWidth = 140, string accessibleName = "Carousel", float itemSpacing = 8) => MaterialCarousel.Horizontal(items, itemWidth, accessibleName, itemSpacing);
+    public static Node HorizontalCarousel(
+        Node[] items,
+        float itemWidth = 140,
+        string accessibleName = "Carousel",
+        float itemSpacing = 8) =>
+        MaterialCarousel.Horizontal(items, itemWidth, accessibleName, itemSpacing);
 
     /// <summary>Horizontal carousel with free scrolling and no settling between scroll positions.</summary>
-    public static Node UncontainedCarousel(Node[] items, float itemWidth = 180, string accessibleName = "Carousel", float itemSpacing = 8) => MaterialCarousel.HorizontalUncontained(items, itemWidth, accessibleName, itemSpacing);
+    public static Node UncontainedCarousel(
+        Node[] items,
+        float itemWidth = 180,
+        string accessibleName = "Carousel",
+        float itemSpacing = 8) =>
+        MaterialCarousel.HorizontalUncontained(items, itemWidth, accessibleName, itemSpacing);
 
     /// <summary>Horizontal carousel with interpolated focal and compact card widths.</summary>
-    public static Node MultiBrowseCarousel(Node[] items, float itemWidth = 180, float compactWidth = 96, string accessibleName = "Carousel", float itemSpacing = 8) => MaterialCarousel.HorizontalMultiBrowse(items, itemWidth, compactWidth, accessibleName, itemSpacing);
+    public static Node MultiBrowseCarousel(
+        Node[] items,
+        float itemWidth = 180,
+        float compactWidth = 96,
+        string accessibleName = "Carousel",
+        float itemSpacing = 8) =>
+        MaterialCarousel.HorizontalMultiBrowse(items, itemWidth, compactWidth, accessibleName, itemSpacing);
 
     /// <summary>Horizontal carousel whose focal card is centered at each stable snap anchor.</summary>
-    public static Node HeroCarousel(Node[] items, float itemWidth = 260, float compactWidth = 120, string accessibleName = "Carousel", float itemSpacing = 8) => MaterialCarousel.HorizontalHero(items, itemWidth, compactWidth, accessibleName, itemSpacing);
+    public static Node HeroCarousel(
+        Node[] items,
+        float itemWidth = 260,
+        float compactWidth = 120,
+        string accessibleName = "Carousel",
+        float itemSpacing = 8) =>
+        MaterialCarousel.HorizontalHero(items, itemWidth, compactWidth, accessibleName, itemSpacing);
 
     /// <summary>Creates an Assist chip for a contextual action.</summary>
-    public static Node AssistChip(string label, Action onClick, VectorPath? leadingIcon = null, VectorPath? trailingIcon = null, bool elevated = false) => MaterialChip.Assist(label, onClick, leadingIcon, trailingIcon, elevated);
+    public static Node AssistChip(
+        string label,
+        Action onClick,
+        VectorPath? leadingIcon = null,
+        VectorPath? trailingIcon = null,
+        bool elevated = false) =>
+        MaterialChip.Assist(label, onClick, leadingIcon, trailingIcon, elevated);
 
     /// <summary>Creates an elevated Assist chip with a surface-container-low fill and level-1 elevation.</summary>
-    public static Node ElevatedAssistChip(string label, Action onClick, VectorPath? leadingIcon = null, VectorPath? trailingIcon = null) => MaterialChip.ElevatedAssist(label, onClick, leadingIcon, trailingIcon);
+    public static Node ElevatedAssistChip(
+        string label,
+        Action onClick,
+        VectorPath? leadingIcon = null,
+        VectorPath? trailingIcon = null) =>
+        MaterialChip.ElevatedAssist(label, onClick, leadingIcon, trailingIcon);
 
     /// <summary>Creates a Filter chip whose checked state is supplied by <paramref name="isSelected"/>.</summary>
     /// <param name="label">Visible and accessible label.</param>
@@ -437,10 +818,23 @@ public static partial class MaterialUI
     /// <param name="leadingIcon">Optional leading icon, commonly a checkmark when selected.</param>
     /// <param name="trailingIcon">Optional decorative trailing icon.</param>
     /// <param name="elevated">Uses the elevated surface treatment when true.</param>
-    public static Node FilterChip(string label, Func<bool> isSelected, Action<bool> onSelectedChange, VectorPath? leadingIcon = null, VectorPath? trailingIcon = null, bool elevated = false) => MaterialChip.Filter(label, isSelected, onSelectedChange, leadingIcon, trailingIcon, elevated);
+    public static Node FilterChip(
+        string label,
+        Func<bool> isSelected,
+        Action<bool> onSelectedChange,
+        VectorPath? leadingIcon = null,
+        VectorPath? trailingIcon = null,
+        bool elevated = false) =>
+        MaterialChip.Filter(label, isSelected, onSelectedChange, leadingIcon, trailingIcon, elevated);
 
     /// <summary>Creates an elevated Filter chip.</summary>
-    public static Node ElevatedFilterChip(string label, Func<bool> isSelected, Action<bool> onSelectedChange, VectorPath? leadingIcon = null, VectorPath? trailingIcon = null) => MaterialChip.ElevatedFilter(label, isSelected, onSelectedChange, leadingIcon, trailingIcon);
+    public static Node ElevatedFilterChip(
+        string label,
+        Func<bool> isSelected,
+        Action<bool> onSelectedChange,
+        VectorPath? leadingIcon = null,
+        VectorPath? trailingIcon = null) =>
+        MaterialChip.ElevatedFilter(label, isSelected, onSelectedChange, leadingIcon, trailingIcon);
 
     /// <summary>Creates an Input chip with explicit selection and a separate trailing removal action.</summary>
     /// <param name="label">Visible and accessible label.</param>
@@ -450,7 +844,14 @@ public static partial class MaterialUI
     /// <param name="removeIcon">The visible glyph for the independent remove button.</param>
     /// <param name="leadingIcon">Optional leading icon.</param>
     /// <remarks>The body and remove actions each reserve a separate 48×48 target, so the label-free minimum width is 96 px. The label and optional leading slot add to that width; use a horizontally scrollable or otherwise sufficiently wide container when needed.</remarks>
-    public static Node InputChip(string label, Func<bool> isSelected, Action<bool> onSelectedChange, Action onRemove, VectorPath removeIcon, VectorPath? leadingIcon = null) => MaterialChip.Input(label, isSelected, onSelectedChange, onRemove, removeIcon, leadingIcon);
+    public static Node InputChip(
+        string label,
+        Func<bool> isSelected,
+        Action<bool> onSelectedChange,
+        Action onRemove,
+        VectorPath removeIcon,
+        VectorPath? leadingIcon = null) =>
+        MaterialChip.Input(label, isSelected, onSelectedChange, onRemove, removeIcon, leadingIcon);
 
     /// <summary>Creates a Suggestion chip for a contextual suggestion.</summary>
     public static Node SuggestionChip(string label, Action onClick, VectorPath? leadingIcon = null) => MaterialChip.Suggestion(label, onClick, leadingIcon);
