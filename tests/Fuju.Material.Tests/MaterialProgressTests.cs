@@ -388,6 +388,21 @@ public sealed class MaterialProgressTests
     }
 
     [TestMethod]
+    public void ProgressIndicatorsHonourCallerSizes()
+    {
+        MaterialProgressNode small = null!, large = null!, wide = null!;
+        using var ui = UITest.Mount(() => Column(
+            small = MaterialUI.CircularProgress(() => 0.5).Width(24).Height(24),
+            large = MaterialUI.CircularProgress(() => 0.5).Width(96).Height(96),
+            wide = MaterialUI.LinearProgress(() => 0.5).Width(320)).Theme(MaterialTheme.Light),
+            new Size(360, 200));
+
+        Assert.AreEqual(new Size(24, 24), small.Bounds.Size, "the official circular range starts at 24");
+        Assert.AreEqual(new Size(96, 96), large.Bounds.Size, "a caller can scale a circular indicator");
+        Assert.AreEqual(320, wide.Bounds.Width, 0.1f, "a linear indicator fills the width it is given");
+    }
+
+    [TestMethod]
     public void WavyProgressAcceptsAmplitudeWavelengthAndSpeed()
     {
         MaterialProgressNode node = MaterialUI.WavyLinearProgress(() => 0.5)

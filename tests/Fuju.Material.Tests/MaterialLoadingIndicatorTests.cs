@@ -37,6 +37,21 @@ public sealed class MaterialLoadingIndicatorTests
     }
 
     [TestMethod]
+    public void LoadingIndicatorsScaleToTheCallersSize()
+    {
+        MaterialLoadingIndicatorNode small = null!, large = null!;
+        using var ui = UITest.Mount(() => Row(
+            small = MaterialUI.ContainedDeterminateLoadingIndicator(() => .5).Width(24).Height(24),
+            large = MaterialUI.ContainedDeterminateLoadingIndicator(() => .5).Width(96).Height(96)).Gap(16)
+            .Theme(MaterialTheme.Light), new Size(160, 120));
+
+        Assert.AreEqual(new Size(24, 24), small.Bounds.Size, "the official loading range starts at 24");
+        Assert.AreEqual(new Size(96, 96), large.Bounds.Size, "a caller can scale the container");
+        Assert.IsTrue(HasColor(ui.Capture(), UITest.BoundsOf(large),
+            MaterialTheme.Light.Get(MaterialColors.PrimaryContainer)), "the scaled container still paints its role");
+    }
+
+    [TestMethod]
     public void CustomLoadingColorsReplaceTheDefaultRoles()
     {
         var colors = new MaterialLoadingIndicatorColors(MaterialColors.OnTertiaryContainer,

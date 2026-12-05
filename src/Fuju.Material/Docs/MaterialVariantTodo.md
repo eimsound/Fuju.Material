@@ -633,9 +633,12 @@ works.
   burst it morphs into.
 - Landed: `SetColors(MaterialLoadingIndicatorColors)` with the shape, container and on-container roles (default primary
   for the shape, primary-container and on-primary-container for the contained form), resolved from the theme at paint.
-  `DefaultDeterminateShapes` now starts from the 18° circle, as the reference's default does.
+  `DefaultDeterminateShapes` now starts from the 18° circle, as the reference's default does. The node also honours a
+  caller's `.Width`/`.Height`; the painter scales the container and the shape's share of it, covering the official
+  24–240 range.
 - Tests: `CustomLoadingColorsReplaceTheDefaultRoles` checks the painted container and shape roles and that the default
-  is gone; the existing determinate endpoint test still passes with the rotated circle.
+  is gone; `LoadingIndicatorsScaleToTheCallersSize` checks 24 and 96 containers; the existing determinate endpoint test
+  still passes with the rotated circle.
 
 ## Phase 10 — smaller gaps
 

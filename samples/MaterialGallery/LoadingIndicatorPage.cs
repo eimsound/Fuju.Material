@@ -25,6 +25,13 @@ sealed partial class LoadingIndicatorPage : Component
             Row(MaterialUI.FilledTonalToggleButton("Right to left", () => RightToLeft, value => RightToLeft = value))
                 .Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight))
             .Gap(8).AlignItems(Align.Start)),
+        Example("Sizes", Column(
+                Text("The container scales from 24 to 240 while the shape keeps its share of it.").Wrap(),
+                Row(
+                    MaterialUI.ContainedDeterminateLoadingIndicator(() => Progress).Width(24).Height(24),
+                    MaterialUI.ContainedDeterminateLoadingIndicator(() => Progress).Width(48).Height(48),
+                    MaterialUI.ContainedDeterminateLoadingIndicator(() => Progress).Width(96).Height(96))
+                    .Gap(16).AlignItems(Align.End)).Gap(12).AlignItems(Align.Start)),
         Example("Colours", Column(
                 Text("The active shape, and the contained form's container and shape, take the caller's roles.").Wrap(),
                 Row(
