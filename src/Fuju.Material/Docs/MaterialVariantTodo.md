@@ -330,7 +330,12 @@ change, not as a separate example.
   `DockedSearchBar` are separate implementations rather than one component with a flag, and the with-gap form is a
   dialog-hosted composable of its own.
 - Missing, in the order they would be worth adding:
-  1. **`SearchBar`**: the field's surface growing and morphing into the window. Its field is one composable that the layout
+  1. **`SearchBar`**: the field's surface growing and morphing into the window. A first attempt (an overlay whose surface
+     takes the field node out of the bar, grows from the bar's bounds to the window and paints its corner from the
+     expansion's progress) was written and then withdrawn: the field moves and the overlay mounts, but painting throws a
+     null reference inside the surface's first frame, so it needs its own focused pass rather than being left half-built.
+     The pieces it needs are known and reusable: `MaterialSearchField` for the field, `MaterialSearchBarState.Progress` for
+     the shape and the content fade, `MaterialSearchBarDefaults` for the corner (28 → square) and the header's 72 dp. Its field is one composable that the layout
      measures once and places in both states, so text and IME state carry across; composing our `MaterialSearchBar` with
      `MaterialFullScreenSearch` instead puts *two* editors on one query and drops keystrokes, which is why the attempt was
      reverted. Doing it properly means `MaterialFullScreenSearch` taking the caller's field node.
