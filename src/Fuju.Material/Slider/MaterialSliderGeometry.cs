@@ -31,6 +31,13 @@ internal static class MaterialSliderGeometry
     internal static float Tick(float fraction, float length, float corner) =>
         corner + (fraction * MathF.Max(0, length - (2 * corner)));
 
+    /// <summary>Measures a child tightly and places it, the way both sliders lay their parts out.</summary>
+    internal static void Place(LayoutChild child, float x, float y, float width, float height)
+    {
+        child.Measure(Constraints.Tight(new Size(MathF.Max(0, width), MathF.Max(0, height))));
+        child.Place(x, y);
+    }
+
     /// <summary>The radii of a segment: the track corner at an end of the track, the inside corner towards a handle.</summary>
     internal static CornerRadii Radii(bool startIsTrackEnd, bool endIsTrackEnd, float alongLength, float thickness,
         bool vertical, float corner, float insideCorner)

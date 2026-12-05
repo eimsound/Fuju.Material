@@ -159,13 +159,13 @@ public sealed class MaterialRangeSliderNode : Layout
             float? center = ReferenceEquals(node, _startThumb) ? low : ReferenceEquals(node, _endThumb) ? high : null;
             if (center is { } along)
             {
-                Place(child, along - (MaterialSliderMetrics.HandleWidth / 2),
+                MaterialSliderGeometry.Place(child, along - (MaterialSliderMetrics.HandleWidth / 2),
                     (own.Height - _metrics.HandleLength) / 2,
                     MaterialSliderMetrics.HandleWidth, _metrics.HandleLength);
             }
             else
             {
-                Place(child, 0, 0, own.Width, own.Height);
+                MaterialSliderGeometry.Place(child, 0, 0, own.Width, own.Height);
             }
         }
 
@@ -177,8 +177,8 @@ public sealed class MaterialRangeSliderNode : Layout
         if (e.Phase == DragPhase.Started)
         {
             float x = e.StartPosition.X;
-            float a = (MaterialSliderMetrics.HandleWidth / 2) + ((float)LowFraction * _travel);
-            float b = (MaterialSliderMetrics.HandleWidth / 2) + ((float)HighFraction * _travel);
+            float a = (MaterialSliderMetrics.HandleWidth / 2) + Axis(LowFraction);
+            float b = (MaterialSliderMetrics.HandleWidth / 2) + Axis(HighFraction);
             if (IsRightToLeft)
             {
                 a = Bounds.Size.Width - a;
@@ -242,11 +242,5 @@ public sealed class MaterialRangeSliderNode : Layout
             SetEnd(SliderMath.Snap(value, _minimum, _maximum, _steps));
         InvalidateOwnLayout();
         _track.InvalidatePaint();
-    }
-
-    private static void Place(LayoutChild child, float x, float y, float width, float height)
-    {
-        child.Measure(Constraints.Tight(new Size(MathF.Max(0, width), MathF.Max(0, height))));
-        child.Place(x, y);
     }
 }

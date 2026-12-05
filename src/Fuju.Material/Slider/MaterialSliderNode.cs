@@ -275,7 +275,7 @@ public sealed class MaterialSliderNode : Layout
             if (ReferenceEquals(child.Node, _valueLabel))
             {
                 float centred = (MaterialSliderMetrics.HandleWidth / 2) + along - (labelSize.Width / 2);
-                Place(child, Math.Clamp(centred, 0, MathF.Max(0, own.Width - labelSize.Width)), 0,
+                MaterialSliderGeometry.Place(child, Math.Clamp(centred, 0, MathF.Max(0, own.Width - labelSize.Width)), 0,
                     labelSize.Width, labelSize.Height);
                 continue;
             }
@@ -285,7 +285,7 @@ public sealed class MaterialSliderNode : Layout
                 float width = vertical ? _metrics.HandleLength : MaterialSliderMetrics.HandleWidth;
                 float height = vertical ? MaterialSliderMetrics.HandleWidth : _metrics.HandleLength;
                 float cross = labelRow + (((own.Height - labelRow) - height) / 2);
-                Place(child,
+                MaterialSliderGeometry.Place(child,
                     vertical ? (own.Width - width) / 2 : along - (width / 2),
                     vertical ? labelRow + along - (height / 2) : cross,
                     width, height);
@@ -293,7 +293,7 @@ public sealed class MaterialSliderNode : Layout
             }
 
             // The track occupies what the label's row leaves.
-            Place(child, 0, labelRow, own.Width, own.Height - labelRow);
+            MaterialSliderGeometry.Place(child, 0, labelRow, own.Width, own.Height - labelRow);
         }
 
         return own;
@@ -372,12 +372,6 @@ public sealed class MaterialSliderNode : Layout
     }
 
     private double Snap(double value) => SliderMath.Snap(value, _minimum, _maximum, _steps);
-
-    private static void Place(LayoutChild child, float x, float y, float width, float height)
-    {
-        child.Measure(Constraints.Tight(new Size(MathF.Max(0, width), MathF.Max(0, height))));
-        child.Place(x, y);
-    }
 
     internal static void Validate(double minimum, double maximum, int steps)
     {

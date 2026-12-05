@@ -1,4 +1,3 @@
-using static Fuju.UI;
 
 namespace Fuju.Material;
 
