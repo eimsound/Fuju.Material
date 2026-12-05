@@ -79,8 +79,8 @@ public sealed class MaterialScrollFieldNode : Layout
         // A wheel is pointed at by its state while it is in the tree: a wheel that is shown again after a form switch has to hear
         // the state again, which a subscription made once in its constructor would not.
         State.TargetChanged += OnTargetChanged;
-        _position = Animated.Create(MathF.Round(State.Position), WindowHost?.Clock);
-        _shown = MathF.Round(State.Position);
+        _position = Animated.Create(MathF.Round(State.TargetPosition), WindowHost?.Clock);
+        _shown = MathF.Round(State.TargetPosition);
         _effect = Effect.Start(() =>
         {
             if (_position is null)

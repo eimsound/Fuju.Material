@@ -13,6 +13,7 @@ public sealed class MaterialScrollFieldState
 {
     private int _selected;
     private float _position;
+    private float _targetPosition;
 
     /// <summary>Creates the state of a field with the given number of options.</summary>
     /// <param name="itemCount">How many options the field scrolls through, at least one.</param>
@@ -23,6 +24,7 @@ public sealed class MaterialScrollFieldState
         ItemCount = itemCount;
         _selected = Wrap(selectedIndex);
         _position = _selected;
+        _targetPosition = _selected;
     }
 
     /// <summary>How many options the field scrolls through.</summary>
@@ -44,6 +46,12 @@ public sealed class MaterialScrollFieldState
     /// <summary>Whether a drag or a snap is moving the wheel.</summary>
     public bool IsScrollInProgress { get; private set; }
 
+    /// <summary>
+    /// Where the wheel was last asked to be, along its unrolled length. A wheel that is put back into the tree starts here rather
+    /// than where it was drawn last: a caller can move it while it is away, and the option it was asked for is the one it shows.
+    /// </summary>
+    internal float TargetPosition => _targetPosition;
+
     /// <summary>Asks the field to move to an option, which it animates to.</summary>
     /// <param name="index">The option, wrapped into the list.</param>
     public void ScrollToOption(int index) => Select(index);
@@ -57,6 +65,7 @@ public sealed class MaterialScrollFieldState
         if (!IsScrollInProgress && wrapped == _selected && MathF.Abs(_position - target) < 0.001f)
             return;
         _selected = wrapped;
+        _targetPosition = target;
         TargetChanged?.Invoke(target);
         SelectedChanged?.Invoke(wrapped);
     }

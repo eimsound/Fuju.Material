@@ -19,11 +19,6 @@ sealed partial class TimePickerPage : Component
     private readonly MaterialTimePickerState _state24 = new(new TimeOnly(9, 30), use24HourClock: true) { Mode = MaterialTimePickerDisplayMode.Input };
     private MaterialTimePickerState ActiveState => Use24Hour ? _state24 : _state12;
 
-    private readonly MaterialTimePickerState _scroll12 = new(new TimeOnly(9, 30), use24HourClock: false)
-    {
-        Mode = MaterialTimePickerDisplayMode.Scroll,
-    };
-
 
     private void SetHourFormat(bool use24Hour)
     {
@@ -56,12 +51,6 @@ sealed partial class TimePickerPage : Component
                 () => MaterialTimePicker.Create(_state24).TestId("time-picker-inline"),
                 () => MaterialTimePicker.Create(_state12).TestId("time-picker-inline")),
             Text(() => "Selected: " + ActiveState.Time.ToString("t", _culture)).TextStyle(MaterialTypography.BodyLarge))
-            .Gap(12).AlignItems(Align.Start)),
-        Example("The scrolling wheel", Column(
-            Text("Material 3's third form: two wheels, hours and minutes, that snap to the option under the line and turn past "
-                    + "their last option into their first.").Wrap().Foreground(MaterialColors.OnSurfaceVariant),
-            MaterialTimePicker.Create(_scroll12).TestId("time-picker-scroll"),
-            Text(() => "Wheel: " + _scroll12.Time.ToString("t", _culture)).TextStyle(MaterialTypography.BodyLarge))
             .Gap(12).AlignItems(Align.Start)),
         Example("Confirm or cancel a dialog draft", Column(
             MaterialButton.FilledTonal("Open time picker dialog", OpenDialog, Icons.Schedule),
