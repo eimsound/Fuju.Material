@@ -184,7 +184,7 @@ public sealed class MaterialProgressTests
 
     private static (float Min, float Max) ContourRadii(MaterialProgressNode node)
     {
-        Point[] points = (Point[])typeof(MaterialProgressNode).GetField("_circularSamples", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(node)!;
+        Point[] points = Diagnostic<Point[]>(node, "LastCircularSamples");
         Rect bounds = UITest.BoundsOf(node);
         float cx = bounds.X + bounds.Width / 2, cy = bounds.Y + bounds.Height / 2;
         float min = float.PositiveInfinity, max = 0;
