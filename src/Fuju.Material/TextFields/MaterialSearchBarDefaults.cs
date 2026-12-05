@@ -70,15 +70,15 @@ public static class MaterialSearchBarDefaults
     /// </summary>
     public const float FieldTrailingInset = 8;
 
-    /// <summary>
-    /// The insets a flat search field sits with: 16 dp in at the start, where its text begins after the leading slot, and
-    /// <see cref="FieldTrailingInset"/> at the end. One value, so a field is inset alike in a bar, in an app bar and grown
-    /// over the window.
-    /// </summary>
-    public static readonly Insets FlatPadding = new(ContentPadding, 0, FieldTrailingInset, 0);
-
     /// <summary>The distance between a search field's content and its surface, from the reference's 16 dp content padding.</summary>
     public const float ContentPadding = 16;
+
+    /// <summary>
+    /// The insets a flat search field sits with: <see cref="ContentPadding"/> in at the start, where its text begins after
+    /// the leading slot, and <see cref="FieldTrailingInset"/> at the end. One value, so a field is inset alike in a bar, in
+    /// an app bar and grown over the window.
+    /// </summary>
+    public static readonly Insets FlatPadding = new(ContentPadding, 0, FieldTrailingInset, 0);
 
     /// <summary>The search surface's role, from SearchBarTokens.ContainerColor.</summary>
     public static readonly ColorToken ContainerColor = MaterialColors.SurfaceContainerHigh;

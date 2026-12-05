@@ -5,27 +5,6 @@ using static Fuju.UI;
 namespace Fuju.Material;
 
 /// <summary>
-/// The layout a search header uses: a leading slot, and the field beside it. The arrangement itself is
-/// <see cref="MaterialSearchLayout"/>'s, shared with the closed bar's pill, so both put the field in the same place.
-/// </summary>
-internal sealed class SearchHeaderLayout : Layout
-{
-    private readonly Node _lead;
-
-    internal SearchHeaderLayout(Node lead, Node field)
-    {
-        ArgumentNullException.ThrowIfNull(lead);
-        ArgumentNullException.ThrowIfNull(field);
-        _lead = lead;
-        AddChild(lead);
-        AddChild(field);
-    }
-
-    protected override Size Arrange(LayoutChildren children, Constraints constraints) =>
-        MaterialSearchLayout.Arrange(children, constraints, _lead);
-}
-
-/// <summary>
 /// The header a search shows above its results: SearchBar.kt's expanded search leads with Back — which dismisses it — and
 /// its height is <c>SearchViewTokens.FullScreenHeaderContainerHeight</c>, 72 dp, taller than the 56 dp field it holds.
 /// </summary>
@@ -68,6 +47,6 @@ internal static class MaterialSearchHeader
         // FullScreenHeaderContainerHeight once it is open.
         // Source: SearchBar.kt, SearchBarLayout: the input field is measured at the collapsed height (56) and placed inside
         // the surface with the vertical padding that grows with the expansion, the leading icon's slot beside it.
-        return new SearchHeaderLayout(lead, field);
+        return new MaterialSearchHeaderLayout(lead, field);
     }
 }

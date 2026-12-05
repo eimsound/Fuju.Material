@@ -2,17 +2,6 @@ using Fuju.Animation;
 
 namespace Fuju.Material;
 
-/// <summary>Whether a search bar is showing its results.</summary>
-/// <remarks>The names are the reference's <c>SearchBarValue</c>.</remarks>
-public enum MaterialSearchBarValue
-{
-    /// <summary>The bar is its field alone.</summary>
-    Collapsed,
-
-    /// <summary>The bar shows its results.</summary>
-    Expanded,
-}
-
 /// <summary>
 /// A search bar's expansion, as the reference's <c>SearchBarState</c> holds it: a target the caller asks for, the value
 /// the bar has reached, the progress between them, and the two moves that change it.
