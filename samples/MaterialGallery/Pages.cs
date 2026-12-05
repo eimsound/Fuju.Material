@@ -919,6 +919,16 @@ sealed partial class AppBarsPage : Component
             Example("Small app bar",
                 Column(MaterialAppBar.Small(Text("Inbox").TextStyle(MaterialTypography.TitleLarge),
                     actions: MaterialButton.Text("Save", () => Saves++)), Text(() => $"Saved: {Saves}"))),
+            Example("Centred small app bar",
+                Column(
+                    Text("The title is centred in the bar; the navigation icon and the actions flank it, and a wider slot "
+                        + "narrows the title instead of moving it.").Wrap(),
+                    MaterialAppBar.SmallCentered(Text("Inbox").TextStyle(MaterialTypography.TitleLarge),
+                        navigation: MaterialIconButton.Standard("Back", Icons.ArrowBack, () => { }),
+                        actions: Row(
+                            MaterialIconButton.Standard("More", Icons.MoreVert, () => { }),
+                            MaterialIconButton.Standard("Save", Icons.ArrowBack, () => Saves++)).Gap(4)),
+                    Text(() => $"Saved: {Saves}")).Gap(12).AlignItems(Align.Stretch)),
             Example("Medium flexible app bar with two title slots",
                 Column(MaterialAppBar.MediumFlexibleWithTitles(
                         Text("Library collection").TextStyle(MaterialTypography.HeadlineSmall),

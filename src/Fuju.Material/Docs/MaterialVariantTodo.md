@@ -284,11 +284,15 @@ change, not as a separate example.
   and animation flag, the surface-container tone with a rounded corner, a toggle heading back, and an out-of-range value
   refused). The modal form keeps its own tests.
 
-### [ ] App bar: centred small title
-- Reference: `AppBar.kt` `CenterAlignedTopAppBar`.
-- Plan: `MaterialAppBar.SmallCentered(...)`; title centred between navigation and actions, collapsing behaviour
-  unchanged.
-- Tests: the title stays centred when the leading slot's width changes; RTL mirrors the slots.
+### [x] App bar: centred small title
+- Reference: `AppBar.kt`'s `CenterAlignedTopAppBar`, with `TopAppBarHorizontalPadding` 4 and the flexible title inset.
+- Landed: `MaterialAppBar.SmallCentered(...)`. A small layout places the title at the bar's own centre first and then the
+  navigation icon and actions over it at the two ends, so a wider slot narrows the title rather than moving it; both slots
+  keep their own heights. `CollapsedHeight` (64), `HorizontalPadding` (4) and `SlotReserve` (a 48 dp icon plus the title's
+  inset) sit on the control, named for their source.
+- Tests: `TheCentredAppBarsTitleKeepsItsCentreWhateverTheSlotsWeigh` (a 48 dp and a 120 dp navigation slot leave the
+  title's centre unchanged, with the slots at the bar's padding) and
+  `TheCentredAppBarMirrorsItsSlotsInRightToLeftLayout`.
 
 ### [ ] App bar row/column
 - Reference: `AppBarRow.kt`, `AppBarColumn.kt`, `AppBarDsl.kt`.

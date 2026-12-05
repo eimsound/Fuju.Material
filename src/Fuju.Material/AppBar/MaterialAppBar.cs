@@ -52,9 +52,37 @@ public sealed class MaterialAppBarScrollBehavior
 public static class MaterialAppBar
 {
     private static readonly Easing TopTitleAlphaEasing = Easing.CubicBezier(0.8f, 0, 0.8f, 0.15f); // Source: pinned AppBar.kt.
+    /// <summary>The small bar's height, from AppBar.kt's TopAppBarDefaults.TopAppBarExpandedHeight.</summary>
+    public const float CollapsedHeight = 64;
+
+    /// <summary>The bar's own horizontal padding, from AppBar.kt's TopAppBarHorizontalPadding.</summary>
+    public const float HorizontalPadding = 4;
+
+    /// <summary>The room a slot keeps beside the centred title: a 48 dp navigation icon plus the title's 16 dp inset.</summary>
+    public const float SlotReserve = 56;
+
     /// <summary>Creates the 64-pixel small app bar with navigation, actions, and a title that an optional search field replaces.</summary>
     public static Node Small(Node title, Node? navigation = null, Node? actions = null, Node? search = null,
         string accessibleName = "App bar") => Build(title, navigation, actions, search, 64, 64, null, accessibleName);
+
+    /// <summary>
+    /// Creates the 64-pixel small app bar whose title is centred in the bar, with the navigation icon and the actions
+    /// flanking it: AppBar.kt's <c>CenterAlignedTopAppBar</c>. The title keeps its centre wherever the two slots end, and
+    /// the slots keep their own heights.
+    /// </summary>
+    /// <param name="title">The title, centred in the bar.</param>
+    /// <param name="navigation">The navigation icon at the bar's start, or <see langword="null"/>.</param>
+    /// <param name="actions">The actions at the bar's end, or <see langword="null"/>.</param>
+    /// <param name="accessibleName">The toolbar's name.</param>
+    public static Node SmallCentered(Node title, Node? navigation = null, Node? actions = null,
+        string accessibleName = "App bar")
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
+        return new CentredLayout(title, navigation, actions).MinHeight(CollapsedHeight)
+            .Background(MaterialColors.Surface).Foreground(MaterialColors.OnSurface)
+            .Role(SemanticRole.Toolbar).AccessibleName(accessibleName);
+    }
 
     /// <summary>Creates a medium flexible app bar, collapsing from 112 pixels to the 64-pixel small bar.</summary>
     public static Node MediumFlexible(Node title, Node? navigation = null, Node? actions = null, Node? subtitle = null,
@@ -98,6 +126,51 @@ public static class MaterialAppBar
         return root
             .Background(MaterialColors.Surface).Foreground(MaterialColors.OnSurface)
             .Role(SemanticRole.Toolbar).AccessibleName(name);
+    }
+
+    /// <summary>
+    /// A bar whose title is centred in the whole bar while the two slots sit at its ends, which is what
+    /// AppBar.kt's <c>CenterAlignedTopAppBar</c> lays out: the title is centred first and the slots are placed over it, so
+    /// a wider navigation icon narrows the title rather than moving it.
+    /// </summary>
+    private sealed class CentredLayout : Layout
+    {
+        private const int TitleIndex = 0, NavigationIndex = 1, ActionsIndex = 2;
+        private readonly bool _hasNavigation, _hasActions;
+
+        internal CentredLayout(Node title, Node? navigation, Node? actions)
+        {
+            _hasNavigation = navigation is not null;
+            _hasActions = actions is not null;
+            AddChild(title);
+            AddChild(navigation ?? Spacer());
+            AddChild(actions ?? Spacer());
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            float width = constraints.HasBoundedWidth ? constraints.MaxWidth : children[TitleIndex].Measure(constraints).Width;
+            float height = constraints.HasBoundedHeight ? constraints.MaxHeight : CollapsedHeight;
+            Size size = constraints.Constrain(new Size(width, height));
+            children[TitleIndex].Measure(new Constraints(0, Math.Max(0, width - (2 * (HorizontalPadding + SlotReserve))), 0, size.Height));
+            Size title = children[TitleIndex].Size;
+            children[TitleIndex].Place((size.Width - title.Width) / 2, Math.Max(0, (size.Height - title.Height) / 2));
+            if (_hasNavigation)
+            {
+                children[NavigationIndex].Measure(new Constraints(0, size.Width / 2, 0, size.Height));
+                children[NavigationIndex].Place(HorizontalPadding,
+                    Math.Max(0, (size.Height - children[NavigationIndex].Size.Height) / 2));
+            }
+
+            if (_hasActions)
+            {
+                children[ActionsIndex].Measure(new Constraints(0, size.Width / 2, 0, size.Height));
+                children[ActionsIndex].Place(size.Width - HorizontalPadding - children[ActionsIndex].Size.Width,
+                    Math.Max(0, (size.Height - children[ActionsIndex].Size.Height) / 2));
+            }
+
+            return size;
+        }
     }
 
     private sealed class FlexibleLayout : Layout

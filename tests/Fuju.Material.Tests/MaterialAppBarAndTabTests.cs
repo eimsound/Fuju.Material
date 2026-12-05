@@ -296,4 +296,44 @@ public sealed class MaterialAppBarAndTabTests
             "arrow selection explicitly reveals the selected item through Scroller.BringIntoView");
     }
 
+
+    [TestMethod]
+    public void TheCentredAppBarsTitleKeepsItsCentreWhateverTheSlotsWeigh()
+    {
+        foreach (float navigationWidth in new[] { 48f, 120f })
+        {
+            Node navigation = Stack().Width(navigationWidth).Height(48).TestId("navigation");
+            Node actions = Stack().Width(96).Height(48).TestId("actions");
+            Node bar = MaterialAppBar.SmallCentered(Text("Title"), navigation, actions).TestId("bar");
+            using UITest ui = UITest.Mount(() => Column(bar).Width(600).Theme(MaterialTheme.Light), new Size(600, 140));
+            ui.RunUntilIdle();
+
+            Rect bounds = UITest.BoundsOf(bar);
+            Rect title = UITest.BoundsOf(ui.FindByText("Title"));
+            Assert.AreEqual(bounds.X + (bounds.Width / 2), title.X + (title.Width / 2), 1f,
+                $"a title is centred in the bar whatever the navigation slot's {navigationWidth} dp costs");
+            Assert.AreEqual(bounds.X + MaterialAppBar.HorizontalPadding, UITest.BoundsOf(navigation).X, 1f,
+                "and the navigation slot sits at the bar's own padding");
+            Assert.AreEqual(bounds.Right - MaterialAppBar.HorizontalPadding, UITest.BoundsOf(actions).Right, 1f,
+                "with the actions at the other end");
+        }
+    }
+
+    [TestMethod]
+    public void TheCentredAppBarMirrorsItsSlotsInRightToLeftLayout()
+    {
+        Node navigation = Stack().Width(48).Height(48).TestId("navigation");
+        Node actions = Stack().Width(96).Height(48).TestId("actions");
+        Node bar = MaterialAppBar.SmallCentered(Text("Title"), navigation, actions).TestId("bar");
+        using UITest ui = UITest.Mount(
+            () => Column(bar.Direction(LayoutDirection.RightToLeft)).Width(600).Theme(MaterialTheme.Light),
+            new Size(600, 140));
+        ui.RunUntilIdle();
+
+        Rect bounds = UITest.BoundsOf(bar);
+        Rect title = UITest.BoundsOf(ui.FindByText("Title"));
+        Assert.AreEqual(bounds.X + (bounds.Width / 2), title.X + (title.Width / 2), 1f, "the title stays centred");
+        Assert.AreEqual(bounds.Right - MaterialAppBar.HorizontalPadding, UITest.BoundsOf(navigation).Right, 1f,
+            "and the navigation slot moves to the mirrored start, on the right");
+    }
 }
