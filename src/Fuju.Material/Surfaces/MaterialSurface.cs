@@ -28,6 +28,8 @@ public sealed class MaterialSurfaceNode : Layout
     private Elevation _shadow;
     private float _borderWidth;
     private ColorToken _borderColor = MaterialColors.OutlineVariant;
+    private MaterialPolygon? _shape;
+    private readonly PathBuilder _path = new();
 
     internal MaterialSurfaceNode(Node content)
     {
@@ -67,6 +69,25 @@ public sealed class MaterialSurfaceNode : Layout
         InvalidatePaint();
         return this;
     }
+
+    /// <summary>
+    /// Draws the surface as a polygon from <see cref="MaterialShapes"/> — or one of the caller's own — instead of a rounded
+    /// rectangle. The polygon is fitted to the surface's box, so the same shape draws at any size.
+    /// </summary>
+    /// <remarks>
+    /// The shape is the surface's fill and border; the content inside is laid out as it was, so content that must not show
+    /// outside the shape belongs inside the surface's padding. <see cref="Corner"/> is ignored while a shape is set.
+    /// </remarks>
+    /// <param name="shape">The polygon to draw, or <see langword="null"/> to go back to a rounded rectangle.</param>
+    public MaterialSurfaceNode Shape(MaterialPolygon? shape)
+    {
+        _shape = shape;
+        InvalidatePaint();
+        return this;
+    }
+
+    /// <summary>The polygon the surface is drawn as, or <see langword="null"/> for a rounded rectangle.</summary>
+    public MaterialPolygon? Polygon => _shape;
 
     /// <summary>Sets the corner the surface is drawn with; a square surface by default.</summary>
     /// <param name="corner">The corner radius token, such as <see cref="MaterialCorners.Large"/>.</param>
@@ -136,6 +157,16 @@ public sealed class MaterialSurfaceNode : Layout
 
         Color fill = Tonal(context.Theme.Get(_fill), context.Theme.Get(MaterialColors.SurfaceTint),
             context.Theme.Get(_tonal), context.Theme.Get(MaterialColors.Surface));
+        if (_shape is { } shape)
+        {
+            _path.Clear();
+            shape.AddTo(_path, new Rect(0, 0, size.Width, size.Height));
+            context.FillPath(_path, default, 1, fill);
+            if (_borderWidth > 0)
+                context.StrokePath(_path, default, 1, context.Theme.Get(_borderColor), _borderWidth);
+            return;
+        }
+
         Color border = _borderWidth > 0 ? context.Theme.Get(_borderColor) : default;
         context.FillQuad(new Rect(0, 0, size.Width, size.Height), fill, border,
             new Edges(_borderWidth), new CornerRadii(context.Theme.Get(_corner)));

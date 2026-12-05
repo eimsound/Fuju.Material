@@ -379,5 +379,64 @@ public sealed class MaterialShapesTests
 
         return worst;
     }
+
+    [TestMethod]
+    public void ASurfaceCanBeDrawnAsAShape()
+    {
+        AppTheme.ReducesMotion = true;
+        MaterialSurfaceNode shaped = null!, square = null!;
+        using var ui = UITest.Mount(
+            () => Row(
+                    shaped = MaterialSurface.Create(Stack()).Width(60).Height(60)
+                        .Fill(MaterialColors.PrimaryContainer).Shape(MaterialShapes.Heart),
+                    square = MaterialSurface.Create(Stack()).Width(60).Height(60)
+                        .Fill(MaterialColors.PrimaryContainer)).Gap(20).Padding(10)
+                .AlignItems(Align.Start).Theme(MaterialTheme.Light),
+            new Size(220, 90));
+        ui.RunUntilIdle();
+        Image shot = ui.Capture();
+        Rect heart = shaped.Bounds, box = square.Bounds;
+
+        // The shape is its fill: the middle is painted, and the corners of its box are not, where the square beside it is
+        // painted to its corners.
+        Assert.IsTrue(IsPainted(shot, heart.X + 30, heart.Y + 30), "the surface is filled in the middle of the shape");
+        Assert.IsFalse(IsPainted(shot, heart.X + 1, heart.Y + 1), "a heart does not reach the corners of its box");
+        Assert.IsTrue(IsPainted(shot, box.X + 1, box.Y + 1), "while a square surface does reach its own");
+
+        // A heart's top middle dips: the lobes reach the top of the box, and the dip between them does not.
+        Assert.IsTrue(IsPainted(shot, heart.X + 30, heart.Y + 26), "the middle of the shape is painted");
+        Assert.IsFalse(IsPainted(shot, heart.X + 30, heart.Y + 6), "while the dip between the lobes leaves its top clear");
+    }
+
+    [TestMethod]
+    public void AShapedSurfaceStillTakesABorder()
+    {
+        AppTheme.ReducesMotion = true;
+        MaterialSurfaceNode shaped = null!;
+        using var ui = UITest.Mount(
+            () => shaped = MaterialSurface.Create(Stack()).Width(60).Height(60)
+                .Fill(MaterialColors.Surface).Shape(MaterialShapes.Pill).Border(2, MaterialColors.Outline),
+            new Size(90, 90));
+        ui.RunUntilIdle();
+        Image shot = ui.Capture();
+        Rect bounds = shaped.Bounds;
+
+        // The pill's outline runs along its left edge at mid height, where the fill has not reached the very edge.
+        int border = 0;
+        for (int x = (int)bounds.X; x < (int)(bounds.X + 4); x++)
+        for (int y = (int)(bounds.Y + 20); y < (int)(bounds.Y + 40); y++)
+            if (shot[x, y].R < 200)
+                border++;
+        Assert.IsTrue(border > 10, $"the border is drawn along the shape's edge, found {border} inked pixels");
+    }
+
+    /// <summary>Whether a pixel differs from the window's own background, which the surfaces are painted over.</summary>
+    private static bool IsPainted(Image image, float x, float y)
+    {
+        Pixel background = image[1, 1];
+        Pixel pixel = image[(int)x, (int)y];
+        return Math.Abs(pixel.R - background.R) > 4 || Math.Abs(pixel.G - background.G) > 4 ||
+            Math.Abs(pixel.B - background.B) > 4;
+    }
 }
 
