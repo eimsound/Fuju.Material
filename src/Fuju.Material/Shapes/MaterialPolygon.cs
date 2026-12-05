@@ -297,6 +297,15 @@ public sealed class MaterialPolygon
         return Cubics.Count == 0 ? default : new Rect(minX, minY, maxX - minX, maxY - minY);
     }
 
+    /// <summary>The box the outline itself covers, from the curves' extremes rather than their control points.</summary>
+    public Rect TightBounds()
+    {
+        MaterialBounds bounds = default;
+        foreach (MaterialPolygonCubic cubic in Cubics)
+            bounds = cubic.IncludeTightBounds(bounds);
+        return bounds.ToRect();
+    }
+
     /// <summary>
     /// The radius of the smallest circle around the centre that holds the shape in any rotation, from
     /// <c>calculateMaxBounds</c>: the furthest any anchor or curve midpoint lies from the centre.

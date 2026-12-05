@@ -184,19 +184,25 @@ public sealed class MaterialLoadingIndicatorTests
             ("the reference's loop", MaterialLoadingIndicator.DefaultShapes),
         ];
 
+        float[] progresses = [0f, 0.25f, 0.5f, 0.75f, 1f];
         foreach ((string name, IReadOnlyList<MaterialPolygon> shapes) in sequences)
         {
-            MaterialLoadingIndicatorNode node = null!;
-            using UITest ui = UITest.Mount(
-                () => Stack(node = MaterialLoadingIndicator.Determinate(static () => .5, "Loading", shapes))
-                    .Theme(MaterialTheme.Light),
-                new Size(80, 80));
-            Image frame = ui.Capture();
-            Rect bounds = node.Bounds;
-            (float Left, float Top, float Right, float Bottom) ink = Ink(frame, bounds);
-            float centreX = (ink.Left + ink.Right) / 2, centreY = (ink.Top + ink.Bottom) / 2;
-            Assert.AreEqual(bounds.X + (bounds.Width / 2), centreX, 1f, $"{name} is centred across the indicator");
-            Assert.AreEqual(bounds.Y + (bounds.Height / 2), centreY, 1f, $"{name} is centred down the indicator");
+            foreach (float progress in progresses)
+            {
+                MaterialLoadingIndicatorNode node = null!;
+                using UITest ui = UITest.Mount(
+                    () => Stack(node = MaterialLoadingIndicator.Determinate(() => progress, "Loading", shapes))
+                        .Theme(MaterialTheme.Light),
+                    new Size(80, 80));
+                Image frame = ui.Capture();
+                Rect bounds = node.Bounds;
+                (float Left, float Top, float Right, float Bottom) ink = Ink(frame, bounds);
+                float centreX = (ink.Left + ink.Right) / 2, centreY = (ink.Top + ink.Bottom) / 2;
+                Assert.AreEqual(bounds.X + (bounds.Width / 2), centreX, 1f,
+                    $"{name} is centred across the indicator at {progress}");
+                Assert.AreEqual(bounds.Y + (bounds.Height / 2), centreY, 1f,
+                    $"{name} is centred down the indicator at {progress}");
+            }
         }
     }
 

@@ -41,6 +41,48 @@ public readonly struct MaterialPolygonCubic : IEquatable<MaterialPolygonCubic>
         Distance(Anchor0, Control0) < Tolerance &&
         Distance(Anchor0, Control1) < Tolerance;
 
+    /// <summary>
+    /// The box the curve itself covers, from its ends and its extremes rather than its control points, which is what a
+    /// canvas reports for a drawn path: a rounded corner's controls sit outside the curve they shape.
+    /// </summary>
+    internal MaterialBounds IncludeTightBounds(MaterialBounds bounds)
+    {
+        bounds = bounds.Include(Anchor0).Include(Anchor1);
+        Span<float> roots = stackalloc float[2];
+        int count = Extrema(Anchor0.X, Control0.X, Control1.X, Anchor1.X, roots);
+        for (int i = 0; i < count; i++)
+            bounds = bounds.Include(PointOnCurve(roots[i]));
+        count = Extrema(Anchor0.Y, Control0.Y, Control1.Y, Anchor1.Y, roots);
+        for (int i = 0; i < count; i++)
+            bounds = bounds.Include(PointOnCurve(roots[i]));
+        return bounds;
+    }
+
+    /// <summary>Where the curve turns around, which is where its box reaches furthest along an axis.</summary>
+    private static int Extrema(float p0, float p1, float p2, float p3, Span<float> roots)
+    {
+        // The derivative of a cubic is a quadratic: 3[(p1-p0)(1-t)^2 + 2(p2-p1)(1-t)t + (p3-p2)t^2].
+        float a = -p0 + (3 * p1) - (3 * p2) + p3;
+        float b = 2 * (p0 - (2 * p1) + p2);
+        float c = p1 - p0;
+        if (MathF.Abs(a) < 1e-6f)
+            return MathF.Abs(b) > 1e-6f ? Add(-c / b, roots, 0) : 0;
+
+        float discriminant = (b * b) - (4 * a * c);
+        if (discriminant < 0)
+            return 0;
+        float root = MathF.Sqrt(discriminant);
+        int found = Add((-b + root) / (2 * a), roots, 0);
+        return Add((-b - root) / (2 * a), roots, found);
+    }
+
+    private static int Add(float t, Span<float> roots, int found)
+    {
+        if (t > 0 && t < 1)
+            roots[found++] = t;
+        return found;
+    }
+
     /// <summary>Whether the curve is a straight line, which the reference draws for an unrounded corner's edge.</summary>
     internal bool IsStraight => Distance(Anchor0, Anchor1) < Tolerance;
 

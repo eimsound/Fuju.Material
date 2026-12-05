@@ -189,22 +189,37 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
         float rotation = state.morphRotation + state.globalRotation;
         float radians = rotation * MathF.PI / 180, sin = MathF.Sin(radians), cos = MathF.Cos(radians);
         IReadOnlyList<MaterialPolygonCubic> cubics = _morphs[state.index].CubicsAt(state.morph);
-        // The frame is centred on the outline it is drawing, as LoadingIndicator.kt's processPath does: a shape whose own
-        // centre is not the middle of its box — a pentagon's bounds are not centred on its middle — would otherwise orbit as
-        // the indicator turns.
-        Rect frame = CubicBounds(cubics);
+        // The frame is placed by its own middle, as LoadingIndicator.kt's processPath does, and then centred again once it has
+        // turned: a shape whose middle is not the middle of its box — a pentagon's bounds are not centred on its centre — would
+        // otherwise orbit, and turning it about the box's middle would let a lopsided frame drift off centre. Ours: the
+        // second centring, which the reference leaves to the canvas's own rotation.
+        Rect frame = TightBounds(cubics);
         float middleX = frame.X + (frame.Width / 2), middleY = frame.Y + (frame.Height / 2);
-        _path.Clear();
+        var placed = new MaterialPolygonCubic[cubics.Count];
+        MaterialBounds turned = default;
         for (int i = 0; i < cubics.Count; i++)
         {
             MaterialPolygonCubic cubic = cubics[i];
-            Transform(cubic.Anchor0, activeScale, width / 2, height / 2, sin, cos, out float ax, out float ay, middleX, middleY);
-            Transform(cubic.Control0, activeScale, width / 2, height / 2, sin, cos, out float c0x, out float c0y, middleX, middleY);
-            Transform(cubic.Control1, activeScale, width / 2, height / 2, sin, cos, out float c1x, out float c1y, middleX, middleY);
-            Transform(cubic.Anchor1, activeScale, width / 2, height / 2, sin, cos, out float bx, out float by, middleX, middleY);
+            Transform(cubic.Anchor0, activeScale, width / 2, height / 2, sin, cos, middleX, middleY, out float ax, out float ay);
+            Transform(cubic.Control0, activeScale, width / 2, height / 2, sin, cos, middleX, middleY, out float c0x, out float c0y);
+            Transform(cubic.Control1, activeScale, width / 2, height / 2, sin, cos, middleX, middleY, out float c1x, out float c1y);
+            Transform(cubic.Anchor1, activeScale, width / 2, height / 2, sin, cos, middleX, middleY, out float bx, out float by);
+            placed[i] = new MaterialPolygonCubic(
+                new Point(ax, ay), new Point(c0x, c0y), new Point(c1x, c1y), new Point(bx, by));
+            turned = placed[i].IncludeTightBounds(turned);
+        }
+
+        Rect turnedBounds = turned.ToRect();
+        float shiftX = (width / 2) - (turnedBounds.X + (turnedBounds.Width / 2));
+        float shiftY = (height / 2) - (turnedBounds.Y + (turnedBounds.Height / 2));
+        _path.Clear();
+        for (int i = 0; i < placed.Length; i++)
+        {
+            MaterialPolygonCubic cubic = placed[i];
             if (i == 0)
-                _path.MoveTo(ax, ay);
-            _path.CubicTo(c0x, c0y, c1x, c1y, bx, by);
+                _path.MoveTo(cubic.Anchor0.X + shiftX, cubic.Anchor0.Y + shiftY);
+            _path.CubicTo(cubic.Control0.X + shiftX, cubic.Control0.Y + shiftY,
+                cubic.Control1.X + shiftX, cubic.Control1.Y + shiftY, cubic.Anchor1.X + shiftX, cubic.Anchor1.Y + shiftY);
         }
 
         _path.Close();
@@ -249,34 +264,24 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
         return 1 - MathF.Exp(-SpringDamping * omega * seconds) * (MathF.Cos(damped * seconds) + coefficient * MathF.Sin(damped * seconds));
     }
 
-    /// <summary>The box an outline covers, from its anchors and control points, as a path's own bounds are.</summary>
-    private static Rect CubicBounds(IReadOnlyList<MaterialPolygonCubic> cubics)
+    /// <summary>
+    /// The box an outline covers as it is drawn, from the curves' extremes: a canvas reports a path's tight bounds, and a
+    /// rounded corner's control points lie outside the curve they shape.
+    /// </summary>
+    private static Rect TightBounds(IReadOnlyList<MaterialPolygonCubic> cubics)
     {
-        if (cubics.Count == 0)
-            return default;
-        float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+        MaterialBounds bounds = default;
         foreach (MaterialPolygonCubic cubic in cubics)
-        {
-            Include(cubic.Anchor0); Include(cubic.Control0); Include(cubic.Control1); Include(cubic.Anchor1);
-        }
-
-        return new Rect(minX, minY, maxX - minX, maxY - minY);
-
-        void Include(Point point)
-        {
-            minX = MathF.Min(minX, point.X);
-            minY = MathF.Min(minY, point.Y);
-            maxX = MathF.Max(maxX, point.X);
-            maxY = MathF.Max(maxY, point.Y);
-        }
+            bounds = cubic.IncludeTightBounds(bounds);
+        return bounds.ToRect();
     }
 
     /// <summary>
     /// Places a point of the outline in the box: scaled about the outline's own middle, then turned about the box's middle, as
     /// the reference scales the path and turns the canvas.
     /// </summary>
-    private static void Transform(Point point, float scale, float cx, float cy, float sin, float cos, out float x,
-        out float y, float middleX, float middleY)
+    private static void Transform(Point point, float scale, float cx, float cy, float sin, float cos,
+        float middleX, float middleY, out float x, out float y)
     {
         float dx = (point.X - middleX) * scale, dy = (point.Y - middleY) * scale;
         x = cx + (dx * cos) - (dy * sin);
