@@ -82,10 +82,15 @@ internal sealed class MaterialProgressPainter
     private static readonly Easing CircularProgressEasing = Easing.CubicBezier(0.2f, 0, 0, 1); // Source: MotionTokens.EasingStandardCubicBezier.
 
     // A bounded 128-segment PathMeasure approximation, as the reference's own contour cache.
+    private const int CircularSampleCapacity = 2048;
     private readonly PathBuilder _path = new();
-    private readonly float[] _circularArcLengths = new float[129];
-    private readonly Point[] _circularSamples = new Point[129];
+    private readonly float[] _circularArcLengths = new float[CircularSampleCapacity];
+    private readonly Point[] _circularSamples = new Point[CircularSampleCapacity];
+    private int _circularSampleCount;
     private int _circularVertexCount;
+    private MaterialPolygon? _circularStar;
+    private int _circularStarVertices;
+    private float _circularStarAmplitude;
     private MaterialProgressPaintState _state;
 
     private double Shown => _state.Shown;
@@ -105,7 +110,7 @@ internal sealed class MaterialProgressPainter
     private float CapGap => Gap + (Cap == StrokeCap.Butt ? 0 : Thickness);
 
     /// <summary>The contour points the last wavy circle measured, for tests and diagnostics.</summary>
-    internal Point[] CircularSamples => _circularSamples;
+    internal Point[] CircularSamples => _circularSamples.AsSpan(0, _circularSampleCount).ToArray();
 
     internal Point LastCircularActiveStart { get; private set; }
     internal Point LastCircularActiveEnd { get; private set; }
@@ -281,25 +286,43 @@ internal sealed class MaterialProgressPainter
         float start = Indeterminate ? 0 : -90;
         float sweep = Indeterminate ? IndeterminateSweep(out start) : (float)(Shown * 360);
 
-        float progressFraction = sweep / 360;
+        float progressFraction = Math.Clamp(sweep / 360, 0, 1);
         float wavelength = float.IsNaN(_state.WaveLength) ? CircularWaveLength : _state.WaveLength;
         float phase = Phase(wavelength);
+        float amplitude = Indeterminate ? 1 : WaveAmplitude;
+        float contourLength = MathF.Tau * radius;
+        float progressDistance = progressFraction * contourLength;
+        Point activeStart = default, activeEnd = default;
         if (Wavy)
         {
-            sweep = CircularSweepForLength(cx, cy, radius, start, WaveAmplitude, phase, sweep / 360, wavelength);
+            _circularVertexCount = Math.Max(5, (int)MathF.Round(MathF.Tau * radius / wavelength));
+            int count = BuildCircularStar(_circularVertexCount, AmplitudeScale * amplitude, phase, start, cx, cy, radius);
+            contourLength = _circularArcLengths[count - 1];
+            progressDistance = progressFraction * contourLength;
+            float waveOffset = phase * contourLength / _circularVertexCount;
+            (activeStart, activeEnd) = CircularStarEnds(count, progressDistance, waveOffset);
+            LastCircularProgressContourLength = contourLength;
+            LastCircularProgressLength = progressDistance;
+            LastCircularWaveShiftDegrees = _circularVertexCount > 0 ? phase * 360f / _circularVertexCount : 0;
+        }
+        else
+        {
+            LastCircularProgressContourLength = contourLength;
+            LastCircularProgressLength = progressDistance;
+            LastCircularWaveShiftDegrees = 0;
+            activeStart = CircularPoint(cx, cy, radius, start, 0, 0, 5);
+            activeEnd = CircularPoint(cx, cy, radius, start + sweep, 0, 0, 5);
         }
 
         // Compose's cache measures the progress and circular track independently. Progress is
         // trimmed by its own contour fraction; the track starts at endProgress * trackLength,
         // then omits gapSize + two round-cap radii. Keep those distances separate here too.
         float trackLength = MathF.Tau * radius;
-        float progressPathLength = Wavy ? _circularArcLengths[128] : trackLength;
-        float progressDistance = Math.Clamp(progressFraction, 0, 1) * progressPathLength;
         float trackGapSize = MathF.Min(progressDistance, Gap);
         float capInset = Cap == StrokeCap.Butt ? 0 : MathF.Min(progressDistance, stroke / 2);
         float trackSpacing = trackGapSize + (capInset * 2);
         float gapSweep = trackSpacing / trackLength * 360;
-        float trackStartDistance = (Math.Clamp(progressFraction, 0, 1) * trackLength) + trackSpacing;
+        float trackStartDistance = (progressFraction * trackLength) + trackSpacing;
         float trackEndDistance = trackLength - trackSpacing;
         float trackStartAngle = start + (progressFraction * 360) + gapSweep;
         float trackEndAngle = start + 360 - gapSweep;
@@ -307,21 +330,12 @@ internal sealed class MaterialProgressPainter
         LastCircularTrackGapLength = trackSpacing;
         LastCircularTrackStartDistance = trackStartDistance;
         LastCircularTrackEndDistance = trackEndDistance;
-        LastCircularProgressLength = progressDistance;
-        LastCircularProgressContourLength = progressPathLength;
         LastCircularGapSweep = gapSweep;
         LastCircularTrackStartAngle = trackStartAngle;
-
-        LastCircularWaveShiftDegrees = Wavy && _circularVertexCount > 0
-            ? phase * 360f / _circularVertexCount
-            : 0;
-        float morphAmplitude = Wavy
-            ? radius * .25f * (Indeterminate ? 1 : WaveAmplitude) * AmplitudeScale
-            : 0;
-        LastCircularActiveStart = CircularPoint(cx, cy, radius, start, morphAmplitude, phase, _circularVertexCount);
-        LastCircularActiveEnd = CircularPoint(cx, cy, radius, start + sweep, morphAmplitude, phase, _circularVertexCount);
-        LastCircularTrackStart = CircularPoint(cx, cy, radius, trackStartAngle, 0, 0, _circularVertexCount);
-        LastCircularTrackEnd = CircularPoint(cx, cy, radius, trackEndAngle, 0, 0, _circularVertexCount);
+        LastCircularActiveStart = activeStart;
+        LastCircularActiveEnd = activeEnd;
+        LastCircularTrackStart = CircularPoint(cx, cy, radius, trackStartAngle, 0, 0, 5);
+        LastCircularTrackEnd = CircularPoint(cx, cy, radius, trackEndAngle, 0, 0, 5);
 
         if (trackSweep > 0 && TrackVisible)
         {
@@ -339,10 +353,197 @@ internal sealed class MaterialProgressPainter
         }
         else
         {
-            CircularWavePath(cx, cy, radius, start, MathF.Min(sweep, 360), WaveAmplitude, phase);
+            BuildCircularStarPath(progressDistance, phase * contourLength / _circularVertexCount);
         }
 
         context.StrokePath(_path, default, 1, active, stroke, StrokeJoin.Round, Cap);
+    }
+
+    /// <summary>Samples the reference's rounded star, morphed from the circle by the amplitude, into the contour arrays.</summary>
+    /// <returns>The number of points sampled.</returns>
+    private int BuildCircularStar(int vertices, float amplitude, float phase, float startAngle, float cx, float cy,
+        float radius)
+    {
+        amplitude = Math.Clamp(amplitude, 0, 1);
+        if (amplitude <= .001f)
+        {
+            const int circleSegments = 128;
+            float circleRotation = startAngle - (phase * 360f / vertices);
+            float circleRadians = circleRotation * MathF.PI / 180;
+            float circleSin = MathF.Sin(circleRadians), circleCos = MathF.Cos(circleRadians);
+            for (int i = 0; i < circleSegments; i++)
+            {
+                float angle = MathF.Tau * i / circleSegments;
+                float dx = radius * MathF.Cos(angle), dy = radius * MathF.Sin(angle);
+                _circularSamples[i] = new Point(cx + (dx * circleCos) - (dy * circleSin),
+                    cy + (dx * circleSin) + (dy * circleCos));
+                _circularArcLengths[i] = i == 0 ? 0 : _circularArcLengths[i - 1] + (MathF.Tau * radius / circleSegments);
+            }
+            _circularSampleCount = circleSegments;
+            return circleSegments;
+        }
+        if (_circularStar is null || _circularStarVertices != vertices ||
+            MathF.Abs(_circularStarAmplitude - amplitude) > .002f)
+        {
+            int count = vertices * 2;
+            var points = new (Point Point, MaterialCornerRounding Rounding)[count];
+            for (int i = 0; i < count; i++)
+            {
+                float angle = MathF.Tau * i / count;
+                float r = (i & 1) == 0 ? 1 : 1 - (.25f * amplitude);
+                points[i] = (new Point(r * MathF.Cos(angle), r * MathF.Sin(angle)),
+                    (i & 1) == 0
+                        ? MaterialCornerRounding.Smoothed(.35f, .4f)
+                        : MaterialCornerRounding.Arc(.5f));
+            }
+            _circularStar = new MaterialPolygon(points, new Point(0, 0)).Normalized();
+            _circularStarVertices = vertices;
+            _circularStarAmplitude = amplitude;
+        }
+
+        // The reference turns the wave path by the offset; one vertex is one wavelength.
+        float rotation = startAngle - (phase * 360f / vertices);
+        float radians = rotation * MathF.PI / 180;
+        float sin = MathF.Sin(radians), cos = MathF.Cos(radians);
+        int index = 0;
+        float total = 0;
+        Point previous = default;
+        foreach (MaterialPolygonCubic cubic in _circularStar!.Cubics)
+        {
+            for (int step = 0; step < 8; step++)
+            {
+                float t = step / 8f;
+                Point p = CubicAt(cubic, t);
+                float dx = (p.X - .5f) * radius * 2, dy = (p.Y - .5f) * radius * 2;
+                var point = new Point(cx + (dx * cos) - (dy * sin), cy + (dx * sin) + (dy * cos));
+                if (index > 0)
+                {
+                    float px = point.X - previous.X, py = point.Y - previous.Y;
+                    total += MathF.Sqrt((px * px) + (py * py));
+                    _circularArcLengths[index] = total;
+                }
+                else
+                {
+                    _circularArcLengths[0] = 0;
+                }
+                _circularSamples[index++] = point;
+                previous = point;
+                if (index >= CircularSampleCapacity)
+                {
+                    break;
+                }
+            }
+            if (index >= CircularSampleCapacity)
+            {
+                break;
+            }
+        }
+        // Close the contour with the polygon's first point.
+        if (index > 0)
+        {
+            Point first = _circularSamples[0];
+            float px = first.X - previous.X, py = first.Y - previous.Y;
+            total += MathF.Sqrt((px * px) + (py * py));
+            if (index < CircularSampleCapacity)
+            {
+                _circularSamples[index] = first;
+                _circularArcLengths[index] = total;
+                index++;
+            }
+        }
+        _circularSampleCount = index;
+        return index;
+    }
+
+    private (Point Start, Point End) CircularStarEnds(int count, float distance, float offset)
+    {
+        float total = _circularArcLengths[count - 1];
+        float start = offset % total;
+        float end = (offset + distance) % total;
+        return (PointAtDistance(count, start), PointAtDistance(count, end));
+    }
+
+    private Point PointAtDistance(int count, float distance)
+    {
+        if (count == 0)
+            return default;
+        float wanted = Math.Clamp(distance, 0, _circularArcLengths[count - 1]);
+        int lo = 0, hi = count - 1;
+        while (hi - lo > 1)
+        {
+            int mid = (lo + hi) / 2;
+            if (_circularArcLengths[mid] < wanted)
+                lo = mid;
+            else
+                hi = mid;
+        }
+        float span = _circularArcLengths[hi] - _circularArcLengths[lo];
+        float t = span <= 0 ? 0 : (wanted - _circularArcLengths[lo]) / span;
+        Point a = _circularSamples[lo], b = _circularSamples[hi];
+        return new Point(a.X + ((b.X - a.X) * t), a.Y + ((b.Y - a.Y) * t));
+    }
+
+    private void BuildCircularStarPath(float distance, float offset)
+    {
+        int count = _circularSampleCount;
+        _path.Clear();
+        if (count == 0)
+            return;
+        float total = _circularArcLengths[count - 1];
+        if (!(total > 0))
+        {
+            return;
+        }
+        float start = offset % total;
+        float wanted = MathF.Min(distance, total);
+        Point first = PointAtDistance(count, start);
+        _path.MoveTo(first.X, first.Y);
+        int index = IndexAtDistance(count, start);
+        float walked = 0;
+        for (int step = 0; step < count && walked < wanted; step++)
+        {
+            int next = (index + 1) % count;
+            float segment = next == 0 ? total - _circularArcLengths[index] : _circularArcLengths[next] - _circularArcLengths[index];
+            if (walked + segment >= wanted)
+            {
+                Point end = PointAtDistanceWrapped(count, start + wanted);
+                _path.LineTo(end.X, end.Y);
+                break;
+            }
+            walked += segment;
+            Point p = _circularSamples[next];
+            _path.LineTo(p.X, p.Y);
+            index = next;
+        }
+    }
+
+    private Point PointAtDistanceWrapped(int count, float distance)
+    {
+        float total = _circularArcLengths[count - 1];
+        return total > 0 ? PointAtDistance(count, distance % total) : default;
+    }
+
+    private int IndexAtDistance(int count, float distance)
+    {
+        int lo = 0, hi = count - 1;
+        while (hi - lo > 1)
+        {
+            int mid = (lo + hi) / 2;
+            if (_circularArcLengths[mid] < distance)
+                lo = mid;
+            else
+                hi = mid;
+        }
+        return lo;
+    }
+
+    private static Point CubicAt(MaterialPolygonCubic cubic, float t)
+    {
+        float u = 1 - t;
+        float a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+        return new Point(
+            (a * cubic.Anchor0.X) + (b * cubic.Control0.X) + (c * cubic.Control1.X) + (d * cubic.Anchor1.X),
+            (a * cubic.Anchor0.Y) + (b * cubic.Control0.Y) + (c * cubic.Control1.Y) + (d * cubic.Anchor1.Y));
     }
 
     /// <summary>How far round an indeterminate circle's active arc reaches, and where it starts.</summary>
@@ -456,64 +657,6 @@ internal sealed class MaterialProgressPainter
 
     private static float QuadraticSlope(float from, float control, float to, float t, float length) =>
         2 * (((1 - t) * (control - from)) + (t * (to - control))) / length;
-
-    private void CircularWavePath(float cx, float cy, float radius, float start, float sweep, float amplitude, float phase)
-    {
-        // Source: CircularWavyProgressModifiers.kt / graphics-shapes RoundedPolygon Morph. This
-        // bounded desktop contour samples the normalized circle-to-star radial profile at the
-        // wavelength-derived vertex count. The eased corners approximate .35/.4 outer and .5 inner
-        // CornerRounding; exact graphics-shapes cubic smoothing is outside this renderer's contract.
-        _path.Clear();
-        float angleSteps = Math.Clamp(sweep / 360, 0, 1) * 128;
-        int whole = (int)angleSteps;
-        float tail = angleSteps - whole;
-        Point first = _circularSamples[0];
-        _path.MoveTo(first.X, first.Y);
-        for (int i = 1; i <= whole; i++)
-        {
-            Point p = _circularSamples[i];
-            _path.LineTo(p.X, p.Y);
-        }
-
-        if (tail > 0 && whole < 128)
-        {
-            Point a = _circularSamples[whole], b = _circularSamples[whole + 1];
-            _path.LineTo(a.X + ((b.X - a.X) * tail), a.Y + ((b.Y - a.Y) * tail));
-        }
-    }
-
-    private float CircularSweepForLength(float cx, float cy, float radius, float start, float amplitude, float phase,
-        float fraction, float wavelength)
-    {
-        const int segments = 128;
-        _circularVertexCount = Math.Max(5, (int)MathF.Round(MathF.Tau * radius / wavelength));
-        _circularArcLengths[0] = 0;
-        Point previous = CircularPoint(cx, cy, radius, start, amplitude, phase, _circularVertexCount);
-        _circularSamples[0] = previous;
-        for (int i = 1; i <= segments; i++)
-        {
-            Point current = CircularPoint(cx, cy, radius, start + (360f * i / segments), amplitude, phase, _circularVertexCount);
-            float dx = current.X - previous.X, dy = current.Y - previous.Y;
-            _circularArcLengths[i] = _circularArcLengths[i - 1] + MathF.Sqrt((dx * dx) + (dy * dy));
-            _circularSamples[i] = current;
-            previous = current;
-        }
-
-        float wanted = Math.Clamp(fraction, 0, 1) * _circularArcLengths[segments];
-        int lo = 0, hi = segments;
-        while (hi - lo > 1)
-        {
-            int mid = (lo + hi) / 2;
-            if (_circularArcLengths[mid] < wanted)
-                lo = mid;
-            else
-                hi = mid;
-        }
-
-        float span = _circularArcLengths[hi] - _circularArcLengths[lo];
-        float local = span <= 0 ? 0 : (wanted - _circularArcLengths[lo]) / span;
-        return (lo + local) * (360f / segments);
-    }
 
     /// <summary>The wave's phase at the current time: one wavelength per second by default, or the caller's speed.</summary>
     private float Phase(float wavelength)
