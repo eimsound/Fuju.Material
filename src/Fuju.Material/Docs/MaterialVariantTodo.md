@@ -306,7 +306,7 @@ change, not as a separate example.
 
 ## Phase 6 — search
 
-### [~] Search: what `SearchBar.kt` actually offers, and which composable this package mirrors
+### [x] Search: what `SearchBar.kt` actually offers, and which composable this package mirrors
 - Read the whole of `SearchBar.kt` (public composables, `SearchBarState`, `SearchBarDefaults`, `SearchBarLayout`,
   `SearchBarImpl`, and the tokens). Its public surface is **eight** composables, not two:
 
@@ -618,8 +618,8 @@ Each of these is a form a page already demonstrates the rest of; none blocks any
 
 ## Housekeeping
 
-### [ ] Ignore `.openidea/`
-- It is in the tree as an untracked folder in both repositories; add it to `.gitignore` so it stops showing up in status.
+### [x] Ignore `.openidea/`
+- Done: `.openidea/` is in `.gitignore`, so it no longer shows up in status.
 
 ### [ ] `FramesDuringThePressMorphAllocateNothing`
 - The button's steady-frame allocation test fails occasionally in a full run and passes alone. Assert that steady frames stop

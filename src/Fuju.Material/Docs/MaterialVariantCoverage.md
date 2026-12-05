@@ -23,12 +23,12 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 | Split button | four treatments, five sizes, integrated menu | `MaterialUI.SplitButton` and the four treatments ✔ |
 | Button group | standard/connected, overflow indicator | `MaterialUI.ButtonGroup`, `ButtonGroupWithOverflow`, `ConnectedButtonGroup` ✔ |
 | Segmented button | single/multi choice | `MaterialUI.SingleChoiceSegmentedButton`, `MultiChoiceSegmentedButton` ✔ |
-| Badge / divider / snackbar | dot + count; horizontal/vertical; action + close | `MaterialUI.DotBadge`, `ValueBadge`, `CountBadge`, `HorizontalDivider`, `VerticalDivider`, `Snackbar` ✔ (badge misses the four-character cap, see §2) |
+| Badge / divider / snackbar | dot + count; horizontal/vertical; action + close | `MaterialUI.DotBadge`, `ValueBadge`, `CountBadge`, `HorizontalDivider`, `VerticalDivider`, `Snackbar` ✔ |
 | Tabs | primary/secondary, fixed/scrollable | `MaterialUI.TabRow` (`MaterialTabKind`, `MaterialTabLayout`) ✔ |
 | Drawer | permanent, dismissible, modal | `MaterialUI.PermanentNavigationDrawer`, `DismissibleNavigationDrawer`, `ModalNavigationDrawer` ✔ |
 | Navigation bar | baseline tall + `ShortNavigationBar` | `MaterialUI.NavigationBar`, `ShortNavigationBar` ✔ |
 | Navigation rail | collapsed, expanded, modal | `MaterialUI.NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `ModalNavigationRail` ✔ |
-| Progress | linear/circular, determinate/indeterminate, wavy | `MaterialUI.LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress` ✔ (fixed 4 px thickness, see §2) |
+| Progress | linear/circular, determinate/indeterminate, wavy | `MaterialUI.LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress` ✔ |
 | Loading indicator | uncontained/contained, determinate/indeterminate, seven-shape morph | `MaterialUI.DeterminateLoadingIndicator`, `IndeterminateLoadingIndicator` and their `Contained…` forms ✔ |
 | Dialogs | `AlertDialog`, `BasicAlertDialog`, full-screen | `MaterialUI.Dialog`, `FullScreenDialog` ✔ |
 | Sheets | bottom standard/modal, side standard/modal | `MaterialUI.BottomSheet`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet` ✔ (no drag handle, see §2) |
@@ -45,36 +45,36 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 | Slider | **Size family XS–XL** (track 16/24/40/56/96, handle 44/44/52/68/108) | official Expressive spec (the pinned source ships one size) | ✔ — `MaterialSliderSize` on every factory | — |
 | Slider | **Inset icon**, **value label** (inverse-surface tooltip while dragging) | official Expressive spec (absent from the pinned source) | ✔ — `.InsetIcon(...)`, `.ValueLabel(...)` | — |
 | Slider | `thumb:`/`track:` overrides (`SliderDefaults.Thumb/Track`) | `Slider.kt:1654` | ✘ | Callers cannot drop in a stop-indicator or custom track |
-| Progress | **Variable thickness** (`ProgressIndicatorDefaults` thickness param) | `ProgressIndicator.kt` | ✘ — constant `FlatThickness = 4` | Expressive "variable thickness" configuration missing |
+| Progress | **Variable thickness** (`ProgressIndicatorDefaults` thickness param) | `ProgressIndicator.kt` | ✔ — `MaterialProgressNode.SetThickness(pixels)` | — |
 | Bottom sheet | **Drag handle** (`SheetDefaults.DragHandle`, 48 dp, Button role) | `SheetDefaults.kt`, `DragHandle.kt` | ◐ — the standard sheet has a 48 dp handle button; the modal sheet drags on the panel only | Official Accessibility requires a keyboard-operable handle on both |
 | Bottom sheet | **Resize stops / partially expanded state** exposed as a state object | `ModalBottomSheet`, `SheetState` | ◐ — peek/expanded is caller-controlled, not a state object | No `skipPartiallyExpanded`-style control |
-| Menus | **Grouped menu** (`DropdownMenuGroup` heading + rows), **supporting text**, **trailing shortcut text** | `Menu.kt` `DropdownMenuGroup`, `DropdownMenuItem` trailing text | ✘ — items carry label + icon only | Expressive menus (grouped standard/vibrant) cannot be expressed |
-| Menus | **Exposed dropdown** (select field + anchor menu) | `ExposedDropdownMenu.kt:137,267,345` | ✔ — `MaterialExposedDropdownMenu` (2026-12) | Options are flat radio rows until the grouped menu lands |
-| App bar | **Centred title** (small, `CenterAlignedTopAppBar`) | `AppBar.kt` | ✘ — `Small` is start-aligned only | Baseline centred small bar not offered |
-| App bar | **`AppBarRow` / `AppBarColumn`** (Expressive multi-row app bar) | `AppBarRow.kt`, `AppBarColumn.kt`, `AppBarDsl.kt` | ✘ | Two-row app bars with independent slots are not buildable |
-| Search | **Docked search bar**, **top search bar** (`AppBarWithSearch`), **contained expanded** style, expanded docked with gap | `SearchBar.kt` `DockedSearchBar`, `TopSearchBar`, `ExpandedDockedSearchBar`, `ExpandedFullScreenContainedSearchBar` | ◐ — unfocused bar + expanded full-screen only | Medium/expanded window search patterns missing |
-| Navigation rail | **Wide rail** with persistent labels (`WideNavigationRail`, `ModalWideNavigationRail`) | `WideNavigationRail.kt` | ◐ — `CreateAnimated` interpolates width but is not the wide-rail layout with label column + indicator rows | Expressive's recommended drawer replacement is only approximated |
+| Menus | **Grouped menu** (`DropdownMenuGroup` heading + rows), **supporting text**, **trailing shortcut text** | `Menu.kt` `DropdownMenuGroup`, `DropdownMenuItem` trailing text | ◐ — `MenuItem(supporting:, trailing:)` carries the second line and the shortcut hint; a group heading waits on a non-interactive entry in Fuju core | Only the heading is missing |
+| Menus | **Exposed dropdown** (select field + anchor menu) | `ExposedDropdownMenu.kt:137,267,345` | ✔ — `MaterialUI.ExposedDropdownMenu` | Options are flat radio rows until the grouped menu lands |
+| App bar | **Centred title** (small, `CenterAlignedTopAppBar`) | `AppBar.kt` | ✔ — `MaterialUI.CenterAlignedSmallAppBar` | — |
+| App bar | **`AppBarRow` / `AppBarColumn`** (Expressive multi-row app bar) | `AppBarRow.kt`, `AppBarColumn.kt`, `AppBarDsl.kt` | ✔ — `MaterialUI.AppBarRow`, `AppBarColumn` | — |
+| Search | **Docked search bar**, **top search bar** (`AppBarWithSearch`), **contained expanded** style, expanded docked with gap | `SearchBar.kt` `DockedSearchBar`, `TopSearchBar`, `ExpandedDockedSearchBar`, `ExpandedFullScreenContainedSearchBar` | ✔ — `MaterialUI.SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, `FullScreenSearch(Expansion.Contained)` | — |
+| Navigation rail | **Wide rail** with persistent labels (`WideNavigationRail`, `ModalWideNavigationRail`) | `WideNavigationRail.kt` | ◐ — `MaterialUI.WideNavigationRail` has the state, width and container tones, and lays labels out beside the icon; the label column and indicator alignment are not asserted | The wide layout is close but not fully covered |
 | Navigation bar | **Medium-window horizontal items** | `ShortNavigationBar.kt` (EqualWeight/Centered arrangement) | ◐ — arrangement is caller-selected, no breakpoint | Verified pending in the official audit |
-| List item | **Radio / single-select mode**, explicit multi-action rows | `ListItem.kt` selectable/checkable variants | ◐ — `Selectable` always uses CheckBox role | Single-choice lists announce the wrong role |
+| List item | **Radio / single-select mode**, explicit multi-action rows | `ListItem.kt` selectable/checkable variants | ✔ — `MaterialUI.SelectableListItem` (CheckBox role), `RadioListItem` (RadioButton role), leading/supporting/trailing/overline slots | — |
 | Carousel | **Parallax scroll effect**, mixed-aspect uncontained, full-screen layout | `carousel/CarouselParallaxScrollEffect.kt`, `Strategy.kt` | ✘ | Items resize without the reference's parallax |
 | Time picker | **Scroll picker** (`TimeScroll` with cyclic `ScrollField` pages), horizontal side-by-side layout | `TimePicker.kt`, `ScrollField.kt` | ✔ — `MaterialTimePickerDisplayMode.Scroll`, two wheels beside the period | — |
 | Time picker | **Scroll/`VerticalPeriodToggle` alignment** — the two periods share one container shape split top/bottom | `TimePicker.kt:2687,2960` | ◐ — two independent pills with 4 dp gap | Visual difference on the clock column |
-| Badge | **Four-character cap** (`99+`-style truncation enforced) | `Badge.kt` | ✘ — arbitrary text accepted | A long count can widen the badge without limit |
-| Checkbox | **Error state** styling | `Checkbox.kt` tokens | ✘ | No error visual for invalid forms |
+| Badge | **Four-character cap** (`99+`-style truncation enforced) | `Badge.kt` | ✔ — `MaterialBadge.MaxLength` and `Shorten()` cap every value | — |
+| Checkbox | **Error state** styling | `Checkbox.kt` tokens | ✔ — `.Invalid()` paints the error roles and announces it | — |
 
-## 3. Components with no Fuju counterpart
+## 3. Reference components and their Fuju state
 
 | Reference file | What it provides | Why it matters here |
 |---|---|---|
-| `Scrollbar.kt` | Scroll indicator | Desktop scroll affordance |
+| `Scrollbar.kt` | Scroll indicator | ✘ — no Fuju counterpart |
 | `ScrollField.kt` | Cyclic snapping field | ✅ `MaterialScrollFieldNode` |
 | `SwipeToDismissBox.kt` | Swipe-to-dismiss with anchors, background slots | ✅ `MaterialSwipeToDismissBox` |
-| `SecureTextField.kt` | Password field with obfuscation and reveal | Forms |
-| `DragHandle.kt` / `SheetDefaults.kt` | Sheet handle with Button semantics and defaults | Sheet accessibility |
-| `AppBarRow.kt` / `AppBarColumn.kt` / `AppBarDsl.kt` | Expressive multi-row app bars | Expressive app bars |
-| `WideNavigationRail.kt` + `WideNavigationRailState.kt` | Wide rail, modal wide rail | Expressive navigation |
-| `CenterAlignedTopAppBar` (in `AppBar.kt`) | Centred small bar | Baseline app bar form |
-| `PlainTooltip`/`RichTooltip` gallery entry | — | Implemented but not demonstrated; the official audit records "no Gallery entry" |
+| `SecureTextField.kt` | Password field with obfuscation and reveal | ◐ — `MaterialUI.FilledPasswordTextField` / `OutlinedPasswordTextField`; reveal is the core's hold-to-reveal |
+| `DragHandle.kt` / `SheetDefaults.kt` | Sheet handle with Button semantics and defaults | ◐ — the standard sheet has the 48 dp Button-role handle; the modal sheet drags on the panel |
+| `AppBarRow.kt` / `AppBarColumn.kt` / `AppBarDsl.kt` | Expressive multi-row app bars | ✅ `MaterialUI.AppBarRow`, `AppBarColumn` |
+| `WideNavigationRail.kt` + `WideNavigationRailState.kt` | Wide rail, modal wide rail | ◐ — `MaterialUI.WideNavigationRail` with `MaterialWideNavigationRailState`; the label column is not asserted |
+| `CenterAlignedTopAppBar` (in `AppBar.kt`) | Centred small bar | ✅ `MaterialUI.CenterAlignedSmallAppBar` |
+| `PlainTooltip`/`RichTooltip` gallery entry | — | ✅ plain and rich are demonstrated on the Tooltips page |
 
 ## 4. Shapes: the expressive polygon family
 
@@ -91,11 +91,11 @@ Consequences today:
   `MaterialPolygonMorph` morphs between two, and the loading indicator is built on them.
 - Expressive "shape morph" on buttons and icon buttons is implemented as **corner rounding** only; the reference can
   morph between arbitrary polygons.
-- `MaterialSurface.Shape` and `MaterialCard`'s shaped overloads take a polygon. A shaped component draws nothing outside
+- `.Shape(polygon)` on a surface and `MaterialCard`'s shaped overloads take a polygon. A shaped component draws nothing outside
   its outline: its press is the state layer, filled to the shape, and the growing ripple circle is not drawn at all. Clipping
   to an arbitrary path would bring the circle back — tracked as eimsound/Fuju#2.
 - A FAB takes a polygon through `MaterialUI.ShapedFab`, drawn as its outline at any of the standard sizes.
-- The toggle button and the sheets still take radius tokens only.
+- The toggle button and the sheets take a polygon too — `MaterialToggleButtonLook.Shape` and the sheets' `shape:` parameter — while components without a shape parameter keep their corner tokens.
 
 ## 5. Motion gaps
 
@@ -106,7 +106,7 @@ Consequences today:
 | Swipe to dismiss | `SwipeToDismissBox.kt` | ✅ |
 | Sheet partial-expand anchors | `SheetState` anchors | ◐ — two stops, no anchor API |
 | Time picker scroll fling/settle | `ScrollField.kt` | ◐ — snap settle on drag, wheel and keys; no fling |
-| Shape morphing between polygons | `MaterialCorners` + `RoundedPolygon` morph | ✘ (§4) |
+| Shape morphing between polygons | `MaterialCorners` + `RoundedPolygon` morph | ✅ — `MaterialPolygonMorph` morphs between two polygons; a button's own morph is still corners (§4) |
 
 Everything else sampled in the audit (button press morph, toggle corners, ripple, state layers, indicator springs,
 dialog/sheet/rail/search enter-exit, app bar collapse alpha, tab indicator) matches the pinned values and is covered by
@@ -125,11 +125,9 @@ Colour roles are complete: all **48** `ColorScheme` roles exist as `MaterialColo
 
 ## 7. Documentation drift
 
-`src/Fuju.Material/README.md`'s factory table still lists the first-completion families only. Missing from it:
-`MaterialToggleButton`, date pickers, `MaterialMenus`, `MaterialDialog`, `MaterialBottomSheet`/`MaterialSideSheet`,
-`MaterialCarousel`, `MaterialRichTooltip`, `MaterialDockedToolbar`, `MaterialLoadingIndicator`, `MaterialFullScreenSearch`,
-`MaterialNavigationBar`/`MaterialNavigationDrawer`. Its "Button groups … leave overflow handling to the application" line
-is also stale (`StandardWithOverflow` exists).
+Fixed by the `MaterialUI` unification: the package README now lists every factory through `MaterialUI`, including the
+toggle button, date pickers, menus, dialogs, sheets, carousel, rich tooltip, the toolbars, the loading indicator, the
+full-screen search and the navigation family, and the button group's overflow form is recorded.
 
 ## 8. Suggested order of work
 
@@ -137,17 +135,16 @@ Ranked by how often a form is needed against how contained the change is; each i
 test live in [MaterialVariantTodo.md](MaterialVariantTodo.md).
 
 1. ~~**Exposed dropdown (select)**~~ — done (`MaterialExposedDropdownMenu`).
-2. **Text field: label above + secure field** — two configurations of a control we already ship, and the two most
-   requested field forms.
-3. **Slider sizes, inset icon, value label** — completes an Expressive component whose geometry we already parameterise.
-4. **`MaterialSurface` + `MaterialScaffold`** — the primitives that make other gaps (snackbar/FAB placement, drag
-   surfaces) expressible.
-5. **Sheet drag handle** (+ anchor API) — accessibility requirement, small surface.
-6. **Menu groups / supporting text / trailing text** — Expressive menu styling we already have tokens for.
-7. **Wide navigation rail** — the Expressive replacement for the drawer, currently only approximated.
-8. **App bar: centred small + `AppBarRow`/`AppBarColumn`** — Expressive app bars.
-9. **Search docked/top/contained** — completes the Search family.
-10. **Progress variable thickness**, **badge cap**, **list radio mode**, **checkbox error state** — small, isolated fixes.
-11. **`MaterialCorners` polygon family** — enables polygon morphing and future shape parameters; largest single item.
-12. **Carousel parallax**, **swipe to dismiss**, **FAB scroll transform** — motion-heavy items, each a component of its
-    own.
+2. ~~**Text field: label above**~~ — done; the secure field is ◐, its reveal waiting on Fuju core.
+3. ~~**Slider sizes, inset icon, value label**~~ — done; a caller's own thumb and track remain.
+4. ~~**`MaterialSurface` + `MaterialScaffold`**~~ — done.
+5. **Sheet drag handle on the modal sheet** (+ anchor API) — accessibility requirement, small surface.
+6. ~~**Menu supporting text / trailing text**~~ — done; a group heading waits on Fuju#1.
+7. ~~**Wide navigation rail**~~ — done (`MaterialUI.WideNavigationRail` + state).
+8. ~~**App bar: centred small + `AppBarRow`/`AppBarColumn`**~~ — done.
+9. ~~**Search docked/top/contained**~~ — done.
+10. ~~**Progress variable thickness**, **badge cap**, **list radio mode**, **checkbox error state**~~ — done.
+11. ~~**`MaterialCorners` polygon family**~~ — done (`MaterialShapes`, `MaterialPolygonMorph`).
+12. **Carousel parallax**, **FAB scroll transform** — the next motion-heavy items.
+13. **Slider custom thumb/track**, **date-range text input + full-screen dialog**, **dialog unsaved-changes guard**,
+    **drawer drag** — the remaining smaller forms.
