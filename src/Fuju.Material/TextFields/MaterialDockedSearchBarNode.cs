@@ -1,0 +1,242 @@
+using Fuju.Accessibility;
+using Fuju.Animation;
+using Fuju.Input;
+using Fuju.Platform;
+using Fuju.Styling;
+using Fuju.Theming;
+using static Fuju.UI;
+
+namespace Fuju.Material;
+
+/// <summary>
+/// A docked search bar in one surface: the field, a divider and a bounded results table inside the same container, which
+/// is SearchBar.kt's <c>DockedSearchBar</c>.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The container takes <c>SearchViewTokens.DockedContainerShape</c> (a 28 dp corner) on the surface container role, and is
+/// between <c>SearchBarMinWidth</c> 360 and <c>SearchBarMaxWidth</c> 720 wide. While it is expanded a divider in
+/// <c>Outline</c> separates the field from the table, and the table takes between
+/// <c>DockedExpandedTableMinHeight</c> 240 dp (coerced to the cap) and two thirds of the window.
+/// </para>
+/// <para>
+/// The other docked form, a dropdown beside the field, is <see cref="MaterialSearchBar.Create"/>; this one shares its field,
+/// its query binding, its keyboard navigation and the result builders.
+/// </para>
+/// </remarks>
+public sealed class MaterialDockedSearchBarNode : Layout
+{
+    private const int FieldIndex = 0, DividerIndex = 1, ResultsIndex = 2;
+
+    private readonly Action<string> _onQueryChanged;
+    private readonly Action<string> _onSubmit;
+    private readonly Signal<bool> _expanded = new(false);
+    private readonly Signal<string> _boundQuery;
+    private readonly MaterialSearchBarState? _state;
+    private Animated<float>? _progress;
+    private Effect? _effect;
+    private float _shown;
+    private Node? _activeResult;
+    private bool _pushing;
+
+    internal MaterialDockedSearchBarNode(Func<string> query, Action<string> onQueryChanged, string name,
+        Action<string> onSubmit, Func<Node> results, MaterialSearchBarState? state = null)
+    {
+        _state = state;
+        _onQueryChanged = onQueryChanged;
+        _onSubmit = onSubmit;
+        Field = MaterialSearchField.Create(query, OnFieldChanged, name);
+        Field.OnFocusChanged(focused =>
+        {
+            if (focused)
+                Expand();
+        });
+        Field.OnControlKeyDown(OnKeyDown, first: true);
+        AddChild(Field);
+
+        Divider = Stack().Height(1).Background(MaterialColors.Outline).TestId("material-docked-search-divider")
+            .AccessibilityHidden();
+        AddChild(Divider);
+
+        Results = ScrollView(Column(results())
+                .Padding(MaterialSearchBarTokens.ResultsPadding)
+                .AlignItems(Align.Stretch))
+            .ScrollBars(true)
+            .Focusable(false)
+            .TestId("material-docked-search-results");
+        AddChild(Results);
+
+        // Clipped, so the table can keep its full height for focus and scrolling while the bar shows only what the
+        // expansion has uncovered.
+        this.Background(MaterialColors.SurfaceContainerHigh)
+            .CornerRadius(new RelativeCornerRadii(MaterialSearchBarTokens.DockedCorner))
+            .Elevation(MaterialSearchBarTokens.ResultsElevation)
+            .Clip();
+
+        _boundQuery = new Signal<string>(query() ?? string.Empty);
+        Binding<string>.Start(this, query, static (node, value) => ((MaterialDockedSearchBarNode)node).SetBoundQuery(value));
+        // The state pushes its target: a plain property is not a signal, so a binding over it would never fire.
+        if (state is not null)
+            state.TargetChanged += SetExpanded;
+    }
+
+    /// <summary>The search editor.</summary>
+    public TextEditorNode Field { get; }
+
+    /// <summary>The divider between the field and the table.</summary>
+    public Node Divider { get; }
+
+    /// <summary>The results table beneath the field.</summary>
+    public ScrollViewNode Results { get; }
+
+    /// <summary>Whether the table is expanded.</summary>
+    public bool IsExpanded => _expanded.Value;
+
+    /// <summary>Expands the table.</summary>
+    public void Expand()
+    {
+        if (IsEffectivelyEnabled && IsMounted)
+            SetExpanded(true);
+    }
+
+    /// <summary>Collapses the table without changing the query.</summary>
+    public void Collapse()
+    {
+        _activeResult = null;
+        SetExpanded(false);
+    }
+
+    /// <summary>Clears the query and notifies the caller that owns it.</summary>
+    public void ClearQuery()
+    {
+        _boundQuery.Value = string.Empty;
+        _onQueryChanged(string.Empty);
+        _pushing = true;
+        Field.Text = string.Empty;
+        _pushing = false;
+    }
+
+    private void SetExpanded(bool expanded)
+    {
+        _expanded.Value = expanded;
+        if (_state is { } driven)
+            driven.SnapTo(expanded ? MaterialSearchBarValue.Expanded : MaterialSearchBarValue.Collapsed);
+        if (_progress is null)
+        {
+            InvalidateLayout();
+            return;
+        }
+
+        if (WindowHost?.Clock.ReducesMotion == true)
+            _progress.SnapTo(expanded ? 1 : 0);
+        else
+            _ = _progress.AnimateTo(expanded ? 1 : 0, MaterialMotion.SpatialFast);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnMount()
+    {
+        _shown = _expanded.Value ? 1 : 0;
+        _progress = Animated.Create(_shown, WindowHost?.Clock);
+        _effect = Effect.Start(() =>
+        {
+            _shown = _progress!.Value;
+            _state?.Advance(_shown);
+            InvalidateLayout();
+        });
+    }
+
+    /// <inheritdoc/>
+    protected override void OnUnmount()
+    {
+        if (_state is { } driven)
+            driven.TargetChanged -= SetExpanded;
+        _effect?.Dispose();
+        _effect = null;
+        _progress?.Stop();
+        _progress = null;
+    }
+
+    /// <inheritdoc/>
+    protected override Size Arrange(LayoutChildren children, Constraints constraints)
+    {
+        // SearchBarMinWidth to SearchBarMaxWidth, and the table from DockedExpandedTableMinHeight (coerced to the cap) to
+        // two thirds of the window.
+        float width = constraints.HasBoundedWidth
+            ? Math.Clamp(constraints.MaxWidth, MaterialSearchBarTokens.DockedMinWidth, MaterialSearchBarTokens.DockedMaxWidth)
+            : MaterialSearchBarTokens.DockedMinWidth;
+        float field = MaterialSearchBarTokens.FieldHeight;
+        float windowHeight = WindowHost?.Size.Height ?? MaterialSearchBarTokens.ResultsMinHeight;
+        float cap = windowHeight * MaterialSearchBarTokens.DockedMaxHeightScreenRatio;
+        float floor = MathF.Min(MaterialSearchBarTokens.ResultsMinHeight, cap);
+        Size natural = children[ResultsIndex].Measure(new Constraints(width, width, 0, MathF.Max(0, cap)));
+        float target = _expanded.Value ? Math.Clamp(natural.Height, floor, MathF.Max(floor, cap)) : 0;
+        float shown = Math.Clamp(_shown, 0, 1);
+
+        children[FieldIndex].Measure(Constraints.Tight(new Size(width, field)));
+        children[FieldIndex].Place(0, 0);
+        float height = field;
+        float divider = shown > 0.5f ? 1 : 0;
+        children[DividerIndex].Measure(Constraints.Tight(new Size(width, divider)));
+        children[DividerIndex].Place(0, height);
+        height += divider;
+        children[ResultsIndex].Measure(Constraints.Tight(new Size(width, MathF.Max(1, target))));
+        children[ResultsIndex].Place(0, height);
+        height += target * shown;
+
+        return constraints.Constrain(new Size(width, height));
+    }
+
+    private void OnFieldChanged(string value)
+    {
+        if (_pushing)
+            return;
+        _boundQuery.Value = value;
+        _onQueryChanged(value);
+        if (Field.IsFocused)
+            Expand();
+    }
+
+    private void SetBoundQuery(string? value)
+    {
+        string next = value ?? string.Empty;
+        if (string.Equals(next, _boundQuery.Peek(), StringComparison.Ordinal) &&
+            string.Equals(next, Field.Text, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _boundQuery.Value = next;
+        _pushing = true;
+        Field.Text = next;
+        _pushing = false;
+    }
+
+    private void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Kind != KeyEventKind.Down || e.Handled || Field.IsComposing)
+            return;
+        if (e.Key.Named == NamedKey.Escape && _expanded.Value)
+        {
+            Collapse();
+            e.Handled = true;
+        }
+        else if (_expanded.Value && e.Key.Named is NamedKey.ArrowDown or NamedKey.ArrowUp)
+        {
+            _activeResult = MaterialSearchField.Move(_activeResult,
+                e.Key.Named == NamedKey.ArrowDown ? 1 : -1, Results, node => Scroller.BringIntoView(node));
+            e.Handled = true;
+        }
+        else if (e.Key.Named == NamedKey.Enter)
+        {
+            Node? active = MaterialSearchField.Contains(_activeResult, Results) ? _activeResult : null;
+            if (active?.InvokeClick() != true)
+            {
+                _onSubmit(Field.Text);
+                Collapse();
+            }
+
+            e.Handled = true;
+        }
+    }
+}

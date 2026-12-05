@@ -340,9 +340,14 @@ change, not as a separate example.
      field is focused, reports the progress it draws back to the state, and an invalid value is refused. Without a state
      it behaves as before. Ours: the reference's moves are suspending (`animateToExpanded`/`animateToCollapsed`/
      `snapTo(fraction)`), where these start the bar's own animation and return.
-  3. **`DockedSearchBar`** as the single-surface, divider, two-thirds form. An attempt folded it into the dropdown node as
-     a presentation flag; it was reverted, because the table's bounded height and divider need their own layout rather
-     than the popup's sizing, and that is a change of its own.
+  3. ✅ **`DockedSearchBar`** as the single-surface, divider, two-thirds form: `MaterialSearchBar.Docked(...)` and its
+     `MaterialDockedSearchBarNode`. One container on the surface container role with `DockedContainerShape`'s 28 dp corner,
+     between `SearchBarMinWidth` 360 and `SearchBarMaxWidth` 720 wide, the field at 56 dp, a divider in `Outline` while it is
+     open, and a table from `min(DockedExpandedTableMinHeight 240, cap)` to `cap = 2/3` of the window. The bar is clipped so
+     the table keeps its full height for focus and scrolling while only what the expansion uncovered is shown.
+- Both presentations now build their field, their query binding, their keyboard navigation over the results and their
+  state through `MaterialSearchField` and `MaterialSearchBarState`: the dropdown keeps its popup and the inline bar draws
+  its own container, and neither repeats the other's parts.
 - Landed this round: contained expansion (see below).
 
 ### [x] Wide navigation rail

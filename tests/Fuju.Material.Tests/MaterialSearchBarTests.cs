@@ -331,4 +331,66 @@ public sealed class MaterialSearchBarTests
             AppTheme.ReducesMotion = null;
         }
     }
+
+    [TestMethod]
+    public void ADockedSearchBarKeepsItsFieldAndTableInOneContainer()
+    {
+        AppTheme.ReducesMotion = true;
+        try
+        {
+            var state = new MaterialSearchBarState();
+            var bar = MaterialSearchBar.Docked(static () => "", static _ => { }, "Search", static _ => { },
+                () => Column(MaterialButton.Text("One", static () => { }), MaterialButton.Text("Two", static () => { })),
+                state);
+            using UITest ui = UITest.Mount(() => Column(bar).Padding(16).Theme(MaterialTheme.Light), new Size(900, 600));
+            ui.RunUntilIdle();
+
+            Rect collapsed = UITest.BoundsOf(bar);
+            Assert.AreEqual(MaterialSearchBar.DockedHeight, collapsed.Height, 0.5f, "a collapsed docked bar is its field");
+            Assert.IsLessThanOrEqualTo(720f, collapsed.Width, "SearchBarMaxWidth bounds it");
+            Assert.IsGreaterThanOrEqualTo(360f, collapsed.Width, "and SearchBarMinWidth holds it open");
+
+            state.Expand();
+            ui.RunAnimations();
+            Rect expanded = UITest.BoundsOf(bar);
+            Rect table = UITest.BoundsOf(bar.Results);
+            Assert.IsTrue(bar.IsExpanded, "the state expanded it");
+            Assert.AreEqual(MaterialSearchBar.ResultsMinHeight, table.Height, 0.5f,
+                "DockedExpandedTableMinHeight is the floor of the table");
+            Assert.AreEqual(collapsed.Height + 1 + table.Height, expanded.Height, 0.5f,
+                "the one container is the field, the divider and the table");
+            Assert.AreEqual(collapsed.Width, expanded.Width, 0.5f, "and it keeps its width as it opens");
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = null;
+        }
+    }
+
+    [TestMethod]
+    public void KeyboardFocusReachesADockedSearchBarsTable()
+    {
+        AppTheme.ReducesMotion = true;
+        try
+        {
+            string? activated = null;
+            var bar = MaterialSearchBar.Docked(static () => "", static _ => { }, "Search", static _ => { },
+                () => Column(
+                    MaterialButton.Text("First", () => activated = "first"),
+                    MaterialButton.Text("Second", () => activated = "second")));
+            using UITest ui = UITest.Mount(() => Column(bar).Padding(16).Theme(MaterialTheme.Light), new Size(900, 600));
+            ui.RunUntilIdle();
+            Assert.IsTrue(ui.Focus(bar.Field));
+            ui.RunAnimations();
+            Assert.IsTrue(bar.IsExpanded, "focusing the field opens the bar");
+
+            Assert.IsTrue(ui.Press(Key.ArrowDown));
+            Assert.IsTrue(ui.Press(Key.Enter));
+            Assert.AreEqual("first", activated, "the arrow keys reach the table and Enter activates the row");
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = null;
+        }
+    }
 }

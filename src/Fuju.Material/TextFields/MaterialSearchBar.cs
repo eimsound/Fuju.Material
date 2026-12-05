@@ -36,6 +36,38 @@ public static class MaterialSearchBar
         ArgumentNullException.ThrowIfNull(results);
         return new MaterialSearchBarNode(query, onQueryChanged, accessibleName, onSubmit, results, state);
     }
+
+    /// <summary>The height of a docked bar's field, which is the bar's own height while it is collapsed.</summary>
+    public const float DockedHeight = MaterialSearchBarTokens.FieldHeight;
+
+    /// <summary>The shortest a search bar's results table gets, from SearchBar.kt's DockedExpandedTableMinHeight.</summary>
+    public const float ResultsMinHeight = MaterialSearchBarTokens.ResultsMinHeight;
+
+    /// <summary>
+    /// Creates the single-surface docked search bar: the field, a divider and a bounded results table in one container,
+    /// which is SearchBar.kt's <c>DockedSearchBar</c>.
+    /// </summary>
+    /// <param name="query">The current query.</param>
+    /// <param name="onQueryChanged">Receives each edited query.</param>
+    /// <param name="accessibleName">The field's accessible name.</param>
+    /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
+    /// <param name="results">Builds the table's rows; the arrow keys move through their tab stops.</param>
+    /// <param name="state">The bar's expansion, if the caller drives it.</param>
+    public static MaterialDockedSearchBarNode Docked(
+        Func<string> query,
+        Action<string> onQueryChanged,
+        string accessibleName,
+        Action<string> onSubmit,
+        Func<Node> results,
+        MaterialSearchBarState? state = null)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(onQueryChanged);
+        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
+        ArgumentNullException.ThrowIfNull(onSubmit);
+        ArgumentNullException.ThrowIfNull(results);
+        return new MaterialDockedSearchBarNode(query, onQueryChanged, accessibleName, onSubmit, results, state);
+    }
 }
 
 /// <summary>A docked Material search field with a bounded, light-dismiss results popup.</summary>
@@ -66,17 +98,7 @@ public sealed class MaterialSearchBarNode : Layout
         _onQueryChanged = onQueryChanged;
         _onSubmit = onSubmit;
         _results = results;
-        Field = TextField(query, OnFieldChanged)
-            .Role(SemanticRole.SearchInput)
-            .AccessibleName(name)
-            .ClearButton(true)
-            .TextStyle(MaterialTypography.BodyLarge)
-            .Foreground(MaterialColors.OnSurface)
-            .Background(MaterialColors.SurfaceContainerHigh)
-            .CornerRadius(MaterialShapes.Full)
-            .Padding(16)
-            .MinHeight(MaterialSearchBarTokens.FieldHeight);
-        Field.PlaceholderText = "Search";
+        Field = MaterialSearchField.Create(query, OnFieldChanged, name);
         Field.OnFocusChanged(OnFocusChanged);
         Field.OnControlKeyDown(OnKeyDown, first: true);
         AddChild(Field);
@@ -333,6 +355,68 @@ public sealed class MaterialSearchBarNode : Layout
     }
 }
 
+/// <summary>The parts both search bar presentations build the same way.</summary>
+internal static class MaterialSearchField
+{
+    /// <summary>
+    /// The editable field of a search bar: a full-round surface on the container role, the search input role, a clear
+    /// button, and the "Search" placeholder.
+    /// </summary>
+    internal static TextEditorNode Create(Func<string> query, Action<string> onChanged, string name)
+    {
+        TextEditorNode field = TextField(query, onChanged)
+            .Role(SemanticRole.SearchInput)
+            .AccessibleName(name)
+            .ClearButton(true)
+            .TextStyle(MaterialTypography.BodyLarge)
+            .Foreground(MaterialColors.OnSurface)
+            .Background(MaterialColors.SurfaceContainerHigh)
+            .CornerRadius(MaterialShapes.Full)
+            .Padding(16)
+            .MinHeight(MaterialSearchBarTokens.FieldHeight);
+        field.PlaceholderText = "Search";
+        return field;
+    }
+
+    /// <summary>Moves keyboard focus to a result, brings it into view, and wraps around the list.</summary>
+    internal static Node? Move(Node? active, int step, Node resultsRoot, Action<Node> bring)
+    {
+        var candidates = new List<Node>();
+        Collect(resultsRoot, candidates);
+        if (candidates.Count == 0)
+            return null;
+        int index = active is null ? -1 : candidates.IndexOf(active);
+        int next = index < 0
+            ? (step > 0 ? 0 : candidates.Count - 1)
+            : (index + step + candidates.Count) % candidates.Count;
+        Node result = candidates[next];
+        result.Focus();
+        bring(result);
+        return result;
+    }
+
+    /// <summary>Whether a node is still a mounted, usable result under the given root.</summary>
+    internal static bool Contains(Node? node, Node root) =>
+        node is { IsMounted: true, IsTabStop: true, IsEffectivelyEnabled: true } &&
+        (ReferenceEquals(node, root) || IsDescendantOf(node, root));
+
+    internal static void Collect(Node node, List<Node> candidates)
+    {
+        if (node.IsMounted && node.IsEffectivelyEnabled && node.IsTabStop)
+            candidates.Add(node);
+        foreach (Node child in node.Children)
+            Collect(child, candidates);
+    }
+
+    internal static bool IsDescendantOf(Node node, Node ancestor)
+    {
+        for (Node? current = node; current is not null; current = current.Parent)
+            if (ReferenceEquals(current, ancestor))
+                return true;
+        return false;
+    }
+}
+
 internal static class MaterialSearchBarTokens
 {
     // Source: androidx.compose.material3 1.5.0 SearchBarTokens.ContainerHeight and ContainerShape.
@@ -347,6 +431,16 @@ internal static class MaterialSearchBarTokens
     internal const float ResultsRadius = 12;
     // Package choice: keep results content inset from the desktop dropdown edge.
     internal const float ResultsPadding = 8;
+    // Source: Search.kt DockedExpandedTableMaxHeightScreenRatio: the single-surface docked bar caps at two thirds.
+    internal const float DockedMaxHeightScreenRatio = 2f / 3f;
+
+    // Source: Search.kt SearchBarMinWidth 360 and SearchBarMaxWidth 720.
+    internal const float DockedMinWidth = 360;
+    internal const float DockedMaxWidth = 720;
+
+    // Source: androidx.compose.material3 1.5.0 SearchViewTokens.DockedContainerShape is ShapeKeyTokens.CornerExtraLarge.
+    internal const float DockedCorner = 28;
+
     // Source: androidx.compose.material3 1.5.0 SearchViewTokens.ContainerElevation is Level3 (6 dp).
     // Fuju uses its shadow recipe at that depth; it does not model Material tonal elevation overlays.
     internal static readonly ElevationToken ResultsElevation = ElevationToken.Define(

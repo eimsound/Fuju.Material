@@ -737,6 +737,14 @@ sealed partial class SearchPage : Component
                     .Select(name => MaterialButton.Text(name, () => Selected = name)).ToArray())))
                 .Width(320),
             Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}")).Gap(12)),
+        Example("Docked search (one surface)", Column(
+            Text("SearchBar.kt's DockedSearchBar: the field and a bounded table share one container — a 28 dp corner, a divider "
+                + "in the outline role, and a table between 240 dp and two thirds of the window, 360 to 720 dp wide.").Wrap(),
+            MaterialSearchBar.Docked(() => Query, value => Query = value, "Docked search", value => Selected = value,
+                () => Dynamic(() => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
+                    .Select(name => MaterialButton.Text(name, () => Selected = name)).ToArray())))
+                .AlignSelf(Align.Start),
+            Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}")).Gap(12).AlignItems(Align.Stretch)),
         Example("Search bar driven by a state", Column(
             Text("The bar's expansion can belong to the caller: Expand, Collapse and Toggle move it, and the bar reports back "
                 + "the value it has reached.").Wrap(),
