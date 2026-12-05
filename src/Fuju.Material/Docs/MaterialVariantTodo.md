@@ -359,6 +359,10 @@ change, not as a separate example.
   the 56 dp field, because the search view is its own surface), its field is flat inside that surface, it keeps
   `CornerExtraLarge` 28 when contained and `CornerNone` when full-screen, and it takes the container elevation. The Back
   button the reference leads with is how it is dismissed by pointer.
+- Both presentations now draw the same field: one surface (a pill for the dropdown, the 28 dp container for the docked bar),
+  the search glyph at its leading edge inside that surface, a flat text field, and the clear button the field already had.
+  Ours: the glyph is a sibling node in the surface's row rather than the field's decoration slot, because this package's
+  search field is the core's `TextEditorNode` and only `MaterialTextFieldNode` carries icon slots.
 - The field's leading icon follows the reference's `SearchBarDefaults.InputField`: the search glyph while it is a bar, and
   Back — which dismisses — while it is an expanded search view. Ours: the glyph is drawn beside the field rather than in the
   field's own decoration slot, because this package's search field is the core's `TextEditorNode` and only

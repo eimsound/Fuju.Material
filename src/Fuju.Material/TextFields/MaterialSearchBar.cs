@@ -101,7 +101,16 @@ public sealed class MaterialSearchBarNode : Layout
         Field = MaterialSearchField.Create(query, OnFieldChanged, name);
         Field.OnFocusChanged(OnFocusChanged);
         Field.OnControlKeyDown(OnKeyDown, first: true);
-        AddChild(Field);
+        // SearchBarDefaults.InputField leads with the search glyph inside its own surface: the bar draws the pill and the
+        // field lies flat in it, so the glyph and the text share one surface rather than the glyph floating beside a pill.
+        Field.Background(Color.Transparent).Border(0, Color.Transparent).CornerRadius(0).Padding(new Insets(0, 0, 8, 0));
+        RowLayout box = Row(Stack(Icon(Glyphs.Search).Width(24).Height(24)).Width(48).Height(56)
+                .AlignItems(Align.Center).AccessibilityHidden(),
+            Field.Grow()).AlignItems(Align.Center).Padding(start: 8)
+            .Background(MaterialColors.SurfaceContainerHigh).CornerRadius(MaterialShapes.Full).Clip()
+            .TestId("material-search-field");
+        Positional = box;
+        AddChild(Positional);
         _boundQuery = new Signal<string>(query() ?? string.Empty);
         Binding<string>.Start(this, query, static (node, value) => ((MaterialSearchBarNode)node).SetBoundQuery(value));
 
@@ -126,7 +135,7 @@ public sealed class MaterialSearchBarNode : Layout
             .ExitTiming(StyleProperties.Opacity, ResultsFadeOut, MaterialMotion.Short2);
         }, new PopupOptions
         {
-            Anchor = Field,
+            Anchor = Positional,
             Direction = PopupDirection.Below,
             Align = PopupAlign.Start,
             Gap = MaterialSearchBarTokens.ResultsGap,
@@ -143,6 +152,9 @@ public sealed class MaterialSearchBarNode : Layout
 
     /// <summary>The Fuju single-line text editor used for query input.</summary>
     public TextEditorNode Field { get; }
+
+    /// <summary>The surface the field sits in: the pill a dropdown anchors to.</summary>
+    public Node Positional { get; }
 
     /// <summary>The anchored expanded results popup.</summary>
     public PopupNode Popup { get; }
