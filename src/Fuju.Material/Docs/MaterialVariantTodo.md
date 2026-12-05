@@ -312,11 +312,11 @@ change, not as a separate example.
 
   | Composables | Host and shape | Ours |
   | --- | --- | --- |
-  | `SearchBar` (expressive) | one field whose surface **grows and morphs** from the field's pill (corner 28) to `fullScreenShape` (CornerNone), content under a divider; driven by `SearchBarState` | ✗ |
+  | `SearchBar` (expressive) | one field whose surface **grows and morphs** from the field's pill (corner 28) to `fullScreenShape` (CornerNone), content under a divider; driven by `SearchBarState` | ✅ `MaterialSearchBar.SearchBar` |
   | `ExpandedFullScreenSearchBar`, `ExpandedFullScreenContainedSearchBar` | the same, pre-expanded and dialog-hosted | ✅ `MaterialFullScreenSearch` (FullScreen / Contained) |
-  | `DockedSearchBar` (expressive) | its own `Surface` + `Column`: field, `HorizontalDivider` in `Outline`, and a *bounded* table `heightIn(min(min(240, cap), cap))` with `cap = 2/3` of the window; width `SearchBarMinWidth` 360 | ✗ |
-  | `ExpandedDockedSearchBarWithGap` | **dialog/popup-hosted** (`PopupProperties(focusable = true)`): the field with a separate dropdown surface, `dockedDropdownShape` 12, `dockedDropdownGapSize` 2, scrim, table capped at **1/2** the window with a 240 floor | ✅ **`MaterialSearchBar`** — the numbers match to the token |
-  | `ExpandedDockedSearchBar` | the bounded-table form, pre-expanded | ✗ |
+  | `DockedSearchBar` (expressive) | its own `Surface` + `Column`: field, `HorizontalDivider` in `Outline`, and a *bounded* table `heightIn(min(min(240, cap), cap))` with `cap = 2/3` of the window; width `SearchBarMinWidth` 360 | ✅ `MaterialSearchBar.DockedSearchBar` |
+  | `ExpandedDockedSearchBarWithGap` | **dialog/popup-hosted** (`PopupProperties(focusable = true)`): the field with a separate dropdown surface, `dockedDropdownShape` 12, `dockedDropdownGapSize` 2, scrim, table capped at **1/2** the window with a 240 floor | ✅ `MaterialSearchBar.DockedSearchBarWithGap` — the numbers match to the token |
+  | `ExpandedDockedSearchBar` | the bounded-table form, pre-expanded | ✅ `MaterialSearchBarState` starts a bar expanded |
   | `TopSearchBar` / `AppBarWithSearch` | the field inside an app bar row, 4/8 paddings, field 360–720 | ✅ `MaterialSearchBar.TopSearchBar` |
   | baseline `SearchBar` / `DockedSearchBar` (`expanded`/`onExpandedChange`) | the pre-expressive APIs | — |
 
@@ -439,32 +439,6 @@ change, not as a separate example.
 - Tests: `AnAppBarRowKeepsItsActionsWhileTheyFitAndOverflowsTheRest` (three actions fit 400 dp; a 96 dp row overflows, and
   choosing the hidden action from the menu runs it) and `AnAppBarRowAndColumnHonourTheirItemLimit` (a limit of two leaves
   one action and the indicator; a column is one item wide and grows down the axis).
-
-### [~] Search: the four forms the reference draws, and which of them this package has
-- Read `SearchBar.kt` end to end with `SearchViewTokens.kt` and `SearchBarTokens.kt`. It defines **four** shapes, not
-  two, and each has its own numbers:
-
-  | Form | Container | Size | Ours |
-  | --- | --- | --- | --- |
-  | `SearchBar` / `ExpandedFullScreenSearchBar` | grows from the field to the window, corner 28 → `CornerNone`, divider in `Outline` | field 56, content faded in over the expansion | ✅ `MaterialFullScreenSearch` (FullScreen) |
-  | `ExpandedFullScreenContainedSearchBar` | the same, kept inside the window's margins | margin 16, corner 28 | ✅ same type, `Expansion.Contained` |
-  | `DockedSearchBar` | **one** surface, `SearchViewTokens.DockedContainerShape` (CornerExtraLarge, 28), divider in `Outline`, table `heightIn(min(240, cap), cap)` with `cap = 2/3` of the window | width `SearchBarMinWidth` 360 to `SearchBarMaxWidth` 720 | ✖ not implemented |
-  | Docked dropdown with a gap (`SearchBar` with `dockedDropdown*`) | the field with a **separate** dropdown surface, `dockedDropdownShape` 12, `dockedDropdownGapSize` 2 | table capped at `DockedExpandedWithGapTableMaxHeightScreenRatio` 1/2 of the window, floor `DockedExpandedTableMinHeight` 240 | ✅ `MaterialSearchBar` |
-  | `AppBarWithSearch` / `TopSearchBar` | the field inside an app bar row, 4/8 dp paddings, field 360–720 | | ✅ `MaterialAppBar.Search` |
-
-- So the package's docked search bar is the **with-gap dropdown** form, and its numbers were already the reference's to the
-  token: field 56, gap 2, dropdown radius 12, table ratio 1/2, floor 240. A rewrite to the single-surface `DockedSearchBar`
-  was attempted, then reverted: that form is a different component (one surface, a divider, a 2/3 cap and a 360–720 width)
-  rather than a correction of this one, and it would also have cost the package its behaviour of keeping the field's
-  keyboard focus while the arrow keys move through the results, which the reference gets from its own focus model.
-- Remaining: the single-surface `DockedSearchBar` above, as its own factory, if a design asks for the divider form.
-- Done this round: contained expansion
-- Landed this round: the contained expansion. `MaterialFullScreenSearch.Show(..., Expansion.Contained)` keeps the window's
-  margins — `ContainedMargin` 16, `ContainedCorner` 28 — and grows into a rounded container over the dimmed page instead of
-  reaching every edge, which is the reference's contained form.
-- Ours: the field and results are Fuju nodes rather than a `SearchBarState`, and a contained search keeps the whole
-  editor in its container rather than animating the surface out of the collapsed field.
-- Tests: `AContainedSearchKeepsTheWindowsMargins` (the container at 16 dp from the window on both axes, 32 dp narrower).
 
 ## Phase 7 — small isolated fixes
 
