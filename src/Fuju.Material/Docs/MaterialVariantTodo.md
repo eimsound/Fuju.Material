@@ -447,12 +447,14 @@ change, not as a separate example.
   `CircularProgressIndicatorTokens.TrackThickness`) — so a caller-set thickness is **ours**. The pinned factories do
   expose `color`, `trackColor`, `strokeCap`, `gapSize` and `stopSize`, and the official Accessibility guidance needs a
   caller colour inside buttons.
-- Landed: `SetThickness`, `SetColors(MaterialProgressColors)`, `SetStrokeCap`, `SetGap` and `SetStopSize`. The stop mark
-  keeps its own size, as the reference's `StopSize` does; the earlier note that it followed the thickness was wrong.
-  Wavy amplitude, wavelength and wave speed remain fixed.
+- Landed: `SetThickness`, `SetColors(MaterialProgressColors)`, `SetStrokeCap`, `SetGap`, `SetStopSize`,
+  `SetWaveAmplitude`, `SetWaveLength` and `SetWaveSpeed`. The stop mark keeps its own size, as the reference's
+  `StopSize` does; the earlier note that it followed the thickness was wrong. The wave setters scale the default
+  amplitude, replace the form's wavelength and set a speed (default one wavelength per second).
 - Tests: `AThickerProgressIndicatorPaintsAndMeasuresItsThickness` (8 px measures 8 high and paints 8 px across, not 4),
-  `ProgressColoursStrokeGapAndStopAreConfigurable`, `CustomProgressColoursPaintTheActiveTrackAndStop` and
-  `ProgressSettingsValidateTheirMeasurements`.
+  `ProgressColoursStrokeGapAndStopAreConfigurable`, `CustomProgressColoursPaintTheActiveTrackAndStop`,
+  `WavyProgressAcceptsAmplitudeWavelengthAndSpeed` (zero amplitude flattens the stroke, full amplitude restores the wave,
+  the bounds validate) and `ProgressSettingsValidateTheirMeasurements`.
 
 ### [x] Badge four-character cap
 - Reference: the official badges spec states the four-character maximum and shows "999+" for a count past it; the pinned

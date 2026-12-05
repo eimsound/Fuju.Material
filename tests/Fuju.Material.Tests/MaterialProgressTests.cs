@@ -388,6 +388,34 @@ public sealed class MaterialProgressTests
     }
 
     [TestMethod]
+    public void WavyProgressAcceptsAmplitudeWavelengthAndSpeed()
+    {
+        MaterialProgressNode node = MaterialUI.WavyLinearProgress(() => 0.5)
+            .SetWaveAmplitude(0).SetWaveLength(20).SetWaveSpeed(10);
+        using var ui = UITest.Mount(() => Column(node).Theme(MaterialTheme.Light), new Size(300, 40));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+
+        Assert.AreEqual(0, node.WaveAmplitude, 0.001f);
+        Assert.AreEqual(20, node.WaveLength, 0.001f);
+        Assert.AreEqual(10, node.WaveSpeed, 0.001f);
+        Assert.AreEqual(4, PrimaryHeight(ui, node), 1.5f, "zero amplitude draws the flat stroke, not the wave");
+
+        node.SetWaveAmplitude(1);
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+        Assert.IsTrue(PrimaryHeight(ui, node) > 6, "full amplitude draws the wave again");
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => node.SetWaveAmplitude(-.1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => node.SetWaveAmplitude(1.1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => node.SetWaveAmplitude(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => node.SetWaveLength(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => node.SetWaveLength(float.PositiveInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(() => node.SetWaveSpeed(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => node.SetWaveSpeed(float.PositiveInfinity));
+    }
+
+    [TestMethod]
     public void ProgressSettingsValidateTheirMeasurements()
     {
         MaterialProgressNode node = MaterialUI.CircularProgress(() => 0.5);

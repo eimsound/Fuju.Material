@@ -45,6 +45,13 @@ sealed partial class ProgressPage : Component
                     MaterialUI.CircularProgress(() => Progress)
                         .SetStrokeCap(StrokeCap.Butt).SetGap(0).AccessibleName("Butt circular progress")).Gap(16))
                 .Gap(12)),
+        Example("Wave geometry", Column(
+                Text("The wavy forms take a share of the default amplitude and their own wavelength; speed defaults to one wavelength per second.").Wrap(),
+                MaterialUI.WavyLinearProgress(() => Progress)
+                    .SetWaveAmplitude(.4f).SetWaveLength(24).AccessibleName("Gentle wavy linear progress"),
+                MaterialUI.WavyCircularProgress(() => Progress)
+                    .SetWaveAmplitude(.5f).SetWaveLength(10).AccessibleName("Gentle wavy circular progress"))
+                .Gap(12).AlignItems(Align.Start)),
         Example("Indeterminate indicators",
             Column(
                 MaterialUI.LinearProgress().AccessibleName("Indeterminate linear progress"),

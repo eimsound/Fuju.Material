@@ -38,6 +38,9 @@ public sealed class MaterialProgressNode : Node, IAnimator
     private float _stopSize = MaterialProgressPainter.DefaultStopSize;
     private MaterialProgressColors _colors = MaterialProgressColors.Default;
     private StrokeCap _strokeCap = StrokeCap.Round;
+    private float _amplitudeScale = 1;
+    private float _waveLength = float.NaN;
+    private float _waveSpeed = float.NaN;
 
     internal MaterialProgressNode(Func<double>? progress, bool circular, bool wavy)
     {
@@ -83,6 +86,15 @@ public sealed class MaterialProgressNode : Node, IAnimator
 
     /// <summary>The linear stop mark's size, in logical pixels.</summary>
     public float StopSize => _stopSize;
+
+    /// <summary>The share of the default wave amplitude the wavy forms draw.</summary>
+    public float WaveAmplitude => _amplitudeScale;
+
+    /// <summary>The wave's length in logical pixels, or NaN for the form's default.</summary>
+    public float WaveLength => _waveLength;
+
+    /// <summary>The wave's speed in logical pixels per second, or NaN for one wavelength per second.</summary>
+    public float WaveSpeed => _waveSpeed;
 
     /// <summary>Sets the track's thickness.</summary>
     /// <param name="pixels">A positive, finite length in logical pixels.</param>
@@ -139,6 +151,60 @@ public sealed class MaterialProgressNode : Node, IAnimator
             return this;
         }
         _gap = pixels;
+        InvalidatePaint();
+        return this;
+    }
+
+    /// <summary>Sets the share of the default wave amplitude the wavy forms draw.</summary>
+    /// <param name="amplitude">From 0, which draws no wave, to 1, the full wave.</param>
+    public MaterialProgressNode SetWaveAmplitude(float amplitude)
+    {
+        if (!float.IsFinite(amplitude) || amplitude < 0 || amplitude > 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(amplitude), amplitude,
+                "The amplitude must be finite, from 0 to 1.");
+        }
+        if (_amplitudeScale.Equals(amplitude))
+        {
+            return this;
+        }
+        _amplitudeScale = amplitude;
+        InvalidatePaint();
+        return this;
+    }
+
+    /// <summary>Sets the wave's length in logical pixels.</summary>
+    /// <param name="pixels">A finite, positive length, or NaN for the form's default.</param>
+    public MaterialProgressNode SetWaveLength(float pixels)
+    {
+        if (!float.IsNaN(pixels) && (!float.IsFinite(pixels) || pixels <= 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(pixels), pixels,
+                "The wavelength must be a finite, positive length or NaN for the default.");
+        }
+        if (_waveLength.Equals(pixels))
+        {
+            return this;
+        }
+        _waveLength = pixels;
+        InvalidatePaint();
+        return this;
+    }
+
+    /// <summary>Sets the wave's speed in logical pixels per second.</summary>
+    /// <param name="pixelsPerSecond">A finite, non-negative speed, or NaN for one wavelength per second.</param>
+    public MaterialProgressNode SetWaveSpeed(float pixelsPerSecond)
+    {
+        if (!float.IsNaN(pixelsPerSecond) && (!float.IsFinite(pixelsPerSecond) || pixelsPerSecond < 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(pixelsPerSecond), pixelsPerSecond,
+                "The wave speed must be finite, non-negative, or NaN for one wavelength per second.");
+        }
+        if (_waveSpeed.Equals(pixelsPerSecond))
+        {
+            return this;
+        }
+        _waveSpeed = pixelsPerSecond;
         InvalidatePaint();
         return this;
     }
@@ -217,7 +283,10 @@ public sealed class MaterialProgressNode : Node, IAnimator
             IsIndeterminate ? 1 : _waveAmplitude?.Value ?? WaveAmplitudeTarget(_shown),
             _strokeCap,
             _gap,
-            _stopSize);
+            _stopSize,
+            _amplitudeScale,
+            _waveLength,
+            _waveSpeed);
         _painter.Paint(
             context,
             state,

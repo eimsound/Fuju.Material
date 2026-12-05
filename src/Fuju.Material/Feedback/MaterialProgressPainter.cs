@@ -8,7 +8,7 @@ internal readonly struct MaterialProgressPaintState
 {
     internal MaterialProgressPaintState(double shown, bool indeterminate, bool circular, bool wavy, float thickness,
         bool rightToLeft, long startTicks, long nowTicks, bool reduceMotion, float waveAmplitude,
-        StrokeCap strokeCap, float gap, float stopSize)
+        StrokeCap strokeCap, float gap, float stopSize, float amplitudeScale, float waveLength, float waveSpeed)
     {
         Shown = shown;
         Indeterminate = indeterminate;
@@ -23,6 +23,9 @@ internal readonly struct MaterialProgressPaintState
         StrokeCap = strokeCap;
         Gap = gap;
         StopSize = stopSize;
+        AmplitudeScale = amplitudeScale;
+        WaveLength = waveLength;
+        WaveSpeed = waveSpeed;
     }
 
     internal double Shown { get; }
@@ -38,6 +41,9 @@ internal readonly struct MaterialProgressPaintState
     internal StrokeCap StrokeCap { get; }
     internal float Gap { get; }
     internal float StopSize { get; }
+    internal float AmplitudeScale { get; }
+    internal float WaveLength { get; }
+    internal float WaveSpeed { get; }
 }
 
 /// <summary>
@@ -71,7 +77,6 @@ internal sealed class MaterialProgressPainter
     // Source: MotionTokens.EasingEmphasizedDecelerateCubicBezier and EasingStandardCubicBezier.
     private static readonly Easing CircularRotationEasing = Easing.CubicBezier(0.05f, 0.7f, 0.1f, 1);
     private static readonly Easing CircularProgressEasing = Easing.CubicBezier(0.2f, 0, 0, 1); // Source: MotionTokens.EasingStandardCubicBezier.
-    private static readonly long WaveCycle = TimeSpan.TicksPerSecond;
 
     // A bounded 128-segment PathMeasure approximation, as the reference's own contour cache.
     private readonly PathBuilder _path = new();
@@ -92,6 +97,7 @@ internal sealed class MaterialProgressPainter
     private StrokeCap Cap => _state.StrokeCap;
     private float Gap => _state.Gap;
     private float StopSize => _state.StopSize;
+    private float AmplitudeScale => _state.AmplitudeScale;
     private float CapGap => Gap + (Cap == StrokeCap.Butt ? 0 : Thickness);
 
     /// <summary>The contour points the last wavy circle measured, for tests and diagnostics.</summary>
@@ -176,9 +182,11 @@ internal sealed class MaterialProgressPainter
     private void PaintWavyLine(PaintContext context, Color active, Color track, Color stop, float width, float height)
     {
         float y = height / 2;
-        float phase = ReduceMotion || StartTicks < 0 ? 0 : ((NowTicks - StartTicks) % WaveCycle) / (float)WaveCycle;
-        float amplitude = LinearWaveAmplitude * (Indeterminate ? 1 : WaveAmplitude);
-        float wavelength = Indeterminate ? LinearIndeterminateWaveLength : LinearDeterminateWaveLength;
+        float wavelength = float.IsNaN(_state.WaveLength)
+            ? (Indeterminate ? LinearIndeterminateWaveLength : LinearDeterminateWaveLength)
+            : _state.WaveLength;
+        float phase = Phase(wavelength);
+        float amplitude = LinearWaveAmplitude * (Indeterminate ? 1 : WaveAmplitude) * AmplitudeScale;
         float progress = (float)Shown;
         float firstTail = 0, firstHead = 0, secondTail = 0, secondHead = 0;
         if (Indeterminate)
@@ -267,10 +275,11 @@ internal sealed class MaterialProgressPainter
         float sweep = Indeterminate ? IndeterminateSweep(out start) : (float)(Shown * 360);
 
         float progressFraction = sweep / 360;
+        float wavelength = float.IsNaN(_state.WaveLength) ? CircularWaveLength : _state.WaveLength;
+        float phase = Phase(wavelength);
         if (Wavy)
         {
-            float phase = ReduceMotion || StartTicks < 0 ? 0 : ((NowTicks - StartTicks) % WaveCycle) / (float)WaveCycle;
-            sweep = CircularSweepForLength(cx, cy, radius, start, WaveAmplitude, phase, sweep / 360);
+            sweep = CircularSweepForLength(cx, cy, radius, start, WaveAmplitude, phase, sweep / 360, wavelength);
         }
 
         // Compose's cache measures the progress and circular track independently. Progress is
@@ -296,10 +305,11 @@ internal sealed class MaterialProgressPainter
         LastCircularGapSweep = gapSweep;
         LastCircularTrackStartAngle = trackStartAngle;
 
-        float morphAmplitude = Wavy ? radius * .25f * (Indeterminate ? 1 : WaveAmplitude) : 0;
-        float wavePhase = StartTicks < 0 ? 0 : ((NowTicks - StartTicks) % WaveCycle) / (float)WaveCycle;
-        LastCircularActiveStart = CircularPoint(cx, cy, radius, start, morphAmplitude, wavePhase, _circularVertexCount);
-        LastCircularActiveEnd = CircularPoint(cx, cy, radius, start + sweep, morphAmplitude, wavePhase, _circularVertexCount);
+        float morphAmplitude = Wavy
+            ? radius * .25f * (Indeterminate ? 1 : WaveAmplitude) * AmplitudeScale
+            : 0;
+        LastCircularActiveStart = CircularPoint(cx, cy, radius, start, morphAmplitude, phase, _circularVertexCount);
+        LastCircularActiveEnd = CircularPoint(cx, cy, radius, start + sweep, morphAmplitude, phase, _circularVertexCount);
         LastCircularTrackStart = CircularPoint(cx, cy, radius, trackStartAngle, 0, 0, _circularVertexCount);
         LastCircularTrackEnd = CircularPoint(cx, cy, radius, trackEndAngle, 0, 0, _circularVertexCount);
 
@@ -319,7 +329,6 @@ internal sealed class MaterialProgressPainter
         }
         else
         {
-            float phase = ReduceMotion || StartTicks < 0 ? 0 : ((NowTicks - StartTicks) % WaveCycle) / (float)WaveCycle;
             CircularWavePath(cx, cy, radius, start, MathF.Min(sweep, 360), WaveAmplitude, phase);
         }
 
@@ -464,10 +473,10 @@ internal sealed class MaterialProgressPainter
     }
 
     private float CircularSweepForLength(float cx, float cy, float radius, float start, float amplitude, float phase,
-        float fraction)
+        float fraction, float wavelength)
     {
         const int segments = 128;
-        _circularVertexCount = Math.Max(5, (int)MathF.Round(MathF.Tau * radius / CircularWaveLength));
+        _circularVertexCount = Math.Max(5, (int)MathF.Round(MathF.Tau * radius / wavelength));
         _circularArcLengths[0] = 0;
         Point previous = CircularPoint(cx, cy, radius, start, amplitude, phase, _circularVertexCount);
         _circularSamples[0] = previous;
@@ -494,6 +503,19 @@ internal sealed class MaterialProgressPainter
         float span = _circularArcLengths[hi] - _circularArcLengths[lo];
         float local = span <= 0 ? 0 : (wanted - _circularArcLengths[lo]) / span;
         return (lo + local) * (360f / segments);
+    }
+
+    /// <summary>The wave's phase at the current time: one wavelength per second by default, or the caller's speed.</summary>
+    private float Phase(float wavelength)
+    {
+        if (ReduceMotion || StartTicks < 0 || !(wavelength > 0))
+        {
+            return 0;
+        }
+        double seconds = (NowTicks - StartTicks) / (double)TimeSpan.TicksPerSecond;
+        float speed = float.IsNaN(_state.WaveSpeed) ? wavelength : _state.WaveSpeed;
+        double cycles = seconds * speed / wavelength;
+        return (float)(cycles - Math.Floor(cycles));
     }
 
     private static Point CircularPoint(float cx, float cy, float radius, float angle, float amplitude, float phase, int vertices)
