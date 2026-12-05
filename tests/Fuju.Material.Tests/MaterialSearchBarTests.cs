@@ -426,4 +426,43 @@ public sealed class MaterialSearchBarTests
             AppTheme.ReducesMotion = null;
         }
     }
+
+    [TestMethod]
+    public void ASearchBarLeadsWithItsGlyphSixteenPixelsIn()
+    {
+        // Source: SearchBar.kt, SearchBarIconOffsetX: the 24 dp glyph is centred in a 48 dp slot offset by 4, so its own
+        // edge lands on the field's 16 dp content padding in either presentation.
+        foreach (bool docked in new[] { true, false })
+        {
+            Node bar = docked
+                ? MaterialSearchBar.Docked(static () => "", static _ => { }, "Search", static _ => { },
+                    () => Column(Text("One")))
+                : MaterialSearchBar.Create(static () => "", static _ => { }, "Search", static _ => { },
+                    () => Column(Text("One")));
+            using UITest ui = UITest.Mount(() => Column(bar).Padding(16).Theme(MaterialTheme.Light), new Size(600, 400));
+            ui.RunUntilIdle();
+
+            Rect bounds = UITest.BoundsOf(bar);
+            Rect? glyph = null;
+            Collect(bar, node =>
+            {
+                Rect candidate = UITest.BoundsOf(node);
+                if (Math.Abs(candidate.Width - 24) < 0.5f && Math.Abs(candidate.Height - 24) < 0.5f)
+                    glyph ??= candidate;
+            });
+            Assert.IsNotNull(glyph, $"the {(docked ? "docked" : "dropdown")} bar draws a 24 dp leading glyph");
+            Assert.AreEqual(bounds.X + 16, glyph!.Value.X, 0.5f,
+                $"and its edge sits on the field's content padding ({(docked ? "docked" : "dropdown")})");
+        }
+    }
+
+    /// <summary>Visits a node and everything under it.</summary>
+    private static void Collect(Node node, Action<Node> visit)
+    {
+        foreach (Node child in node.Children)
+        {
+            visit(child);
+            Collect(child, visit);
+        }
+    }
 }

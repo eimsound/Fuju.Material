@@ -365,7 +365,9 @@ change, not as a separate example.
   field growing beside a fixed 48 dp slot so the text does not jump. Only where the results go differs (a bounded table on
   the page, or the window), which is the difference between the two forms in the reference too.
 - Both presentations now draw the same field: one surface (a pill for the dropdown, the 28 dp container for the docked bar),
-  the search glyph at its leading edge inside that surface, a flat text field, and the clear button the field already had.
+  the search glyph at its leading edge inside that surface, its 24 dp glyph centred in a 48 dp slot offset by
+  `SearchBarIconOffsetX` (4 dp) so the glyph's edge lands on the field's 16 dp content padding, as `SearchBarDefaults.InputField`
+  does, a flat text field, and the clear button the field already had.
   Ours: the glyph is a sibling node in the surface's row rather than the field's decoration slot, because this package's
   search field is the core's `TextEditorNode` and only `MaterialTextFieldNode` carries icon slots.
 - The field's leading icon follows the reference's `SearchBarDefaults.InputField`: the search glyph while it is a bar, and

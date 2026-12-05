@@ -114,7 +114,7 @@ public sealed class MaterialSearchBarNode : Layout
         Field.Background(Color.Transparent).Border(0, Color.Transparent).CornerRadius(0).Padding(new Insets(0, 0, 8, 0));
         RowLayout box = Row(Stack(Icon(Glyphs.Search).Width(24).Height(24)).Width(48).Height(56)
                 .AlignItems(Align.Center).AccessibilityHidden(),
-            Field.Grow()).AlignItems(Align.Center).Padding(start: 8)
+            Field.Grow()).AlignItems(Align.Center).Padding(start: MaterialSearchBarTokens.IconOffset)
             .Background(MaterialColors.SurfaceContainerHigh).CornerRadius(MaterialShapes.Full).Clip()
             .TestId("material-search-field");
         Positional = box;
@@ -453,6 +453,10 @@ internal static class MaterialSearchBarTokens
     internal const float ResultsRadius = 12;
     // Package choice: keep results content inset from the desktop dropdown edge.
     internal const float ResultsPadding = 8;
+    // Source: SearchBar.kt, SearchBarIconOffsetX: the leading icon's box is offset by 4 dp so its glyph starts 16 dp in,
+    // where the field's own content padding would put it.
+    internal const float IconOffset = 4;
+
     // Source: Search.kt DockedExpandedTableMaxHeightScreenRatio: the single-surface docked bar caps at two thirds.
     internal const float DockedMaxHeightScreenRatio = 2f / 3f;
 

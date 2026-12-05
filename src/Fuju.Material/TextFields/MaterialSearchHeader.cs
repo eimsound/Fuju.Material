@@ -55,7 +55,9 @@ internal static class MaterialSearchHeader
 
         // No vertical padding: the field's own height is the header's while it is closed, and the caller's tight height is
         // FullScreenHeaderContainerHeight once it is open.
+        // Source: SearchBar.kt, SearchBarIconOffsetX: the 24 dp glyph is centred in its 48 dp slot, so the slot is offset 4
+        // to put the glyph's own edge at the field's 16 dp content padding.
         return Row(lead, field.Grow()).AlignItems(Align.Center).MinHeight(CollapsedHeight)
-            .Padding(new Insets(0, 0, 0, 8));
+            .Padding(new Insets(MaterialSearchBarTokens.IconOffset, 0, 0, 8));
     }
 }
