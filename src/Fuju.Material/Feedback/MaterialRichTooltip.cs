@@ -29,7 +29,10 @@ public static class MaterialRichTooltip
             surface = new MaterialRichTooltipMotionHost(content, state);
             surface.OnControlKeyDown(e =>
             {
-                if (e.Kind != KeyEventKind.Down || e.Key.Named != NamedKey.Escape) return;
+                if (e.Kind != KeyEventKind.Down || e.Key.Named != NamedKey.Escape)
+                {
+                    return;
+                }
                 state.Close();
                 e.Handled = true;
             }, first: true);
@@ -70,8 +73,17 @@ public static class MaterialRichTooltip
 
     private static bool FocusFirstFocusable(Node node)
     {
-        if (node.IsFocusable && node.Focus()) return true;
-        foreach (Node child in node.Children) if (FocusFirstFocusable(child)) return true;
+        if (node.IsFocusable && node.Focus())
+        {
+            return true;
+        }
+        foreach (Node child in node.Children)
+        {
+            if (FocusFirstFocusable(child))
+            {
+                return true;
+            }
+        }
         return false;
     }
 
@@ -84,9 +96,11 @@ public static class MaterialRichTooltip
         private TimeSpan _deadline;
         private bool _opening;
         public Node OwnerObserver { get; }
+
         public RichTooltipHover(Node anchor, MaterialRichTooltipState state)
         {
-            this.anchor = anchor; this.state = state;
+            this.anchor = anchor;
+            this.state = state;
             OwnerObserver = new HoverObserver(Update, Dispose);
         }
         public void AttachPopup(Node popup)
@@ -95,12 +109,19 @@ public static class MaterialRichTooltip
             popup.AddInteractionFollower(new HoverObserver(Update));
             Update();
         }
-        public void PopupClosed() { _popup = null; _clock?.Remove(this); }
+        public void PopupClosed()
+        {
+            _popup = null;
+            _clock?.Remove(this);
+        }
         private void Update()
         {
             _clock ??= anchor.WindowHost?.Clock;
             bool over = anchor.IsHovered || (_popup?.IsHovered ?? false);
-            if (_clock is null) return;
+            if (_clock is null)
+            {
+                return;
+            }
             _opening = !state.Mounted.Value;
             // Ours: desktop hover wait and cross-surface grace period.
             _deadline = _clock.Now + TimeSpan.FromMilliseconds(over ? (_opening ? 500 : 0) : 500);
@@ -111,12 +132,24 @@ public static class MaterialRichTooltip
             bool over = anchor.IsHovered || (_popup?.IsHovered ?? false);
             if (over)
             {
-                if (!state.Mounted.Value && now < _deadline) return true;
-                if (!state.Requested.Value) state.OpenHover();
+                if (!state.Mounted.Value && now < _deadline)
+                {
+                    return true;
+                }
+                if (!state.Requested.Value)
+                {
+                    state.OpenHover();
+                }
                 return false;
             }
-            if (state.ExplicitOpen || now < _deadline) return !state.ExplicitOpen;
-            if (state.Requested.Value) state.CloseHover();
+            if (state.ExplicitOpen || now < _deadline)
+            {
+                return !state.ExplicitOpen;
+            }
+            if (state.Requested.Value)
+            {
+                state.CloseHover();
+            }
             return false;
         }
         private void Dispose() { _clock?.Remove(this); PopupClosed(); }
@@ -172,7 +205,10 @@ public static class MaterialRichTooltip
 
         private async Task Retarget(bool requested, int generation, bool reduced)
         {
-            if (_opacity is null || _scale is null) return;
+            if (_opacity is null || _scale is null)
+            {
+                return;
+            }
             if (reduced) { _opacity.SnapTo(requested ? 1 : 0); _scale.SnapTo(requested ? 1 : .96f); }
             else
             {
@@ -180,7 +216,10 @@ public static class MaterialRichTooltip
                 await Task.WhenAll(_opacity.AnimateTo(requested ? 1 : 0, Motion.Milliseconds(167)),
                     _scale.AnimateTo(requested ? 1 : .96f, Motion.Milliseconds(167)));
             }
-            if (generation != _generation || _state.Requested.Value) return;
+            if (generation != _generation || _state.Requested.Value)
+            {
+                return;
+            }
             _state.Mounted.Value = false;
             if (_state.ExplicitFocusRequested && _state.PopupHadFocus && _state.Anchor.IsMounted && _state.Anchor.IsFocusable)
                 _state.Anchor.Focus();
@@ -209,28 +248,3 @@ public static class MaterialRichTooltip
         Elevation.ForDepth(6, dark: false), Elevation.ForDepth(6, dark: true), default);
 }
 
-/// <summary>Caller-controlled requested visibility and popup mounted lifetime for one rich tooltip anchor.</summary>
-public sealed class MaterialRichTooltipState
-{
-    internal readonly Signal<bool> Requested;
-    internal readonly Signal<bool> Mounted;
-    internal readonly Signal<float> Scale = new(.96f);
-    internal Node Anchor { get; set; } = null!;
-    /// <summary>Whether the caller currently requests the tooltip to be open.</summary>
-    public bool IsOpen => Requested.Value;
-    /// <summary>The popup's current visual scale during entry or exit.</summary>
-    public float VisualScale => Scale.Value;
-    internal bool ExplicitOpen { get; private set; }
-    internal bool ExplicitFocusRequested { get; private set; }
-    internal bool PopupHadFocus { get; set; }
-    /// <summary>Requests opening; a mounted exit reverses from its current visual progress.</summary>
-    public void Open() { ExplicitOpen = true; ExplicitFocusRequested = true; Requested.Value = true; Mounted.Value = true; }
-    internal void OpenHover() { ExplicitOpen = false; ExplicitFocusRequested = false; Requested.Value = true; Mounted.Value = true; }
-    /// <summary>Requests closing; the mounted surface fades and scales out before it is removed.</summary>
-    public void Close() => Requested.Value = false;
-    internal void CloseHover() { ExplicitFocusRequested = false; Requested.Value = false; }
-    /// <summary>Creates a state, optionally initially open.</summary>
-    public MaterialRichTooltipState(bool initiallyOpen = false)
-    { Requested = new Signal<bool>(initiallyOpen); Mounted = new Signal<bool>(initiallyOpen); ExplicitOpen = initiallyOpen; ExplicitFocusRequested = initiallyOpen; }
-    internal void NativeDismiss() { ExplicitFocusRequested = false; Requested.Value = false; Mounted.Value = false; }
-}

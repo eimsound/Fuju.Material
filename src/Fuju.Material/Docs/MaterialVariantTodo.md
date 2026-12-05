@@ -592,6 +592,24 @@ works.
 
 Each of these is a form a page already demonstrates the rest of; none blocks anything else.
 
+### [ ] Dialog actions as caller-owned slots, and the strings the package still hard-codes
+- Audit (2026-12): the dialogs and pickers write their own button labels — `"OK"` and `"Cancel"` in
+  `MaterialTimePickerDialog.Factory`/`MaterialTimePickerDialogSession`, `MaterialDatePickerDialog.Factory` and
+  `MaterialDatePickerDocked`; `"Apply"` in `MaterialDatePicker.Factory`; `"Apply range"` in
+  `MaterialDateRangePicker.Factory` — twelve occurrences over six files. The package also hard-codes accessible names
+  (`"Close"`, `"Back"`, `"Search"`, `"Drag handle"`, `"Confirm time"`, `"Switch to calendar mode"`, …), dialog titles
+  (`"Select Time"`/`"Enter Time"`), month navigation labels and the pickers' validation sentences.
+- Direction (user's): prefer **slots** over strings. A dialog or picker takes the caller's action nodes (as
+  `MaterialDialog` already does with its confirm/dismiss buttons), so the package owns no button label and no locale;
+  the caller composes "OK", "取消" or anything else. Where a string cannot be a slot — a dialog title, a validation
+  sentence, an icon button's accessible name — the caller supplies it, or it comes from `ControlStrings.Current` when
+  the core table has the word (`Close`, `Back`, `Search`, `More`, `Previous`, `Next`).
+- Open questions to settle before coding: which factories take action slots and which keep convenience defaults;
+  whether a caller-supplied title/validation callback is a factory parameter or a `MaterialStrings` table like the
+  core's `ControlStrings` (which is `sealed`, so it cannot be extended); and whether the date/time picker dialogs keep a
+  default English pair for callers that do not care.
+- Do not implement yet: this is a design decision first.
+
 ### [ ] Slider custom thumb and track
 - Reference: `SliderDefaults.Thumb`, `SliderDefaults.Track`. (Moved here from Phase 2, where it was the last item left.)
 - Plan: expose the two canvas painters as optional callbacks so a caller can draw a stop-dot track or a custom thumb.
