@@ -47,17 +47,24 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
         _state = state;
         _onQueryChanged = onQueryChanged;
         _onSubmit = onSubmit;
-        Field = MaterialSearchField.Create(query, OnFieldChanged, name);
+        // One surface: the bar's container draws the tone and the corner, so the field inside it is flat — no pill of its
+        // own and no focus border, which is what the reference's docked bar shows.
+        Field = MaterialSearchField.Create(query, OnFieldChanged, name)
+            .Background(Color.Transparent)
+            .Border(0, Color.Transparent)
+            .CornerRadius(0)
+            .Padding(new Insets(16, 0, 8, 0));
         Field.OnFocusChanged(focused =>
         {
             if (focused)
                 Expand();
         });
         Field.OnControlKeyDown(OnKeyDown, first: true);
-        // SearchBarDefaults.InputField leads with the search icon; the bar's row puts it beside the field.
-        Node header = Row(Stack(Icon(Glyphs.Search).Width(24).Height(24)).Width(48).Height(48)
+        // SearchBarDefaults.InputField leads with the search icon, inside the field's own surface rather than beside a
+        // pill: the bar draws one container, so the row is the icon and the flat field.
+        Node header = Row(Stack(Icon(Glyphs.Search).Width(24).Height(24)).Width(48).Height(56)
                 .AlignItems(Align.Center).AccessibilityHidden(),
-            Field.Grow()).AlignItems(Align.Center).Gap(4).Padding(start: 4);
+            Field.Grow()).AlignItems(Align.Center).Padding(start: 8);
         AddChild(header);
 
         Divider = Stack().Height(1).Background(MaterialColors.Outline).TestId("material-docked-search-divider")

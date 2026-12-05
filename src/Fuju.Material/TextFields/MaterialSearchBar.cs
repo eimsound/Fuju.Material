@@ -372,6 +372,8 @@ internal static class MaterialSearchField
             .Foreground(MaterialColors.OnSurface)
             .Background(MaterialColors.SurfaceContainerHigh)
             .CornerRadius(MaterialShapes.Full)
+            // A search field has no outline: its surface is its shape, where the core field's frame draws one.
+            .Border(0, Color.Transparent)
             .Padding(16)
             .MinHeight(MaterialSearchBarTokens.FieldHeight);
         field.PlaceholderText = "Search";
