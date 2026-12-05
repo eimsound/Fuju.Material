@@ -91,6 +91,7 @@ internal sealed class MaterialProgressPainter
     private MaterialPolygon? _circularStar;
     private int _circularStarVertices;
     private float _circularStarAmplitude;
+    private float _circularWaveOffset;
     private MaterialProgressPaintState _state;
 
     private double Shown => _state.Shown;
@@ -299,8 +300,8 @@ internal sealed class MaterialProgressPainter
             int count = BuildCircularStar(_circularVertexCount, AmplitudeScale * amplitude, phase, start, cx, cy, radius);
             contourLength = _circularArcLengths[count - 1];
             progressDistance = progressFraction * contourLength;
-            float waveOffset = phase * contourLength / _circularVertexCount;
-            (activeStart, activeEnd) = CircularStarEnds(count, progressDistance, waveOffset);
+            _circularWaveOffset = phase * contourLength / _circularVertexCount;
+            (activeStart, activeEnd) = CircularStarEnds(count, progressDistance, _circularWaveOffset);
             LastCircularProgressContourLength = contourLength;
             LastCircularProgressLength = progressDistance;
             LastCircularWaveShiftDegrees = _circularVertexCount > 0 ? phase * 360f / _circularVertexCount : 0;
@@ -324,9 +325,17 @@ internal sealed class MaterialProgressPainter
         float gapSweep = trackSpacing / trackLength * 360;
         float trackStartDistance = (progressFraction * trackLength) + trackSpacing;
         float trackEndDistance = trackLength - trackSpacing;
-        float trackStartAngle = start + (progressFraction * 360) + gapSweep;
-        float trackEndAngle = start + 360 - gapSweep;
-        float trackSweep = MathF.Max(0, trackEndAngle - trackStartAngle);
+        // Place the track's two ends from the active path's own endpoints: the rounded star's arc length
+        // does not map linearly to angle, so angle-based ends would leave the gap visibly skewed.
+        float activeStartAngle = AngleOf(cx, cy, activeStart);
+        float activeEndAngle = AngleOf(cx, cy, activeEnd);
+        float startRadius = MathF.Max(1, Distance(cx, cy, activeStart));
+        float endRadius = MathF.Max(1, Distance(cx, cy, activeEnd));
+        float startGapAngle = trackSpacing / startRadius * (180 / MathF.PI);
+        float endGapAngle = trackSpacing / endRadius * (180 / MathF.PI);
+        float trackStartAngle = (activeEndAngle + endGapAngle) % 360;
+        float trackEndAngle = (activeStartAngle - startGapAngle + 360) % 360;
+        float trackSweep = (trackEndAngle - trackStartAngle + 360) % 360;
         LastCircularTrackGapLength = trackSpacing;
         LastCircularTrackStartDistance = trackStartDistance;
         LastCircularTrackEndDistance = trackEndDistance;
@@ -353,7 +362,7 @@ internal sealed class MaterialProgressPainter
         }
         else
         {
-            BuildCircularStarPath(progressDistance, phase * contourLength / _circularVertexCount);
+            BuildCircularStarPath(progressDistance, _circularWaveOffset);
         }
 
         context.StrokePath(_path, default, 1, active, stroke, StrokeJoin.Round, Cap);
@@ -452,7 +461,33 @@ internal sealed class MaterialProgressPainter
             }
         }
         _circularSampleCount = index;
+        // The offset moves along the star's uneven arc, so its length does not cancel the rotation exactly; rotate
+        // the whole contour once more to put the chosen start exactly where the plain circle starts.
+        if (index > 0)
+        {
+            float offset = phase * _circularArcLengths[index - 1] / vertices;
+            _circularWaveOffset = offset;
+            Point start = PointAtDistance(index, offset);
+            float correction = startAngle - AngleOf(cx, cy, start);
+            RotateSamples(index, cx, cy, correction);
+        }
         return index;
+    }
+
+    private void RotateSamples(int count, float cx, float cy, float degrees)
+    {
+        if (MathF.Abs(degrees) < .0001f)
+        {
+            return;
+        }
+        float radians = degrees * MathF.PI / 180;
+        float sin = MathF.Sin(radians), cos = MathF.Cos(radians);
+        for (int i = 0; i < count; i++)
+        {
+            Point p = _circularSamples[i];
+            float dx = p.X - cx, dy = p.Y - cy;
+            _circularSamples[i] = new Point(cx + (dx * cos) - (dy * sin), cy + (dx * sin) + (dy * cos));
+        }
     }
 
     private (Point Start, Point End) CircularStarEnds(int count, float distance, float offset)
@@ -657,6 +692,15 @@ internal sealed class MaterialProgressPainter
 
     private static float QuadraticSlope(float from, float control, float to, float t, float length) =>
         2 * (((1 - t) * (control - from)) + (t * (to - control))) / length;
+
+    private static float Distance(float cx, float cy, Point point)
+    {
+        float dx = point.X - cx, dy = point.Y - cy;
+        return MathF.Sqrt((dx * dx) + (dy * dy));
+    }
+
+    private static float AngleOf(float cx, float cy, Point point) =>
+        (MathF.Atan2(point.Y - cy, point.X - cx) * 180 / MathF.PI + 360) % 360;
 
     /// <summary>The wave's phase at the current time: one wavelength per second by default, or the caller's speed.</summary>
     private float Phase(float wavelength)
