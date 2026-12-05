@@ -1,4 +1,3 @@
-using Fuju.Animation;
 
 namespace Fuju.Material;
 

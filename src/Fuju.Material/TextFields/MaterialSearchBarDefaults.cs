@@ -1,5 +1,5 @@
-using Fuju.Theming;
 
+using Fuju.Theming;
 namespace Fuju.Material;
 
 /// <summary>
