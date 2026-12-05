@@ -76,6 +76,19 @@ public sealed class MaterialSearchBarState
         TargetChanged?.Invoke(value == MaterialSearchBarValue.Expanded);
     }
 
+    /// <summary>
+    /// Moves the bar to a fraction of the way between collapsed and expanded, which is the reference's
+    /// <c>SearchBarState.snapTo(fraction)</c>: a fraction below half leaves it heading for collapsed, at or above half for
+    /// expanded, since a bar rests on a value rather than part way between them.
+    /// </summary>
+    /// <param name="fraction">0 at collapsed, 1 at expanded.</param>
+    public void SnapTo(float fraction)
+    {
+        if (!float.IsFinite(fraction))
+            throw new ArgumentOutOfRangeException(nameof(fraction), fraction, "The fraction must be a finite number.");
+        SnapTo(Math.Clamp(fraction, 0, 1) >= 0.5f ? MaterialSearchBarValue.Expanded : MaterialSearchBarValue.Collapsed);
+    }
+
     /// <summary>Records how far the bar has drawn itself, and settles the value once it arrives.</summary>
     /// <param name="progress">The bar's own progress, from 0 to 1.</param>
     internal void Advance(float progress)

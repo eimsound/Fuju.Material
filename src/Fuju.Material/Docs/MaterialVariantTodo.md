@@ -374,6 +374,11 @@ change, not as a separate example.
   (`FullScreenHeaderContainerHeight`), the search glyph while it is closed and Back — which closes it — while it is open, the
   field growing beside a fixed 48 dp slot so the text does not jump. Only where the results go differs (a bounded table on
   the page, or the window), which is the difference between the two forms in the reference too.
+- The API follows the reference's names: `MaterialSearchBarDefaults` (the measurements, shapes and colours of
+  `SearchBarDefaults` and its tokens, public), `MaterialSearchBar.DockedSearchBar` (`DockedSearchBar`),
+  `MaterialSearchBar.DockedSearchBarWithGap` (`ExpandedDockedSearchBarWithGap`), `MaterialSearchBar.TopSearchBar`
+  (`TopSearchBar`, a field in an app bar row) and `MaterialSearchBarState.SnapTo(float fraction)` beside the value form.
+  `Create` and `Docked` stay as aliases so nothing that used them breaks.
 - Both presentations now draw the same field: one surface (a pill for the dropdown, the 28 dp container for the docked bar),
   the search glyph at its leading edge inside that surface, its 24 dp glyph centred in a 48 dp slot offset by
   `SearchBarIconOffsetX` (4 dp) so the glyph's edge lands on the field's 16 dp content padding, as `SearchBarDefaults.InputField`

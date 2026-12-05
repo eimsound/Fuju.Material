@@ -465,4 +465,19 @@ public sealed class MaterialSearchBarTests
             Collect(child, visit);
         }
     }
+
+    [TestMethod]
+    public void TheSearchStateAlsoSnapsToAFractionLikeTheReference()
+    {
+        var state = new MaterialSearchBarState();
+        state.SnapTo(0.75f);
+        Assert.AreEqual(MaterialSearchBarValue.Expanded, state.TargetValue, "a fraction above half heads for expanded");
+        state.SnapTo(0.25f);
+        Assert.AreEqual(MaterialSearchBarValue.Collapsed, state.TargetValue, "and one below half for collapsed");
+        state.SnapTo(0f);
+        Assert.AreEqual(MaterialSearchBarValue.Collapsed, state.TargetValue);
+        state.SnapTo(1f);
+        Assert.AreEqual(MaterialSearchBarValue.Expanded, state.TargetValue);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => state.SnapTo(float.NaN));
+    }
 }

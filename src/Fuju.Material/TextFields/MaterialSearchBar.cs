@@ -52,6 +52,67 @@ public static class MaterialSearchBar
     public const float ResultsMinHeight = MaterialSearchBarTokens.ResultsMinHeight;
 
     /// <summary>
+    /// Creates the reference's <c>DockedSearchBar</c>: the field, a divider and a bounded results table in one container.
+    /// </summary>
+    /// <param name="query">The current query.</param>
+    /// <param name="onQueryChanged">Receives each edited query.</param>
+    /// <param name="accessibleName">The field's accessible name.</param>
+    /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
+    /// <param name="results">Builds the table's rows; the arrow keys move through their tab stops.</param>
+    /// <param name="state">The bar's expansion, if the caller drives it.</param>
+    public static MaterialDockedSearchBarNode DockedSearchBar(
+        Func<string> query,
+        Action<string> onQueryChanged,
+        string accessibleName,
+        Action<string> onSubmit,
+        Func<Node> results,
+        MaterialSearchBarState? state = null) =>
+        Docked(query, onQueryChanged, accessibleName, onSubmit, results, state);
+
+    /// <summary>
+    /// Creates the reference's docked dropdown, <c>ExpandedDockedSearchBarWithGap</c>: the field with its own surface and a
+    /// table hanging <see cref="MaterialSearchBarDefaults.DropdownGap"/> below it.
+    /// </summary>
+    /// <param name="query">The current query.</param>
+    /// <param name="onQueryChanged">Receives each edited query.</param>
+    /// <param name="accessibleName">The field's accessible name.</param>
+    /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
+    /// <param name="results">Builds the dropdown's rows.</param>
+    /// <param name="state">The bar's expansion, if the caller drives it.</param>
+    public static MaterialSearchBarNode DockedSearchBarWithGap(
+        Func<string> query,
+        Action<string> onQueryChanged,
+        string accessibleName,
+        Action<string> onSubmit,
+        Func<Node> results,
+        MaterialSearchBarState? state = null) =>
+        Create(query, onQueryChanged, accessibleName, onSubmit, results, state);
+
+    /// <summary>
+    /// Creates the reference's <c>TopSearchBar</c>: a search field in an app bar row, with the bar's navigation and actions
+    /// beside it.
+    /// </summary>
+    /// <param name="query">The current query.</param>
+    /// <param name="onQueryChanged">Receives each edited query.</param>
+    /// <param name="accessibleName">The field's accessible name.</param>
+    /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
+    /// <param name="results">Builds the table the bar shows while the field has focus.</param>
+    /// <param name="navigation">The app bar's leading slot, or <see langword="null"/>.</param>
+    /// <param name="actions">The app bar's trailing slot, or <see langword="null"/>.</param>
+    public static Node TopSearchBar(
+        Func<string> query,
+        Action<string> onQueryChanged,
+        string accessibleName,
+        Action<string> onSubmit,
+        Func<Node> results,
+        Node? navigation = null,
+        Node? actions = null)
+    {
+        Node bar = Docked(query, onQueryChanged, accessibleName, onSubmit, results);
+        return MaterialAppBar.Search(bar, navigation, actions, accessibleName + " app bar");
+    }
+
+    /// <summary>
     /// Creates the single-surface docked search bar: the field, a divider and a bounded results table in one container,
     /// which is SearchBar.kt's <c>DockedSearchBar</c>.
     /// </summary>
@@ -439,42 +500,7 @@ internal static class MaterialSearchField
     }
 }
 
-internal static class MaterialSearchBarTokens
-{
-    // Source: androidx.compose.material3 1.5.0 SearchBarTokens.ContainerHeight and ContainerShape.
-    internal const float FieldHeight = 56;
-    // Source: androidx.compose.material3 1.5.0 SearchBarDefaults.dockedDropdownGapSize.
-    internal const float ResultsGap = 2;
-    // Source: Search.kt DockedExpandedWithGapTableMaxHeightScreenRatio (gap is 2 dp).
-    internal const float ResultsMaxHeightScreenRatio = 0.5f;
-    // Source: Search.kt DockedExpandedTableMinHeight.
-    internal const float ResultsMinHeight = 240;
-    // Source: androidx.compose.material3 1.5.0 SearchBarDefaults.dockedDropdownShape is RoundedCornerShape(12.dp).
-    internal const float ResultsRadius = 12;
-    // Package choice: keep results content inset from the desktop dropdown edge.
-    internal const float ResultsPadding = 8;
-    // Source: SearchBar.kt, SearchBarIconOffsetX: the leading icon's box is offset by 4 dp so its glyph starts 16 dp in,
-    // where the field's own content padding would put it.
-    internal const float IconOffset = 4;
 
-    // Ours: the room the field keeps from the header's trailing edge, so the clear button is not against the corner.
-    internal const float FieldEndInset = 8;
-
-    // Source: Search.kt DockedExpandedTableMaxHeightScreenRatio: the single-surface docked bar caps at two thirds.
-    internal const float DockedMaxHeightScreenRatio = 2f / 3f;
-
-    // Source: Search.kt SearchBarMinWidth 360 and SearchBarMaxWidth 720.
-    internal const float DockedMinWidth = 360;
-    internal const float DockedMaxWidth = 720;
-
-    // Source: androidx.compose.material3 1.5.0 SearchViewTokens.DockedContainerShape is ShapeKeyTokens.CornerExtraLarge.
-    internal const float DockedCorner = 28;
-
-    // Source: androidx.compose.material3 1.5.0 SearchViewTokens.ContainerElevation is Level3 (6 dp).
-    // Fuju uses its shadow recipe at that depth; it does not model Material tonal elevation overlays.
-    internal static readonly ElevationToken ResultsElevation = ElevationToken.Define(
-        Elevation.ForDepth(6, dark: false), Elevation.ForDepth(6, dark: true), default);
-}
 
 /// <summary>Anchored results viewport whose height follows the docked SearchBar size transition.</summary>
 internal sealed class SearchResultsViewport : Layout, IAnimator
