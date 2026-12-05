@@ -47,13 +47,9 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
         _state = state;
         _onQueryChanged = onQueryChanged;
         _onSubmit = onSubmit;
-        // One surface: the bar's container draws the tone and the corner, so the field inside it is flat — no pill of its
-        // own and no focus border, which is what the reference's docked bar shows.
-        Field = MaterialSearchField.Create(query, OnFieldChanged, name)
-            .Background(Color.Transparent)
-            .Border(0, Color.Transparent)
-            .CornerRadius(0)
-            .Padding(new Insets(16, 0, 8, 0));
+        // One surface: the bar's container draws the tone and the corner, so the field inside it is the flat form — no pill
+        // of its own and no focus border, which is what the reference's docked bar shows.
+        Field = MaterialSearchField.CreateFlat(query, OnFieldChanged, name);
         Field.OnFocusChanged(focused =>
         {
             if (focused)

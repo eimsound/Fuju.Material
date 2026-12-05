@@ -8,26 +8,17 @@ using static Fuju.UI;
 
 namespace Fuju.Material;
 
-
-/// <summary>The parts both search bar presentations build the same way.</summary>
+/// <summary>
+/// The parts every search builds the same way: its editor, and the walk that moves through its results.
+/// </summary>
 internal static class MaterialSearchField
 {
     /// <summary>
-    /// The editable field of a search bar: a full-round surface on the container role, the search input role, a clear
-    /// button, and the "Search" placeholder.
+    /// The editable field of a search: the search input role, the input's text colour, the "Search" placeholder, a clear
+    /// button and the 56 dp height. It has no surface of its own — no pill, no outline — because every search in this
+    /// package puts it inside one: a bar's pill, a docked bar's container, or a search view's header.
     /// </summary>
-    internal static TextEditorNode Create(Func<string> query, Action<string> onChanged, string name) =>
-        Create(query, onChanged, name, flat: false);
-
-    /// <summary>
-    /// The same field with no surface of its own, for a search view whose container is already the surface. It is the one
-    /// field every search in this package uses: a bar in the page draws the pill, the search view draws the container, and
-    /// the field between them is identical — same type, role, clear button and 56 dp height, 16 dp in at the start.
-    /// </summary>
-    internal static TextEditorNode CreateFlat(Func<string> query, Action<string> onChanged, string name) =>
-        Create(query, onChanged, name, flat: true);
-
-    private static TextEditorNode Create(Func<string> query, Action<string> onChanged, string name, bool flat)
+    internal static TextEditorNode CreateFlat(Func<string> query, Action<string> onChanged, string name)
     {
         TextEditorNode field = TextField(query, onChanged)
             .Role(SemanticRole.SearchInput)
@@ -35,12 +26,12 @@ internal static class MaterialSearchField
             .ClearButton(true)
             .TextStyle(MaterialTypography.BodyLarge)
             .Foreground(MaterialSearchBarDefaults.InputTextColor)
+            .Background(Color.Transparent)
+            .CornerRadius(0)
             // A search field has no outline: its surface is its shape, where the core field's frame draws one.
             .Border(0, Color.Transparent)
+            .Padding(MaterialSearchBarDefaults.FlatPadding)
             .MinHeight(MaterialSearchBarDefaults.InputFieldHeight);
-        field = flat
-            ? field.Background(Color.Transparent).CornerRadius(0).Padding(MaterialSearchBarDefaults.FlatPadding)
-            : field.Background(MaterialSearchBarDefaults.ContainerColor).CornerRadius(MaterialShapes.Full).Padding(new Insets(MaterialSearchBarDefaults.ContentPadding));
         field.PlaceholderText = "Search";
         return field;
     }
