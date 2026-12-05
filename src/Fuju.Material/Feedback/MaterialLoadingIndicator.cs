@@ -9,44 +9,55 @@ namespace Fuju.Material;
 public static class MaterialLoadingIndicator
 {
     /// <summary>An uncontained shape-morphing indicator driven by progress from zero to one.</summary>
+    /// <param name="progress">The progress to show, from 0 to 1.</param>
+    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="shapes">
+    /// The shapes to morph through, from <see cref="MaterialShapes"/> or a polygon of the caller's own; the default is the
+    /// reference's circle into a soft burst.
+    /// </param>
     public static MaterialLoadingIndicatorNode Determinate(
         Func<double> progress,
         string? name = "Loading",
-        IReadOnlyList<MaterialLoadingShape>? shapes = null) => new(progress, false, name, shapes);
+        IReadOnlyList<MaterialPolygon>? shapes = null) => new(progress, false, name, shapes);
+
     /// <summary>A contained shape-morphing indicator driven by progress from zero to one.</summary>
+    /// <param name="progress">The progress to show, from 0 to 1.</param>
+    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="shapes">The shapes to morph through; the default is the reference's circle into a soft burst.</param>
     public static MaterialLoadingIndicatorNode ContainedDeterminate(
         Func<double> progress,
         string? name = "Loading",
-        IReadOnlyList<MaterialLoadingShape>? shapes = null) => new(progress, true, name, shapes);
+        IReadOnlyList<MaterialPolygon>? shapes = null) => new(progress, true, name, shapes);
+
     /// <summary>An uncontained indicator that loops through the Material shape sequence.</summary>
+    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="shapes">The shapes to morph through; the default is the reference's seven.</param>
     public static MaterialLoadingIndicatorNode Indeterminate(
         string? name = "Loading",
-        IReadOnlyList<MaterialLoadingShape>? shapes = null) => new(null, false, name, shapes);
+        IReadOnlyList<MaterialPolygon>? shapes = null) => new(null, false, name, shapes);
+
     /// <summary>A contained indicator that loops through the Material shape sequence.</summary>
+    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="shapes">The shapes to morph through; the default is the reference's seven.</param>
     public static MaterialLoadingIndicatorNode ContainedIndeterminate(
         string? name = "Loading",
-        IReadOnlyList<MaterialLoadingShape>? shapes = null) => new(null, true, name, shapes);
-}
+        IReadOnlyList<MaterialPolygon>? shapes = null) => new(null, true, name, shapes);
 
-/// <summary>Material shape profiles accepted by a loading indicator's optional custom sequence.</summary>
-public enum MaterialLoadingShape
-{
-    /// <summary>The ten-repetition soft burst.</summary>
-    SoftBurst,
-    /// <summary>The nine-point rounded cookie star.</summary>
-    Cookie9,
-    /// <summary>The rounded five-sided Material polygon.</summary>
-    Pentagon,
-    /// <summary>The rounded pill Material polygon.</summary>
-    Pill,
-    /// <summary>The eight-point rounded sunny star.</summary>
-    Sunny,
-    /// <summary>The four-repetition rounded cookie.</summary>
-    Cookie4,
-    /// <summary>The transformed Material oval.</summary>
-    Oval,
-    /// <summary>The ten-vertex Material circle.</summary>
-    Circle
+    /// <summary>
+    /// The sequence a looping indicator runs through, from LoadingIndicator.kt's <c>indeterminateIndicatorPolygons</c>:
+    /// soft burst, nine-sided cookie, pentagon, pill, sunny, four-sided cookie and oval.
+    /// </summary>
+    public static IReadOnlyList<MaterialPolygon> DefaultShapes { get; } =
+    [
+        MaterialShapes.SoftBurst, MaterialShapes.Cookie9Sided, MaterialShapes.Pentagon, MaterialShapes.Pill,
+        MaterialShapes.Sunny, MaterialShapes.Cookie4Sided, MaterialShapes.Oval,
+    ];
+
+    /// <summary>The sequence a determinate indicator morphs through, from the same source's determinate polygons.</summary>
+    public static IReadOnlyList<MaterialPolygon> DefaultDeterminateShapes { get; } =
+    [
+        MaterialShapes.Circle, MaterialShapes.SoftBurst,
+    ];
 }
 
 /// <summary>A passive Material 3 loading indicator, sized to 48 by 48 logical pixels.</summary>
@@ -59,41 +70,43 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
     private const float SpringDamping = .6f, SpringStiffness = 200f;
     private static readonly long MorphInterval = TimeSpan.FromMilliseconds(MorphIntervalMilliseconds).Ticks;
     private static readonly long GlobalRotationDuration = TimeSpan.FromMilliseconds(GlobalRotationMilliseconds).Ticks;
-    private static readonly MaterialLoadingShape[] s_defaultIndeterminate = [MaterialLoadingShape.SoftBurst, MaterialLoadingShape.Cookie9, MaterialLoadingShape.Pentagon, MaterialLoadingShape.Pill, MaterialLoadingShape.Sunny, MaterialLoadingShape.Cookie4, MaterialLoadingShape.Oval];
-    private static readonly MaterialLoadingShape[] s_defaultDeterminate = [MaterialLoadingShape.Circle, MaterialLoadingShape.SoftBurst];
     private readonly Func<double>? _progress;
     private readonly bool _contained;
     private readonly string? _name;
-    private readonly MaterialLoadingShape[] _shapes;
-    private readonly MaterialLoadingShapeGeometry[] _geometry;
+    private readonly MaterialPolygonMorph[] _morphs;
     private readonly PathBuilder _path = new();
     private readonly PathBuilder _containerPath = new();
-    private readonly Point[] _points;
     private readonly float _scaleFactor;
     private AnimationClock? _clock;
     private long _start = -1, _now;
     private double _shown;
 
-    internal MaterialLoadingIndicatorNode(Func<double>? progress, bool contained, string? name, IReadOnlyList<MaterialLoadingShape>? shapes)
+    internal MaterialLoadingIndicatorNode(Func<double>? progress, bool contained, string? name,
+        IReadOnlyList<MaterialPolygon>? shapes)
     {
-        if (name is not null) ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (name is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
         _progress = progress;
         _contained = contained;
         _name = name;
-        IReadOnlyList<MaterialLoadingShape> sequence = shapes ?? (progress is null ? s_defaultIndeterminate : s_defaultDeterminate);
-        if (sequence.Count < 2) throw new ArgumentException("A loading indicator shape sequence requires at least two shapes.", nameof(shapes));
-        _shapes = new MaterialLoadingShape[sequence.Count];
-        _geometry = new MaterialLoadingShapeGeometry[sequence.Count];
+        IReadOnlyList<MaterialPolygon> sequence = shapes ??
+            (progress is null ? MaterialLoadingIndicator.DefaultShapes : MaterialLoadingIndicator.DefaultDeterminateShapes);
+        if (sequence.Count < 2)
+            throw new ArgumentException("A loading indicator shape sequence requires at least two shapes.", nameof(shapes));
+
+        // The indicator turns as it morphs, so every shape is scaled to stay inside its box at any angle: the reference
+        // takes the worst of the sequence, so no shape in it ever clips.
         float scale = 1;
-        for (int i = 0; i < sequence.Count; i++)
+        foreach (MaterialPolygon shape in sequence)
         {
-            if (!Enum.IsDefined(sequence[i])) throw new ArgumentOutOfRangeException(nameof(shapes));
-            _shapes[i] = sequence[i];
-            _geometry[i] = MaterialLoadingShapeGeometry.Create(sequence[i], shapes is null && progress is not null && i == 0);
-            scale = MathF.Min(scale, _geometry[i].RotationSafeScale);
+            ArgumentNullException.ThrowIfNull(shape);
+            scale = MathF.Min(scale, RotationSafeScale(shape));
         }
+
         _scaleFactor = ActiveSize / ContainerSize * scale;
-        _points = new Point[MaterialLoadingShapeGeometry.PointCount];
+        _morphs = new MaterialPolygonMorph[sequence.Count];
+        for (int i = 0; i < sequence.Count; i++)
+            _morphs[i] = new MaterialPolygonMorph(sequence[i], sequence[(i + 1) % sequence.Count]);
         if (progress is not null)
         {
             Binding<double>.Start(this, progress, static (node, value) => ((MaterialLoadingIndicatorNode)node).Show(value));
@@ -101,12 +114,27 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
         }
     }
 
+    /// <summary>
+    /// How far a shape has to shrink to stay inside a box of its own size while it turns, from the indicator's
+    /// <c>max(scaleX, scaleY)</c> choice per polygon: its widest side against the circle its furthest point sweeps.
+    /// </summary>
+    private static float RotationSafeScale(MaterialPolygon shape)
+    {
+        MaterialPolygon normalized = shape.Normalized();
+        Rect bounds = normalized.Bounds();
+        float widest = MathF.Max(bounds.Width, bounds.Height);
+        float diameter = MathF.Max(.0001f, normalized.MaxRadius * 2);
+        return widest / diameter;
+    }
+
     /// <summary>Whether the indicator has no determinate progress value.</summary>
     public bool IsIndeterminate => _progress is null;
     /// <summary>The clamped determinate fraction or NaN for an indeterminate indicator.</summary>
     public double Progress => IsIndeterminate ? double.NaN : _shown;
     /// <summary>The current within-shape morph fraction.</summary>
-    public double MorphFraction => IsIndeterminate ? SpringProgress((float)Math.Max(0, _now - Math.Max(0, _start)) / TimeSpan.TicksPerSecond) : Segment(_shown, _shapes.Length - 1).fraction;
+    public double MorphFraction => IsIndeterminate
+        ? SpringProgress((float)Math.Max(0, _now - Math.Max(0, _start)) / TimeSpan.TicksPerSecond)
+        : Segment(_shown, _morphs.Length - 1).fraction;
 
     private static double Fraction(double value) => double.IsFinite(value) ? Math.Clamp(value, 0, 1) : 0;
     private void Show(double value) { _shown = Fraction(value); InvalidatePaint(); InvalidateSemantics(); }
@@ -156,20 +184,24 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
         }
 
         (int index, float morph, float morphRotation, float globalRotation) state = IsIndeterminate ? IndeterminateState() : DeterminateState();
-        int next = IsIndeterminate ? (state.index + 1) % _shapes.Length : Math.Min(state.index + 1, _shapes.Length - 1);
         float side = MathF.Min(width, height);
         float activeScale = side * _scaleFactor;
         float rotation = state.morphRotation + state.globalRotation;
         float radians = rotation * MathF.PI / 180, sin = MathF.Sin(radians), cos = MathF.Cos(radians);
-        Point last = MaterialLoadingShapeGeometry.Interpolate(_geometry[state.index], _geometry[next], _points.Length - 1, state.morph);
-        Transform(last, activeScale, width / 2, height / 2, sin, cos, out float lastX, out float lastY);
-        _path.Clear().MoveTo(lastX, lastY);
-        for (int i = 0; i < _points.Length; i++)
+        IReadOnlyList<MaterialPolygonCubic> cubics = _morphs[state.index].CubicsAt(state.morph);
+        _path.Clear();
+        for (int i = 0; i < cubics.Count; i++)
         {
-            Point p = MaterialLoadingShapeGeometry.Interpolate(_geometry[state.index], _geometry[next], i, state.morph);
-            Transform(p, activeScale, width / 2, height / 2, sin, cos, out float x, out float y);
-            _path.LineTo(x, y);
+            MaterialPolygonCubic cubic = cubics[i];
+            Transform(cubic.Anchor0, activeScale, width / 2, height / 2, sin, cos, out float ax, out float ay);
+            Transform(cubic.Control0, activeScale, width / 2, height / 2, sin, cos, out float c0x, out float c0y);
+            Transform(cubic.Control1, activeScale, width / 2, height / 2, sin, cos, out float c1x, out float c1y);
+            Transform(cubic.Anchor1, activeScale, width / 2, height / 2, sin, cos, out float bx, out float by);
+            if (i == 0)
+                _path.MoveTo(ax, ay);
+            _path.CubicTo(c0x, c0y, c1x, c1y, bx, by);
         }
+
         _path.Close();
         context.FillPath(_path, default, 1, context.Theme.Get(_contained ? MaterialColors.OnPrimaryContainer : MaterialColors.Primary));
         context.PopClip();
@@ -177,14 +209,14 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
 
     private (int index, float morph, float morphRotation, float globalRotation) DeterminateState()
     {
-        (int index, double fraction) = Segment(_shown, _shapes.Length - 1);
+        (int index, double fraction) = Segment(_shown, _morphs.Length - 1);
         return (index, (float)fraction, (float)(-_shown * 180), 0);
     }
 
     private (int index, float morph, float morphRotation, float globalRotation) IndeterminateState()
     {
         long elapsed = Math.Max(0, _now - Math.Max(0, _start));
-        int index = (int)(elapsed / MorphInterval % _shapes.Length);
+        int index = (int)(elapsed / MorphInterval % _morphs.Length);
         float seconds = (float)(elapsed % MorphInterval) / TimeSpan.TicksPerSecond;
         float spring = SpringValue(seconds);
         float morphRotation = (index + 1) * 90 + spring * 90;

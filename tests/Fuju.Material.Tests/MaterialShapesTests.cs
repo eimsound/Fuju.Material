@@ -120,45 +120,19 @@ public sealed class MaterialShapesTests
     }
 
     [TestMethod]
-    public void TheShapesMatchTheGeometryTheLoadingIndicatorDraws()
+    public void EveryShapeTheIndicatorUsesCanBeScaledToStayInsideItsBox()
     {
-        // The loading indicator carries the reference's own geometry for these shapes, sampled from the same construction;
-        // the family has to agree with it, since it replaces it.
-        (MaterialLoadingShape Indicator, MaterialPolygon Shape)[] pairs =
-        [
-            (MaterialLoadingShape.Pentagon, MaterialShapes.Pentagon),
-            (MaterialLoadingShape.Pill, MaterialShapes.Pill),
-            (MaterialLoadingShape.Cookie4, MaterialShapes.Cookie4Sided),
-            (MaterialLoadingShape.Sunny, MaterialShapes.Sunny),
-            (MaterialLoadingShape.SoftBurst, MaterialShapes.SoftBurst),
-            // The oval is left out: the indicator scales its circle after turning it, where the reference — and so the
-            // family — turns the scaled circle, which is a different oval.
-        ];
-
-        foreach ((MaterialLoadingShape indicator, MaterialPolygon shape) in pairs)
+        // The indicator turns as it morphs, so each shape is scaled to stay inside its box at any angle; a shape with no
+        // room, or a scale that is not finite, would clip or vanish.
+        foreach (MaterialPolygon shape in MaterialLoadingIndicator.DefaultShapes)
         {
-            MaterialLoadingShapeGeometry geometry = MaterialLoadingShapeGeometry.Create(indicator);
-            // Each is fitted to the unit square by its own bounds before comparing: the indicator normalises from its sampled
-            // outline and the family from its curves and their control points, and the shapes' geometry is what must agree.
-            var reference = new Point[MaterialLoadingShapeGeometry.PointCount];
-            for (int i = 0; i < reference.Length; i++)
-                reference[i] = geometry[i];
-            reference = FitToUnitSquare(reference);
-            Point[] mine = FitToUnitSquare(MaterialSamples(shape, 1024));
-            float worst = 0;
-            foreach (Point sample in reference)
-            {
-                float nearest = float.MaxValue;
-                foreach (Point point in mine)
-                {
-                    float dx = point.X - sample.X, dy = point.Y - sample.Y;
-                    nearest = MathF.Min(nearest, (dx * dx) + (dy * dy));
-                }
-
-                worst = MathF.Max(worst, MathF.Sqrt(nearest));
-            }
-
-            Assert.IsTrue(worst < 0.02f, $"{indicator} matches the family's outline, furthest point {worst}");
+            MaterialPolygon normalized = shape.Normalized();
+            Rect bounds = normalized.Bounds();
+            float scale = MathF.Max(bounds.Width, bounds.Height) / MathF.Max(.0001f, normalized.MaxRadius * 2);
+            // The reference measures the circle a shape sweeps from its anchors and curve midpoints, so the scale can sit a
+            // percent or two either side of one; what matters is that it is a finite number the indicator can use.
+            Assert.IsTrue(float.IsFinite(scale) && scale is > 0 and < 1.1f,
+                $"the shape scales by {scale} to stay in its box");
         }
     }
 

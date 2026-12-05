@@ -85,8 +85,8 @@ scale** (`None` … `Full`, 0–48 dp) and no polygons.
 
 Consequences today:
 
-- `MaterialLoadingIndicator` re-derives the seven shapes it needs internally
-  (`MaterialLoadingShapeGeometry`), so the indicator works but the family is not reusable.
+- The family exists: `MaterialShapes` holds the reference's thirty-five polygons, `MaterialPolygon` draws them and
+  `MaterialPolygonMorph` morphs between two, and the loading indicator is built on them.
 - Expressive "shape morph" on buttons and icon buttons is implemented as **corner rounding** only; the reference can
   morph between arbitrary polygons.
 - Any future component that takes a `shape:` parameter (FAB, toggle, card, sheet) is limited to radius tokens.

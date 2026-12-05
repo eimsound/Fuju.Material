@@ -24,6 +24,8 @@ are ported from the Java implementation at this commit. See `MaterialTokens.md` 
 
 ## AndroidX graphics shapes
 
-Version 1.0.1. The rounded polygon corner construction in `MaterialLoadingShapeGeometry.cs` is adapted from
-`RoundedPolygon.kt`, Copyright 2022–2024 The Android Open Source Project, licensed under the Apache License 2.0.
+Version 1.0.1. The rounded polygon construction, measuring and morphing in `src/Fuju.Material/Shapes/` — `MaterialPolygon`,
+`MaterialPolygonCubic`, `MaterialMeasuredPolygon`, `MaterialFeatureMapping` and `MaterialPolygonMorph` — are adapted from
+`RoundedPolygon.kt`, `PolygonMeasure.kt`, `FeatureMapping.kt`, `FloatMapping.kt` and `Morph.kt`, Copyright 2022–2024 The
+Android Open Source Project, licensed under the Apache License 2.0.
 Source: <https://github.com/androidx/androidx/tree/androidx-main/graphics/graphics-shapes>

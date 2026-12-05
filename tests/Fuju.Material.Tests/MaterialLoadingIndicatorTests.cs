@@ -80,15 +80,16 @@ public sealed class MaterialLoadingIndicatorTests
     }
 
     [TestMethod]
-    public void SourceProfilesHaveFiniteNondegenerateNormalizedOutlines()
+    public void SourceProfilesAreTheShapeFamily()
     {
-        foreach (MaterialLoadingShape shape in Enum.GetValues<MaterialLoadingShape>())
+        foreach (MaterialPolygon shape in MaterialLoadingIndicator.DefaultShapes)
         {
-            Type type = typeof(MaterialLoadingIndicatorNode).Assembly.GetType("Fuju.Material.MaterialLoadingShapeGeometry")!;
-            object geometry = type.GetMethod("Create", BindingFlags.Static | BindingFlags.Public)!.Invoke(null, [shape, false])!;
-            float scale = (float)type.GetProperty("RotationSafeScale")!.GetValue(geometry)!;
-            Assert.IsTrue(float.IsFinite(scale) && scale > 0, $"{shape} has invalid scale {scale}");
+            Assert.IsTrue(shape.Cubics.Count >= 3, "every default shape has an outline");
+            Assert.IsTrue(float.IsFinite(shape.MaxRadius) && shape.MaxRadius > 0, "and a size to scale from");
         }
+
+        Assert.AreEqual(7, MaterialLoadingIndicator.DefaultShapes.Count, "the reference's looping sequence");
+        Assert.AreEqual(2, MaterialLoadingIndicator.DefaultDeterminateShapes.Count, "and its determinate pair");
     }
 
     [TestMethod]
