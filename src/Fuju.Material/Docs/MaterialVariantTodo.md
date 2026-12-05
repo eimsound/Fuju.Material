@@ -359,7 +359,8 @@ change, not as a separate example.
   the 56 dp field, because the search view is its own surface), its field is flat inside that surface, it keeps
   `CornerExtraLarge` 28 when contained and `CornerNone` when full-screen, and it takes the container elevation. The Back
   button the reference leads with is how it is dismissed by pointer.
-- A docked search draws the **same header** as the full-screen one (`MaterialSearchHeader`): 72 dp
+- A docked search draws the **same header** as the full-screen one (`MaterialSearchHeader`), and its height follows the
+  search: **56 dp** (`SearchBarTokens.ContainerHeight`) while it is closed, growing to 72 as it opens. The header is 72 dp
   (`FullScreenHeaderContainerHeight`), the search glyph while it is closed and Back — which closes it — while it is open, the
   field growing beside a fixed 48 dp slot so the text does not jump. Only where the results go differs (a bounded table on
   the page, or the window), which is the difference between the two forms in the reference too.

@@ -38,10 +38,15 @@ public static class MaterialSearchBar
     }
 
     /// <summary>
-    /// The height of a docked bar's header, which is the bar's own height while it is collapsed: the search view's
-    /// FullScreenHeaderContainerHeight, because a docked search draws the same header.
+    /// The height of a docked bar while it is collapsed, from SearchBarTokens.ContainerHeight: only its field.
     /// </summary>
-    public const float DockedHeight = MaterialSearchHeader.Height;
+    public const float DockedHeight = MaterialSearchHeader.CollapsedHeight;
+
+    /// <summary>
+    /// The height of a search's header while it is open, from SearchViewTokens.FullScreenHeaderContainerHeight: a docked
+    /// bar's grows to it as it opens, and an expanded search keeps it.
+    /// </summary>
+    public const float HeaderHeight = MaterialSearchHeader.Height;
 
     /// <summary>The shortest a search bar's results table gets, from SearchBar.kt's DockedExpandedTableMinHeight.</summary>
     public const float ResultsMinHeight = MaterialSearchBarTokens.ResultsMinHeight;

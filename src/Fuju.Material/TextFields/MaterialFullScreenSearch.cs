@@ -89,7 +89,7 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
             .Focusable(false).Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
             .TestId("material-full-screen-search-results");
         // The same header the docked bar draws, always open here: Back leading, the field growing beside it.
-        Node header = MaterialSearchHeader.Create(Field, static () => true, Close);
+        Node header = MaterialSearchHeader.Create(Field, static () => true, Close).Height(MaterialFullScreenSearch.HeaderHeight);
         Node content = Column(header, Results.Grow())
             .Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
             .Elevation(MaterialSearchBarTokens.ResultsElevation)

@@ -15,8 +15,15 @@ namespace Fuju.Material;
 /// </remarks>
 internal static class MaterialSearchHeader
 {
-    /// <summary>The header's height, from SearchViewTokens.FullScreenHeaderContainerHeight.</summary>
+    /// <summary>
+    /// The header's height while the search is open, from SearchViewTokens.FullScreenHeaderContainerHeight. A closed search
+    /// is only its field, <c>SearchBarTokens.ContainerHeight</c> 56 dp, and the header grows between the two with the
+    /// expansion, which is why the caller gives it a height rather than the builder fixing one.
+    /// </summary>
     internal const float Height = 72;
+
+    /// <summary>The header's height while the search is closed, from SearchBarTokens.ContainerHeight.</summary>
+    internal const float CollapsedHeight = 56;
 
     /// <summary>The leading slot's width, a 48 dp icon target.</summary>
     internal const float SlotWidth = 48;
@@ -34,10 +41,10 @@ internal static class MaterialSearchHeader
         ArgumentNullException.ThrowIfNull(expanded);
         ArgumentNullException.ThrowIfNull(onBack);
 
-        Node search = Stack(Icon(Glyphs.Search).Width(24).Height(24)).Width(SlotWidth).Height(Height)
+        Node search = Stack(Icon(Glyphs.Search).Width(24).Height(24)).Width(SlotWidth)
             .AlignItems(Align.Center).AccessibilityHidden();
         Node back = MaterialIconButton.Standard("Back", Glyphs.Back, onBack).TestId("material-search-back");
-        StackLayout lead = Stack(search, back).Width(SlotWidth).Height(Height).AlignItems(Align.Center);
+        StackLayout lead = Stack(search, back).Width(SlotWidth).AlignItems(Align.Center).AlignSelf(Align.Stretch);
         // The slot keeps its width as the icon swaps, so the field's text does not jump when the search opens.
         Binding<bool>.Start(lead, expanded, static (node, open) =>
         {
@@ -46,7 +53,9 @@ internal static class MaterialSearchHeader
             stack.Children[1].IsVisible = open;
         });
 
-        // The header's own height is FullScreenHeaderContainerHeight, padding included, so the row is fixed at it.
-        return Row(lead, field.Grow()).AlignItems(Align.Center).Height(Height).Padding(new Insets(4, 0, 4, 8));
+        // No vertical padding: the field's own height is the header's while it is closed, and the caller's tight height is
+        // FullScreenHeaderContainerHeight once it is open.
+        return Row(lead, field.Grow()).AlignItems(Align.Center).MinHeight(CollapsedHeight)
+            .Padding(new Insets(0, 0, 0, 8));
     }
 }

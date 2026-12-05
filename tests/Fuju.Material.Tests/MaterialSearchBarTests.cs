@@ -357,8 +357,8 @@ public sealed class MaterialSearchBarTests
             Assert.IsTrue(bar.IsExpanded, "the state expanded it");
             Assert.AreEqual(MaterialSearchBar.ResultsMinHeight, table.Height, 0.5f,
                 "DockedExpandedTableMinHeight is the floor of the table");
-            Assert.AreEqual(collapsed.Height + 1 + table.Height, expanded.Height, 0.5f,
-                "the one container is the field, the divider and the table");
+            Assert.AreEqual(MaterialSearchBar.HeaderHeight + 1 + table.Height, expanded.Height, 0.5f,
+                "the one container is the open header, the divider and the table");
             Assert.AreEqual(collapsed.Width, expanded.Width, 0.5f, "and it keeps its width as it opens");
         }
         finally
@@ -418,8 +418,8 @@ public sealed class MaterialSearchBarTests
             Assert.IsLessThan(MaterialSearchBar.DockedHeight + MaterialSearchBar.ResultsMinHeight + 1, midway,
                 "and is not finished midway through it");
             ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
-            Assert.AreEqual(MaterialSearchBar.DockedHeight + 1 + MaterialSearchBar.ResultsMinHeight,
-                UITest.BoundsOf(bar).Height, 1f, "and it settles on the field, the divider and the table");
+            Assert.AreEqual(MaterialSearchBar.HeaderHeight + 1 + MaterialSearchBar.ResultsMinHeight,
+                UITest.BoundsOf(bar).Height, 1f, "and it settles on the open header, the divider and the table");
         }
         finally
         {

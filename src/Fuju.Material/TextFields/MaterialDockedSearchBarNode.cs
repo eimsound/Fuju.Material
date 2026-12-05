@@ -202,7 +202,10 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
         float width = constraints.HasBoundedWidth
             ? Math.Clamp(constraints.MaxWidth, MaterialSearchBarTokens.DockedMinWidth, MaterialSearchBarTokens.DockedMaxWidth)
             : MaterialSearchBarTokens.DockedMinWidth;
-        float field = MaterialSearchHeader.Height;
+        // The header is the field's height while the bar is closed and FullScreenHeaderContainerHeight once it opens: the
+        // reference animates between the two with the expansion.
+        float field = MaterialSearchHeader.CollapsedHeight +
+            ((MaterialSearchHeader.Height - MaterialSearchHeader.CollapsedHeight) * Math.Clamp(_shown, 0, 1));
         float windowHeight = WindowHost?.Size.Height ?? MaterialSearchBarTokens.ResultsMinHeight;
         float cap = windowHeight * MaterialSearchBarTokens.DockedMaxHeightScreenRatio;
         float floor = MathF.Min(MaterialSearchBarTokens.ResultsMinHeight, cap);
