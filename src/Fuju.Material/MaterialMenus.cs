@@ -1,7 +1,7 @@
-using static Fuju.UI;
 using System.Runtime.CompilerServices;
 using Fuju.Styling;
 using Fuju.Theming;
+using static Fuju.UI;
 
 namespace Fuju.Material;
 
@@ -32,7 +32,8 @@ public static class MaterialMenus
     {
         ArgumentNullException.ThrowIfNull(anchor);
         ArgumentNullException.ThrowIfNull(entries);
-        if ((int)variant != (int)Variant.Standard && (int)variant != (int)Variant.Vibrant)
+        // Not Enum.IsDefined: it boxes the enum, which a Native AOT binary pays for (FUJU0204).
+        if (variant is not (Variant.Standard or Variant.Vibrant))
             throw new ArgumentOutOfRangeException(nameof(variant), "Unknown Material menu variant.");
         anchor.MenuFlyout(entries);
         if (MenuBehaviour.Of(anchor)?.Popup is { } popup)
@@ -72,66 +73,4 @@ public static class MaterialMenus
 
     /// <summary>Creates a separator between menu groups.</summary>
     public static MenuEntry Separator() => MenuFlyoutSeparator();
-}
-
-/// <summary>
-/// The second line and the trailing text a Material menu item may carry. The core entry holds a label, an icon and an
-/// accelerator, so the extra lines are kept beside it, keyed by the entry the Material factory created.
-/// </summary>
-internal static class MaterialMenuItemText
-{
-    private static readonly ConditionalWeakTable<MenuEntry, Extras> s_extras = new();
-
-    internal sealed class Extras(string? supporting, string? trailing)
-    {
-        internal string? Supporting { get; } = supporting;
-        internal string? Trailing { get; } = trailing;
-    }
-
-    internal static void Register(MenuEntry entry, string? supporting, string? trailing)
-    {
-        if (supporting is null && trailing is null)
-            return;
-        s_extras.Remove(entry);
-        s_extras.Add(entry, new Extras(supporting, trailing));
-    }
-
-    internal static bool TryGet(MenuEntry entry, out string? supporting, out string? trailing)
-    {
-        if (s_extras.TryGetValue(entry, out Extras? extras))
-        {
-            supporting = extras.Supporting;
-            trailing = extras.Trailing;
-            return true;
-        }
-
-        supporting = null;
-        trailing = null;
-        return false;
-    }
-}
-
-internal static class MaterialMenuStyles
-{
-    private static readonly ConditionalWeakTable<PopupNode, VariantBox> s_variants = new();
-    internal sealed class VariantBox(MaterialMenus.Variant value) { internal MaterialMenus.Variant Value { get; } = value; }
-    internal static void Register(PopupNode popup, MaterialMenus.Variant variant)
-    {
-        s_variants.Remove(popup);
-        s_variants.Add(popup, new VariantBox(variant));
-    }
-    internal static bool TryGet(PopupNode popup, out MaterialMenus.Variant variant)
-    {
-        if (s_variants.TryGetValue(popup, out var box)) { variant = box.Value; return true; }
-        variant = default; return false;
-    }
-    private static Style? s_standard, s_vibrant;
-    internal static Style Standard => s_standard ??= Make(MaterialColors.SurfaceContainerLow, MaterialColors.OnSurface);
-    internal static Style Vibrant => s_vibrant ??= Make(MaterialColors.TertiaryContainer, MaterialColors.OnTertiaryContainer);
-    private static Style Make(ColorToken background, ColorToken foreground)
-    {
-        var style = new Style().Background(background).Foreground(foreground).CornerRadius(MaterialShapes.Medium).Elevation(ThemeElevation.Popup);
-        style.Freeze();
-        return style;
-    }
 }
