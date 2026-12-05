@@ -457,6 +457,9 @@ internal static class MaterialSearchBarTokens
     // where the field's own content padding would put it.
     internal const float IconOffset = 4;
 
+    // Ours: the room the field keeps from the header's trailing edge, so the clear button is not against the corner.
+    internal const float FieldEndInset = 8;
+
     // Source: Search.kt DockedExpandedTableMaxHeightScreenRatio: the single-surface docked bar caps at two thirds.
     internal const float DockedMaxHeightScreenRatio = 2f / 3f;
 

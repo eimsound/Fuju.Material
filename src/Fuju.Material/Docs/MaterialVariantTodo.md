@@ -359,6 +359,11 @@ change, not as a separate example.
   the 56 dp field, because the search view is its own surface), its field is flat inside that surface, it keeps
   `CornerExtraLarge` 28 when contained and `CornerNone` when full-screen, and it takes the container elevation. The Back
   button the reference leads with is how it is dismissed by pointer.
+- The header has its own layout, `SearchHeaderLayout`, mirroring what SearchBar.kt's `SearchBarLayout` does for the input field:
+  the leading slot takes its width at the header's full height, and the field is **measured at the collapsed height (56 dp)
+  and centred**, so the glyph and the text share one centre whatever height the header has. Measured in the harness: a 56 dp
+  bar puts the icon's centre and the field's caret on 28. Before this, the row placed both at its top edge, which is the
+  crooked icon in the screenshots.
 - A docked search draws the **same header** as the full-screen one (`MaterialSearchHeader`), and its height follows the
   search: **56 dp** (`SearchBarTokens.ContainerHeight`) while it is closed, growing to 72 as it opens. The header is 72 dp
   (`FullScreenHeaderContainerHeight`), the search glyph while it is closed and Back — which closes it — while it is open, the
