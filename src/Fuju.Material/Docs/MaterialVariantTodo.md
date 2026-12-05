@@ -311,14 +311,25 @@ change, not as a separate example.
 
 ## Phase 6 — search
 
-### [x] Docked search bar, top search bar, contained expansion
-- Reference: `SearchBar.kt` — `DockedSearchBar` (bounded width, `dockedDropdownGapSize` 2, results capped at half the
-  window with a 240 dp floor, `DockedEnterTransition`/`DockedExitTransition`), `TopSearchBar`/`AppBarWithSearch` (the field
-  in an app bar row with a navigation icon and actions) and `ExpandedFullScreenContainedSearchBar`.
-- Docked and top were already the package's forms and are confirmed against the tokens, which this round left unchanged:
-  `MaterialSearchBar.Create` is the docked field with an anchored results surface (56 dp field, 2 dp gap, 12 dp radius,
-  50 % of the window with a 240 dp floor), and `MaterialAppBar.Search` puts the field in an app bar row between the
-  navigation icon and the actions, which is `AppBarWithSearch`'s arrangement.
+### [~] Search: the four forms the reference draws, and which of them this package has
+- Read `SearchBar.kt` end to end with `SearchViewTokens.kt` and `SearchBarTokens.kt`. It defines **four** shapes, not
+  two, and each has its own numbers:
+
+  | Form | Container | Size | Ours |
+  | --- | --- | --- | --- |
+  | `SearchBar` / `ExpandedFullScreenSearchBar` | grows from the field to the window, corner 28 → `CornerNone`, divider in `Outline` | field 56, content faded in over the expansion | ✅ `MaterialFullScreenSearch` (FullScreen) |
+  | `ExpandedFullScreenContainedSearchBar` | the same, kept inside the window's margins | margin 16, corner 28 | ✅ same type, `Expansion.Contained` |
+  | `DockedSearchBar` | **one** surface, `SearchViewTokens.DockedContainerShape` (CornerExtraLarge, 28), divider in `Outline`, table `heightIn(min(240, cap), cap)` with `cap = 2/3` of the window | width `SearchBarMinWidth` 360 to `SearchBarMaxWidth` 720 | ✖ not implemented |
+  | Docked dropdown with a gap (`SearchBar` with `dockedDropdown*`) | the field with a **separate** dropdown surface, `dockedDropdownShape` 12, `dockedDropdownGapSize` 2 | table capped at `DockedExpandedWithGapTableMaxHeightScreenRatio` 1/2 of the window, floor `DockedExpandedTableMinHeight` 240 | ✅ `MaterialSearchBar` |
+  | `AppBarWithSearch` / `TopSearchBar` | the field inside an app bar row, 4/8 dp paddings, field 360–720 | | ✅ `MaterialAppBar.Search` |
+
+- So the package's docked search bar is the **with-gap dropdown** form, and its numbers were already the reference's to the
+  token: field 56, gap 2, dropdown radius 12, table ratio 1/2, floor 240. A rewrite to the single-surface `DockedSearchBar`
+  was attempted, then reverted: that form is a different component (one surface, a divider, a 2/3 cap and a 360–720 width)
+  rather than a correction of this one, and it would also have cost the package its behaviour of keeping the field's
+  keyboard focus while the arrow keys move through the results, which the reference gets from its own focus model.
+- Remaining: the single-surface `DockedSearchBar` above, as its own factory, if a design asks for the divider form.
+- Done this round: contained expansion
 - Landed this round: the contained expansion. `MaterialFullScreenSearch.Show(..., Expansion.Contained)` keeps the window's
   margins — `ContainedMargin` 16, `ContainedCorner` 28 — and grows into a rounded container over the dimmed page instead of
   reaching every edge, which is the reference's contained form.
