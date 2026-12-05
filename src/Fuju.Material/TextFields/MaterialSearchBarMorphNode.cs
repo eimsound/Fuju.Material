@@ -128,9 +128,28 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
 
         _collapsed = AbsoluteBounds(this);
         // The bar releases the field before the grown surface takes it: Detach clears the parent and ReplaceChildren drops
-        // the slot, since a node left in the array but unmounted would be painted without a host.
+        // the slot, since a node left in the array but unmounted would be painted without a host. A surface left behind by
+        // an earlier search lets go of both its occupants first, so neither still claims a parent.
+        if (Field.Parent is { } holder && holder != this)
+        {
+            holder.Detach(Field);
+            if (holder is MorphSurface stale)
+                stale.Empty();
+            else
+                holder.ReplaceChildren(default);
+        }
+
         Detach(Field);
         ReplaceChildren([_lead]);
+        if (Results.Parent is { } resultsHolder)
+        {
+            resultsHolder.Detach(Results);
+            if (resultsHolder is MorphSurface stale)
+                stale.Empty();
+            else
+                resultsHolder.ReplaceChildren(default);
+        }
+
         _lead.IsVisible = false;
         _surface = new MorphSurface(Field, Results, MaterialSearchBarDefaults.DockedCorner, _growth)
         {
@@ -152,8 +171,9 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
             return;
 
         _closing = false;
-        surface.Detach(Field);
-        surface.ReplaceChildren(default);
+        // Both occupants leave the surface: the field goes back to the bar, and the results stay with the surface that is
+        // about to go, so the next search gets a fresh one rather than reusing a node that still claims a parent.
+        surface.Empty();
         AddChild(Field);
         _lead.IsVisible = true;
         InvalidateLayout();
@@ -253,7 +273,15 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
             if (Field.Parent is { } owner && owner != this)
             {
                 owner.Detach(Field);
-                owner.ReplaceChildren(default);
+                if (owner is MorphSurface went)
+                {
+                    went.Empty();
+                }
+                else
+                {
+                    owner.ReplaceChildren(default);
+                }
+
                 AddChild(Field);
             }
 
@@ -396,9 +424,14 @@ internal sealed class MorphSurface : Layout
         InvalidatePaint();
     }
 
-    internal void Release(Node field)
+    /// <summary>
+    /// Lets go of everything it holds: every child is detached, which clears its parent, before the slots are dropped. A
+    /// child left in the array unmounted would be painted without a host, and one left with a parent could not be reused.
+    /// </summary>
+    internal void Empty()
     {
-        Detach(field);
+        for (int i = Children.Length - 1; i >= 0; i--)
+            Detach(Children[i]);
         ReplaceChildren(default);
     }
 

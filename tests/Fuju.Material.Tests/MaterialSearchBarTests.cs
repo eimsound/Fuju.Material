@@ -627,4 +627,56 @@ public sealed class MaterialSearchBarTests
         Assert.AreEqual(full[300, 200], full[560, 380], "edge to edge");
         Assert.AreNotEqual(page[300, 200], full[300, 200], "over the page it replaced");
     }
+
+    [TestMethod]
+    public void TheSearchOpensAndClosesMoreThanOnce()
+    {
+        AppTheme.ReducesMotion = true;
+        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+
+        for (int round = 1; round <= 3; round++)
+        {
+            search.Expand();
+            ui.RunAnimations();
+            ui.RunUntilIdle();
+            Assert.AreEqual(1, ui.Host.OverlayRoots.Length, $"the search view is shown, round {round}");
+            Assert.AreSame(search.Results, search.Field.Parent!.Children[1],
+                $"the field and its results share the surface, round {round}");
+
+            search.Collapse();
+            ui.RunAnimations();
+            ui.RunUntilIdle();
+            Assert.AreEqual(0, ui.Host.OverlayRoots.Length, $"the search view is gone, round {round}");
+            Assert.AreSame(search, search.Field.Parent, $"the field is back in the bar, round {round}");
+        }
+    }
+
+    [TestMethod]
+    public void ClickingTheBarOpensAndClosesItRatherThanThrowing()
+    {
+        AppTheme.ReducesMotion = true;
+        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+
+        for (int round = 1; round <= 2; round++)
+        {
+            ui.Click(search.Field);
+            ui.RunAnimations();
+            ui.RunUntilIdle();
+            Assert.IsTrue(search.IsExpanded, $"a click opens the search, round {round}");
+            Assert.AreEqual(1, ui.Host.OverlayRoots.Length);
+
+            ui.Press(NamedKey.Escape);
+            ui.RunAnimations();
+            ui.RunUntilIdle();
+            Assert.IsFalse(search.IsExpanded, $"Escape closes it, round {round}");
+            Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+        }
+    }
 }
+
