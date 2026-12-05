@@ -108,6 +108,8 @@ public static class MaterialCard
         var ripple = new MaterialRipple(MaterialColors.OnSurface, MaterialCorners.Medium)
         {
             ContentColorSource = static () => MaterialColors.OnSurface,
+            /* A shaped card's indication follows the card's outline rather than its box. */
+            Polygon = shape is null ? null : () => card.PolygonShape,
         };
         Node surface = ripple.Wrap(visual);
         card.InteractionStateFrom(surface);
@@ -139,6 +141,9 @@ internal sealed class MaterialCardNode : Layout
         _content = Column(content).Style(MaterialCardStyles.Content);
         AddChild(_content);
     }
+
+    /// <summary>The polygon the card is drawn as, or <see langword="null"/> for a rounded rectangle.</summary>
+    public MaterialPolygon? PolygonShape => _shape;
 
     /// <summary>Draws the card as a polygon from the shape family instead of a rounded rectangle.</summary>
     public MaterialCardNode Shape(MaterialPolygon? shape)

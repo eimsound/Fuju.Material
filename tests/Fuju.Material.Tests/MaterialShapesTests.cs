@@ -438,5 +438,29 @@ public sealed class MaterialShapesTests
         return Math.Abs(pixel.R - background.R) > 4 || Math.Abs(pixel.G - background.G) > 4 ||
             Math.Abs(pixel.B - background.B) > 4;
     }
+
+    [TestMethod]
+    public void AShapedSurfaceShowsItsIndicationInsideTheShape()
+    {
+        AppTheme.ReducesMotion = true;
+        Node clickable = null!;
+        using var ui = UITest.Mount(
+            () => Stack(clickable = MaterialSurface.Clickable(
+                    MaterialSurface.Create(Stack()).Width(100).Height(100)
+                        .Fill(MaterialColors.PrimaryContainer).Shape(MaterialShapes.Heart),
+                    static () => { }, "Heart"))
+                .Padding(10).Theme(MaterialTheme.Light),
+            new Size(140, 140));
+        ui.RunUntilIdle();
+        Image rest = ui.Capture();
+        ui.Hover(clickable);
+        Image hovered = ui.Capture();
+        Rect bounds = clickable.Bounds;
+
+        Assert.AreNotEqual(rest[(int)bounds.X + 50, (int)bounds.Y + 50], hovered[(int)bounds.X + 50, (int)bounds.Y + 50],
+            "hovering shows the state layer over the shape");
+        Assert.AreEqual(rest[(int)bounds.X + 10, (int)bounds.Y + 10], hovered[(int)bounds.X + 10, (int)bounds.Y + 10],
+            "and not over the box's corner, which is outside the shape");
+    }
 }
 

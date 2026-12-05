@@ -116,6 +116,7 @@ public static class MaterialFab
         {
             DisabledFill = MaterialColors.OnSurface,
             DisabledFillOpacity = 0.10f,
+            Polygon = () => shape,
         };
         var target = new FabTarget();
         Node visual = ripple.Wrap(surface, target);

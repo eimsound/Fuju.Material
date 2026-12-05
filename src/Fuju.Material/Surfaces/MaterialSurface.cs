@@ -264,6 +264,8 @@ public static class MaterialSurface
         var ripple = new MaterialRipple(surface.ContentColor, shape)
         {
             ContentColorSource = () => surface.ContentColor,
+            /* A shaped surface's indication follows the shape's outline rather than the surface's box. */
+            Polygon = surface.Polygon is null ? null : () => surface.Polygon,
         };
         Node visual = ripple.Wrap(surface).Style(MaterialSurfaceStyles.Frame)
             .Role(role).AccessibleName(name);

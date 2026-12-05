@@ -228,6 +228,16 @@ public sealed class MaterialRipple
     /// </remarks>
     public Func<CornerRadii>? Shape { get => _shape; init => _shape = value; }
 
+    /// <summary>
+    /// A polygon read when the overlays paint, for a component drawn as one of the Material shapes: the state layer fills the
+    /// shape exactly and the focus ring follows its outline.
+    /// </summary>
+    /// <remarks>
+    /// Ours: a press's growing circle is still clipped to the surface's box, because Fuju clips to a rounded rectangle and not
+    /// to a path; the layer that shows hover, press and selection — what stays visible — is exact.
+    /// </remarks>
+    public Func<MaterialPolygon?>? Polygon { get; init; }
+
     internal void OverrideShape(Func<CornerRadii> shape) => _shape = shape;
 
     /// <summary>
@@ -538,11 +548,12 @@ public sealed class MaterialRipple
 
         var bounds = new Rect(0, 0, size.Width, size.Height);
         CornerRadii radii = ResolveRadii(canvas, size);
+        MaterialPolygon? polygon = Polygon?.Invoke();
         Color color = canvas.Resolve(ContentColorSource is { } source ? source() : _color);
         for (int i = 0; i < _ripples.Count; i++)
             DrawRipple(canvas, bounds, radii, color, size, _ripples[i]);
-        DrawStateLayer(canvas, bounds, radii, color, size);
-        DrawFocusRing(canvas, bounds, radii, _focusRing.Value);
+        DrawStateLayer(canvas, bounds, radii, color, size, polygon);
+        DrawFocusRing(canvas, bounds, radii, _focusRing.Value, polygon);
     }
 
     private static void DrawRipple(CanvasContext canvas, Rect bounds, CornerRadii radii, Color color, Size size, PressState press)
@@ -563,11 +574,20 @@ public sealed class MaterialRipple
         canvas.PopClip();
     }
 
-    private void DrawStateLayer(CanvasContext canvas, Rect bounds, CornerRadii radii, Color color, Size size)
+    private void DrawStateLayer(CanvasContext canvas, Rect bounds, CornerRadii radii, Color color, Size size,
+        MaterialPolygon? polygon)
     {
         float alpha = _stateAlpha.Value;
         if (!(alpha > 0))
             return;
+        if (polygon is not null)
+        {
+            PathBuilder path = canvas.NewPath();
+            polygon.AddTo(path, bounds);
+            canvas.FillPath(path, MaterialStateLayer.Over(color, alpha));
+            return;
+        }
+
         canvas.PushClip(bounds, radii);
         canvas.FillCircle(
             new Point(size.Width / 2, size.Height / 2),
@@ -576,12 +596,22 @@ public sealed class MaterialRipple
         canvas.PopClip();
     }
 
-    private static void DrawFocusRing(CanvasContext canvas, Rect bounds, CornerRadii radii, float progress)
+    private static void DrawFocusRing(CanvasContext canvas, Rect bounds, CornerRadii radii, float progress,
+        MaterialPolygon? polygon)
     {
         if (!(progress > 0))
             return;
         Color outer = canvas.Resolve(MaterialColors.Secondary);
         Color inner = canvas.Resolve(MaterialColors.OnSecondary);
+        if (polygon is not null)
+        {
+            PathBuilder path = canvas.NewPath();
+            polygon.AddTo(path, bounds);
+            canvas.StrokePath(path, outer, FocusOuterWidth * progress);
+            canvas.StrokePath(path, inner, FocusInnerWidth * progress);
+            return;
+        }
+
         canvas.PushClip(bounds, radii);
         DrawRing(canvas, bounds, radii, FocusInnerInset * progress, FocusInnerWidth * progress, inner);
         DrawRing(canvas, bounds, radii, FocusOuterInset * progress, FocusOuterWidth * progress, outer);
