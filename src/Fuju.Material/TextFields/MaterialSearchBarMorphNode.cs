@@ -65,7 +65,6 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
         this.OnPointerPressed(_ => State.Expand());
         _boundQuery = new Signal<string>(query() ?? string.Empty);
         Binding<string>.Start(this, query, static (node, value) => ((MaterialSearchBarMorphNode)node).SetBoundQuery(value));
-        State.TargetChanged += OnTargetChanged;
     }
 
     /// <summary>The search editor, the same node whether the search is closed or open.</summary>
@@ -236,6 +235,7 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
     /// <inheritdoc/>
     protected override void OnMount()
     {
+        State.TargetChanged += OnTargetChanged;
         _shown = State.Progress;
         _growth.Value = _shown;
         _progress = Animated.Create(_shown, WindowHost?.Clock);

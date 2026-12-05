@@ -81,9 +81,7 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
 
         _boundQuery = new Signal<string>(query() ?? string.Empty);
         Binding<string>.Start(this, query, static (node, value) => ((MaterialDockedSearchBarNode)node).SetBoundQuery(value));
-        // The state pushes its target: a plain property is not a signal, so a binding over it would never fire.
-        if (state is not null)
-            state.TargetChanged += SetExpanded;
+
     }
 
     /// <summary>The search editor.</summary>
@@ -166,6 +164,9 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
     /// <inheritdoc/>
     protected override void OnMount()
     {
+        // The state pushes its target: a plain property is not a signal, so a binding over it would never fire. It is followed
+        // while the bar is in the tree, so a bar shown again after being taken out hears it again.
+        _state?.TargetChanged += SetExpanded;
         _shown = _expanded.Value ? 1 : 0;
         _progress = Animated.Create(_shown, WindowHost?.Clock);
         _effect = Effect.Start(() =>

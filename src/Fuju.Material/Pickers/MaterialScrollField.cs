@@ -76,6 +76,9 @@ public sealed class MaterialScrollFieldNode : Layout
     {
         // A wheel shown again after a form was switched starts on an option, never part way between two: an interrupted drag
         // or settle leaves the state between options, and a wheel that starts there looks stuck on nothing.
+        // A wheel is pointed at by its state while it is in the tree: a wheel that is shown again after a form switch has to hear
+        // the state again, which a subscription made once in its constructor would not.
+        State.TargetChanged += OnTargetChanged;
         _position = Animated.Create(MathF.Round(State.Position), WindowHost?.Clock);
         _shown = MathF.Round(State.Position);
         _effect = Effect.Start(() =>
@@ -104,6 +107,9 @@ public sealed class MaterialScrollFieldNode : Layout
     /// <inheritdoc/>
     protected override void OnUnmount()
     {
+        // A wheel taken out of the tree is at rest: a state left saying it is still scrolling keeps a picker from moving it to the
+        // time it holds when the wheel comes back.
+        State.Advance(State.Position, State.Nearest(State.Position), false);
         State.TargetChanged -= OnTargetChanged;
         _effect?.Dispose();
         _effect = null;

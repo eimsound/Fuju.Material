@@ -963,6 +963,7 @@ public sealed class MaterialTimePickerTests
         ui.Scroll(minutes, 0, 40);
         ui.RunUntilIdle();
         Assert.AreEqual(new TimeOnly(9, 6), state.Time, "and the wheels still answer the mouse wheel");
+        Assert.AreEqual("06", CentreLabel(minutes), "and the wheel shows the option it moved to");
     }
 }
 
