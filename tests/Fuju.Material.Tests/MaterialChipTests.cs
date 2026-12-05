@@ -66,6 +66,9 @@ public sealed class MaterialChipTests
         Rect label = UITest.BoundsOf(ui.FindByText("Alex"));
         Assert.AreEqual(inputBounds.X + 8, bounds.X, 0.5f, "the avatar takes the reference's start inset");
         Assert.AreEqual(8, label.X - bounds.Right, 0.5f, "the label follows the avatar with the 8 px gap");
+        Rect avatarBounds = UITest.BoundsOf(shaped.Children[0]);
+        Assert.AreEqual(Center(bounds).Y, Center(avatarBounds).Y, 0.01f, "a smaller avatar is centred in its 24 px slot");
+        Assert.AreEqual(Center(bounds).X, Center(avatarBounds).X, 0.01f);
         Image shot = ui.Capture();
         Pixel corner = shot[(int)bounds.X + 1, (int)bounds.Y + 1];
         Pixel centre = shot[(int)(bounds.X + (bounds.Width / 2)), (int)(bounds.Y + (bounds.Height / 2))];

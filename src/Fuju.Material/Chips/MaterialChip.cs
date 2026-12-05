@@ -296,6 +296,7 @@ public static class MaterialChip
     private static Node ShapedAvatar(Node avatar)
     {
         Node shaped = UI.Stack(avatar).Width(AvatarSize).Height(AvatarSize)
+            .AlignItems(Align.Center)
             .CornerRadius(MaterialCorners.Full).Clip()
             .Disabled(static s => s.Opacity(0.38f))
             .AccessibilityHidden()
