@@ -89,7 +89,9 @@ Consequences today:
   `MaterialPolygonMorph` morphs between two, and the loading indicator is built on them.
 - Expressive "shape morph" on buttons and icon buttons is implemented as **corner rounding** only; the reference can
   morph between arbitrary polygons.
-- Any future component that takes a `shape:` parameter (FAB, toggle, card, sheet) is limited to radius tokens.
+- `MaterialSurface.Shape` and `MaterialCard`'s shaped overloads take a polygon; a shaped component's ripple still clips to
+  a rounded rectangle, because Fuju clips to one and has no path clip.
+- The FAB, the toggle and the sheets still take radius tokens only.
 
 ## 5. Motion gaps
 

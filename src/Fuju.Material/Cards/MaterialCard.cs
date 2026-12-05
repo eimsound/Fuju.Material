@@ -30,37 +30,62 @@ public static class MaterialCard
     /// <summary>Creates a passive elevated card with app supplied content.</summary>
     public static Node Elevated(Node content) => Create(MaterialCardVariant.Elevated, content, null, null, true);
 
+    /// <summary>Creates a passive elevated card drawn as a polygon from the shape family.</summary>
+    /// <param name="content">The app supplied content.</param>
+    /// <param name="shape">The polygon the card is drawn as.</param>
+    public static Node Elevated(Node content, MaterialPolygon shape) =>
+        Create(MaterialCardVariant.Elevated, content, null, null, true, shape);
+
     /// <summary>Creates a clickable elevated card.</summary>
     /// <param name="content">The app supplied content.</param>
     /// <param name="onClick">The action invoked by pointer, keyboard or assistive technology.</param>
     /// <param name="accessibleName">The card's accessible name.</param>
     /// <param name="enabled">Whether the card responds to activation.</param>
-    public static Node Elevated(Node content, Action onClick, string accessibleName, bool enabled = true) =>
-        Create(MaterialCardVariant.Elevated, content, onClick, accessibleName, enabled);
+    /// <param name="shape">The polygon the card is drawn as, or <see langword="null"/> for the medium corner radius.</param>
+    public static Node Elevated(Node content, Action onClick, string accessibleName, bool enabled = true,
+        MaterialPolygon? shape = null) =>
+        Create(MaterialCardVariant.Elevated, content, onClick, accessibleName, enabled, shape);
 
     /// <summary>Creates a passive filled card with app supplied content.</summary>
     public static Node Filled(Node content) => Create(MaterialCardVariant.Filled, content, null, null, true);
+
+    /// <summary>Creates a passive filled card drawn as a polygon from the shape family.</summary>
+    /// <param name="content">The app supplied content.</param>
+    /// <param name="shape">The polygon the card is drawn as.</param>
+    public static Node Filled(Node content, MaterialPolygon shape) =>
+        Create(MaterialCardVariant.Filled, content, null, null, true, shape);
 
     /// <summary>Creates a clickable filled card.</summary>
     /// <param name="content">The app supplied content.</param>
     /// <param name="onClick">The action invoked by pointer, keyboard or assistive technology.</param>
     /// <param name="accessibleName">The card's accessible name.</param>
     /// <param name="enabled">Whether the card responds to activation.</param>
-    public static Node Filled(Node content, Action onClick, string accessibleName, bool enabled = true) =>
-        Create(MaterialCardVariant.Filled, content, onClick, accessibleName, enabled);
+    /// <param name="shape">The polygon the card is drawn as, or <see langword="null"/> for the medium corner radius.</param>
+    public static Node Filled(Node content, Action onClick, string accessibleName, bool enabled = true,
+        MaterialPolygon? shape = null) =>
+        Create(MaterialCardVariant.Filled, content, onClick, accessibleName, enabled, shape);
 
     /// <summary>Creates a passive outlined card with app supplied content.</summary>
     public static Node Outlined(Node content) => Create(MaterialCardVariant.Outlined, content, null, null, true);
+
+    /// <summary>Creates a passive outlined card drawn as a polygon from the shape family.</summary>
+    /// <param name="content">The app supplied content.</param>
+    /// <param name="shape">The polygon the card is drawn as.</param>
+    public static Node Outlined(Node content, MaterialPolygon shape) =>
+        Create(MaterialCardVariant.Outlined, content, null, null, true, shape);
 
     /// <summary>Creates a clickable outlined card.</summary>
     /// <param name="content">The app supplied content.</param>
     /// <param name="onClick">The action invoked by pointer, keyboard or assistive technology.</param>
     /// <param name="accessibleName">The card's accessible name.</param>
     /// <param name="enabled">Whether the card responds to activation.</param>
-    public static Node Outlined(Node content, Action onClick, string accessibleName, bool enabled = true) =>
-        Create(MaterialCardVariant.Outlined, content, onClick, accessibleName, enabled);
+    /// <param name="shape">The polygon the card is drawn as, or <see langword="null"/> for the medium corner radius.</param>
+    public static Node Outlined(Node content, Action onClick, string accessibleName, bool enabled = true,
+        MaterialPolygon? shape = null) =>
+        Create(MaterialCardVariant.Outlined, content, onClick, accessibleName, enabled, shape);
 
-    private static Node Create(MaterialCardVariant variant, Node content, Action? onClick, string? accessibleName, bool enabled)
+    private static Node Create(MaterialCardVariant variant, Node content, Action? onClick, string? accessibleName,
+        bool enabled, MaterialPolygon? shape = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         bool clickable = onClick is not null;
@@ -71,7 +96,7 @@ public static class MaterialCard
                 throw new ArgumentException("The accessible name must not be empty.", nameof(accessibleName));
         }
 
-        var card = new MaterialCardNode(variant, content);
+        var card = new MaterialCardNode(variant, content).Shape(shape);
         Node visual = card.Style(MaterialCardStyles.Get(variant, clickable));
         if (!clickable)
             return visual;
@@ -105,12 +130,22 @@ internal sealed class MaterialCardNode : Layout
 {
     private readonly MaterialCardVariant _variant;
     private readonly Node _content;
+    private readonly PathBuilder _path = new();
+    private MaterialPolygon? _shape;
 
     public MaterialCardNode(MaterialCardVariant variant, Node content)
     {
         _variant = variant;
         _content = Column(content).Style(MaterialCardStyles.Content);
         AddChild(_content);
+    }
+
+    /// <summary>Draws the card as a polygon from the shape family instead of a rounded rectangle.</summary>
+    public MaterialCardNode Shape(MaterialPolygon? shape)
+    {
+        _shape = shape;
+        InvalidatePaint();
+        return this;
     }
 
     /// <inheritdoc/>
@@ -165,6 +200,17 @@ internal sealed class MaterialCardNode : Layout
         }
 
         var bounds = new Rect(0, 0, size.Width, size.Height);
+        if (_shape is { } shape)
+        {
+            // A shaped card is its outline: the container and the variant's border follow the polygon.
+            _path.Clear();
+            shape.AddTo(_path, bounds);
+            context.FillPath(_path, default, 1, fill);
+            if (borderWidth > 0)
+                context.StrokePath(_path, default, 1, border, borderWidth);
+            return;
+        }
+
         float radius = context.Theme.Get(MaterialCorners.Medium);
         var radii = new CornerRadii(radius);
         context.FillQuad(bounds, fill, border, new Edges(borderWidth), radii);

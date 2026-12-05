@@ -274,4 +274,44 @@ public sealed class MaterialCardTests
             ((top.B * top.A) + (bottom.B * bottomWeight)) / alpha,
             alpha);
     }
+
+    [TestMethod]
+    public void ACardCanBeDrawnAsAShape()
+    {
+        AppTheme.ReducesMotion = true;
+        Node rounded = null!, shaped = null!, outlined = null!;
+        using var ui = UITest.Mount(
+            () => Row(
+                    rounded = MaterialCard.Filled(Stack()).Width(100).Height(100),
+                    shaped = MaterialCard.Filled(Stack(), MaterialShapes.Heart).Width(100).Height(100),
+                    outlined = MaterialCard.Outlined(Stack(), MaterialShapes.Pill).Width(100).Height(100))
+                .Gap(16).Padding(10).AlignItems(Align.Start).Theme(MaterialTheme.Light),
+            new Size(380, 140));
+        ui.RunUntilIdle();
+        Image shot = ui.Capture();
+
+        // The shape is the card: near its box's corner the rounded card paints and a heart does not, and both are filled in
+        // the middle.
+        Assert.IsTrue(Painted(shot, Pixels(rounded, 10, 10)), "a rounded card paints near its box's corner");
+        Assert.IsFalse(Painted(shot, Pixels(shaped, 10, 10)), "a heart card does not");
+        Assert.IsTrue(Painted(shot, Pixels(shaped, 50, 50)), "and is filled in the middle");
+
+        // An outlined shaped card keeps its 1 dp outline along the shape's edge.
+        int border = 0;
+        for (int y = 40; y < 60; y++)
+            if (Painted(shot, Pixels(outlined, 1, y)))
+                border++;
+        Assert.IsTrue(border > 8, $"the outlined card's edge is drawn, found {border} inked rows");
+    }
+
+    private static (int X, int Y) Pixels(Node node, int x, int y) => ((int)node.Bounds.X + x, (int)node.Bounds.Y + y);
+
+    private static bool Painted(Image image, (int X, int Y) at)
+    {
+        Pixel background = image[1, 1];
+        Pixel pixel = image[at.X, at.Y];
+        return Math.Abs(pixel.R - background.R) > 4 || Math.Abs(pixel.G - background.G) > 4 ||
+            Math.Abs(pixel.B - background.B) > 4;
+    }
 }
+
