@@ -77,32 +77,29 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
     public ScrollViewNode Results { get; }
     /// <summary>Whether the overlay remains open.</summary>
     public bool IsOpen => !_closed && !_closing;
+    /// <summary>Moves the arrow keys through the results, stopping at either end rather than wrapping.</summary>
     private bool FocusResult(int step)
     {
         Node? focused = _host.FocusedNode;
-        if (focused is not null && !ReferenceEquals(focused, Field) && !IsDescendantOf(focused, Results)) return false;
+        if (focused is not null && !ReferenceEquals(focused, Field) && !MaterialSearchField.IsDescendantOf(focused, Results))
+            return false;
+
         List<Node> candidates = [];
-        CollectFocusable(Results, candidates);
-        if (candidates.Count == 0) return false;
+        MaterialSearchField.Collect(Results, candidates);
+        if (candidates.Count == 0)
+            return false;
+
         int index = focused is null || ReferenceEquals(focused, Field) ? -1 : candidates.IndexOf(focused);
-        int next = index < 0 ? (step > 0 ? 0 : candidates.Count - 1) : Math.Clamp(index + step, 0, candidates.Count - 1);
+        int next = index < 0
+            ? (step > 0 ? 0 : candidates.Count - 1)
+            : Math.Clamp(index + step, 0, candidates.Count - 1);
         _activeResult = candidates[next];
         _activeResult.Focus();
         Scroller.BringIntoView(_activeResult);
         return true;
     }
-    private bool IsFocusedResult(Node? node) => node is not null && IsDescendantOf(node, Results);
-    private static bool IsDescendantOf(Node node, Node ancestor)
-    {
-        for (Node? current = node; current is not null; current = current.Parent)
-            if (ReferenceEquals(current, ancestor)) return true;
-        return false;
-    }
-    private static void CollectFocusable(Node node, List<Node> candidates)
-    {
-        if (node.IsMounted && node.IsTabStop && node.IsEffectivelyEnabled) candidates.Add(node);
-        foreach (Node child in node.Children) CollectFocusable(child, candidates);
-    }
+
+    private bool IsFocusedResult(Node? node) => node is not null && MaterialSearchField.IsDescendantOf(node, Results);
     /// <summary>Closes the overlay and restores focus to the node focused before opening.</summary>
     public void Close()
     {

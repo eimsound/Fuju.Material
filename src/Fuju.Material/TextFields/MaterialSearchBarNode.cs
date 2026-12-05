@@ -232,52 +232,29 @@ public sealed class MaterialSearchBarNode : Layout
         }
     }
 
+    /// <summary>Moves the arrow keys through the popup's rows, wrapping at either end, as the siblings do.</summary>
     private void MoveActiveResult(int step)
     {
-        List<Node> candidates = new();
         if (Popup.Popup?.Root is { } root)
-            CollectFocusableResults(root, candidates);
-        Node? active = CurrentActiveResult();
-        int index = active is null ? -1 : candidates.IndexOf(active);
-        int next = index < 0
-            ? (step > 0 ? 0 : candidates.Count - 1)
-            : (index + step + candidates.Count) % candidates.Count;
-        _activeResult = candidates.Count == 0 ? null : candidates[next];
-        if (_activeResult is { } result)
-        {
-            result.Focus();
-            Scroller.BringIntoView(result);
-        }
+            _activeResult = MaterialSearchField.Move(_activeResult, step, root, node => Scroller.BringIntoView(node));
     }
 
+    /// <summary>The row Enter would invoke: one still mounted under the popup, or nothing.</summary>
     private Node? CurrentActiveResult()
     {
-        if (!_expanded.Value)
-            return null;
-        Node? active = _activeResult;
-        if (active is null || !active.IsMounted || !active.IsTabStop || !active.IsEffectivelyEnabled ||
-            Popup.Popup?.Root is not { } root || !IsDescendantOf(active, root))
+        if (!_expanded.Value || Popup.Popup?.Root is not { } root)
         {
             _activeResult = null;
             return null;
         }
-        return active;
-    }
 
-    private static void CollectFocusableResults(Node node, List<Node> candidates)
-    {
-        if (node.IsMounted && node.IsEffectivelyEnabled && node.IsTabStop)
-            candidates.Add(node);
-        foreach (Node child in node.Children)
-            CollectFocusableResults(child, candidates);
-    }
+        if (!MaterialSearchField.Contains(_activeResult, root))
+        {
+            _activeResult = null;
+            return null;
+        }
 
-    private static bool IsDescendantOf(Node node, Node ancestor)
-    {
-        for (Node? current = node; current is not null; current = current.Parent)
-            if (current == ancestor)
-                return true;
-        return false;
+        return _activeResult;
     }
 
     private sealed class SearchWindowResizeExtension : WindowExtension
