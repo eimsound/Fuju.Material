@@ -219,18 +219,20 @@ public static class MaterialChip
             // One pixel after the label opens the remove cell; one more after the cell is the reference's end inset.
             float surfaceWidth = contentWidth + 2 + RemoveTargetWidth;
             float width = constraints.HasBoundedWidth ? MathF.Min(surfaceWidth, constraints.MaxWidth) : surfaceWidth;
-            float height = MathF.Max(TargetHeight, constraints.MinHeight);
-            if (constraints.HasBoundedHeight)
-                height = MathF.Min(height, constraints.MaxHeight);
+            Size size = constraints.Constrain(new Size(width, Height));
+            float height = size.Height;
 
+            // The capsule is the chip's height, so a row of chips shares one baseline; the 48 px action targets reach
+            // eight pixels above and below it.
             children[0].Measure(Constraints.Tight(new Size(width, Height)));
             children[0].Place(0, (height - Height) / 2);
             content.Place(0, (height - contentSize.Height) / 2);
+            float targetY = (height - TargetHeight) / 2;
             children[2].Measure(Constraints.Tight(new Size(BodyTargetWidth, TargetHeight)));
-            children[2].Place(0, 0);
+            children[2].Place(0, targetY);
             children[3].Measure(Constraints.Tight(new Size(RemoveTargetWidth, TargetHeight)));
-            children[3].Place(MathF.Min(contentWidth + 1, MathF.Max(0, width - RemoveTargetWidth)), 0);
-            return new Size(width, height);
+            children[3].Place(MathF.Min(contentWidth + 1, MathF.Max(0, width - RemoveTargetWidth)), targetY);
+            return size;
         }
     }
 

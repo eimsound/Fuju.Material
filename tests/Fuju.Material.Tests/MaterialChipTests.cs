@@ -199,8 +199,11 @@ public sealed class MaterialChipTests
         Assert.AreEqual(32, shell.Height, 0.01f);
         Assert.AreEqual(overall.X, shell.X, 0.01f);
         Assert.AreEqual(overall.Width, shell.Width, 0.01f, "the passive capsule covers both action columns");
-        Assert.AreEqual(8, shell.Y - overall.Y, 0.01f, "the 32 px capsule is vertically centered in 48 px targets");
-        Assert.AreEqual(48, bodyBounds.Height, 0.01f);
+        Assert.AreEqual(overall.Y, shell.Y, 0.01f, "the capsule is the chip's own 32 px height");
+        Assert.AreEqual(32, overall.Height, 0.01f, "a row of chips shares one height");
+        Assert.AreEqual(48, bodyBounds.Height, 0.01f, "the body target reaches above and below the capsule");
+        Assert.AreEqual(overall.Y - 8, bodyBounds.Y, 0.01f);
+        Assert.AreEqual(overall.Y - 8, removeBounds.Y, 0.01f);
         Assert.IsGreaterThanOrEqualTo(48, bodyBounds.Width);
         Assert.AreEqual(32, removeBounds.Width, 0.01f);
         Assert.AreEqual(48, removeBounds.Height, 0.01f);
@@ -328,7 +331,7 @@ public sealed class MaterialChipTests
             Rect icon = UITest.BoundsOf(ui.FindByTestId("input-remove-icon"));
             Assert.AreEqual(overall.X, shell.X, 0.01f);
             Assert.AreEqual(overall.Width, shell.Width, 0.01f, "RTL capsule covers the mirrored action cells");
-            Assert.AreEqual(8, shell.Y - overall.Y, 0.01f);
+            Assert.AreEqual(overall.Y, shell.Y, 0.01f, "the mirrored chip capsule keeps the chip's height");
             Assert.IsTrue(removeBounds.Left < bodyBounds.Left,
                 $"RTL mirrors the trailing action to the logical end; input={Describe(UITest.BoundsOf(input))}, inputRtl={input.IsRightToLeft}, body={Describe(bodyBounds)}, remove={Describe(removeBounds)}");
             Assert.AreEqual(32, removeBounds.Width, 0.01f);
