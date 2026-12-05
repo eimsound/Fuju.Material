@@ -56,7 +56,8 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 | Navigation rail | **Wide rail** with persistent labels (`WideNavigationRail`, `ModalWideNavigationRail`) | `WideNavigationRail.kt` | ◐ — `MaterialUI.WideNavigationRail` has the state, width and container tones, and lays labels out beside the icon; the label column and indicator alignment are not asserted | The wide layout is close but not fully covered |
 | Navigation bar | **Medium-window horizontal items** | `ShortNavigationBar.kt` (EqualWeight/Centered arrangement) | ◐ — arrangement is caller-selected, no breakpoint | Verified pending in the official audit |
 | List item | **Radio / single-select mode**, explicit multi-action rows | `ListItem.kt` selectable/checkable variants | ✔ — `MaterialUI.SelectableListItem` (CheckBox role), `RadioListItem` (RadioButton role), leading/supporting/trailing/overline slots | — |
-| Carousel | **Parallax scroll effect**, mixed-aspect uncontained, full-screen layout | `carousel/CarouselParallaxScrollEffect.kt`, `Strategy.kt` | ✘ | Items resize without the reference's parallax |
+| Carousel | **Parallax scroll effect** | `carousel/CarouselParallaxScrollEffect.kt` | ✔ — `MaterialUI.UncontainedCarousel` masks and moves each item by its aspect ratio | — |
+| Carousel | **Mixed-aspect uncontained**, full-screen layout | `carousel/Strategy.kt` | ✘ | Items still share one width; no full-screen form |
 | Time picker | **Scroll picker** (`TimeScroll` with cyclic `ScrollField` pages), horizontal side-by-side layout | `TimePicker.kt`, `ScrollField.kt` | ✔ — `MaterialTimePickerDisplayMode.Scroll`, two wheels beside the period | — |
 | Time picker | **Scroll/`VerticalPeriodToggle` alignment** — the two periods share one container shape split top/bottom | `TimePicker.kt:2687,2960` | ◐ — two independent pills with 4 dp gap | Visual difference on the clock column |
 | Badge | **Four-character cap** (`99+`-style truncation enforced) | `Badge.kt` | ✔ — `MaterialBadge.MaxLength` and `Shorten()` cap every value | — |
@@ -102,7 +103,7 @@ Consequences today:
 | Motion | Reference | Fuju |
 |---|---|---|
 | FAB ↔ extended transform on scroll | `Modifier.animateFloatingActionButton` (`FloatingActionButton.kt`) | ✘ — extended width animation exists, but no scroll-driven icon/label fade + shape transform |
-| Carousel parallax + snap strategies | `carousel/CarouselParallaxScrollEffect.kt`, `Strategy.kt` | ✘ |
+| Carousel parallax + snap strategies | `carousel/CarouselParallaxScrollEffect.kt`, `Strategy.kt` | ✅ — the uncontained form masks and moves its items; snap strategies are in place |
 | Swipe to dismiss | `SwipeToDismissBox.kt` | ✅ |
 | Sheet partial-expand anchors | `SheetState` anchors | ◐ — two stops, no anchor API |
 | Time picker scroll fling/settle | `ScrollField.kt` | ◐ — snap settle on drag, wheel and keys; no fling |

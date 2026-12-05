@@ -768,7 +768,7 @@ public static partial class MaterialUI
         float itemSpacing = 8) =>
         MaterialCarousel.Horizontal(items, itemWidth, accessibleName, itemSpacing);
 
-    /// <summary>Horizontal carousel with free scrolling and no settling between scroll positions.</summary>
+    /// <summary>Horizontal carousel with free scrolling, no settling, and the reference's parallax at the edges.</summary>
     public static Node UncontainedCarousel(
         Node[] items,
         float itemWidth = 180,

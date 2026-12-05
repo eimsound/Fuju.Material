@@ -578,13 +578,18 @@ works.
 - Tests: a drag of exactly one option, the wrap, the keyboard, the state moving the wheel, the selection reported once per option;
   the picker's wheels setting the time and keeping it across forms, and a time set on the clock reaching the wheels.
 
-### [ ] Carousel parallax
+### ✅ Carousel parallax
 - Reference: `carousel/CarouselParallaxScrollEffect.kt`.
-- Why second: it needs the keyline measurement the carousel already has for its arrangement, and it is what makes a
-  mixed-aspect row read as a carousel rather than as a scroller.
-- Plan: item-scale parallax while scrolling, disabled under reduced motion; then mixed-aspect and full-screen forms, which the
-  gallery owes with it.
-- Tests: an item's offset and scale follow its distance from the leading edge; reduced motion draws every item flat.
+- `MaterialCarouselParallax.Calculate` transcribes `calculateItemInfo` and `getMaskIntensity`: an item's mask keeps a
+  share of its main axis set by its aspect ratio (1/4 below 9:16, 1/3 at square, 1/2 above 16:9), it closes from the
+  edge the item is leaving, and its content moves the other way by the same distance. `MaterialUI.UncontainedCarousel`
+  wraps each item in that mask; the snapping, multi-browse and hero forms keep their keyline arrangement.
+- The effect is scroll-driven, so the pinned source has no reduced-motion switch and neither does this; the gallery's
+  uncontained row shows it as its cards cross the viewport edge.
+- Ours: the item's layout, semantics and focus stay at its own bounds; only painting is masked, matching the reference's
+  layer clip. The mask shape is the item's bounds, not a caller shape.
+- Tests: the visible, leading, trailing and clamped readings, the aspect-ratio stops and their interpolation, and a card's
+  content moving 30 px against its frame as it leaves; the full suite stays green.
 
 ### ✅ `SwipeToDismissBox`
 - `MaterialUI.SwipeToDismissBox(state, content, background, onDismiss, enableStartToEnd, enableEndToStart,
@@ -696,7 +701,7 @@ is built; this list is what to add to the Gallery once it exists.
 | Snackbar | timed, action, dismiss | — |
 | Dialogs | basic, full-screen | unsaved-changes guard |
 | Sheets | standard bottom sheet, modal bottom sheet (with its drag handle), standard side sheet, modal side sheet, a shaped sheet | — |
-| Carousel | snap, uncontained, multi-browse, centered hero, narrow viewport | parallax, mixed-aspect, full-screen (not implemented) |
+| Carousel | snap, uncontained with parallax, multi-browse, centered hero, narrow viewport | mixed-aspect, full-screen |
 
 ## Decisions on record
 

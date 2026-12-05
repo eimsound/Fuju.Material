@@ -24,7 +24,7 @@ sealed class CarouselPage : Component
                 Text("Equal-width cards snap to each item. Use the horizontal scroll area or arrow keys to reach the last card; the next card peeks into view when space allows."),
                 MaterialUI.HorizontalCarousel(Cards("Collection", 6, 210), 210, "Gallery cards", 12).TestId("gallery-carousel")).Gap(12)),
             Example("Uncontained free scroll", Column(
-                Text("Items keep their own offsets instead of snapping to a grid; keyboard reveal still brings a clipped card into view."),
+                Text("Items keep their own offsets instead of snapping to a grid; each card's content shifts as the card crosses the viewport edge, and keyboard reveal still brings a clipped card into view."),
                 MaterialUI.UncontainedCarousel(Cards("Free", 6, 180), 180, "Free cards", 8)
                     .TestId("gallery-carousel-uncontained")).Gap(12)),
             Example("Multi-browse", Column(
