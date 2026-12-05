@@ -505,14 +505,15 @@ change, not as a separate example.
 
 ## Phase 8 — shape family
 
-### [ ] `MaterialCorners` polygon family
-- Reference: `MaterialCorners.kt` — 28 `RoundedPolygon` shapes plus `Cookie4/6/7/9/12Sided` and `transformed`.
-- Today: corner-radius tokens only; `MaterialLoadingIndicator` recomputes the seven shapes it needs internally.
-- Plan: the public polygon family (vertex data or a construction helper), morphing between two polygons, and a
-  `shape:` parameter on the components that take a radius today (FAB, card, sheet, toggle).
-- Tests: each shape's bounds/vertex count; a morph's midpoint lies between the two shapes; the loading indicator draws
-  the same geometry as the public family.
-- Risk: largest single item; vertex data needs the same pinned provenance comments as the icons.
+### ✅ `MaterialShapes` polygon family
+- `MaterialPolygon` (rounded polygons with rounding and smoothing per corner, from `RoundedPolygon.kt`), `MaterialShapes` (the
+  reference's thirty-five), `MaterialPolygonMorph` (from `Morph.kt` with its measuring and feature mapping) and
+  `MaterialCornerRounding`, all in `src/Fuju.Material/Shapes/`.
+- The loading indicator draws its sequence from the family; `MaterialSurface.Shape`, `MaterialCard`'s shaped overloads,
+  `MaterialFab.Shaped`, both sheets and `MaterialToggleButtonLook.Shape` take a polygon.
+- Ours: the corner tokens are `MaterialCorners` now (they held the name `MaterialShapes`), a shaped component paints nothing
+  outside its outline and shows its press as the shape's state layer, and a shaped toggle keeps one shape rather than morphing
+  corners.
 
 ### Blocked on Fuju: clipping to an arbitrary path
 - A shape is drawn as a polygon, but content and overlays cannot be clipped to one: Fuju clips to a rectangle with corner

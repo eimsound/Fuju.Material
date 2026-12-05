@@ -1,6 +1,8 @@
 using Fuju.Animation;
+using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Platform;
+using Fuju.Theming;
 using static Fuju.UI;
 
 namespace Fuju.Material;
@@ -9,6 +11,8 @@ internal sealed class MaterialStandardBottomPanel : Layout
 {
     private const int HandleIndex = 0, BodyIndex = 1;
     private readonly MaterialBottomSheetState _state;
+    private readonly PathBuilder _path = new();
+    private MaterialPolygon? _shape;
 
     public MaterialStandardBottomPanel(Node body, Node handle, MaterialBottomSheetState state)
     {
@@ -17,6 +21,32 @@ internal sealed class MaterialStandardBottomPanel : Layout
         AddChild(body);
         handle.OnControlKeyDown(OnHandleKey, first: true);
         handle.TestId("material-bottom-sheet-handle");
+    }
+
+    /// <summary>Draws the panel as a polygon from the shape family instead of rounding its top pair.</summary>
+    /// <remarks>
+    /// Ours: the reference shapes a sheet with corners, so a polygon sheet has no counterpart there. The panel still clips to
+    /// its box, which holds the shape whole; clipping content to the outline waits on eimsound/Fuju#2.
+    /// </remarks>
+    internal MaterialPolygon? Shape
+    {
+        get => _shape;
+        set
+        {
+            _shape = value;
+            InvalidatePaint();
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void PaintContent(PaintContext context)
+    {
+        Size size = Bounds.Size;
+        if (_shape is not { } shape || !(size.Width > 0) || !(size.Height > 0))
+            return;
+        _path.Clear();
+        shape.AddTo(_path, new Rect(0, 0, size.Width, size.Height));
+        context.FillPath(_path, default, 1, context.Theme.Get(MaterialColors.SurfaceContainerLow));
     }
 
     /// <summary>

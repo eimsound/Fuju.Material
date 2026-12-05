@@ -81,6 +81,17 @@ sealed partial class BottomSheetPage : Component
         }).TestId("open-bottom-sheet"),
         Text("Drag the sheet down to rest it lower, or most of the way down to dismiss it. Escape and the scrim dismiss it too; a sheet that wants a visible close action puts one in its own content."),
         Text(() => Result).TestId("bottom-sheet-result")).Gap(12)),
+        Example("Sheet drawn as a shape", Column(
+            Text("A sheet takes a polygon from the shape family instead of its rounded edge; nothing is drawn outside the "
+                + "outline, so its content stays in the sheet's padding.").Wrap()
+                .Foreground(MaterialColors.OnSurfaceVariant),
+            MaterialButton.Filled("Open shaped sheet", () =>
+            {
+                MaterialBottomSheet.Show(WindowHost.Current!, Column(
+                        Text("Shaped sheet").TextStyle(MaterialTypography.TitleMedium),
+                        Text("A soft boom for a sheet.")).Gap(8).Padding(24),
+                    "Shaped sheet", shape: MaterialShapes.SoftBoom);
+            }).TestId("open-shaped-sheet")).Gap(12)),
         Example("Configured sheet", Column(
             Text("A sheet's measurements are a MaterialSheetMetrics: this one leaves 120 dp peeking, expands to 70 % of its height, and is thrown away once a drag retracts half of it."),
             MaterialButton.Outlined("Toggle configured sheet", () => ConfiguredOpen = !ConfiguredOpen).TestId("toggle-configured-sheet"),

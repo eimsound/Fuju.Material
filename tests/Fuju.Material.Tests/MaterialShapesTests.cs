@@ -431,6 +431,16 @@ public sealed class MaterialShapesTests
     }
 
     /// <summary>Whether a pixel differs from the window's own background, which the surfaces are painted over.</summary>
+    private static Node? Find(Node node, string testId)
+    {
+        if (node.TestIdentifier == testId)
+            return node;
+        foreach (Node child in node.Children)
+            if (Find(child, testId) is { } found)
+                return found;
+        return null;
+    }
+
     private static bool IsPainted(Image image, float x, float y)
     {
         Pixel background = image[1, 1];
@@ -468,6 +478,56 @@ public sealed class MaterialShapesTests
         Image pressed = ui.Capture();
         Assert.AreEqual(rest[(int)bounds.X + 10, (int)bounds.Y + 10], pressed[(int)bounds.X + 10, (int)bounds.Y + 10],
             "a press paints nothing outside the shape");
+    }
+
+    [TestMethod]
+    public void ABottomSheetCanBeDrawnAsAShape()
+    {
+        AppTheme.ReducesMotion = true;
+        Node open = null!;
+        MaterialSheetSession session = null!;
+        using var ui = UITest.Mount(
+            () => Column(open = MaterialButton.Filled("Open", () => session = MaterialBottomSheet.Show(
+                    WindowHost.Current!, Column(Text("Shaped sheet").Padding(24)).Gap(8), "Shaped sheet",
+                    shape: MaterialShapes.SoftBoom)),
+                Text("Page")).Gap(16).Padding(16).Theme(MaterialTheme.Light),
+            new Size(400, 300));
+        ui.RunUntilIdle();
+        ui.Click(open);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+
+        Node? panel = null;
+        foreach (Node root in ui.Host.OverlayRoots)
+            panel ??= Find(root, "material-bottom-sheet");
+        Assert.IsNotNull(panel, "the sheet's surface is in the overlay");
+        Rect bounds = panel.Bounds;
+        Image shot = ui.Capture();
+        Assert.IsTrue(IsPainted(shot, bounds.X + (bounds.Width / 2), bounds.Y + (bounds.Height / 2)),
+            "the shaped sheet is filled in the middle");
+        Assert.IsFalse(IsPainted(shot, bounds.X + 2, bounds.Y + 2), "and leaves its box's corner clear");
+        session.Close();
+    }
+
+    [TestMethod]
+    public void AToggleButtonCanBeDrawnAsAShape()
+    {
+        AppTheme.ReducesMotion = true;
+        var look = new MaterialToggleButtonLook(MaterialColors.SurfaceContainer, MaterialColors.OnSurfaceVariant,
+            MaterialColors.Primary, MaterialColors.OnPrimary, 28, 8, 4, MaterialShapes.Heart);
+        Node toggle = null!;
+        using var ui = UITest.Mount(
+            () => Stack(toggle = MaterialToggleButton.Create(static () => true, static _ => { }, "Checked", look: look))
+                .Padding(10).Theme(MaterialTheme.Light),
+            new Size(160, 140));
+        ui.RunUntilIdle();
+        Image shot = ui.Capture();
+
+        Node pill = Find(toggle, "material-toggle-pill") ?? toggle;
+        Rect bounds = pill.Bounds;
+        Assert.IsTrue(IsPainted(shot, bounds.X + (bounds.Width / 2), bounds.Y + (bounds.Height / 2)),
+            "the toggle's container is a filled shape");
+        Assert.IsFalse(IsPainted(shot, bounds.X + 2, bounds.Y + 2), "whose box's corner is clear");
     }
 }
 

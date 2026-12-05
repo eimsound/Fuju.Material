@@ -39,7 +39,8 @@ public sealed class MaterialSheetSession : IDisposable
         if (_returnFocus is { IsMounted: true, IsFocusable: true }) _returnFocus.Focus();
         if (notify) _onDismiss?.Invoke();
     }
-    internal static MaterialSheetSession Show(WindowHost host, Node content, SheetEdge edge, string name, Action? onDismiss, bool? rightToLeft = null, MaterialSheetMetrics? metrics = null)
+    internal static MaterialSheetSession Show(WindowHost host, Node content, SheetEdge edge, string name, Action? onDismiss,
+        bool? rightToLeft = null, MaterialSheetMetrics? metrics = null, MaterialPolygon? shape = null)
     {
         MaterialSheetMetrics sheetMetrics = metrics ?? MaterialSheetMetrics.Default;
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -51,7 +52,7 @@ public sealed class MaterialSheetSession : IDisposable
             .Clickable(() => session?.Close()).Focusable().Role(SemanticRole.Button)
             .AccessibleName("Close " + name).TestId("material-sheet-scrim");
         ScrollViewNode scroll = ScrollView(content, ScrollAxes.Vertical);
-        Node panel = Surface(content, edge == SheetEdge.Bottom ? MaterialBottomSheet.MaximumWidth : MaterialSideSheet.MaximumWidth, name, () => session?.Close(), edge, rightToLeft, scroll, new MaterialSheetDrag(transition), sheetMetrics)
+        Node panel = Surface(content, edge == SheetEdge.Bottom ? MaterialBottomSheet.MaximumWidth : MaterialSideSheet.MaximumWidth, name, () => session?.Close(), edge, rightToLeft, scroll, new MaterialSheetDrag(transition), sheetMetrics, shape)
             .TestId(edge == SheetEdge.Bottom ? "material-bottom-sheet" : "material-side-sheet");
         transition.SetChildren(scrim, panel);
         Node overlay = transition;
@@ -86,20 +87,27 @@ public sealed class MaterialSheetSession : IDisposable
             .AccessibleName("Drag handle").TestId("material-sheet-drag-handle");
     }
 
-    internal static Node Surface(Node content, float maxWidth, string name, Action? dismiss = null, SheetEdge edge = SheetEdge.Side, bool? rightToLeft = null, ScrollViewNode? scroll = null, MaterialSheetDrag? drag = null, MaterialSheetMetrics? metrics = null)
+    internal static Node Surface(Node content, float maxWidth, string name, Action? dismiss = null,
+        SheetEdge edge = SheetEdge.Side, bool? rightToLeft = null, ScrollViewNode? scroll = null,
+        MaterialSheetDrag? drag = null, MaterialSheetMetrics? metrics = null, MaterialPolygon? shape = null)
     {
         metrics ??= MaterialSheetMetrics.Default;
         scroll ??= ScrollView(content, ScrollAxes.Vertical);
         scroll.Focusable(false).TestId("material-sheet-scroll");
         Node? handle = drag is not null && edge == SheetEdge.Bottom ? DragHandle() : null;
-        Node surface = new MaterialSheetSurfaceLayout(scroll, handle, maxWidth)
-            .Background(MaterialColors.SurfaceContainerLow)
+        var layout = new MaterialSheetSurfaceLayout(scroll, handle, maxWidth) { Shape = shape };
+        Node surface = (Node)layout;
+        if (shape is null)
+        {
             // The reference has no side sheet, so its shape is the official spec's: the edge that faces the page is
             // rounded and the edge on the window is square, where a bottom sheet rounds its top pair instead.
-            .CornerRadius(edge == SheetEdge.Bottom
-                ? new RelativeCornerRadii(MaterialSheetLayoutMetrics.CornerRadius, MaterialSheetLayoutMetrics.CornerRadius, 0, 0)
-                : new RelativeCornerRadii(MaterialSheetLayoutMetrics.SideCornerRadius, 0, 0, MaterialSheetLayoutMetrics.SideCornerRadius))
-            .Focusable().TabStop(false).TestId("material-sheet-surface");
+            surface = surface.Background(MaterialColors.SurfaceContainerLow)
+                .CornerRadius(edge == SheetEdge.Bottom
+                    ? new RelativeCornerRadii(MaterialSheetLayoutMetrics.CornerRadius, MaterialSheetLayoutMetrics.CornerRadius, 0, 0)
+                    : new RelativeCornerRadii(MaterialSheetLayoutMetrics.SideCornerRadius, 0, 0, MaterialSheetLayoutMetrics.SideCornerRadius));
+        }
+
+        surface.Focusable().TabStop(false).TestId("material-sheet-surface");
         if (drag is not { } dragged || dismiss is null)
             return surface;
 

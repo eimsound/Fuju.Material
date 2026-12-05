@@ -23,7 +23,9 @@ public static class MaterialBottomSheet
 
     /// <param name="state">The sheet's stop and height, if the caller keeps it; a new one otherwise.</param>
     /// <param name="metrics">How tall each stop is; the Material measurements when omitted.</param>
-    public static Node Standard(Node content, Node sheet, MaterialBottomSheetState? state = null, MaterialSheetMetrics? metrics = null)
+    /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded top edge.</param>
+    public static Node Standard(Node content, Node sheet, MaterialBottomSheetState? state = null,
+        MaterialSheetMetrics? metrics = null, MaterialPolygon? shape = null)
     {
         ArgumentNullException.ThrowIfNull(content); ArgumentNullException.ThrowIfNull(sheet);
         state ??= new MaterialBottomSheetState();
@@ -39,10 +41,14 @@ public static class MaterialBottomSheet
         Node body = ScrollView(sheet, ScrollAxes.Vertical).ScrollBars(false).TestId("material-standard-sheet-scroll");
         // Clipped: the panel is as tall as its stop, and a hidden sheet takes no height at all, so without the clip the
         // top of its header kept painting where the panel used to begin.
-        var panel = new MaterialStandardBottomPanel(body, handle, state)
-            .Background(MaterialColors.SurfaceContainerLow)
-            .CornerRadius(new RelativeCornerRadii(MaterialSheetLayoutMetrics.CornerRadius, MaterialSheetLayoutMetrics.CornerRadius, 0, 0))
-            .Clip().TestId("material-sheet-surface");
+        var panel = new MaterialStandardBottomPanel(body, handle, state) { Shape = shape };
+        if (shape is null)
+        {
+            panel.Background(MaterialColors.SurfaceContainerLow)
+                .CornerRadius(new RelativeCornerRadii(MaterialSheetLayoutMetrics.CornerRadius, MaterialSheetLayoutMetrics.CornerRadius, 0, 0));
+        }
+
+        panel.Clip().TestId("material-sheet-surface");
         panel.Role(SemanticRole.Dialog).Semantics(s => s.Name("Bottom sheet").Modal(false));
         return new MaterialStandardBottomLayout(content, panel, MaximumWidth, state, handle, metrics.Value);
     }
@@ -52,9 +58,12 @@ public static class MaterialBottomSheet
     /// <param name="accessibleName">The dialog's name.</param>
     /// <param name="onDismiss">Runs once the sheet has closed.</param>
     /// <param name="metrics">How far a drag must retract the sheet to dismiss it; the Material measurements when omitted.</param>
-    public static MaterialSheetSession Show(WindowHost host, Node content, string accessibleName = "Bottom sheet", Action? onDismiss = null, MaterialSheetMetrics? metrics = null)
+    /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded top edge.</param>
+    public static MaterialSheetSession Show(WindowHost host, Node content, string accessibleName = "Bottom sheet",
+        Action? onDismiss = null, MaterialSheetMetrics? metrics = null, MaterialPolygon? shape = null)
     {
         ArgumentNullException.ThrowIfNull(host); ArgumentNullException.ThrowIfNull(content);
-        return MaterialSheetSession.Show(host, content, SheetEdge.Bottom, accessibleName, onDismiss, metrics: metrics);
+        return MaterialSheetSession.Show(host, content, SheetEdge.Bottom, accessibleName, onDismiss, metrics: metrics,
+            shape: shape);
     }
 }

@@ -38,5 +38,22 @@ sealed partial class ButtonsPage : Component
         Example("Toggle button",
             Wrap(MaterialButton.FilledToggle("Favorite", () => Favorite, value => Favorite = value),
                 MaterialButton.FilledTonalToggle("Favorite (tonal)", () => Favorite, value => Favorite = value),
-                MaterialButton.OutlinedToggle("Favorite (outlined)", () => Favorite, value => Favorite = value)).Gap(8)));
+                MaterialButton.OutlinedToggle("Favorite (outlined)", () => Favorite, value => Favorite = value)).Gap(8)),
+        Example("Toggle buttons drawn as shapes",
+            Column(
+                Text("A toggle's look can name a polygon from the shape family: the container is the outline and the press shows "
+                    + "inside it, where the corner morph would have been.").Wrap()
+                    .Foreground(MaterialColors.OnSurfaceVariant),
+                Wrap(
+                        ShapedToggle("Heart", MaterialShapes.Heart),
+                        ShapedToggle("Cookie", MaterialShapes.Cookie9Sided)).Gap(8))
+                .Gap(12).AlignItems(Align.Stretch)));
+
+    /// <summary>A toggle whose look keeps the shared roles but draws the container as a polygon.</summary>
+    private Node ShapedToggle(string label, MaterialPolygon shape) => MaterialToggleButton.Create(
+        () => Favorite, value => Favorite = value, label,
+        look: new MaterialToggleButtonLook(MaterialColors.SurfaceContainer, MaterialColors.OnSurfaceVariant,
+            MaterialColors.Primary, MaterialColors.OnPrimary, uncheckedCorner: 28, checkedCorner: 8, pressedCorner: 4,
+            shape: shape));
 }
+

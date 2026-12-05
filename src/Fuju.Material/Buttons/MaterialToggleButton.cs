@@ -41,8 +41,9 @@ public readonly struct MaterialToggleButtonLook : IEquatable<MaterialToggleButto
     /// <inheritdoc cref="MaterialToggleButtonLook"/>
     public MaterialToggleButtonLook(ColorToken uncheckedContainer, ColorToken uncheckedContent,
         ColorToken checkedContainer, ColorToken checkedContent,
-        float uncheckedCorner, float checkedCorner, float pressedCorner)
+        float uncheckedCorner, float checkedCorner, float pressedCorner, MaterialPolygon? shape = null)
     {
+        Shape = shape;
         UncheckedContainer = uncheckedContainer;
         UncheckedContent = uncheckedContent;
         CheckedContainer = checkedContainer;
@@ -66,6 +67,16 @@ public readonly struct MaterialToggleButtonLook : IEquatable<MaterialToggleButto
     public float CheckedCorner { get; }
     /// <summary>The container's corner radius while pressed, in logical pixels.</summary>
     public float PressedCorner { get; }
+
+    /// <summary>
+    /// The polygon the container is drawn as, or <see langword="null"/> for the corner morph.
+    /// </summary>
+    /// <remarks>
+    /// Ours: ToggleButton.kt morphs between <c>Shape</c>s, which this package's look writes as corners. A polygon replaces the
+    /// morph — its corners cannot spring — and its indication follows the outline; nothing is drawn outside the shape, since
+    /// clipping to a path waits on eimsound/Fuju#2.
+    /// </remarks>
+    public MaterialPolygon? Shape { get; }
 
     /// <inheritdoc/>
     public bool Equals(MaterialToggleButtonLook other) =>
@@ -168,6 +179,7 @@ public static class MaterialToggleButton
         var ripple = new MaterialRipple(look.UncheckedContent, new CornerRadii(look.CheckedCorner))
         {
             ContentColorSource = () => isChecked() ? look.CheckedContent : look.UncheckedContent,
+            Polygon = look.Shape is null ? null : () => look.Shape,
             DisabledFill = MaterialColors.OnSurface,
             DisabledFillOpacity = MaterialStateLayer.DisabledContainer,
             // ToggleButton.kt hands its Surface the animated shape, so the press indication morphs with the container
@@ -278,7 +290,7 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
     {
         this.Foreground(Content());
         bool pressed = _interactionSource.GetInteraction() is { IsPressed: true } or { IsKeyPressed: true };
-        float cornerTarget = pressed ? _look.PressedCorner : Corner(_isChecked());
+        float cornerTarget = _look.Shape is not null ? 0 : pressed ? _look.PressedCorner : Corner(_isChecked());
         // The fill crosses over on the effects motion rather than swapping, so the switch of states reads as a change
         // rather than a flash; the shape keeps ToggleButton.kt's own spring.
         float fillTarget = _isChecked() ? 1 : 0;
@@ -359,6 +371,14 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
         Color fill = Blend(context.Resolve(_look.UncheckedContainer), context.Resolve(_look.CheckedContainer), _fill.Value.X);
         if (fill.A == 0)
             return;
+        if (_look.Shape is { } shape)
+        {
+            PathBuilder path = context.NewPath();
+            shape.AddTo(path, new Rect(0, 0, size.Width, size.Height));
+            context.FillPath(path, fill);
+            return;
+        }
+
         context.FillRoundedRect(new Rect(0, 0, size.Width, size.Height), new CornerRadii(_corner.Value.X), fill);
     }
 
