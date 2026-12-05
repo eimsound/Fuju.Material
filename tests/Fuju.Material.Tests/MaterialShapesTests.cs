@@ -298,4 +298,112 @@ public sealed class MaterialShapesTests
 
         return new Rect(minX, minY, maxX - minX, maxY - minY);
     }
+
+    [TestMethod]
+    public void AMorphStartsAndEndsAsItsTwoShapes()
+    {
+        (string Name, MaterialPolygon Start, MaterialPolygon End)[] pairs =
+        [
+            ("pentagon to heart", MaterialShapes.Pentagon, MaterialShapes.Heart),
+            ("circle to star", MaterialShapes.Circle, MaterialShapes.Sunny),
+            ("pill to square", MaterialShapes.Pill, MaterialShapes.Square),
+            ("cookie to clover", MaterialShapes.Cookie9Sided, MaterialShapes.Clover8Leaf),
+        ];
+
+        foreach ((string name, MaterialPolygon start, MaterialPolygon end) in pairs)
+        {
+            var morph = new MaterialPolygonMorph(start, end);
+            // Both outlines are cut into matching pieces, so an end of the morph is the shape's own outline cut up: the
+            // curve is the same, which the measured distance shows within the sampling resolution.
+            Assert.AreEqual(0f, Furthest(start, morph.CubicsAt(0f)), 0.005f, $"{name}: progress 0 is the first shape");
+            Assert.AreEqual(0f, Furthest(end, morph.CubicsAt(1f)), 0.005f, $"{name}: progress 1 is the second shape");
+        }
+    }
+
+    [TestMethod]
+    public void AMorphPassesBetweenItsTwoShapes()
+    {
+        var morph = new MaterialPolygonMorph(MaterialShapes.Pentagon, MaterialShapes.Heart);
+        Assert.IsTrue(morph.CurveCount >= Math.Max(MaterialShapes.Pentagon.Vertices.Count, MaterialShapes.Heart.Vertices.Count),
+            $"the morph cuts both outlines into enough curves to pair them, got {morph.CurveCount}");
+
+        // Halfway, the outline is neither shape: it has moved away from both, and stays inside their combined box.
+        MaterialPolygonCubic[] half = [.. morph.CubicsAt(0.5f)];
+        Assert.IsTrue(Furthest(MaterialShapes.Pentagon, half) > 0.02f, "halfway is past the first shape");
+        Assert.IsTrue(Furthest(MaterialShapes.Heart, half) > 0.02f, "and short of the second");
+
+        Rect union = morph.Bounds();
+        Rect outline = BoundsOf([.. half.SelectMany(cubic => new[] { cubic.Anchor0, cubic.Control0, cubic.Control1, cubic.Anchor1 })]);
+        Assert.IsTrue(outline.X >= union.X - 0.05f && outline.Y >= union.Y - 0.05f &&
+            outline.X + outline.Width <= union.X + union.Width + 0.05f &&
+            outline.Y + outline.Height <= union.Y + union.Height + 0.05f,
+            $"halfway stays within both shapes' box, got {outline} in {union}");
+    }
+
+    [TestMethod]
+    public void AMorphOfAShapeWithItselfIsThatShape()
+    {
+        var morph = new MaterialPolygonMorph(MaterialShapes.Sunny, MaterialShapes.Sunny);
+        foreach (float progress in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
+            Assert.AreEqual(0f, Furthest(MaterialShapes.Sunny, morph.CubicsAt(progress)), 0.005f,
+                $"a shape morphing into itself stays itself at {progress}");
+    }
+
+    [TestMethod]
+    public void AMorphIsDrawnIntoABox()
+    {
+        AppTheme.ReducesMotion = true;
+        using var ui = UITest.Mount(
+            () => Row(
+                    MorphCanvas(MaterialShapes.Pentagon, MaterialShapes.Heart, 0f),
+                    MorphCanvas(MaterialShapes.Pentagon, MaterialShapes.Heart, 0.5f),
+                    MorphCanvas(MaterialShapes.Pentagon, MaterialShapes.Heart, 1f)).Gap(8).Padding(8),
+                new Size(430, 150));
+        ui.RunUntilIdle();
+        Image shot = ui.Capture();
+
+        // Each frame is inked, and the middle one differs from both ends: a morph that never moved would look identical.
+        int Inked(int x0) => Enumerable.Range(x0, 120).Sum(x =>
+            Enumerable.Range(0, 140).Sum(y => shot[x, y].R < 128 ? 1 : 0));
+        Assert.IsTrue(Inked(8) > 500, "the first shape is drawn");
+        Assert.IsTrue(Inked(146) > 500, "the shape between them is drawn");
+        Assert.IsTrue(Inked(284) > 500, "the last shape is drawn");
+        Assert.AreNotEqual(Inked(8), Inked(146), "halfway is its own shape, not the first one repeated");
+        Assert.AreNotEqual(Inked(284), Inked(146), "or the last one");
+    }
+
+    private static Node MorphCanvas(MaterialPolygon start, MaterialPolygon end, float progress) => Canvas(context =>
+        {
+            var morph = new MaterialPolygonMorph(start, end);
+            PathBuilder path = context.NewPath();
+            morph.AddTo(path, progress, new Rect(0, 0, context.Size.Width, context.Size.Height));
+            context.FillPath(path, Color.Black);
+        })
+        .Width(120).Height(120);
+
+    /// <summary>How far the furthest point of an outline is from the other, which is how two outlines are compared.</summary>
+    private static float Furthest(MaterialPolygon shape, IReadOnlyList<MaterialPolygonCubic> outline)
+    {
+        Point[] reference = MaterialSamples(shape, 2048);
+        var sample = new List<Point>();
+        foreach (MaterialPolygonCubic cubic in outline)
+            for (int i = 0; i < 32; i++)
+                sample.Add(cubic.PointOnCurve(i / 32f));
+
+        float worst = 0;
+        foreach (Point point in sample)
+        {
+            float nearest = float.MaxValue;
+            foreach (Point candidate in reference)
+            {
+                float dx = candidate.X - point.X, dy = candidate.Y - point.Y;
+                nearest = MathF.Min(nearest, (dx * dx) + (dy * dy));
+            }
+
+            worst = MathF.Max(worst, MathF.Sqrt(nearest));
+        }
+
+        return worst;
+    }
 }
+
