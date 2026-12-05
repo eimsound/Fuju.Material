@@ -48,26 +48,75 @@ public static class MaterialIconButton
             false, false, onClick, null, null, height, iconSize, visualWidth);
     }
     /// <summary>A standard, transparent icon button.</summary>
-    internal static Node Standard(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Create(MaterialButtonVariant.Text, name, icon, onClick, size, shape, width);
-    /// <summary>An elevated icon button.</summary>
+    internal static Node Standard(
+        string name, VectorPath icon, Action onClick,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        Create(MaterialButtonVariant.Text, name, icon, onClick, size, shape, width);
+
     /// <summary>A filled icon button.</summary>
-    internal static Node Filled(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Create(MaterialButtonVariant.Filled, name, icon, onClick, size, shape, width);
+    internal static Node Filled(
+        string name, VectorPath icon, Action onClick,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        Create(MaterialButtonVariant.Filled, name, icon, onClick, size, shape, width);
+
     /// <summary>A filled tonal icon button.</summary>
-    internal static Node FilledTonal(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Create(MaterialButtonVariant.FilledTonal, name, icon, onClick, size, shape, width);
+    internal static Node FilledTonal(
+        string name, VectorPath icon, Action onClick,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        Create(MaterialButtonVariant.FilledTonal, name, icon, onClick, size, shape, width);
+
     /// <summary>An outlined icon button.</summary>
-    internal static Node Outlined(string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Create(MaterialButtonVariant.Outlined, name, icon, onClick, size, shape, width);
+    internal static Node Outlined(
+        string name, VectorPath icon, Action onClick,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        Create(MaterialButtonVariant.Outlined, name, icon, onClick, size, shape, width);
 
     /// <summary>A standard icon toggle button.</summary>
-    internal static Node StandardToggle(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Toggle(MaterialButtonVariant.Text, name, icon, isChecked, onCheckedChange, size, shape, width);
+    internal static Node StandardToggle(
+        string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        Toggle(MaterialButtonVariant.Text, name, icon, isChecked, onCheckedChange, size, shape, width);
+
     /// <summary>A filled icon toggle button.</summary>
-    internal static Node FilledToggle(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Toggle(MaterialButtonVariant.Filled, name, icon, isChecked, onCheckedChange, size, shape, width);
+    internal static Node FilledToggle(
+        string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        Toggle(MaterialButtonVariant.Filled, name, icon, isChecked, onCheckedChange, size, shape, width);
+
     /// <summary>A filled tonal icon toggle button.</summary>
-    internal static Node FilledTonalToggle(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Toggle(MaterialButtonVariant.FilledTonal, name, icon, isChecked, onCheckedChange, size, shape, width);
+    internal static Node FilledTonalToggle(
+        string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        Toggle(MaterialButtonVariant.FilledTonal, name, icon, isChecked, onCheckedChange, size, shape, width);
+
     /// <summary>An outlined icon toggle button.</summary>
-    internal static Node OutlinedToggle(string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) => Toggle(MaterialButtonVariant.Outlined, name, icon, isChecked, onCheckedChange, size, shape, width);
+    internal static Node OutlinedToggle(
+        string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform) =>
+        Toggle(MaterialButtonVariant.Outlined, name, icon, isChecked, onCheckedChange, size, shape, width);
 
     /// <summary>Creates a momentary treatment; use the named factories for the usual variants.</summary>
-    internal static Node Create(MaterialButtonVariant variant, string name, VectorPath icon, Action onClick, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform)
+    internal static Node Create(
+        MaterialButtonVariant variant, string name, VectorPath icon, Action onClick,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("An accessible name is required for an icon button.", nameof(name));
         ArgumentNullException.ThrowIfNull(icon);
@@ -77,7 +126,12 @@ public static class MaterialIconButton
     }
 
     /// <summary>Creates a toggle treatment; its accessible name describes its action.</summary>
-    internal static Node Toggle(MaterialButtonVariant variant, string name, VectorPath icon, Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size = MaterialIconButtonSize.Small, MaterialIconButtonShape shape = MaterialIconButtonShape.Round, MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform)
+    internal static Node Toggle(
+        MaterialButtonVariant variant, string name, VectorPath icon,
+        Func<bool> isChecked, Action<bool> onCheckedChange,
+        MaterialIconButtonSize size = MaterialIconButtonSize.Small,
+        MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
+        MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("An accessible name is required for an icon button.", nameof(name));
         ArgumentNullException.ThrowIfNull(icon);
@@ -87,7 +141,11 @@ public static class MaterialIconButton
         return Build(variant, name, icon, size, shape, width, true, isChecked(), null, isChecked, onCheckedChange);
     }
 
-    private static Node Build(MaterialButtonVariant variant, string name, VectorPath icon, MaterialIconButtonSize size, MaterialIconButtonShape shape, MaterialIconButtonWidth width, bool toggle, bool initial, Action? onClick, Func<bool>? read, Action<bool>? write, float? heightOverride = null, float? iconSizeOverride = null, float? visualWidthOverride = null)
+    private static Node Build(
+        MaterialButtonVariant variant, string name, VectorPath icon,
+        MaterialIconButtonSize size, MaterialIconButtonShape shape, MaterialIconButtonWidth width,
+        bool toggle, bool initial, Action? onClick, Func<bool>? read, Action<bool>? write,
+        float? heightOverride = null, float? iconSizeOverride = null, float? visualWidthOverride = null)
     {
         MaterialIconButtonMetrics metrics = MaterialIconButtonMetrics.For(size);
         float inset = width switch
@@ -124,12 +182,19 @@ public static class MaterialIconButton
         return target;
     }
 
-    private static void Validate(MaterialButtonVariant variant, MaterialIconButtonSize size, MaterialIconButtonShape shape, MaterialIconButtonWidth width, bool allowElevated = false)
+    private static void Validate(
+        MaterialButtonVariant variant, MaterialIconButtonSize size,
+        MaterialIconButtonShape shape, MaterialIconButtonWidth width, bool allowElevated = false)
     {
-        if ((!allowElevated && variant == MaterialButtonVariant.Elevated) || (uint)variant > (uint)MaterialButtonVariant.Text) throw new ArgumentOutOfRangeException(nameof(variant));
-        if ((uint)size > (uint)MaterialIconButtonSize.XLarge) throw new ArgumentOutOfRangeException(nameof(size));
-        if ((uint)shape > (uint)MaterialIconButtonShape.Square) throw new ArgumentOutOfRangeException(nameof(shape));
-        if ((uint)width > (uint)MaterialIconButtonWidth.Wide) throw new ArgumentOutOfRangeException(nameof(width));
+        bool elevatedIsAllowed = allowElevated && variant == MaterialButtonVariant.Elevated;
+        if (!elevatedIsAllowed && (uint)variant > (uint)MaterialButtonVariant.Text)
+            throw new ArgumentOutOfRangeException(nameof(variant));
+        if ((uint)size > (uint)MaterialIconButtonSize.XLarge)
+            throw new ArgumentOutOfRangeException(nameof(size));
+        if ((uint)shape > (uint)MaterialIconButtonShape.Square)
+            throw new ArgumentOutOfRangeException(nameof(shape));
+        if ((uint)width > (uint)MaterialIconButtonWidth.Wide)
+            throw new ArgumentOutOfRangeException(nameof(width));
     }
 
     private sealed class IconButtonTarget : Layout, IMaterialShapeHost, IMaterialSplitButtonTarget
@@ -175,9 +240,11 @@ public static class MaterialIconButton
             for (int i = 0; i < children.Count; i++)
             {
                 LayoutChild child = children[i];
-                if (ReferenceEquals(child.Node, _visual)) child.Place((size.Width - visualSize.Width) / 2, (size.Height - visualSize.Height) / 2);
+                if (ReferenceEquals(child.Node, _visual))
+                    child.Place((size.Width - visualSize.Width) / 2, (size.Height - visualSize.Height) / 2);
             }
-            if (found) VisualMeasured?.Invoke(visualSize);
+            if (found)
+                VisualMeasured?.Invoke(visualSize);
             return size;
         }
     }
@@ -192,28 +259,33 @@ public static class MaterialIconButton
 
         public void SetChecked(bool value)
         {
-            if (value == _checked) return;
+            if (value == _checked)
+                return;
             _checked = value;
-            if (!_pressed) radii.AnimateTo(Rest(), _spring);
+            if (!_pressed)
+                radii.AnimateTo(Rest(), _spring);
         }
 
         public void Layout(Size size)
         {
             _width = size.Width;
             _height = size.Height;
-            if (!_pressed && !radii.IsRunning) radii.SnapTo(Rest());
+            if (!_pressed && !radii.IsRunning)
+                radii.SnapTo(Rest());
         }
 
         public void Press()
         {
-            if (_pressed) return;
+            if (_pressed)
+                return;
             _pressed = true;
             radii.AnimateTo(new CornerRadii(metrics.PressedCorner), _spring);
         }
 
         public void Release()
         {
-            if (!_pressed) return;
+            if (!_pressed)
+                return;
             _pressed = false;
             radii.AnimateTo(Rest(), _spring);
         }
@@ -259,27 +331,34 @@ public static class MaterialIconButton
 
         private void OnPointerPressed(PointerEventArgs e)
         {
-            if (e.Handled || e.Button != PointerButton.Primary) return;
+            if (e.Handled || e.Button != PointerButton.Primary)
+                return;
             _pointerOrigin = new Point(e.Position.X - visual.Bounds.X, e.Position.Y - visual.Bounds.Y);
             _hasPointerOrigin = true;
         }
 
         private void OnKeyDown(KeyEventArgs e)
         {
-            if (e.Handled || e.IsRepeat || e.Target != root || (e.Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) != 0) return;
-            if (e.Key == Key.Space || e.Key == Key.Enter) _keyboardPress = true;
+            bool modified = (e.Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) != 0;
+            if (e.Handled || e.IsRepeat || e.Target != root || modified)
+                return;
+            if (e.Key == Key.Space || e.Key == Key.Enter)
+                _keyboardPress = true;
         }
 
         private void OnKeyUp(KeyEventArgs e)
         {
-            if (e.Target == root && (e.Key == Key.Space || e.Key == Key.Enter)) _keyboardPress = false;
+            if (e.Target == root && (e.Key == Key.Space || e.Key == Key.Enter))
+                _keyboardPress = false;
         }
 
         private void OnInteractionStateChanged()
         {
-            if (toggle) morph.SetChecked(isChecked!());
+            if (toggle)
+                morph.SetChecked(isChecked!());
             bool pressed = root.IsEffectivelyEnabled && root.IsPressed;
-            if (pressed == _pressed) return;
+            if (pressed == _pressed)
+                return;
             if (pressed)
             {
                 _pressed = true;

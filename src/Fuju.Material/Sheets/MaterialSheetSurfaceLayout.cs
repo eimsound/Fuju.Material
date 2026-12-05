@@ -39,16 +39,7 @@ internal sealed class MaterialSheetSurfaceLayout : Layout
     }
 
     /// <inheritdoc/>
-    protected override void PaintContent(PaintContext context)
-    {
-        Size size = Bounds.Size;
-        if (_shape is not { } shape || !(size.Width > 0) || !(size.Height > 0))
-            return;
-        _path.Clear();
-        shape.AddTo(_path, new Rect(0, 0, size.Width, size.Height));
-        // The container role the styled surface would have painted; the shape is ours, so is the fill.
-        context.FillPath(_path, default, 1, context.Theme.Get(MaterialColors.SurfaceContainerLow));
-    }
+    protected override void PaintContent(PaintContext context) => MaterialSheetShape.Paint(context, Bounds.Size, _path, _shape);
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         float width = Math.Min(_maxWidth, constraints.HasBoundedWidth ? constraints.MaxWidth : _maxWidth);

@@ -122,27 +122,47 @@ public static class MaterialButton
     /// <exception cref="ArgumentNullException"><paramref name="label"/> or <paramref name="onClick"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is not one of its values.</exception>
     /// <remarks><inheritdoc cref="Create" path="/remarks"/></remarks>
-    internal static Node Elevated(string label, Action onClick, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) =>
+    internal static Node Elevated(
+        string label, Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
         Create(MaterialButtonVariant.Elevated, label, onClick, leadingIcon, shape, size);
 
     /// <summary>A filled button: the primary fill with on-primary content.</summary>
     /// <inheritdoc cref="Elevated(string, Action, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
-    internal static Node Filled(string label, Action onClick, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) =>
+    internal static Node Filled(
+        string label, Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
         Create(MaterialButtonVariant.Filled, label, onClick, leadingIcon, shape, size);
 
     /// <summary>A filled tonal button: the secondary-container fill with on-secondary-container content.</summary>
     /// <inheritdoc cref="Elevated(string, Action, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
-    internal static Node FilledTonal(string label, Action onClick, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) =>
+    internal static Node FilledTonal(
+        string label, Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
         Create(MaterialButtonVariant.FilledTonal, label, onClick, leadingIcon, shape, size);
 
     /// <summary>An outlined button: a transparent fill, an outline-variant stroke and on-surface-variant content.</summary>
     /// <inheritdoc cref="Elevated(string, Action, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
-    internal static Node Outlined(string label, Action onClick, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) =>
+    internal static Node Outlined(
+        string label, Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
         Create(MaterialButtonVariant.Outlined, label, onClick, leadingIcon, shape, size);
 
     /// <summary>A text button: transparent, borderless, with primary content.</summary>
     /// <inheritdoc cref="Elevated(string, Action, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
-    internal static Node Text(string label, Action onClick, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) =>
+    internal static Node Text(
+        string label, Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
         Create(MaterialButtonVariant.Text, label, onClick, leadingIcon, shape, size);
 
     /// <summary>An elevated toggle button: surface-container-low/primary unchecked, primary/on-primary checked.</summary>
@@ -156,17 +176,29 @@ public static class MaterialButton
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is not one of its values.</exception>
     /// <remarks><inheritdoc cref="Toggle" path="/remarks"/></remarks>
-    internal static Node ElevatedToggle(string label, Func<bool> isChecked, Action<bool> onCheckedChange, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) =>
+    internal static Node ElevatedToggle(
+        string label, Func<bool> isChecked, Action<bool> onCheckedChange,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
         Toggle(MaterialButtonVariant.Elevated, label, isChecked, onCheckedChange, leadingIcon, shape, size);
 
     /// <summary>A filled toggle button: surface-container/on-surface-variant unchecked, primary/on-primary checked.</summary>
     /// <inheritdoc cref="ElevatedToggle(string, Func{bool}, Action{bool}, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
-    internal static Node FilledToggle(string label, Func<bool> isChecked, Action<bool> onCheckedChange, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) =>
+    internal static Node FilledToggle(
+        string label, Func<bool> isChecked, Action<bool> onCheckedChange,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
         Toggle(MaterialButtonVariant.Filled, label, isChecked, onCheckedChange, leadingIcon, shape, size);
 
     /// <summary>A filled tonal toggle button: secondary-container unchecked, secondary/on-secondary checked.</summary>
     /// <inheritdoc cref="ElevatedToggle(string, Func{bool}, Action{bool}, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
-    internal static Node FilledTonalToggle(string label, Func<bool> isChecked, Action<bool> onCheckedChange, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) =>
+    internal static Node FilledTonalToggle(
+        string label, Func<bool> isChecked, Action<bool> onCheckedChange,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
         Toggle(MaterialButtonVariant.FilledTonal, label, isChecked, onCheckedChange, leadingIcon, shape, size);
 
     /// <summary>
@@ -174,7 +206,11 @@ public static class MaterialButton
     /// inverse-on-surface without one checked.
     /// </summary>
     /// <inheritdoc cref="ElevatedToggle(string, Func{bool}, Action{bool}, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
-    internal static Node OutlinedToggle(string label, Func<bool> isChecked, Action<bool> onCheckedChange, VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round, MaterialButtonSize size = MaterialButtonSize.Small) =>
+    internal static Node OutlinedToggle(
+        string label, Func<bool> isChecked, Action<bool> onCheckedChange,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
         Toggle(MaterialButtonVariant.Outlined, label, isChecked, onCheckedChange, leadingIcon, shape, size);
 
     /// <summary>Creates one of the five momentary treatments; the named factories are the usual way.</summary>
@@ -296,7 +332,9 @@ public static class MaterialButton
         return target;
     }
 
-    private static RowLayout BuildContent(string label, VectorPath? leadingIcon, MaterialButtonMetrics metrics, float minimumWidth, Insets? customContentPadding)
+    private static RowLayout BuildContent(
+        string label, VectorPath? leadingIcon, MaterialButtonMetrics metrics,
+        float minimumWidth, Insets? customContentPadding)
     {
         TextNode text = UI.Text(label).TextStyle(metrics.TextStyle);
         RowLayout row = leadingIcon is null
@@ -335,7 +373,8 @@ public static class MaterialButton
 
         public void SetMaterialShape(Func<CornerRadii> shape)
         {
-            if (_visual is null) return;
+            if (_visual is null)
+                return;
             HasExternallyControlledShape = true;
             _visual.CornerRadius(shape);
             if (_shapeOverride is not null) _shapeOverride(shape);
