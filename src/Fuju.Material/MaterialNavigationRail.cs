@@ -485,13 +485,19 @@ public static class MaterialNavigationRail
         {
             float p = Math.Clamp(_progress(), 0, 1);
             float w = constraints.MaxWidth;
-            float h = MaterialNavigationRailStyles.CollapsedItemHeight + (MaterialNavigationRailStyles.ExpandedItemHeight - MaterialNavigationRailStyles.CollapsedItemHeight) * p;
+            float h = constraints.HasBoundedHeight
+                ? constraints.MaxHeight
+                : MaterialNavigationRailStyles.CollapsedItemHeight +
+                    (MaterialNavigationRailStyles.ExpandedItemHeight - MaterialNavigationRailStyles.CollapsedItemHeight) * p;
             float itemWidth = w - (MaterialNavigationRailStyles.ExpandedItemHorizontalInset * 2) * p;
             float iconX = (w - MaterialNavigationRailStyles.IconSize) * (1 - p) / 2 + MaterialNavigationRailStyles.ExpandedItemContentPadding * p;
             Size labelSize = children[1].Measure(new Constraints(0, Math.Max(0, itemWidth - 64), 0, h));
-            float collapsedTop = Math.Max(0, (h - MaterialNavigationRailStyles.IconSize - MaterialNavigationRailStyles.CollapsedIconLabelGap - labelSize.Height) / 2);
-            float iconY = collapsedTop * (1 - p) +
-                ((MaterialNavigationRailStyles.ExpandedIndicatorHeight - MaterialNavigationRailStyles.IconSize) / 2) * p;
+            // The indicator is the row's own middle: 32 dp high when the rail is collapsed, 56 when it is expanded, and the
+            // icon is centred in it, so the icon, the label's line and the pill cannot drift apart mid-move.
+            float pillHeight = MaterialNavigationRailStyles.IndicatorHeight +
+                (MaterialNavigationRailStyles.ExpandedIndicatorHeight - MaterialNavigationRailStyles.IndicatorHeight) * p;
+            float pillY = (h - pillHeight) / 2;
+            float iconY = pillY + ((pillHeight - MaterialNavigationRailStyles.IconSize) / 2);
             // The label starts under the icon and ends beside it: it rises onto the icon's own line over the first half of
             // the move and only then travels across, so an intermediate frame reads as a label settling rather than one
             // drifting diagonally away from its icon.
@@ -499,7 +505,7 @@ public static class MaterialNavigationRail
             float labelX = (w - labelSize.Width) / 2 * (1 - p) +
                 (iconX + MaterialNavigationRailStyles.IconSize + MaterialNavigationRailStyles.ExpandedIconLabelGap * p) * p;
             float collapsedLabelY = iconY + MaterialNavigationRailStyles.IconSize + MaterialNavigationRailStyles.CollapsedIconLabelGap;
-            float expandedLabelY = (MaterialNavigationRailStyles.ExpandedIndicatorHeight - labelSize.Height) / 2;
+            float expandedLabelY = pillY + ((pillHeight - labelSize.Height) / 2);
             float labelY = collapsedLabelY + ((expandedLabelY - collapsedLabelY) * risen);
             children[0].Measure(Constraints.Tight(new Size(MaterialNavigationRailStyles.IconSize, MaterialNavigationRailStyles.IconSize)));
             children[0].Place(iconX, iconY);
@@ -608,10 +614,9 @@ public static class MaterialNavigationRail
             float width = pillWidth * Math.Clamp(_width.Value.X, 0, 1);
             children[0].Measure(Constraints.Tight(new Size(width, pillHeight)));
             children[0].Place((size.Width - width) / 2, (size.Height - pillHeight) / 2);
-            float pillY = _dynamic
-                ? ((MaterialNavigationRailStyles.CollapsedItemHeight - MaterialNavigationRailStyles.IconSize - 4 - 16) / 2f - 4) * (1 - p) +
-                    (size.Height - pillHeight) * p / 2
-                : 0;
+            // The pill sits in the middle of its row at every point of the move, and the content is centred on the pill:
+            // a formula that only met the middle at the two ends left the icon a few pixels off it in between.
+            float pillY = (size.Height - pillHeight) / 2;
             float pillX = (size.Width - pillWidth) / 2;
             children[1].Measure(Constraints.Tight(new Size(pillWidth, pillHeight)));
             children[1].Place(pillX, pillY);

@@ -494,4 +494,57 @@ public sealed class MaterialNavigationRailTests
     }
 
     private static bool Near(Image shot, int x, int y, Pixel colour) => Pixel.Distance(shot[x, y], colour) <= 3;
+
+    [TestMethod]
+    public void TheAnimatedRailsIconStaysCentredOnItsIndicatorThroughoutTheMove()
+    {
+        bool? priorMotion = AppTheme.ReducesMotion;
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            var expanded = new Signal<bool>(false);
+            Node rail = MaterialNavigationRail.CreateAnimated(() => expanded.Value, () => 1, _ => { },
+                [MaterialNavigationRailEntry.Destination("Inbox", Glyphs.Checkmark),
+                 MaterialNavigationRailEntry.Destination("Archive", Glyphs.Checkmark)]).Height(300);
+            using UITest ui = UITest.Mount(() => Row(rail), new Size(480, 340));
+            ui.RunUntilIdle();
+            Node item = ui.FindAccessible(SemanticRole.Tab, "Archive").Node!;
+
+            expanded.Value = true;
+            for (int frame = 0; frame < 6; frame++)
+            {
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(24));
+                Rect pill = UITest.BoundsOf(item.Children[0]);
+                Rect icon = Icon(item);
+                float pillCentre = pill.Y + (pill.Height / 2);
+                float iconCentre = icon.Y + (icon.Height / 2);
+                Assert.AreEqual(pillCentre, iconCentre, 2f,
+                    $"frame {frame}: the icon is centred on its indicator, not left above or below it");
+            }
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = priorMotion;
+        }
+    }
+
+    /// <summary>The 24 dp icon inside an item, wherever the item keeps it.</summary>
+    private static Rect Icon(Node node)
+    {
+        foreach (Node child in node.Children)
+        {
+            Rect bounds = UITest.BoundsOf(child);
+            if (Math.Abs(bounds.Width - MaterialNavigationRailStyles.IconSize) < 0.5f
+                && Math.Abs(bounds.Height - MaterialNavigationRailStyles.IconSize) < 0.5f)
+            {
+                return bounds;
+            }
+
+            Rect found = Icon(child);
+            if (found.Width > 0)
+                return found;
+        }
+
+        return default;
+    }
 }
