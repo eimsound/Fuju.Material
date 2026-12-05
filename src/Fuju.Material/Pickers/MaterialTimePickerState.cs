@@ -15,7 +15,7 @@ public sealed class MaterialTimePickerState
 {
     private readonly Signal<TimeOnly> _time;
     private readonly Signal<int> _segment = new((int)MaterialTimePickerPart.Hour);
-    private readonly Signal<int> _mode = new((int)MaterialTimePickerDisplayMode.Clock);
+    private readonly Signal<int> _mode = new((int)MaterialTimePickerDisplayMode.Picker);
     private readonly Signal<string> _hourText, _minuteText;
     private readonly Signal<bool> _valid = new(true);
 

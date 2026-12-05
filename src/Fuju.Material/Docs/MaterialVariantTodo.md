@@ -517,6 +517,18 @@ change, not as a separate example.
 Ordered as they are worth doing: the scroll picker completes a component, the parallax completes the carousel, and the FAB's
 scroll transform refines one that already works.
 
+### ✅ Time picker forms, named and paired as the reference names and pairs them
+- `MaterialTimePickerDisplayMode` is `Picker`, `Input`, `Scroll` — TimePickerDisplayMode's three — where the dial was called
+  `Clock`.
+- The toggles are the reference's pairings: `TimePickerDialogDefaults.DisplayModeToggle` switches Picker and Input (keyboard ⟷
+  clock), and `ScrollDisplayModeToggle` switches Input and Scroll (keyboard ⟷ swipe-vertical), so the wheels are reached from
+  text input and go back to it, not to the dial. Accessed names are the reference's strings: "Switch to text input mode",
+  "Switch to clock mode", "Switch to scroll mode".
+- The dialog names the form it shows, `TimePickerDialogDefaults.Title`: "Select Time" for the dial and the wheels, "Enter Time"
+  for text input, and its draft opens in the caller's form.
+- Tests: each form carries exactly the toggles the reference pairs it with, the wheel's toggle lands in text input, and the
+  dialog's title follows the form.
+
 ### ✅ Time picker scroll selector
 - `MaterialScrollFieldState` and `MaterialScrollFieldNode` (from `ScrollField.kt`): the wheel that snaps to the option under its
   centre — three rows, the selected one on the centre line, its neighbours faded, a 300 ms legacy tween to settle

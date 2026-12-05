@@ -42,7 +42,7 @@ sealed partial class TimePickerPage : Component
         WindowHost host = WindowHost.Current ?? throw new InvalidOperationException("The time picker needs an active window.");
         MaterialTimePickerDialog.Show(host, ActiveState,
             value => Result = "Confirmed: " + value.ToString("t", _culture),
-            () => Result = "Cancelled", "Select time");
+            () => Result = "Cancelled");
     }
 
     protected override Node Build() => Sections(

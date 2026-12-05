@@ -13,11 +13,26 @@ namespace Fuju.Material;
 /// <summary>Composable confirm/cancel dialog content. Place the returned node in <c>WindowHost.Current.ShowOverlay(node, true)</c>.</summary>
 public static class MaterialTimePickerDialog
 {
-    /// <summary>Builds Material surface content with an isolated draft; Confirm commits and Cancel leaves caller state untouched.</summary>
-    public static Node Create(MaterialTimePickerState state, Action<TimeOnly> onConfirm, Action onCancel, string title="Select time")
+    /// <summary>
+    /// The dialog's own label for a form, from TimePickerDialogDefaults.Title: "Select Time" for the clock and the wheels,
+    /// "Enter Time" for text input.
+    /// </summary>
+    /// <param name="mode">The form the dialog shows.</param>
+    public static string TitleFor(MaterialTimePickerDisplayMode mode) =>
+        mode == MaterialTimePickerDisplayMode.Input ? "Enter Time" : "Select Time";
+
+    /// <summary>
+    /// Builds Material surface content with an isolated draft; Confirm commits and Cancel leaves caller state untouched. The
+    /// title is the one the form calls for unless the caller names its own, and the draft's form follows the state's.
+    /// </summary>
+    public static Node Create(MaterialTimePickerState state, Action<TimeOnly> onConfirm, Action onCancel, string? title = null)
     {
         ArgumentNullException.ThrowIfNull(state);ArgumentNullException.ThrowIfNull(onConfirm);ArgumentNullException.ThrowIfNull(onCancel);
-        var draft=new MaterialTimePickerState(state.Time,state.Use24HourClock,state.Culture,state.TimeFormat);
+        title ??= TitleFor(state.Mode);
+        var draft=new MaterialTimePickerState(state.Time,state.Use24HourClock,state.Culture,state.TimeFormat)
+        {
+            Mode = state.Mode,
+        };
         var picker=MaterialTimePicker.Create(draft,title);
         Node confirm=Text("OK").Clickable(()=>{if(!picker.IsInputValid)return;state.SetTime(draft.Time);onConfirm(draft.Time);}).Role(SemanticRole.Button).AccessibleName("Confirm time").Enabled(()=>picker.IsInputValid);
         Node cancel=Text("Cancel").Clickable(onCancel).Role(SemanticRole.Button).AccessibleName("Cancel time");
@@ -28,7 +43,7 @@ public static class MaterialTimePickerDialog
 
     /// <summary>Shows a modal picker with an isolated draft, committing only when Confirm is invoked.</summary>
     public static MaterialTimePickerDialogSession Show(WindowHost host, MaterialTimePickerState state,
-        Action<TimeOnly>? onConfirm = null, Action? onCancel = null, string title = "Select time")
+        Action<TimeOnly>? onConfirm = null, Action? onCancel = null, string? title = null)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(state);
@@ -50,14 +65,18 @@ public sealed class MaterialTimePickerDialogSession : IDisposable
     private bool _closed;
 
     internal MaterialTimePickerDialogSession(WindowHost host, MaterialTimePickerState target,
-        Action<TimeOnly>? onConfirm, Action? onCancel, string title)
+        Action<TimeOnly>? onConfirm, Action? onCancel, string? title)
     {
         _host = host;
         _target = target;
         _onConfirm = onConfirm;
         _onCancel = onCancel;
         _previousFocus = host.FocusedNode ?? host.LastFocused;
-        Draft = new MaterialTimePickerState(target.Time, target.Use24HourClock, target.Culture, target.TimeFormat);
+        title ??= MaterialTimePickerDialog.TitleFor(target.Mode);
+        Draft = new MaterialTimePickerState(target.Time, target.Use24HourClock, target.Culture, target.TimeFormat)
+        {
+            Mode = target.Mode,
+        };
         Picker = MaterialTimePicker.Create(Draft, title);
         Node confirm = Text("OK").Clickable(Confirm).Role(SemanticRole.Button).AccessibleName("Confirm time").Enabled(() => Picker.IsInputValid);
         Node cancel = Text("Cancel").Clickable(Cancel).Role(SemanticRole.Button).AccessibleName("Cancel time");

@@ -13,8 +13,8 @@ namespace Fuju.Material;
 /// <summary>Time input mode presented by <see cref="MaterialTimePickerNode"/>.</summary>
 public enum MaterialTimePickerDisplayMode : byte
 {
-    /// <summary>Displays an interactive clock dial.</summary>
-    Clock,
+    /// <summary>Displays the clock dial, which is TimePicker.kt's <c>Picker</c> mode.</summary>
+    Picker,
     /// <summary>Displays validated hour and minute text fields.</summary>
     Input,
 
@@ -141,7 +141,9 @@ public sealed class MaterialTimePickerNode : Layout
         UpdateInputAppearance();
         Node header = new MaterialTimePickerClockHeaderLayout(_hour, _minute, _24 ? null : BuildPeriodToggle());
         Node clockToggle = BuildModeToggle(MaterialTimePickerDisplayMode.Input);
-        Node inputToggle = BuildModeToggle(MaterialTimePickerDisplayMode.Clock);
+        // Text input switches back to the dial and on to the wheels, which is the pair ScrollDisplayModeToggle serves.
+        Node inputToggle = Row(BuildModeToggle(MaterialTimePickerDisplayMode.Picker),
+            BuildScrollToggle(MaterialTimePickerDisplayMode.Scroll)).Gap(4).AlignItems(Align.Center);
         var clock = new MaterialTimePickerAdaptiveLayout(header, _face, clockToggle);
         Node inputRow = new MaterialTimePickerInputLayout(
                 _hourInputFrame,
@@ -164,7 +166,7 @@ public sealed class MaterialTimePickerNode : Layout
         // One branch at a time, each shown by its own condition: a branch that was swapped out and back keeps its nodes,
         // which a single Show with three arms cannot promise.
         AddChild(Stack(
-                Show(() => Mode == MaterialTimePickerDisplayMode.Clock, () => clockBranch, static () => Spacer().Width(0).Height(0)),
+                Show(() => Mode == MaterialTimePickerDisplayMode.Picker, () => clockBranch, static () => Spacer().Width(0).Height(0)),
                 Show(() => Mode == MaterialTimePickerDisplayMode.Input, () => input, static () => Spacer().Width(0).Height(0)),
                 Show(() => Mode == MaterialTimePickerDisplayMode.Scroll, () => scrollBranch, static () => Spacer().Width(0).Height(0)))
             .AlignItems(Align.Center));
@@ -221,9 +223,9 @@ public sealed class MaterialTimePickerNode : Layout
         Refresh();
     }
     /// <summary>Toggles between dial and keyboard entry, moving focus to the new mode's first control.</summary>
-    public void ToggleMode() => Mode = Mode == MaterialTimePickerDisplayMode.Clock
+    public void ToggleMode() => Mode = Mode == MaterialTimePickerDisplayMode.Picker
         ? MaterialTimePickerDisplayMode.Input
-        : MaterialTimePickerDisplayMode.Clock;
+        : MaterialTimePickerDisplayMode.Picker;
     internal bool FocusInitialControl() => FocusModeEntry(Mode);
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children,Constraints constraints)
@@ -346,7 +348,7 @@ public sealed class MaterialTimePickerNode : Layout
                     .TestId("time-picker-scroll-separator"),
                 minutes, _24 ? Spacer().Width(0) : BuildPeriodToggle(scroll: true))
             .AlignItems(Align.Center);
-        Node branch = Column(body, BuildModeToggle(MaterialTimePickerDisplayMode.Clock, scroll: true))
+        Node branch = Column(body, BuildScrollToggle(MaterialTimePickerDisplayMode.Input))
             .AlignItems(Align.Center)
             .Enter(static s => s.Opacity(0), Material3TimePickerTokens.ModeTransition)
             .EnterTiming(StyleProperties.Opacity, Material3TimePickerTokens.ModeTransitionEnter)
@@ -387,14 +389,30 @@ public sealed class MaterialTimePickerNode : Layout
         _syncingScroll = false;
     }
 
-    private Node BuildModeToggle(MaterialTimePickerDisplayMode targetMode, bool scroll = false)
+    /// <summary>
+    /// TimePickerDialogDefaults.DisplayModeToggle: the keyboard while the picker is a dial, the clock while it is text input —
+    /// the pair Picker and Input switch between.
+    /// </summary>
+    private Node BuildModeToggle(MaterialTimePickerDisplayMode targetMode)
     {
         bool toInput = targetMode == MaterialTimePickerDisplayMode.Input;
-        string name = toInput ? "Switch to text input" : "Switch to clock input";
-        string id = scroll ? "time-picker-scroll-toggle-clock" : toInput ? "time-picker-mode-toggle-input" : "time-picker-mode-toggle-clock";
+        string name = toInput ? "Switch to text input mode" : "Switch to clock mode";
         return MaterialIconButton.Standard(name, toInput ? MaterialTimePickerIcons.Keyboard : MaterialTimePickerIcons.Schedule,
                 () => Mode = targetMode, MaterialIconButtonSize.Small)
-            .TestId(id);
+            .TestId(toInput ? "time-picker-mode-toggle-input" : "time-picker-mode-toggle-picker");
+    }
+
+    /// <summary>
+    /// TimePickerDialogDefaults.ScrollDisplayModeToggle: the keyboard while the wheels are shown, the swipe-vertical glyph while
+    /// text input is — the pair Input and Scroll switch between.
+    /// </summary>
+    private Node BuildScrollToggle(MaterialTimePickerDisplayMode targetMode)
+    {
+        bool toInput = targetMode == MaterialTimePickerDisplayMode.Input;
+        string name = toInput ? "Switch to text input mode" : "Switch to scroll mode";
+        return MaterialIconButton.Standard(name, toInput ? MaterialTimePickerIcons.Keyboard : MaterialTimePickerIcons.SwipeVertical,
+                () => Mode = targetMode, MaterialIconButtonSize.Small)
+            .TestId(toInput ? "time-picker-scroll-toggle-input" : "time-picker-scroll-toggle");
     }
     private bool FocusModeEntry(MaterialTimePickerDisplayMode mode) =>
         mode == MaterialTimePickerDisplayMode.Input ? _hourField.Focus() : _hour.Focus();
