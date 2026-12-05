@@ -153,5 +153,49 @@ public sealed class MaterialScrollFieldTests
         Assert.AreEqual(31, state.SelectedIndex, "the page's own scroll leaves the field alone");
         Assert.IsTrue(page.ScrollOffset.Y > 0, "and scrolls the page");
     }
+
+    [TestMethod]
+    public void TheNumbersShownAreTheWheelstPosition()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialScrollFieldState(60, 30);
+        MaterialScrollFieldNode field = null!;
+        using var ui = UITest.Mount(
+            () => Stack(field = MaterialScrollFieldNode.Create(state, i => $"{i:00}", "Minute")).Width(120).Padding(10)
+                .Theme(MaterialTheme.Light),
+            new Size(160, 200));
+        ui.RunUntilIdle();
+        Assert.AreEqual("30", CentreLabel(field), "the selected option is the one on the centre line");
+
+        ui.Drag(field, new Point(80, UITest.CenterOf(field).Y - MaterialScrollFieldNode.ItemHeight), steps: 8);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual("31", CentreLabel(field), "and the numbers move with the wheel");
+
+        state.ScrollToOption(45);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual("45", CentreLabel(field), "a state change shows on the wheel too, not only in the state");
+    }
+
+    /// <summary>The label nearest the centre line, which is the option a reader sees selected.</summary>
+    private static string CentreLabel(Node wheel)
+    {
+        TextNode? nearest = null;
+        float distance = float.MaxValue;
+        foreach (Node child in wheel.Children)
+        {
+            if (child is not TextNode text)
+                continue;
+            float own = MathF.Abs(child.Bounds.Y + (child.Bounds.Height / 2) - (wheel.Bounds.Height / 2));
+            if (own < distance)
+            {
+                distance = own;
+                nearest = text;
+            }
+        }
+
+        return nearest?.Content ?? "?";
+    }
 }
 

@@ -79,9 +79,17 @@ public sealed class MaterialScrollFieldNode : Layout
         {
             if (_position is null)
                 return;
+            if (_position.Value == _shown && !_dragging)
+            {
+                State.Advance(_shown, State.Nearest(_shown), _position.IsRunning);
+                return;
+            }
+
             _shown = _position.Value;
             State.Advance(_shown, State.Nearest(_shown), _position.IsRunning || _dragging);
-            InvalidatePaint();
+            // The labels are children placed by the layout, so moving the wheel lays it out again rather than only repainting:
+            // a repaint alone leaves the numbers where they were and the wheel looking stuck.
+            InvalidateLayout();
         });
     }
 
