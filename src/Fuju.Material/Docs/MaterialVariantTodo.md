@@ -525,9 +525,14 @@ scroll transform refines one that already works.
   guarding the settle, hiding the forms instead of showing them — moved the symptom, not the cause.
 - The wheel itself stays: `MaterialScrollFieldState` and `MaterialScrollFieldNode` are tested on their own (drag, wheel, keyboard,
   wrap, snapping, one option per step) and the gallery has no example of them while the picker does not carry the form.
+- Tried and still hanging: swapping the one form in with `ReplaceChildren` instead of `Show`/`IsVisible`, and passing the settle
+  its ordinary motion rather than a zero-length one under reduced motion. The round trip still leaves the clock reporting one
+  animator running, so the cause is in the wheel's own animation or its state when the form is taken out, not in how the forms are
+  swapped. Next attempt should start from the `RunAnimations`-never-idles probe and a debugger on `AnimationClock.RunningCount`,
+  not from another swap mechanism.
 - Plan, next: build only the form the mode names, as Compose does with `TimePicker`, `TimeInput` and `TimeScroll` as separate
-  composables, rather than keeping three forms and showing one. A mode change then makes one form's nodes and drops the others',
-  with no cross-fade, no hidden-but-live effects and no remount of the same wheel.
+  composables, rather than keeping three forms and showing one — and watch `AnimationClock.RunningCount` after each step until it
+  returns to zero.
 - Tests: after every round trip of the two forms the window idles; a round trip through text input and back leaves the wheels
   answering the mouse wheel; the time survives.
 
