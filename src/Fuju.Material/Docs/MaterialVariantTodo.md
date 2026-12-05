@@ -340,7 +340,9 @@ change, not as a separate example.
      field is focused, reports the progress it draws back to the state, and an invalid value is refused. Without a state
      it behaves as before. Ours: the reference's moves are suspending (`animateToExpanded`/`animateToCollapsed`/
      `snapTo(fraction)`), where these start the bar's own animation and return.
-  3. **`DockedSearchBar`** as the single-surface, divider, two-thirds form.
+  3. **`DockedSearchBar`** as the single-surface, divider, two-thirds form. An attempt folded it into the dropdown node as
+     a presentation flag; it was reverted, because the table's bounded height and divider need their own layout rather
+     than the popup's sizing, and that is a change of its own.
 - Landed this round: contained expansion (see below).
 
 ### [x] Wide navigation rail
