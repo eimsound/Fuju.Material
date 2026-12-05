@@ -283,8 +283,14 @@ internal sealed class MaterialProgressPainter
         float stroke = Thickness;
         float radius = (size - stroke) / 2;
         float cx = width / 2, cy = height / 2;
-        float start = Indeterminate ? 0 : -90;
+        // The rounded star path starts at 3 o'clock; the flat arc starts at 12 for a determinate value and at 3
+        // for an indeterminate one. The wavy indeterminate canvas adds the reference's +90.
+        float start = Wavy ? 0 : (Indeterminate ? 0 : -90);
         float sweep = Indeterminate ? IndeterminateSweep(out start) : (float)(Shown * 360);
+        if (Indeterminate && Wavy)
+        {
+            start += 90;
+        }
 
         float progressFraction = Math.Clamp(sweep / 360, 0, 1);
         float wavelength = float.IsNaN(_state.WaveLength) ? CircularWaveLength : _state.WaveLength;
