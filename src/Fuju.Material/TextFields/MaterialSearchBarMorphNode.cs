@@ -29,6 +29,7 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
     private readonly Action<string> _onSubmit;
     private readonly Signal<string> _boundQuery;
     private readonly Node _lead;
+    private readonly Signal<float> _growth = new(0);
     private Animated<float>? _progress;
     private Effect? _effect;
     private MorphSurface? _surface;
@@ -109,6 +110,7 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
         {
             _progress.SnapTo(expanded ? 1 : 0);
             _shown = _progress.Value;
+            _growth.Value = _shown;
             FinishIfClosed();
             InvalidateLayout();
             return;
@@ -130,12 +132,12 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
         Detach(Field);
         ReplaceChildren([_lead]);
         _lead.IsVisible = false;
-        _surface = new MorphSurface(Field, Results, MaterialSearchBarDefaults.DockedCorner, () => _shown)
+        _surface = new MorphSurface(Field, Results, MaterialSearchBarDefaults.DockedCorner, _growth)
         {
             // The field takes focus once the overlay has laid it out, which is the first frame after it moved there.
             FirstLayout = () => Field.Focus(),
         };
-        _overlay = new MorphLayout(_surface, _collapsed, host, () => _shown);
+        _overlay = new MorphLayout(_surface, _collapsed, host, _growth);
         host.ShowOverlay(_overlay, modal: true);
         // The field is focused once its new tree has mounted: a detached field must not hold focus while it is painted.
         host.WakeAt(this, host.Clock.Now);
@@ -215,6 +217,7 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
     protected override void OnMount()
     {
         _shown = State.Progress;
+        _growth.Value = _shown;
         _progress = Animated.Create(_shown, WindowHost?.Clock);
         _effect = Effect.Start(() =>
         {
@@ -222,6 +225,7 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
                 return;
             bool moved = Math.Abs(_progress.Value - _shown) > 0.0001f;
             _shown = _progress.Value;
+            _growth.Value = _shown;
             State.Advance(_shown);
             if (moved)
             {
@@ -308,31 +312,39 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
 /// <summary>Places the growing surface between the field's own bounds and the window.</summary>
 internal sealed class MorphLayout : Layout
 {
+    private readonly Node _scrim;
     private readonly Rect _from;
     private readonly WindowHost _host;
     private readonly MorphSurface _surface;
-    private readonly Func<float> _progress;
+    private readonly Signal<float> _progress;
 
-    internal MorphLayout(MorphSurface surface, Rect from, WindowHost host, Func<float> progress)
+    internal MorphLayout(MorphSurface surface, Rect from, WindowHost host, Signal<float> progress)
     {
         _from = from;
         _host = host;
         _surface = surface;
         _progress = progress;
+        // The dimming is a layer of its own: hanging its opacity on the root would fade the search with it. Tracked, so it
+        // follows the growth — a plain read would freeze at the value it had when it was built.
+        _scrim = Stack().Background(MaterialColors.Scrim)
+            .Opacity(() => 0.32f * Math.Clamp(_progress.Value, 0, 1));
+        AddChild(_scrim);
         AddChild(surface);
-        this.Background(MaterialColors.Scrim).Opacity(() => 0.32f * Math.Clamp(_progress(), 0, 1));
     }
 
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         Size size = constraints.Constrain(new Size(_host.Size.Width, _host.Size.Height));
-        float progress = Math.Clamp(_progress(), 0, 1);
+        children[0].Measure(Constraints.Tight(size));
+        children[0].Place(0, 0);
+
+        float progress = Math.Clamp(_progress.Value, 0, 1);
         float x = Lerp(_from.X, 0, progress);
         float y = Lerp(_from.Y, 0, progress);
         float width = Lerp(_from.Width, size.Width, progress);
         float height = Lerp(_from.Height, size.Height, progress);
-        children[0].Measure(Constraints.Tight(new Size(Math.Min(width, size.Width), Math.Min(height, size.Height))));
-        children[0].Place(Math.Max(0, Math.Min(x, size.Width - width)), Math.Max(0, Math.Min(y, size.Height - height)));
+        children[1].Measure(Constraints.Tight(new Size(Math.Min(width, size.Width), Math.Min(height, size.Height))));
+        children[1].Place(Math.Max(0, Math.Min(x, size.Width - width)), Math.Max(0, Math.Min(y, size.Height - height)));
         return size;
     }
 
@@ -347,9 +359,9 @@ internal sealed class MorphSurface : Layout
 {
     private const int FieldIndex = 0, ResultsIndex = 1;
     private readonly float _collapsedCorner;
-    private readonly Func<float> _progress;
+    private readonly Signal<float> _progress;
 
-    internal MorphSurface(Node field, Node results, float collapsedCorner, Func<float> progress)
+    internal MorphSurface(Node field, Node results, float collapsedCorner, Signal<float> progress)
     {
         _collapsedCorner = collapsedCorner;
         _progress = progress;
@@ -361,7 +373,7 @@ internal sealed class MorphSurface : Layout
     internal Action? FirstLayout { get; set; }
 
     /// <summary>How far the search has grown: 0 at the field's own bounds, 1 filling the window.</summary>
-    internal float Progress => Math.Clamp(_progress(), 0, 1);
+    internal float Progress => Math.Clamp(_progress.Value, 0, 1);
 
     /// <summary>
     /// How visible the results are. The reference fades them in after the growth has started and out as it closes

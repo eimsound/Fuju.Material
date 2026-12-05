@@ -541,4 +541,40 @@ public sealed class MaterialSearchBarTests
         Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
     }
 
+    [TestMethod]
+    public void TheGrownSearchPaintsOverTheWindow()
+    {
+        AppTheme.ReducesMotion = true;
+        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+        Image page = ui.Capture();
+
+        search.Expand();
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Image open = ui.Capture();
+
+        Assert.AreNotEqual(page[300, 200], open[300, 200],
+            "the search view covers the page where it grew, rather than leaving it bare");
+        Assert.AreEqual(open[300, 200], open[560, 380],
+            "and it is one surface from edge to edge");
+
+        // The field's placeholder is drawn in the header band: without a painted surface there is nothing but page behind it.
+        int inked = 0;
+        for (int y = 20; y < 100; y++)
+        for (int x = 0; x < 600; x++)
+            if (open[x, y].R < 150)
+                inked++;
+        Assert.IsTrue(inked > 100, $"the search's own field is drawn over the surface, found {inked} inked pixels");
+
+        search.Collapse();
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Image closed = ui.Capture();
+        Assert.AreEqual(page[300, 200], closed[300, 200], "closing puts the page back");
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+    }
+
 }
