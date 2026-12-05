@@ -115,8 +115,8 @@ sealed partial class Gallery : Component
             Color seed = window.Accent;
             if (s_dynamicSeed != seed)
             {
-                AppTheme.Light = MaterialTheme.Expressive(seed, ThemeVariant.Light);
-                AppTheme.Dark = MaterialTheme.Expressive(seed, ThemeVariant.Dark);
+                AppTheme.Light = MaterialTheme.Dynamic(seed, ThemeVariant.Light);
+                AppTheme.Dark = MaterialTheme.Dynamic(seed, ThemeVariant.Dark);
                 s_dynamicSeed = seed;
             }
         }

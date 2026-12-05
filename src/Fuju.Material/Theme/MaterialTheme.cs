@@ -73,6 +73,22 @@ public static class MaterialTheme
         return Apply(scheme.IsDark ? Theme.Dark : Theme.Light, scheme);
     }
 
+    /// <summary>
+    /// A theme generated from a seed as Material You generates one — the TonalSpot scheme, which keeps the seed's hue in the
+    /// primary and secondary roles and turns it only a little elsewhere — applied to every Material colour role and to the
+    /// window and text roles. What a desktop's system accent colour looks like it should become.
+    /// </summary>
+    /// <param name="seed">The seed colour; its alpha is ignored.</param>
+    /// <param name="variant">Light or dark. High contrast ignores the seed and returns <see cref="HighContrast"/>.</param>
+    /// <param name="contrast">The design contrast level from -1 to 1; 0 is the standard design.</param>
+    public static Theme Dynamic(Color seed, ThemeVariant variant, double contrast = 0)
+    {
+        if (variant == ThemeVariant.HighContrast)
+            return HighContrast;
+        return Apply(variant == ThemeVariant.Dark ? Theme.Dark : Theme.Light,
+            MaterialColorScheme.TonalSpot(seed, variant == ThemeVariant.Dark, contrast));
+    }
+
     /// <summary>The Material theme of a variant, as <see cref="AppTheme"/> would resolve it.</summary>
     /// <param name="variant">Light, dark or high contrast.</param>
     public static Theme For(ThemeVariant variant) => variant switch

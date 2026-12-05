@@ -555,11 +555,22 @@ public sealed class MaterialColorScheme
     /// <param name="seed">The seed colour; its alpha is ignored.</param>
     /// <param name="dark">Whether to generate the dark or the light scheme.</param>
     /// <param name="contrastLevel">The design contrast level from -1 to 1; 0 is the standard design.</param>
-    public static MaterialColorScheme Expressive(Color seed, bool dark, double contrastLevel = 0)
-    {
-        var scheme = MaterialDynamicScheme.Expressive(ToArgb(seed), dark, contrastLevel);
-        return new MaterialColorScheme(seed.WithAlpha(1), dark, scheme.ContrastLevel, scheme, new MaterialColorSpec2025());
-    }
+    public static MaterialColorScheme Expressive(Color seed, bool dark, double contrastLevel = 0) =>
+        FromScheme(seed, dark, MaterialDynamicScheme.Expressive(ToArgb(seed), dark, contrastLevel));
+
+    /// <summary>
+    /// Generates the SPEC_2025, phone-platform TonalSpot scheme for a seed — Material You's own, the variant mcu recommends
+    /// and the one that keeps a system colour looking like itself: the seed's hue in the primary and secondary palettes, a
+    /// small turn for the tertiary, and a calm neutral.
+    /// </summary>
+    /// <param name="seed">The seed colour; its alpha is ignored.</param>
+    /// <param name="dark">Whether to generate the dark or the light scheme.</param>
+    /// <param name="contrastLevel">The design contrast level from -1 to 1; 0 is the standard design.</param>
+    public static MaterialColorScheme TonalSpot(Color seed, bool dark, double contrastLevel = 0) =>
+        FromScheme(seed, dark, MaterialDynamicScheme.TonalSpot(ToArgb(seed), dark, contrastLevel));
+
+    private static MaterialColorScheme FromScheme(Color seed, bool dark, MaterialDynamicScheme scheme) =>
+        new(seed.WithAlpha(1), dark, scheme.ContrastLevel, scheme, new MaterialColorSpec2025());
 
     private static int ToArgb(Color color) =>
         MaterialColorMath.ArgbFromRgb(

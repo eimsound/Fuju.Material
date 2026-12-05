@@ -490,44 +490,27 @@ change, not as a separate example.
   `MaterialRipple.PaintFeedback`), clip shaped content where it matters, and turn the button's expressive morph into a clip
   path rather than a corner-radius tween.
 
-## Colour: the scheme is right, the variant it is asked for is not
+## Colour
 
-- The generator matches material-color-utilities exactly: 31 seeds (a hue sweep plus greys, white, black and low chroma) ×
-  light and dark × contrast -1/0/1 × 48 roles — 8,928 values — are byte-identical to the reference after the yellow tone's
-  rounding fix. Harness used: compile the vendored mcu (`java/`, with stubs for `androidx.annotation` and errorprone's
-  annotations), dump `SchemeExpressive`/`SchemeTonalSpot`, and diff against ours.
-- But the **role tones are Expressive-only**. `MaterialColorSpec2025` in `MaterialDynamicColor.cs` ports ColorSpec2025's
-  branch *for EXPRESSIVE* on every role that branches on the variant, so feeding it TonalSpot palettes still produces
-  Expressive tones: 2,366 of the same 8,928 values disagree with `SchemeTonalSpot`.
-- That matters because Android's dynamic colour — and therefore every Material You app this one is compared with — is
-  **TonalSpot**: the seed's hue kept in primary and secondary, only a small turn for tertiary, neutral chroma 5. Ours takes
-  the Expressive variant for "follow the system colour", which rotates secondary by up to ±160° and tertiary by ±165°: the
-  "colours look wrong" report.
+- The generator matches material-color-utilities exactly for both variants the package offers: 31 seeds (a hue sweep plus
+  greys, white, black and low chroma) × light and dark × contrast -1/0/1 × 48 roles — **8,928 values each** — are byte-identical
+  to `SchemeExpressive` and to `SchemeTonalSpot` after the two fixes below. Harness: compile the vendored mcu (`java/`, with
+  stubs for `androidx.annotation` and errorprone's annotations), dump a variant, diff against ours.
+- Fixed: the yellow palette's averaged tone 99 truncated its channels where mcu rounds them (light surfaces a shade dark).
+- Fixed: the spec's role tones were Expressive-only — `MaterialColorSpec2025` ported ColorSpec2025's branch *for EXPRESSIVE* on
+  every role that branches on the variant, so TonalSpot palettes still produced Expressive tones (2,366 of 8,928 values wrong).
+  The TONAL_SPOT branches are in: the neutral-derived chroma multipliers (1.7, and 1.25/1.4/1.5/1.7 for the surface containers),
+  `primary`/`primaryContainer`/`secondaryContainer`/`tertiary`/`tertiaryContainer` tones, and the fixed roles that follow them.
+- `MaterialColorScheme.TonalSpot(seed, dark, contrast)` and `MaterialTheme.Dynamic(seed, variant, contrast)` are Material You's
+  own variant: the seed's hue kept in primary and secondary, a small turn for tertiary, a calm neutral. `MaterialTheme.Expressive`
+  stays for the vivid variant. The gallery's "follow the system colour" uses `Dynamic` — the system accent becomes a theme that
+  looks like itself, where the Expressive scheme turned a blue accent's tonal buttons green.
+- On record: Compose's `dynamicLightColorScheme` names no variant — it reads the operating system's scheme (API 34+) or its tonal
+  palette (31–33) — so the variant for a *system* colour is this package's choice, and TonalSpot is mcu's recommended one.
 - Also on record: `MaterialTheme.Light` is Compose's `expressiveLightColorScheme()` (tone-30 `on*Container`s) while
-  `MaterialTheme.Dark` is the baseline `darkColorScheme()`, because Compose ships no expressive dark preset. A light theme
-  whose containers are pastel and a dark theme whose containers are not is Compose's own asymmetry.
-
-### ✅ A colour scheme of the caller's own
-- `MaterialColorScheme.Light(...)` and `.Dark(...)` take every role as an optional colour, defaulting to the baseline — Compose's
-  `lightColorScheme(primary = ..., onPrimary = ...)` — and `MaterialTheme.With(scheme)` applies one, Compose's
-  `MaterialTheme(colorScheme = ...)`. A scheme may be baseline-with-overrides, generated from a seed
-  (`MaterialColorScheme.Expressive`), or assembled by the caller.
-- Tests: one replaced role is the one drawn and the rest stay baseline; a default scheme equals the static preset; a role the
-  caller pairs with a background is taken as given.
-- The gallery's surfaces page shows a green scheme beside the baseline.
-
-### [ ] Port the TONAL_SPOT branches of ColorSpec2025, then make dynamic colour use them
-- Reference: ColorSpec2025.java, the `s.variant == TONAL_SPOT` branch of each role (about twenty of them: `primary`,
-  `primaryContainer`, `secondary`, `secondaryContainer`, `tertiary`, `tertiaryContainer`, `surface`/`surfaceDim`/
-  `surfaceBright`/`surfaceContainer*`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant`, `surfaceTint`, the fixed
-  roles, and the neutral-derived chroma multipliers).
-- Plan: give `MaterialDynamicScheme` a variant, branch the roles that mcu branches, add
-  `MaterialColorScheme.TonalSpot(seed, dark, contrast)` back (it was written and withdrawn until it is right), and have the
-  gallery's "follow the system colour" use it.
-- Verification: the same 8,928-value diff against `SchemeTonalSpot` must reach zero, then a handful of its vectors are pinned
-  in `MaterialColorSchemeTests` beside the Expressive ones.
-- Tests: the diff harness as a test where it can be, plus a pinned light and dark TonalSpot vector; a theme made from a
-  system accent shows the accent's own hue in secondary.
+  `MaterialTheme.Dark` is the baseline `darkColorScheme()`, because Compose ships no expressive dark preset.
+- A scheme may also be assembled by the caller: `MaterialColorScheme.Light(...)`/`.Dark(...)` take every role as an optional
+  colour over the baseline, and `MaterialTheme.With(scheme)` applies it.
 
 ## Phase 9 — motion
 

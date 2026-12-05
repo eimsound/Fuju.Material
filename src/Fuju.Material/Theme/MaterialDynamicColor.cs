@@ -174,13 +174,24 @@ internal static class MaterialContrast
     }
 }
 
+/// <summary>Which material-color-utilities variant a scheme was generated as; the spec's role tones branch on it.</summary>
+internal enum MaterialDynamicVariant
+{
+    /// <summary>The Expressive variant, whose tones keep a theme vivid.</summary>
+    Expressive,
+
+    /// <summary>The TonalSpot variant, Material You's own, whose tones keep the seed's hue and a calm neutral.</summary>
+    TonalSpot,
+}
+
 /// <summary>
-/// The settings one generated Expressive scheme resolves against: material-color-utilities' SPEC_2025 colour spec
-/// with the phone platform's palette and tone rules.
+/// The settings one generated scheme resolves against: material-color-utilities' SPEC_2025 colour spec with the phone
+/// platform's palette and tone rules, for the variant the scheme was generated as.
 /// </summary>
 internal sealed class MaterialDynamicScheme
 {
     private MaterialDynamicScheme(
+        MaterialDynamicVariant variant,
         MaterialHct source,
         bool isDark,
         double contrastLevel,
@@ -191,6 +202,7 @@ internal sealed class MaterialDynamicScheme
         MaterialTonalPalette neutralVariant,
         MaterialTonalPalette error)
     {
+        Variant = variant;
         Source = source;
         IsDark = isDark;
         ContrastLevel = contrastLevel;
@@ -201,6 +213,8 @@ internal sealed class MaterialDynamicScheme
         NeutralVariant = neutralVariant;
         Error = error;
     }
+
+    internal MaterialDynamicVariant Variant { get; }
 
     internal MaterialHct Source { get; }
 
@@ -243,6 +257,7 @@ internal sealed class MaterialDynamicScheme
             [0, 3, 13, 23, 33, 43, 153, 273, 360],
             [12, 22, 32, 12, 22, 32, 22, 12]);
         return new MaterialDynamicScheme(
+            MaterialDynamicVariant.Expressive,
             source,
             isDark,
             MaterialColorMath.Clamp(-1, 1, contrastLevel),
@@ -254,8 +269,34 @@ internal sealed class MaterialDynamicScheme
             MaterialTonalPalette.FromHueAndChroma(errorHue, 64.0));
     }
 
+    /// <summary>
+    /// The SPEC_2025, phone-platform TonalSpot scheme — Material You's own — whose seed keeps its hue in the primary and
+    /// secondary palettes and turns only a little for the tertiary.
+    /// </summary>
+    /// <param name="seedArgb">The seed colour, whose alpha is ignored.</param>
+    /// <param name="isDark">Whether to generate the dark or the light scheme.</param>
+    /// <param name="contrastLevel">The design contrast level from -1 to 1.</param>
+    internal static MaterialDynamicScheme TonalSpot(int seedArgb, bool isDark, double contrastLevel)
+    {
+        // Source: material-color-utilities dd62982, ColorSpec2025's TONAL_SPOT palette functions, Platform.PHONE.
+        MaterialHct source = MaterialHct.FromInt(seedArgb);
+        double tertiaryHue = RotatedHue(source, [0, 20, 71, 161, 333, 360], [-40, 48, -32, 40, -32]);
+        double errorHue = Piecewise(source, [0, 3, 13, 23, 33, 43, 153, 273, 360], [12, 22, 32, 12, 22, 32, 22, 12]);
+        return new MaterialDynamicScheme(
+            MaterialDynamicVariant.TonalSpot,
+            source,
+            isDark,
+            MaterialColorMath.Clamp(-1, 1, contrastLevel),
+            MaterialTonalPalette.FromHueAndChroma(source.Hue, isDark ? 26.0 : 32.0),
+            MaterialTonalPalette.FromHueAndChroma(source.Hue, 16.0),
+            MaterialTonalPalette.FromHueAndChroma(tertiaryHue, 28.0),
+            MaterialTonalPalette.FromHueAndChroma(source.Hue, 5.0),
+            MaterialTonalPalette.FromHueAndChroma(source.Hue, 5.0 * 1.7),
+            MaterialTonalPalette.FromHueAndChroma(errorHue, 60.0));
+    }
+
     internal MaterialDynamicScheme With(bool isDark, double contrastLevel) =>
-        new(Source, isDark, contrastLevel, Primary, Secondary, Tertiary, Neutral, NeutralVariant, Error);
+        new(Variant, Source, isDark, contrastLevel, Primary, Secondary, Tertiary, Neutral, NeutralVariant, Error);
 
     internal static double Piecewise(MaterialHct source, double[] breakpoints, double[] values)
     {
@@ -487,6 +528,10 @@ internal sealed class MaterialColorSpec2025
         _ => new(defaultContrast, defaultContrast, 7, 21),
     };
 
+    /// <summary>The chroma multiplier a TonalSpot scheme uses, where an Expressive one branches on the hue.</summary>
+    private static double Tonal(MaterialDynamicScheme scheme, double tonalSpot, double expressive) =>
+        scheme.Variant == MaterialDynamicVariant.TonalSpot ? tonalSpot : expressive;
+
     internal MaterialDynamicColor Background() => Surface().WithName("background");
 
     internal MaterialDynamicColor OnBackground() => OnSurface().WithName("on_background");
@@ -496,34 +541,34 @@ internal sealed class MaterialColorSpec2025
 
     internal MaterialDynamicColor SurfaceDim() =>
         new("surface_dim", s => s.Neutral, s => s.IsDark ? 4 : MaterialHct.IsYellow(s.Neutral.Hue) ? 90 : 87, true,
-            s => s.IsDark ? 1 : MaterialHct.IsYellow(s.Neutral.Hue) ? 2.7 : 1.75);
+            s => s.IsDark ? 1 : Tonal(s, 1.7, MaterialHct.IsYellow(s.Neutral.Hue) ? 2.7 : 1.75));
 
     internal MaterialDynamicColor SurfaceBright() =>
         new("surface_bright", s => s.Neutral, s => s.IsDark ? 18 : MaterialHct.IsYellow(s.Neutral.Hue) ? 99 : 98, true,
-            s => s.IsDark ? MaterialHct.IsYellow(s.Neutral.Hue) ? 2.7 : 1.75 : 1);
+            s => s.IsDark ? Tonal(s, 1.7, MaterialHct.IsYellow(s.Neutral.Hue) ? 2.7 : 1.75) : 1);
 
     internal MaterialDynamicColor SurfaceContainerLowest() =>
         new("surface_container_lowest", s => s.Neutral, s => s.IsDark ? 0 : 100, true);
 
     internal MaterialDynamicColor SurfaceContainerLow() =>
         new("surface_container_low", s => s.Neutral, s => s.IsDark ? 6 : MaterialHct.IsYellow(s.Neutral.Hue) ? 98 : 96, true,
-            s => MaterialHct.IsYellow(s.Neutral.Hue) ? 1.3 : 1.15);
+            s => Tonal(s, 1.25, MaterialHct.IsYellow(s.Neutral.Hue) ? 1.3 : 1.15));
 
     internal MaterialDynamicColor SurfaceContainer() =>
         new("surface_container", s => s.Neutral, s => s.IsDark ? 9 : MaterialHct.IsYellow(s.Neutral.Hue) ? 96 : 94, true,
-            s => MaterialHct.IsYellow(s.Neutral.Hue) ? 1.6 : 1.3);
+            s => Tonal(s, 1.4, MaterialHct.IsYellow(s.Neutral.Hue) ? 1.6 : 1.3));
 
     internal MaterialDynamicColor SurfaceContainerHigh() =>
         new("surface_container_high", s => s.Neutral, s => s.IsDark ? 12 : MaterialHct.IsYellow(s.Neutral.Hue) ? 94 : 92, true,
-            s => MaterialHct.IsYellow(s.Neutral.Hue) ? 1.95 : 1.45);
+            s => Tonal(s, 1.5, MaterialHct.IsYellow(s.Neutral.Hue) ? 1.95 : 1.45));
 
     internal MaterialDynamicColor SurfaceContainerHighest() =>
         new("surface_container_highest", s => s.Neutral, s => s.IsDark ? 15 : MaterialHct.IsYellow(s.Neutral.Hue) ? 92 : 90, true,
-            s => MaterialHct.IsYellow(s.Neutral.Hue) ? 2.3 : 1.6);
+            s => Tonal(s, 1.7, MaterialHct.IsYellow(s.Neutral.Hue) ? 2.3 : 1.6));
 
     internal MaterialDynamicColor OnSurface() =>
         new("on_surface", s => s.Neutral, null, false,
-            s => MaterialHct.IsYellow(s.Neutral.Hue) ? (s.IsDark ? 3 : 2.3) : 1.6,
+            s => Tonal(s, 1.7, MaterialHct.IsYellow(s.Neutral.Hue) ? (s.IsDark ? 3 : 2.3) : 1.6),
             s => s.IsDark ? SurfaceBright() : SurfaceDim(),
             null, s => s.IsDark ? Curve(11) : Curve(9));
 
@@ -531,7 +576,7 @@ internal sealed class MaterialColorSpec2025
 
     internal MaterialDynamicColor OnSurfaceVariant() =>
         new("on_surface_variant", s => s.Neutral, null, false,
-            s => MaterialHct.IsYellow(s.Neutral.Hue) ? (s.IsDark ? 3 : 2.3) : 1.6,
+            s => Tonal(s, 1.7, MaterialHct.IsYellow(s.Neutral.Hue) ? (s.IsDark ? 3 : 2.3) : 1.6),
             s => s.IsDark ? SurfaceBright() : SurfaceDim(),
             null, s => s.IsDark ? Curve(6) : Curve(4.5));
 
@@ -544,12 +589,12 @@ internal sealed class MaterialColorSpec2025
 
     internal MaterialDynamicColor Outline() =>
         new("outline", s => s.Neutral, null, false,
-            s => MaterialHct.IsYellow(s.Neutral.Hue) ? (s.IsDark ? 3 : 2.3) : 1.6,
+            s => Tonal(s, 1.7, MaterialHct.IsYellow(s.Neutral.Hue) ? (s.IsDark ? 3 : 2.3) : 1.6),
             s => s.IsDark ? SurfaceBright() : SurfaceDim(), null, _ => Curve(3));
 
     internal MaterialDynamicColor OutlineVariant() =>
         new("outline_variant", s => s.Neutral, null, false,
-            s => MaterialHct.IsYellow(s.Neutral.Hue) ? (s.IsDark ? 3 : 2.3) : 1.6,
+            s => Tonal(s, 1.7, MaterialHct.IsYellow(s.Neutral.Hue) ? (s.IsDark ? 3 : 2.3) : 1.6),
             s => s.IsDark ? SurfaceBright() : SurfaceDim(), null, _ => Curve(1.5));
 
     internal MaterialDynamicColor SurfaceTint() => Primary().WithName("surface_tint");
@@ -558,7 +603,9 @@ internal sealed class MaterialColorSpec2025
 
     internal MaterialDynamicColor Primary() =>
         new("primary", s => s.Primary,
-            s => TMaxC(s.Primary, 0, s.IsDark
+            s => s.Variant == MaterialDynamicVariant.TonalSpot
+                ? s.IsDark ? 80 : TMaxC(s.Primary)
+                : TMaxC(s.Primary, 0, s.IsDark
                 ? MaterialHct.IsCyan(s.Primary.Hue) ? 88 : 98
                 : MaterialHct.IsYellow(s.Primary.Hue) ? 25 : 98),
             true, null,
@@ -572,9 +619,11 @@ internal sealed class MaterialColorSpec2025
 
     internal MaterialDynamicColor PrimaryContainer() =>
         new("primary_container", s => s.Primary,
-            s => s.IsDark
-                ? TMinC(s.Primary, 30, 93)
-                : TMaxC(s.Primary, 78, MaterialHct.IsCyan(s.Primary.Hue) ? 88 : 90),
+            s => s.Variant == MaterialDynamicVariant.TonalSpot
+                ? s.IsDark ? TMinC(s.Primary, 35, 93) : TMaxC(s.Primary, 0, 90)
+                : s.IsDark
+                    ? TMinC(s.Primary, 30, 93)
+                    : TMaxC(s.Primary, 78, MaterialHct.IsCyan(s.Primary.Hue) ? 88 : 90),
             true, null,
             s => s.IsDark ? SurfaceBright() : SurfaceDim(),
             null,
@@ -616,7 +665,9 @@ internal sealed class MaterialColorSpec2025
 
     internal MaterialDynamicColor SecondaryContainer() =>
         new("secondary_container", s => s.Secondary,
-            s => s.IsDark ? 15 : TMaxC(s.Secondary, 90, 95), true, null,
+            s => s.Variant == MaterialDynamicVariant.TonalSpot
+                ? s.IsDark ? 25 : 90
+                : s.IsDark ? 15 : TMaxC(s.Secondary, 90, 95), true, null,
             s => s.IsDark ? SurfaceBright() : SurfaceDim(), null,
             s => s.ContrastLevel > 0 ? Curve(1.5) : null);
 
@@ -625,7 +676,9 @@ internal sealed class MaterialColorSpec2025
 
     internal MaterialDynamicColor Tertiary() =>
         new("tertiary", s => s.Tertiary,
-            s => TMaxC(s.Tertiary, 0, MaterialHct.IsCyan(s.Tertiary.Hue) ? 88 : s.IsDark ? 98 : 100),
+            s => s.Variant == MaterialDynamicVariant.TonalSpot
+                ? s.IsDark ? TMaxC(s.Tertiary, 0, 98) : TMaxC(s.Tertiary)
+                : TMaxC(s.Tertiary, 0, MaterialHct.IsCyan(s.Tertiary.Hue) ? 88 : s.IsDark ? 98 : 100),
             true, null, s => s.IsDark ? SurfaceBright() : SurfaceDim(), null, _ => Curve(4.5),
             _ => new MaterialToneDeltaPair(
                 Spec.TertiaryContainer(), Spec.Tertiary(), 5, MaterialTonePolarity.RelativeLighter, MaterialDeltaConstraint.Farther));
@@ -635,7 +688,9 @@ internal sealed class MaterialColorSpec2025
 
     internal MaterialDynamicColor TertiaryContainer() =>
         new("tertiary_container", s => s.Tertiary,
-            s => TMaxC(s.Tertiary, 75, MaterialHct.IsCyan(s.Tertiary.Hue) ? 88 : s.IsDark ? 93 : 100),
+            s => s.Variant == MaterialDynamicVariant.TonalSpot
+                ? TMaxC(s.Tertiary, 0, s.IsDark ? 93 : 100)
+                : TMaxC(s.Tertiary, 75, MaterialHct.IsCyan(s.Tertiary.Hue) ? 88 : s.IsDark ? 93 : 100),
             true, null, s => s.IsDark ? SurfaceBright() : SurfaceDim(), null,
             s => s.ContrastLevel > 0 ? Curve(1.5) : null);
 
