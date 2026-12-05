@@ -165,18 +165,18 @@ public sealed class MaterialNavigationRailTests
             expanded.Value = true;
             ui.AdvanceTime(TimeSpan.FromMilliseconds(70));
             float middle = UITest.BoundsOf(rail).Width;
-            Assert.IsTrue(middle > MaterialNavigationRailStyles.CollapsedWidth && middle < MaterialNavigationRailStyles.ExpandedWidth,
+            Assert.IsTrue(middle > MaterialNavigationRail.CollapsedWidth && middle < MaterialNavigationRail.ExpandedWidth,
                 $"width should be between endpoints during expansion; got {middle}");
             Assert.AreSame(item, ui.FindAccessible(SemanticRole.Tab, "Home").Node);
             Assert.IsTrue(item.IsFocused);
             expanded.Value = false;
             ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
-            Assert.AreEqual(MaterialNavigationRailStyles.CollapsedWidth, UITest.BoundsOf(rail).Width, 0.1f);
+            Assert.AreEqual(MaterialNavigationRail.CollapsedWidth, UITest.BoundsOf(rail).Width, 0.1f);
             Assert.IsTrue(item.IsFocused);
             ui.Host.Clock.ReducesMotion = true;
             expanded.Value = true;
             ui.RunUntilIdle();
-            Assert.AreEqual(MaterialNavigationRailStyles.ExpandedWidth, UITest.BoundsOf(rail).Width, 0.1f);
+            Assert.AreEqual(MaterialNavigationRail.ExpandedWidth, UITest.BoundsOf(rail).Width, 0.1f);
             Assert.IsTrue(item.IsFocused);
         }
         finally { AppTheme.ReducesMotion = null; }
@@ -350,7 +350,7 @@ public sealed class MaterialNavigationRailTests
             ui.Window.Up(press);
             ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
             Assert.AreEqual(1, selected.Value, "pointer release selects the destination");
-            float target = MaterialNavigationRailStyles.CollapsedIndicatorWidth;
+            float target = MaterialNavigationRail.CollapsedIndicatorWidth;
             Assert.IsTrue(indicator.Bounds.Width > 0 && indicator.Bounds.Width < target,
                 $"the indicator changes width between frames (width {indicator.Bounds.Width})");
             ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
@@ -413,7 +413,7 @@ public sealed class MaterialNavigationRailTests
         ui.Window.Press(Key.Enter);
         Assert.AreEqual(2, selected.Value, "Enter activates the focused destination and keeps selection reactive.");
 
-        Assert.AreEqual(MaterialNavigationRailStyles.ExpandedWidth, UITest.BoundsOf(rail).Width);
+        Assert.AreEqual(MaterialNavigationRail.ExpandedWidth, UITest.BoundsOf(rail).Width);
     }
 
     [TestMethod]
@@ -426,7 +426,7 @@ public sealed class MaterialNavigationRailTests
         using UITest ui = UITest.Mount(() => Row(rail), new Size(160, 240));
         Assert.AreEqual(SemanticRole.Navigation, ui.FindAccessible(SemanticRole.Navigation, "Primary navigation").Role);
         Assert.AreEqual(SemanticRole.Tab, ui.FindAccessible(SemanticRole.Tab, "Overview").Role);
-        Assert.AreEqual(MaterialNavigationRailStyles.CollapsedWidth, UITest.BoundsOf(rail).Width);
+        Assert.AreEqual(MaterialNavigationRail.CollapsedWidth, UITest.BoundsOf(rail).Width);
     }
 
     [TestMethod]
@@ -441,7 +441,7 @@ public sealed class MaterialNavigationRailTests
 
         Assert.AreEqual(0, selected.Value);
         Assert.IsTrue(ui.FindAccessible(SemanticRole.Tab, "Overview").Selected);
-        Assert.AreEqual(240 - MaterialNavigationRailStyles.CollapsedWidth, UITest.BoundsOf(rail).X);
+        Assert.AreEqual(240 - MaterialNavigationRail.CollapsedWidth, UITest.BoundsOf(rail).X);
     }
 
     [TestMethod]
@@ -459,7 +459,7 @@ public sealed class MaterialNavigationRailTests
             ui.RunUntilIdle();
 
             Rect collapsed = UITest.BoundsOf(rail);
-            Assert.AreEqual(MaterialNavigationRailStyles.CollapsedWidth, collapsed.Width, 0.5f,
+            Assert.AreEqual(MaterialNavigationRail.CollapsedWidth, collapsed.Width, 0.5f,
                 "a collapsed wide rail is 96 dp, from NavigationRailCollapsedTokens.ContainerWidth");
             Assert.AreEqual(MaterialWideNavigationRailValue.Collapsed, state.TargetValue);
             Assert.IsFalse(state.IsAnimating, "a settled rail is not animating");
@@ -469,7 +469,7 @@ public sealed class MaterialNavigationRailTests
             Assert.AreEqual(MaterialWideNavigationRailValue.Expanded, state.TargetValue);
             Assert.AreEqual(MaterialWideNavigationRailValue.Expanded, state.CurrentValue,
                 "reduced motion settles at once, and the state hears it");
-            Assert.AreEqual(MaterialNavigationRailStyles.ExpandedWidth, UITest.BoundsOf(rail).Width, 0.5f,
+            Assert.AreEqual(MaterialNavigationRail.ExpandedWidth, UITest.BoundsOf(rail).Width, 0.5f,
                 "expanded, the rail takes its minimum expanded width");
 
             // The container changes with the width: the surface container at the expanded tone, and a large corner.
@@ -484,7 +484,7 @@ public sealed class MaterialNavigationRailTests
             state.Toggle();
             ui.RunAnimations();
             Assert.AreEqual(MaterialWideNavigationRailValue.Collapsed, state.TargetValue, "a toggle heads for the other value");
-            Assert.AreEqual(MaterialNavigationRailStyles.CollapsedWidth, UITest.BoundsOf(rail).Width, 0.5f);
+            Assert.AreEqual(MaterialNavigationRail.CollapsedWidth, UITest.BoundsOf(rail).Width, 0.5f);
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => state.SnapTo((MaterialWideNavigationRailValue)7));
         }
         finally
@@ -534,8 +534,8 @@ public sealed class MaterialNavigationRailTests
         foreach (Node child in node.Children)
         {
             Rect bounds = UITest.BoundsOf(child);
-            if (Math.Abs(bounds.Width - MaterialNavigationRailStyles.IconSize) < 0.5f
-                && Math.Abs(bounds.Height - MaterialNavigationRailStyles.IconSize) < 0.5f)
+            if (Math.Abs(bounds.Width - MaterialNavigationRail.IconSize) < 0.5f
+                && Math.Abs(bounds.Height - MaterialNavigationRail.IconSize) < 0.5f)
             {
                 return bounds;
             }

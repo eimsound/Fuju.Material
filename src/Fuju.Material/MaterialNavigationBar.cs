@@ -47,10 +47,6 @@ public enum MaterialShortNavigationArrangement : byte
 /// <summary>Material 3 navigation bar dimensions, colors and state styles.</summary>
 public static class MaterialNavigationBarStyles
 {
-    /// <summary>Standard and short navigation bar container height.</summary>
-    public const float ContainerHeight = 80;
-    /// <summary>Short navigation bar's baseline container height.</summary>
-    public const float ShortContainerHeight = 64;
     /// <summary>Bar container surface role.</summary>
     public static readonly ColorToken ContainerColor = MaterialColors.SurfaceContainer;
 
@@ -104,6 +100,17 @@ public static class MaterialNavigationBarStyles
 /// <summary>Creates standard and short Material 3 navigation bars.</summary>
 public static class MaterialNavigationBar
 {
+    // The reference's measurements for this control: fixed values, so they sit here rather than in the styles,
+    // which draw with them. Each names the token it comes from.
+    /// <summary>
+    /// The bar's container height, from NavigationBarTokens.ContainerHeight: the short bar's own, and the baseline the
+    /// other measurements are taken against.
+    /// </summary>
+    public const float ContainerHeight = 64;
+
+    /// <summary>The expressive bar's taller container, from NavigationBarTokens.TallContainerHeight.</summary>
+    public const float TallContainerHeight = 80;
+
     /// <summary>Creates the standard bar: vertically stacked icon and label, with selected indicator and single selection.</summary>
     public static Node Create(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries,
         bool alwaysShowLabel = true, string accessibleName = "Primary navigation") =>
@@ -174,7 +181,7 @@ public static class MaterialNavigationBar
             if (!shortBar || arrangement == MaterialShortNavigationArrangement.EqualWeight) item.Grow(1);
             items.Add(group.Add(item, () => selected() == index, () => Select(index), isEnabled: () => entry.IsEnabled));
         }
-        float barHeight = shortBar ? MaterialNavigationBarStyles.ShortContainerHeight : MaterialNavigationBarStyles.ContainerHeight;
+        float barHeight = shortBar ? MaterialNavigationBar.ContainerHeight : MaterialNavigationBar.TallContainerHeight;
         RowLayout row = Row(items.ToArray()).AlignItems(Align.Center).MinHeight(barHeight)
             .Style(MaterialNavigationBarStyles.Container);
         bool centered = shortBar && arrangement == MaterialShortNavigationArrangement.Centered;

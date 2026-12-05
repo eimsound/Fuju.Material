@@ -116,14 +116,15 @@ public sealed class MaterialNavigationTests
             ui.Window.Press(Key.FromNamed(NamedKey.ArrowRight));
             Assert.AreEqual(1, selected.Value);
             Assert.IsTrue(ui.FindAccessible(SemanticRole.Tab, "Search").Selected);
-            Assert.AreEqual(MaterialNavigationBarStyles.ContainerHeight, UITest.BoundsOf(bar).Height);
+            Assert.AreEqual(MaterialNavigationBar.TallContainerHeight, UITest.BoundsOf(bar).Height,
+                "a bar with labels takes NavigationBarTokens.TallContainerHeight");
         }
 
         Node shortBar = MaterialNavigationBar.CreateShort(() => selected.Value, i => selected.Value = i,
             Entries(), MaterialNavigationIconPosition.Start, MaterialShortNavigationArrangement.Centered);
         using UITest shortUi = UITest.Mount(() => Column(shortBar), new Size(480, 120));
         Assert.AreEqual(SemanticRole.Tab, shortUi.FindAccessible(SemanticRole.Tab, "Profile").Role);
-        Assert.AreEqual(MaterialNavigationBarStyles.ShortContainerHeight, UITest.BoundsOf(shortBar).Height);
+        Assert.AreEqual(MaterialNavigationBar.ContainerHeight, UITest.BoundsOf(shortBar).Height);
     }
 
     [TestMethod]
@@ -224,7 +225,7 @@ public sealed class MaterialNavigationTests
         ui.Press(Key.FromNamed(NamedKey.ArrowDown));
         Assert.AreEqual(1, selected.Value, "arrow navigation selects the next permanent destination");
         Assert.IsTrue(ui.FindAccessible(SemanticRole.Tab, "Search").Selected);
-        Assert.AreEqual(MaterialNavigationDrawerStyles.ContainerWidth, UITest.BoundsOf(drawer).Width - UITest.BoundsOf(ui.FindByText("Page")).Width);
+        Assert.AreEqual(MaterialNavigationDrawer.ContainerWidth, UITest.BoundsOf(drawer).Width - UITest.BoundsOf(ui.FindByText("Page")).Width);
     }
 
     [TestMethod]
@@ -238,9 +239,9 @@ public sealed class MaterialNavigationTests
         Rect first = UITest.BoundsOf(ui.FindByTestId("navigation-drawer-entry-0"));
         Rect label = UITest.BoundsOf(ui.FindByText(Entries()[0].Label));
 
-        Assert.AreEqual(MaterialNavigationDrawerStyles.ContainerWidth - 24, first.Width, 0.5f,
+        Assert.AreEqual(MaterialNavigationDrawer.ContainerWidth - 24, first.Width, 0.5f,
             "the item is the pill: the container's width less a 12 pixel inset on each side");
-        Assert.AreEqual(MaterialNavigationDrawerStyles.IndicatorHeight, first.Height, 0.5f);
+        Assert.AreEqual(MaterialNavigationDrawer.IndicatorHeight, first.Height, 0.5f);
         Assert.IsLessThanOrEqualTo(sheet.Right, label.Right, "the label stays inside the drawer");
         Assert.IsGreaterThanOrEqualTo(first.X, label.X, "and inside the item");
     }

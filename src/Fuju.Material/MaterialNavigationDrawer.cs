@@ -14,14 +14,6 @@ namespace Fuju.Material;
 /// <summary>Material 3 navigation drawer dimensions and styles.</summary>
 public static class MaterialNavigationDrawerStyles
 {
-    /// <summary>Modal and permanent drawer preferred width, bounded by available width.</summary>
-    public const float ContainerWidth = 360;
-    /// <summary>Destination active indicator width, bounded by the drawer width.</summary>
-    public const float IndicatorWidth = 336;
-    /// <summary>Destination active indicator height.</summary>
-    public const float IndicatorHeight = 56;
-    /// <summary>Drawer destination icon size.</summary>
-    public const float IconSize = 24;
     /// <summary>Permanent drawer surface role.</summary>
     public static readonly ColorToken PermanentContainer = MaterialColors.Surface;
     /// <summary>Modal drawer surface role.</summary>
@@ -82,6 +74,17 @@ public static class MaterialNavigationDrawerStyles
 /// <summary>Creates permanent, dismissible and modal Material 3 navigation drawers.</summary>
 public static class MaterialNavigationDrawer
 {
+    // The reference's measurements for this control: fixed values, so they sit here rather than in the styles,
+    // which draw with them. Each names the token it comes from.
+    /// <summary>Modal and permanent drawer preferred width, bounded by available width.</summary>
+    public const float ContainerWidth = 360;
+    /// <summary>Destination active indicator width, bounded by the drawer width.</summary>
+    public const float IndicatorWidth = 336;
+    /// <summary>Destination active indicator height.</summary>
+    public const float IndicatorHeight = 56;
+    /// <summary>Drawer destination icon size.</summary>
+    public const float IconSize = 24;
+
     /// <summary>Creates a permanent drawer and its content in a responsive horizontal layout.</summary>
     public static Node CreatePermanent(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries,
         Node content, Node? header = null, string accessibleName = "Primary navigation")
@@ -115,11 +118,11 @@ public static class MaterialNavigationDrawer
         {
             MaterialNavigationEntry entry = entries[i] ?? throw new ArgumentException("Destinations cannot be null.", nameof(entries));
             int index = i;
-            Node icon = entry.Icon is { } path ? Icon(path).Width(MaterialNavigationDrawerStyles.IconSize).Height(MaterialNavigationDrawerStyles.IconSize) : Stack().Width(MaterialNavigationDrawerStyles.IconSize).Height(MaterialNavigationDrawerStyles.IconSize);
+            Node icon = entry.Icon is { } path ? Icon(path).Width(MaterialNavigationDrawer.IconSize).Height(MaterialNavigationDrawer.IconSize) : Stack().Width(MaterialNavigationDrawer.IconSize).Height(MaterialNavigationDrawer.IconSize);
             // NavigationDrawer.kt: the item is the indicator — a full-width pill at least 56 tall, 16 from the icon and
             // 24 after the label — rather than a fixed-width pill beside the label.
             RowLayout row = Row(icon, Text(entry.Label).TextStyle(MaterialTypography.LabelLarge).Grow())
-                .AlignItems(Align.Center).Gap(12).Padding(new Insets(16, 0, 24, 0)).MinHeight(MaterialNavigationDrawerStyles.IndicatorHeight)
+                .AlignItems(Align.Center).Gap(12).Padding(new Insets(16, 0, 24, 0)).MinHeight(MaterialNavigationDrawer.IndicatorHeight)
                 .Foreground(selected() == index ? MaterialNavigationDrawerStyles.ActiveContent : MaterialNavigationDrawerStyles.InactiveContent)
                 .Selectable(() => selected() == index, () => select(index), enterSelects: true).Enabled(entry.IsEnabled)
                 .Style(() => MaterialNavigationDrawerStyles.Item(selected() == index))
@@ -132,7 +135,7 @@ public static class MaterialNavigationDrawer
         }
         ScrollViewNode scroll = ScrollView(body, ScrollAxes.Vertical).ScrollBars(false);
         scroll.Focusable(false);
-        return Column(scroll).AlignItems(Align.Stretch).Width(MaterialNavigationDrawerStyles.ContainerWidth)
+        return Column(scroll).AlignItems(Align.Stretch).Width(MaterialNavigationDrawer.ContainerWidth)
             .Style(modal ? MaterialNavigationDrawerStyles.ModalContainerElevation : MaterialNavigationDrawerStyles.Container)
             .Background(modal ? MaterialNavigationDrawerStyles.ModalContainer : MaterialNavigationDrawerStyles.PermanentContainer)
 
@@ -256,7 +259,7 @@ public sealed class MaterialDismissibleNavigationDrawerNode : Layout
         float minHeight = constraints.HasBoundedHeight ? constraints.MaxHeight : constraints.MinHeight;
         LayoutChild page = children[0];
         Size size = page.Measure(new Constraints(minWidth, constraints.MaxWidth, minHeight, constraints.MaxHeight));
-        float width = Math.Min(MaterialNavigationDrawerStyles.ContainerWidth, size.Width);
+        float width = Math.Min(MaterialNavigationDrawer.ContainerWidth, size.Width);
         page.Place(_frame * width, 0);
         if (children.Count > 1)
         {
@@ -457,7 +460,7 @@ internal sealed class MaterialNavigationDrawerOverlay : Layout
         Size size = constraints.Constrain(new Size(constraints.MaxWidth, constraints.MaxHeight));
         children[0].Measure(new Constraints(size.Width, size.Width, size.Height, size.Height));
         children[0].Place(0, 0);
-        float drawerWidth = Math.Min(MaterialNavigationDrawerStyles.ContainerWidth, size.Width);
+        float drawerWidth = Math.Min(MaterialNavigationDrawer.ContainerWidth, size.Width);
         children[1].Measure(new Constraints(drawerWidth, drawerWidth, size.Height, size.Height));
         float progress = Math.Clamp(Progress.Value, 0, 1);
         // LayoutChild.Place takes a logical start offset and mirrors the placement for RTL layouts.

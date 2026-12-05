@@ -238,6 +238,19 @@ change, not as a separate example.
 
 ## Phase 5 — navigation and bars
 
+### [x] Navigation family checked against its tokens, and its measurements moved out of the styles
+- Re-read `NavigationRail*.kt`, `WideNavigationRail.kt`, `NavigationBar.kt`, `ShortNavigationBar.kt` and
+  `NavigationDrawer.kt` with their token files. Three values disagreed with the tokens and are corrected:
+  the rail's between-item space is `NavigationRailBaselineItemTokens.ContainerVerticalSpace` **6** (was 4), an expanded
+  destination's inset is `NavigationRailHorizontalItemTokens.FullWidthLeadingSpace` **16** (was 20), and the bar's two
+  heights now carry the reference's own names — `ContainerHeight` **64** (`NavigationBarTokens.ContainerHeight`, the short
+  bar) and `TallContainerHeight` **80** (`TallContainerHeight`, the bar that shows labels).
+- The three navigation `…Styles` classes held some thirty measurements, against this package's own rule that a styles
+  class declares no constants. They now live on the controls (`MaterialNavigationRail`, `MaterialNavigationBar`,
+  `MaterialNavigationDrawer`), each still naming its token, and the styles classes keep only `Style` and colour members.
+  The drawer's and bar's token values were already right (`ContainerWidth` 360, indicator 336 by 56, icon 24, container
+  `CornerLargeEnd`).
+
 ### [x] Wide navigation rail
 - Reference: `WideNavigationRail.kt`, `WideNavigationRailState.kt`, `NavigationRailCollapsedTokens` and
   `NavigationRailExpandedTokens`: collapsed 96 dp on the surface role with no corner, expanded 220–360 dp on the surface
