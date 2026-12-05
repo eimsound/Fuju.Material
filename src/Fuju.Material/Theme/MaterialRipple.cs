@@ -233,8 +233,9 @@ public sealed class MaterialRipple
     /// shape exactly and the focus ring follows its outline.
     /// </summary>
     /// <remarks>
-    /// Ours: a press's growing circle is still clipped to the surface's box, because Fuju clips to a rounded rectangle and not
-    /// to a path; the layer that shows hover, press and selection — what stays visible — is exact.
+    /// Ours: a press's growing circle is not drawn on a shaped surface at all. It would have to be clipped to the shape, and
+    /// Fuju clips to a rounded rectangle rather than to a path, so drawing it clipped to the box would paint outside the
+    /// shape; the state layer carries the press instead, and it is the part that stays visible.
     /// </remarks>
     public Func<MaterialPolygon?>? Polygon { get; init; }
 
@@ -550,8 +551,12 @@ public sealed class MaterialRipple
         CornerRadii radii = ResolveRadii(canvas, size);
         MaterialPolygon? polygon = Polygon?.Invoke();
         Color color = canvas.Resolve(ContentColorSource is { } source ? source() : _color);
-        for (int i = 0; i < _ripples.Count; i++)
-            DrawRipple(canvas, bounds, radii, color, size, _ripples[i]);
+        // A shaped surface shows its press as the state layer alone: the growing circle would have to be clipped to the shape,
+        // and nothing may be drawn outside it, so what cannot be clipped is not drawn. Everything painted here is inside the
+        // shape, and the layer is what stays visible in any case.
+        if (polygon is null)
+            for (int i = 0; i < _ripples.Count; i++)
+                DrawRipple(canvas, bounds, radii, color, size, _ripples[i]);
         DrawStateLayer(canvas, bounds, radii, color, size, polygon);
         DrawFocusRing(canvas, bounds, radii, _focusRing.Value, polygon);
     }

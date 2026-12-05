@@ -461,6 +461,13 @@ public sealed class MaterialShapesTests
             "hovering shows the state layer over the shape");
         Assert.AreEqual(rest[(int)bounds.X + 10, (int)bounds.Y + 10], hovered[(int)bounds.X + 10, (int)bounds.Y + 10],
             "and not over the box's corner, which is outside the shape");
+
+        // Pressing shows the same layer: nothing is drawn outside the shape to be clipped, so the corner stays clear.
+        ui.Click(clickable);
+        ui.RunUntilIdle();
+        Image pressed = ui.Capture();
+        Assert.AreEqual(rest[(int)bounds.X + 10, (int)bounds.Y + 10], pressed[(int)bounds.X + 10, (int)bounds.Y + 10],
+            "a press paints nothing outside the shape");
     }
 }
 
