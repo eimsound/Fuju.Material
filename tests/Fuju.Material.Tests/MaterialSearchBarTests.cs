@@ -483,6 +483,7 @@ public sealed class MaterialSearchBarTests
     [TestMethod]
     public void TheMorphingSearchBarKeepsOneFieldForBothStates()
     {
+        AppTheme.ReducesMotion = true;
         string query = string.Empty;
         var search = MaterialSearchBar.SearchBar(() => query, value => query = value, "Search", static _ => { },
             () => Column(Text("One")));
@@ -500,6 +501,9 @@ public sealed class MaterialSearchBarTests
         Assert.AreEqual(1, ui.Host.OverlayRoots.Length, "opening shows one surface over the page");
         Assert.AreSame(search.Field, search.Field.Parent!.Children[0], "the same field node moves into the grown surface");
         Assert.IsTrue(search.Field.IsFocused, "and takes the focus, so typing goes on where it left off");
+        Assert.AreEqual(1f, search.Progress, 0.001f, "it grows all the way to the window");
+        Assert.AreEqual(ui.Host.Size.Width, search.Field.Parent!.Bounds.Width, 1f,
+            "the grown surface spans the window, and the field with it");
 
         ui.Type("ab");
         ui.RunUntilIdle();
@@ -520,6 +524,7 @@ public sealed class MaterialSearchBarTests
     [TestMethod]
     public void EscapeClosesTheMorphingSearchBar()
     {
+        AppTheme.ReducesMotion = true;
         var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
             () => Column(Text("One")));
         using var ui = UITest.Mount(() => Stack(search).Padding(16).Theme(MaterialTheme.Light), new Size(600, 400));

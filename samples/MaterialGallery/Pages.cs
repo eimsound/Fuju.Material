@@ -731,72 +731,118 @@ sealed partial class SearchPage : Component
     private MaterialFullScreenSearchSession? _containedSession;
     private readonly MaterialSearchBarState _searchState = new();
 
-    protected override Node Build() => Sections(Example("SearchBar (morphing)",
-        Column(
-            Text("SearchBar.kt's SearchBar: the field itself grows into a search view that fills the window and squares off "
-                + "from its 28 dp corner, then shrinks back. One field serves both states, so what you type while it opens "
-                + "stays typed; Escape closes it.").Wrap(),
-            MaterialSearchBar.SearchBar(() => Query, value => Query = value, "Search example", value => Selected = value,
-                () => Dynamic(() => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
-                    .Select(name => MaterialButton.Text(name, () => Selected = name)).ToArray())))
-                .Width(320),
-            Text(() => Selected.Length == 0 ? "Focus the field to open the search." : $"Selected: {Selected}")).Gap(12)),
-        Example("DockedSearchBarWithGap",
-        Column(MaterialSearchBar.DockedSearchBarWithGap(() => Query, value => Query = value, "Search example", value => Selected = value,
-                () => Dynamic(() => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
-                    .Select(name => MaterialButton.Text(name, () => Selected = name)).ToArray())))
-                .Width(320),
-            Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}")).Gap(12)),
-        Example("DockedSearchBar (one surface)", Column(
-            Text("SearchBar.kt's DockedSearchBar: the field and a bounded table share one container — a 28 dp corner, a divider "
-                + "in the outline role, and a table between 240 dp and two thirds of the window, 360 to 720 dp wide.").Wrap(),
-            MaterialSearchBar.DockedSearchBar(() => Query, value => Query = value, "Docked search", value => Selected = value,
-                () => Dynamic(() => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
-                    .Select(name => MaterialListItem.Create(
-                        Text(name).TextStyle(MaterialTypography.BodyLarge),
-                        leading: Stack().Width(40).Height(40).CornerRadius(8).Background(MaterialColors.SecondaryContainer),
-                        supporting: Text("Song · artist"),
-                        trailing: Icon(Icons.PlayArrow).Width(24).Height(24)))
-                    .ToArray())))
-                .AlignSelf(Align.Start),
-            Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}")).Gap(12).AlignItems(Align.Stretch)),
-        Example("Search bar driven by a state", Column(
-            Text("The bar's expansion can belong to the caller: Expand, Collapse and Toggle move it, and the bar reports back "
-                + "the value it has reached.").Wrap(),
-            Row(
-                MaterialButton.FilledTonal("Expand", () => _searchState.Expand()).TestId("search-expand"),
-                MaterialButton.Outlined("Collapse", () => _searchState.Collapse()).TestId("search-collapse"),
-                MaterialButton.Text("Toggle", () => _searchState.Toggle()).TestId("search-toggle")).Gap(8),
-            MaterialSearchBar.Create(() => Query, value => Query = value, "Search example", value => Selected = value,
-                () => Dynamic(() => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
-                    .Select(name => MaterialButton.Text(name, () => Selected = name)).ToArray())),
-                _searchState).Width(420).AlignSelf(Align.Start),
-            Text(() => $"{_searchState.CurrentValue}{(_searchState.IsAnimating ? ", moving" : "")}"))
-            .Gap(12).AlignItems(Align.Stretch)),
-        Example("Contained search", Column(
-            Text("The same editor and results, contained by the window's margins in a rounded container over the dimmed page.").Wrap(),
-            MaterialButton.Outlined("Open contained search", () =>
-            {
-                if (_containedSession is { IsOpen: true }) return;
-                _containedSession = MaterialFullScreenSearch.Show(WindowHost.Current!, () => Query, value => Query = value,
-                    () => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
-                        .Select(name => MaterialButton.Text(name, () =>
-                        {
-                            Selected = name;
-                            _containedSession?.Close();
-                        })).ToArray()), MaterialFullScreenSearch.Expansion.Contained);
-            }).TestId("open-contained-search")).Gap(8).AlignItems(Align.Start)),
-        Example("Full-screen search", MaterialButton.Filled("Open full-screen search", () =>
+    /// <summary>
+    /// The rows every bar on this page shows, filtered by the query, with a row closing whichever search opened it.
+    /// </summary>
+    private Node Results(Action? picked = null) => Dynamic(() =>
+    {
+        string[] matches = Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase)).ToArray();
+        // The reference never leaves an empty table: a search with no matches says so.
+        if (matches.Length == 0)
         {
-            if (_fullScreenSession is { IsOpen: true }) return;
-            _fullScreenSession = MaterialFullScreenSearch.Show(WindowHost.Current!, () => Query, value => Query = value,
-                () => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
-                    .Select(name => MaterialButton.Text(name, () =>
-                    {
-                        Selected = name;
-                        _fullScreenSession?.Close();
-                    })).ToArray()));
-        })));
+            return Text($"No matches for \"{Query}\".").Wrap().Padding(16)
+                .Foreground(MaterialColors.OnSurfaceVariant);
+        }
+
+        return Column(matches.Select(name => MaterialListItem.Create(
+                Text(name).TextStyle(MaterialTypography.BodyLarge),
+                leading: Stack().Width(40).Height(40).CornerRadius(8).Background(MaterialColors.SecondaryContainer),
+                supporting: Text("Topic"),
+                trailing: Text("Open").TextStyle(MaterialTypography.LabelMedium)
+                    .Foreground(MaterialColors.OnSurfaceVariant))
+            .Clickable(() =>
+            {
+                Selected = name;
+                picked?.Invoke();
+            })).ToArray());
+    });
+
+    private static Node Note(string text) => Text(text).Wrap().Foreground(MaterialColors.OnSurfaceVariant);
+
+    protected override Node Build() => Sections(
+        Example("SearchBar",
+            Column(
+                Note("The bar in the page. The field itself grows into a search view that fills the window and squares off "
+                    + "from its 28 dp corner, then shrinks back when Escape is pressed. It is one field the whole time, so "
+                    + "nothing typed while it opens is lost."),
+                MaterialSearchBar.SearchBar(() => Query, value => Query = value, "Search", value => Selected = value,
+                        () => Results())
+                    .Width(320).AlignSelf(Align.Start),
+                Text(() => Selected.Length == 0 ? "Click the field to search." : $"Selected: {Selected}"))
+                .Gap(12).AlignItems(Align.Stretch)),
+
+        Example("DockedSearchBar",
+            Column(
+                Note("The bar that stays put: field, divider and a bounded table inside one container. The table runs from "
+                    + "240 dp to two thirds of the window, and the bar from 360 to 720 dp wide."),
+                MaterialSearchBar.DockedSearchBar(() => Query, value => Query = value, "Search", value => Selected = value,
+                        () => Results())
+                    .AlignSelf(Align.Start),
+                Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}"))
+                .Gap(12).AlignItems(Align.Stretch)),
+
+        Example("DockedSearchBarWithGap",
+            Column(
+                Note("The field with its own surface and a separate table hanging 2 dp below it, cornered 12 dp rather than "
+                    + "28, and never taller than half the window."),
+                MaterialSearchBar.DockedSearchBarWithGap(() => Query, value => Query = value, "Search",
+                        value => Selected = value, () => Results())
+                    .Width(320).AlignSelf(Align.Start),
+                Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}"))
+                .Gap(12).AlignItems(Align.Stretch)),
+
+        Example("TopSearchBar",
+            Column(
+                Note("A search field in an app bar row, with the bar's own navigation and actions beside it."),
+                MaterialSearchBar.TopSearchBar(() => Query, value => Query = value, "Search", value => Selected = value,
+                    () => Results(),
+                    navigation: MaterialIconButton.Standard("Back", Icons.ArrowBack, static () => { }),
+                    actions: Row(
+                        MaterialIconButton.Standard("Voice", Icons.Mic, static () => { }),
+                        MaterialIconButton.Standard("More", Icons.MoreVert, static () => { })).Gap(4))
+                    .AlignSelf(Align.Stretch),
+                Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}"))
+                .Gap(12).AlignItems(Align.Stretch)),
+
+        Example("Expansion as a fraction",
+            Column(
+                Note("A bar's expansion belongs to its caller: Expand, Collapse and Toggle move it, and SnapTo takes a "
+                    + "fraction — a bar rests on whichever value the fraction is nearest, as the reference's does."),
+                Row(
+                    MaterialButton.FilledTonal("Expand", () => _searchState.Expand()).TestId("search-expand"),
+                    MaterialButton.Outlined("Collapse", () => _searchState.Collapse()).TestId("search-collapse"),
+                    MaterialButton.Text("Toggle", () => _searchState.Toggle()).TestId("search-toggle"),
+                    MaterialButton.Text("Half way", () => _searchState.SnapTo(0.5f)).TestId("search-half"))
+                    .Gap(8),
+                MaterialSearchBar.DockedSearchBar(() => Query, value => Query = value, "Search", value => Selected = value,
+                        () => Results(), _searchState)
+                    .Width(420).AlignSelf(Align.Start),
+                Text(() => $"{_searchState.CurrentValue}{(_searchState.IsAnimating ? ", moving" : "")}"))
+                .Gap(12).AlignItems(Align.Stretch)),
+
+        Example("Contained search",
+            Column(
+                Note("An open search that keeps the window's margins: a rounded container over the dimmed page, its field and "
+                    + "results inside it."),
+                MaterialButton.Outlined("Open contained search", () =>
+                {
+                    if (_containedSession is { IsOpen: true })
+                        return;
+                    _containedSession = MaterialFullScreenSearch.Show(WindowHost.Current!, () => Query, value => Query = value,
+                        () => Results(() => _containedSession?.Close()),
+                        MaterialFullScreenSearch.Expansion.Contained);
+                }).TestId("open-contained-search")).Gap(12).AlignItems(Align.Start)),
+
+        Example("Full-screen search",
+            Column(
+                Note("The same search with no margins at all, covering the window until Escape or a result closes it."),
+                MaterialButton.Filled("Open full-screen search", () =>
+                {
+                    if (_fullScreenSession is { IsOpen: true })
+                        return;
+                    _fullScreenSession = MaterialFullScreenSearch.Show(WindowHost.Current!, () => Query, value => Query = value,
+                        () => Results(() => _fullScreenSession?.Close()));
+                }).TestId("open-full-search")).Gap(12).AlignItems(Align.Start)));
 }
 
 sealed partial class RailPage : Component

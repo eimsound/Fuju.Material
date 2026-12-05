@@ -14,10 +14,14 @@ namespace Fuju.Material;
 /// to the field when it closes.
 /// </summary>
 /// <remarks>
+/// <para>
 /// One field serves both states, as it does in SearchBar.kt: opening moves the field into the grown surface and closing
-/// moves it back, so its text, caret and input-method state carry across. The surface keeps the field's 28 dp corner while
-/// it is closed and squares off as it covers the window, painting the corner from the expansion's progress; the results
-/// fade in on <c>AnimationForContentFadeInSpec</c> and out on <c>AnimationForContentFadeOutSpec</c>.
+/// moves it back, so its text, caret and input-method state carry across.
+/// </para>
+/// <para>
+/// The surface keeps the field's 28 dp corner while it is closed and squares off as it covers the window, painting the
+/// corner from the expansion's progress, and the results fade in once that expansion is under way.
+/// </para>
 /// </remarks>
 public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
 {
@@ -25,11 +29,14 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
     private readonly Action<string> _onSubmit;
     private readonly Signal<string> _boundQuery;
     private readonly Node _lead;
+    private Animated<float>? _progress;
+    private Effect? _effect;
     private MorphSurface? _surface;
     private Node? _overlay;
     private Rect _collapsed;
+    private float _shown;
+    private long _startsAt = -1;
     private bool _closing;
-    private bool _focusPending;
 
     internal MaterialSearchBarMorphNode(Func<string> query, Action<string> onQueryChanged, string name,
         Action<string> onSubmit, Func<Node> results, MaterialSearchBarState? state)
@@ -75,6 +82,9 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
     /// <summary>Whether the search is open, or opening.</summary>
     public bool IsExpanded => State.TargetValue == MaterialSearchBarValue.Expanded;
 
+    /// <summary>How far the search has grown, from 0 at the field to 1 covering the window.</summary>
+    public float Progress => _shown;
+
     /// <summary>Opens the search into a search view.</summary>
     public void Expand() => State.Expand();
 
@@ -85,41 +95,63 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
     {
         if (expanded)
             Open();
-        else
-            _ = Close();
+
+        if (WindowHost is not { } host || _progress is null)
+        {
+            InvalidateLayout();
+            return;
+        }
+
+        // Source: SearchBar.kt, the bar's expansion: one tween each way, emphasized in and a fast settle out, started after
+        // MotionTokens.DurationShort2 as the docked bar's transitions are.
+        _closing = !expanded;
+        if (host.Clock.ReducesMotion)
+        {
+            _progress.SnapTo(expanded ? 1 : 0);
+            _shown = _progress.Value;
+            FinishIfClosed();
+            InvalidateLayout();
+            return;
+        }
+
+        _startsAt = host.Clock.Now.Ticks + MaterialMotion.Short2.Ticks;
+        host.WakeAt(this, TimeSpan.FromTicks(_startsAt));
     }
 
+    /// <summary>Turns the search into a search view over the window, taking its one field with it.</summary>
     private void Open()
     {
         if (_overlay is not null || WindowHost is not { } host || !IsMounted)
             return;
 
         _collapsed = AbsoluteBounds(this);
-        // The bar releases the field before the grown surface takes it: Detach clears the parent and ReplaceChildren drops the
-        // slot, since a node left in the array but unmounted would be painted without a host.
+        // The bar releases the field before the grown surface takes it: Detach clears the parent and ReplaceChildren drops
+        // the slot, since a node left in the array but unmounted would be painted without a host.
         Detach(Field);
         ReplaceChildren([_lead]);
         _lead.IsVisible = false;
-        _surface = new MorphSurface(Field, Results, MaterialSearchBarDefaults.DockedCorner);
-        _overlay = new MorphLayout(_surface, _collapsed, host, this);
+        _surface = new MorphSurface(Field, Results, MaterialSearchBarDefaults.DockedCorner, () => _shown)
+        {
+            // The field takes focus once the overlay has laid it out, which is the first frame after it moved there.
+            FirstLayout = () => Field.Focus(),
+        };
+        _overlay = new MorphLayout(_surface, _collapsed, host, () => _shown);
         host.ShowOverlay(_overlay, modal: true);
         // The field is focused once its new tree has mounted: a detached field must not hold focus while it is painted.
-        _focusPending = true;
         host.WakeAt(this, host.Clock.Now);
     }
 
-    private async Task Close()
+    /// <summary>Puts the field back in the page once the search has shrunk to it.</summary>
+    private void FinishIfClosed()
     {
-        if (_surface is null || _overlay is null || _closing)
+        if (!_closing || _shown > 0.001f)
             return;
-        _closing = true;
-        bool finished = await _surface.Close();
-        _closing = false;
-        if (!finished || _overlay is null || WindowHost is not { } host)
+        if (_surface is not { } surface || _overlay is null || WindowHost is not { } host)
             return;
 
-        _surface.Detach(Field);
-        _surface.ReplaceChildren(default);
+        _closing = false;
+        surface.Detach(Field);
+        surface.ReplaceChildren(default);
         AddChild(Field);
         _lead.IsVisible = true;
         InvalidateLayout();
@@ -134,8 +166,6 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
     {
         _boundQuery.Value = value;
         _onQueryChanged(value);
-        if (Field.IsFocused)
-            State.Expand();
     }
 
     private void SetBoundQuery(string? value)
@@ -167,21 +197,51 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
         }
     }
 
-    /// <summary>Focuses the field once the overlay it moved into has mounted.</summary>
+    /// <summary>Starts the growth or the shrink once its delay has passed, and focuses the field once it has moved.</summary>
     bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
     {
-        if (!_focusPending)
+        if (_startsAt < 0 || now.Ticks < _startsAt || _progress is null)
             return false;
-        _focusPending = false;
-        if (Field.IsMounted)
-            Field.Focus();
+        _startsAt = -1;
+        _ = _progress.AnimateTo(IsExpanded ? 1 : 0, reduceMotion
+            ? new Motion(TimeSpan.Zero)
+            : IsExpanded
+                ? new Motion(MaterialMotion.Long4, MaterialMotion.EmphasizedDecelerate)
+                : new Motion(MaterialMotion.Medium3, Easing.CubicBezier(0f, 1f, 0f, 1f))); // Source: SearchBar.kt, AnimationExitEasing.
         return false;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnMount()
+    {
+        _shown = State.Progress;
+        _progress = Animated.Create(_shown, WindowHost?.Clock);
+        _effect = Effect.Start(() =>
+        {
+            if (_progress is null)
+                return;
+            bool moved = Math.Abs(_progress.Value - _shown) > 0.0001f;
+            _shown = _progress.Value;
+            State.Advance(_shown);
+            if (moved)
+            {
+                // The grown surface is not a descendant of the bar, so it is invalidated with it while the search moves.
+                _surface?.Invalidate();
+                InvalidateLayout();
+            }
+
+            FinishIfClosed();
+        });
     }
 
     /// <inheritdoc/>
     protected override void OnUnmount()
     {
         State.TargetChanged -= OnTargetChanged;
+        _effect?.Dispose();
+        _effect = null;
+        _progress?.Stop();
+        _progress = null;
         if (_overlay is not null && WindowHost is { } host)
         {
             if (Field.Parent is { } owner && owner != this)
@@ -218,8 +278,7 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
             }
         }
 
-        // With the search open the field lives in the grown surface; the bar keeps its place in the page, and the surface
-        // paints the container it has taken over.
+        // With the search open the field lives in the grown surface, which paints the container the bar handed over.
         return size;
     }
 
@@ -252,20 +311,22 @@ internal sealed class MorphLayout : Layout
     private readonly Rect _from;
     private readonly WindowHost _host;
     private readonly MorphSurface _surface;
+    private readonly Func<float> _progress;
 
-    internal MorphLayout(MorphSurface surface, Rect from, WindowHost host, MaterialSearchBarMorphNode owner)
+    internal MorphLayout(MorphSurface surface, Rect from, WindowHost host, Func<float> progress)
     {
         _from = from;
         _host = host;
         _surface = surface;
+        _progress = progress;
         AddChild(surface);
-        this.Background(MaterialColors.Scrim).Opacity(() => 0.32f * Math.Clamp(owner.State.Progress, 0, 1));
+        this.Background(MaterialColors.Scrim).Opacity(() => 0.32f * Math.Clamp(_progress(), 0, 1));
     }
 
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         Size size = constraints.Constrain(new Size(_host.Size.Width, _host.Size.Height));
-        float progress = Math.Clamp(_surface.Progress, 0, 1);
+        float progress = Math.Clamp(_progress(), 0, 1);
         float x = Lerp(_from.X, 0, progress);
         float y = Lerp(_from.Y, 0, progress);
         float width = Lerp(_from.Width, size.Width, progress);
@@ -278,76 +339,50 @@ internal sealed class MorphLayout : Layout
     private static float Lerp(float from, float to, float amount) => from + ((to - from) * amount);
 }
 
-/// <summary>The surface a search grows into: its field, and the results beneath it fading in.</summary>
+/// <summary>
+/// The surface a search grows into: the field at the top, the results beneath it, and the container both sit on, its corner
+/// closing from 28 dp to square as the search carries it over the window.
+/// </summary>
 internal sealed class MorphSurface : Layout
 {
     private const int FieldIndex = 0, ResultsIndex = 1;
     private readonly float _collapsedCorner;
-    private readonly Signal<float> _content = new(0);
-    private Animated<float>? _progress;
-    private Animated<float>? _contentAnimation;
-    private Effect? _effect;
+    private readonly Func<float> _progress;
 
-    internal MorphSurface(Node field, Node results, float collapsedCorner)
+    internal MorphSurface(Node field, Node results, float collapsedCorner, Func<float> progress)
     {
         _collapsedCorner = collapsedCorner;
-        results.Opacity(() => Math.Clamp(_content.Value, 0, 1));
+        _progress = progress;
         AddChild(field);
         AddChild(results);
     }
 
-    /// <summary>How far the surface has grown: 0 at the field's own bounds, 1 filling the window.</summary>
-    internal float Progress => _progress?.Value ?? 1;
+    /// <summary>Runs once, on the first layout, which is when the field it holds has bounds to be focused with.</summary>
+    internal Action? FirstLayout { get; set; }
+
+    /// <summary>How far the search has grown: 0 at the field's own bounds, 1 filling the window.</summary>
+    internal float Progress => Math.Clamp(_progress(), 0, 1);
+
+    /// <summary>
+    /// How visible the results are. The reference fades them in after the growth has started and out as it closes
+    /// (AnimationForContentFadeInSpec and FadeOutSpec); the fade here rides the growth's own timeline, showing from a third
+    /// of the way there, since both are driven by the one expansion the caller can also steer.
+    /// </summary>
+    private float Content => Math.Clamp((Progress - 0.33f) / 0.67f, 0, 1);
 
     internal void Add(Node field) => AddChild(field);
+
+    /// <summary>Repaints the surface while the search it belongs to moves.</summary>
+    internal void Invalidate()
+    {
+        InvalidateLayout();
+        InvalidatePaint();
+    }
 
     internal void Release(Node field)
     {
         Detach(field);
         ReplaceChildren(default);
-    }
-
-    /// <summary>Grows the surface and fades the results in.</summary>
-    internal async Task<bool> Open()
-    {
-        if (_progress is null || _contentAnimation is null)
-            return true;
-        // Source: SearchBar.kt, AnimationForContentFadeInSpec: 100 ms, standard accelerate, after a 50 ms delay the fade
-        // is started with rather than waited on, since the growth already holds it back for its first frames.
-        _ = _contentAnimation.AnimateTo(1, new Motion(MaterialMotion.Short2, MaterialMotion.StandardAccelerate));
-        return await _progress.AnimateTo(1, MaterialMotion.SpatialDefault);
-    }
-
-    /// <summary>Shrinks it back to the field and fades the results out.</summary>
-    internal async Task<bool> Close()
-    {
-        if (_progress is null || _contentAnimation is null)
-            return true;
-        // Source: SearchBar.kt, AnimationForContentFadeOutSpec: 100 ms, standard decelerate.
-        _ = _contentAnimation.AnimateTo(0, new Motion(MaterialMotion.Short2, MaterialMotion.StandardDecelerate));
-        return await _progress.AnimateTo(0, MaterialMotion.SpatialFast);
-    }
-
-    protected override void OnMount()
-    {
-        _progress = Animated.Create(0, WindowHost?.Clock);
-        _contentAnimation = Animated.Create(0, WindowHost?.Clock);
-        _effect = Effect.Start(() =>
-        {
-            _content.Value = _contentAnimation!.Value;
-            InvalidateLayout();
-            InvalidatePaint();
-        });
-    }
-
-    protected override void OnUnmount()
-    {
-        _effect?.Dispose();
-        _effect = null;
-        _progress?.Stop();
-        _progress = null;
-        _contentAnimation?.Stop();
-        _contentAnimation = null;
     }
 
     /// <inheritdoc/>
@@ -356,9 +391,9 @@ internal sealed class MorphSurface : Layout
         Size size = Bounds.Size;
         if (size.Width <= 0 || size.Height <= 0)
             return;
-        float corner = _collapsedCorner * (1 - Math.Clamp(Progress, 0, 1));
         context.FillQuad(new Rect(0, 0, size.Width, size.Height),
-            context.Theme.Get(MaterialColors.SurfaceContainerHigh), default, default, new CornerRadii(corner));
+            context.Theme.Get(MaterialSearchBarDefaults.ContainerColor), default, default,
+            new CornerRadii(_collapsedCorner * (1 - Progress)));
     }
 
     /// <inheritdoc/>
@@ -366,12 +401,19 @@ internal sealed class MorphSurface : Layout
     {
         Size size = constraints.Constrain(new Size(constraints.MaxWidth, constraints.MaxHeight));
         float field = MaterialSearchBarDefaults.InputFieldHeight;
-        float top = MaterialSearchBarDefaults.VerticalPadding * Math.Clamp(Progress, 0, 1);
+        float top = MaterialSearchBarDefaults.VerticalPadding * Progress;
         children[FieldIndex].Measure(Constraints.Tight(new Size(size.Width, field)));
         children[FieldIndex].Place(0, top);
         float resultsTop = Math.Min(size.Height, top + field);
         children[ResultsIndex].Measure(Constraints.Tight(new Size(size.Width, Math.Max(0, size.Height - resultsTop))));
         children[ResultsIndex].Place(0, resultsTop);
+        children[ResultsIndex].Node.Opacity(Content);
+        if (size.Width > 0 && size.Height > 0 && FirstLayout is { } first)
+        {
+            FirstLayout = null;
+            first();
+        }
+
         return size;
     }
 }
