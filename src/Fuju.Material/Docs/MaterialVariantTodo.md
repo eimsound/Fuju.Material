@@ -554,36 +554,37 @@ is built; this list is what to add to the Gallery once it exists.
 
 | Page | Shown | Still owed |
 |---|---|---|
-| Buttons | five treatments, disabled, toggle, XS–XL sizes, square shape | — |
-| Button groups | standard, standard with overflow, connected toggles | connected overflow (not implemented) |
+| Buttons | five treatments, disabled, toggle, XS–XL sizes, square shape, shaped toggles | — |
+| Button groups | standard, standard with overflow, connected toggles, connected overflow | — |
 | Split buttons | menu, controlled trailing action, five sizes | — |
 | Icon buttons | standard/filled/outlined, toggle, XS–XL sizes, narrow/uniform/wide, square | — |
-| FAB | small/standard/medium/large, primary/secondary/tertiary presets, extended sizes, collapse | scroll-driven transform (not implemented) |
+| FAB | small/standard/medium/large, primary/secondary/tertiary presets, extended sizes, collapse, shaped FABs | scroll-driven transform (not implemented) |
 | FAB menu | expandable menu, controlled state | — |
-| Menus | baseline dropdown, vibrant, checkable rows | group headings (not implemented) |
+| Menus | baseline dropdown, vibrant, checkable rows | group headings (waiting on the Fuju menu-label change) |
 | Toolbars | docked standard/vibrant, floating horizontal/vertical, with-FAB, scroll collapse | — |
 | Segmented | single choice, multiple choices | — |
-| Choice controls (checkbox, radio, switch) | two-state, mixed, disabled, switch icons | checkbox error state (not implemented) |
+| Choice controls (checkbox, radio, switch) | two-state, mixed, invalid, disabled, switch icons | — |
 | Chips | assist, suggestion, filter, removable input, elevated three | — |
-| Sliders | continuous, discrete, range, vertical, centered, XS–XL sizes, a caller's own geometry with two probes driving the handle's length and the track's thickness live, inset icon, value label, disabled (continuous with an icon, discrete, range and centred) | — |
+| Sliders | continuous, discrete, range, vertical, centered, XS–XL sizes, a caller's own geometry with two probes driving the handle's length and the track's thickness live, inset icon, value label, disabled (continuous with an icon, discrete, range and centred) | custom thumb and track painters (not implemented) |
 | Text fields | filled, outlined with adornments, error, multiline, read-only, counter, label above, secure field, exposed dropdown | — |
-| Search | docked suggestions, full-screen | docked/top bars, contained expanded (not implemented) |
+| Search | `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, a state-driven bar, contained and full-screen | — |
 | Time picker | clock and input in 12/24 hour, dialog draft | scroll picker (not implemented) |
 | Date picker | single and range, text input, docked, modal | range text input, full-screen dialog |
 | Navigation bar | standard and short, labels-for-selection, responsive arrangements | — |
-| Navigation rail | collapsed, animated, expanded, modal expanded | wide rail (not implemented) |
+| Navigation rail | collapsed, animated, expanded, wide with a state, modal expanded | — |
 | Navigation drawer | permanent, dismissible, modal | drag gestures |
-| App bars | small, medium flexible with two titles, large flexible, search | centred small, row/column (not implemented) |
+| App bars | small, small centred, medium flexible with two titles, large flexible, search, row and column | — |
 | Scaffold | app bar, content, bottom bar, FAB and a toggled snackbar laid out together | — |
 | Tabs | primary fixed and scrollable secondary, icon and label | — |
-| Dividers, badges, cards, lists | every form the factories produce | — |
-| Surfaces | fill and paired content role, three shapes and a border, tonal levels 1/3/5, clickable, selectable | — |
-| Progress | determinate/indeterminate, linear/circular, wavy | variable thickness (not implemented) |
+| Dividers, badges, cards, lists | every form the factories produce, and swipe-to-dismiss rows | — |
+| Surfaces | fill and paired content role, three shapes and a border, tonal levels 1/3/5, clickable, selectable, drawn as polygons | — |
+| Shapes | the thirty-five polygons, morphing between pairs, shaped surfaces | — |
+| Progress | determinate/indeterminate, linear/circular, wavy, a thickness the caller sets | — |
 | Loading indicator | contained/uncontained, determinate/indeterminate | — |
 | Tooltips | plain, rich with action | — |
 | Snackbar | timed, action, dismiss | — |
 | Dialogs | basic, full-screen | unsaved-changes guard |
-| Sheets | standard bottom sheet, modal bottom sheet, standard side sheet, modal side sheet | drag handle on the modal sheet |
+| Sheets | standard bottom sheet, modal bottom sheet (with its drag handle), standard side sheet, modal side sheet, a shaped sheet | — |
 | Carousel | snap, uncontained, multi-browse, centered hero, narrow viewport | parallax, mixed-aspect, full-screen (not implemented) |
 
 ## Decisions on record
