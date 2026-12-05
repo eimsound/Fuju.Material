@@ -154,4 +154,34 @@ public sealed class MaterialBadgeDividerListTests
         Pixel settled = ui.Capture()[(int)point.X, (int)point.Y];
         Assert.AreEqual(first, settled, "the hover state layer snaps instead of transitioning over 15 ms");
     }
+
+    [TestMethod]
+    public void ABadgeShowsFourCharactersAtMost()
+    {
+        Node small = MaterialBadge.Content("12");
+        Node big = MaterialBadge.Number(1234);
+        Node longText = MaterialBadge.Content("Pending");
+        using var ui = UITest.Mount(() => Column(small, big, longText), new Size(200, 120));
+        ui.RunUntilIdle();
+
+        Assert.AreEqual("12", ui.FindAllContainingText("12")[0].Content, "a short value is shown as it is");
+        Assert.AreEqual("999+", ui.FindAllContainingText("999+")[0].Content,
+            "a count past 999 shows three digits and a plus, as the spec's example does");
+        Assert.AreEqual("Pen+", ui.FindAllContainingText("Pen+")[0].Content,
+            "a longer text keeps three characters and a plus, so a badge never passes four characters");
+    }
+
+    [TestMethod]
+    public void ASingleChoiceListAnnouncesRadioButtons()
+    {
+        Node radio = MaterialListItem.Radio(Text("Comfortable"), static () => true, static _ => { });
+        Node check = MaterialListItem.Selectable(Text("Grid"), static () => true, static _ => { });
+        using var ui = UITest.Mount(() => Column(radio, check), new Size(320, 200));
+        ui.RunUntilIdle();
+
+        Assert.IsNotNull(ui.FindAccessible(SemanticRole.RadioButton, "Comfortable").Node,
+            "a single choice is announced as a radio button");
+        Assert.IsNotNull(ui.FindAccessible(SemanticRole.CheckBox, "Grid").Node,
+            "and an independent option stays a check box");
+    }
 }

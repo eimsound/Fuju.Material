@@ -311,4 +311,25 @@ public sealed class MaterialProgressTests
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.AreEqual(0, allocated, "warmed animation frames allocate nothing");
     }
+
+    [TestMethod]
+    public void AThickerProgressIndicatorPaintsAndMeasuresItsThickness()
+    {
+        MaterialProgressNode thick = MaterialProgress.Linear(() => 0.5).SetThickness(8);
+        using var ui = UITest.Mount(() => Column(thick).Theme(MaterialTheme.Light), new Size(320, 40));
+        ui.RunUntilIdle();
+
+        Rect bounds = UITest.BoundsOf(thick);
+        Assert.AreEqual(8f, bounds.Height, 0.5f, "a flat linear indicator is as thick as it was told");
+        Image shot = ui.Capture();
+        Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary));
+        int painted = 0;
+        for (int y = (int)bounds.Y; y < (int)bounds.Bottom; y++)
+        {
+            if (Pixel.Distance(active, shot[(int)bounds.X + 20, y]) < 6)
+                painted++;
+        }
+
+        Assert.AreEqual(8, painted, "and it paints those 8 pixels across, not the default 4");
+    }
 }

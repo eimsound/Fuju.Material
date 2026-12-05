@@ -9,6 +9,12 @@ namespace Fuju.Material;
 /// <summary>Material 3 status badges and logical top-end badge attachment.</summary>
 public static class MaterialBadge
 {
+    /// <summary>
+    /// The most characters a badge shows, four: the official badges spec states the limit and its example for a count
+    /// that outgrows it is "999+". Ours: the pinned source's <c>Badge</c> takes arbitrary content and states no limit.
+    /// </summary>
+    public const int MaxLength = 4;
+
     /// <summary>Creates the small, decorative status dot.</summary>
     public static Node Dot() => Stack().Width(MaterialBadgeTokens.Size).Height(MaterialBadgeTokens.Size)
         .Background(MaterialBadgeTokens.Container).CornerRadius(MaterialShapes.Full);
@@ -27,6 +33,28 @@ public static class MaterialBadge
         return Dynamic(() => BuildContent(value()));
     }
 
+    /// <summary>Creates a count badge, which shows "999+" once the count outgrows four characters.</summary>
+    /// <param name="count">The count; tracked.</param>
+    public static Node Number(Func<int> count)
+    {
+        ArgumentNullException.ThrowIfNull(count);
+        return Content(() => Format(count()));
+    }
+
+    /// <summary>Creates a count badge for a count that does not change.</summary>
+    /// <param name="count">The count.</param>
+    public static Node Number(int count) => Content(Format(count));
+
+    /// <summary>A count as a badge shows it: three digits and a plus past 999, as the spec's example does.</summary>
+    private static string Format(int count) => count > 999 ? "999+" : count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The text a badge shows for a value: the value itself up to four characters, else its first three and a plus, so the
+    /// badge never grows past the four characters the spec allows.
+    /// </summary>
+    private static string Shorten(string value) =>
+        value.Length <= MaxLength ? value : string.Concat(value.AsSpan(0, MaxLength - 1), "+");
+
     /// <summary>Places a badge at the anchor's logical top-end corner, preserving anchor measurement.</summary>
     public static Node Attached(Node anchor, Node badge)
     {
@@ -36,7 +64,7 @@ public static class MaterialBadge
     }
 
     private static Node BuildContent(string value) =>
-        Text(value).TextStyle(MaterialTypography.LabelSmall).Foreground(MaterialBadgeTokens.Content)
+        Text(Shorten(value)).TextStyle(MaterialTypography.LabelSmall).Foreground(MaterialBadgeTokens.Content)
             .Padding(new Insets(MaterialBadgeTokens.HorizontalPadding, 0))
             .MinWidth(MaterialBadgeTokens.LargeSize).MinHeight(MaterialBadgeTokens.LargeSize)
             .Background(MaterialBadgeTokens.Container).CornerRadius(MaterialShapes.Full)

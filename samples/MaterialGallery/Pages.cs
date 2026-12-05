@@ -75,8 +75,11 @@ sealed partial class BadgesPage : Component
 
     protected override Node Build() => Sections(
         Example("Standalone dot and count",
-            Row(MaterialBadge.Dot(), MaterialBadge.Content("New"), MaterialBadge.Content("12"))
-                .Gap(20).AlignItems(Align.Center)),
+            Column(
+                Row(MaterialBadge.Dot(), MaterialBadge.Content("New"), MaterialBadge.Content("12")).Gap(20).AlignItems(Align.Center),
+                Text("A badge shows four characters at most: a count past 999 becomes 999+, and longer text keeps three characters and a plus.").Wrap(),
+                Row(MaterialBadge.Number(1234), MaterialBadge.Number(() => Unread), MaterialBadge.Content("Pending"))
+                    .Gap(20).AlignItems(Align.Center)).Gap(12).AlignItems(Align.Start)),
         Example("Badges attached to icon buttons",
             Row(
                 MaterialBadge.Attached(
@@ -113,6 +116,7 @@ sealed partial class DividersPage : Component
 sealed partial class ListsPage : Component
 {
     [State] private partial bool Selected { get; set; }
+    [State] private partial int Density { get; set; }
 
     protected override Node Build() => Sections(
         Example("Single and multi-line slots",
@@ -135,6 +139,12 @@ sealed partial class ListsPage : Component
                     MaterialListItem.Create(Text("Archived"), supporting: Text("Older messages are available here."), trailing: Text("›")),
                     MaterialListItem.Create(Text("Drafts"), supporting: Text("Continue where you left off."), trailing: Text("3"))))
                 .ScrollBars(true).Height(220).MaxWidth(480)),
+        Example("Single choice list",
+            MaterialListItem.Group(false,
+                MaterialListItem.Radio(Text("Comfortable"), () => Density == 0, _ => Density = 0,
+                    supporting: Text("More space between rows"), accessibleName: "Comfortable"),
+                MaterialListItem.Radio(Text("Compact"), () => Density == 1, _ => Density = 1,
+                    supporting: Text("More rows on the page"), accessibleName: "Compact"))),
         Example("Segmented list group",
             MaterialListItem.Group(true,
                 MaterialListItem.Create(Text("Sound"), supporting: Text("Choose a notification sound."), segmented: true),
@@ -554,6 +564,7 @@ sealed partial class CheckboxPage : Component
 {
     [State] private partial bool? AllTasks { get; set; }
     [State] private partial bool IncludeArchived { get; set; }
+    [State] private partial bool Accept { get; set; }
 
     protected override Node Build() => Sections(
         Example("Two-state checkbox", MaterialCheckbox.Create(() => IncludeArchived, value => IncludeArchived = value, "Include archived items")),
@@ -562,7 +573,11 @@ sealed partial class CheckboxPage : Component
                 MaterialCheckbox.Create(() => AllTasks, value => AllTasks = value, "Select all tasks"),
                 Text(() => AllTasks switch { true => "All selected", false => "None selected", null => "Some selected" }),
                 MaterialCheckbox.Create(() => false, static _ => { }, "Locked option").Enabled(false))
-                .AlignItems(Align.Start).Gap(8)));
+                .AlignItems(Align.Start).Gap(8)),
+        Example("Invalid state",
+            Column(
+                Text("An invalid checkbox draws its box and mark in the error roles and is announced as invalid.").Wrap(),
+                MaterialCheckbox.Create(() => Accept, value => Accept = value, "Accept the terms").Invalid()).Gap(12).AlignItems(Align.Start)));
 }
 
 sealed partial class RadioPage : Component
@@ -950,6 +965,12 @@ sealed partial class ProgressPage : Component
                 MaterialProgress.LinearWavy(() => Progress).AccessibleName("Wavy linear progress"),
                 Wrap(MaterialProgress.Circular(() => Progress).AccessibleName("Circular progress"),
                     MaterialProgress.CircularWavy(() => Progress).AccessibleName("Wavy circular progress")).Gap(16)).Gap(12)),
+        Example("Track thickness",
+            Column(
+                Text("A flat indicator's stroke, its stop mark and the space before it follow the thickness it is given; a circular indicator's stroke does too.").Wrap(),
+                MaterialProgress.Linear(() => Progress).SetThickness(8).AccessibleName("Thick linear progress"),
+                Wrap(MaterialProgress.Circular(() => Progress).SetThickness(6).AccessibleName("Thick circular progress")).Gap(16))
+                .Gap(12).AlignItems(Align.Start)),
         Example("Indeterminate indicators",
             Column(
                 MaterialProgress.Linear().AccessibleName("Indeterminate linear progress"),

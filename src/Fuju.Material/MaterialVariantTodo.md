@@ -262,21 +262,33 @@ change, not as a separate example.
 
 ## Phase 7 — small isolated fixes
 
-### [ ] Progress indicator variable thickness
-- Reference: `ProgressIndicator.kt` thickness parameter; Expressive variable-thickness configuration.
-- Tests: a thickness of 8 px paints 8 px for linear (with the stop inset adjusted) and scales the circular stroke.
+### [x] Progress indicator variable thickness
+- Reference: the pinned source's indicators take no thickness — their values are tokens (`LinearIndicatorHeight`,
+  `CircularProgressIndicatorTokens.TrackThickness`) — so a caller-set thickness is **ours**.
+- Landed: `SetThickness(pixels)` on the node. A flat indicator's stroke, its stop mark and the space before it follow it,
+  and a circular indicator's stroke does too; the wavy forms keep their own height and wave, which is what draws them.
+- Tests: `AThickerProgressIndicatorPaintsAndMeasuresItsThickness` (8 px measures 8 high and paints 8 px across, not 4).
 
-### [ ] Badge four-character cap
-- Reference: `Badge.kt`; official maximum is four characters including `+`.
-- Plan: truncate to three digits plus `+` once the count exceeds it, or a `MaxLength`-style option.
+### [x] Badge four-character cap
+- Reference: the official badges spec states the four-character maximum and shows "999+" for a count past it; the pinned
+  source's `Badge` takes arbitrary content and sets no limit, so the limit is **ours** from the spec.
+- Landed: `MaterialBadge.MaxLength` (4), `Number(count)` (three digits and a plus past 999) and a `Content` value longer
+  than four characters shortened to three and a plus. The accessible name keeps the whole value.
+- Tests: `ABadgeShowsFourCharactersAtMost`.
 
-### [ ] List item single-choice mode
-- Reference: `ListItem.kt` selectable/checkable variants (radio vs checkbox role).
-- Plan: `MaterialListItem.Radio(...)` or a role argument so single-choice lists announce RadioButton.
+### [x] List item single-choice mode
+- Reference: the pinned source's `ListItem` takes no role — a caller passes `Modifier.selectable` with the one it wants —
+  so the two roles this package needs are named factories, which is **ours**.
+- Landed: `MaterialListItem.Radio(...)`, the same row as `Selectable` announced as a radio button.
+- Tests: `ASingleChoiceListAnnouncesRadioButtons`.
 
-### [ ] Checkbox error state
-- Reference: `Checkbox.kt` error tokens; official Specs add an error state.
-- Plan: `.Invalid()` modifier that paints the box/icon in `MaterialColors.Error`.
+### [x] Checkbox error state
+- Reference: the official specs add an error state; the pinned source's `CheckboxDefaults.colors()` has none, so the state
+  is **ours**.
+- Landed: `MaterialCheckboxNode.Invalid(...)`. The outline, the container and the mark take `Error` / `OnError`, the
+  opacities of a disabled checkbox still apply, and the node reports itself invalid to assistive technology.
+- Tests: `AnInvalidCheckboxPaintsTheErrorRolesAndSaysSo` (the error role is painted on the invalid box and not on a valid
+  one; the accessibility element reports invalid).
 
 ## Phase 8 — shape family
 

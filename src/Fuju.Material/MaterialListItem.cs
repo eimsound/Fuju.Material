@@ -17,12 +17,32 @@ public static class MaterialListItem
     /// <summary>Builds an interactive selectable item backed by reactive checked state.</summary>
     public static Node Selectable(Node headline, Func<bool> isSelected, Action<bool> setSelected,
         Node? leading = null, Node? supporting = null, Node? trailing = null, Node? overline = null,
-        bool segmented = false, bool enabled = true, string? accessibleName = null)
+        bool segmented = false, bool enabled = true, string? accessibleName = null) =>
+        BuildSelectable(headline, isSelected, setSelected, leading, supporting, trailing, overline, segmented, enabled,
+            accessibleName, SemanticRole.CheckBox);
+
+    /// <summary>
+    /// Builds a single-choice item: the same row as <see cref="Selectable"/>, announced as a radio button so a list of
+    /// them reads as one choice among several instead of as many independent check boxes.
+    /// </summary>
+    /// <remarks>
+    /// Ours: the pinned source's <c>ListItem</c> takes no selection role — a caller passes <c>Modifier.selectable</c> with
+    /// the role it wants — so this package offers the two roles it needs as named factories.
+    /// </remarks>
+    public static Node Radio(Node headline, Func<bool> isSelected, Action<bool> setSelected,
+        Node? leading = null, Node? supporting = null, Node? trailing = null, Node? overline = null,
+        bool segmented = false, bool enabled = true, string? accessibleName = null) =>
+        BuildSelectable(headline, isSelected, setSelected, leading, supporting, trailing, overline, segmented, enabled,
+            accessibleName, SemanticRole.RadioButton);
+
+    private static Node BuildSelectable(Node headline, Func<bool> isSelected, Action<bool> setSelected,
+        Node? leading, Node? supporting, Node? trailing, Node? overline, bool segmented, bool enabled,
+        string? accessibleName, SemanticRole role)
     {
         ArgumentNullException.ThrowIfNull(isSelected);
         ArgumentNullException.ThrowIfNull(setSelected);
         Node item = Build(headline, leading, supporting, trailing, overline, isSelected, setSelected, segmented, enabled);
-        item.Checkable(isSelected, setSelected, keypad: false).Role(SemanticRole.CheckBox);
+        item.Checkable(isSelected, setSelected, keypad: false).Role(role);
         if (accessibleName is not null) item.AccessibleName(accessibleName);
         return item;
     }

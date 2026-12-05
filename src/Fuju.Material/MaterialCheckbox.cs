@@ -38,54 +38,65 @@ public static class MaterialCheckbox
     public static readonly TimeSpan UncheckDelay = TimeSpan.FromMilliseconds(100);
 
     /// <summary>Creates a two-state checkbox with an optional label.</summary>
-    public static RowLayout Create(Func<bool> isChecked, Action<bool> setChecked, string? label = null)
+    public static MaterialCheckboxNode Create(Func<bool> isChecked, Action<bool> setChecked, string? label = null)
     {
         ArgumentNullException.ThrowIfNull(isChecked);
         ArgumentNullException.ThrowIfNull(setChecked);
-        return Build(() => isChecked(), label).Checkable(isChecked, setChecked);
+        MaterialCheckboxNode node = Build(() => isChecked(), label);
+        node.Checkable(isChecked, setChecked);
+        return node;
     }
 
     /// <summary>Creates a checkbox whose state is unchecked, checked, or indeterminate.</summary>
-    public static RowLayout Create(Func<bool?> state, Action<bool?> setState, string? label = null)
+    public static MaterialCheckboxNode Create(Func<bool?> state, Action<bool?> setState, string? label = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(setState);
-        return Build(state, label).Checkable(state, setState);
+        MaterialCheckboxNode node = Build(state, label);
+        node.Checkable(state, setState);
+        return node;
     }
 
-    private static RowLayout Build(Func<bool?> state, string? label)
+    private static MaterialCheckboxNode Build(Func<bool?> state, string? label)
     {
-        RowLayout target = Row().MinWidth(MaterialCheckbox.TouchTargetSize)
+        RowLayout row = Row().MinWidth(MaterialCheckbox.TouchTargetSize)
             .MinHeight(MaterialCheckbox.TouchTargetSize).AlignItems(Align.Center)
-            .Style(MaterialCheckboxStyles.Root).Role(SemanticRole.CheckBox);
+            .Style(MaterialCheckboxStyles.Root);
+        var node = new MaterialCheckboxNode(row);
+        node.Role(SemanticRole.CheckBox);
         if (label is not null)
-            target.AccessibleName(label);
+            node.AccessibleName(label);
 
-        var indicator = new MaterialCheckboxIndicator(state)
+        var indicator = new MaterialCheckboxIndicator(state, () => node.IsInvalid)
             .Width(MaterialCheckbox.StateLayerSize).Height(MaterialCheckbox.StateLayerSize);
         var ripple = new MaterialRipple(MaterialColors.Primary, MaterialShapes.Full)
         {
             Shape = () => new CornerRadii(10),
             ContentColorSource = () => state() == true || state() is null ? MaterialColors.Primary : MaterialColors.OnSurface,
         };
-        Node indication = ripple.Wrap(indicator, target);
-        target.Add(Stack(indication).Width(MaterialCheckbox.TouchTargetSize).Height(MaterialCheckbox.TouchTargetSize).AlignItems(Align.Center));
+        Node indication = ripple.Wrap(indicator, node);
+        row.Add(Stack(indication).Width(MaterialCheckbox.TouchTargetSize).Height(MaterialCheckbox.TouchTargetSize).AlignItems(Align.Center));
         if (label is not null)
-            target.Add(Text(label).Padding(start: 8));
-        return target;
+            row.Add(Text(label).Padding(start: 8));
+        return node;
     }
 
-    internal static void Paint(CanvasContext context, Func<bool?> state, float progress, float centerShift)
+    internal static void Paint(CanvasContext context, Func<bool?> state, float progress, float centerShift, bool invalid)
     {
         bool? value = state();
         float left = (context.Size.Width - MaterialCheckbox.BoxSize) / 2;
         float top = (context.Size.Height - MaterialCheckbox.BoxSize) / 2;
         var bounds = new Rect(left, top, MaterialCheckbox.BoxSize, MaterialCheckbox.BoxSize);
         bool disabled = context.IsDisabled;
+        // The error state is the official checkbox spec's, absent from the pinned source: the outline, the container and
+        // the mark take the error roles while the checkbox still shows unchecked, checked or indeterminate.
         Color surface = context.Resolve(MaterialColors.Surface);
-        Color outline = context.Resolve(disabled ? MaterialColors.OnSurface : MaterialColors.OnSurfaceVariant);
-        Color box = value == false ? Color.Transparent : context.Resolve(disabled ? MaterialColors.OnSurface : MaterialColors.Primary);
-        Color mark = progress > 0 ? context.Resolve(disabled ? MaterialColors.Surface : MaterialColors.OnPrimary) : Color.Transparent;
+        Color outline = context.Resolve(disabled ? MaterialColors.OnSurface : invalid ? MaterialColors.Error : MaterialColors.OnSurfaceVariant);
+        Color box = value == false ? Color.Transparent
+            : context.Resolve(disabled ? MaterialColors.OnSurface : invalid ? MaterialColors.Error : MaterialColors.Primary);
+        Color mark = progress > 0
+            ? context.Resolve(disabled ? MaterialColors.Surface : invalid ? MaterialColors.OnError : MaterialColors.OnPrimary)
+            : Color.Transparent;
         if (disabled)
         {
             box = box.WithAlpha(box.A * MaterialCheckbox.DisabledContainerOpacity);
@@ -137,20 +148,57 @@ public static class MaterialCheckbox
         new(a.X + ((b.X - a.X) * amount), a.Y + ((b.Y - a.Y) * amount));
 }
 
+/// <summary>
+/// A checkbox. <see cref="Invalid"/> marks it as failing validation: the box and its mark take the error roles, and
+/// assistive technology hears that it is invalid. Ours: the pinned source's checkbox has no error state, which the
+/// official specs ask for.
+/// </summary>
+public sealed class MaterialCheckboxNode : Layout
+{
+    private bool _invalid;
+
+    internal MaterialCheckboxNode(Node row) => AddChild(row);
+
+    /// <summary>Whether the checkbox is marked invalid.</summary>
+    public bool IsInvalid => _invalid;
+
+    /// <summary>Marks the checkbox valid or invalid.</summary>
+    /// <param name="invalid">Whether it fails validation.</param>
+    public MaterialCheckboxNode Invalid(bool invalid = true)
+    {
+        if (_invalid == invalid)
+            return this;
+        _invalid = invalid;
+        Modifiers.Semantics(this, builder => builder.Invalid(IsInvalid));
+        InvalidatePaint();
+        return this;
+    }
+
+    /// <inheritdoc/>
+    protected override Size Arrange(LayoutChildren children, Constraints constraints)
+    {
+        Size size = children[0].Measure(constraints);
+        children[0].Place(0, 0);
+        return size;
+    }
+}
+
 internal sealed class MaterialCheckboxIndicator : Layout
 {
     private readonly Func<bool?> _state;
+    private readonly Func<bool> _invalid;
     private readonly Animated<float> _progress;
     private readonly Animated<float> _centerShift;
     private readonly DelayedOffSnap _offSnap;
 
-    public MaterialCheckboxIndicator(Func<bool?> state)
+    public MaterialCheckboxIndicator(Func<bool?> state, Func<bool> invalid)
     {
         _state = state;
+        _invalid = invalid;
         bool? value = state();
         _progress = Animated.Create(value == false ? 0 : 1);
         _centerShift = Animated.Create(value is null ? 1 : 0);
-        CanvasNode canvas = Canvas(context => MaterialCheckbox.Paint(context, _state, _progress.Value, _centerShift.Value))
+        CanvasNode canvas = Canvas(context => MaterialCheckbox.Paint(context, _state, _progress.Value, _centerShift.Value, _invalid()))
             .Width(MaterialCheckbox.StateLayerSize).Height(MaterialCheckbox.StateLayerSize);
         AddChild(canvas);
         _offSnap = new DelayedOffSnap(this);

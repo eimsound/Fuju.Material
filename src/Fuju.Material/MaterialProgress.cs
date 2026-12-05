@@ -32,10 +32,10 @@ public sealed class MaterialProgressNode : Node, IAnimator
     // Source: androidx.compose.material3 1.5.0, ProgressIndicator.kt (linear 240 px) and
     // WavyProgressIndicator.kt with LinearProgressIndicatorTokens.kt and CircularProgressIndicatorTokens.kt.
     private const float LinearWidth = 240;
-    private const float FlatThickness = 4;
+    internal const float DefaultThickness = 4;
     // Source: ProgressIndicatorTokens TrackActiveSpace, LinearProgressIndicatorTokens StopSize.
     private const float TrackGap = 4;
-    private const float LinearStopSize = 4;
+
     private const float WavyHeight = 10;
     private const float CircularSize = 40;
     private const float WavyCircularSize = 48;
@@ -141,11 +141,35 @@ public sealed class MaterialProgressNode : Node, IAnimator
 
     private static float WaveAmplitudeTarget(double progress) => progress > 0.1 && progress < 0.95 ? 1 : 0;
 
+    private float _thickness = DefaultThickness;
+
+    /// <summary>
+    /// The track's thickness, in logical pixels. A flat indicator's stroke, its stop mark, the space before it and a
+    /// circular indicator's stroke all follow it; the wavy forms keep their own height and wave, which is what draws
+    /// them. Ours: the pinned source's indicators take no thickness, their values come from tokens.
+    /// </summary>
+    public float Thickness => _thickness;
+
+    /// <summary>Sets the track's thickness.</summary>
+    /// <param name="pixels">A positive, finite length in logical pixels.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The thickness is not a finite, positive length.</exception>
+    public MaterialProgressNode SetThickness(float pixels)
+    {
+        if (!float.IsFinite(pixels) || pixels <= 0)
+            throw new ArgumentOutOfRangeException(nameof(pixels), pixels, "The thickness must be a finite, positive length.");
+        if (_thickness.Equals(pixels))
+            return this;
+        _thickness = pixels;
+        InvalidateLayout();
+        InvalidatePaint();
+        return this;
+    }
+
     /// <inheritdoc/>
     protected override Size MeasureContent(LayoutPass pass, in Constraints constraints, in Edges padding)
     {
         float width = _circular ? (_wavy ? WavyCircularSize : CircularSize) : LinearWidth;
-        float height = _circular ? width : (_wavy ? WavyHeight : FlatThickness);
+        float height = _circular ? width : (_wavy ? WavyHeight : _thickness);
         return constraints.Constrain(new Size(width, height));
     }
 
@@ -222,15 +246,15 @@ public sealed class MaterialProgressNode : Node, IAnimator
         if (!IsIndeterminate)
         {
             float end = (float)(_shown * width);
-            float gap = MathF.Min(end, TrackGap + FlatThickness) / width;
+            float gap = MathF.Min(end, TrackGap + _thickness) / width;
             DrawSegment(context, track, MathF.Min(1, (float)_shown + gap), 1, y, width);
             if (end > 0)
             {
                 float start = IsRightToLeft ? width - end : 0;
-                StrokePath(context, start, start + end, y, active, FlatThickness);
+                StrokePath(context, start, start + end, y, active, _thickness);
             }
-            float stopX = IsRightToLeft ? LinearStopSize / 2 : width - LinearStopSize / 2;
-            StrokePath(context, stopX, stopX, y, active, LinearStopSize);
+            float stopX = IsRightToLeft ? _thickness / 2 : width - _thickness / 2;
+            StrokePath(context, stopX, stopX, y, active, _thickness);
             return;
         }
 
@@ -253,7 +277,7 @@ public sealed class MaterialProgressNode : Node, IAnimator
         // Compose draws the active pieces and leaves an adjusted gap in the complementary track.
         DrawSegment(context, active, firstTail, firstHead, y, width);
         DrawSegment(context, active, secondTail, secondHead, y, width);
-        float gapFraction = (TrackGap + FlatThickness) / width;
+        float gapFraction = (TrackGap + _thickness) / width;
         DrawSegment(context, track, 0, MathF.Max(0, firstTail - gapFraction), y, width);
         DrawSegment(context, track, MathF.Min(1, firstHead + gapFraction), MathF.Max(0, secondTail - gapFraction), y, width);
         DrawSegment(context, track, MathF.Min(1, secondHead + gapFraction), 1, y, width);
@@ -283,13 +307,13 @@ public sealed class MaterialProgressNode : Node, IAnimator
                 secondTail = Keyframe(ms, SecondTailDelay, SecondDuration);
                 secondHead = Keyframe(ms, SecondHeadDelay, SecondDuration);
             }
-            float gap = (TrackGap + FlatThickness) / width;
+            float gap = (TrackGap + _thickness) / width;
             DrawWavyTrack(context, track, 0, MathF.Max(0, firstTail - gap), width, y, amplitude, phase, wavelength);
             DrawWavyTrack(context, track, MathF.Min(1, firstHead + gap), MathF.Max(0, secondTail - gap), width, y, amplitude, phase, wavelength);
             DrawWavyTrack(context, track, MathF.Min(1, secondHead + gap), 1, width, y, amplitude, phase, wavelength);
         }
         else
-            DrawWavyTrack(context, track, progress + (TrackGap + FlatThickness) / width, 1, width, y, amplitude, phase, wavelength);
+            DrawWavyTrack(context, track, progress + (TrackGap + _thickness) / width, 1, width, y, amplitude, phase, wavelength);
 
         if (!IsIndeterminate)
             DrawWavySegment(context, active, 0, progress, width, y, amplitude, phase, wavelength);
@@ -311,7 +335,7 @@ public sealed class MaterialProgressNode : Node, IAnimator
         float start = width * tail;
         float end = width * head;
         WavePath(start, end, width, y, amplitude, phase, wavelength, IsRightToLeft);
-        context.StrokePath(_path, default, 1, active, FlatThickness, StrokeJoin.Round, StrokeCap.Round);
+        context.StrokePath(_path, default, 1, active, _thickness, StrokeJoin.Round, StrokeCap.Round);
     }
 
     private void DrawWavyTrack(PaintContext context, Color track, float start, float end, float width, float y, float amplitude, float phase, float wavelength)
@@ -319,12 +343,12 @@ public sealed class MaterialProgressNode : Node, IAnimator
         if (end <= start)
             return;
         WavePath(width * start, width * end, width, y, amplitude, phase, wavelength, IsRightToLeft);
-        context.StrokePath(_path, default, 1, track, FlatThickness, StrokeJoin.Round, StrokeCap.Round);
+        context.StrokePath(_path, default, 1, track, _thickness, StrokeJoin.Round, StrokeCap.Round);
     }
 
     private void DrawWavyStop(PaintContext context, Color active, float width, float height, float progress)
     {
-        float stopSize = MathF.Min(MathF.Min(LinearStopSize, height), width * (1 - progress));
+        float stopSize = MathF.Min(MathF.Min(_thickness, height), width * (1 - progress));
         float stopX = IsRightToLeft ? 0 : width - stopSize;
         if (stopSize <= 0)
             return;
@@ -336,7 +360,7 @@ public sealed class MaterialProgressNode : Node, IAnimator
     private void PaintCircle(PaintContext context, Color active, Color track, float width, float height)
     {
         float size = MathF.Min(width, height);
-        float stroke = FlatThickness;
+        float stroke = _thickness;
         float radius = (size - stroke) / 2;
         float cx = width / 2, cy = height / 2;
         float start = IsIndeterminate ? 0 : -90;
@@ -446,7 +470,7 @@ public sealed class MaterialProgressNode : Node, IAnimator
             return;
         float left = IsRightToLeft ? 1 - head : tail;
         float right = IsRightToLeft ? 1 - tail : head;
-        StrokePath(context, left * width, right * width, y, color, FlatThickness);
+        StrokePath(context, left * width, right * width, y, color, _thickness);
     }
 
     private void WavePath(float start, float end, float width, float centerY, float amplitude, float phase, float wavelength, bool rightToLeft)
