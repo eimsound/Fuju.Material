@@ -64,7 +64,7 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
         Node header = MaterialSearchHeader.Create(Field, () => IsExpanded, Collapse);
         AddChild(header);
 
-        Divider = Stack().Height(1).Background(MaterialColors.Outline).TestId("material-docked-search-divider")
+        Divider = Stack().Height(1).Background(MaterialSearchBarDefaults.DividerColor).TestId("material-docked-search-divider")
             .AccessibilityHidden();
         AddChild(Divider);
 
@@ -81,7 +81,7 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
 
         // Clipped, so the table can keep its full height for focus and scrolling while the bar shows only what the
         // expansion has uncovered.
-        this.Background(MaterialColors.SurfaceContainerHigh)
+        this.Background(MaterialSearchBarDefaults.ContainerColor)
             .CornerRadius(new RelativeCornerRadii(MaterialSearchBarDefaults.DockedCorner))
             .Elevation(MaterialSearchBarDefaults.ContainerElevation)
             .Clip();

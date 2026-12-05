@@ -36,12 +36,12 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
         }, first: true);
         var resultContent = new MaterialSearchResults(query, results);
         Results = ScrollView(Column(resultContent).Padding(8).AlignItems(Align.Stretch))
-            .Focusable(false).Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
+            .Focusable(false).Background(MaterialSearchBarDefaults.ContainerColor).Foreground(MaterialSearchBarDefaults.InputTextColor)
             .TestId("material-full-screen-search-results");
         // The same header the docked bar draws, always open here: Back leading, the field growing beside it.
         Node header = MaterialSearchHeader.Create(Field, static () => true, Close).Height(MaterialFullScreenSearch.HeaderHeight);
         Node content = Column(header, Results.Grow())
-            .Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
+            .Background(MaterialSearchBarDefaults.ContainerColor).Foreground(MaterialSearchBarDefaults.InputTextColor)
             .Elevation(MaterialSearchBarDefaults.ContainerElevation)
             .Role(SemanticRole.Dialog).Semantics(s => s.Name("Search").Modal(true));
         // A contained search keeps the window's margins and grows into a rounded container over the dimmed page, where the

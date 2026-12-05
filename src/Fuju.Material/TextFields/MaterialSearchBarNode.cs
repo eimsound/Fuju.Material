@@ -55,8 +55,8 @@ public sealed class MaterialSearchBarNode : Layout
                     .AlignItems(Align.Stretch))
                 .ScrollBars(true)
                 .Focusable(false)
-                .Background(MaterialColors.SurfaceContainerHigh)
-                .Foreground(MaterialColors.OnSurface)
+                .Background(MaterialSearchBarDefaults.ContainerColor)
+                .Foreground(MaterialSearchBarDefaults.InputTextColor)
                 .CornerRadius(MaterialSearchBarDefaults.DropdownCorner)
                 .Elevation(MaterialSearchBarDefaults.ContainerElevation));
             return _resultsViewport

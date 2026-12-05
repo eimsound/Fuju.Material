@@ -7,10 +7,10 @@ namespace Fuju.Material;
 /// <c>SearchBarDefaults</c> and its tokens.
 /// </summary>
 /// <remarks>
-/// Two forms are described here because the reference draws two: a bar that grows into a search view, whose header is
-/// <see cref="HeaderHeight"/> once open and <see cref="InputFieldHeight"/> while closed, and a docked bar whose table hangs
-/// below the field with a gap. Ours: the results' content inset and the field's trailing inset are this package's, since the
-/// reference lays its content out without them.
+/// The two shapes the reference draws are both here: the search view a bar grows into, whose header is
+/// <see cref="HeaderHeight"/> once open and <see cref="InputFieldHeight"/> while it is closed, and the table that hangs
+/// below a docked bar, <see cref="DropdownGap"/> away from it. Ours: the results' content inset and the field's trailing
+/// inset, which the reference leaves to the adornment's own padding.
 /// </remarks>
 public static class MaterialSearchBarDefaults
 {
@@ -35,10 +35,10 @@ public static class MaterialSearchBarDefaults
     /// <summary>The leading icon's slot width, the 48 dp target an icon button has.</summary>
     public const float IconSlot = 48;
 
-    /// <summary>The narrowest and widest a search bar is, from SearchBar.kt's SearchBarMinWidth and SearchBarMaxWidth.</summary>
+    /// <summary>The narrowest a search bar is, from SearchBar.kt's SearchBarMinWidth.</summary>
     public const float MinWidth = 360;
 
-    /// <summary>The widest a search bar is.</summary>
+    /// <summary>The widest a search bar is, from SearchBar.kt's SearchBarMaxWidth.</summary>
     public const float MaxWidth = 720;
 
     /// <summary>The shortest a results table gets, from SearchBar.kt's DockedExpandedTableMinHeight.</summary>

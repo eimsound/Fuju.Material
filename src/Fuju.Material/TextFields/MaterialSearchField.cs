@@ -34,13 +34,13 @@ internal static class MaterialSearchField
             .AccessibleName(name)
             .ClearButton(true)
             .TextStyle(MaterialTypography.BodyLarge)
-            .Foreground(MaterialColors.OnSurface)
+            .Foreground(MaterialSearchBarDefaults.InputTextColor)
             // A search field has no outline: its surface is its shape, where the core field's frame draws one.
             .Border(0, Color.Transparent)
             .MinHeight(MaterialSearchBarDefaults.InputFieldHeight);
         field = flat
             ? field.Background(Color.Transparent).CornerRadius(0).Padding(MaterialSearchBarDefaults.FlatPadding)
-            : field.Background(MaterialColors.SurfaceContainerHigh).CornerRadius(MaterialShapes.Full).Padding(new Insets(MaterialSearchBarDefaults.ContentPadding));
+            : field.Background(MaterialSearchBarDefaults.ContainerColor).CornerRadius(MaterialShapes.Full).Padding(new Insets(MaterialSearchBarDefaults.ContentPadding));
         field.PlaceholderText = "Search";
         return field;
     }
