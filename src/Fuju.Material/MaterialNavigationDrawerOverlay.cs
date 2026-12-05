@@ -1,0 +1,87 @@
+using Fuju.Accessibility;
+using Fuju.Animation;
+using Fuju.Graphics;
+using Fuju.Input;
+using Fuju.Platform;
+using Fuju.Styling;
+using static Fuju.UI;
+
+namespace Fuju.Material;
+
+/// <summary>The full-window modal layer; its host makes it the input and focus root until dismissal.</summary>
+internal sealed class MaterialNavigationDrawerOverlay : Layout
+{
+    // Source: NavigationDrawer.kt ModalNavigationDrawer scrim uses the standard 0.32 alpha.
+    private const float ScrimOpacity = 0.32f;
+    private readonly MaterialModalNavigationDrawerNode _owner;
+    private readonly Node _scrim, _sheet;
+    private readonly MaterialNavigationEntry[] _entries;
+    private readonly Func<int> _selected;
+    private readonly List<Node> _destinations;
+    public readonly Animated<float> Progress;
+
+    public MaterialNavigationDrawerOverlay(MaterialModalNavigationDrawerNode owner, AnimationClock clock, MaterialNavigationEntry[] entries,
+        Func<int> selected, Action<int> select, Node? header, string name, List<Node> destinations)
+    {
+        _owner = owner;
+        _entries = entries;
+        _selected = selected;
+        _destinations = destinations;
+        Progress = Animated.Create(0, clock);
+        _scrim = Stack().Background(MaterialNavigationDrawerStyles.Scrim).Opacity(() => Progress.Value * ScrimOpacity)
+            .Clickable(() => owner.SetOpen(false)).Role(SemanticRole.Button).AccessibleName("Dismiss navigation drawer");
+        _sheet = MaterialNavigationDrawer.Sheet(selected, select, entries, header, true, name, destinations);
+        AddChild(_scrim); AddChild(_sheet);
+        if (!entries.Any(static entry => entry.IsEnabled))
+            this.Focusable();
+        this.OnControlKeyDown(OnKeyDown, first: true);
+        Binding<float>.Start(this, () => Progress.Value,
+            static (node, _) => ((MaterialNavigationDrawerOverlay)node).InvalidateLayout());
+        this.Direction(owner.ResolvedDirection).FocusScope(contain: true).TestId("modal-navigation-overlay")
+            .Role(SemanticRole.Dialog).Semantics(s => s.Name("Navigation drawer").Modal(_owner.IsOpen));
+    }
+
+    public Node Scrim => _scrim;
+    public Node Sheet => _sheet;
+
+    public void FocusSelectedDestination()
+    {
+        int selected = _selected();
+        Node? target = (uint)selected < (uint)_destinations.Count && _entries[selected].IsEnabled
+            ? _destinations[selected]
+            : _destinations.Where((_, index) => _entries[index].IsEnabled).FirstOrDefault();
+        (target ?? this).Focus();
+    }
+
+    public void OnClosing()
+    {
+        // Release modal focus/input ownership as soon as the caller closes, while the
+        // passive overlay remains painted for its exit animation.
+        _owner.WindowHost?.SetOverlayPassive(this);
+        _owner.RestoreFocus();
+        InvalidateSemantics();
+    }
+
+    protected override Size Arrange(LayoutChildren children, Constraints constraints)
+    {
+        Size size = constraints.Constrain(new Size(constraints.MaxWidth, constraints.MaxHeight));
+        children[0].Measure(new Constraints(size.Width, size.Width, size.Height, size.Height));
+        children[0].Place(0, 0);
+        float drawerWidth = Math.Min(MaterialNavigationDrawer.ContainerWidth, size.Width);
+        children[1].Measure(new Constraints(drawerWidth, drawerWidth, size.Height, size.Height));
+        float progress = Math.Clamp(Progress.Value, 0, 1);
+        // LayoutChild.Place takes a logical start offset and mirrors the placement for RTL layouts.
+        float x = (progress - 1) * drawerWidth;
+        children[1].Place(x, 0);
+        return size;
+    }
+
+    private void OnKeyDown(KeyEventArgs e)
+    {
+        if (_owner.IsOpen && e.Key == Key.Escape)
+        {
+            _owner.SetOpen(false);
+            e.Handled = true;
+        }
+    }
+}
