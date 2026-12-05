@@ -492,9 +492,15 @@ public static class MaterialNavigationRail
             float collapsedTop = Math.Max(0, (h - MaterialNavigationRailStyles.IconSize - MaterialNavigationRailStyles.CollapsedIconLabelGap - labelSize.Height) / 2);
             float iconY = collapsedTop * (1 - p) +
                 ((MaterialNavigationRailStyles.ExpandedIndicatorHeight - MaterialNavigationRailStyles.IconSize) / 2) * p;
+            // The label starts under the icon and ends beside it: it rises onto the icon's own line over the first half of
+            // the move and only then travels across, so an intermediate frame reads as a label settling rather than one
+            // drifting diagonally away from its icon.
+            float risen = Math.Clamp(p * 2, 0, 1);
             float labelX = (w - labelSize.Width) / 2 * (1 - p) +
                 (iconX + MaterialNavigationRailStyles.IconSize + MaterialNavigationRailStyles.ExpandedIconLabelGap * p) * p;
-            float labelY = iconY + (MaterialNavigationRailStyles.IconSize + MaterialNavigationRailStyles.CollapsedIconLabelGap) * (1 - p);
+            float collapsedLabelY = iconY + MaterialNavigationRailStyles.IconSize + MaterialNavigationRailStyles.CollapsedIconLabelGap;
+            float expandedLabelY = (MaterialNavigationRailStyles.ExpandedIndicatorHeight - labelSize.Height) / 2;
+            float labelY = collapsedLabelY + ((expandedLabelY - collapsedLabelY) * risen);
             children[0].Measure(Constraints.Tight(new Size(MaterialNavigationRailStyles.IconSize, MaterialNavigationRailStyles.IconSize)));
             children[0].Place(iconX, iconY);
             children[1].Place(Math.Clamp(labelX, 0, Math.Max(0, w - labelSize.Width)), labelY);
