@@ -458,7 +458,9 @@ change, not as a separate example.
   plain circle's start and the wave offset by one vertex. The track gaps are placed from the active endpoints at the
   endpoints' own radii, so the uneven star arc length does not leave them skewed. The star is rotated linearly by the
   wave phase and sampled from its start angle, avoiding the correction rotation that made the wave twitch, and the
-  indeterminate flat line paints its track before its active segments so a short head is not covered.
+  indeterminate flat line paints its track before its active segments so a short head is not covered. The
+  indeterminate arc starts at 3 o'clock, as `drawArc(0)` plus the global and additional rotations in the reference;
+  only the determinate arc starts at 12 o'clock.
 - Tests: `AThickerProgressIndicatorPaintsAndMeasuresItsThickness` (8 px measures 8 high and paints 8 px across, not 4),
   `ProgressColoursStrokeGapAndStopAreConfigurable`, `CustomProgressColoursPaintTheActiveTrackAndStop`,
   `WavyProgressAcceptsAmplitudeWavelengthAndSpeed` (zero amplitude flattens the stroke, full amplitude restores the wave,

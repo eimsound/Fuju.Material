@@ -554,7 +554,9 @@ internal sealed class MaterialProgressPainter
         start = 0;
         long time = StartTicks < 0 ? 0 : (NowTicks - StartTicks) % CircularCycle;
         float phase = time / (float)CircularCycle;
-        start = -90 + (ReduceMotion ? 0 : (phase * 1080) + CircularAdditionalRotation(time));
+        // The reference's indeterminate arc starts at 3 o'clock (its drawArc startAngle is 0); only the
+        // determinate indicator starts at 12 o'clock.
+        start = ReduceMotion ? 0 : (phase * 1080) + CircularAdditionalRotation(time);
         float progress = ReduceMotion
             ? 0.35f
             : time < CircularCycle / 2
