@@ -12,5 +12,8 @@ public static class MaterialCheckboxStyles
     // tokens/CheckboxTokens.kt and Checkbox.kt.
     private static Style? s_root;
     /// <summary>Label and focus style.</summary>
-    public static Style Root => s_root ??= Freeze(new Style().Foreground(MaterialColors.OnSurface).CornerRadius(MaterialCorners.Full).Disabled(static s => s.Foreground(MaterialColors.OnSurfaceVariant)));
+    public static Style Root => s_root ??= Freeze(new Style()
+        .Foreground(MaterialColors.OnSurface)
+        .CornerRadius(MaterialCorners.Full)
+        .Disabled(static s => s.Foreground(MaterialColors.OnSurfaceVariant)));
 }

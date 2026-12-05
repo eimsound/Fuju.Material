@@ -11,5 +11,8 @@ public static class MaterialSwitchStyles
     // tokens/SwitchTokens.kt and Switch.kt.
     private static Style? s_root;
     /// <summary>Label and focus style for the switch's interactive row.</summary>
-    public static Style Root => s_root ??= Freeze(new Style().Foreground(MaterialColors.OnSurface).CornerRadius(MaterialCorners.Full).Disabled(static s => s.Foreground(MaterialColors.OnSurfaceVariant)));
+    public static Style Root => s_root ??= Freeze(new Style()
+        .Foreground(MaterialColors.OnSurface)
+        .CornerRadius(MaterialCorners.Full)
+        .Disabled(static s => s.Foreground(MaterialColors.OnSurfaceVariant)));
 }

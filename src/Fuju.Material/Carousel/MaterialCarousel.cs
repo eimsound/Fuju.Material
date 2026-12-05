@@ -24,7 +24,10 @@ public static class MaterialCarousel
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
-        if (items.Length == 0) throw new ArgumentException("At least one item is required.", nameof(items));
+        if (items.Length == 0)
+        {
+            throw new ArgumentException("At least one item is required.", nameof(items));
+        }
         if (!float.IsFinite(itemWidth) || itemWidth <= 0 || !float.IsFinite(itemSpacing) || itemSpacing < 0)
             throw new ArgumentOutOfRangeException(nameof(itemWidth), "Card width and spacing must be finite and non-negative.");
 
@@ -41,7 +44,10 @@ public static class MaterialCarousel
                     if (e.Kind != KeyEventKind.Down || e.Handled ||
                         e.Key.Named is not (NamedKey.ArrowLeft or NamedKey.ArrowRight)) return;
                     int direction = e.Key.Named == NamedKey.ArrowRight ? 1 : -1;
-                    if (cells[index].IsRightToLeft) direction = -direction;
+                    if (cells[index].IsRightToLeft)
+                    {
+                        direction = -direction;
+                    }
                     int target = Math.Clamp(index + direction, 0, cells.Length - 1);
                     cells[target].Focus();
                     viewport?.ScrollToItem(target);
@@ -80,7 +86,10 @@ public static class MaterialCarousel
 
         internal void ScrollToItem(int index)
         {
-            if (_snapEnabled) ScrollToAnchor(_strip.AnchorAt(index));
+            if (_snapEnabled)
+            {
+                ScrollToAnchor(_strip.AnchorAt(index));
+            }
             else
             {
                 Rect item = _items[index].Bounds;
@@ -112,17 +121,26 @@ public static class MaterialCarousel
 
         private void OnScroll(ScrollEventArgs e)
         {
-            if (!_snapEnabled) return;
+            if (!_snapEnabled)
+            {
+                return;
+            }
             bool shift = (e.Modifiers & KeyModifiers.Shift) != 0;
             bool horizontal = MathF.Abs(e.DeltaX) >= .001f || shift && MathF.Abs(e.DeltaY) >= .001f;
             bool phaseEnd = e.Phase is ScrollPhase.Ended or ScrollPhase.Cancelled;
-            if (!horizontal && !(phaseEnd && _horizontalGesture)) return;
+            if (!horizontal && !(phaseEnd && _horizontalGesture))
+            {
+                return;
+            }
             if (_snapping)
             {
                 _scroll.ScrollTo(_scroll.ScrollOffset.X, 0);
                 _snapping = false;
             }
-            if (e.Phase is ScrollPhase.Began or ScrollPhase.Changed) _horizontalGesture = true;
+            if (e.Phase is ScrollPhase.Began or ScrollPhase.Changed)
+            {
+                _horizontalGesture = true;
+            }
             if (phaseEnd)
             {
                 _horizontalGesture = false;
@@ -133,7 +151,10 @@ public static class MaterialCarousel
 
         private void Schedule()
         {
-            if (_clock is null || _snapping) return;
+            if (_clock is null || _snapping)
+            {
+                return;
+            }
             // Ours: debounce native wheel glide completion; Fuju exposes phase-less wheel events.
             _quietUntil = _clock.Now.Ticks + TimeSpan.FromMilliseconds(120).Ticks;
             _pending = true;
@@ -142,11 +163,20 @@ public static class MaterialCarousel
 
         bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
         {
-            if (!_snapEnabled) return false;
-            if (!_pending && !_snapping) return false;
+            if (!_snapEnabled)
+            {
+                return false;
+            }
+            if (!_pending && !_snapping)
+            {
+                return false;
+            }
             if (_pending)
             {
-                if (now.Ticks < _quietUntil || _scroll.IsScrollAnimating) return true;
+                if (now.Ticks < _quietUntil || _scroll.IsScrollAnimating)
+                {
+                    return true;
+                }
                 _pending = false;
                 float current = _scroll.ScrollOffset.X;
                 float max = _scroll.MaxScrollOffset.X;
@@ -157,13 +187,19 @@ public static class MaterialCarousel
                     float anchor = Math.Clamp(_strip.AnchorAt(i), 0, max);
                     if (MathF.Abs(current - anchor) < distance) { distance = MathF.Abs(current - anchor); best = anchor; }
                 }
-                if (MathF.Abs(current - best) < .5f) return false;
+                if (MathF.Abs(current - best) < .5f)
+                {
+                    return false;
+                }
                 _snapping = true;
                 _scroll.ScrollTo(best, 0, animate: !reduceMotion && !_clock!.ReducesMotion);
                 if (!_scroll.IsScrollAnimating) { _snapping = false; return false; }
                 return true;
             }
-            if (_scroll.IsScrollAnimating) return true;
+            if (_scroll.IsScrollAnimating)
+            {
+                return true;
+            }
             _snapping = false;
             return false;
         }
@@ -176,9 +212,15 @@ public static class MaterialCarousel
             if (resized && _strip.IsHero)
             {
                 int focused = Array.FindIndex(_items, static item => item.IsFocused);
-                if (focused >= 0) _scroll.ScrollTo(_strip.AnchorAt(focused), 0);
+                if (focused >= 0)
+                {
+                    _scroll.ScrollTo(_strip.AnchorAt(focused), 0);
+                }
             }
-            if (resized) child.Measure(constraints);
+            if (resized)
+            {
+                child.Measure(constraints);
+            }
             child.Place(0, 0);
             return constraints.Constrain(child.Size);
         }
@@ -212,7 +254,10 @@ public static class MaterialCarousel
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
-        if (items.Length == 0) throw new ArgumentException("At least one item is required.", nameof(items));
+        if (items.Length == 0)
+        {
+            throw new ArgumentException("At least one item is required.", nameof(items));
+        }
         if (!float.IsFinite(itemWidth) || itemWidth <= 0 || !float.IsFinite(compactWidth) || compactWidth <= 0 ||
             compactWidth > itemWidth || !float.IsFinite(itemSpacing) || itemSpacing < 0)
             throw new ArgumentOutOfRangeException(nameof(itemWidth));
@@ -225,9 +270,15 @@ public static class MaterialCarousel
                 .AccessibleName($"{accessibleName} item {i + 1} of {items.Length}")
                 .OnControlKeyDown(e =>
                 {
-                    if (e.Kind != KeyEventKind.Down || e.Handled || e.Key.Named is not (NamedKey.ArrowLeft or NamedKey.ArrowRight)) return;
+                    if (e.Kind != KeyEventKind.Down || e.Handled || e.Key.Named is not (NamedKey.ArrowLeft or NamedKey.ArrowRight))
+                    {
+                        return;
+                    }
                     int direction = e.Key.Named == NamedKey.ArrowRight ? 1 : -1;
-                    if (cells[index].IsRightToLeft) direction = -direction;
+                    if (cells[index].IsRightToLeft)
+                    {
+                        direction = -direction;
+                    }
                     int target = Math.Clamp(index + direction, 0, cells.Length - 1);
                     cells[target].Focus();
                     viewport?.ScrollToItem(target);
@@ -260,20 +311,29 @@ public static class MaterialCarousel
             _requestedCompactWidth = compactWidth;
             _compactWidth = compactWidth;
             _hero = hero;
-            foreach (Node item in items) AddChild(item);
+            foreach (Node item in items)
+            {
+                AddChild(item);
+            }
         }
 
         internal Node[] Items { get; }
         internal bool IsHero => _hero;
         internal void SetDisplayOffset(float offset)
         {
-            if (_requestedCompactWidth == 0 || MathF.Abs(offset - _displayOffset) < .01f) return;
+            if (_requestedCompactWidth == 0 || MathF.Abs(offset - _displayOffset) < .01f)
+            {
+                return;
+            }
             _displayOffset = offset;
             InvalidateLayout();
         }
         internal bool SetViewportWidth(float width)
         {
-            if (!float.IsFinite(width) || float.IsFinite(_viewportWidth) && MathF.Abs(_viewportWidth - width) < .1f) return false;
+            if (!float.IsFinite(width) || float.IsFinite(_viewportWidth) && MathF.Abs(_viewportWidth - width) < .1f)
+            {
+                return false;
+            }
             _viewportWidth = width;
             if (_requestedCompactWidth > 0)
             {
@@ -305,7 +365,10 @@ public static class MaterialCarousel
         {
             if (HasDynamicKeylines)
             {
-                if (_cardWidth <= 0) _cardWidth = _requestedWidth;
+                if (_cardWidth <= 0)
+                {
+                    _cardWidth = _requestedWidth;
+                }
                 float step = _cardWidth + _spacing;
                 float previewWidth = _hero && _compactWidth <= 0 ? _cardWidth : _compactWidth;
                 float anchorStep = _hero ? previewWidth + _spacing : step;
@@ -347,7 +410,10 @@ public static class MaterialCarousel
                 child.Place(x, 0);
                 x += _cardWidth + _spacing;
             }
-            if (children.Count > 0) x -= _spacing;
+            if (children.Count > 0)
+            {
+                x -= _spacing;
+            }
             float reserve = MathF.Max(0, available - _cardWidth);
             return constraints.Constrain(new Size(x + reserve, children.Count == 0 ? 0 : children[0].Size.Height));
         }
