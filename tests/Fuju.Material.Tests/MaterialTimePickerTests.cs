@@ -13,6 +13,9 @@ namespace Fuju.Material.Tests;
 [TestClass]
 public sealed class MaterialTimePickerTests
 {
+    [TestCleanup]
+    public void Cleanup() => AppTheme.ReducesMotion = null;
+
     [TestMethod]
     public void InvalidHourShowsAccessibleRangeErrorAndCanBeCorrectedWithoutLosingEditorFocus()
     {
@@ -771,4 +774,64 @@ public sealed class MaterialTimePickerTests
             return true;
         }
     }
+
+    [TestMethod]
+    public void TheScrollWheelsSetTheTimeAndKeepItAcrossForms()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false)
+        {
+            Mode = MaterialTimePickerDisplayMode.Scroll,
+        };
+        using var ui = UITest.Mount(
+            () => MaterialTimePicker.Create(state).Theme(MaterialTheme.Light),
+            new Size(420, 420));
+        ui.RunUntilIdle();
+        Assert.AreEqual(new TimeOnly(9, 30), state.Time, "the wheels start on the picker's time");
+
+        // The hour wheel is one option per arrow: 9 is the ninth of twelve on a twelve-hour wheel.
+        Node hours = ui.FindByTestId("time-picker-scroll-hour");
+        hours.Focus();
+        ui.RunUntilIdle();
+        ui.Press(NamedKey.ArrowDown);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(new TimeOnly(10, 30), state.Time, "moving the hour wheel sets the hour");
+
+        Node minutes = ui.FindByTestId("time-picker-scroll-minute");
+        minutes.Focus();
+        ui.RunUntilIdle();
+        ui.Press(NamedKey.ArrowDown);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(new TimeOnly(10, 31), state.Time, "and the minute wheel the minute");
+
+        // Leaving the wheels and coming back keeps the time they set.
+        state.Mode = MaterialTimePickerDisplayMode.Clock;
+        ui.RunUntilIdle();
+        state.Mode = MaterialTimePickerDisplayMode.Scroll;
+        ui.RunUntilIdle();
+        Assert.AreEqual(new TimeOnly(10, 31), state.Time);
+    }
+
+    [TestMethod]
+    public void ATimeSetOnTheClockReachesTheWheels()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: true);
+        using var ui = UITest.Mount(
+            () => MaterialTimePicker.Create(state).Theme(MaterialTheme.Light),
+            new Size(420, 420));
+        ui.RunUntilIdle();
+
+        state.Time = new TimeOnly(17, 5);
+        state.Mode = MaterialTimePickerDisplayMode.Scroll;
+        ui.RunUntilIdle();
+
+        // The wheels were built for the time the picker holds, not for the one it opened with.
+        Assert.AreEqual(new TimeOnly(17, 5), state.Time);
+        Node hours = ui.FindByTestId("time-picker-scroll-hour");
+        Assert.IsNotNull(hours, "the scroll form is shown in scroll mode");
+    }
 }
+

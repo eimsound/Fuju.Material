@@ -57,6 +57,9 @@ public sealed class MaterialScrollFieldNode : Layout
         this.Draggable(OnDrag);
         this.OnScroll(OnWheel);
         this.OnControlKeyDown(OnKeyDown);
+        // The wheel is a window onto a longer list: the options past its first and last rows are the field's fade, not its
+        // overflow, so they are clipped to the three rows it shows.
+        ClipsContent = true;
         State.TargetChanged += OnTargetChanged;
     }
 

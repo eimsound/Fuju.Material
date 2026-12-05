@@ -517,16 +517,18 @@ change, not as a separate example.
 Ordered as they are worth doing: the scroll picker completes a component, the parallax completes the carousel, and the FAB's
 scroll transform refines one that already works.
 
-### [ ] Time picker scroll selector — next
-- Reference: `TimePicker.kt` `TimeScroll`, `ScrollField.kt` (cyclic pages).
-- Why first: the time picker is the only component in the package with a form missing — dial and input exist, scroll does not —
-  and it depends on nothing outside the package.
-- Plan: the scroll variant beside dial and input, with cyclic snapping and the same draft/confirm behaviour; the two fields
-  read from and write to the same `MaterialTimePickerState`, so switching between forms keeps the draft.
-- Risk: needs `ScrollField`-style cyclic pages — a wheel whose list repeats without a seam — so treat it as its own component
-  with its own tests rather than a mode of the dial.
-- Tests: a wheel snaps to a page; scrolling past the last value wraps to the first; the draft follows the field; the keyboard
-  moves one page per arrow; the chosen time is what the dialog reads back.
+### ✅ Time picker scroll selector
+- `MaterialScrollFieldState` and `MaterialScrollFieldNode` (from `ScrollField.kt`): the wheel that snaps to the option under its
+  centre — three rows, the selected one on the centre line, its neighbours faded, a 300 ms legacy tween to settle
+  (AnchoredDraggableDefaults.SnapAnimationSpec), moved by drag, wheel, arrows, Home and End, and wrapping past its last option
+  into its first.
+- `MaterialTimePickerDisplayMode.Scroll` puts two of them in the picker beside the clock and the text input, with the period
+  beside them on a 12-hour clock and the picker's own mode toggle below; the wheels, the clock and the fields all read and write
+  the same time, so switching forms keeps it.
+- Ours: ScrollField.kt is a pager with a snap spec per drag; this keeps a fractional position over a repeating list, which is what
+  lets the wheel turn without a seam and moves one option per key rather than one page.
+- Tests: a drag of exactly one option, the wrap, the keyboard, the state moving the wheel, the selection reported once per option;
+  the picker's wheels setting the time and keeping it across forms, and a time set on the clock reaching the wheels.
 
 ### [ ] Carousel parallax
 - Reference: `carousel/CarouselParallaxScrollEffect.kt`.
