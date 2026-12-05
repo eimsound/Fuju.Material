@@ -887,5 +887,54 @@ public sealed class MaterialTimePickerTests
         Assert.AreEqual("Enter Time", MaterialTimePickerDialog.TitleFor(MaterialTimePickerDisplayMode.Input));
         Assert.AreEqual("Select Time", MaterialTimePickerDialog.TitleFor(MaterialTimePickerDisplayMode.Scroll));
     }
+
+    [TestMethod]
+    public void OnATwentyFourHourClockTheHourWheelShowsTheHourAndTheMinutesLeaveItAlone()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialTimePickerState(new TimeOnly(9, 5), use24HourClock: true)
+        {
+            Mode = MaterialTimePickerDisplayMode.Scroll,
+        };
+        using var ui = UITest.Mount(
+            () => MaterialTimePicker.Create(state).Theme(MaterialTheme.Dark),
+            new Size(420, 420));
+        ui.RunUntilIdle();
+        Node hours = ui.FindByTestId("time-picker-scroll-hour");
+        Node minutes = ui.FindByTestId("time-picker-scroll-minute");
+
+        // Nine is the ninth hour of twenty-four, not the ninth of twelve: the wheel starts on the state's hour.
+        Assert.AreEqual("09", CentreLabel(hours), "the hour wheel shows the hour it holds");
+        Assert.AreEqual("05", CentreLabel(minutes));
+
+        ui.Drag(minutes, new Point(UITest.CenterOf(minutes).X, UITest.CenterOf(minutes).Y - MaterialScrollFieldNode.ItemHeight),
+            steps: 8);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+
+        Assert.AreEqual(new TimeOnly(9, 6), state.Time, "the minute wheel set the minute");
+        Assert.AreEqual("09", CentreLabel(hours), "and left the hour alone");
+        Assert.AreEqual("06", CentreLabel(minutes));
+    }
+
+    /// <summary>The label nearest a wheel's centre line, which is the option a reader sees selected.</summary>
+    private static string CentreLabel(Node wheel)
+    {
+        TextNode? nearest = null;
+        float distance = float.MaxValue;
+        foreach (Node child in wheel.Children)
+        {
+            if (child is not TextNode text)
+                continue;
+            float own = MathF.Abs(child.Bounds.Y + (child.Bounds.Height / 2) - (wheel.Bounds.Height / 2));
+            if (own < distance)
+            {
+                distance = own;
+                nearest = text;
+            }
+        }
+
+        return nearest?.Content ?? "?";
+    }
 }
 

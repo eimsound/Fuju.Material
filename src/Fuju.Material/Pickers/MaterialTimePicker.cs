@@ -342,9 +342,10 @@ public sealed class MaterialTimePickerNode : Layout
         Node minutes = MaterialScrollFieldNode.Create(_minuteScroll, index => FormatDigits(index, 2), "Minute")
             .Width(Material3TimePickerTokens.TimeSegmentWidth).TestId("time-picker-scroll-minute");
         Node body = Row(hours,
-                Text(":").TextStyle(MaterialTypography.DisplayLarge).TextAlign(TextAlignment.Center)
+                Stack(Text(":").TextStyle(MaterialTypography.DisplayLarge).TextAlign(TextAlignment.Center))
                     .Width(Material3TimePickerTokens.DisplaySeparatorWidth)
                     .Height(MaterialScrollFieldNode.ItemHeight * MaterialScrollFieldNode.VisibleOptions)
+                    .AlignItems(Align.Center)
                     .TestId("time-picker-scroll-separator"),
                 minutes, _24 ? Spacer().Width(0) : BuildPeriodToggle(scroll: true))
             .AlignItems(Align.Center);
@@ -358,9 +359,14 @@ public sealed class MaterialTimePickerNode : Layout
         return branch;
     }
 
-    /// <summary>Where an hour sits in a twelve-hour wheel, from TimeScrollImpl: twelve is last, not first.</summary>
+    /// <summary>
+    /// Where an hour sits on its wheel: the hour itself on a 24-hour clock, and on a 12-hour clock the position TimeScrollImpl
+    /// uses, where twelve is last rather than first.
+    /// </summary>
     private int HourWheelIndex(TimeOnly time)
     {
+        if (_24)
+            return time.Hour;
         int hour = time.Hour % 12;
         return hour == 0 ? 11 : hour - 1;
     }
