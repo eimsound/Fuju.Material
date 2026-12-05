@@ -153,8 +153,8 @@ public sealed class MaterialChipTests
         Node input = MaterialUI.InputChip("File", () => selected.Value,
             value => { bodyCalls++; selected.Value = value; }, () => removeCalls++, Glyphs.Checkmark);
         using var ui = UITest.Mount(() => Column(input).Padding(16), new Size(300, 120));
-        Node remove = input.Children[2];
-        Node body = input.Children[1];
+        Node remove = input.Children[3];
+        Node body = input.Children[2];
 
         Rect target = UITest.BoundsOf(remove);
         Assert.AreEqual(32, target.Width, 0.01f);
@@ -185,8 +185,8 @@ public sealed class MaterialChipTests
             static () => { }, Glyphs.Checkmark);
         using var ui = UITest.Mount(() => Column(input).Padding(16).Theme(MaterialTheme.Light), new Size(320, 120));
         Node surface = input.Children[0];
-        Node body = input.Children[1];
-        Node remove = input.Children[2];
+        Node body = input.Children[2];
+        Node remove = input.Children[3];
         Node icon = ui.FindByTestId("input-remove-icon");
         Node label = ui.FindByText("Recipient");
         Rect shell = UITest.BoundsOf(surface);
@@ -260,7 +260,7 @@ public sealed class MaterialChipTests
         Node neighbor = MaterialUI.FilledButton("Neighbor", () => neighborCalls++);
         using (var ui = UITest.Mount(() => Row(input, neighbor).Gap(8).Padding(8).AlignItems(Align.Center), new Size(280, 100)))
         {
-            Rect remove = UITest.BoundsOf(input.Children[2]);
+            Rect remove = UITest.BoundsOf(input.Children[3]);
             Rect neighborBounds = UITest.BoundsOf(neighbor);
             Assert.IsTrue(remove.Right + 8 <= neighborBounds.Left, "the remove target leaves the authored gap before its neighbor");
             Point[] edges =
@@ -292,8 +292,8 @@ public sealed class MaterialChipTests
         neighbor = MaterialUI.FilledButton("Neighbor", () => neighborCalls++);
         using (var ui = UITest.Mount(() => Row(input, neighbor).Gap(8).Padding(8), new Size(280, 100)))
         {
-            Node body = input.Children[1];
-            Node remove = input.Children[2];
+            Node body = input.Children[2];
+            Node remove = input.Children[3];
             ui.Tab();
             Assert.IsTrue(body.IsFocused, "Tab enters the body action first");
             ui.Window.KeyDown(Key.Space); ui.Window.KeyUp(Key.Space);
@@ -322,7 +322,7 @@ public sealed class MaterialChipTests
             leadingIcon: Glyphs.ChevronStart);
         using (var ui = UITest.Mount(() => Column(input).Padding(4).Direction(LayoutDirection.RightToLeft), new Size(180, 100)))
         {
-            Node surface = input.Children[0], body = input.Children[1], remove = input.Children[2];
+            Node surface = input.Children[0], body = input.Children[2], remove = input.Children[3];
             Rect shell = UITest.BoundsOf(surface), overall = UITest.BoundsOf(input);
             Rect bodyBounds = UITest.BoundsOf(body), removeBounds = UITest.BoundsOf(remove);
             Rect icon = UITest.BoundsOf(ui.FindByTestId("input-remove-icon"));
@@ -349,8 +349,8 @@ public sealed class MaterialChipTests
         {
             Rect narrowRoot = UITest.BoundsOf(narrowInput);
             Rect narrowLabel = UITest.BoundsOf(narrowUi.FindByText("Recipient"));
-            Rect narrowBody = UITest.BoundsOf(narrowInput.Children[1]);
-            Rect narrowRemove = UITest.BoundsOf(narrowInput.Children[2]);
+            Rect narrowBody = UITest.BoundsOf(narrowInput.Children[2]);
+            Rect narrowRemove = UITest.BoundsOf(narrowInput.Children[3]);
             Assert.AreEqual(naturalLabelWidth, narrowLabel.Width, 0.5f, "the chip keeps the full visible label at the narrow width");
             Assert.IsLessThanOrEqualTo(128, narrowRoot.Width + 8, "the chip fits the available width after parent insets");
             Assert.AreEqual(32, narrowRemove.Width, 0.01f);
@@ -367,7 +367,7 @@ public sealed class MaterialChipTests
         AccessibleElement removeSemantics = disabledUi.FindAccessible(SemanticRole.Button, "Remove Disabled");
         Assert.IsTrue(bodySemantics.IsDisabled);
         Assert.IsTrue(removeSemantics.IsDisabled);
-        Rect bodyHit = UITest.BoundsOf(input.Children[1]), removeHit = UITest.BoundsOf(input.Children[2]);
+        Rect bodyHit = UITest.BoundsOf(input.Children[2]), removeHit = UITest.BoundsOf(input.Children[3]);
         AccessibleElement removeAccessible = disabledUi.FindAccessible(SemanticRole.Button, "Remove Disabled");
         Assert.AreEqual(removeHit, removeAccessible.Bounds, "disabled remove semantics retain the 32 px target");
         Point bodyPoint = Center(bodyHit), removePoint = Center(removeHit);
@@ -461,8 +461,8 @@ public sealed class MaterialChipTests
             () => removes++, Glyphs.Checkmark);
         using var ui = UITest.Mount(() => Column(input).Padding(16), new Size(320, 120));
         Node surface = input.Children[0];
-        Node body = input.Children[1];
-        Node remove = input.Children[2];
+        Node body = input.Children[2];
+        Node remove = input.Children[3];
         Rect initialInputBounds = UITest.BoundsOf(input);
         Rect initialRemoveBounds = UITest.BoundsOf(remove);
         Rect surfaceBounds = UITest.BoundsOf(surface);
@@ -508,7 +508,7 @@ public sealed class MaterialChipTests
         Node input = MaterialUI.InputChip("Recipient", () => selected.Value, value => selected.Value = value,
             static () => { }, Glyphs.Checkmark, Glyphs.ChevronStart);
         using var inputUi = UITest.Mount(() => Column(input).Padding(16).Direction(LayoutDirection.RightToLeft), new Size(300, 120));
-        Node inputContent = input.Children[1].Children[0].Children[1];
+        Node inputContent = input.Children[1];
         Assert.IsTrue(inputContent.Children[0].Bounds.X > inputContent.Children[1].Bounds.X, "the input leading icon mirrors to the right");
     }
 

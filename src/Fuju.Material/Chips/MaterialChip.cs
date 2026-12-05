@@ -142,9 +142,9 @@ public static class MaterialChip
     private static Node BuildInput(string label, VectorPath? leadingIcon, Node? avatar, VectorPath removeIcon,
         Func<bool> isSelected, Action<bool> onSelectedChange, Action onRemove)
     {
-        InputChipHitTarget body = new(centerVisual: false);
         RowLayout content = Content(label, leadingIcon, null, Kind.Input, false, isSelected, separateTrailingAction: true,
             avatar: avatar);
+        Node body = UI.Stack().Width(48).Height(48);
         content.Foreground(() => body.IsEffectivelyEnabled
             ? isSelected() ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurfaceVariant
             : MaterialChipStyles.DisabledContent);
@@ -166,11 +166,17 @@ public static class MaterialChip
                 : isSelected() ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurfaceVariant,
         };
         Node removeVisual = removeRipple.Wrap(removeContent, remove);
-        removeVisual.InteractionStateFrom(remove);
         remove.SetVisual(removeVisual);
         remove.Clickable(onRemove).Role(SemanticRole.Button).AccessibleName("Remove " + label).TestId("input-remove-target");
 
-        // Keep the painted/ripple surface at chip height while the independently focusable action owns a 48 px target.
+        // The body's state layer follows the whole capsule, not the 48 px hit target: hovering the label must cover the
+        // chip from its start to the remove glyph, as the reference's single Surface does.
+        Node surface = UI.Stack().Style(() =>
+        {
+            bool current = isSelected();
+            morph.SetSelected(current);
+            return MaterialChipStyles.For(Kind.Input, false, current);
+        }).CornerRadius(() => radii.Value).MinHeight(Height);
         MaterialRipple bodyRipple = new(MaterialChipStyles.Content(Kind.Input, false, initialSelected))
         {
             Shape = () => radii.Value,
@@ -180,57 +186,50 @@ public static class MaterialChip
             DisabledFill = MaterialChipStyles.DisabledFill(Kind.Input, false, initialSelected),
             DisabledFillOpacity = MaterialChipStyles.DisabledFillOpacity(Kind.Input, false, initialSelected),
         };
-        Node bodyVisual = bodyRipple.Wrap(content, body);
-        bodyVisual.InteractionStateFrom(body);
-        body.SetVisual(bodyVisual);
+        Node bodyVisual = bodyRipple.Wrap(surface, body);
         body.Checkable(isSelected, onSelectedChange, keypad: false)
             .Role(SemanticRole.CheckBox).AccessibleName(label);
-        Node surface = UI.Stack().AlignSelf(Align.Stretch).MinHeight(Height)
-            .Style(() =>
-        {
-            bool current = isSelected();
-            morph.SetSelected(current);
-            return MaterialChipStyles.For(Kind.Input, false, current);
-        }).CornerRadius(() => radii.Value).MinHeight(Height);
         body.AddInteractionFollower(new ChipStateObserver(body, morph));
-        layout = new InputChipLayout(surface, body, remove);
+        layout = new InputChipLayout(bodyVisual, content, body, remove);
         return layout;
     }
 
-    /// <summary>A content-hugging 32 px capsule behind a body and a remove target whose heights stay 48 px.</summary>
+    /// <summary>A content-hugging 32 px capsule whose body state layer covers it and whose actions stay 48 px high.</summary>
     private sealed class InputChipLayout : Layout
     {
         private const float TargetHeight = 48;
+        private const float BodyTargetWidth = 48;
         private const float RemoveTargetWidth = 32;
-        private const float RemoveIconGap = 8;
+        private const float RemoveGap = 8;
         private const float EndInset = 8;
 
-        public InputChipLayout(Node surface, InputChipHitTarget body, InputChipHitTarget remove)
+        public InputChipLayout(Node surface, Node content, Node body, InputChipHitTarget remove)
         {
             AddChild(surface);
+            AddChild(content);
             AddChild(body);
             AddChild(remove);
         }
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
-            LayoutChild body = children[1], remove = children[2];
-            body.Measure(new Constraints(0, float.PositiveInfinity, TargetHeight, TargetHeight));
-            float contentWidth = ((InputChipHitTarget)body.Node).VisualWidth;
-            float surfaceWidth = contentWidth + RemoveIconGap + MaterialChip.IconSize + EndInset;
+            LayoutChild content = children[1];
+            Size contentSize = content.Measure(new Constraints(0, float.PositiveInfinity, TargetHeight, TargetHeight));
+            float contentWidth = contentSize.Width;
+            // One pixel after the label opens the remove cell; one more after the cell is the reference's end inset.
+            float surfaceWidth = contentWidth + 2 + RemoveTargetWidth;
             float width = constraints.HasBoundedWidth ? MathF.Min(surfaceWidth, constraints.MaxWidth) : surfaceWidth;
             float height = MathF.Max(TargetHeight, constraints.MinHeight);
             if (constraints.HasBoundedHeight)
                 height = MathF.Min(height, constraints.MaxHeight);
 
-            // The body target starts at the chip's start; the remove target sits over the icon, one pixel after the
-            // label's content, so its 32 px cell never covers a glyph.
-            float removeX = contentWidth + 1;
-            remove.Measure(Constraints.Tight(new Size(RemoveTargetWidth, TargetHeight)));
             children[0].Measure(Constraints.Tight(new Size(width, Height)));
             children[0].Place(0, (height - Height) / 2);
-            body.Place(0, (height - body.Size.Height) / 2);
-            remove.Place(MathF.Min(removeX, MathF.Max(0, width - RemoveTargetWidth)), (height - TargetHeight) / 2);
+            content.Place(0, (height - contentSize.Height) / 2);
+            children[2].Measure(Constraints.Tight(new Size(BodyTargetWidth, TargetHeight)));
+            children[2].Place(0, 0);
+            children[3].Measure(Constraints.Tight(new Size(RemoveTargetWidth, TargetHeight)));
+            children[3].Place(MathF.Min(contentWidth + 1, MathF.Max(0, width - RemoveTargetWidth)), 0);
             return new Size(width, height);
         }
     }
