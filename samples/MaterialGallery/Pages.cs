@@ -742,7 +742,12 @@ sealed partial class SearchPage : Component
                 + "in the outline role, and a table between 240 dp and two thirds of the window, 360 to 720 dp wide.").Wrap(),
             MaterialSearchBar.Docked(() => Query, value => Query = value, "Docked search", value => Selected = value,
                 () => Dynamic(() => Column(Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase))
-                    .Select(name => MaterialButton.Text(name, () => Selected = name)).ToArray())))
+                    .Select(name => MaterialListItem.Create(
+                        Text(name).TextStyle(MaterialTypography.BodyLarge),
+                        leading: Stack().Width(40).Height(40).CornerRadius(8).Background(MaterialColors.SecondaryContainer),
+                        supporting: Text("Song · artist"),
+                        trailing: Icon(Icons.PlayArrow).Width(24).Height(24)))
+                    .ToArray())))
                 .AlignSelf(Align.Start),
             Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}")).Gap(12).AlignItems(Align.Stretch)),
         Example("Search bar driven by a state", Column(

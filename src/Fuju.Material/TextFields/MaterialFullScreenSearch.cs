@@ -79,7 +79,10 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
         Results = ScrollView(Column(resultContent).Padding(8).AlignItems(Align.Stretch))
             .Focusable(false).Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
             .TestId("material-full-screen-search-results");
-        Node content = Column(Field, Results.Grow()).Gap(8).Padding(16)
+        // SearchBar.kt's expanded search leads with Back, which is how it is dismissed by pointer.
+        Node header = Row(MaterialIconButton.Standard("Back", Glyphs.Back, Close), Field.Grow())
+            .AlignItems(Align.Center).Gap(4);
+        Node content = Column(header, Results.Grow()).Gap(8).Padding(16)
             .Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
             .Role(SemanticRole.Dialog).Semantics(s => s.Name("Search").Modal(true));
         // A contained search keeps the window's margins and grows into a rounded container over the dimmed page, where the

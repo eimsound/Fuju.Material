@@ -355,6 +355,10 @@ change, not as a separate example.
   field `BodyLarge` on full-round `SearchBarTokens.ContainerShape` (the same colour as its container), 360–720 wide, table
   `min(240, cap)` to `cap = 2/3`. Ours: the container's Level3 tonal elevation and shadow are the package's shadow recipe at
   that depth, since Fuju does not model tonal overlays.
+- The field's leading icon follows the reference's `SearchBarDefaults.InputField`: the search glyph while it is a bar, and
+  Back — which dismisses — while it is an expanded search view. Ours: the glyph is drawn beside the field rather than in the
+  field's own decoration slot, because this package's search field is the core's `TextEditorNode` and only
+  `MaterialTextFieldNode` carries icon slots.
 - Both presentations now build their field, their query binding, their keyboard navigation over the results and their
   state through `MaterialSearchField` and `MaterialSearchBarState`: the dropdown keeps its popup and the inline bar draws
   its own container, and neither repeats the other's parts.

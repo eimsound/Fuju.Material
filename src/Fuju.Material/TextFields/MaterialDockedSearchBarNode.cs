@@ -26,7 +26,7 @@ namespace Fuju.Material;
 /// </remarks>
 public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
 {
-    private const int FieldIndex = 0, DividerIndex = 1, ResultsIndex = 2;
+    private const int HeaderIndex = 0, DividerIndex = 1, ResultsIndex = 2;
 
     private readonly Action<string> _onQueryChanged;
     private readonly Action<string> _onSubmit;
@@ -54,7 +54,11 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
                 Expand();
         });
         Field.OnControlKeyDown(OnKeyDown, first: true);
-        AddChild(Field);
+        // SearchBarDefaults.InputField leads with the search icon; the bar's row puts it beside the field.
+        Node header = Row(Stack(Icon(Glyphs.Search).Width(24).Height(24)).Width(48).Height(48)
+                .AlignItems(Align.Center).AccessibilityHidden(),
+            Field.Grow()).AlignItems(Align.Center).Gap(4).Padding(start: 4);
+        AddChild(header);
 
         Divider = Stack().Height(1).Background(MaterialColors.Outline).TestId("material-docked-search-divider")
             .AccessibilityHidden();
@@ -202,8 +206,8 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
         float target = _expanded.Value ? Math.Clamp(natural.Height, floor, MathF.Max(floor, cap)) : 0;
         float shown = Math.Clamp(_shown, 0, 1);
 
-        children[FieldIndex].Measure(Constraints.Tight(new Size(width, field)));
-        children[FieldIndex].Place(0, 0);
+        children[HeaderIndex].Measure(Constraints.Tight(new Size(width, field)));
+        children[HeaderIndex].Place(0, 0);
         float height = field;
         float divider = shown > 0.5f ? 1 : 0;
         children[DividerIndex].Measure(Constraints.Tight(new Size(width, divider)));
