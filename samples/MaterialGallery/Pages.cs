@@ -762,9 +762,11 @@ sealed partial class SearchPage : Component
     protected override Node Build() => Sections(
         Example("SearchBar",
             Column(
-                Note("The bar in the page. The field itself grows into a search view that fills the window and squares off "
-                    + "from its 28 dp corner, then shrinks back when Escape is pressed. It is one field the whole time, so "
-                    + "nothing typed while it opens is lost."),
+                Note("The bar in the page: click it and the field itself grows into a search view that fills the window, "
+                    + "squaring off from its 28 dp corner, and shrinks back into the page when you press Escape or Back. It "
+                    + "is one field the whole time, so what you type while it opens stays typed. Open, it is laid out as the "
+                    + "full-screen search is — Back in a 48 dp slot, the field 16 dp in — because it is the same search view; "
+                    + "what differs is that this one lives in the page and grows out of its own field."),
                 MaterialSearchBar.SearchBar(() => Query, value => Query = value, "Search", value => Selected = value,
                         () => Results())
                     .Width(320).AlignSelf(Align.Start),
@@ -822,8 +824,8 @@ sealed partial class SearchPage : Component
 
         Example("Contained search",
             Column(
-                Note("An open search that keeps the window's margins: a rounded container over the dimmed page, its field and "
-                    + "results inside it."),
+                Note("The same search view, opened as an overlay rather than grown from a field: it keeps the window's margins, "
+                    + "sits in a rounded container over the dimmed page, and closes back to where you were."),
                 MaterialButton.Outlined("Open contained search", () =>
                 {
                     if (_containedSession is { IsOpen: true })
@@ -835,7 +837,8 @@ sealed partial class SearchPage : Component
 
         Example("Full-screen search",
             Column(
-                Note("The same search with no margins at all, covering the window until Escape or a result closes it."),
+                Note("The same overlay with no margins at all, covering the window until Escape or a result closes it. Nothing "
+                    + "grows here: it appears, and it goes away."),
                 MaterialButton.Filled("Open full-screen search", () =>
                 {
                     if (_fullScreenSession is { IsOpen: true })

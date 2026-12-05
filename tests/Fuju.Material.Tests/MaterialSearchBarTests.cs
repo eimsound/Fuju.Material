@@ -499,10 +499,14 @@ public sealed class MaterialSearchBarTests
 
         Assert.IsTrue(search.IsExpanded);
         Assert.AreEqual(1, ui.Host.OverlayRoots.Length, "opening shows one surface over the page");
-        Assert.AreSame(search.Field, search.Field.Parent!.Children[0], "the same field node moves into the grown surface");
+        Assert.AreNotSame(search, search.Field.Parent, "the same field node moves out of the bar into the grown surface");
+        Assert.AreEqual(52f, search.Field.Bounds.X, 0.5f,
+            "where it sits after the header's 48 dp slot and SearchBarIconOffsetX, as the full-screen search puts it");
+        Assert.AreEqual(68f, search.Field.Bounds.X + 16, 0.5f, "so its text starts 16 dp in, aligned with that header");
         Assert.IsTrue(search.Field.IsFocused, "and takes the focus, so typing goes on where it left off");
         Assert.AreEqual(1f, search.Progress, 0.001f, "it grows all the way to the window");
-        Assert.AreEqual(ui.Host.Size.Width, search.Field.Parent!.Bounds.Width, 1f,
+        Node surface = search.Field.Parent!.Parent!;
+        Assert.AreEqual(ui.Host.Size.Width, surface.Bounds.Width, 1f,
             "the grown surface spans the window, and the field with it");
 
         ui.Type("ab");
@@ -613,7 +617,7 @@ public sealed class MaterialSearchBarTests
         ui.AdvanceTime(TimeSpan.FromMilliseconds(200));
         ui.RunUntilIdle();
         float midway = search.Progress;
-        Node surface = search.Field.Parent!;
+        Node surface = search.Field.Parent!.Parent!;
         float expected = 56 + ((400 - 56) * midway);
         Assert.IsTrue(midway is > 0.05f and < 0.99f, $"the growth is under way, at {midway}");
         Assert.AreEqual(expected, surface.Bounds.Height, 2f,
@@ -643,8 +647,8 @@ public sealed class MaterialSearchBarTests
             ui.RunAnimations();
             ui.RunUntilIdle();
             Assert.AreEqual(1, ui.Host.OverlayRoots.Length, $"the search view is shown, round {round}");
-            Assert.AreSame(search.Results, search.Field.Parent!.Children[1],
-                $"the field and its results share the surface, round {round}");
+            Assert.AreSame(search.Results, search.Field.Parent!.Parent!.Children[1],
+                $"the field's header and the results share the surface, round {round}");
 
             search.Collapse();
             ui.RunAnimations();
@@ -677,6 +681,50 @@ public sealed class MaterialSearchBarTests
             Assert.IsFalse(search.IsExpanded, $"Escape closes it, round {round}");
             Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
         }
+    }
+
+    [TestMethod]
+    public void TheGrownSearchHasTheHeadersLeadingSlotAndItsInk()
+    {
+        AppTheme.ReducesMotion = true;
+        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+        Image page = ui.Capture();
+
+        search.Expand();
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Image open = ui.Capture();
+
+        Assert.IsTrue(TryDescendant(search.Field.Parent!.Parent!, out Node? back, "material-search-back"),
+            "the grown search carries the header's Back affordance, as the full-screen search does");
+        Assert.IsNotNull(back);
+
+        // The leading slot is drawn: ink to the left of where the field's text starts, in a band the collapsed bar has nothing in.
+        int slotInk = 0;
+        for (int y = 0; y < 72; y++)
+        for (int x = 0; x < 48; x++)
+            if (open[x, y].R < 150)
+                slotInk++;
+        Assert.IsTrue(slotInk > 40, $"the leading slot holds the search's icon, found {slotInk} inked pixels");
+        Assert.AreNotEqual(page[10, 30], open[10, 30]);
+    }
+
+    private static bool TryDescendant(Node node, out Node? found, string testId)
+    {
+        if (node.TestIdentifier == testId)
+        {
+            found = node;
+            return true;
+        }
+
+        foreach (Node child in node.Children)
+            if (TryDescendant(child, out found, testId))
+                return true;
+        found = null;
+        return false;
     }
 }
 

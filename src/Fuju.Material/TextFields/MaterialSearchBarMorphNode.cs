@@ -33,6 +33,7 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
     private Animated<float>? _progress;
     private Effect? _effect;
     private MorphSurface? _surface;
+    private Node? _header;
     private Node? _overlay;
     private Rect _collapsed;
     private float _shown;
@@ -141,6 +142,9 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
 
         Detach(Field);
         ReplaceChildren([_lead]);
+        // Open, the field sits in the same header the full-screen search uses: Back in a 48 dp slot, then the field 16 dp
+        // in, which is where its text starts once the search has grown.
+        Field.Padding(new Insets(16, 0, 8, 0));
         if (Results.Parent is { } resultsHolder)
         {
             resultsHolder.Detach(Results);
@@ -151,7 +155,9 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
         }
 
         _lead.IsVisible = false;
-        _surface = new MorphSurface(Field, Results, MaterialSearchBarDefaults.DockedCorner, _growth)
+        Node header = MaterialSearchHeader.Create(Field, () => IsExpanded, Collapse);
+        _header = header;
+        _surface = new MorphSurface(header, Results, MaterialSearchBarDefaults.DockedCorner, _growth)
         {
             // The field takes focus once the overlay has laid it out, which is the first frame after it moved there.
             FirstLayout = () => Field.Focus(),
@@ -171,9 +177,17 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
             return;
 
         _closing = false;
-        // Both occupants leave the surface: the field goes back to the bar, and the results stay with the surface that is
-        // about to go, so the next search gets a fresh one rather than reusing a node that still claims a parent.
+        // The field leaves the header first, then the surface drops everything it holds — the header and the results — so
+        // neither keeps a parent the next search would trip over.
+        if (_header is { } header)
+        {
+            header.Detach(Field);
+            header.ReplaceChildren(default);
+            _header = null;
+        }
+
         surface.Empty();
+        Field.Padding(new Insets(0, 0, 0, MaterialSearchBarDefaults.ResultsInset));
         AddChild(Field);
         _lead.IsVisible = true;
         InvalidateLayout();
@@ -390,15 +404,15 @@ internal sealed class MorphLayout : Layout
 /// </summary>
 internal sealed class MorphSurface : Layout
 {
-    private const int FieldIndex = 0, ResultsIndex = 1;
+    private const int HeaderIndex = 0, ResultsIndex = 1;
     private readonly float _collapsedCorner;
     private readonly Signal<float> _progress;
 
-    internal MorphSurface(Node field, Node results, float collapsedCorner, Signal<float> progress)
+    internal MorphSurface(Node header, Node results, float collapsedCorner, Signal<float> progress)
     {
         _collapsedCorner = collapsedCorner;
         _progress = progress;
-        AddChild(field);
+        AddChild(header);
         AddChild(results);
     }
 
@@ -415,7 +429,6 @@ internal sealed class MorphSurface : Layout
     /// </summary>
     private float Content => Math.Clamp((Progress - 0.33f) / 0.67f, 0, 1);
 
-    internal void Add(Node field) => AddChild(field);
 
     /// <summary>Repaints the surface while the search it belongs to moves.</summary>
     internal void Invalidate()
@@ -450,11 +463,13 @@ internal sealed class MorphSurface : Layout
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         Size size = constraints.Constrain(new Size(constraints.MaxWidth, constraints.MaxHeight));
-        float field = MaterialSearchBarDefaults.InputFieldHeight;
-        float top = MaterialSearchBarDefaults.VerticalPadding * Progress;
-        children[FieldIndex].Measure(Constraints.Tight(new Size(size.Width, field)));
-        children[FieldIndex].Place(0, top);
-        float resultsTop = Math.Min(size.Height, top + field);
+        // The header is the field's own height while the search is closed and FullScreenHeaderContainerHeight once it is
+        // open, growing between them with the expansion, as SearchBarLayout's animated top padding does.
+        float header = MaterialSearchBarDefaults.InputFieldHeight
+            + (2 * MaterialSearchBarDefaults.VerticalPadding * Progress);
+        children[HeaderIndex].Measure(Constraints.Tight(new Size(size.Width, header)));
+        children[HeaderIndex].Place(0, 0);
+        float resultsTop = Math.Min(size.Height, header);
         children[ResultsIndex].Measure(Constraints.Tight(new Size(size.Width, Math.Max(0, size.Height - resultsTop))));
         children[ResultsIndex].Place(0, resultsTop);
         children[ResultsIndex].Node.Opacity(Content);
