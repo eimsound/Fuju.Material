@@ -226,6 +226,12 @@ change, not as a separate example.
   `private protected` constructor and five kinds, so this package cannot add one. The core change is open as
   [eimsound/Fuju#1](https://github.com/eimsound/Fuju/pull/1): `MenuFlyoutLabel` / `MenuFlyoutLabelEntry`, routed to a new
   `MenuPresenter.Label(entry)` with no click, no focus, no traversal and a `Heading` semantic.
+- Slider audit leftovers, now closed: the stop marks are placed from the *fraction* end rather than the track's left or
+  right side, so right-to-left layout keeps each mark at the end it belongs to; the inset icon decides from the active
+  segment's own span whether it lies on the fill, so its ink is right in either direction; and its disabled ink is the
+  package's disabled *content* (on-surface at 38 percent) rather than a track's 12 percent. Tests:
+  `TheInsetIconAndTheStopMarkFollowRightToLeftLayout`, `ADisabledSlidersIconTakesTheDisabledContentInk` and
+  `ACentredSliderWithStepsKeepsItsStopMarks`.
 - Still to do here once a Fuju build carries it (this package consumes the published package): `MaterialMenus.Heading`,
   `MaterialMenuPresenter.Label` with the group label's measurements above, a gallery example and tests that the heading
   is skipped by traversal and that its row is 32 dp with 12/4 padding.

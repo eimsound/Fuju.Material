@@ -1241,4 +1241,111 @@ public sealed class MaterialSliderTests
         Assert.AreEqual(72f, UITest.BoundsOf(slider.EndThumb).Height, 0.01f);
         Assert.AreEqual(geometry, slider.Metrics);
     }
+
+    [TestMethod]
+    public void TheInsetIconAndTheStopMarkFollowRightToLeftLayout()
+    {
+        var value = new Signal<double>(0.5);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        slider.InsetIcon(Glyphs.ValidationSuccess);
+        using UITest ui = UITest.Mount(
+            () => Column(slider.Direction(LayoutDirection.RightToLeft))
+                .Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            new Size(320, 120));
+        ui.RunUntilIdle();
+
+        Rect bounds = UITest.BoundsOf(slider);
+        Image shot = ui.Capture();
+        Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
+        Pixel icon = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnPrimary));
+        // Right-to-left layout puts the value's own end on the right: the icon sits there, and the stop mark stays at the
+        // other end, the one the value grows towards, which is now on the left.
+        int middle = (int)(bounds.X + (bounds.Width / 2));
+        Assert.IsTrue(Paints(shot, bounds, icon, middle, (int)bounds.Right),
+            "the inset icon is painted at the value's own end, on the right, in the ink of what lies under it");
+        // The value's other end is inactive track, so the only active-coloured thing in that half is the stop mark itself.
+        Assert.IsTrue(Paints(shot, bounds, active, (int)bounds.X, middle - 20),
+            "the stop mark keeps the end the value grows towards, on the left");
+    }
+
+    /// <summary>The row through the middle of the track: the one carrying the most active-coloured pixels.</summary>
+    private static int TrackRow(Image shot, Rect bounds, Pixel active)
+    {
+        int best = (int)(bounds.Y + (bounds.Height / 2)), most = -1;
+        for (int y = (int)bounds.Y; y < (int)bounds.Bottom; y++)
+        {
+            int count = 0;
+            for (int x = (int)bounds.X; x < (int)bounds.Right; x++)
+                if (Pixel.Distance(active, shot[x, y]) <= 24)
+                    count++;
+            if (count > most)
+            {
+                most = count;
+                best = y;
+            }
+        }
+
+        return best;
+    }
+
+    private static bool Paints(Image shot, Rect bounds, Pixel colour, int fromX, int toX)
+    {
+        for (int x = fromX; x < toX; x++)
+            for (int y = (int)bounds.Y; y < (int)bounds.Bottom; y++)
+                if (Pixel.Distance(colour, shot[x, y]) < 24)
+                    return true;
+        return false;
+    }
+
+    [TestMethod]
+    public void ADisabledSlidersIconTakesTheDisabledContentInk()
+    {
+        var value = new Signal<double>(0);
+        MaterialSliderNode slider = MaterialSlider.Create(() => value.Value, v => value.Value = v);
+        slider.InsetIcon(Glyphs.ValidationSuccess);
+        using UITest ui = UITest.Mount(
+            () => Column(slider.Enabled(false).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface))),
+            new Size(320, 120));
+        ui.RunUntilIdle();
+
+        Image shot = ui.Capture();
+        Rect bounds = UITest.BoundsOf(slider);
+        Rect box = IconBox(bounds, MaterialSliderMetrics.For(MaterialSliderSize.XSmall));
+        // The icon is darker than the disabled track it lies on: 38 percent on-surface over 12 percent, not 12 percent.
+        int darkest = 255, track = 0;
+        for (int x = (int)box.X; x < (int)box.Right; x++)
+            for (int y = (int)box.Y; y < (int)box.Bottom; y++)
+                darkest = Math.Min(darkest, shot[x, y].R);
+        int trackX = (int)box.Right + 30;
+        for (int y = (int)box.Y; y < (int)box.Bottom; y++)
+            track = Math.Max(track, shot[trackX, y].R);
+        Assert.IsLessThan(track - 20, darkest,
+            $"a disabled slider's icon keeps the disabled content ink ({darkest}) over the fainter track ({track})");
+    }
+
+    [TestMethod]
+    public void ACentredSliderWithStepsKeepsItsStopMarks()
+    {
+        var value = new Signal<double>(0.5);
+        MaterialSliderNode slider = MaterialSlider.Centered(() => value.Value, v => value.Value = v, steps: 4);
+        using UITest ui = UITest.Mount(
+            () => Column(slider.Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface))),
+            new Size(320, 120));
+        ui.RunUntilIdle();
+
+        Image shot = ui.Capture();
+        Rect bounds = UITest.BoundsOf(slider);
+        Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
+        int row = TrackRow(shot, bounds, active);
+        bool Painted(int x) => Pixel.Distance(shot[x, row], active) <= 24;
+        bool start = false, end = false;
+        // A track with a step grid is inset by its corner at both ends, so the marks sit a corner and a handle half
+        // inside the node.
+        for (int x = (int)bounds.X; x < bounds.X + 40; x++)
+            start |= Painted(x);
+        for (int x = (int)bounds.Right - 40; x < (int)bounds.Right; x++)
+            end |= Painted(x);
+        Assert.IsTrue(start, "the mark at the value's low end survives the step grid");
+        Assert.IsTrue(end, "and so does the mark at its high end");
+    }
 }
