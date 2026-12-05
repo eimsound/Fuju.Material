@@ -222,10 +222,13 @@ change, not as a separate example.
 - Tests: `AMenuItemWithSupportingTextCarriesASecondLineAndKeepsItsTarget` (the line sits under the label, the row is
   taller than a plain item, and clicking the line invokes the item) and `AMenuItemsTrailingTextSitsAtItsLogicalEnd`
   (after the label in LTR, before it in RTL).
-- **Blocked on the core**: a group heading needs a non-interactive entry kind. Fuju's `MenuEntry` has a
-  `private protected` constructor and five kinds — item, toggle, radio, separator, subitem — so this package cannot add
-  one; a heading drawn through any of them would stay focusable and announce a clickable action. The change belongs in
-  Fuju itself: a `MenuFlyoutLabelEntry`, its presenter row (the numbers above) and the keyboard and semantics skip.
+- **Waiting on the core**: a group heading needs a non-interactive entry kind, and Fuju's `MenuEntry` has a
+  `private protected` constructor and five kinds, so this package cannot add one. The core change is open as
+  [eimsound/Fuju#1](https://github.com/eimsound/Fuju/pull/1): `MenuFlyoutLabel` / `MenuFlyoutLabelEntry`, routed to a new
+  `MenuPresenter.Label(entry)` with no click, no focus, no traversal and a `Heading` semantic.
+- Still to do here once a Fuju build carries it (this package consumes the published package): `MaterialMenus.Heading`,
+  `MaterialMenuPresenter.Label` with the group label's measurements above, a gallery example and tests that the heading
+  is skipped by traversal and that its row is 32 dp with 12/4 padding.
 
 ## Phase 5 — navigation and bars
 
