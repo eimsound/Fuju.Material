@@ -48,7 +48,9 @@ public static class MaterialChip
     /// <param name="leadingIcon">Optional leading icon, commonly a checkmark when selected.</param>
     /// <param name="trailingIcon">Optional decorative trailing icon.</param>
     /// <param name="elevated">Uses the elevated surface treatment when true.</param>
-    internal static Node Filter(string label, Func<bool> isSelected, Action<bool> onSelectedChange, VectorPath? leadingIcon = null, VectorPath? trailingIcon = null, bool elevated = false)
+    internal static Node Filter(
+        string label, Func<bool> isSelected, Action<bool> onSelectedChange,
+        VectorPath? leadingIcon = null, VectorPath? trailingIcon = null, bool elevated = false)
     {
         ArgumentNullException.ThrowIfNull(isSelected);
         ArgumentNullException.ThrowIfNull(onSelectedChange);

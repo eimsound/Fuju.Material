@@ -43,7 +43,10 @@ public static class MaterialListItem
         ArgumentNullException.ThrowIfNull(setSelected);
         Node item = Build(headline, leading, supporting, trailing, overline, isSelected, setSelected, segmented, enabled);
         item.Checkable(isSelected, setSelected, keypad: false).Role(role);
-        if (accessibleName is not null) item.AccessibleName(accessibleName);
+        if (accessibleName is not null)
+        {
+            item.AccessibleName(accessibleName);
+        }
         return item;
     }
 
@@ -73,11 +76,20 @@ public static class MaterialListItem
         if (overline is not null) { overline.TextStyle(MaterialTypography.LabelSmall).Foreground(MaterialListTokens.Supporting); WrapText(overline); }
         main.Grow();
         var slots = new List<Node>(3);
-        if (leading is not null) slots.Add(leading.Padding(new Insets(0, 0, MaterialListTokens.SlotGap, 0)));
+        if (leading is not null)
+        {
+            slots.Add(leading.Padding(new Insets(0, 0, MaterialListTokens.SlotGap, 0)));
+        }
         slots.Add(main);
-        if (trailing is not null) slots.Add(trailing.Padding(new Insets(MaterialListTokens.SlotGap, 0, 0, 0)));
+        if (trailing is not null)
+        {
+            slots.Add(trailing.Padding(new Insets(MaterialListTokens.SlotGap, 0, 0, 0)));
+        }
         Node body = Row(slots.ToArray()).AlignItems(Align.Center).Padding(new Insets(MaterialListTokens.HorizontalPadding, 0));
-        if (!enabled) body.Opacity(MaterialStateLayer.Disabled);
+        if (!enabled)
+        {
+            body.Opacity(MaterialStateLayer.Disabled);
+        }
         int lines = supporting is not null && overline is not null ? 3 : supporting is not null || overline is not null ? 2 : 1;
         float minHeight = lines == 1 ? MaterialListTokens.OneLineHeight : lines == 2 ? MaterialListTokens.TwoLineHeight : MaterialListTokens.ThreeLineHeight;
         Node result = body.MinHeight(minHeight).Background(() => selected?.Invoke() == true ? MaterialListTokens.SelectedContainer : MaterialColors.Surface)
@@ -92,12 +104,18 @@ public static class MaterialListItem
             };
             result = ripple.Wrap(result);
         }
-        if (!enabled) result.Enabled(false);
+        if (!enabled)
+        {
+            result.Enabled(false);
+        }
         return selected is null ? result.Role(SemanticRole.ListItem) : result;
     }
 
     private static void WrapText(Node node)
     {
-        if (node is Fuju.TextNode text) text.Wrap();
+        if (node is Fuju.TextNode text)
+        {
+            text.Wrap();
+        }
     }
 }

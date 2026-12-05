@@ -13,8 +13,12 @@ internal static class MaterialChipStyles
     private static readonly Style?[] s_inputTrailing = new Style?[4];
 
     // Ours: Compose elevation is handed to the mobile platform shadow. Fuju draws two desktop shadow layers.
-    private static readonly Elevation Level1 = new(new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), new Shadow(1, 3, new Color(0, 0, 0, 0.15f))); // Ours: desktop shadow approximation of Compose ElevationTokens.Level1.
-    private static readonly Elevation Level2 = new(new Shadow(0, 3, new Color(0, 0, 0, 0.30f)), new Shadow(2, 6, new Color(0, 0, 0, 0.15f))); // Ours: desktop shadow approximation of Compose ElevationTokens.Level2.
+    private static readonly Elevation Level1 = new(
+        new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), // Ours: desktop shadow approximation of ElevationTokens.Level1.
+        new Shadow(1, 3, new Color(0, 0, 0, 0.15f))); // Ours: as above.
+    private static readonly Elevation Level2 = new(
+        new Shadow(0, 3, new Color(0, 0, 0, 0.30f)), // Ours: desktop shadow approximation of ElevationTokens.Level2.
+        new Shadow(2, 6, new Color(0, 0, 0, 0.15f))); // Ours: as above.
 
     internal static Style Leading(MaterialChip.Kind kind, bool elevated, bool selected)
     {
