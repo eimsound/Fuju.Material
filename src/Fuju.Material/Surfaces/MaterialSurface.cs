@@ -77,6 +77,8 @@ public sealed class MaterialSurfaceNode : Layout
     /// <remarks>
     /// The shape is the surface's fill and border; the content inside is laid out as it was, so content that must not show
     /// outside the shape belongs inside the surface's padding. <see cref="Corner"/> is ignored while a shape is set.
+    /// Waiting on Fuju: with clipping to a path (eimsound/Fuju#2) the surface could clip its content to the shape rather than
+    /// leaving that to the layout.
     /// </remarks>
     /// <param name="shape">The polygon to draw, or <see langword="null"/> to go back to a rounded rectangle.</param>
     public MaterialSurfaceNode Shape(MaterialPolygon? shape)

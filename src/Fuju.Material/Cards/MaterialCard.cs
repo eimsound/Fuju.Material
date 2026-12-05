@@ -145,7 +145,10 @@ internal sealed class MaterialCardNode : Layout
     /// <summary>The polygon the card is drawn as, or <see langword="null"/> for a rounded rectangle.</summary>
     public MaterialPolygon? PolygonShape => _shape;
 
-    /// <summary>Draws the card as a polygon from the shape family instead of a rounded rectangle.</summary>
+    /// <summary>
+    /// Draws the card as a polygon from the shape family instead of a rounded rectangle. Its indication follows the polygon;
+    /// see <see cref="MaterialSurfaceNode.Shape"/> for what waits on Fuju (eimsound/Fuju#2).
+    /// </summary>
     public MaterialCardNode Shape(MaterialPolygon? shape)
     {
         _shape = shape;

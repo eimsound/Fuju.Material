@@ -236,6 +236,7 @@ public sealed class MaterialRipple
     /// Ours: a press's growing circle is not drawn on a shaped surface at all. It would have to be clipped to the shape, and
     /// Fuju clips to a rounded rectangle rather than to a path, so drawing it clipped to the box would paint outside the
     /// shape; the state layer carries the press instead, and it is the part that stays visible.
+    /// Waiting on Fuju: eimsound/Fuju#2 (clip to an arbitrary path) lets the circle be drawn inside the shape again.
     /// </remarks>
     public Func<MaterialPolygon?>? Polygon { get; init; }
 
@@ -554,6 +555,7 @@ public sealed class MaterialRipple
         // A shaped surface shows its press as the state layer alone: the growing circle would have to be clipped to the shape,
         // and nothing may be drawn outside it, so what cannot be clipped is not drawn. Everything painted here is inside the
         // shape, and the layer is what stays visible in any case.
+        // Waiting on Fuju: eimsound/Fuju#2 adds clipping to an arbitrary path; the circle comes back by deleting this guard.
         if (polygon is null)
             for (int i = 0; i < _ripples.Count; i++)
                 DrawRipple(canvas, bounds, radii, color, size, _ripples[i]);

@@ -89,8 +89,9 @@ Consequences today:
   `MaterialPolygonMorph` morphs between two, and the loading indicator is built on them.
 - Expressive "shape morph" on buttons and icon buttons is implemented as **corner rounding** only; the reference can
   morph between arbitrary polygons.
-- `MaterialSurface.Shape` and `MaterialCard`'s shaped overloads take a polygon; a shaped component's ripple still clips to
-  a rounded rectangle, because Fuju clips to one and has no path clip.
+- `MaterialSurface.Shape` and `MaterialCard`'s shaped overloads take a polygon. A shaped component draws nothing outside
+  its outline: its press is the state layer, filled to the shape, and the growing ripple circle is not drawn at all. Clipping
+  to an arbitrary path would bring the circle back — tracked as eimsound/Fuju#2.
 - A FAB takes a polygon through `MaterialFab.Shaped`, drawn as its outline at any of the standard sizes.
 - The toggle button and the sheets still take radius tokens only.
 

@@ -514,6 +514,14 @@ change, not as a separate example.
   the same geometry as the public family.
 - Risk: largest single item; vertex data needs the same pinned provenance comments as the icons.
 
+### Blocked on Fuju: clipping to an arbitrary path
+- A shape is drawn as a polygon, but content and overlays cannot be clipped to one: Fuju clips to a rectangle with corner
+  radii only. Shaped surfaces, cards and FABs therefore paint nothing outside their outline — the press is the state layer,
+  filled to the shape, and the ripple's growing circle is not drawn at all.
+- Filed as <https://github.com/eimsound/Fuju/issues/2>. When it lands: draw the circle again (the guard in
+  `MaterialRipple.PaintFeedback`), clip shaped content where it matters, and turn the button's expressive morph into a clip
+  path rather than a corner-radius tween.
+
 ## Phase 9 — motion
 
 ### [ ] Carousel parallax
