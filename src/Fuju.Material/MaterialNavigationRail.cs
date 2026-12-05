@@ -191,10 +191,11 @@ public static class MaterialNavigationRail
     /// <summary>The gap between icons and labels in expanded layout, from NavigationRailHorizontalItemTokens.</summary>
     public const float ExpandedIconLabelGap = 8;
     /// <summary>
-    /// The horizontal inset between an expanded destination and the rail's edge, from
-    /// NavigationRailHorizontalItemTokens.FullWidthLeadingSpace.
+    /// The rail's own horizontal padding around its destinations, from WideNavigationRail.kt's WNRItemHorizontalPadding:
+    /// the indicator spans what it leaves, and the content sits inside the indicator by
+    /// <see cref="ExpandedItemContentPadding"/> (NavigationRailHorizontalItemTokens.FullWidthLeadingSpace).
     /// </summary>
-    public const float ExpandedItemHorizontalInset = 16;
+    public const float ExpandedItemHorizontalInset = 20;
     /// <summary>The horizontal padding inside an expanded item.</summary>
     public const float ExpandedItemContentPadding = 16;
     /// <summary>The collapsed destination's vertical content inset, a desktop spacing choice.</summary>
@@ -495,7 +496,10 @@ public static class MaterialNavigationRail
                 : MaterialNavigationRail.CollapsedItemHeight +
                     (MaterialNavigationRail.ExpandedItemHeight - MaterialNavigationRail.CollapsedItemHeight) * p;
             float itemWidth = w - (MaterialNavigationRail.ExpandedItemHorizontalInset * 2) * p;
-            float iconX = (w - MaterialNavigationRail.IconSize) * (1 - p) / 2 + MaterialNavigationRail.ExpandedItemContentPadding * p;
+            // Expanded, the icon sits one content padding inside the indicator, which itself sits one rail padding in.
+            float expandedIconX = MaterialNavigationRail.ExpandedItemHorizontalInset +
+                MaterialNavigationRail.ExpandedItemContentPadding;
+            float iconX = ((w - MaterialNavigationRail.IconSize) / 2 * (1 - p)) + (expandedIconX * p);
             Size labelSize = children[1].Measure(new Constraints(0, Math.Max(0, itemWidth - 64), 0, h));
             // The indicator is the row's own middle: 32 dp high when the rail is collapsed, 56 when it is expanded, and the
             // icon is centred in it, so the icon, the label's line and the pill cannot drift apart mid-move.
