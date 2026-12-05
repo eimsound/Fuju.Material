@@ -11,8 +11,6 @@ namespace Fuju.Material;
 /// </summary>
 internal sealed class MaterialSearchPill : Layout
 {
-    private const int LeadIndex = 0, FieldIndex = 1;
-
     internal MaterialSearchPill(Node lead, Node field)
     {
         Lead = lead;
@@ -65,7 +63,9 @@ internal sealed class MaterialSearchPill : Layout
         float left = MaterialSearchBarDefaults.IconSlot + MaterialSearchBarDefaults.IconOffset;
         for (int i = 0; i < children.Count; i++)
         {
-            if (i == LeadIndex)
+            // By identity, not by position: a hidden slot is dropped from the laid-out children, and the field must not be
+            // mistaken for it and squeezed into the slot's 48 dp.
+            if (ReferenceEquals(children[i].Node, Lead))
             {
                 children[i].Measure(Constraints.Tight(new Size(MaterialSearchBarDefaults.IconSlot, height)));
                 children[i].Place(0, 0);

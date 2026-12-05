@@ -152,7 +152,6 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
                 resultsHolder.ReplaceChildren(default);
         }
 
-        _lead.IsVisible = false;
         Node header = MaterialSearchHeader.Create(Field, () => IsExpanded, Collapse);
         _header = header;
         _surface = new MorphSurface(header, Results, MaterialSearchBarDefaults.DockedCorner, _growth)

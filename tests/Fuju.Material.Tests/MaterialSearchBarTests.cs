@@ -815,5 +815,37 @@ public sealed class MaterialSearchBarTests
         Assert.IsFalse(top.IsExpanded, "and Escape closes it");
         Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
     }
+
+    [TestMethod]
+    public void ClosingTheSearchGivesTheFieldItsOwnWidthBack()
+    {
+        AppTheme.ReducesMotion = true;
+        var search = MaterialSearchBar.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+        float width = search.Field.Bounds.Width;
+
+        search.Expand();
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        search.Collapse();
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+
+        Assert.AreEqual(52f, search.Field.Bounds.X, 0.5f, "the field is back after the pill's leading slot");
+        Assert.AreEqual(width, search.Field.Bounds.Width, 0.5f,
+            "and back to its own width, rather than squeezed into the slot it sits after");
+        Assert.IsTrue(TryDescendant(search, out Node? glyph, "material-search-glyph"), "the pill keeps its leading slot");
+        Assert.IsTrue(glyph!.IsVisible, "and the search glyph is shown in it again once the bar is closed");
+
+        Image shot = ui.Capture();
+        int slotInk = 0;
+        for (int y = 48; y < 104; y++)
+        for (int x = 48; x < 96; x++)
+            if (shot[x, y].R < 150)
+                slotInk++;
+        Assert.IsTrue(slotInk > 20, $"the glyph is drawn in the slot, found {slotInk} inked pixels");
+    }
 }
 
