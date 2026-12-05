@@ -1,0 +1,127 @@
+using Fuju.Input;
+using Fuju.Testing;
+using Fuju.Theming;
+using static Fuju.UI;
+
+namespace Fuju.Material.Tests;
+
+/// <summary>Covers the scroll field a time scroll picker is made of: its drag, its wrap, its keyboard and its snapping.</summary>
+[TestClass]
+public sealed class MaterialScrollFieldTests
+{
+    [TestCleanup]
+    public void Cleanup() => AppTheme.ReducesMotion = null;
+
+    [TestMethod]
+    public void ADragOfOneOptionSelectsTheNextAndSnaps()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialScrollFieldState(60, 7);
+        MaterialScrollFieldNode field = null!;
+        using var ui = UITest.Mount(
+            () => Stack(field = MaterialScrollFieldNode.Create(state, i => $"{i:00}", "Option")).Width(120).Padding(10)
+                .Theme(MaterialTheme.Light),
+            new Size(160, 200));
+        ui.RunUntilIdle();
+        Assert.AreEqual(7, state.SelectedIndex);
+
+        // Dragging up by one item height moves the wheel on by exactly one option.
+        ui.Drag(field, new Point(80, UITest.CenterOf(field).Y - MaterialScrollFieldNode.ItemHeight), steps: 10);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+
+        Assert.AreEqual(8, state.SelectedIndex, "the wheel settled one option on");
+        Assert.AreEqual(8f, state.Position, 0.01f, "and on an option, not between two");
+    }
+
+    [TestMethod]
+    public void TheWheelWrapsPastItsLastOption()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialScrollFieldState(12, 11);
+        MaterialScrollFieldNode field = null!;
+        using var ui = UITest.Mount(
+            () => Stack(field = MaterialScrollFieldNode.Create(state, i => i.ToString(), "Hour")).Width(120).Padding(10)
+                .Theme(MaterialTheme.Light),
+            new Size(160, 200));
+        ui.RunUntilIdle();
+
+        ui.Drag(field, new Point(80, UITest.CenterOf(field).Y - MaterialScrollFieldNode.ItemHeight), steps: 10);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(0, state.SelectedIndex, "the option after the last is the first");
+    }
+
+    [TestMethod]
+    public void TheKeyboardMovesOneOptionAtATime()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialScrollFieldState(24, 3);
+        MaterialScrollFieldNode field = null!;
+        using var ui = UITest.Mount(
+            () => Stack(field = MaterialScrollFieldNode.Create(state, i => i.ToString(), "Hour")).Width(120).Padding(10)
+                .Theme(MaterialTheme.Light),
+            new Size(160, 200));
+        ui.RunUntilIdle();
+
+        field.Focus();
+        ui.RunUntilIdle();
+        ui.Press(NamedKey.ArrowDown);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(4, state.SelectedIndex, "the down arrow moves on");
+
+        ui.Press(NamedKey.ArrowUp);
+        ui.Press(NamedKey.ArrowUp);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(2, state.SelectedIndex, "and the up arrow back");
+
+        ui.Press(NamedKey.End);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(23, state.SelectedIndex, "End goes to the last option");
+    }
+
+    [TestMethod]
+    public void TheStateCanMoveTheWheelItself()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialScrollFieldState(60, 0);
+        MaterialScrollFieldNode field = null!;
+        using var ui = UITest.Mount(
+            () => Stack(field = MaterialScrollFieldNode.Create(state, i => $"{i:00}", "Minute")).Width(120).Padding(10)
+                .Theme(MaterialTheme.Light),
+            new Size(160, 200));
+        ui.RunUntilIdle();
+
+        state.ScrollToOption(30);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(30, state.SelectedIndex);
+        Assert.AreEqual(30f, state.Position, 0.01f);
+        Assert.IsFalse(state.IsScrollInProgress, "and it is at rest");
+    }
+
+    [TestMethod]
+    public void TheFieldReportsItsSelection()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialScrollFieldState(60, 5);
+        var reported = new List<int>();
+        using var ui = UITest.Mount(
+            () => Stack(MaterialScrollFieldNode.Create(state, i => $"{i:00}", "Minute")).Width(120).Padding(10)
+                .Theme(MaterialTheme.Light),
+            new Size(160, 200));
+        state.SelectedChanged += reported.Add;
+        ui.RunUntilIdle();
+
+        state.Select(6);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        state.Select(7);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        CollectionAssert.AreEqual(new[] { 6, 7 }, reported, "each new option is reported once");
+    }
+}
