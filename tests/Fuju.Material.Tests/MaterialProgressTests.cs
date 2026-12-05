@@ -130,6 +130,22 @@ public sealed class MaterialProgressTests
     }
 
     [TestMethod]
+    public void CircularWavyWaveMovesOneWavelengthPerSecond()
+    {
+        MaterialProgressNode node = null!;
+        using var ui = UITest.Mount(
+            () => Column(node = MaterialUI.WavyCircularProgress(() => 0.5)).Theme(MaterialTheme.Light),
+            new Size(100, 100));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        float shift = Diagnostic<float>(node, "LastCircularWaveShiftDegrees");
+
+        Assert.IsGreaterThan(2f, shift, "the wave moves");
+        Assert.IsLessThan(90f, shift, "half a second moves half a wavelength, not half the circle");
+    }
+
+    [TestMethod]
     public void CircularWavyDeterminateDrawsOnlyItsProgressArc()
     {
         var model = new Model { Progress = 0.5 };

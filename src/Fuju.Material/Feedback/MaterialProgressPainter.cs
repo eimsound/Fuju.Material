@@ -118,6 +118,7 @@ internal sealed class MaterialProgressPainter
     internal float LastCircularProgressContourLength { get; private set; }
     internal float LastCircularTrackStartAngle { get; private set; }
     internal float LastCircularGapSweep { get; private set; }
+    internal float LastCircularWaveShiftDegrees { get; private set; }
 
     /// <summary>Draws the indicator's current form into its own bounds.</summary>
     internal void Paint(PaintContext context, in MaterialProgressPaintState state, Color active, Color track, Color stop,
@@ -311,6 +312,9 @@ internal sealed class MaterialProgressPainter
         LastCircularGapSweep = gapSweep;
         LastCircularTrackStartAngle = trackStartAngle;
 
+        LastCircularWaveShiftDegrees = Wavy && _circularVertexCount > 0
+            ? phase * 360f / _circularVertexCount
+            : 0;
         float morphAmplitude = Wavy
             ? radius * .25f * (Indeterminate ? 1 : WaveAmplitude) * AmplitudeScale
             : 0;
@@ -527,7 +531,9 @@ internal sealed class MaterialProgressPainter
     private static Point CircularPoint(float cx, float cy, float radius, float angle, float amplitude, float phase, int vertices)
     {
         float theta = angle * (MathF.PI / 180);
-        float cycle = (theta / MathF.Tau * vertices) - (phase * vertices);
+        // One phase cycle moves the profile by one vertex, which is one wavelength: the reference moves the wave
+        // one wavelength per second at its default speed.
+        float cycle = (theta / MathF.Tau * vertices) - phase;
         float f = cycle - MathF.Floor(cycle);
         float u = f < .5f ? f * 2 : (f - .5f) * 2;
         float smooth = u * u * (3 - (2 * u));

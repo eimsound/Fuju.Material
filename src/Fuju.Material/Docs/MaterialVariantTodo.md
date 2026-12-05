@@ -452,7 +452,8 @@ change, not as a separate example.
   `StopSize` does; the earlier note that it followed the thickness was wrong. The wave setters scale the default
   amplitude, replace the form's wavelength and set a speed (default one wavelength per second). `SetTrackVisible(false)`
   removes the track, as the official guidance asks inside a button. The wavy linear track is straight, as the official
-  example draws the unloaded part.
+  example draws the unloaded part, and the circular wave moves one wavelength per second: its phase was being multiplied
+  by the circle's vertex count, which made it about nine times too fast.
 - Tests: `AThickerProgressIndicatorPaintsAndMeasuresItsThickness` (8 px measures 8 high and paints 8 px across, not 4),
   `ProgressColoursStrokeGapAndStopAreConfigurable`, `CustomProgressColoursPaintTheActiveTrackAndStop`,
   `WavyProgressAcceptsAmplitudeWavelengthAndSpeed` (zero amplitude flattens the stroke, full amplitude restores the wave,

@@ -371,4 +371,5 @@ public sealed class MaterialProgressNode : Node, IAnimator
     internal float LastCircularProgressContourLength => _painter.LastCircularProgressContourLength;
     internal float LastCircularTrackStartAngle => _painter.LastCircularTrackStartAngle;
     internal float LastCircularGapSweep => _painter.LastCircularGapSweep;
+    internal float LastCircularWaveShiftDegrees => _painter.LastCircularWaveShiftDegrees;
 }
