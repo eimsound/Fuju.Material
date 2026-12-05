@@ -697,6 +697,19 @@ sealed partial class SlidersPage : Component
             Sized(0.6, MaterialSliderSize.Medium, "M"),
             Sized(0.6, MaterialSliderSize.Large, "L"),
             Sized(0.6, MaterialSliderSize.XLarge, "XL")).MaxWidth(560).Gap(4)),
+        Example("Disabled", Column(
+            Text("A disabled slider keeps its shape and takes no input. Its active track and handle take the 38 percent "
+                + "disabled role, its inactive track and stop marks 12 percent, and its inset icon the disabled content ink "
+                + "rather than a track's fainter one.").Wrap(),
+            MaterialSlider.Create(() => Level, static _ => { }, name: "Disabled volume", size: MaterialSliderSize.Medium)
+                .InsetIconForValue(value => value <= 0.001 ? Icons.VolumeOff : value < 0.5 ? Icons.VolumeDown : Icons.VolumeUp)
+                .Enabled(false).TestId("slider-disabled-icon"),
+            MaterialSlider.Create(() => Step, static _ => { }, steps: 3, name: "Disabled brightness").Enabled(false),
+            MaterialSlider.Range(() => Start, static _ => { }, () => End, static _ => { },
+                    startName: "Disabled range start", endName: "Disabled range end").Enabled(false),
+            MaterialSlider.Centered(() => Balance, static _ => { }, name: "Disabled balance").Enabled(false),
+            Text("The values above are fixed: a disabled slider ignores the pointer and the keyboard."))
+            .MaxWidth(560).Gap(12).AlignItems(Align.Stretch)),
         Example("Centered", Column(
             MaterialSlider.Centered(() => Balance, value => Balance = value, name: "Balance"),
             Text(() => Balance.ToString("0.00", CultureInfo.CurrentCulture))).MaxWidth(560).Gap(8)),
