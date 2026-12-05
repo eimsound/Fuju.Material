@@ -51,7 +51,10 @@ public static class MaterialSplitButton
         ArgumentNullException.ThrowIfNull(onExpandedChange);
         if (variant == MaterialButtonVariant.Text || (uint)variant > (uint)MaterialButtonVariant.Outlined)
             throw new ArgumentOutOfRangeException(nameof(variant), "Split buttons support elevated, filled, filled tonal and outlined treatments.");
-        if ((uint)size > (uint)MaterialButtonSize.XLarge) throw new ArgumentOutOfRangeException(nameof(size));
+        if ((uint)size > (uint)MaterialButtonSize.XLarge)
+        {
+            throw new ArgumentOutOfRangeException(nameof(size));
+        }
 
         MaterialSplitButtonMetrics tokens = MaterialSplitButtonMetrics.For(size);
         Node primary = MaterialButton.CreateSplitLeading(variant, label, onPrimary, leadingIcon, size, tokens);
@@ -76,7 +79,10 @@ public static class MaterialSplitButton
         ArgumentNullException.ThrowIfNull(onExpandedChange);
         if (variant == MaterialButtonVariant.Text || (uint)variant > (uint)MaterialButtonVariant.Outlined)
             throw new ArgumentOutOfRangeException(nameof(variant));
-        if ((uint)size > (uint)MaterialButtonSize.XLarge) throw new ArgumentOutOfRangeException(nameof(size));
+        if ((uint)size > (uint)MaterialButtonSize.XLarge)
+        {
+            throw new ArgumentOutOfRangeException(nameof(size));
+        }
         MaterialSplitButtonMetrics tokens = MaterialSplitButtonMetrics.For(size);
         Node primary = MaterialButton.CreateSplitLeading(variant, label, onPrimary, leadingIcon, size, tokens);
         Node trailing = MaterialIconButton.CreateSplit(variant, trailingName, trailingIcon,
@@ -95,7 +101,10 @@ public static class MaterialSplitButton
         ArgumentNullException.ThrowIfNull(onPrimary);
         if (variant == MaterialButtonVariant.Text || (uint)variant > (uint)MaterialButtonVariant.Outlined)
             throw new ArgumentOutOfRangeException(nameof(variant));
-        if ((uint)size > (uint)MaterialButtonSize.XLarge) throw new ArgumentOutOfRangeException(nameof(size));
+        if ((uint)size > (uint)MaterialButtonSize.XLarge)
+        {
+            throw new ArgumentOutOfRangeException(nameof(size));
+        }
         MaterialSplitButtonMetrics tokens = MaterialSplitButtonMetrics.For(size);
         Node primary = MaterialButton.CreateSplitLeading(variant, label, onPrimary, leadingIcon, size, tokens);
         Node trailing = MaterialIconButton.CreateSplit(variant, trailingName, trailingIcon, static () => { },
@@ -109,7 +118,10 @@ public static class MaterialSplitButton
     {
         ArgumentNullException.ThrowIfNull(primaryAction);
         ArgumentNullException.ThrowIfNull(trailingAction);
-        if ((uint)size > (uint)MaterialButtonSize.XLarge) throw new ArgumentOutOfRangeException(nameof(size));
+        if ((uint)size > (uint)MaterialButtonSize.XLarge)
+        {
+            throw new ArgumentOutOfRangeException(nameof(size));
+        }
         var metrics = MaterialButtonMetrics.For(size);
         return new SplitRow(primaryAction, trailingAction, metrics, size, null);
     }
@@ -131,8 +143,14 @@ public static class MaterialSplitButton
         {
             _primary = primary;
             _trailing = trailing;
-            if (primary is IMaterialSplitButtonTarget primaryTarget) primaryTarget.UseSplitButtonTargetConstraints();
-            if (trailing is IMaterialSplitButtonTarget trailingTarget) trailingTarget.UseSplitButtonTargetConstraints();
+            if (primary is IMaterialSplitButtonTarget primaryTarget)
+            {
+                primaryTarget.UseSplitButtonTargetConstraints();
+            }
+            if (trailing is IMaterialSplitButtonTarget trailingTarget)
+            {
+                trailingTarget.UseSplitButtonTargetConstraints();
+            }
             _metrics = metrics;
             _size = size;
             _gap = MaterialSplitButtonMetrics.For(size).Gap;
@@ -155,11 +173,20 @@ public static class MaterialSplitButton
 
         private void ExpandedChanged(bool expanded)
         {
-            if (_expandedState == expanded) return;
+            if (_expandedState == expanded)
+            {
+                return;
+            }
             _expandedState = expanded;
             CornerRadii next = Profile(_trailing, leading: false, hovered: _trailing.IsHovered, pressed: _trailing.IsPressed);
-            if (_trailingRadii.Target.Equals(next)) return;
-            if (_trailing.WindowHost?.Clock.ReducesMotion == true) _trailingRadii.SnapTo(next);
+            if (_trailingRadii.Target.Equals(next))
+            {
+                return;
+            }
+            if (_trailing.WindowHost?.Clock.ReducesMotion == true)
+            {
+                _trailingRadii.SnapTo(next);
+            }
             else _ = _trailingRadii.AnimateTo(next, MaterialMotion.SpatialFast);
         }
 
@@ -169,8 +196,14 @@ public static class MaterialSplitButton
             bool pressed = state.IsPressed || state.IsKeyPressed;
             CornerRadii next = Profile(node, leading, state.IsHovered, pressed);
             Animated<CornerRadii> track = leading ? _primaryRadii : _trailingRadii;
-            if (track.Target.Equals(next)) return;
-            if (node.WindowHost?.Clock.ReducesMotion == true) track.SnapTo(next);
+            if (track.Target.Equals(next))
+            {
+                return;
+            }
+            if (node.WindowHost?.Clock.ReducesMotion == true)
+            {
+                track.SnapTo(next);
+            }
             else _ = track.AnimateTo(next, MaterialMotion.SpatialFast);
         }
 
@@ -181,7 +214,10 @@ public static class MaterialSplitButton
             Animated<CornerRadii> track = leading ? _primaryRadii : _trailingRadii;
             if (rtl != previous)
             {
-                if (leading) _primaryRtl = rtl;
+                if (leading)
+                {
+                    _primaryRtl = rtl;
+                }
                 else _trailingRtl = rtl;
                 track.SnapTo(Profile(node, leading, node.IsHovered, node.IsPressed));
             }
@@ -195,10 +231,16 @@ public static class MaterialSplitButton
             MaterialSplitButtonMetrics tokens = MaterialSplitButtonMetrics.For(_size);
             float inner = tokens.InnerCorner;
             float activeInner = hovered ? tokens.HoveredInnerCorner : tokens.PressedInnerCorner;
-            if (pressed || hovered) inner = activeInner;
+            if (pressed || hovered)
+            {
+                inner = activeInner;
+            }
             // SplitButton*Tokens.TrailingInnerSelectedCornerCornerSizePercent = 50% when the menu toggle is on.
             bool expanded = !leading && _expandedState;
-            if (expanded) inner = height / 2;
+            if (expanded)
+            {
+                inner = height / 2;
+            }
             bool startIsLeft = !node.IsRightToLeft;
             bool leftOuter = leading == startIsLeft;
             bool rightOuter = !leading == startIsLeft;

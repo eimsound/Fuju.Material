@@ -303,7 +303,8 @@ public static class MaterialButton
         var radii = Animated.Create(new CornerRadii(metrics.Height / 2));
         var morph = new ButtonMorph(radii, metrics, shape, toggle, initialChecked);
         morph.Layout(new Size(metrics.Height, metrics.Height));
-        RowLayout content = BuildContent(label, leadingIcon, metrics, toggle ? 0 : minimumWidthOverride ?? MaterialButtonMetrics.ButtonMinimumWidth, customContentPadding);
+        float minimumWidth = toggle ? 0 : minimumWidthOverride ?? MaterialButtonMetrics.ButtonMinimumWidth;
+        RowLayout content = BuildContent(label, leadingIcon, metrics, minimumWidth, customContentPadding);
 
         var ripple = new MaterialRipple(MaterialButtonStyles.Content(variant, toggle, initialChecked))
         {
@@ -377,7 +378,10 @@ public static class MaterialButton
                 return;
             HasExternallyControlledShape = true;
             _visual.CornerRadius(shape);
-            if (_shapeOverride is not null) _shapeOverride(shape);
+            if (_shapeOverride is not null)
+            {
+                _shapeOverride(shape);
+            }
         }
 
         private Action<Func<CornerRadii>>? _shapeOverride;
@@ -542,7 +546,10 @@ public static class MaterialButton
             if (pressed)
             {
                 _pressed = true;
-                if (!root.HasExternallyControlledShape) morph.Press();
+                if (!root.HasExternallyControlledShape)
+                {
+                    morph.Press();
+                }
                 bool keyboard = _keyboardPress;
                 _keyboardPress = false;
                 Point origin = !keyboard && _hasPointerOrigin
@@ -556,7 +563,10 @@ public static class MaterialButton
                 _pressed = false;
                 _keyboardPress = false;
                 _hasPointerOrigin = false;
-                if (!root.HasExternallyControlledShape) morph.Release();
+                if (!root.HasExternallyControlledShape)
+                {
+                    morph.Release();
+                }
                 ripple.Release();
             }
         }

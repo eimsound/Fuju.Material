@@ -118,7 +118,10 @@ public static class MaterialIconButton
         MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
         MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("An accessible name is required for an icon button.", nameof(name));
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("An accessible name is required for an icon button.", nameof(name));
+        }
         ArgumentNullException.ThrowIfNull(icon);
         ArgumentNullException.ThrowIfNull(onClick);
         Validate(variant, size, shape, width);
@@ -133,7 +136,10 @@ public static class MaterialIconButton
         MaterialIconButtonShape shape = MaterialIconButtonShape.Round,
         MaterialIconButtonWidth width = MaterialIconButtonWidth.Uniform)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("An accessible name is required for an icon button.", nameof(name));
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("An accessible name is required for an icon button.", nameof(name));
+        }
         ArgumentNullException.ThrowIfNull(icon);
         ArgumentNullException.ThrowIfNull(isChecked);
         ArgumentNullException.ThrowIfNull(onCheckedChange);
@@ -215,9 +221,15 @@ public static class MaterialIconButton
         public void SetShapeOverride(Action<Func<CornerRadii>> setter) => _shapeOverride = setter;
         public void SetMaterialShape(Func<CornerRadii> shape)
         {
-            if (_visual is null) return;
+            if (_visual is null)
+            {
+                return;
+            }
             _visual.CornerRadius(shape);
-            if (_shapeOverride is not null) _shapeOverride(shape);
+            if (_shapeOverride is not null)
+            {
+                _shapeOverride(shape);
+            }
         }
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
@@ -236,7 +248,9 @@ public static class MaterialIconButton
                 }
             }
 
-            Size size = constraints.Constrain(new Size(MathF.Max(visualSize.Width, MaterialButton.TouchTargetSize), MathF.Max(visualSize.Height, MaterialButton.TouchTargetSize)));
+            float width = MathF.Max(visualSize.Width, MaterialButton.TouchTargetSize);
+            float height = MathF.Max(visualSize.Height, MaterialButton.TouchTargetSize);
+            Size size = constraints.Constrain(new Size(width, height));
             for (int i = 0; i < children.Count; i++)
             {
                 LayoutChild child = children[i];
@@ -300,7 +314,10 @@ public static class MaterialIconButton
         }
     }
 
-    private sealed class IconButtonBehaviour(IconButtonTarget root, Node visual, MaterialRipple ripple, IconButtonMorph morph, bool toggle, Func<bool>? isChecked, Action<bool>? onCheckedChange)
+    private sealed class IconButtonBehaviour(
+        IconButtonTarget root, Node visual, MaterialRipple ripple,
+        IconButtonMorph morph, bool toggle,
+        Func<bool>? isChecked, Action<bool>? onCheckedChange)
     {
         private bool _pressed;
         private bool _keyboardPress;

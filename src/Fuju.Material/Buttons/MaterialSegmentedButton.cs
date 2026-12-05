@@ -193,7 +193,10 @@ public static class MaterialSegmentedButton
             float labelX = _inactive is null ? Slot / 2 * (1 + _glyphScale.Value) : Slot;
             float height = Math.Max(glyph.Height, label.Height);
             children[0].Place(0, (height - glyph.Height) / 2);
-            if (_inactive is not null) children[1].Place(0, (height - glyph.Height) / 2);
+            if (_inactive is not null)
+            {
+                children[1].Place(0, (height - glyph.Height) / 2);
+            }
             children[labelIndex].Place(labelX, (height - label.Height) / 2);
             return constraints.Constrain(new Size(width, height));
         }
@@ -295,87 +298,3 @@ public static class MaterialSegmentedButton
     }
 }
 
-/// <summary>Label and optional icons for one segmented button.</summary>
-public sealed class MaterialSegmentedButtonItem
-{
-    /// <summary>Creates a segment definition. The selected icon substitutes for the inactive icon in the leading slot.</summary>
-    public MaterialSegmentedButtonItem(string label, bool enabled = true, VectorPath? icon = null, VectorPath? selectedIcon = null)
-    {
-        ArgumentNullException.ThrowIfNull(label);
-        Label = label;
-        IsEnabled = enabled;
-        Icon = icon;
-        SelectedIcon = selectedIcon;
-    }
-
-    /// <summary>Visible and accessible label.</summary>
-    public string Label { get; }
-    /// <summary>Whether this segment accepts user input.</summary>
-    public bool IsEnabled { get; }
-    /// <summary>Optional icon shown in the leading slot while unselected.</summary>
-    public VectorPath? Icon { get; }
-    /// <summary>Optional icon shown in the leading slot while selected; defaults to a checkmark.</summary>
-    public VectorPath? SelectedIcon { get; }
-}
-
-/// <summary>The shared styles and corner geometry of a segmented button's row.</summary>
-public static class MaterialSegmentedButtonStyles
-{
-    // OutlinedSegmentedButtonTokens disabled text is OnSurface at 38%; disabled outline is OnSurface at 12%.
-    // ColorToken cannot express alpha from a theme role, so these source-matched values retain the system WindowText role.
-    private static readonly ColorToken DisabledContent = ColorToken.Define(
-        Color.Hex(0x1D1B20).WithAlpha(0.38f), // Source: MaterialColors.OnSurface light value, alpha from OutlinedSegmentedButtonTokens.DisabledLabelTextOpacity.
-        Color.Hex(0xE6E0E9).WithAlpha(0.38f), HighContrastRole.WindowText); // Source: MaterialColors.OnSurface dark value and OutlinedSegmentedButtonTokens.DisabledLabelTextOpacity.
-    private static readonly ColorToken DisabledOutline = ColorToken.Define(
-        Color.Hex(0x1D1B20).WithAlpha(0.12f), // Source: MaterialColors.OnSurface light value, alpha from OutlinedSegmentedButtonTokens.DisabledOutlineOpacity.
-        Color.Hex(0xE6E0E9).WithAlpha(0.12f), HighContrastRole.WindowText); // Source: MaterialColors.OnSurface dark value and OutlinedSegmentedButtonTokens.DisabledOutlineOpacity.
-    private static readonly Style?[] s_styles = new Style?[16];
-
-    /// <summary>The corner radii of one segment in the row, mirrored for right-to-left.</summary>
-    /// <param name="index">The segment's position in the row.</param>
-    /// <param name="count">How many segments the row has.</param>
-    /// <param name="rtl">Whether the row is mirrored.</param>
-    public static CornerRadii Corners(int index, int count, bool rtl)
-    {
-        const float radius = 20; // Compose CornerFull, clamped to half the 40 px container.
-        int edge = count <= 1 ? 0 : index == 0 ? 1 : index == count - 1 ? 2 : 3;
-        return (edge, rtl) switch
-        {
-            (1, false) => new CornerRadii(radius, 0, 0, radius),
-            (2, false) => new CornerRadii(0, radius, radius, 0),
-            (1, true) => new CornerRadii(0, radius, radius, 0),
-            (2, true) => new CornerRadii(radius, 0, 0, radius),
-            (0, _) => new CornerRadii(radius),
-            _ => new CornerRadii(0),
-        };
-    }
-
-    /// <summary>The style of one segment, selected or not, in its place in the row.</summary>
-    /// <param name="selected">Whether the segment is selected.</param>
-    /// <param name="index">The segment's position in the row.</param>
-    /// <param name="count">How many segments the row has.</param>
-    /// <param name="rtl">Whether the row is mirrored.</param>
-    public static Style For(bool selected, int index, int count, bool rtl)
-    {
-        int edge = count <= 1 ? 0 : index == 0 ? 1 : index == count - 1 ? 2 : 3;
-        int key = (selected ? 4 : 0) + edge;
-        int cacheKey = key + (rtl ? 8 : 0);
-        return s_styles[cacheKey] ??= Build(selected, Corners(index, count, rtl));
-    }
-
-    private static Style Build(bool selected, CornerRadii corners)
-    {
-        ColorToken content = selected ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurface;
-        var style = new Style().Foreground(content)
-            .Border(MaterialSegmentedButton.BorderWidth, MaterialColors.Outline).CornerRadius(corners)
-            .Padding(new Fuju.Insets(0))
-            .Disabled(static s => s.Foreground(DisabledContent).BorderColor(DisabledOutline))
-            .FocusVisible(static s => s.FocusVisual());
-        if (selected)
-            style.Background(MaterialColors.SecondaryContainer);
-        else
-            style.Background(Color.Transparent);
-        style.Freeze();
-        return style;
-    }
-}

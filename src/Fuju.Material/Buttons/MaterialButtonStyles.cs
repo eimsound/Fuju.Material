@@ -34,7 +34,8 @@ public static class MaterialButtonStyles
     // transition is the 150 ms outgoing one and the layers carry the 120 ms incoming one. A hover's exit therefore
     // takes 150 ms where Compose uses the hovered outgoing 120 ms; the other exits match.
     private static readonly Motion ElevationIn = Motion.Milliseconds(120, MaterialMotion.Legacy); // Source: internal/Elevation.kt, DefaultIncomingSpec.
-    private static readonly Motion ElevationOut = Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0.00f, 0.60f, 1.00f)); // Source: internal/Elevation.kt, DefaultOutgoingSpec and OutgoingSpecEasing.
+    private static readonly Motion ElevationOut =
+        Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0.00f, 0.60f, 1.00f)); // Source: internal/Elevation.kt, DefaultOutgoingSpec and OutgoingSpecEasing.
 
     // Ours: Compose hands an elevation level (1 or 3 logical pixels) to the platform's shadow. Fuju's shadow primitive
     // draws two blurred copies of the shape, so the two-layer shadow Material shows on the desktop is described here:

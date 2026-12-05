@@ -182,7 +182,10 @@ public static class MaterialFab
 
     private static void Validate(string name, VectorPath icon, Action onClick)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("An accessible name is required for a FAB.", nameof(name));
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("An accessible name is required for a FAB.", nameof(name));
+        }
         ArgumentNullException.ThrowIfNull(icon);
         ArgumentNullException.ThrowIfNull(onClick);
     }
@@ -220,13 +223,21 @@ public static class MaterialFab
             for (int i = 0; i < children.Count; i++)
             {
                 LayoutChild child = children[i];
-                if (ReferenceEquals(child.Node, _visual)) drawn = child.Measure(constraints);
+                if (ReferenceEquals(child.Node, _visual))
+                {
+                    drawn = child.Measure(constraints);
+                }
             }
-            Size target = constraints.Constrain(new Size(MathF.Max(MaterialButton.TouchTargetSize, drawn.Width), MathF.Max(MaterialButton.TouchTargetSize, drawn.Height)));
+            float targetWidth = MathF.Max(MaterialButton.TouchTargetSize, drawn.Width);
+            float targetHeight = MathF.Max(MaterialButton.TouchTargetSize, drawn.Height);
+            Size target = constraints.Constrain(new Size(targetWidth, targetHeight));
             for (int i = 0; i < children.Count; i++)
             {
                 LayoutChild child = children[i];
-                if (ReferenceEquals(child.Node, _visual)) child.Place((target.Width - drawn.Width) / 2, (target.Height - drawn.Height) / 2);
+                if (ReferenceEquals(child.Node, _visual))
+                {
+                    child.Place((target.Width - drawn.Width) / 2, (target.Height - drawn.Height) / 2);
+                }
             }
             return target;
         }
@@ -269,7 +280,10 @@ public static class MaterialFab
 
         protected override void OnMount()
         {
-            if (_expandedSource is null || _widthProgress is not null) return;
+            if (_expandedSource is null || _widthProgress is not null)
+            {
+                return;
+            }
             _expanded = _expandedSource();
             _widthValue = _alphaValue = _expanded ? 1 : 0;
             _text.Opacity(_alphaValue);
@@ -291,7 +305,10 @@ public static class MaterialFab
 
         private void SetExpanded(bool expanded)
         {
-            if (_expanded == expanded) return;
+            if (_expanded == expanded)
+            {
+                return;
+            }
             _expanded = expanded;
             float target = expanded ? 1 : 0;
             if (_widthProgress is null || _labelAlpha is null)
@@ -320,14 +337,20 @@ public static class MaterialFab
             for (int i = 0; i < children.Count; i++)
             {
                 LayoutChild child = children[i];
-                if (ReferenceEquals(child.Node, _icon)) iconSize = child.Measure(constraints);
+                if (ReferenceEquals(child.Node, _icon))
+                {
+                    iconSize = child.Measure(constraints);
+                }
             }
             float availableLabelWidth = float.IsPositiveInfinity(constraints.MaxWidth)
                 ? float.PositiveInfinity
                 : MathF.Max(0, constraints.MaxWidth - _inset - iconSize.Width - _gap - _endInset);
             Constraints textConstraints = new(0, availableLabelWidth, 0, constraints.MaxHeight);
             for (int i = 0; i < children.Count; i++)
-                if (ReferenceEquals(children[i].Node, _text)) textSize = children[i].Measure(textConstraints);
+                if (ReferenceEquals(children[i].Node, _text))
+                {
+                    textSize = children[i].Measure(textConstraints);
+                }
             float progress = _widthProgress?.Value ?? _widthValue;
             float expandedWidth = MathF.Max(MathF.Max(_height, _minWidth), _inset + iconSize.Width + _gap + textSize.Width + _endInset);
             Size size = constraints.Constrain(new Size(
@@ -339,8 +362,14 @@ public static class MaterialFab
             for (int i = 0; i < children.Count; i++)
             {
                 LayoutChild child = children[i];
-                if (ReferenceEquals(child.Node, _icon)) child.Place(iconX, (size.Height - iconSize.Height) / 2);
-                else if (ReferenceEquals(child.Node, _text)) child.Place(textX, (size.Height - textSize.Height) / 2);
+                if (ReferenceEquals(child.Node, _icon))
+                {
+                    child.Place(iconX, (size.Height - iconSize.Height) / 2);
+                }
+                else if (ReferenceEquals(child.Node, _text))
+                {
+                    child.Place(textX, (size.Height - textSize.Height) / 2);
+                }
             }
             return size;
         }
@@ -362,7 +391,10 @@ public static class MaterialFab
 
         private void OnPointerPressed(PointerEventArgs e)
         {
-            if (e.Handled || e.Button != PointerButton.Primary) return;
+            if (e.Handled || e.Button != PointerButton.Primary)
+            {
+                return;
+            }
             root.PressOrigin = new Point(e.Position.X - visual.Bounds.X, e.Position.Y - visual.Bounds.Y);
             root.HasPressOrigin = true;
         }
@@ -371,18 +403,27 @@ public static class MaterialFab
         {
             if (e.Handled || e.IsRepeat || e.Target != root ||
                 (e.Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) != 0) return;
-            if (e.Key == Fuju.Key.Space || e.Key == Fuju.Key.Enter) _keyboardPress = true;
+            if (e.Key == Fuju.Key.Space || e.Key == Fuju.Key.Enter)
+            {
+                _keyboardPress = true;
+            }
         }
 
         private void OnKeyUp(KeyEventArgs e)
         {
-            if (e.Target == root && (e.Key == Fuju.Key.Space || e.Key == Fuju.Key.Enter)) _keyboardPress = false;
+            if (e.Target == root && (e.Key == Fuju.Key.Space || e.Key == Fuju.Key.Enter))
+            {
+                _keyboardPress = false;
+            }
         }
 
         private void OnInteractionChanged()
         {
             bool pressed = root.IsEffectivelyEnabled && root.IsPressed;
-            if (pressed == _pressed) return;
+            if (pressed == _pressed)
+            {
+                return;
+            }
             if (pressed)
             {
                 _pressed = true;
@@ -398,7 +439,10 @@ public static class MaterialFab
                 _pressed = false;
                 root.HasPressOrigin = false;
                 _keyboardPress = false;
-                if (root.IsEffectivelyEnabled) ripple.Release();
+                if (root.IsEffectivelyEnabled)
+                {
+                    ripple.Release();
+                }
                 else ripple.Cancel();
             }
         }

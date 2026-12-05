@@ -11,7 +11,8 @@ public static class MaterialFabStyles
 {
     private static readonly Style?[] s_styles = new Style?[21];
     private static readonly Motion ElevationIn = Motion.Milliseconds(120, MaterialMotion.Legacy); // Source: internal/Elevation.kt, DefaultIncomingSpec.
-    private static readonly Motion ElevationOut = Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0, 0.60f, 1)); // Source: internal/Elevation.kt, DefaultOutgoingSpec.
+    private static readonly Motion ElevationOut =
+        Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0, 0.60f, 1)); // Source: internal/Elevation.kt, DefaultOutgoingSpec.
 
     /// <summary>The level-3 shadow (6 dp) a resting FAB casts.</summary>
     public static readonly Elevation Level3 = new(
@@ -46,8 +47,14 @@ public static class MaterialFabStyles
     /// <param name="preset">The colour preset.</param>
     public static Style For(int index, MaterialFab.ColorPreset preset)
     {
-        if ((uint)index >= 7) throw new ArgumentOutOfRangeException(nameof(index));
-        if (!Enum.IsDefined(preset)) throw new ArgumentOutOfRangeException(nameof(preset));
+        if ((uint)index >= 7)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+        if (!Enum.IsDefined(preset))
+        {
+            throw new ArgumentOutOfRangeException(nameof(preset));
+        }
         int key = (int)preset * 7 + index;
         return s_styles[key] ??= Build(index, preset);
     }
