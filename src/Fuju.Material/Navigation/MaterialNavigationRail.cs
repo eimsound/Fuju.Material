@@ -151,6 +151,27 @@ public static class MaterialNavigationRail
         // offset) whenever the selection changes.
         int initialSelection = Reactive.Untracked(selectedIndex);
         RadioGroup group = RadioGroup.Vertical();
+        ColumnLayout destinations = BuildDestinations(selectedIndex, onSelected, entries, mode, expandedWidth,
+            initialSelection, group, animatedWidth);
+
+        ScrollViewNode scroll = UI.ScrollView(UI.Column(destinations), ScrollAxes.Vertical).ScrollBars(false);
+        scroll.Focusable(false);
+        ColumnLayout rail = BuildRail(header, footer, scroll, accessibleName);
+        ApplyContainer(rail, mode, expandedWidth, animatedWidth);
+        return animatedWidth is null ? rail : animatedWidth.Wrap(rail);
+    }
+
+    /// <summary>The rail's destinations, each a radio-group member, with the headings an expanded rail shows.</summary>
+    private static ColumnLayout BuildDestinations(
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        MaterialNavigationRailEntry[] entries,
+        MaterialNavigationRailMode mode,
+        float expandedWidth,
+        int initialSelection,
+        RadioGroup group,
+        AnimatedRailWidth? animatedWidth)
+    {
         ColumnLayout destinations = UI.Column().AlignItems(Align.Stretch)
             .Gap(mode == MaterialNavigationRailMode.Collapsed ? MaterialNavigationRail.ItemVerticalSpace : 0);
         int destinationIndex = 0;
@@ -179,8 +200,12 @@ public static class MaterialNavigationRail
                 isEnabled: () => entry.IsEnabled));
         }
 
-        ScrollViewNode scroll = UI.ScrollView(UI.Column(destinations), ScrollAxes.Vertical).ScrollBars(false);
-        scroll.Focusable(false);
+        return destinations;
+    }
+
+    /// <summary>The rail's column: the caller's header, the scrolling destinations and the caller's footer.</summary>
+    private static ColumnLayout BuildRail(Node? header, Node? footer, ScrollViewNode scroll, string accessibleName)
+    {
         ColumnLayout rail = UI.Column().AlignItems(Align.Stretch)
             .Padding(new Insets(0, MaterialNavigationRail.TopPadding, 0, 0))
             .Role(SemanticRole.Navigation)
@@ -190,22 +215,34 @@ public static class MaterialNavigationRail
         rail.Add(scroll.Grow());
         if (footer is not null)
             rail.Add(UI.Stack(footer).Padding(new Insets(MaterialNavigationRail.SlotPadding)));
-        // A rail that does not animate keeps one container for its whole life; the animated one paints both in
-        // AnimatedRailWidth, since its role changes with the width. NavigationRailCollapsedTokens puts a collapsed rail on
-        // the surface role with no corner; NavigationRailExpandedTokens puts an expanded one on the surface container with a
-        // large corner.
-        if (animatedWidth is null && mode == MaterialNavigationRailMode.Expanded)
+        return rail;
+    }
+
+    /// <summary>
+    /// The container a rail that does not animate keeps for its whole life; the animated one paints both in
+    /// <see cref="AnimatedRailWidth"/>, since its role changes with the width.
+    /// </summary>
+    private static void ApplyContainer(ColumnLayout rail, MaterialNavigationRailMode mode, float expandedWidth,
+        AnimatedRailWidth? animatedWidth)
+    {
+        if (animatedWidth is not null)
+            return;
+
+        // NavigationRailCollapsedTokens puts a collapsed rail on the surface role with no corner;
+        // NavigationRailExpandedTokens puts an expanded one on the surface container with a large corner.
+        if (mode == MaterialNavigationRailMode.Expanded)
+        {
             rail.Background(MaterialColors.SurfaceContainer)
                 .CornerRadius(new RelativeCornerRadii(MaterialNavigationRail.ExpandedCorner));
-        else if (animatedWidth is null)
+        }
+        else
+        {
             rail.Background(MaterialColors.Surface);
-        if (animatedWidth is null)
-            rail.Width(mode == MaterialNavigationRailMode.Expanded
-                ? Math.Clamp(expandedWidth, MaterialNavigationRail.ExpandedWidth, MaterialNavigationRail.ExpandedMaximumWidth)
-                : MaterialNavigationRail.CollapsedWidth);
-        if (animatedWidth is not null)
-            return animatedWidth.Wrap(rail);
-        return rail;
+        }
+
+        rail.Width(mode == MaterialNavigationRailMode.Expanded
+            ? Math.Clamp(expandedWidth, MaterialNavigationRail.ExpandedWidth, MaterialNavigationRail.ExpandedMaximumWidth)
+            : MaterialNavigationRail.CollapsedWidth);
     }
 
     private sealed class AnimatedRailWidth : Layout
@@ -247,9 +284,15 @@ public static class MaterialNavigationRail
         private void OnStateTargetChanged(bool expanded) => Retarget(expanded ? 1 : 0);
         private void Retarget(float value)
         {
-            if (value == _target) return;
+            if (value == _target)
+            {
+                return;
+            }
             _target = value;
-            if (_width is not { } animation) return;
+            if (_width is not { } animation)
+            {
+                return;
+            }
             MaterialWideNavigationRailValue reached = value >= .5f
                 ? MaterialWideNavigationRailValue.Expanded
                 : MaterialWideNavigationRailValue.Collapsed;
@@ -468,8 +511,10 @@ public static class MaterialNavigationRail
                 ? constraints.Constrain(new Size(Math.Min(constraints.MaxWidth, _expandedWidth),
                     MaterialNavigationRail.CollapsedItemHeight + (MaterialNavigationRail.ExpandedItemHeight - MaterialNavigationRail.CollapsedItemHeight) * p))
                 : constraints.Constrain(_size);
+            float widestPill = Math.Min(size.Width - 40, _expandedWidth - 40);
             float pillWidth = _dynamic
-                ? Math.Max(0, MaterialNavigationRail.CollapsedIndicatorWidth + (Math.Min(size.Width - 40, _expandedWidth - 40) - MaterialNavigationRail.CollapsedIndicatorWidth) * p)
+                ? Math.Max(0, MaterialNavigationRail.CollapsedIndicatorWidth
+                    + ((widestPill - MaterialNavigationRail.CollapsedIndicatorWidth) * p))
                 : size.Width;
             float pillHeight = _dynamic
                 ? MaterialNavigationRail.IndicatorHeight + (MaterialNavigationRail.ExpandedIndicatorHeight - MaterialNavigationRail.IndicatorHeight) * p

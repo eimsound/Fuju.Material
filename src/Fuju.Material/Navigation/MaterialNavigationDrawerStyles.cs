@@ -23,16 +23,24 @@ public static class MaterialNavigationDrawerStyles
     public static readonly ColorToken Scrim = MaterialColors.Scrim;
     // Source: NavigationDrawerTokens.kt, inactive hover icons and labels onSurface; StateTokens.kt defines 0.08.
     /// <summary>Inactive destination hover layer, in NavigationDrawerTokens' inactive hover colour.</summary>
-    public static readonly ColorToken HoverLayer = ColorToken.Define(Color.Hex(0x1D1B20).WithAlpha(MaterialStateLayer.Hover), Color.Hex(0xE6E0E9).WithAlpha(MaterialStateLayer.Hover), HighContrastRole.Transparent);
+    public static readonly ColorToken HoverLayer = ColorToken.Define(
+        Color.Hex(0x1D1B20).WithAlpha(MaterialStateLayer.Hover), // Source: NavigationDrawerTokens.kt, inactive hover onSurface.
+        Color.Hex(0xE6E0E9).WithAlpha(MaterialStateLayer.Hover), HighContrastRole.Transparent); // Ours: as above.
     // Source: NavigationDrawerTokens.kt, inactive pressed icons and labels onSurface; StateTokens.kt defines 0.10.
     /// <summary>Inactive destination pressed layer, in NavigationDrawerTokens' inactive pressed colour.</summary>
-    public static readonly ColorToken PressedLayer = ColorToken.Define(Color.Hex(0x1D1B20).WithAlpha(MaterialStateLayer.Pressed), Color.Hex(0xE6E0E9).WithAlpha(MaterialStateLayer.Pressed), HighContrastRole.Transparent);
+    public static readonly ColorToken PressedLayer = ColorToken.Define(
+        Color.Hex(0x1D1B20).WithAlpha(MaterialStateLayer.Pressed), // Source: NavigationDrawerTokens.kt, inactive pressed onSurface.
+        Color.Hex(0xE6E0E9).WithAlpha(MaterialStateLayer.Pressed), HighContrastRole.Transparent); // Ours: as above.
     /// <summary>Active destination hover layer.</summary>
     // Source: ColorLightTokens.kt and ColorDarkTokens.kt OnSecondaryContainer; StateTokens.kt defines 0.08.
-    public static readonly ColorToken ActiveHoverLayer = ColorToken.Define(Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Hover), Color.Hex(0xE8DEF8).WithAlpha(MaterialStateLayer.Hover), HighContrastRole.Transparent);
+    public static readonly ColorToken ActiveHoverLayer = ColorToken.Define(
+        Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Hover), // Source: ColorLightTokens.kt OnSecondaryContainer.
+        Color.Hex(0xE8DEF8).WithAlpha(MaterialStateLayer.Hover), HighContrastRole.Transparent); // Ours: as above.
     /// <summary>Active destination pressed layer.</summary>
     // Source: ColorLightTokens.kt and ColorDarkTokens.kt OnSecondaryContainer; StateTokens.kt defines 0.10.
-    public static readonly ColorToken ActivePressedLayer = ColorToken.Define(Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Pressed), Color.Hex(0xE8DEF8).WithAlpha(MaterialStateLayer.Pressed), HighContrastRole.Transparent);
+    public static readonly ColorToken ActivePressedLayer = ColorToken.Define(
+        Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Pressed), // Source: ColorLightTokens.kt OnSecondaryContainer.
+        Color.Hex(0xE8DEF8).WithAlpha(MaterialStateLayer.Pressed), HighContrastRole.Transparent); // Ours: as above.
     private static Style? s_indicator;
     private static Style? s_disabled;
     private static Style? s_activeItem, s_item, s_container;

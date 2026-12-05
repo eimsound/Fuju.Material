@@ -31,16 +31,24 @@ public static class MaterialNavigationBarStyles
     // Source: NavigationBarColorTokens.kt and StateTokens.kt; onSecondaryContainer at 8% hover and 10% press.
     // Source: NavigationBarColorTokens.kt and StateTokens.kt map the active state layer to onSecondaryContainer at 8%.
     /// <summary>Selected destination hover layer.</summary>
-    public static readonly ColorToken HoverLayer = ColorToken.Define(Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Hover), Color.Hex(0xE8DEF8).WithAlpha(MaterialStateLayer.Hover), HighContrastRole.Transparent);
+    public static readonly ColorToken HoverLayer = ColorToken.Define(
+        Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Hover), // Source: NavigationBarTokens.kt, secondary-container hover.
+        Color.Hex(0xE8DEF8).WithAlpha(MaterialStateLayer.Hover), HighContrastRole.Transparent); // Ours: as above.
     // Source: NavigationBarColorTokens.kt and StateTokens.kt map the pressed state layer to onSecondaryContainer at 10%.
     /// <summary>Selected destination pressed layer.</summary>
-    public static readonly ColorToken PressedLayer = ColorToken.Define(Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Pressed), Color.Hex(0xE8DEF8).WithAlpha(MaterialStateLayer.Pressed), HighContrastRole.Transparent);
+    public static readonly ColorToken PressedLayer = ColorToken.Define(
+        Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Pressed), // Source: NavigationBarTokens.kt, secondary-container pressed.
+        Color.Hex(0xE8DEF8).WithAlpha(MaterialStateLayer.Pressed), HighContrastRole.Transparent); // Ours: as above.
     /// <summary>Unselected destination hover layer.</summary>
     // Source: ColorLightTokens.kt and ColorDarkTokens.kt OnSurfaceVariant; StateTokens.kt defines 0.08.
-    public static readonly ColorToken InactiveHoverLayer = ColorToken.Define(Color.Hex(0x49454F).WithAlpha(MaterialStateLayer.Hover), Color.Hex(0xCAC4D0).WithAlpha(MaterialStateLayer.Hover), HighContrastRole.Transparent);
+    public static readonly ColorToken InactiveHoverLayer = ColorToken.Define(
+        Color.Hex(0x49454F).WithAlpha(MaterialStateLayer.Hover), // Source: NavigationBarTokens.kt, on-surface-variant hover.
+        Color.Hex(0xCAC4D0).WithAlpha(MaterialStateLayer.Hover), HighContrastRole.Transparent); // Ours: as above.
     /// <summary>Unselected destination pressed layer.</summary>
     // Source: ColorLightTokens.kt and ColorDarkTokens.kt OnSurfaceVariant; StateTokens.kt defines 0.10.
-    public static readonly ColorToken InactivePressedLayer = ColorToken.Define(Color.Hex(0x49454F).WithAlpha(MaterialStateLayer.Pressed), Color.Hex(0xCAC4D0).WithAlpha(MaterialStateLayer.Pressed), HighContrastRole.Transparent);
+    public static readonly ColorToken InactivePressedLayer = ColorToken.Define(
+        Color.Hex(0x49454F).WithAlpha(MaterialStateLayer.Pressed), // Source: NavigationBarTokens.kt, on-surface-variant pressed.
+        Color.Hex(0xCAC4D0).WithAlpha(MaterialStateLayer.Pressed), HighContrastRole.Transparent); // Ours: as above.
     private static Style? s_indicator, s_layer, s_inactiveLayer;
     private static Style? s_disabled;
     /// <summary>Full pill active indicator style.</summary>

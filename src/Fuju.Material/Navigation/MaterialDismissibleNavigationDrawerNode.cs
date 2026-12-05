@@ -37,7 +37,10 @@ public sealed class MaterialDismissibleNavigationDrawerNode : Layout
         Binding<bool>.Start(this, open, static (n, _) => ((MaterialDismissibleNavigationDrawerNode)n).Update());
         this.OnControlKeyDown(e =>
         {
-            if (e.Kind != KeyEventKind.Down || e.Handled || !_isOpen || e.Key.Named != NamedKey.Escape) return;
+            if (e.Kind != KeyEventKind.Down || e.Handled || !_isOpen || e.Key.Named != NamedKey.Escape)
+            {
+                return;
+            }
             _change(false);
             e.Handled = true;
         }, first: true);
@@ -59,7 +62,10 @@ public sealed class MaterialDismissibleNavigationDrawerNode : Layout
             _sheet.Visible(_isOpen || _frame > 0.001f);
             InvalidateLayout();
         });
-        if (!_isOpen) return;
+        if (!_isOpen)
+        {
+            return;
+        }
         _opener = host.FocusedNode;
         FocusDestination();
     }
@@ -76,12 +82,21 @@ public sealed class MaterialDismissibleNavigationDrawerNode : Layout
 
     private void Update()
     {
-        if (_progress is null) return;
+        if (_progress is null)
+        {
+            return;
+        }
         bool opening = _open();
-        if (opening == _isOpen) return;
+        if (opening == _isOpen)
+        {
+            return;
+        }
         bool focusWasInDrawer = FocusIsInDrawer();
         _isOpen = opening;
-        if (opening) _opener = WindowHost?.FocusedNode;
+        if (opening)
+        {
+            _opener = WindowHost?.FocusedNode;
+        }
         ApplyInteractivity();
         if (opening)
             FocusDestination();
@@ -103,16 +118,25 @@ public sealed class MaterialDismissibleNavigationDrawerNode : Layout
     private bool FocusIsInDrawer()
     {
         for (Node? node = WindowHost?.FocusedNode; node is not null; node = node.Parent)
-            if (node == _sheet) return true;
+            if (node == _sheet)
+            {
+                return true;
+            }
         return false;
     }
 
     private void FocusDestination()
     {
         int index = _selected();
-        if ((uint)index < (uint)_destinations.Count && _destinations[index].Focus()) return;
+        if ((uint)index < (uint)_destinations.Count && _destinations[index].Focus())
+        {
+            return;
+        }
         foreach (Node destination in _destinations)
-            if (destination.Focus()) return;
+            if (destination.Focus())
+            {
+                return;
+            }
     }
 
     /// <inheritdoc/>

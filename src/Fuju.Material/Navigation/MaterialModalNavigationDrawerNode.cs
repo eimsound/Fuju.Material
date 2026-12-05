@@ -25,10 +25,21 @@ public sealed class MaterialModalNavigationDrawerNode : Layout
     internal MaterialModalNavigationDrawerNode(Func<bool> isOpen, Action<bool> onOpenChanged, Func<int> selected, Action<int> select,
         MaterialNavigationEntry[] entries, Node content, Node? header, string name)
     {
-        ArgumentNullException.ThrowIfNull(isOpen); ArgumentNullException.ThrowIfNull(onOpenChanged); ArgumentNullException.ThrowIfNull(selected); ArgumentNullException.ThrowIfNull(select); ArgumentNullException.ThrowIfNull(entries); ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(isOpen);
+        ArgumentNullException.ThrowIfNull(onOpenChanged);
+        ArgumentNullException.ThrowIfNull(selected);
+        ArgumentNullException.ThrowIfNull(select);
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentNullException.ThrowIfNull(content);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        _isOpen = isOpen; _onOpenChanged = onOpenChanged; _selected = selected; _onSelected = select;
-        _entries = entries; _content = content; _header = header; _accessibleName = name;
+        _isOpen = isOpen;
+        _onOpenChanged = onOpenChanged;
+        _selected = selected;
+        _onSelected = select;
+        _entries = entries;
+        _content = content;
+        _header = header;
+        _accessibleName = name;
         TrackPageFocus(content);
         Binding<bool>.Start(this, isOpen, static (node, _) => ((MaterialModalNavigationDrawerNode)node).OnOpenStateChanged());
         AddChild(content);

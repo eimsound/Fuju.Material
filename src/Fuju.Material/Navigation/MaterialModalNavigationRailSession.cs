@@ -23,7 +23,10 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
     /// <summary>Starts dismissal once. The modal overlay retains input ownership until its exit transition completes, then is removed and focus returns to the opener.</summary>
     public void Close()
     {
-        if (_closed || _closing) return;
+        if (_closed || _closing)
+        {
+            return;
+        }
         _closing = true;
         int generation = ++_generation;
         if (_host.Clock.ReducesMotion) { CompleteClose(generation); return; }
@@ -32,31 +35,55 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
     private async Task FinishClose(int generation)
     {
         bool finished = await _overlay.Progress.AnimateTo(0, MaterialMotion.SpatialDefault);
-        if (finished) CompleteClose(generation);
+        if (finished)
+        {
+            CompleteClose(generation);
+        }
     }
     private void CompleteClose(int generation)
     {
-        if (_closed || generation != _generation || !_closing) return;
+        if (_closed || generation != _generation || !_closing)
+        {
+            return;
+        }
         _closed = true; _closing = false;
         _host.RemoveOverlay(_overlay);
-        if (_returnFocus is { IsMounted: true, IsFocusable: true }) _returnFocus.Focus();
+        if (_returnFocus is { IsMounted: true, IsFocusable: true })
+        {
+            _returnFocus.Focus();
+        }
     }
     /// <summary>Reverses an in-progress dismissal while retaining the same mounted rail. Throws after dismissal has completed.</summary>
     public void Reopen()
     {
-        if (_closed) throw new InvalidOperationException("A completed modal rail cannot be reopened.");
-        if (!_closing) return;
+        if (_closed)
+        {
+            throw new InvalidOperationException("A completed modal rail cannot be reopened.");
+        }
+        if (!_closing)
+        {
+            return;
+        }
         _generation++; _closing = false;
-        if (_host.Clock.ReducesMotion) _overlay.Progress.SnapTo(1);
+        if (_host.Clock.ReducesMotion)
+        {
+            _overlay.Progress.SnapTo(1);
+        }
         else _ = _overlay.Progress.AnimateTo(1, MaterialMotion.SpatialDefault);
     }
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (_closed) return;
+        if (_closed)
+        {
+            return;
+        }
         _closed = true; _closing = false; _generation++;
         _overlay.Progress.Stop(); _host.RemoveOverlay(_overlay);
-        if (_returnFocus is { IsMounted: true, IsFocusable: true }) _returnFocus.Focus();
+        if (_returnFocus is { IsMounted: true, IsFocusable: true })
+        {
+            _returnFocus.Focus();
+        }
     }
     internal static MaterialModalNavigationRailSession Show(WindowHost host, Func<int> selected, Action<int> select,
         MaterialNavigationRailEntry[] entries, float width, string name, bool? rightToLeft)
@@ -79,40 +106,13 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
         overlay.OnControlKeyDown(KeyDown, first: true);
         session = new MaterialModalNavigationRailSession(host, overlay);
         host.ShowOverlay(overlay, modal: true);
-        if (host.Clock.ReducesMotion) overlay.Progress.SnapTo(1);
+        if (host.Clock.ReducesMotion)
+        {
+            overlay.Progress.SnapTo(1);
+        }
         else _ = overlay.Progress.AnimateTo(1, MaterialMotion.SpatialDefault);
         close.Focus();
         return session;
     }
 }
 
-internal sealed class ModalRailOverlay : Layout
-{
-    private readonly WindowHost _host;
-    private readonly float _desiredWidth;
-    private Effect? _effect;
-    private float _progress;
-    public ModalRailOverlay(Node scrim, Node panel, WindowHost host, float desiredWidth, bool? rightToLeft)
-    {
-        _host = host; _desiredWidth = desiredWidth;
-        Progress = Animated.Create(0, host.Clock);
-        scrim.Opacity(() => Progress.Value * .32f);
-        if (rightToLeft is { } rtl) this.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
-        AddChild(scrim); AddChild(panel);
-        Binding<float>.Start(this, () => Progress.Value, static (node, _) => ((ModalRailOverlay)node).InvalidateLayout());
-    }
-    internal Animated<float> Progress { get; }
-    protected override void OnMount() => _effect = Effect.Start(() => { _progress = Progress.Value; InvalidateLayout(); InvalidatePaint(); });
-    protected override void OnUnmount() { _effect?.Dispose(); _effect = null; Progress.Stop(); }
-    protected override Size Arrange(LayoutChildren children, Constraints constraints)
-    {
-        float width = constraints.HasBoundedWidth ? Math.Min(constraints.MaxWidth, _host.Size.Width) : _host.Size.Width;
-        float height = constraints.HasBoundedHeight ? Math.Min(constraints.MaxHeight, _host.Size.Height) : _host.Size.Height;
-        Size size = constraints.Constrain(new Size(width, height));
-        children[0].Measure(Constraints.Tight(size)); children[0].Place(0, 0);
-        float panelWidth = Math.Min(size.Width, _desiredWidth);
-        children[1].Measure(Constraints.Tight(new Size(panelWidth, size.Height)));
-        children[1].Place((Math.Clamp(_progress, 0, 1) - 1) * panelWidth, 0);
-        return size;
-    }
-}

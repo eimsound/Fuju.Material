@@ -45,15 +45,23 @@ public static class MaterialNavigationDrawer
     internal static Node Sheet(Func<int> selected, Action<int> select, MaterialNavigationEntry[] entries,
         Node? header, bool modal, string name, List<Node>? destinations = null)
     {
-        ArgumentNullException.ThrowIfNull(selected); ArgumentNullException.ThrowIfNull(select); ArgumentNullException.ThrowIfNull(entries); ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(selected);
+        ArgumentNullException.ThrowIfNull(select);
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
         RadioGroup group = RadioGroup.Vertical();
         ColumnLayout body = Column().AlignItems(Align.Stretch).Padding(new Insets(12, 0));
-        if (header is not null) body.Add(header.Padding(new Insets(16, 12)));
+        if (header is not null)
+        {
+            body.Add(header.Padding(new Insets(16, 12)));
+        }
         for (int i = 0; i < entries.Length; i++)
         {
             MaterialNavigationEntry entry = entries[i] ?? throw new ArgumentException("Destinations cannot be null.", nameof(entries));
             int index = i;
-            Node icon = entry.Icon is { } path ? Icon(path).Width(MaterialNavigationDrawer.IconSize).Height(MaterialNavigationDrawer.IconSize) : Stack().Width(MaterialNavigationDrawer.IconSize).Height(MaterialNavigationDrawer.IconSize);
+            Node icon = entry.Icon is { } path
+                ? Icon(path).Width(MaterialNavigationDrawer.IconSize).Height(MaterialNavigationDrawer.IconSize)
+                : Stack().Width(MaterialNavigationDrawer.IconSize).Height(MaterialNavigationDrawer.IconSize);
             // NavigationDrawer.kt: the item is the indicator — a full-width pill at least 56 tall, 16 from the icon and
             // 24 after the label — rather than a fixed-width pill beside the label.
             Node row = MaterialNavigationItem.Destination(

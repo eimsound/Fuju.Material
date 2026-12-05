@@ -23,19 +23,27 @@ public static class MaterialNavigationBar
     /// <summary>Creates the standard bar: vertically stacked icon and label, with selected indicator and single selection.</summary>
     internal static Node Create(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries,
         bool alwaysShowLabel = true, string accessibleName = "Primary navigation") =>
-        Reactive.Untracked(() => Build(selectedIndex, onSelected, entries, false, alwaysShowLabel, MaterialNavigationIconPosition.Top, MaterialShortNavigationArrangement.EqualWeight, accessibleName));
+        Reactive.Untracked(() => Build(selectedIndex, onSelected, entries, false, alwaysShowLabel,
+            MaterialNavigationIconPosition.Top, MaterialShortNavigationArrangement.EqualWeight, accessibleName));
     /// <summary>Creates the short bar with top or start-positioned icons and equal-weight or centered arrangement.</summary>
     internal static Node CreateShort(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries,
         MaterialNavigationIconPosition iconPosition = MaterialNavigationIconPosition.Top,
         MaterialShortNavigationArrangement arrangement = MaterialShortNavigationArrangement.EqualWeight,
         string accessibleName = "Primary navigation") =>
-        Reactive.Untracked(() => Build(selectedIndex, onSelected, entries, true, true, iconPosition, arrangement, accessibleName));
+        Reactive.Untracked(() => Build(selectedIndex, onSelected, entries, true, true, iconPosition, arrangement,
+            accessibleName));
 
     private static Node Build(Func<int> selected, Action<int> select, MaterialNavigationEntry[] entries, bool shortBar, bool alwaysLabel,
         MaterialNavigationIconPosition position, MaterialShortNavigationArrangement arrangement, string name)
     {
-        ArgumentNullException.ThrowIfNull(selected); ArgumentNullException.ThrowIfNull(select); ArgumentNullException.ThrowIfNull(entries); ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (entries.Length == 0) throw new ArgumentException("A navigation bar needs at least one destination.", nameof(entries));
+        ArgumentNullException.ThrowIfNull(selected);
+        ArgumentNullException.ThrowIfNull(select);
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (entries.Length == 0)
+        {
+            throw new ArgumentException("A navigation bar needs at least one destination.", nameof(entries));
+        }
         RadioGroup group = RadioGroup.Vertical();
         var items = new List<Node>(entries.Length);
         for (int i = 0; i < entries.Length; i++)
@@ -61,7 +69,10 @@ public static class MaterialNavigationBar
             indicator.Add(surface);
             if (!alwaysLabel && position == MaterialNavigationIconPosition.Top)
                 indicator.Translate(() => new Point(0, 12 * (1 - Math.Clamp(indicatorNode.ProgressValue, 0, 1))));
-            if (alwaysLabel) label.Opacity(1);
+            if (alwaysLabel)
+            {
+                label.Opacity(1);
+            }
             else label.Opacity(() => indicatorNode.ProgressValue);
             Node content = position == MaterialNavigationIconPosition.Top
                 ? Column(indicator, label).AlignItems(Align.Center).Gap(6).Padding(4)
@@ -82,26 +93,41 @@ public static class MaterialNavigationBar
                 },
                 () => selected() == index, () => select(index), () => entry.IsEnabled, entry.Label);
             item.TestId($"navigation-item-{index}");
-            if (!shortBar || arrangement == MaterialShortNavigationArrangement.EqualWeight) item.Grow(1);
+            if (!shortBar || arrangement == MaterialShortNavigationArrangement.EqualWeight)
+            {
+                item.Grow(1);
+            }
             items.Add(group.Add(item, () => selected() == index, () => select(index), isEnabled: () => entry.IsEnabled));
         }
         float barHeight = shortBar ? MaterialNavigationBar.ContainerHeight : MaterialNavigationBar.TallContainerHeight;
         RowLayout row = Row(items.ToArray()).AlignItems(Align.Center).MinHeight(barHeight)
             .Style(MaterialNavigationBarStyles.Container);
         bool centered = shortBar && arrangement == MaterialShortNavigationArrangement.Centered;
-        if (!centered) row.Width(float.PositiveInfinity);
+        if (!centered)
+        {
+            row.Width(float.PositiveInfinity);
+        }
         row.OnControlKeyDown(e =>
         {
             bool left = e.Key == Key.FromNamed(NamedKey.ArrowLeft);
             bool right = e.Key == Key.FromNamed(NamedKey.ArrowRight);
-            if ((!left && !right) || entries.Length < 2) return;
+            if ((!left && !right) || entries.Length < 2)
+            {
+                return;
+            }
             int current = items.FindIndex(n => n.IsFocused);
-            if (current < 0) return;
+            if (current < 0)
+            {
+                return;
+            }
             int direction = left ^ row.IsRightToLeft ? -1 : 1;
             for (int offset = 1; offset <= entries.Length; offset++)
             {
                 int next = (current + direction * offset % entries.Length + entries.Length) % entries.Length;
-                if (!entries[next].IsEnabled) continue;
+                if (!entries[next].IsEnabled)
+                {
+                    continue;
+                }
                 select(next);
                 items[next].Focus();
                 e.Handled = true;
