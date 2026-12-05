@@ -121,13 +121,17 @@ public static class MaterialNavigationDrawer
             Node icon = entry.Icon is { } path ? Icon(path).Width(MaterialNavigationDrawer.IconSize).Height(MaterialNavigationDrawer.IconSize) : Stack().Width(MaterialNavigationDrawer.IconSize).Height(MaterialNavigationDrawer.IconSize);
             // NavigationDrawer.kt: the item is the indicator — a full-width pill at least 56 tall, 16 from the icon and
             // 24 after the label — rather than a fixed-width pill beside the label.
-            RowLayout row = Row(icon, Text(entry.Label).TextStyle(MaterialTypography.LabelLarge).Grow())
-                .AlignItems(Align.Center).Gap(12).Padding(new Insets(16, 0, 24, 0)).MinHeight(MaterialNavigationDrawer.IndicatorHeight)
-                .Foreground(selected() == index ? MaterialNavigationDrawerStyles.ActiveContent : MaterialNavigationDrawerStyles.InactiveContent)
-                .Selectable(() => selected() == index, () => select(index), enterSelects: true).Enabled(entry.IsEnabled)
-                .Style(() => MaterialNavigationDrawerStyles.Item(selected() == index))
-                .Style(MaterialNavigationDrawerStyles.Disabled)
-                .Role(SemanticRole.Tab).Semantics(s => s.Name(entry.Label));
+            Node row = MaterialNavigationItem.Destination(
+                Row(icon, Text(entry.Label).TextStyle(MaterialTypography.LabelLarge).Grow())
+                    .AlignItems(Align.Center).Gap(12).Padding(new Insets(16, 0, 24, 0))
+                    .MinHeight(MaterialNavigationDrawer.IndicatorHeight)
+                    .Foreground(selected() == index ? MaterialNavigationDrawerStyles.ActiveContent : MaterialNavigationDrawerStyles.InactiveContent),
+                new MaterialNavigationItemLook
+                {
+                    Item = MaterialNavigationDrawerStyles.Item(selected() == index),
+                    Disabled = MaterialNavigationDrawerStyles.Disabled,
+                },
+                () => selected() == index, () => select(index), () => entry.IsEnabled, entry.Label);
             Node member = group.Add(row, () => selected() == index, () => select(index), isEnabled: () => entry.IsEnabled);
             member.TestId($"navigation-drawer-entry-{index}");
             destinations?.Add(member);

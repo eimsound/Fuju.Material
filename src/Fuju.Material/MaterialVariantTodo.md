@@ -245,6 +245,11 @@ change, not as a separate example.
   destination's inset is `NavigationRailHorizontalItemTokens.FullWidthLeadingSpace` **16** (was 20), and the bar's two
   heights now carry the reference's own names — `ContainerHeight` **64** (`NavigationBarTokens.ContainerHeight`, the short
   bar) and `TallContainerHeight` **80** (`TallContainerHeight`, the bar that shows labels).
+- The three families built their destinations separately: the bar's press tracking and the rail's were the same class
+  written twice, and each family repeated the selectable, disabled, role, name and press wiring. `MaterialNavigationItem.cs`
+  now holds one `MaterialNavigationItemPress` and one `Destination(...)` that takes a `MaterialNavigationItemLook` (the
+  family's item style, disabled style, ripple and the surface a press is measured against), so the three keep their own
+  layouts and share the behaviour. The drawer shows its press through its item style alone, so its look carries no ripple.
 - The three navigation `…Styles` classes held some thirty measurements, against this package's own rule that a styles
   class declares no constants. They now live on the controls (`MaterialNavigationRail`, `MaterialNavigationBar`,
   `MaterialNavigationDrawer`), each still naming its token, and the styles classes keep only `Style` and colour members.

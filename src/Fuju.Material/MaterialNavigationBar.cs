@@ -168,15 +168,15 @@ public static class MaterialNavigationBar
             // The item grows to its share of the bar, so its one child is centred in it: an item's icon and label sit in
             // the middle of the item, not at its leading edge.
             shell.AlignItems(Align.Center).Add(content);
-            Node item = shell
-                .MinHeight(64)
-                .Foreground(selected() == index ? MaterialNavigationBarStyles.SelectedColor : MaterialNavigationBarStyles.InactiveColor)
-                .Selectable(() => selected() == index, () => Select(index), enterSelects: true).Enabled(entry.IsEnabled)
-                .Style(MaterialNavigationBarStyles.Disabled)
-                .Role(SemanticRole.Tab).Semantics(s => s.Name(entry.Label));
-            var press = new MaterialNavigationBarRipplePress(item, surface, ripple);
-            item.OnPointerPressed(press.PointerPressed);
-            item.AddInteractionFollower(press);
+            Node item = MaterialNavigationItem.Destination(shell.MinHeight(64)
+                    .Foreground(selected() == index ? MaterialNavigationBarStyles.SelectedColor : MaterialNavigationBarStyles.InactiveColor),
+                new MaterialNavigationItemLook
+                {
+                    Disabled = MaterialNavigationBarStyles.Disabled,
+                    Ripple = ripple,
+                    Surface = surface,
+                },
+                () => selected() == index, () => Select(index), () => entry.IsEnabled, entry.Label);
             item.TestId($"navigation-item-{index}");
             if (!shortBar || arrangement == MaterialShortNavigationArrangement.EqualWeight) item.Grow(1);
             items.Add(group.Add(item, () => selected() == index, () => Select(index), isEnabled: () => entry.IsEnabled));
@@ -302,47 +302,6 @@ internal sealed class MaterialNavigationBarMotionHost : Layout, IAnimator
             indicator.RefreshLayout();
         InvalidateLayout();
         InvalidatePaint();
-    }
-}
-
-/// <summary>Drives the indicator's ripple from the item's own press and keyboard state, as the rail does.</summary>
-internal sealed class MaterialNavigationBarRipplePress(Node item, Node surface, MaterialRipple ripple) : Node
-{
-    private Point? _origin;
-    private bool _pressed;
-
-    internal void PointerPressed(PointerEventArgs e)
-    {
-        if (e.Handled || e.Button != PointerButton.Primary)
-            return;
-        Point origin = e.Position;
-        for (Node? current = surface; current is not null && current != item; current = current.Parent)
-            origin = new Point(origin.X - current.Bounds.X, origin.Y - current.Bounds.Y);
-        _origin = origin;
-    }
-
-    protected override void OnStateSourceChanged()
-    {
-        NodeInteraction state = item.GetInteraction();
-        bool pressed = item.IsEffectivelyEnabled && state.IsPressed;
-        if (pressed == _pressed)
-            return;
-        _pressed = pressed;
-        if (pressed)
-        {
-            Point centre = new(surface.Bounds.Width / 2, surface.Bounds.Height / 2);
-            ripple.Press(state.IsKeyPressed ? centre : _origin ?? centre);
-        }
-        else if (item.IsEffectivelyEnabled)
-        {
-            ripple.Release();
-        }
-        else
-        {
-            ripple.Cancel();
-        }
-
-        _origin = null;
     }
 }
 

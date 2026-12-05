@@ -470,13 +470,12 @@ public static class MaterialNavigationRail
         var ripple = new MaterialRipple(MaterialNavigationRailStyles.InactiveContent) { ContentColorSource = ContentColor };
         Node visual = ripple.Wrap(UI.Stack().Clip(), item);
         item.SetVisual(visual, new AnimatedDestinationContent(progress, icon, label));
-        item.Style(() => MaterialNavigationRailStyles.Item(Selected(), progress() >= .5f))
-            .Selectable(Selected, () => onSelected(index), enterSelects: true)
-            .Role(SemanticRole.Tab).Semantics(s => s.Name(entry.Label)).Enabled(entry.IsEnabled);
-        var press = new RailRipple(item, visual, ripple);
-        item.OnPointerPressed(press.PointerPressed);
-        item.AddInteractionFollower(press);
-        return item;
+        return MaterialNavigationItem.Destination(item, new MaterialNavigationItemLook
+        {
+            Item = MaterialNavigationRailStyles.Item(Selected(), progress() >= .5f),
+            Ripple = ripple,
+            Surface = visual,
+        }, Selected, () => onSelected(index), () => entry.IsEnabled, entry.Label);
     }
 
     private sealed class AnimatedDestinationContent : Layout
@@ -560,16 +559,14 @@ public static class MaterialNavigationRail
         item.Add(expanded ? indicator : UI.Column(indicator, label).AlignItems(Align.Center)
             .Gap(MaterialNavigationRail.CollapsedIconLabelGap)
             .Padding(new Insets(0, MaterialNavigationRail.CollapsedItemVerticalPadding)));
-        item.Style(() => MaterialNavigationRailStyles.Item(Selected(), expanded))
-            .MinHeight(expanded ? MaterialNavigationRail.ExpandedItemHeight : MaterialNavigationRail.CollapsedItemHeight)
-            .Selectable(Selected, () => onSelected(index), enterSelects: true)
-            .Role(SemanticRole.Tab)
-            .Semantics(s => s.Name(entry.Label))
-            .Enabled(entry.IsEnabled);
-        var press = new RailRipple(item, visual, ripple);
-        item.OnPointerPressed(press.PointerPressed);
-        item.AddInteractionFollower(press);
-        return item;
+        return MaterialNavigationItem.Destination(
+            item.MinHeight(expanded ? MaterialNavigationRail.ExpandedItemHeight : MaterialNavigationRail.CollapsedItemHeight),
+            new MaterialNavigationItemLook
+            {
+                Item = MaterialNavigationRailStyles.Item(Selected(), expanded),
+                Ripple = ripple,
+                Surface = visual,
+            }, Selected, () => onSelected(index), () => entry.IsEnabled, entry.Label);
     }
 
     // NavigationRail.kt animates the backdrop independently of the fixed-size ripple.
@@ -667,45 +664,6 @@ public static class MaterialNavigationRail
         }
 
         protected override void OnUnmount() => WindowHost?.Clock.Remove(this);
-    }
-
-    private sealed class RailRipple(Node item, Node visual, MaterialRipple ripple) : Node
-    {
-        private Point? _origin;
-        private bool _pressed;
-
-        internal void PointerPressed(PointerEventArgs e)
-        {
-            if (e.Handled || e.Button != PointerButton.Primary)
-                return;
-            Point origin = e.Position;
-            for (Node? current = visual; current is not null && current != item; current = current.Parent)
-                origin = new Point(origin.X - current.Bounds.X, origin.Y - current.Bounds.Y);
-            _origin = origin;
-        }
-
-        protected override void OnStateSourceChanged()
-        {
-            NodeInteraction state = item.GetInteraction();
-            bool pressed = item.IsEffectivelyEnabled && state.IsPressed;
-            if (pressed == _pressed)
-                return;
-            _pressed = pressed;
-            if (pressed)
-            {
-                Point center = new(visual.Bounds.Width / 2, visual.Bounds.Height / 2);
-                ripple.Press(state.IsKeyPressed ? center : _origin ?? center);
-            }
-            else if (item.IsEffectivelyEnabled)
-            {
-                ripple.Release();
-            }
-            else
-            {
-                ripple.Cancel();
-            }
-            _origin = null;
-        }
     }
 
     private static Style? s_indicator;
