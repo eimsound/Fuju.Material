@@ -359,6 +359,10 @@ change, not as a separate example.
   the 56 dp field, because the search view is its own surface), its field is flat inside that surface, it keeps
   `CornerExtraLarge` 28 when contained and `CornerNone` when full-screen, and it takes the container elevation. The Back
   button the reference leads with is how it is dismissed by pointer.
+- A docked search draws the **same header** as the full-screen one (`MaterialSearchHeader`): 72 dp
+  (`FullScreenHeaderContainerHeight`), the search glyph while it is closed and Back — which closes it — while it is open, the
+  field growing beside a fixed 48 dp slot so the text does not jump. Only where the results go differs (a bounded table on
+  the page, or the window), which is the difference between the two forms in the reference too.
 - Both presentations now draw the same field: one surface (a pill for the dropdown, the 28 dp container for the docked bar),
   the search glyph at its leading edge inside that surface, a flat text field, and the clear button the field already had.
   Ours: the glyph is a sibling node in the surface's row rather than the field's decoration slot, because this package's

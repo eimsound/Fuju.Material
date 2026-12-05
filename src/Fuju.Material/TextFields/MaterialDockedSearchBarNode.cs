@@ -60,11 +60,8 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
                 Expand();
         });
         Field.OnControlKeyDown(OnKeyDown, first: true);
-        // SearchBarDefaults.InputField leads with the search icon, inside the field's own surface rather than beside a
-        // pill: the bar draws one container, so the row is the icon and the flat field.
-        Node header = Row(Stack(Icon(Glyphs.Search).Width(24).Height(24)).Width(48).Height(56)
-                .AlignItems(Align.Center).AccessibilityHidden(),
-            Field.Grow()).AlignItems(Align.Center).Padding(start: 8);
+        // The same header an expanded search view draws: the search glyph while the bar is closed, Back while it is open.
+        Node header = MaterialSearchHeader.Create(Field, () => IsExpanded, Collapse);
         AddChild(header);
 
         Divider = Stack().Height(1).Background(MaterialColors.Outline).TestId("material-docked-search-divider")
@@ -205,7 +202,7 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
         float width = constraints.HasBoundedWidth
             ? Math.Clamp(constraints.MaxWidth, MaterialSearchBarTokens.DockedMinWidth, MaterialSearchBarTokens.DockedMaxWidth)
             : MaterialSearchBarTokens.DockedMinWidth;
-        float field = MaterialSearchBarTokens.FieldHeight;
+        float field = MaterialSearchHeader.Height;
         float windowHeight = WindowHost?.Size.Height ?? MaterialSearchBarTokens.ResultsMinHeight;
         float cap = windowHeight * MaterialSearchBarTokens.DockedMaxHeightScreenRatio;
         float floor = MathF.Min(MaterialSearchBarTokens.ResultsMinHeight, cap);

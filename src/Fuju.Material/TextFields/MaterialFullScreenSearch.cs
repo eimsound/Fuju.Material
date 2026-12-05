@@ -30,7 +30,7 @@ public static class MaterialFullScreenSearch
     /// The height of an expanded search's header, from SearchViewTokens.FullScreenHeaderContainerHeight: taller than the
     /// 56 dp field, because the search view is its own surface rather than a field in a bar.
     /// </summary>
-    public const float HeaderHeight = 72;
+    public const float HeaderHeight = MaterialSearchHeader.Height;
 
     /// <summary>The corner a contained search's container takes, from SearchViewTokens' container shape.</summary>
     public const float ContainedCorner = 28;
@@ -88,10 +88,8 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
         Results = ScrollView(Column(resultContent).Padding(8).AlignItems(Align.Stretch))
             .Focusable(false).Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
             .TestId("material-full-screen-search-results");
-        // SearchBar.kt's expanded search leads with Back, which is how it is dismissed by pointer, in a header
-        // FullScreenHeaderContainerHeight (72 dp) tall.
-        Node header = Row(MaterialIconButton.Standard("Back", Glyphs.Back, Close), Field.Grow())
-            .AlignItems(Align.Center).MinHeight(MaterialFullScreenSearch.HeaderHeight).Padding(new Insets(4, 0, 4, 8));
+        // The same header the docked bar draws, always open here: Back leading, the field growing beside it.
+        Node header = MaterialSearchHeader.Create(Field, static () => true, Close);
         Node content = Column(header, Results.Grow())
             .Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
             .Elevation(MaterialSearchBarTokens.ResultsElevation)
