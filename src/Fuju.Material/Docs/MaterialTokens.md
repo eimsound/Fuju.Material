@@ -8,7 +8,7 @@ are relative to `compose/material3/material3/src/commonMain/kotlin/androidx/comp
 `material3-ripple/src/commonMain/kotlin/androidx/compose/material3/ripple/` for the ripple.
 
 The traceable official component audit and the reviewed component summaries live in
-[Material Design reference audit](MaterialDesignReference.md). That file records the official site pages as rendered,
+[Material Design reference audit](../.md3-reference/MaterialDesignReference.md). That file records the official site pages as rendered,
 the tabs actually read, corresponding Fuju/Gallery inventory, and per-component review status.
 
 ## Colours

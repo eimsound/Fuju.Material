@@ -5,7 +5,7 @@ public APIs; it has no dependency on Fuju.Fluent. Material design values and ups
 [`src/Fuju.Material/Docs/MaterialTokens.md`](src/Fuju.Material/Docs/MaterialTokens.md) and
 [`src/Fuju.Material/THIRD-PARTY-NOTICES.md`](src/Fuju.Material/THIRD-PARTY-NOTICES.md).
 
-When changing a component, consult the [Material Design reference audit](src/Fuju.Material/Docs/MaterialDesignReference.md)
+When changing a component, consult the [Material Design reference audit](src/Fuju.Material/.md3-reference/MaterialDesignReference.md)
 for official variants, interaction and accessibility guidance, then compare pinned Compose behavior with recorded Fuju test evidence.
 
 ## Use the package

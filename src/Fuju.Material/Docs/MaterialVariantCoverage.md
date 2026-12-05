@@ -1,6 +1,6 @@
 # Pinned 1.5.0 variant coverage
 
-[Companion to MaterialDesignReference.md](MaterialDesignReference.md), which audits the official design site. This page
+[Companion to MaterialDesignReference.md](../.md3-reference/MaterialDesignReference.md), which audits the official design site. This page
 answers a narrower question: **for every form the pinned Compose Material3 1.5.0 source offers, does Fuju render that
 form, and if not, what is missing?** Evidence is the pinned tree under
 `.md3-reference/maven/material3-1.5.0/commonMain/androidx/compose/material3/`, read against the public factories in
