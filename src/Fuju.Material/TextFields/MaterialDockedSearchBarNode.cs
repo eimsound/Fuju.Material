@@ -24,7 +24,7 @@ namespace Fuju.Material;
 /// its query binding, its keyboard navigation and the result builders.
 /// </para>
 /// </remarks>
-public sealed class MaterialDockedSearchBarNode : Layout
+public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
 {
     private const int FieldIndex = 0, DividerIndex = 1, ResultsIndex = 2;
 
@@ -36,6 +36,8 @@ public sealed class MaterialDockedSearchBarNode : Layout
     private Animated<float>? _progress;
     private Effect? _effect;
     private float _shown;
+    private float _target;
+    private long _startsAt = -1;
     private Node? _activeResult;
     private bool _pushing;
 
@@ -63,6 +65,9 @@ public sealed class MaterialDockedSearchBarNode : Layout
                 .AlignItems(Align.Stretch))
             .ScrollBars(true)
             .Focusable(false)
+            // Source: SearchBar.kt, DockedEnterTransition/DockedExitTransition are fadeIn + expandVertically on one tween,
+            // so the table's opacity is the same curve and the same progress as its height.
+            .Opacity(() => Math.Clamp(_shown, 0, 1))
             .TestId("material-docked-search-results");
         AddChild(Results);
 
@@ -121,16 +126,40 @@ public sealed class MaterialDockedSearchBarNode : Layout
         _expanded.Value = expanded;
         if (_state is { } driven)
             driven.SnapTo(expanded ? MaterialSearchBarValue.Expanded : MaterialSearchBarValue.Collapsed);
-        if (_progress is null)
+        if (_progress is null || WindowHost is not { } host)
         {
             InvalidateLayout();
             return;
         }
 
-        if (WindowHost?.Clock.ReducesMotion == true)
-            _progress.SnapTo(expanded ? 1 : 0);
-        else
-            _ = _progress.AnimateTo(expanded ? 1 : 0, MaterialMotion.SpatialFast);
+        _target = expanded ? 1 : 0;
+        if (host.Clock.ReducesMotion)
+        {
+            _progress.SnapTo(_target);
+            _shown = _target;
+            InvalidateLayout();
+            return;
+        }
+
+        // Source: SearchBar.kt, DockedEnterTransition/DockedExitTransition: both wait AnimationDelayMillis
+        // (MotionTokens.DurationShort2) and then run one tween — 600 ms EmphasizedDecelerate in, 350 ms
+        // CubicBezier(0, 1, 0, 1) out — so the height and the fade move together.
+        _startsAt = host.Clock.Now.Ticks + MaterialMotion.Short2.Ticks;
+        host.WakeAt(this, TimeSpan.FromTicks(_startsAt));
+    }
+
+    /// <summary>Starts the docked tween once its delay has passed.</summary>
+    bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
+    {
+        if (_startsAt < 0 || now.Ticks < _startsAt || _progress is null)
+            return false;
+        _startsAt = -1;
+        _ = _progress.AnimateTo(_target, reduceMotion
+            ? new Motion(TimeSpan.Zero)
+            : _target > 0
+                ? new Motion(MaterialMotion.Long4, MaterialMotion.EmphasizedDecelerate)
+                : new Motion(MaterialMotion.Medium3, Easing.CubicBezier(0f, 1f, 0f, 1f))); // Source: SearchBar.kt, AnimationExitEasing.
+        return false;
     }
 
     /// <inheritdoc/>

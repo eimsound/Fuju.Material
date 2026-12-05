@@ -393,4 +393,37 @@ public sealed class MaterialSearchBarTests
             AppTheme.ReducesMotion = null;
         }
     }
+
+    [TestMethod]
+    public void ADockedSearchBarFadesAndGrowsOnTheReferencesTiming()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            var bar = MaterialSearchBar.Docked(static () => "", static _ => { }, "Search", static _ => { },
+                () => Column(MaterialButton.Text("One", static () => { })), new MaterialSearchBarState());
+            using UITest ui = UITest.Mount(() => Column(bar).Padding(16), new Size(900, 600));
+            ui.RunUntilIdle();
+            Assert.IsTrue(ui.Focus(bar.Field));
+
+            // Source: SearchBar.kt, AnimationEnterDurationMillis = MotionTokens.DurationLong4 (600) with
+            // AnimationDelayMillis = MotionTokens.DurationShort2 (100) and EasingEmphasizedDecelerate: nothing shows
+            // inside the delay, part of it midway, all of it after.
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(50));
+            Assert.AreEqual(MaterialSearchBar.DockedHeight, UITest.BoundsOf(bar).Height, 1f,
+                "the table waits out the 100 ms delay");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
+            float midway = UITest.BoundsOf(bar).Height;
+            Assert.IsTrue(midway > MaterialSearchBar.DockedHeight, "it grows through the 600 ms tween");
+            Assert.IsLessThan(MaterialSearchBar.DockedHeight + MaterialSearchBar.ResultsMinHeight + 1, midway,
+                "and is not finished midway through it");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+            Assert.AreEqual(MaterialSearchBar.DockedHeight + 1 + MaterialSearchBar.ResultsMinHeight,
+                UITest.BoundsOf(bar).Height, 1f, "and it settles on the field, the divider and the table");
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = null;
+        }
+    }
 }

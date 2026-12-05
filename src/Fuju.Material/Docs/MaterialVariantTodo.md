@@ -345,6 +345,16 @@ change, not as a separate example.
      between `SearchBarMinWidth` 360 and `SearchBarMaxWidth` 720 wide, the field at 56 dp, a divider in `Outline` while it is
      open, and a table from `min(DockedExpandedTableMinHeight 240, cap)` to `cap = 2/3` of the window. The bar is clipped so
      the table keeps its full height for focus and scrolling while only what the expansion uncovered is shown.
+- Motion, to the reference's own numbers (SearchBar.kt's animation block): the docked table waits
+  `AnimationDelayMillis` = MotionTokens.DurationShort2 **100 ms**, then one tween — **600 ms** (`DurationLong4`) on
+  `EasingEmphasizedDecelerate` (0.05, 0.7, 0.1, 1.0) opening, **350 ms** (`DurationMedium3`) on `CubicBezierEasing(0, 1, 0, 1)`
+  closing — and the fade runs on that same curve and the same progress as the height, because `DockedEnterTransition` is
+  `fadeIn + expandVertically` on one spec. `AnimationForContentFadeInSpec`/`FadeOutSpec` (100 ms with a 50 ms delay, standard
+  accelerate/decelerate) belong to the expanding `SearchBar`, not to this one.
+- Style, from the same tokens: container `SurfaceContainerHigh` with `DockedContainerShape`'s 28 dp corner, `Outline` divider,
+  field `BodyLarge` on full-round `SearchBarTokens.ContainerShape` (the same colour as its container), 360–720 wide, table
+  `min(240, cap)` to `cap = 2/3`. Ours: the container's Level3 tonal elevation and shadow are the package's shadow recipe at
+  that depth, since Fuju does not model tonal overlays.
 - Both presentations now build their field, their query binding, their keyboard navigation over the results and their
   state through `MaterialSearchField` and `MaterialSearchBarState`: the dropdown keeps its popup and the inline bar draws
   its own container, and neither repeats the other's parts.
