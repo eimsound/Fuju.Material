@@ -1,7 +1,11 @@
 <Project Sdk="Fuju.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <!-- One trimmed Native AOT executable. The gallery names every icon it draws, so the trimmer keeps only those icons
+         and drops MaterialIconCatalog and the rest of the set. -->
     <PublishAot>true</PublishAot>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
     <RootNamespace>MaterialGallery</RootNamespace>
     <FujuFluent>false</FujuFluent>
   </PropertyGroup>
