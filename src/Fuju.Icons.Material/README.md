@@ -12,8 +12,9 @@ Icon(MaterialIcons.Sharp.ArrowBack);
 
 The package contains every name in Google's pinned Outlined, Rounded and Sharp Material Symbols codepoint indexes.
 Properties decode their path on first use, so an application using named properties retains only the icons it reads.
-The opt-in `MaterialIconCatalog` lists and retrieves every icon by name and style; using it retains the catalog's
-icons. `MaterialIcons.Outlined`, `.Rounded` and `.Sharp` are separate styles, not legacy Material Icons.
+The opt-in `MaterialIconCatalog` lists and retrieves every icon by name and style; using it retains every icon's data
+as one table, but not the generated property code. An application that names its icons keeps only those and nothing of
+the catalog. `MaterialIcons.Outlined`, `.Rounded` and `.Sharp` are separate styles, not legacy Material Icons.
 
 The paths are 24 × 24 snapshots at FILL 0, wght 400, GRAD 0 and opsz 24. Google's variable fonts support additional
 axis values; this package does not expose them. It packages geometry, not font files, ligatures, CSS behavior, or an
