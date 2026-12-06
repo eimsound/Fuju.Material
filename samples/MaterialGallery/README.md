@@ -1,8 +1,8 @@
 # Material Gallery
 
-A native catalog for Fuju's Material 3 Expressive controls. The title bar has Back, a navigation toggle and search. The sidebar groups controls by category and filters as you type.  The home page links to each group, and Settings decides whether the Gallery follows the system's light or dark appearance, whether its colour roles are generated from the system accent (dynamic colour) or stay on the baseline palette, and whether the source of each example starts visible.
+A native catalog for Fuju's Material 3 Expressive controls. The app bar carries Back, the navigation toggle, the wordmark, search, the theme switch and the window buttons. The full-height navigation rail lists the pages and filters as you type; the home page groups them by category. Settings decides whether the Gallery follows the system's light or dark appearance, whether its colour roles are generated from the system accent (dynamic colour) or stay on the baseline palette, and whether the source of each example starts visible.
 
-Each control page pairs a live example with the C# expression that builds it. Use **Code** to show or hide the expression and **Copy** to copy it. Press **Ctrl+F** (**Cmd+F** on macOS) to focus search, **Enter** to open the first match and **Escape** to clear the filter.
+The Foundations page shows the live colour roles, the type scale and the icon set. Each control page pairs a live example with the C# expression that builds it. Use **Code** to show or hide the expression and **Copy** to copy it. Press **Ctrl+F** (**Cmd+F** on macOS) to focus search, **Enter** to open the first match and **Escape** to clear the filter.
 
 Search for **FAB menu** to expand a floating action button into selectable actions. Search for **floating toolbar** to try standard and emphasized toolbars, horizontal and vertical layouts, and the `WithFab` forms. The scroll example explains how scrolling down collapses action slots and scrolling up reveals them. Compose has no separate docked toolbar form; `WithFab` names the toolbar paired with an independent FAB.
 

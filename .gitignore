@@ -6,3 +6,9 @@ artifacts/
 *.user
 .DS_Store
 .openidea/
+
+# Development notes and the pinned reference stay local; MaterialTokens.md is the public token reference the package ships.
+AGENTS.md
+src/Fuju.Material/.md3-reference/
+src/Fuju.Material/Docs/*
+!src/Fuju.Material/Docs/MaterialTokens.md

@@ -5,21 +5,18 @@ public APIs; it has no dependency on Fuju.Fluent. Material design values and ups
 [`src/Fuju.Material/Docs/MaterialTokens.md`](src/Fuju.Material/Docs/MaterialTokens.md) and
 [`src/Fuju.Material/THIRD-PARTY-NOTICES.md`](src/Fuju.Material/THIRD-PARTY-NOTICES.md).
 
-When changing a component, consult the [Material Design reference audit](src/Fuju.Material/.md3-reference/MaterialDesignReference.md)
-for official variants, interaction and accessibility guidance, then compare pinned Compose behavior with recorded Fuju test evidence.
-
 ## Use the package
 
-Reference `Fuju.Material` at a version available from your configured package source. Replace the example `1.0.0`
-with that version. The repository currently builds `0.1.0-dev` locally; that version is not a claim of public NuGet
-availability. Install the design before creating the first window:
+Reference `Fuju.Material` at a version available from your configured package source. Replace the example
+`0.1.0-preview.1` with that version. The repository currently builds `0.1.0-preview.1` locally; that version is not a
+claim of public NuGet availability. Install the design before creating the first window:
 
 ```xml
 <PropertyGroup>
   <FujuFluent>false</FujuFluent>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="Fuju.Material" Version="1.0.0" />
+  <PackageReference Include="Fuju.Material" Version="0.1.0-preview.1" />
 </ItemGroup>
 ```
 
@@ -43,7 +40,8 @@ dotnet test tests/Fuju.Material.Tests/Fuju.Material.Tests.csproj
 dotnet run --project samples/MaterialGallery/MaterialGallery.csproj
 ```
 
-Build a local package with `dotnet pack src/Fuju.Material/Fuju.Material.csproj -c Release`. The gallery is a native
+Build the local pre-release packages with `dotnet pack src/Fuju.Material/Fuju.Material.csproj -c Release` and
+`dotnet pack src/Fuju.Icons.Material/Fuju.Icons.Material.csproj -c Release`. The gallery is a native
 application built with `Fuju.Sdk`; its platform runtime packages and Native AOT toolchain are required to run it.
 
 ## Licence

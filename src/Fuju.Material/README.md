@@ -6,9 +6,9 @@
 ## Install for an application
 
 For an application created with `Fuju.Sdk`, reference a `Fuju.Material` version available from your configured package
-source (replace the example `1.0.0` below with that version), disable the SDK's Fluent reference, and install Material
-explicitly before creating its first window. This repository currently builds `0.1.0-dev` locally; that version is not
-a claim of public NuGet availability:
+source (replace the example `0.1.0-preview.1` below with that version), disable the SDK's Fluent reference, and install
+Material explicitly before creating its first window. This repository currently builds `0.1.0-preview.1` locally; that
+version is not a claim of public NuGet availability:
 
 ```xml
 <PropertyGroup>
@@ -16,7 +16,7 @@ a claim of public NuGet availability:
 </PropertyGroup>
 
 <ItemGroup>
-  <PackageReference Include="Fuju.Material" Version="1.0.0" />
+  <PackageReference Include="Fuju.Material" Version="0.1.0-preview.1" />
 </ItemGroup>
 ```
 
@@ -51,10 +51,6 @@ core's popups, menus and text-field frame use Material's presenters when `Materi
 | Navigation and layout | `Scaffold`, `NavigationBar`, `ShortNavigationBar`, `NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `PermanentNavigationDrawer`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, the app bar forms, `TabRow`, `HorizontalDivider`, `VerticalDivider` |
 | Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `Snackbar`, `RichTooltip` |
 | Overlays and pickers | `Dialog`, `FullScreenDialog`, `BottomSheet`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
-
-Which reference forms each family still lacks is tracked in
-[MaterialVariantCoverage.md](MaterialVariantCoverage.md), with the ordered plan in
-[MaterialVariantTodo.md](Docs/MaterialVariantTodo.md).
 
 The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Foundations page
 shows the colour roles, the type scale and the icon set against the live theme, and each family page follows the same
