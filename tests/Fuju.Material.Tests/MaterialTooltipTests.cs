@@ -52,6 +52,21 @@ public sealed class MaterialTooltipTests
     }
 
     [TestMethod]
+    public void OutlinedButtonShowsThePlainTooltipLikeTheGalleryExample()
+    {
+        Node owner = null!;
+        using var ui = UITest.Mount(() => Column(
+                owner = MaterialUI.OutlinedButton("Hover for a plain tooltip", static () => { })
+                    .ToolTip("Saves the current draft"))
+            .Theme(MaterialTheme.Light), new Size(360, 180));
+        ui.Window.Move(UITest.CenterOf(owner));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(900));
+        ToolTipBehaviour behaviour = ToolTipBehaviour.Of(owner)!;
+        Assert.IsTrue(behaviour.IsOpen, "the outlined button opens its plain tooltip");
+        Assert.HasCount(1, ui.Window.Popups);
+    }
+
+    [TestMethod]
     public void KeyboardFocusOpensTooltipWithoutTakingFocusInRtlNarrowWindow()
     {
         Node owner = null!;
