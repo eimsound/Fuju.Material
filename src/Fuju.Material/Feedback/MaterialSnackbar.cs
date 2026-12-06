@@ -14,7 +14,7 @@ public static class MaterialSnackbar
     /// <summary>Creates a Material snackbar. Actions are inline by default and keyboard-operable.</summary>
     /// <remarks>Call this method on the window's UI thread when the returned node is mounted or updated.</remarks>
     internal static Node Create(string message, string? actionLabel = null, Action? onAction = null,
-        Action? onDismiss = null, bool actionOnNewLine = false)
+        Action? onDismiss = null, bool actionOnNewLine = false, MaterialSnackbarColors? colors = null)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (actionLabel is not null && string.IsNullOrWhiteSpace(actionLabel))
@@ -24,13 +24,14 @@ public static class MaterialSnackbar
         if (actionLabel is not null && onAction is null)
             throw new ArgumentNullException(nameof(onAction), "A standalone snackbar action needs a callback.");
 
-        Node text = Text(message).TextStyle(MaterialTypography.BodyMedium).Foreground(MaterialColors.InverseOnSurface)
+        MaterialSnackbarColors roles = colors ?? MaterialSnackbarColors.Default;
+        Node text = Text(message).TextStyle(MaterialTypography.BodyMedium).Foreground(roles.Content)
             .Wrap().Semantics(s => s.LiveRegion(LiveRegion.Polite, atomic: true));
         var actions = new List<Node>(2);
         if (actionLabel is { } label)
-            actions.Add(ActionButton(label, onAction!, MaterialColors.InversePrimary));
+            actions.Add(ActionButton(label, onAction!, roles.Action));
         if (onDismiss is not null)
-            actions.Add(DismissButton(onDismiss));
+            actions.Add(DismissButton(onDismiss, roles.Dismiss));
 
         // Source: Snackbar.kt OneRowSnackbar: 16 dp leading inset, 8 dp end inset when dismiss is present,
         // 8 dp extra at the text end otherwise. The inline row constrains text before its actions in RTL and LTR.
@@ -50,7 +51,7 @@ public static class MaterialSnackbar
         }
 
         // Source: SnackbarTokens.kt single-line (48 dp) and two-line (68 dp) minimum heights.
-        return Column(body).Background(MaterialColors.InverseSurface).Foreground(MaterialColors.InverseOnSurface)
+        return Column(body).Background(roles.Container).Foreground(roles.Content)
             .CornerRadius(MaterialCorners.ExtraSmall).Style(MaterialSnackbarStyles.Surface)
             .Width(float.PositiveInfinity).MinHeight(actionOnNewLine && actions.Count > 0 ? 68 : 48);
     }
@@ -64,11 +65,11 @@ public static class MaterialSnackbar
         return button;
     }
 
-    private static Node DismissButton(Action onDismiss)
+    private static Node DismissButton(Action onDismiss, ColorToken color)
     {
-        Node content = Stack(Text("×").TextStyle(MaterialTypography.TitleLarge).Foreground(MaterialColors.InverseOnSurface))
+        Node content = Stack(Text("×").TextStyle(MaterialTypography.TitleLarge).Foreground(color))
             .Width(48).Height(48).AlignItems(Align.Center);
-        return new MaterialRipple(MaterialColors.InverseOnSurface, MaterialCorners.Full)
+        return new MaterialRipple(color, MaterialCorners.Full)
             { FocusIndicator = MaterialFocusIndicator.InsetRing }
             .Wrap(content).Clickable(onDismiss).Role(SemanticRole.Button).AccessibleName("Dismiss").ClicksOnEnter();
     }

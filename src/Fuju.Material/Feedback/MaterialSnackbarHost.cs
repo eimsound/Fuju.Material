@@ -34,9 +34,11 @@ public sealed class MaterialSnackbarHost : Layout
     /// <param name="duration">Display duration. Omit for four seconds without an action and indefinitely with one.</param>
     /// <param name="withDismissAction">Shows an accessible close button, recommended for indefinite messages.</param>
     /// <param name="actionOnNewLine">Places the action and close affordance on a second line instead of beside the message.</param>
+    /// <param name="colors">The colour roles, or <see langword="null"/> for the inverse-surface defaults.</param>
     /// <remarks>Call <see cref="Show"/> and <see cref="Dismiss"/> on the window's UI thread.</remarks>
     public Task<MaterialSnackbarResult> Show(string message, string? actionLabel = null, Action? onAction = null,
-        TimeSpan? duration = null, bool withDismissAction = false, bool actionOnNewLine = false)
+        TimeSpan? duration = null, bool withDismissAction = false, bool actionOnNewLine = false,
+        MaterialSnackbarColors? colors = null)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (actionLabel is not null && string.IsNullOrWhiteSpace(actionLabel))
@@ -48,7 +50,7 @@ public sealed class MaterialSnackbarHost : Layout
 
         // Source: pinned SnackbarHost.kt SnackbarDuration.Short; its ordinary short-message duration is 4000 ms.
         TimeSpan? timeout = duration ?? (actionLabel is null ? TimeSpan.FromMilliseconds(4000) : null);
-        var request = new Request(message, actionLabel, onAction, timeout, withDismissAction, actionOnNewLine);
+        var request = new Request(message, actionLabel, onAction, timeout, withDismissAction, actionOnNewLine, colors);
         _pending.Enqueue(request);
         ShowNext();
         return request.Completion.Task;
@@ -123,7 +125,7 @@ public sealed class MaterialSnackbarHost : Layout
         return MaterialSnackbar.Create(request.Message, request.ActionLabel,
                 request.ActionLabel is null ? null : () => FinishRequest(request, MaterialSnackbarResult.ActionPerformed),
                 request.WithDismissAction ? () => FinishRequest(request, MaterialSnackbarResult.Dismissed) : null,
-                request.ActionOnNewLine)
+                request.ActionOnNewLine, request.Colors)
             .Enter(static s => s.Opacity(0).Scale(0.8f), SpatialEnter)
             .Exit(static s => s.Opacity(0).Scale(0.8f), SpatialExit)
             .EnterTiming(StyleProperties.Opacity, Fade)
@@ -157,7 +159,7 @@ public sealed class MaterialSnackbarHost : Layout
     }
 
     private sealed record Request(string Message, string? ActionLabel, Action? OnAction, TimeSpan? Duration,
-        bool WithDismissAction, bool ActionOnNewLine)
+        bool WithDismissAction, bool ActionOnNewLine, MaterialSnackbarColors? Colors)
     {
         public TaskCompletionSource<MaterialSnackbarResult> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }

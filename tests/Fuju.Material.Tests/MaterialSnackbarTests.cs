@@ -34,6 +34,31 @@ public sealed class MaterialSnackbarTests
     }
 
     [TestMethod]
+    public void SnackbarColoursAreTheCallers()
+    {
+        MaterialSnackbarHost host = null!;
+        var colors = new MaterialSnackbarColors(MaterialColors.TertiaryContainer, MaterialColors.OnTertiaryContainer,
+            MaterialColors.OnTertiaryContainer, MaterialColors.OnTertiaryContainer);
+        using var ui = UITest.Mount(() => Stack(host = new MaterialSnackbarHost()).Theme(MaterialTheme.Light),
+            new Size(420, 240));
+        host.Show("Saved", colors: colors, duration: TimeSpan.FromSeconds(2));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(200));
+
+        Image image = ui.Capture();
+        Color container = MaterialTheme.Light.Get(colors.Container);
+        bool painted = false;
+        for (int y = 0; y < image.Height && !painted; y++)
+            for (int x = 0; x < image.Width; x++)
+                if (Pixel.Distance(image[x, y], Pixel.Of(container)) <= 2)
+                {
+                    painted = true;
+                    break;
+                }
+        Assert.IsTrue(painted, "the custom snackbar container role paints");
+    }
+
+    [TestMethod]
     public void ActionIsKeyboardOperableAndIndefiniteUntilActivated()
     {
         MaterialSnackbarHost host = null!;

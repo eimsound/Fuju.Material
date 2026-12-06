@@ -474,6 +474,8 @@ change, not as a separate example.
   than four characters shortened to three and a plus. The accessible name keeps the whole value. `DotBadge` and the
   value/count badges also take the pinned `containerColor`/`contentColor` roles.
 - Tests: `ABadgeShowsFourCharactersAtMost` and `BadgeColorsAreTheCallers`.
+- Snackbar: `Show` takes a `MaterialSnackbarColors` (container, content, action, dismiss roles; inverse defaults), so
+  the pinned `SnackbarDefaults` colours are the caller's; `SnackbarColoursAreTheCallers` checks the painted container.
 
 ### [x] List item single-choice mode
 - Reference: the pinned source's `ListItem` takes no role — a caller passes `Modifier.selectable` with the one it wants —
