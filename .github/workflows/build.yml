@@ -1,0 +1,62 @@
+# Builds Fuju.Material, its icons package, the gallery and their tests on each system, and packs the preview packages
+# on Linux x64. The tests use Fuju's test host, so the native gallery and Native AOT are not needed here:
+# FujuNativeEnabled=false keeps the build on every runner.
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_CLI_UI_LANGUAGE: en
+
+jobs:
+  build:
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Linux x64
+            runner: ubuntu-24.04
+            pack: true
+          - system: Linux arm64
+            runner: ubuntu-24.04-arm
+          - system: Windows x64
+            runner: windows-2025
+          - system: macOS arm64
+            runner: xcode-27
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore Fuju.Material.slnx -p:FujuNativeEnabled=false
+
+      - name: Build
+        run: dotnet build Fuju.Material.slnx --no-restore -p:FujuNativeEnabled=false
+
+      - name: Test
+        run: dotnet test --solution Fuju.Material.slnx --no-build -p:FujuNativeEnabled=false
+
+      - name: Pack
+        if: matrix.pack
+        run: |
+          dotnet pack src/Fuju.Material/Fuju.Material.csproj -c Release -p:FujuNativeEnabled=false
+          dotnet pack src/Fuju.Icons.Material/Fuju.Icons.Material.csproj -c Release -p:FujuNativeEnabled=false
+          ls -l artifacts/package/release >> "$GITHUB_STEP_SUMMARY"

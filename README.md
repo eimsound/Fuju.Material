@@ -1,5 +1,7 @@
 # Fuju.Material
 
+[![Build and test](https://github.com/eimsound/Fuju.Material/actions/workflows/build.yml/badge.svg)](https://github.com/eimsound/Fuju.Material/actions/workflows/build.yml)
+
 Fuju.Material is an opt-in Material 3 Expressive design system and control package for Fuju. It builds against Fuju's
 public APIs; it has no dependency on Fuju.Fluent. Material design values and upstream attribution are in
 [`src/Fuju.Material/Docs/MaterialTokens.md`](src/Fuju.Material/Docs/MaterialTokens.md) and

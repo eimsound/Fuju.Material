@@ -1,0 +1,86 @@
+# Packs Fuju.Material and Fuju.Icons.Material and, when asked, publishes them to nuget.org. Started by hand
+# (Actions > Release > Run workflow).
+#
+# The package version is VersionPrefix in Directory.Build.props (0.1.0) with the suffix below: preview.1 when no
+# suffix is given, or the suffix typed for another preview. A stable release is not offered while Fuju itself is a
+# preview dependency. Nothing is published unless "publish" is ticked: the packages are kept as the run's "packages"
+# artifact.
+#
+# Publishing uses nuget.org's trusted publishing: the job exchanges GitHub's OIDC token for a short-lived key of the
+# nuget.org account named by the repository variable NUGET_USER, whose trusted publishing policy names this repository
+# and release.yml.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      suffix:
+        description: Version suffix for a preview, such as preview.2 (empty for preview.1)
+        type: string
+        default: ''
+      publish:
+        description: Publish to nuget.org (otherwise only pack)
+        type: boolean
+        default: false
+
+env:
+  DOTNET_NOLOGO: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+
+jobs:
+  release:
+    name: Pack and publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Pack
+        env:
+          SUFFIX: ${{ inputs.suffix }}
+        run: |
+          properties=""
+          if [ -n "$SUFFIX" ]; then properties="-p:VersionSuffix=$SUFFIX"; fi
+          dotnet pack src/Fuju.Material/Fuju.Material.csproj -c Release -p:FujuNativeEnabled=false ${properties:+"$properties"}
+          dotnet pack src/Fuju.Icons.Material/Fuju.Icons.Material.csproj -c Release -p:FujuNativeEnabled=false ${properties:+"$properties"}
+          ls -l artifacts/package/release >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: artifacts/package/release/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish to nuget.org
+    needs: release
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: packages
+
+      - name: Check the nuget.org account is named
+        env:
+          NUGET_USER: ${{ vars.NUGET_USER }}
+        run: '[ -n "$NUGET_USER" ] || { echo "::error::The repository variable NUGET_USER (the nuget.org profile name) is not set"; exit 1; }'
+
+      - name: Log in to nuget.org
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Push
+        env:
+          NUGET_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
