@@ -16,34 +16,41 @@ public static class MaterialBadge
     public const int MaxLength = 4;
 
     /// <summary>Creates the small, decorative status dot.</summary>
-    internal static Node Dot() => Stack().Width(MaterialBadgeTokens.Size).Height(MaterialBadgeTokens.Size)
-        .Background(MaterialBadgeTokens.Container).CornerRadius(MaterialCorners.Full);
+    /// <param name="container">The dot's role, or <see langword="null"/> for the error role.</param>
+    internal static Node Dot(ColorToken? container = null) =>
+        Stack().Width(MaterialBadgeTokens.Size).Height(MaterialBadgeTokens.Size)
+            .Background(container ?? MaterialBadgeTokens.Container).CornerRadius(MaterialCorners.Full);
 
     /// <summary>Creates a content badge. Text is read dynamically when <paramref name="value"/> changes.</summary>
-    internal static Node Content(string value)
+    internal static Node Content(string value, ColorToken? container = null, ColorToken? content = null)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return BuildContent(value);
+        return BuildContent(value, container, content);
     }
 
     /// <summary>Creates a content badge whose value is read reactively by Fuju.</summary>
-    internal static Node Content(Func<string> value)
+    internal static Node Content(Func<string> value, ColorToken? container = null, ColorToken? content = null)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return Dynamic(() => BuildContent(value()));
+        return Dynamic(() => BuildContent(value(), container, content));
     }
 
     /// <summary>Creates a count badge, which shows "999+" once the count outgrows four characters.</summary>
     /// <param name="count">The count; tracked.</param>
-    internal static Node Number(Func<int> count)
+    /// <param name="container">The container role, or <see langword="null"/> for the error role.</param>
+    /// <param name="content">The text role, or <see langword="null"/> for on-error.</param>
+    internal static Node Number(Func<int> count, ColorToken? container = null, ColorToken? content = null)
     {
         ArgumentNullException.ThrowIfNull(count);
-        return Content(() => Format(count()));
+        return Content(() => Format(count()), container, content);
     }
 
     /// <summary>Creates a count badge for a count that does not change.</summary>
     /// <param name="count">The count.</param>
-    internal static Node Number(int count) => Content(Format(count));
+    /// <param name="container">The container role, or <see langword="null"/> for the error role.</param>
+    /// <param name="content">The text role, or <see langword="null"/> for on-error.</param>
+    internal static Node Number(int count, ColorToken? container = null, ColorToken? content = null) =>
+        Content(Format(count), container, content);
 
     /// <summary>A count as a badge shows it: three digits and a plus past 999, as the spec's example does.</summary>
     private static string Format(int count) => count > 999 ? "999+" : count.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -63,11 +70,12 @@ public static class MaterialBadge
         return new BadgedLayout(anchor, badge);
     }
 
-    private static Node BuildContent(string value) =>
-        Text(Shorten(value)).TextStyle(MaterialTypography.LabelSmall).Foreground(MaterialBadgeTokens.Content)
+    private static Node BuildContent(string value, ColorToken? container, ColorToken? content) =>
+        Text(Shorten(value)).TextStyle(MaterialTypography.LabelSmall)
+            .Foreground(content ?? MaterialBadgeTokens.Content)
             .Padding(new Insets(MaterialBadgeTokens.HorizontalPadding, 0))
             .MinWidth(MaterialBadgeTokens.LargeSize).MinHeight(MaterialBadgeTokens.LargeSize)
-            .Background(MaterialBadgeTokens.Container).CornerRadius(MaterialCorners.Full)
+            .Background(container ?? MaterialBadgeTokens.Container).CornerRadius(MaterialCorners.Full)
             .AccessibleName(value);
 
     private sealed class BadgedLayout : Layout

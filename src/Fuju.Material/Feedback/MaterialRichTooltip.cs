@@ -11,6 +11,8 @@ namespace Fuju.Material;
 /// <summary>Creates an anchored, interactive Material rich tooltip. The caller controls its visibility.</summary>
 public static class MaterialRichTooltip
 {
+    // Source: TooltipDefaults.richTooltipMaxWidth is 320 dp.
+    private const float MaxWidth = 320;
     /// <summary>Attaches an anchored, nonmodal rich tooltip controlled by <paramref name="state"/>.</summary>
     internal static PopupNode Create(Node anchor, MaterialRichTooltipState state, Func<Node> contentFactory)
     {
@@ -24,7 +26,7 @@ public static class MaterialRichTooltip
         {
             Node content = contentFactory();
             Size work = anchor.WindowHost!.Size;
-            content.MaxWidth(Math.Min(360, Math.Max(0, work.Width - 16)))
+            content.MaxWidth(Math.Min(MaxWidth, Math.Max(0, work.Width - 16)))
                 .MaxHeight(Math.Max(0, work.Height - 16));
             surface = new MaterialRichTooltipMotionHost(content, state);
             surface.OnControlKeyDown(e =>
@@ -67,7 +69,7 @@ public static class MaterialRichTooltip
         Node dismiss = Stack(Text("Close").TextStyle(MaterialTypography.LabelLarge)).MinHeight(40).Padding(8)
             .Clickable(close).ClicksOnEnter().Focusable().TabStop(true).Role(SemanticRole.Button).AccessibleName("Close tooltip");
         return Column(title, content, Row(Spacer(), action, dismiss).Gap(8)).Gap(8).Padding(16)
-            .MinWidth(0).MaxWidth(360).Background(MaterialColors.SurfaceContainer).CornerRadius(16)
+            .MinWidth(0).MaxWidth(MaxWidth).Background(MaterialColors.SurfaceContainer).CornerRadius(16)
             .Elevation(ContainerElevation).Role(SemanticRole.Tooltip).TestId("material-rich-tooltip");
     }
 

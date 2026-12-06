@@ -471,8 +471,9 @@ change, not as a separate example.
 - Reference: the official badges spec states the four-character maximum and shows "999+" for a count past it; the pinned
   source's `Badge` takes arbitrary content and sets no limit, so the limit is **ours** from the spec.
 - Landed: `MaterialBadge.MaxLength` (4), `Number(count)` (three digits and a plus past 999) and a `Content` value longer
-  than four characters shortened to three and a plus. The accessible name keeps the whole value.
-- Tests: `ABadgeShowsFourCharactersAtMost`.
+  than four characters shortened to three and a plus. The accessible name keeps the whole value. `DotBadge` and the
+  value/count badges also take the pinned `containerColor`/`contentColor` roles.
+- Tests: `ABadgeShowsFourCharactersAtMost` and `BadgeColorsAreTheCallers`.
 
 ### [x] List item single-choice mode
 - Reference: the pinned source's `ListItem` takes no role — a caller passes `Modifier.selectable` with the one it wants —

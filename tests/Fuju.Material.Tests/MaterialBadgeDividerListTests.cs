@@ -14,6 +14,28 @@ public sealed class MaterialBadgeDividerListTests
     public void Cleanup() => AppTheme.ReducesMotion = null;
 
     [TestMethod]
+    public void BadgeColorsAreTheCallers()
+    {
+        Node badge = MaterialUI.ValueBadge("9", MaterialColors.Tertiary, MaterialColors.OnTertiary);
+        using var ui = UITest.Mount(() => Column(badge), new Size(80, 60));
+        ui.RunUntilIdle();
+        Image image = ui.Capture();
+        Rect bounds = UITest.BoundsOf(badge);
+        Pixel expected = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Tertiary));
+        bool painted = false;
+        for (int y = (int)bounds.Top; y < (int)bounds.Bottom && !painted; y++)
+            for (int x = (int)bounds.Left; x < (int)bounds.Right; x++)
+                if (Pixel.Distance(image[x, y], expected) <= 2)
+                {
+                    painted = true;
+                    break;
+                }
+
+        Assert.IsTrue(painted, "the custom container role paints");
+        Assert.AreEqual("9", ui.FindAccessible(SemanticRole.Label, "9").Name);
+    }
+
+    [TestMethod]
     public void BadgeContentUpdatesAndAttachedPlacementMirrorsAtLogicalEnd()
     {
         var value = new Signal<string>("7");

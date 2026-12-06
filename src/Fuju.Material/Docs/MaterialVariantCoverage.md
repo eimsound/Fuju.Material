@@ -23,7 +23,7 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 | Split button | four treatments, five sizes, integrated menu | `MaterialUI.SplitButton` and the four treatments ✔ |
 | Button group | standard/connected, overflow indicator | `MaterialUI.ButtonGroup`, `ButtonGroupWithOverflow`, `ConnectedButtonGroup` ✔ |
 | Segmented button | single/multi choice | `MaterialUI.SingleChoiceSegmentedButton`, `MultiChoiceSegmentedButton` ✔ |
-| Badge / divider / snackbar | dot + count; horizontal/vertical; action + close | `MaterialUI.DotBadge`, `ValueBadge`, `CountBadge`, `HorizontalDivider`, `VerticalDivider`, `Snackbar` ✔ |
+| Badge / divider / snackbar | dot + count, **caller colours**; horizontal/vertical; action + close | `MaterialUI.DotBadge`, `ValueBadge`, `CountBadge`, `HorizontalDivider`, `VerticalDivider`, `Snackbar` ✔ |
 | Tabs | primary/secondary, fixed/scrollable | `MaterialUI.TabRow` (`MaterialTabKind`, `MaterialTabLayout`) ✔ |
 | Drawer | permanent, dismissible, modal | `MaterialUI.PermanentNavigationDrawer`, `DismissibleNavigationDrawer`, `ModalNavigationDrawer` ✔ |
 | Navigation bar | baseline tall + `ShortNavigationBar` | `MaterialUI.NavigationBar`, `ShortNavigationBar` ✔ |

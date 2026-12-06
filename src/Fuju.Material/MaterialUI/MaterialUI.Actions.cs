@@ -111,21 +111,29 @@ public static partial class MaterialUI
         MaterialAppBarRow.Column(items, maxItems, accessibleName);
 
     /// <summary>Creates the small, decorative status dot.</summary>
-    public static Node DotBadge() => MaterialBadge.Dot();
+    public static Node DotBadge(ColorToken? container = null) => MaterialBadge.Dot(container);
 
     /// <summary>Creates a content badge. Text is read dynamically when <paramref name="value"/> changes.</summary>
-    public static Node ValueBadge(string value) => MaterialBadge.Content(value);
+    public static Node ValueBadge(string value, ColorToken? container = null, ColorToken? content = null) =>
+        MaterialBadge.Content(value, container, content);
 
     /// <summary>Creates a content badge whose value is read reactively by Fuju.</summary>
-    public static Node ValueBadge(Func<string> value) => MaterialBadge.Content(value);
+    public static Node ValueBadge(Func<string> value, ColorToken? container = null, ColorToken? content = null) =>
+        MaterialBadge.Content(value, container, content);
 
     /// <summary>Creates a count badge, which shows "999+" once the count outgrows four characters.</summary>
     /// <param name="count">The count; tracked.</param>
-    public static Node CountBadge(Func<int> count) => MaterialBadge.Number(count);
+    /// <param name="container">The container role, or <see langword="null"/> for the error role.</param>
+    /// <param name="content">The text role, or <see langword="null"/> for on-error.</param>
+    public static Node CountBadge(Func<int> count, ColorToken? container = null, ColorToken? content = null) =>
+        MaterialBadge.Number(count, container, content);
 
     /// <summary>Creates a count badge for a count that does not change.</summary>
     /// <param name="count">The count.</param>
-    public static Node CountBadge(int count) => MaterialBadge.Number(count);
+    /// <param name="container">The container role, or <see langword="null"/> for the error role.</param>
+    /// <param name="content">The text role, or <see langword="null"/> for on-error.</param>
+    public static Node CountBadge(int count, ColorToken? container = null, ColorToken? content = null) =>
+        MaterialBadge.Number(count, container, content);
 
     /// <summary>Places a badge at the anchor's logical top-end corner, preserving anchor measurement.</summary>
     public static Node AttachBadge(Node anchor, Node badge) => MaterialBadge.Attached(anchor, badge);
