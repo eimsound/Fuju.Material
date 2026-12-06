@@ -45,7 +45,7 @@ internal sealed class MaterialLoadingIndicatorPainter
 
     /// <summary>Draws the indicator's current frame into its own bounds.</summary>
     internal void Paint(PaintContext context, Size size, in MaterialLoadingIndicatorPaintState state, bool contained,
-        Color primary, Color primaryContainer, Color onPrimaryContainer)
+        Color primary, Color primaryContainer, Color onPrimaryContainer, MaterialPolygon? containerShape = null)
     {
         float width = size.Width, height = size.Height;
         if (!context.PushClip(new Rect(0, 0, width, height), default))
@@ -53,11 +53,32 @@ internal sealed class MaterialLoadingIndicatorPainter
 
         if (contained)
         {
-            float side = MathF.Min(width, height);
-            _containerPath.Clear()
-                .MoveTo(width / 2, (height / 2) - (side / 2))
-                .AddArc(new Point(width / 2, height / 2), side / 2, -90, 360)
-                .Close();
+            if (containerShape is null)
+            {
+                float side = MathF.Min(width, height);
+                _containerPath.Clear()
+                    .MoveTo(width / 2, (height / 2) - (side / 2))
+                    .AddArc(new Point(width / 2, height / 2), side / 2, -90, 360)
+                    .Close();
+            }
+            else
+            {
+                _containerPath.Clear();
+                MaterialPolygon normalized = containerShape.Normalized();
+                bool first = true;
+                foreach (MaterialPolygonCubic cubic in normalized.Cubics)
+                {
+                    if (first)
+                    {
+                        _containerPath.MoveTo(cubic.Anchor0.X * width, cubic.Anchor0.Y * height);
+                        first = false;
+                    }
+                    _containerPath.CubicTo(cubic.Control0.X * width, cubic.Control0.Y * height,
+                        cubic.Control1.X * width, cubic.Control1.Y * height,
+                        cubic.Anchor1.X * width, cubic.Anchor1.Y * height);
+                }
+                _containerPath.Close();
+            }
             context.FillPath(_containerPath, default, 1, primaryContainer);
         }
 

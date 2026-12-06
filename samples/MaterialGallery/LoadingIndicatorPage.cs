@@ -30,7 +30,9 @@ sealed partial class LoadingIndicatorPage : Component
                 Row(
                     MaterialUI.ContainedDeterminateLoadingIndicator(() => Progress).Width(24).Height(24),
                     MaterialUI.ContainedDeterminateLoadingIndicator(() => Progress).Width(48).Height(48),
-                    MaterialUI.ContainedDeterminateLoadingIndicator(() => Progress).Width(96).Height(96))
+                    MaterialUI.ContainedDeterminateLoadingIndicator(() => Progress).Width(96).Height(96),
+                    MaterialUI.ContainedDeterminateLoadingIndicator(() => Progress).Width(48).Height(48)
+                        .SetContainerShape(MaterialShapes.Square))
                     .Gap(16).AlignItems(Align.End)).Gap(12).AlignItems(Align.Start)),
         Example("Colours", Column(
                 Text("The active shape, and the contained form's container and shape, take the caller's roles.").Wrap(),

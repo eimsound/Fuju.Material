@@ -37,6 +37,34 @@ public sealed class MaterialLoadingIndicatorTests
     }
 
     [TestMethod]
+    public void AContainedLoadingIndicatorCanTakeACustomContainerShape()
+    {
+        MaterialLoadingIndicatorNode round = null!, square = null!;
+        using var ui = UITest.Mount(() => Row(
+            round = MaterialUI.ContainedDeterminateLoadingIndicator(() => .5),
+            square = MaterialUI.ContainedDeterminateLoadingIndicator(() => .5)
+                .SetContainerShape(MaterialShapes.Square)).Gap(24).Theme(MaterialTheme.Light),
+            new Size(160, 80));
+        ui.RunUntilIdle();
+        Image image = ui.Capture();
+        Color container = MaterialTheme.Light.Get(MaterialColors.PrimaryContainer);
+
+        Rect roundBounds = UITest.BoundsOf(round), squareBounds = UITest.BoundsOf(square);
+        int Count(Rect bounds)
+        {
+            int count = 0;
+            for (int y = (int)bounds.Top; y < (int)bounds.Bottom; y++)
+                for (int x = (int)bounds.Left; x < (int)bounds.Right; x++)
+                    if (Pixel.Distance(image[x, y], Pixel.Of(container)) <= 10) count++;
+            return count;
+        }
+
+        Assert.AreSame(MaterialShapes.Square, square.ContainerShape);
+        Assert.IsGreaterThan(Count(roundBounds), Count(squareBounds),
+            "the square container covers the corners the circle leaves");
+    }
+
+    [TestMethod]
     public void LoadingIndicatorsScaleToTheCallersSize()
     {
         MaterialLoadingIndicatorNode small = null!, large = null!;

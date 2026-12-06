@@ -29,7 +29,7 @@ Legend: **✔** implemented and covered by tests; **◐** partially (a narrower 
 | Navigation bar | baseline tall + `ShortNavigationBar` | `MaterialUI.NavigationBar`, `ShortNavigationBar` ✔ |
 | Navigation rail | collapsed, expanded, modal | `MaterialUI.NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `ModalNavigationRail` ✔ |
 | Progress | linear/circular, determinate/indeterminate, wavy | `MaterialUI.LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress` ✔ |
-| Loading indicator | uncontained/contained, determinate/indeterminate, seven-shape morph, **caller colours**, **24–240 scaling** | `MaterialUI.DeterminateLoadingIndicator`, `IndeterminateLoadingIndicator` and their `Contained…` forms; `SetColors` ✔ |
+| Loading indicator | uncontained/contained, determinate/indeterminate, seven-shape morph, **caller colours**, **container shape**, **24–240 scaling** | `MaterialUI.DeterminateLoadingIndicator`, `IndeterminateLoadingIndicator` and their `Contained…` forms; `SetColors` ✔ |
 | Dialogs | `AlertDialog`, `BasicAlertDialog`, full-screen | `MaterialUI.Dialog`, `FullScreenDialog` ✔ |
 | Sheets | bottom standard/modal, side standard/modal | `MaterialUI.BottomSheet`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet` ✔ (no drag handle, see §2) |
 | Date picker | docked calendar, modal calendar, modal text input, range | `MaterialUI.DatePicker`, `DockedDatePicker`, `DateRangePicker`, `DockedDateRangePicker`, `DatePickerDialog`, `DateRangePickerDialog` ✔ |

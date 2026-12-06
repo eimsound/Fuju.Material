@@ -18,6 +18,7 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
     private readonly MaterialLoadingIndicatorPainter _painter = new();
     private readonly float _scaleFactor;
     private MaterialLoadingIndicatorColors _colors = MaterialLoadingIndicatorColors.Default;
+    private MaterialPolygon? _containerShape;
     private AnimationClock? _clock;
     private long _start = -1;
     private long _now;
@@ -65,6 +66,21 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
 
     /// <summary>The colour roles the indicator paints with.</summary>
     public MaterialLoadingIndicatorColors Colors => _colors;
+
+    /// <summary>The contained form's container shape, or <see langword="null"/> for the reference's circle.</summary>
+    public MaterialPolygon? ContainerShape => _containerShape;
+
+    /// <summary>Sets the contained form's container shape, or null for the circle.</summary>
+    public MaterialLoadingIndicatorNode SetContainerShape(MaterialPolygon? shape)
+    {
+        if (ReferenceEquals(_containerShape, shape))
+        {
+            return this;
+        }
+        _containerShape = shape;
+        InvalidatePaint();
+        return this;
+    }
 
     /// <summary>Sets the colour roles; a theme switch still resolves them.</summary>
     public MaterialLoadingIndicatorNode SetColors(MaterialLoadingIndicatorColors colors)
@@ -142,7 +158,8 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
             _contained,
             context.Theme.Get(_colors.Indicator),
             context.Theme.Get(_colors.Container),
-            context.Theme.Get(_colors.OnContainer));
+            context.Theme.Get(_colors.OnContainer),
+            _containerShape);
     }
 
     private void Start(WindowHost host)
