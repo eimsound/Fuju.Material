@@ -92,6 +92,9 @@ internal sealed class MaterialProgressPainter
     private int _circularStarVertices;
     private float _circularStarAmplitude;
     private int _circularStartIndex;
+    private float _circularStartT;
+    private float _circularStartDistance;
+    private Point _circularStartPoint;
     private MaterialProgressPaintState _state;
 
     private double Shown => _state.Shown;
@@ -301,7 +304,7 @@ internal sealed class MaterialProgressPainter
             int count = BuildCircularStar(_circularVertexCount, AmplitudeScale * amplitude, phase, start, cx, cy, radius);
             contourLength = _circularArcLengths[count - 1];
             progressDistance = progressFraction * contourLength;
-            activeStart = _circularSamples[_circularStartIndex];
+            activeStart = _circularStartPoint;
             activeEnd = PointAtDistanceFrom(count, _circularStartIndex, progressDistance);
             LastCircularProgressContourLength = contourLength;
             LastCircularProgressLength = progressDistance;
@@ -462,7 +465,8 @@ internal sealed class MaterialProgressPainter
             }
         }
         _circularSampleCount = index;
-        _circularStartIndex = IndexAtAngle(index, cx, cy, startAngle);
+        (_circularStartIndex, _circularStartT, _circularStartPoint) = InterpolateAtAngle(index, cx, cy, startAngle);
+        _circularStartDistance = StartDistance(index);
         return index;
     }
 
@@ -472,8 +476,7 @@ internal sealed class MaterialProgressPainter
             return default;
         float total = _circularArcLengths[count - 1];
         float wanted = MathF.Max(0, distance) % MathF.Max(.0001f, total);
-        float startDistance = _circularArcLengths[startIndex];
-        float cursor = startDistance;
+        float startDistance = _circularStartDistance;
         int index = startIndex;
         for (int step = 0; step < count && wanted > .0001f; step++)
         {
@@ -491,21 +494,42 @@ internal sealed class MaterialProgressPainter
         return _circularSamples[index];
     }
 
-    private int IndexAtAngle(int count, float cx, float cy, float angle)
+    private (int Index, float T, Point Point) InterpolateAtAngle(int count, float cx, float cy, float angle)
     {
         int best = 0;
-        float bestDistance = float.MaxValue;
+        float bestDelta = float.MaxValue;
         for (int i = 0; i < count; i++)
         {
-            float actual = AngleOf(cx, cy, _circularSamples[i]);
-            float delta = MathF.Abs(((actual - angle + 540) % 360) - 180);
-            if (delta < bestDistance)
+            float delta = MathF.Abs(Wrap(AngleOf(cx, cy, _circularSamples[i]) - angle));
+            if (delta < bestDelta)
             {
-                bestDistance = delta;
+                bestDelta = delta;
                 best = i;
             }
         }
-        return best;
+        int next = (best + 1) % count;
+        float from = AngleOf(cx, cy, _circularSamples[best]);
+        float to = AngleOf(cx, cy, _circularSamples[next]);
+        float span = Wrap(to - from);
+        float wanted = Wrap(angle - from);
+        float t = span < 180 && span > .0001f ? Math.Clamp(wanted / span, 0, 1) : 0;
+        Point a = _circularSamples[best], b = _circularSamples[next];
+        return (best, t, new Point(a.X + ((b.X - a.X) * t), a.Y + ((b.Y - a.Y) * t)));
+    }
+
+    private float StartDistance(int count)
+    {
+        int next = (_circularStartIndex + 1) % count;
+        float total = _circularArcLengths[count - 1];
+        float segment = next == 0 ? total - _circularArcLengths[_circularStartIndex]
+            : _circularArcLengths[next] - _circularArcLengths[_circularStartIndex];
+        return _circularArcLengths[_circularStartIndex] + (segment * _circularStartT);
+    }
+
+    private static float Wrap(float degrees)
+    {
+        float wrapped = degrees % 360;
+        return wrapped < 0 ? wrapped + 360 : wrapped;
     }
 
     private void BuildCircularStarPath(float distance)
@@ -520,10 +544,12 @@ internal sealed class MaterialProgressPainter
             return;
         }
         float wanted = MathF.Min(distance, total);
-        Point first = _circularSamples[_circularStartIndex];
-        _path.MoveTo(first.X, first.Y);
+        _path.MoveTo(_circularStartPoint.X, _circularStartPoint.Y);
         int index = _circularStartIndex;
-        float walked = 0;
+        int firstNext = (index + 1) % count;
+        float firstSegment = firstNext == 0 ? total - _circularArcLengths[index]
+            : _circularArcLengths[firstNext] - _circularArcLengths[index];
+        float walked = firstSegment * (1 - _circularStartT);
         for (int step = 0; step < count && walked < wanted; step++)
         {
             int next = (index + 1) % count;

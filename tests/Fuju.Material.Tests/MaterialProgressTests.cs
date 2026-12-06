@@ -145,6 +145,48 @@ public sealed class MaterialProgressTests
         Assert.IsLessThan(90f, shift, "half a second moves half a wavelength, not half the circle");
     }
 
+    private static float StartAngle(MaterialProgressNode node)
+    {
+        Size size = node.Bounds.Size;
+        Point point = Diagnostic<Point>(node, "LastCircularActiveStart");
+        return MathF.Atan2(point.Y - (size.Height / 2), point.X - (size.Width / 2)) * 180 / MathF.PI;
+    }
+
+    [TestMethod]
+    public void IndeterminateCircularStartDoesNotJump()
+    {
+        MaterialProgressNode flat = null!, wavy = null!;
+        using var ui = UITest.Mount(() => Column(
+            flat = MaterialUI.CircularProgress(),
+            wavy = MaterialUI.WavyCircularProgress()).Theme(MaterialTheme.Light), new Size(100, 160));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        float previous = float.NaN, previousFlat = float.NaN;
+        float largest = 0, largestFlat = 0, difference = 0;
+        string sample = "";
+        for (int i = 0; i < 80; i++)
+        {
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(33));
+            float angle = StartAngle(wavy), flatAngle = StartAngle(flat);
+            if (!float.IsNaN(previous))
+            {
+                largest = MathF.Max(largest, MathF.Abs(((angle - previous + 540) % 360) - 180));
+                largestFlat = MathF.Max(largestFlat, MathF.Abs(((flatAngle - previousFlat + 540) % 360) - 180));
+                float diff = MathF.Abs(((angle - flatAngle + 540) % 360) - 180);
+                if (diff > difference)
+                {
+                    sample = $"wavy {angle:0.#} flat {flatAngle:0.#}";
+                }
+                difference = MathF.Max(difference, diff);
+            }
+            previous = angle;
+            previousFlat = flatAngle;
+        }
+        Assert.IsLessThan(120f, largest, $"the wavy arc start stays continuous (largest {largest:0.#})");
+        Assert.IsLessThan(120f, largestFlat, $"the flat arc start never jumps a large angle (largest {largestFlat:0.#})");
+        Assert.IsLessThan(30f, difference, $"the two rings start together (largest {difference:0.#} at {sample})");
+    }
+
     [TestMethod]
     public void CircularWavyDeterminateDrawsOnlyItsProgressArc()
     {

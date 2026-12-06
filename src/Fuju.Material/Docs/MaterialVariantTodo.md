@@ -457,7 +457,8 @@ change, not as a separate example.
   rounded star (`MaterialPolygon`, outer `.35/.4`, inner `.5`) sampled from its cubics, with the arc starting at the
   plain circle's start and the wave offset by one vertex. The track gaps are placed from the active endpoints at the
   endpoints' own radii, so the uneven star arc length does not leave them skewed. The star is rotated linearly by the
-  wave phase and sampled from its start angle, avoiding the correction rotation that made the wave twitch, and the
+  wave phase and its active segment starts at a point interpolated at the start angle, avoiding the correction
+  rotation that made the wave twitch, and the
   indeterminate flat line paints its track before its active segments so a short head is not covered. The
   indeterminate arc starts at 3 o'clock, as `drawArc(0)` plus the global and additional rotations in the reference,
   while the determinate arc keeps 12 o'clock for both flat and wavy.
