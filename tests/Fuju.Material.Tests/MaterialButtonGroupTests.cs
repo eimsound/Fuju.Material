@@ -230,9 +230,10 @@ public sealed class MaterialButtonGroupTests
         var second = new Signal<bool>(false);
         Node a = MaterialUI.FilledToggleButton("One", () => first.Value, value => first.Value = value);
         Node b = MaterialUI.FilledToggleButton("Two", () => second.Value, value => second.Value = value);
-        using var ui = UITest.Mount(() => MaterialUI.ConnectedToggleButtonGroup(
+        using var ui = UITest.Mount(() => Column(MaterialUI.ConnectedToggleButtonGroup(
             new MaterialButtonGroupItem(a, () => first.Value),
-            new MaterialButtonGroupItem(b, () => second.Value)), new Size(360, 120));
+            new MaterialButtonGroupItem(b, () => second.Value))).Padding(16)
+            .Background(Color.White).Theme(MaterialTheme.Light), new Size(360, 120));
 
         first.Value = true;
         ui.AdvanceTime(TimeSpan.FromMilliseconds(24));
@@ -241,6 +242,11 @@ public sealed class MaterialButtonGroupTests
         Assert.IsLessThan(a.Children[0].Bounds.Height / 2, intermediate, "the selected checked shape rounds the inner corners to Full");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
         Assert.AreEqual(a.Children[0].Bounds.Height / 2, a.Children[0].CornerRadii.TopRight, 0.01f);
+        Rect selected = UITest.BoundsOf(a.Children[0]);
+        // Inside the toggle's own checked square (12 px) but outside the group's Full pill (20 px): the container must
+        // be the group shape, not the button's private morph.
+        Pixel corner = ui.Capture()[(int)(selected.Right - 6), (int)(selected.Y + 2)];
+        Assert.AreEqual(Pixel.Of(Color.White), corner, "the selected container is the group's Full pill");
     }
 
     [TestMethod]
@@ -549,5 +555,31 @@ public sealed class MaterialButtonGroupTests
         ui.Window.Click(new Point(160, 24));
         Assert.AreEqual(0, hiddenCalls,
             "a click inside the window but beyond the clipped row cannot reach the hidden original button");
+    }
+
+    [TestMethod]
+    public void ClickingAConnectedToggleDoesNotFirstMoveTowardTheUnselectedShape()
+    {
+        var first = new Signal<bool>(false);
+        Node a = MaterialUI.FilledToggleButton("One", () => first.Value, value => first.Value = value);
+        Node b = MaterialUI.FilledToggleButton("Two", static () => false, static _ => { });
+        using var ui = UITest.Mount(() => MaterialUI.ConnectedToggleButtonGroup(
+            new MaterialButtonGroupItem(a, () => first.Value),
+            new MaterialButtonGroupItem(b, static () => false)), new Size(360, 120));
+
+        Point point = UITest.CenterOf(a);
+        ui.Window.Move(point);
+        ui.Window.Down(point);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+        float pressed = a.Children[0].CornerRadii.TopRight;
+        Assert.IsLessThan(8, pressed, "the press takes the connected inner corner toward the pressed token");
+
+        ui.Window.Up(point);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        float released = a.Children[0].CornerRadii.TopRight;
+        Assert.IsGreaterThan(8, released, "the release goes straight to the selected Full shape");
+        Assert.IsGreaterThan(pressed, released, "the shape never moves back toward the unselected rest corner first");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+        Assert.AreEqual(a.Children[0].Bounds.Height / 2, a.Children[0].CornerRadii.TopRight, 0.01f);
     }
 }

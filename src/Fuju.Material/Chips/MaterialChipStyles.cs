@@ -108,7 +108,6 @@ internal static class MaterialChipStyles
         if (outline)
             style.Border(1, MaterialColors.OutlineVariant); // Source: each flat chip token file's FlatOutlineWidth or UnselectedOutlineWidth.
 
-        style.Pressed(static s => s.CornerRadius(MaterialCorners.Small));
 
         style.Freeze();
         return style;

@@ -240,8 +240,6 @@ public sealed class MaterialRipple
     /// </remarks>
     public Func<MaterialPolygon?>? Polygon { get; init; }
 
-    internal void OverrideShape(Func<CornerRadii> shape) => _shape = shape;
-
     /// <summary>
     /// The role a disabled contained component's fill is drawn in, such as <see cref="MaterialColors.OnSurface"/>, or no
     /// token for a component with no disabled fill (an outlined or text button). The fill is drawn under the content by

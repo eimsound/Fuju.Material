@@ -1023,4 +1023,33 @@ public sealed class MaterialButtonTests
 
         Assert.AreEqual(0, bytes, "steady frames of the shape morph");
     }
+
+    [TestMethod]
+    public void PressedButtonsKeepTheirContainerAndStateLayerOnOneShape()
+    {
+        (string Name, Node Button)[] cases =
+        [
+            ("filled button", MaterialUI.FilledButton("Save", static () => { })),
+            ("filled icon button", MaterialUI.FilledIconButton("Save", Glyphs.Checkmark, static () => { })),
+        ];
+        foreach ((string name, Node button) in cases)
+        {
+            using var ui = UITest.Mount(() => Column(button).Padding(20).Theme(MaterialTheme.Light), new Size(240, 120));
+            Node visual = button.Children[0];
+            Rect bounds = UITest.BoundsOf(visual);
+            Point center = UITest.CenterOf(button);
+            ui.Window.Move(center);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.Window.Down(center);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+
+            float container = float.NaN;
+            foreach (Quad quad in ui.Scene.Quads)
+                if (Near(quad.Bounds, bounds) && (quad.Background.A > 0 || quad.BorderWidths.Left > 0))
+                    container = quad.CornerRadii.TopLeft;
+            Assert.IsFalse(float.IsNaN(container), $"{name}: the container is painted at the visual's bounds");
+            Assert.AreEqual(visual.CornerRadii.TopLeft, container, 0.01f,
+                $"{name}: the container and the ripple share the morph's corner");
+        }
+    }
 }

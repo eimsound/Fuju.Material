@@ -118,7 +118,16 @@ public sealed class MaterialIconButtonTests
     {
         int activations = 0;
         Node button = MaterialUI.FilledTonalIconButton("Archive", Glyphs.Close, () => activations++).Enabled(false);
-        using var ui = UITest.Mount(() => Column(button), new Size(160, 100));
+        using var ui = UITest.Mount(
+            () => Column(button).Padding(20).Background(MaterialColors.SurfaceContainerLowest).Theme(MaterialTheme.Light),
+            new Size(160, 100));
+
+        // The disabled fill stays on-surface at 10 % over the surface; only the icon fades to 38 %.
+        Rect bounds = UITest.BoundsOf(button.Children[0]);
+        Color surface = MaterialTheme.Light.Get(MaterialColors.SurfaceContainerLowest);
+        Color fill = Over(MaterialStateLayer.Over(MaterialTheme.Light.Get(MaterialColors.OnSurface), MaterialStateLayer.DisabledContainer), surface);
+        Assert.IsLessThanOrEqualTo(2, Pixel.Distance(ui.Capture()[(int)(bounds.X + 4), (int)(bounds.Y + bounds.Height / 2)], Pixel.Of(fill)),
+            "the disabled container keeps its 10 % fill while the glyph fades");
 
         Assert.IsFalse(ui.Tab(), "disabled action is not a Tab stop");
         ui.Click(button);
@@ -168,7 +177,7 @@ public sealed class MaterialIconButtonTests
         {
             Node button = create();
             using var ui = UITest.Mount(() => Column(button).Padding(20).Theme(theme), new Size(160, 100));
-            Assert.IsTrue(HasBackground(ui, button.Children[0].Children[1], theme.Get(container)), $"{name} container follows its Material role");
+            Assert.IsTrue(HasBackground(ui, button.Children[0], theme.Get(container)), $"{name} container follows its Material role");
         }
     }
 
@@ -177,4 +186,10 @@ public sealed class MaterialIconButtonTests
     {
         Assert.Throws<ArgumentException>(() => MaterialUI.IconButton(" ", Glyphs.Search, static () => { }));
     }
+
+    private static Color Over(Color top, Color bottom) => new(
+        (top.R * top.A) + (bottom.R * (1 - top.A)),
+        (top.G * top.A) + (bottom.G * (1 - top.A)),
+        (top.B * top.A) + (bottom.B * (1 - top.A)),
+        1);
 }

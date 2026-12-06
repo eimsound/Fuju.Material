@@ -63,10 +63,10 @@ public static class MaterialIconButtonStyles
             ? toggle && isChecked ? m.SelectedRoundCorner : m.Height / 2
             : toggle && isChecked ? m.Height / 2 : m.SquareCorner;
         ColorToken container = Container(variant, toggle, isChecked);
-        // Source: IconButtonDefaults.shapeForInteraction uses MotionSchemeKeyTokens.DefaultEffects.
-        var style = new Style().Foreground(Content(variant, toggle, isChecked)).CornerRadius(rest)
-            .Transition(StyleProperties.CornerRadii, MaterialMotion.EffectsDefault)
-            .Pressed(s => s.CornerRadius(m.PressedCorner));
+        // Source: IconButtonDefaults.shapeForInteraction. The pressed shape is the node's morph (IconButtonMorph), not a
+        // state style: a state corner radius would override the animated shape a split button or a connected group sets
+        // on this surface, so the container and the state layer would no longer share one outline.
+        var style = new Style().Foreground(Content(variant, toggle, isChecked)).CornerRadius(rest);
         if (container.IsDefined)
         {
             style.Background(container);
@@ -87,7 +87,7 @@ public static class MaterialIconButtonStyles
         }
         if (variant == MaterialButtonVariant.Outlined && !(toggle && isChecked))
             style.Border(m.OutlineWidth, MaterialColors.OutlineVariant);
-        style.Disabled(static s => s.Background(Color.Transparent).Foreground(MaterialColors.OnSurface).Shadow(default).Opacity(MaterialStateLayer.Disabled));
+        style.Disabled(static s => s.Background(Color.Transparent).Foreground(MaterialColors.OnSurface).Shadow(default));
         style.Freeze();
         return style;
     }

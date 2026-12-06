@@ -49,9 +49,11 @@ public static class MaterialFabMenu
                 try { onClick(); }
                 finally { afterSelection(); }
             };
+            // Source: FabMenuBaselineTokens.ListItemContainerShape is CornerFull; the container and the ripple share it.
             return new MaterialRipple(MaterialColors.OnPrimaryContainer, MaterialCorners.Full)
                 .Wrap(contents).Background(MaterialColors.PrimaryContainer).Foreground(MaterialColors.OnPrimaryContainer)
                 .Style(MaterialFabMenuStyles.Item)
+                .CornerRadius(MaterialCorners.Full)
                 .MinWidth(56).MinHeight(56).Clickable(activate).Role(SemanticRole.Button).AccessibleName(label).ClicksOnEnter();
         };
     }

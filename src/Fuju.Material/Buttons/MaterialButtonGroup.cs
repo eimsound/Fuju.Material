@@ -412,10 +412,16 @@ public static class MaterialButtonGroup
             var radii = Animated.Create(Shape(false, false, currentSelected));
             bool currentPressed = false;
             bool currentRtl = button.IsRightToLeft;
-            CornerRadii Shape(bool isPressed, bool rtl, bool selected)
+            float currentOuter = Outer();
+            float Outer()
             {
                 float surfaceHeight = button.Children.Length > 0 ? button.Children[0].Bounds.Height : 0;
-                float outer = surfaceHeight > 0 ? surfaceHeight / 2 : height / 2;
+                return surfaceHeight > 0 ? surfaceHeight / 2 : height / 2;
+            }
+
+            CornerRadii Shape(bool isPressed, bool rtl, bool selected)
+            {
+                float outer = Outer();
                 if (selected)
                 {
                     return new CornerRadii(outer);
@@ -432,19 +438,32 @@ public static class MaterialButtonGroup
             Func<CornerRadii> read = () =>
             {
                 bool rtl = button.IsRightToLeft;
-                CornerRadii target = Shape(currentPressed, rtl, currentSelected);
-                if (rtl != currentRtl)
+                // Read the live selection: the press/release observer can run before the selection binding, and a stale
+                // rest target there would move the shape the wrong way before the selected shape takes over.
+                CornerRadii target = Shape(currentPressed, rtl, isSelected?.Invoke() ?? currentSelected);
+                float outer = Outer();
+                if (outer != currentOuter)
+                {
+                    // The surface's height settled (or changed): the outer pills must match it in this frame.
+                    currentOuter = outer;
+                    radii.SnapTo(target);
+                }
+                else if (rtl != currentRtl)
                 {
                     currentRtl = rtl;
                     radii.SnapTo(target);
                 }
                 else if (!radii.IsRunning && !radii.Target.Equals(target))
-                    radii.SnapTo(target);
+                {
+                    if (button.WindowHost?.Clock.ReducesMotion == true)
+                        radii.SnapTo(target);
+                    else _ = radii.AnimateTo(target, MaterialMotion.SpatialFast);
+                }
                 return radii.Value;
             };
             MaterialButton.SetGroupShape(button, read);
             MaterialIconButton.SetGroupShape(button, read);
-            button.AddInteractionFollower(new ShapeObserver(() =>
+            button.AddInteractionFollower(new ShapeObserver(button, () =>
             {
                 NodeInteraction state = button.GetInteraction();
                 bool pressed = (state.IsPressed || state.IsKeyPressed) && button.IsEnabled;
@@ -455,7 +474,8 @@ public static class MaterialButtonGroup
                 }
                 currentPressed = pressed;
                 currentRtl = rtl;
-                CornerRadii next = Shape(pressed, rtl, currentSelected);
+                // The selection may have changed in this same frame; use it now rather than the cached value.
+                CornerRadii next = Shape(pressed, rtl, isSelected?.Invoke() ?? currentSelected);
                 if (button.WindowHost?.Clock.ReducesMotion == true)
                 {
                     radii.SnapTo(next);
@@ -492,9 +512,56 @@ public static class MaterialButtonGroup
             }
         }
 
-        private sealed class ShapeObserver(Action changed) : Node
+        /// <summary>
+        /// Follows the button's press. A release is applied one frame later: the click that selects the toggle runs
+        /// after the interaction release, so applying the release shape in the same event would move the corner back
+        /// toward the unselected rest before the selected shape takes over — the visible twitch on a connected toggle.
+        /// </summary>
+        private sealed class ShapeObserver(Node button, Action changed) : Node, IAnimator
         {
-            protected override void OnStateSourceChanged() => changed();
+            private bool _pending;
+            private WindowHost? _host;
+
+            protected override void OnStateSourceChanged()
+            {
+                NodeInteraction state = button.GetInteraction();
+                bool pressed = (state.IsPressed || state.IsKeyPressed) && button.IsEnabled;
+                if (!pressed && button.WindowHost is { } host)
+                {
+                    _pending = true;
+                    _host = host;
+                    host.WakeAt(this, host.Clock.Now + TimeSpan.FromTicks(1)); // Ours: the next frame, after the click has selected the toggle.
+                    return;
+                }
+
+                if (button.WindowHost is { } active)
+                {
+                    active.CancelWake(this);
+                }
+                _host = null;
+                _pending = false;
+                changed();
+            }
+
+            bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
+            {
+                if (!_pending)
+                {
+                    return false;
+                }
+                _pending = false;
+                _host = null;
+                changed();
+                return false;
+            }
+
+            protected override void OnUnmount()
+            {
+                _host?.CancelWake(this);
+                _host = null;
+                _pending = false;
+                base.OnUnmount();
+            }
         }
 
         private sealed class ActionSlot : Layout

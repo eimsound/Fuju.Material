@@ -440,6 +440,30 @@ public sealed class MaterialChipTests
     }
 
     [TestMethod]
+    public void FilterPressKeepsTheContainerOnTheRippleShape()
+    {
+        Node filter = MaterialUI.FilterChip("Pressed", static () => false, static _ => { });
+        using var ui = UITest.Mount(() => Column(filter).Padding(16).Theme(MaterialTheme.Light), new Size(260, 120));
+        Rect bounds = UITest.BoundsOf(filter);
+        Point point = UITest.CenterOf(filter);
+        ui.Window.Move(point);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.Window.Down(point);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+
+        // The ripple clips its state layer to the chip's animated corner; the container must resolve the same corner
+        // rather than snap to a pressed token of its own.
+        float container = float.NaN;
+        foreach (Quad quad in ui.Scene.Quads)
+            if (Near(quad.Bounds, bounds) && quad.BorderWidths.Left > 0)
+                container = quad.CornerRadii.TopLeft;
+        Assert.IsFalse(float.IsNaN(container), "the chip's outline is painted at its bounds");
+        Assert.AreEqual(filter.CornerRadii.TopLeft, container, 0.01f,
+            "the pressed container and the ripple share the morph's corner");
+        Assert.IsGreaterThan(8, container, "the press starts from the unselected medium corner");
+    }
+
+    [TestMethod]
     public void FilterShapeReachesItsSelectedStateOnTheFirstReducedMotionFrame()
     {
         AppTheme.ReducesMotion = true;

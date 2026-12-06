@@ -110,7 +110,11 @@ public static class MaterialSplitButton
         Node trailing = MaterialIconButton.CreateSplit(variant, trailingName, trailingIcon, static () => { },
             (MaterialIconButtonSize)size, tokens.Height, tokens.TrailingIcon, tokens.TrailingWidth)
             .MenuFlyout(menuItems);
-        return new SplitRow(primary, trailing, MaterialButtonMetrics.For(size), size, null);
+        // Source: SplitButton.kt `TrailingCheckedShape = CircleShape` and `shapeByInteraction`, which use the checked
+        // shape while the trailing action's menu is open; every split corner and the ripple follow that shape.
+        MenuBehaviour? menu = MenuBehaviour.Of(trailing);
+        return new SplitRow(primary, trailing, MaterialButtonMetrics.For(size), size,
+            menu is null ? null : () => menu.IsOpen);
     }
 
     /// <summary>Combines existing action controls with split-button shape geometry at the specified size.</summary>
@@ -136,6 +140,7 @@ public static class MaterialSplitButton
         private bool _expandedState;
         private readonly Animated<CornerRadii> _primaryRadii;
         private readonly Animated<CornerRadii> _trailingRadii;
+        private readonly Func<bool>? _isExpanded;
         private bool _primaryRtl;
         private bool _trailingRtl;
 
@@ -155,10 +160,11 @@ public static class MaterialSplitButton
             _size = size;
             _gap = MaterialSplitButtonMetrics.For(size).Gap;
             _expandedState = isExpanded?.Invoke() ?? false;
+            _isExpanded = isExpanded;
             AddChild(primary);
             AddChild(trailing);
-            _primaryRadii = Animated.Create(Profile(primary, leading: true, hovered: false, pressed: false));
-            _trailingRadii = Animated.Create(Profile(trailing, leading: false, hovered: false, pressed: false));
+            _primaryRadii = Animated.Create(Profile(primary, leading: true, pressed: false));
+            _trailingRadii = Animated.Create(Profile(trailing, leading: false, pressed: false));
             _primaryRtl = primary.IsRightToLeft;
             _trailingRtl = trailing.IsRightToLeft;
             MaterialButton.SetGroupShape(primary, () => ReadShape(primary, true));
@@ -178,7 +184,8 @@ public static class MaterialSplitButton
                 return;
             }
             _expandedState = expanded;
-            CornerRadii next = Profile(_trailing, leading: false, hovered: _trailing.IsHovered, pressed: _trailing.IsPressed);
+            NodeInteraction state = _trailing.GetInteraction();
+            CornerRadii next = Profile(_trailing, leading: false, pressed: state.IsPressed || state.IsKeyPressed);
             if (_trailingRadii.Target.Equals(next))
             {
                 return;
@@ -187,14 +194,14 @@ public static class MaterialSplitButton
             {
                 _trailingRadii.SnapTo(next);
             }
-            else _ = _trailingRadii.AnimateTo(next, MaterialMotion.SpatialFast);
+            else _ = _trailingRadii.AnimateTo(next, MaterialMotion.EffectsDefault);
         }
 
         private void Update(Node node, bool leading)
         {
             NodeInteraction state = node.GetInteraction();
             bool pressed = state.IsPressed || state.IsKeyPressed;
-            CornerRadii next = Profile(node, leading, state.IsHovered, pressed);
+            CornerRadii next = Profile(node, leading, pressed);
             Animated<CornerRadii> track = leading ? _primaryRadii : _trailingRadii;
             if (track.Target.Equals(next))
             {
@@ -204,7 +211,7 @@ public static class MaterialSplitButton
             {
                 track.SnapTo(next);
             }
-            else _ = track.AnimateTo(next, MaterialMotion.SpatialFast);
+            else _ = track.AnimateTo(next, MaterialMotion.EffectsDefault);
         }
 
         private CornerRadii ReadShape(Node node, bool leading)
@@ -219,25 +226,25 @@ public static class MaterialSplitButton
                     _primaryRtl = rtl;
                 }
                 else _trailingRtl = rtl;
-                track.SnapTo(Profile(node, leading, node.IsHovered, node.IsPressed));
+                track.SnapTo(Profile(node, leading, node.IsPressed));
             }
             return track.Value;
         }
 
-        private CornerRadii Profile(Node node, bool leading, bool hovered, bool pressed)
+        private CornerRadii Profile(Node node, bool leading, bool pressed)
         {
             float height = _metrics.Height;
             float outer = height / 2;
             MaterialSplitButtonMetrics tokens = MaterialSplitButtonMetrics.For(_size);
             float inner = tokens.InnerCorner;
-            float activeInner = hovered ? tokens.HoveredInnerCorner : tokens.PressedInnerCorner;
-            if (pressed || hovered)
+            // Source: SplitButton.kt shapeByInteraction: pressedShape first, else checkedShape (CircleShape), else shape.
+            // trailingButtonShapesInternal uses the rest and pressed inner corners; the pinned source never reads
+            // InnerHoveredCornerCornerSize, so hovering must not move the shape.
+            if (pressed)
             {
-                inner = activeInner;
+                inner = tokens.PressedInnerCorner;
             }
-            // SplitButton*Tokens.TrailingInnerSelectedCornerCornerSizePercent = 50% when the menu toggle is on.
-            bool expanded = !leading && _expandedState;
-            if (expanded)
+            else if (!leading && (_isExpanded?.Invoke() ?? _expandedState))
             {
                 inner = height / 2;
             }

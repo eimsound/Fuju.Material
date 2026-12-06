@@ -781,3 +781,13 @@ These are deliberate and should not be "fixed" by a future item:
 - **Typography keeps size/line height/weight** without Compose letter spacing.
 - **Per-component colour hooks** stay token/theme based except where a look struct exists
   (`MaterialToggleButtonLook`); adding `colors:`-style parameters is not on this list until a caller needs one.
+- **Plain tooltips carry no shadow room.** `Tooltip.kt` gives a plain tooltip `shadowElevation = 0.dp`, so
+  `MaterialPopupPresenter.ToolTipShadowMargin` is 0 rather than the core's 24. The core opens a pointer tooltip above an
+  anchor that reaches 20 dp below the cursor; a 24 dp margin puts the popup's window four dp past the cursor, the
+  pointer leaves the node for that window, and the tooltip closes and reopens every reshow delay — the flash a pointer
+  leaves on a plain tooltip. The window now stops at the surface and the pointer stays over the node.
+
+- **Menu entrance and exit are timed and scale about the centre.** `Menu.kt` springs the scale on `FastSpatial` and the
+  alpha on `FastEffects`, about the anchor's corner. Fuju's `Enter`/`Exit` layers take a timed motion and scale about the
+  node's centre, so every menu (core `.MenuFlyout` included, not only a `MaterialMenus` variant) uses the same
+  0.8 → 1 scale and 0 → 1 alpha on 250 ms in and 167 ms out.

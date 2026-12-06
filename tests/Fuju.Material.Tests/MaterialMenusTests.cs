@@ -131,13 +131,51 @@ public sealed class MaterialMenusTests
         }
     }
 
+
     [TestMethod]
-    public void ToggleAndRadioKeyboardStatePersistsAcrossDismissalAndReopenInBothVariants()
+    public void DefaultMenuFlyoutTakesTheMaterialEntranceAndSurface()
     {
         Design previousDesign = AppTheme.Design;
         try
         {
             MaterialDesign.Install();
+            Node? anchor = null;
+            using var ui = UITest.Mount(() =>
+            {
+                anchor = Stack(Text("Actions")).Width(112).Height(48).Clickable(static () => { })
+                    .Role(SemanticRole.Button).AccessibleName("Actions");
+                MaterialMenus.Attach(anchor, () => [MaterialUI.MenuItem("Run", static () => { })]);
+                return Column(anchor).Theme(MaterialTheme.Light);
+            }, new Size(280, 180));
+
+            ui.Click(anchor!);
+            Assert.HasCount(1, ui.Window.Popups);
+            Image first = ui.Window.Popups[0].TestRenderer.Capture();
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(64));
+            Image middle = ui.Window.Popups[0].TestRenderer.Capture();
+            CollectionAssert.AreNotEqual(first.Bytes, middle.Bytes,
+                "a core .MenuFlyout menu takes the Material scale/fade entrance, not an instant swap");
+
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+            Image settled = ui.Window.Popups[0].TestRenderer.Capture();
+            Pixel expected = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerLow));
+            Assert.IsGreaterThan(4, Count(settled, expected), "the settled menu uses the Material menu surface");
+        }
+        finally
+        {
+            AppTheme.Design = previousDesign;
+        }
+    }
+
+    [TestMethod]
+    public void ToggleAndRadioKeyboardStatePersistsAcrossDismissalAndReopenInBothVariants()
+    {
+        Design previousDesign = AppTheme.Design;
+        bool? previousReducedMotion = AppTheme.ReducesMotion;
+        try
+        {
+            MaterialDesign.Install();
+            AppTheme.ReducesMotion = true;
             foreach (MaterialMenus.Variant variant in Enum.GetValues<MaterialMenus.Variant>())
             {
                 bool checkedValue = false, radioSelected = false;
@@ -156,11 +194,15 @@ public sealed class MaterialMenusTests
                 }, new Size(320, 200));
 
                 ui.Click(anchor!);
+                ui.RunUntilIdle();
                 Assert.IsTrue(ui.FindAccessible(SemanticRole.MenuItemCheckBox, "Compact").Node!.IsFocused);
                 Assert.IsFalse(ui.FindAccessible(SemanticRole.MenuItemCheckBox, "Compact").Toggled ?? false);
                 Assert.IsTrue(ui.Press(Key.Space));
+                ui.RunUntilIdle();
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
                 Assert.IsTrue(checkedValue, $"{variant} Space toggles the native check entry");
                 if (ui.Window.Popups.Count == 0) ui.Press(Key.Enter);
+                ui.RunUntilIdle();
                 Assert.IsTrue(ui.FindAccessible(SemanticRole.MenuItemCheckBox, "Compact").Toggled,
                     "the checked semantic is exposed after opening with the new value");
                 Assert.IsTrue(ui.Press(Key.FromNamed(NamedKey.ArrowDown)));
@@ -177,6 +219,7 @@ public sealed class MaterialMenusTests
                 Assert.IsTrue(anchor!.IsFocused, "Escape returns focus to the anchor");
 
                 ui.Press(Key.Enter);
+                ui.RunUntilIdle();
                 Assert.IsTrue(ui.FindAccessible(SemanticRole.MenuItemCheckBox, "Compact").Toggled,
                     "reopening reports the current checked state");
                 Assert.IsTrue(ui.FindAccessible(SemanticRole.MenuItemRadio, "Large").Toggled,
@@ -186,6 +229,7 @@ public sealed class MaterialMenusTests
         }
         finally
         {
+            AppTheme.ReducesMotion = previousReducedMotion;
             AppTheme.Design = previousDesign;
         }
     }

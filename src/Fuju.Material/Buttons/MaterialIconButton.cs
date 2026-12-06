@@ -164,24 +164,27 @@ public static class MaterialIconButton
         var radii = Animated.Create(new CornerRadii(metrics.Height / 2));
         var morph = new IconButtonMorph(radii, metrics, shape, toggle, initial);
         ColorToken contentColor = MaterialIconButtonStyles.Content(variant, toggle, initial);
-        var target = new IconButtonTarget();
+        var shapeProvider = new Signal<Func<CornerRadii>?>(null);
+        var target = new IconButtonTarget(shapeProvider);
         var ripple = new MaterialRipple(contentColor)
         {
-            Shape = () => radii.Value,
+            Shape = () => shapeProvider.Value is { } external ? external() : radii.Value,
             ContentColorSource = toggle ? () => MaterialIconButtonStyles.Content(variant, true, read!()) : null,
             DisabledFill = MaterialIconButtonStyles.DisabledFill(variant, toggle),
             DisabledFillOpacity = 0.10f, // Source: FilledIconButtonTokens and FilledTonalIconButtonTokens.
         };
-        target.SetShapeOverride(ripple.OverrideShape);
         float height = heightOverride ?? metrics.Height;
         float iconSize = iconSizeOverride ?? metrics.Icon;
         Node content = UI.Stack(UI.Icon(icon).Width(iconSize).Height(iconSize))
             .Width(visualWidth).Height(height)
             .AlignItems(Align.Center)
+            .Disabled(static s => s.Opacity(MaterialStateLayer.Disabled));
+        // The style belongs to the ripple surface, as MaterialButton's does: a split button or a connected group sets
+        // that surface's corner radii, so the container and the state layer are clipped to the same shape.
+        Node visual = ripple.Wrap(content, target)
             .Style(() => MaterialIconButtonStyles.For(variant, size, shape, toggle, toggle && read!()));
-        Node visual = ripple.Wrap(content, target);
         visual.InteractionStateFrom(target);
-        visual.CornerRadius(() => radii.Value);
+        visual.CornerRadius(() => shapeProvider.Value is { } external ? external() : radii.Value);
         target.SetVisual(visual);
         var behaviour = new IconButtonBehaviour(target, visual, ripple, morph, toggle, read, write);
         behaviour.Attach(name, onClick);
@@ -205,8 +208,11 @@ public static class MaterialIconButton
 
     private sealed class IconButtonTarget : Layout, IMaterialShapeHost, IMaterialSplitButtonTarget
     {
+        private readonly Signal<Func<CornerRadii>?> _shapeProvider;
         private Node? _visual;
         public Action<Size>? VisualMeasured { get; set; }
+
+        public IconButtonTarget(Signal<Func<CornerRadii>?> shapeProvider) => _shapeProvider = shapeProvider;
 
         public void SetVisual(Node visual)
         {
@@ -217,20 +223,7 @@ public static class MaterialIconButton
         void IMaterialSplitButtonTarget.UseSplitButtonTargetConstraints() => _splitButtonTarget = true;
         private bool _splitButtonTarget;
 
-        private Action<Func<CornerRadii>>? _shapeOverride;
-        public void SetShapeOverride(Action<Func<CornerRadii>> setter) => _shapeOverride = setter;
-        public void SetMaterialShape(Func<CornerRadii> shape)
-        {
-            if (_visual is null)
-            {
-                return;
-            }
-            _visual.CornerRadius(shape);
-            if (_shapeOverride is not null)
-            {
-                _shapeOverride(shape);
-            }
-        }
+        public void SetMaterialShape(Func<CornerRadii> shape) => _shapeProvider.Value = shape;
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {

@@ -51,11 +51,14 @@ public sealed class MaterialSplitButtonTests
 
             Point point = UITest.CenterOf(primary);
             ui.Window.Move(point);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+            Assert.AreEqual(4, primaryVisual.CornerRadii.TopRight, 0.01f,
+                "hover does not change the split inner corner; the pinned source morphs on press and checked only");
             ui.Window.Down(point);
             ui.AdvanceTime(TimeSpan.FromMilliseconds(24));
             float intermediate = primaryVisual.CornerRadii.TopRight;
             Assert.IsGreaterThan(4, intermediate);
-            Assert.IsLessThan(12, intermediate, "Small split pressed/hover inner corners approach the 12 px token");
+            Assert.IsLessThan(12, intermediate, "Small split pressed inner corner approaches the 12 px token");
             ui.Window.Up(point);
             ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
         }
@@ -70,6 +73,46 @@ public sealed class MaterialSplitButtonTests
         Assert.AreEqual(trailing.Children[0].Bounds.Height / 2, trailing.Children[0].CornerRadii.TopLeft, 0.01f);
         Assert.AreEqual(4, trailing.Children[0].CornerRadii.TopRight, 0.01f);
     }
+
+    [TestMethod]
+    public void TrailingSplitContainerAndHoverLayerShareItsSplitShape()
+    {
+        Node split = MaterialUI.MenuSplitButton(MaterialButtonVariant.FilledTonal, "Extra large", static () => { },
+            "Options", Glyphs.More, [MenuFlyoutItem("Option", static () => { })], MaterialButtonSize.XLarge);
+        Node trailing = split.Children[1];
+        using var ui = UITest.Mount(
+            () => Column(split).Padding(20).Background(MaterialColors.SurfaceContainerLowest).Theme(MaterialTheme.Light),
+            new Size(560, 240));
+
+        Node visual = trailing.Children[0];
+        Rect bounds = UITest.BoundsOf(visual);
+        // Two pixels in from the trailing button's start edge, below its inner-radius arc: inside the split shape's
+        // straight side but outside the full circle the icon button draws on its own.
+        int x = (int)(bounds.X + 2);
+        int y = (int)(bounds.Y + (bounds.Height * 3 / 4));
+        Color background = MaterialTheme.Light.Get(MaterialColors.SurfaceContainerLowest);
+        Color container = MaterialTheme.Light.Get(MaterialColors.SecondaryContainer);
+        Assert.AreEqual(Pixel.Of(container), ui.Capture()[x, y], "the container follows the split shape, not the icon button's circle");
+
+        ui.Window.Move(UITest.CenterOf(trailing));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Color layer = MaterialStateLayer.Over(MaterialTheme.Light.Get(MaterialColors.OnSecondaryContainer), MaterialStateLayer.Hover);
+        Assert.IsLessThanOrEqualTo(2, Pixel.Distance(ui.Capture()[x, y], Pixel.Of(Over(layer, container))),
+            "the hover layer darkens the container, so it is clipped to the same split shape");
+
+        // Source: SplitButton.kt `TrailingCheckedShape = CircleShape`: the open menu takes the trailing to a circle, and
+        // the state layer and ripple follow it rather than leaving the split shape's corner exposed.
+        ui.Click(trailing);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+        Assert.AreEqual(visual.Bounds.Height / 2, visual.CornerRadii.TopLeft, 0.01f, "the open menu makes the trailing a circle");
+        Assert.AreEqual(Pixel.Of(background), ui.Capture()[x, y], "the open menu's circle leaves no state-layer patch at the inner corner");
+    }
+
+    private static Color Over(Color top, Color bottom) => new(
+        (top.R * top.A) + (bottom.R * (1 - top.A)),
+        (top.G * top.A) + (bottom.G * (1 - top.A)),
+        (top.B * top.A) + (bottom.B * (1 - top.A)),
+        1);
 
     [TestMethod]
     public void SmallSplitTargetsIncludeSpaceAboveEachVisualWithoutCrossTriggering()

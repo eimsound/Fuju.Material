@@ -52,6 +52,27 @@ public sealed class MaterialTooltipTests
     }
 
     [TestMethod]
+    public void ThePlainTooltipWindowLeavesThePointerOverItsOwner()
+    {
+        Node owner = null!;
+        using UITest ui = UITest.Mount(() => Column(Spacer().Height(40), owner = MaterialUI.TextButton("Tip", () => { }).ToolTip("A helpful label"))
+            .Theme(MaterialTheme.Light), new Size(360, 180));
+        Point center = UITest.CenterOf(owner);
+        ui.Window.Move(center);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(900));
+        Assert.IsTrue(ToolTipBehaviour.Of(owner)!.IsOpen);
+        Assert.HasCount(1, ui.Window.Popups);
+        TestPopup popup = ui.Window.Popups[0];
+
+        // The platform reports the pointer's leave of the owner before its enter of the popup. A popup window that
+        // reaches the pointer therefore closes the tooltip on its own first frame and reopens it a hover delay later,
+        // which is the flash a pointer leaves on. The window is the surface grown by the shadow margin.
+        Rect window = new(popup.Origin.X, popup.Origin.Y, popup.Size.Width * popup.Scale, popup.Size.Height * popup.Scale);
+        Point pointer = ui.Window.ToScreen(center);
+        Assert.IsFalse(window.Contains(pointer), $"the tooltip's window {window} must not cover the pointer {pointer}");
+    }
+
+    [TestMethod]
     public void OutlinedButtonShowsThePlainTooltipLikeTheGalleryExample()
     {
         Node owner = null!;

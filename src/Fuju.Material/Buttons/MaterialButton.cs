@@ -296,16 +296,16 @@ public static class MaterialButton
         float minimumWidth = toggle ? 0 : minimumWidthOverride ?? MaterialButtonMetrics.ButtonMinimumWidth;
         RowLayout content = BuildContent(label, leadingIcon, metrics, minimumWidth, customContentPadding);
 
+        var shapeProvider = new Signal<Func<CornerRadii>?>(null);
         var ripple = new MaterialRipple(MaterialButtonStyles.Content(variant, toggle, initialChecked))
         {
-            Shape = () => radii.Value,
+            Shape = () => shapeProvider.Value is { } external ? external() : radii.Value,
             ContentColorSource = toggle ? () => MaterialButtonStyles.Content(variant, true, isChecked!()) : null,
             DisabledFill = MaterialButtonStyles.DisabledFill(variant, toggle),
             DisabledFillOpacity = MaterialButtonStyles.DisabledFillOpacity(variant, toggle),
         };
 
-        var target = new MaterialButtonTarget();
-        target.SetShapeOverride(ripple.OverrideShape);
+        var target = new MaterialButtonTarget(shapeProvider);
         Node wrapped = ripple.Wrap(content, target);
         Node visual = toggle
             ? wrapped.Style(() =>
@@ -315,7 +315,7 @@ public static class MaterialButton
                 return MaterialButtonStyles.For(variant, size, true, check);
             })
             : wrapped.Style(MaterialButtonStyles.For(variant, size, false, false));
-        visual.CornerRadius(() => radii.Value);
+        visual.CornerRadius(() => shapeProvider.Value is { } external ? external() : radii.Value);
         target.SetVisual(visual);
 
         var behaviour = new ButtonBehaviour(target, visual, ripple, morph, toggle, isChecked, onCheckedChange);
@@ -347,8 +347,11 @@ public static class MaterialButton
     /// </summary>
     private sealed class MaterialButtonTarget : Layout, IMaterialShapeHost, IMaterialSplitButtonTarget
     {
+        private readonly Signal<Func<CornerRadii>?> _shapeProvider;
         private Node? _visual;
         public bool HasExternallyControlledShape { get; private set; }
+
+        public MaterialButtonTarget(Signal<Func<CornerRadii>?> shapeProvider) => _shapeProvider = shapeProvider;
 
         /// <summary>Called after the drawn surface is measured, to keep the rest radius in step with its height.</summary>
         public Action<Size>? VisualMeasured { get; set; }
@@ -364,18 +367,9 @@ public static class MaterialButton
 
         public void SetMaterialShape(Func<CornerRadii> shape)
         {
-            if (_visual is null)
-                return;
             HasExternallyControlledShape = true;
-            _visual.CornerRadius(shape);
-            if (_shapeOverride is not null)
-            {
-                _shapeOverride(shape);
-            }
+            _shapeProvider.Value = shape;
         }
-
-        private Action<Func<CornerRadii>>? _shapeOverride;
-        public void SetShapeOverride(Action<Func<CornerRadii>> setter) => _shapeOverride = setter;
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {

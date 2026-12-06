@@ -426,5 +426,29 @@ public sealed class MaterialFabTests
         return Math.Abs(pixel.R - background.R) > 4 || Math.Abs(pixel.G - background.G) > 4 ||
             Math.Abs(pixel.B - background.B) > 4;
     }
+
+    [TestMethod]
+    public void FabMenuItemKeepsItsStateLayerOnItsPill()
+    {
+        Node item = null!;
+        Node menu = MaterialUI.FabMenu(() => true, static _ => { }, "More actions", Glyphs.Add, Glyphs.Close,
+            after => item = MaterialUI.FabMenuItem("Create note", Glyphs.Add, static () => { })(after));
+        using var ui = UITest.Mount(
+            () => Column(menu).Padding(20).Background(MaterialColors.SurfaceContainerLowest).Theme(MaterialTheme.Light),
+            new Size(360, 240));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(item);
+        Color container = MaterialTheme.Light.Get(MaterialColors.PrimaryContainer);
+        float radius = 0;
+        foreach (Quad quad in ui.Scene.Quads)
+            if (quad.Background == container && Near(quad.Bounds, bounds))
+                radius = quad.CornerRadii.TopLeft;
+        Assert.IsGreaterThanOrEqualTo(28, radius,
+            "FabMenuBaselineTokens.ListItemContainerShape is CornerFull, so the item's container is a pill");
+    }
+
+    private static bool Near(Rect a, Rect b) =>
+        MathF.Abs(a.X - b.X) < 0.5f && MathF.Abs(a.Y - b.Y) < 0.5f &&
+        MathF.Abs(a.Width - b.Width) < 0.5f && MathF.Abs(a.Height - b.Height) < 0.5f;
 }
 
