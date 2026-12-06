@@ -198,7 +198,8 @@ public sealed class MaterialNavigationRailTests
             Node label = ui.FindByText("Home");
             Node indicator = item.Children[0];
             expanded.Value = true;
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+            // WideNavigationRail.kt animates the non-modal rail on DefaultSpatial, which is slower than FastSpatial.
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(160));
             float width = UITest.BoundsOf(rail).Width;
             float itemWidth = UITest.BoundsOf(item).Width;
             Assert.IsGreaterThan(220, width);
@@ -445,7 +446,7 @@ public sealed class MaterialNavigationRailTests
     }
 
     [TestMethod]
-    public void TheWideRailFollowsItsStateAndChangesContainerWithIt()
+    public void TheWideRailFollowsItsStateAndKeepsItsSurface()
     {
         AppTheme.ReducesMotion = true;
         try
@@ -454,7 +455,8 @@ public sealed class MaterialNavigationRailTests
             Node rail = MaterialUI.WideNavigationRail(state, () => 0, _ => { },
                 [MaterialNavigationRailEntry.Destination("Inbox", Glyphs.Checkmark),
                  MaterialNavigationRailEntry.Destination("Archive")]).Height(240).TestId("wide-rail");
-            using UITest ui = UITest.Mount(() => Column(rail).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            using UITest ui = UITest.Mount(
+                () => Column(rail).Background(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerLow)),
                 new Size(480, 300));
             ui.RunUntilIdle();
 
@@ -472,14 +474,15 @@ public sealed class MaterialNavigationRailTests
             Assert.AreEqual(MaterialNavigationRail.ExpandedWidth, UITest.BoundsOf(rail).Width, 0.5f,
                 "expanded, the rail takes its minimum expanded width");
 
-            // The container changes with the width: the surface container at the expanded tone, and a large corner.
+            // Source: WideNavigationRailDefaults keeps NavigationRailCollapsedTokens.ContainerColor (Surface) and
+            // ContainerShape (CornerNone) in both states; only the modal rail takes SurfaceContainer and CornerLarge.
             Image shot = ui.Capture();
-            Pixel container = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainer));
+            Pixel surface = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Surface));
             Rect wide = UITest.BoundsOf(rail);
-            Assert.IsTrue(Near(shot, (int)(wide.X + 4), (int)(wide.Y + wide.Height / 2), container),
-                "an expanded wide rail stands on the surface container role");
-            Assert.IsFalse(Near(shot, (int)(wide.X + 2), (int)(wide.Y + 2), container),
-                "and its corner is rounded, so the page shows through it");
+            Assert.IsTrue(Near(shot, (int)(wide.X + 4), (int)(wide.Y + wide.Height / 2), surface),
+                "an expanded wide rail keeps the surface role");
+            Assert.IsTrue(Near(shot, (int)(wide.X + 2), (int)(wide.Y + 2), surface),
+                "and its container stays square, so no page corner shows through");
 
             state.Toggle();
             ui.RunAnimations();

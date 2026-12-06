@@ -59,6 +59,7 @@ public static partial class MaterialUI
     /// <param name="header">Optional content above the destinations, such as a menu button or a logo.</param>
     /// <param name="footer">Optional content below them.</param>
     /// <param name="accessibleName">The navigation's name.</param>
+    /// <param name="containerColor">The rail's container role; <see cref="MaterialColors.Surface"/> by default.</param>
     public static Node WideNavigationRail(
         MaterialWideNavigationRailState state,
         Func<int> selectedIndex,
@@ -67,8 +68,9 @@ public static partial class MaterialUI
         float expandedWidth = MaterialNavigationRail.ExpandedWidth,
         Node? header = null,
         Node? footer = null,
-        string accessibleName = "Primary navigation") =>
-        MaterialNavigationRail.Wide(state, selectedIndex, onSelected, entries, expandedWidth, header, footer, accessibleName);
+        string accessibleName = "Primary navigation",
+        ColorToken? containerColor = null) =>
+        MaterialNavigationRail.Wide(state, selectedIndex, onSelected, entries, expandedWidth, header, footer, accessibleName, containerColor);
 
     /// <summary>Builds a rail whose width follows the supplied expanded state without rebuilding its destinations.</summary>
     public static Node AnimatedNavigationRail(
@@ -80,8 +82,9 @@ public static partial class MaterialUI
         Node? header = null,
         Node? footer = null,
         string accessibleName = "Primary navigation",
-        MaterialWideNavigationRailState? state = null) =>
-        MaterialNavigationRail.CreateAnimated(expanded, selectedIndex, onSelected, entries, expandedWidth, header, footer, accessibleName, state);
+        MaterialWideNavigationRailState? state = null,
+        ColorToken? containerColor = null) =>
+        MaterialNavigationRail.CreateAnimated(expanded, selectedIndex, onSelected, entries, expandedWidth, header, footer, accessibleName, state, containerColor);
 
     /// <summary>Builds a navigation landmark with reactive selection and optional top and bottom content.</summary>
     /// <param name="selectedIndex">Returns the selected destination's zero-based index; group headings are not counted.</param>

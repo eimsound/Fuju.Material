@@ -57,7 +57,8 @@ public static class MaterialNavigationRail
     /// <summary>The collapsed destination's vertical content inset, a desktop spacing choice.</summary>
     public const float CollapsedItemVerticalPadding = 6;
     /// <summary>
-    /// The expanded rail's corner radius, from NavigationRailExpandedTokens.ContainerShape (ShapeKeyTokens.CornerLarge).
+    /// The modal wide rail's expanded corner radius, from NavigationRailExpandedTokens.ModalContainerShape
+    /// (ShapeKeyTokens.CornerLarge). The non-modal rail is square: its ContainerShape is CornerNone.
     /// </summary>
     public const float ExpandedCorner = 16;
     /// <summary>The optional top and footer content inset, a desktop spacing choice.</summary>
@@ -83,28 +84,32 @@ public static class MaterialNavigationRail
     /// <param name="header">Optional content above the destinations, such as a menu button or a logo.</param>
     /// <param name="footer">Optional content below them.</param>
     /// <param name="accessibleName">The navigation's name.</param>
+    /// <param name="containerColor">The rail's container role; <see cref="MaterialColors.Surface"/> by default.</param>
     internal static Node Wide(MaterialWideNavigationRailState state, Func<int> selectedIndex, Action<int> onSelected,
         MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRail.ExpandedWidth,
-        Node? header = null, Node? footer = null, string accessibleName = "Primary navigation")
+        Node? header = null, Node? footer = null, string accessibleName = "Primary navigation",
+        ColorToken? containerColor = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         return CreateAnimated(() => state.TargetValue == MaterialWideNavigationRailValue.Expanded, selectedIndex,
-            onSelected, entries, expandedWidth, header, footer, accessibleName, state);
+            onSelected, entries, expandedWidth, header, footer, accessibleName, state, containerColor);
     }
 
     /// <summary>Builds a rail whose width follows the supplied expanded state without rebuilding its destinations.</summary>
     internal static Node CreateAnimated(Func<bool> expanded, Func<int> selectedIndex, Action<int> onSelected,
         MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRail.ExpandedWidth,
         Node? header = null, Node? footer = null, string accessibleName = "Primary navigation",
-        MaterialWideNavigationRailState? state = null)
+        MaterialWideNavigationRailState? state = null, ColorToken? containerColor = null)
     {
         ArgumentNullException.ThrowIfNull(expanded);
         float maxWidth = Math.Clamp(expandedWidth, MaterialNavigationRail.ExpandedWidth,
             MaterialNavigationRail.ExpandedMaximumWidth);
-        float initial = expanded() ? 1 : 0;
+        // The initial state is read once, untracked: the caller may build this rail in a Dynamic scope, and tracking the
+        // expanded state here would rebuild the rail (and snap it to its target width) whenever it toggles.
+        float initial = Reactive.Untracked(expanded) ? 1 : 0;
         return Reactive.Untracked(() => Build(selectedIndex, onSelected, entries, MaterialNavigationRailMode.Collapsed,
             expandedWidth, header, footer, accessibleName,
-            new AnimatedRailWidth(() => expanded() ? 1 : 0, initial, maxWidth, state)));
+            new AnimatedRailWidth(() => expanded() ? 1 : 0, initial, maxWidth, state, containerColor)));
     }
 
     /// <summary>Builds a navigation landmark with reactive selection and optional top and bottom content.</summary>
@@ -255,13 +260,15 @@ public static class MaterialNavigationRail
         private float Width => MaterialNavigationRail.CollapsedWidth +
             (_expandedWidth - MaterialNavigationRail.CollapsedWidth) * Progress;
         private readonly MaterialWideNavigationRailState? _state;
+        private readonly ColorToken? _containerColor;
         internal AnimatedRailWidth(Func<float> target, float initial, float expandedWidth,
-            MaterialWideNavigationRailState? state = null)
+            MaterialWideNavigationRailState? state = null, ColorToken? containerColor = null)
         {
             this.target = target;
             _target = initial;
             _expandedWidth = expandedWidth;
             _state = state;
+            _containerColor = containerColor;
         }
         private readonly Func<float> target;
         internal Node Wrap(Node child) { AddChild(child); return this; }
@@ -312,28 +319,23 @@ public static class MaterialNavigationRail
         /// <summary>Tells the state which value the rail has reached, once the width has finished moving.</summary>
         private async Task Settle(Animated<float> animation, float value, MaterialWideNavigationRailValue reached)
         {
-            if (await animation.AnimateTo(value, MaterialMotion.SpatialFast))
+            // Source: WideNavigationRail.kt uses MotionSchemeKeyTokens.DefaultSpatial for the non-modal rail's width;
+            // its modal form uses FastSpatial.
+            if (await animation.AnimateTo(value, MaterialMotion.SpatialDefault))
                 _state?.Reach(reached);
         }
         /// <summary>
-        /// The rail's container, which follows the width: NavigationRailCollapsedTokens puts a collapsed wide rail on the
-        /// surface role with no corner, NavigationRailExpandedTokens puts an expanded one on the surface container with a
-        /// large corner (16). Ours: the reference also casts a level-2 shadow, which this package leaves to the tone.
+        /// The rail's container: the non-modal wide rail keeps NavigationRailCollapsedTokens.ContainerColor (Surface) and
+        /// ContainerShape (CornerNone) in both states; a caller may name another role, as WideNavigationRailColors does.
+        /// Ours: the reference also casts a level-2 shadow, which this package leaves to the tone.
         /// </summary>
         protected override void PaintContent(PaintContext context)
         {
-            float progress = Progress;
             Size size = Bounds.Size;
             if (size.Width <= 0 || size.Height <= 0)
                 return;
-            var corner = new CornerRadii(MaterialNavigationRail.ExpandedCorner * progress);
-            Color surface = context.Theme.Get(MaterialColors.Surface);
-            context.FillQuad(new Rect(0, 0, size.Width, size.Height), surface, default, default, default);
-            if (progress <= 0.001f)
-                return;
-            // The container role is laid over the surface at the width's own progress, so the tone arrives with the labels.
-            Color container = context.Theme.Get(MaterialColors.SurfaceContainer).WithAlpha(progress);
-            context.FillQuad(new Rect(0, 0, size.Width, size.Height), container, default, default, corner);
+            context.FillQuad(new Rect(0, 0, size.Width, size.Height),
+                context.Theme.Get(_containerColor ?? MaterialColors.Surface), default, default, default);
         }
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
