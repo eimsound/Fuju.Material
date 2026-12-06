@@ -4,6 +4,7 @@ using Fuju.Input;
 using Fuju.Material;
 using Fuju.Theming;
 using static Fuju.UI;
+using static MaterialGallery.Examples;
 using Icons = Fuju.MaterialIcons.Outlined;
 
 namespace MaterialGallery;
@@ -35,6 +36,7 @@ sealed partial class Gallery : Component
 
     private static readonly CatalogPage[] Components =
     [
+        new("foundations", "Foundations", "Overview", "Colour roles, the type scale and the icon set the rest of the gallery draws with.", () => Icons.Palette, () => new FoundationsPage(), "colour color roles type typography icons symbols tokens"),
         new("badges", "Badges", "Feedback", "Small status dots and reactive counts, shown alone or attached to an icon.", () => Icons.Notifications, () => new BadgesPage(), "badge dot notification count status anchor attached"),
         new("buttons", "Buttons", "Actions", "Five button treatments and buttons that toggle a selected state.", () => Icons.SmartButton, () => new ButtonsPage()),
         new("button-groups", "Button groups", "Actions", "Related actions with either press-driven width or connected corners.", () => Icons.GroupWork, () => new ButtonGroupsPage()),
@@ -160,60 +162,90 @@ sealed partial class Gallery : Component
             .Placeholder("Search controls")
             .AccessibleName("Search controls")
             .ClearButton(true)
-            .Background(MaterialColors.SurfaceContainerHighest)
+            .Background(Color.Transparent)
             .Foreground(MaterialColors.OnSurface)
-            .CornerRadius(MaterialCorners.Full)
+            .CornerRadius(0)
+            .Border(0, Color.Transparent)
             .TextStyle(MaterialTypography.BodyMedium)
-            .Padding(14, 11).Height(44).MinHeight(44).MinWidth(96).MaxWidth(340).Grow()
+            .Padding(0, 10).Height(44).MinHeight(44).Grow()
             .TestId("search");
         _search.OnControlKeyDown(OnSearchKey, first: true);
 
-        return Column(
-                TitleBar(),
-                Row(
-                    // Composed keeps a permanent rail at expanded widths and collapses it on compact windows: a 256 px
-                    // rail beside a page leaves too little room for the examples below about 720 px.
-                    Dynamic(() => Navigation(Expanded && WindowWidth() >= CompactBreakpoint, Query)),
-                    _pageHost.Grow()
-                        .AlignItems(Align.Stretch).Clip()
-                        .Background(MaterialColors.Surface)
-                        .Border(new Insets(1, 1, 0, 0), MaterialColors.OutlineVariant)
-                        .CornerRadius(new RelativeCornerRadii(20, 0, 0, 0))
-                        .TestId("page-host"))
-                    .AlignItems(Align.Stretch).Grow())
-            .AlignItems(Align.Stretch)
-            .Background(MaterialColors.SurfaceContainerLow).Foreground(MaterialColors.OnSurface)
+        Node scaffold = MaterialUI.Scaffold(
+                _pageHost.Grow().AlignItems(Align.Stretch).Clip().TestId("page-host"))
+            .WithTopBar(AppBar())
+            .Background(MaterialColors.SurfaceContainer)
+            .Grow();
+
+        return Row(
+                // Composed keeps a permanent rail at expanded widths and collapses it on compact windows: a 256 px
+                // rail beside a page leaves too little room for the examples below about 720 px.
+                // Build the rail for a new search query only: the rail itself owns its expand/collapse animation and
+                // tracks that state in its own effect, so reading it here would rebuild (and snap) the rail.
+                Dynamic(() =>
+                {
+                    string query = Query;
+                    return Reactive.Untracked(() => Navigation(query));
+                }),
+                scaffold)
+            .AlignItems(Align.Stretch).Grow()
+            .Background(MaterialColors.SurfaceContainer)
+            .Foreground(MaterialColors.OnSurface)
             .Provide(ShowCode, () => ShowsCode)
             .Shortcut(new KeyChord(Key.FromCodePoint('f'), KeyModifiers.Primary), () => _search.Focus())
             .Shortcut(new KeyChord(NamedKey.BrowserBack), GoBack)
-            .Shortcut(new KeyChord(NamedKey.ArrowLeft, KeyModifiers.Alt), GoBack);
+            .Shortcut(new KeyChord(NamedKey.ArrowLeft, KeyModifiers.Alt), GoBack)
+            .TestId("gallery-shell");
     }
 
-    private Node TitleBar()
+    private Node AppBar()
     {
         AppWindow window = AppWindow.Current;
-        return Row(
-                Row(
-                    MaterialUI.IconButton("Back", Icons.ArrowBack, GoBack).Enabled(() => CanGoBack),
-                    MaterialUI.IconButton("Toggle navigation", Icons.Menu, () => Expanded = !Expanded),
-                    // A compact window has no room for the wordmark beside the search field; the icon keeps the identity.
-                    Show(() => WindowWidth() >= CompactBreakpoint, () => Icon(Icons.Widgets).Width(22).Height(22)
-                        .Color(MaterialColors.Primary)),
-                    Show(() => WindowWidth() >= CompactBreakpoint, () => Text("Material Gallery")
-                        .TextStyle(MaterialTypography.TitleMedium).MaxLines(1)),
-                    Spacer().MinWidth(8).Grow(),
-                    _search,
-                    Spacer().MinWidth(8).Grow())
-                    .Grow().Gap(4).AlignItems(Align.Center)
-                    .Padding(() => new Insets(8 + window.TitleBarInsets.Start, 0, 8 + window.TitleBarInsets.End, 0))
-                    .WindowDrag(),
+        Node navigation = Row(
+                MaterialUI.IconButton("Back", Icons.ArrowBack, GoBack).Enabled(() => CanGoBack),
+                MaterialUI.IconButton("Toggle navigation", Icons.Menu, () => Expanded = !Expanded))
+            .Gap(4);
+        Node wordmark = Row(
+                Icon(Icons.Widgets).Width(22).Height(22).Color(MaterialColors.Primary),
+                Text("Material Gallery").TextStyle(MaterialTypography.TitleMedium).MaxLines(1))
+            .Gap(8).AlignItems(Align.Center);
+        Node title = Row(
+                Show(() => WindowWidth() >= CompactBreakpoint, () => wordmark),
+                Spacer().MinWidth(8).Grow(),
+                SearchPill(),
+                Spacer().MinWidth(8).Grow())
+            .Gap(4).AlignItems(Align.Center);
+        Node actions = Row(
+                Show(() => AppWindow.Current.Theme.IsDark,
+                    () => MaterialUI.IconButton("Use light theme", Icons.LightMode, ToggleTheme)
+                        .ToolTip("Use light theme")),
+                Show(() => !AppWindow.Current.Theme.IsDark,
+                    () => MaterialUI.IconButton("Use dark theme", Icons.DarkMode, ToggleTheme)
+                        .ToolTip("Use dark theme")),
                 Show(() => !window.SystemDrawsWindowButtons, () => Row(
                     CaptionButton(() => Icons.Minimize, "Minimize", FrameHit.MinimizeButton),
                     CaptionButton(() => window.State == WindowState.Maximized ? Icons.CloseFullscreen : Icons.OpenInFull,
                         "Maximize or restore", FrameHit.MaximizeButton),
                     CaptionButton(() => Icons.Close, "Close", FrameHit.CloseButton))))
-            .AlignItems(Align.Center).Height(60).TestId("title-bar");
+            .Gap(4).AlignItems(Align.Center);
+
+        return Row(
+                MaterialUI.SmallAppBar(title, navigation, actions, accessibleName: "Material Gallery")
+                    .WindowDrag().Background(MaterialColors.SurfaceContainer).Grow())
+            .Padding(() => new Insets(window.TitleBarInsets.Start, 0, window.TitleBarInsets.End, 0))
+            .Grow()
+            .TestId("title-bar");
     }
+
+    private Node SearchPill() =>
+        MaterialUI.Surface(
+                Row(
+                        Icon(Icons.Search).Width(18).Height(18).Color(MaterialColors.OnSurfaceVariant),
+                        _search.Grow())
+                    .Gap(8).Padding(new Insets(14, 0, 10, 0)).AlignItems(Align.Center))
+            .Fill(MaterialColors.SurfaceContainerHighest)
+            .Corner(MaterialCorners.Full)
+            .Height(44).MinWidth(96).MaxWidth(340).Grow();
 
     private static Node CaptionButton(Func<VectorPath> icon, string label, FrameHit role) =>
         Stack(Icon(icon).Width(17).Height(17)).Width(38).Height(40)
@@ -227,36 +259,25 @@ sealed partial class Gallery : Component
     /// <summary>The window's content width, tracked: a resize lays the navigation out again.</summary>
     private static float WindowWidth() => AppWindow.Current.Size.Width;
 
-    private Node Navigation(bool expanded, string query)
+    private Node Navigation(string query)
     {
         string filter = query.Trim();
         bool isSearching = filter.Length != 0;
         CatalogPage[] pages = isSearching ? Matches(filter) : [Home, .. Components];
         var entries = new List<MaterialNavigationRailEntry>();
-        string? group = null;
         foreach (CatalogPage page in pages)
-        {
-            if (!isSearching && page.Group != group)
-            {
-                group = page.Group;
-                entries.Add(MaterialNavigationRailEntry.GroupHeading(group));
-            }
             entries.Add(MaterialNavigationRailEntry.Destination(page.Title, page.Icon()));
-        }
 
-        Node footer = expanded
-            ? MaterialUI.TextButton("Settings", () => Navigate(Settings.Id), Icons.Settings)
-            : MaterialUI.IconButton("Settings", Icons.Settings, () => Navigate(Settings.Id));
-        Node? header = isSearching
-            ? Text(pages.Length == 0 ? "No results" : "Search results")
-                .Wrap().TextStyle(MaterialTypography.LabelLarge).Color(MaterialColors.OnSurfaceVariant)
-            : null;
-        return MaterialUI.NavigationRail(
+        bool Wide() => Expanded && AppWindow.Of(this).Size.Width >= CompactBreakpoint;
+        Node footer = MaterialUI.IconButton("Settings", Icons.Settings, () => Navigate(Settings.Id))
+            .ToolTip("Settings");
+        return MaterialUI.AnimatedNavigationRail(
+                Wide,
                 () => Array.FindIndex(pages, page => page.Id == Current),
                 index => Navigate(pages[index].Id), entries.ToArray(),
-                expanded ? MaterialNavigationRailMode.Expanded : MaterialNavigationRailMode.Collapsed,
-                expandedWidth: 256, header: header, footer: footer, accessibleName: "Gallery pages")
-            .Padding(0).Background(MaterialColors.SurfaceContainerLow).TestId("navigation");
+                expandedWidth: 256, footer: footer, accessibleName: "Gallery pages",
+                containerColor: MaterialColors.SurfaceContainer)
+            .Padding(0).TestId("navigation");
     }
 
     /// <summary>
@@ -284,37 +305,144 @@ sealed partial class Gallery : Component
 
     private Node PageView(CatalogPage page)
     {
-        Node content = page.Id switch
+        Node body = page.Id switch
         {
             "home" => CatalogHome(),
-            "settings" => Column(
-                MaterialUI.Switch(() => FollowsSystem, value => FollowsSystem = value, "Follow the system appearance"),
-                MaterialUI.Switch(() => Dark, value => Dark = value, "Dark palette").Enabled(() => !FollowsSystem),
-                MaterialUI.Switch(() => DynamicColor, value => DynamicColor = value, "Dynamic colour from the system accent"),
-                MaterialUI.Switch(() => ShowsCode, value => ShowsCode = value, "Show source by default"),
-                Text(() => Appearance()).TextStyle(MaterialTypography.BodyMedium).Color(MaterialColors.OnSurfaceVariant))
-                .Gap(16).AlignItems(Align.Start),
-            _ => page.Create!(),
+            "settings" => SettingsView(),
+            _ => Column(
+                    PageHeader(page.Group, page.Title, page.Description),
+                    page.Create!(),
+                    PageFooter())
+                .Gap(24).AlignItems(Align.Stretch),
         };
-        return ScrollView(Column(
-                Text(page.Title).TextStyle(MaterialTypography.HeadlineLarge).Wrap().Heading(1).TestId("page-title"),
-                Text(page.Description).TextStyle(MaterialTypography.BodyLarge).Wrap().Color(MaterialColors.OnSurfaceVariant),
-                content)
-            .Gap(20).Padding(new Insets(26, 24, 26, 32)).MaxWidth(1110).AlignItems(Align.Stretch))
+        return ScrollView(Column(body)
+                .Gap(24).Padding(new Insets(28, 28, 32, 32)).MaxWidth(1110).AlignItems(Align.Stretch))
             .ScrollBars(true).TestId("page:" + page.Id);
     }
 
-    private Node CatalogHome() =>
+    private Node SettingsView() =>
         Column(
-            Text("Browse by category").TextStyle(MaterialTypography.TitleLarge).Heading(2),
-            Wrap(Components.GroupBy(page => page.Group).Select(group =>
-                MaterialUI.OutlinedCard(Column(
-                        Text(group.Key).TextStyle(MaterialTypography.TitleMedium).Heading(3),
-                        Column(group.Select(page => MaterialUI.TextButton(page.Title,
-                            () => Navigate(page.Id), page.Icon()).AlignSelf(Align.Start)).ToArray()).Gap(2))
-                    .AlignItems(Align.Stretch).Padding(12).Gap(8)).Width(228))
-                .ToArray()).Gap(12, 12))
-            .Gap(12).AlignItems(Align.Stretch);
+            PageHeader("Settings", "Settings", "Configure how the gallery resolves its Material theme."),
+            MaterialUI.OutlinedCard(Column(
+                    Row(
+                        MaterialUI.Surface(Stack(Icon(Icons.Palette).Width(22).Height(22)).AlignItems(Align.Center))
+                            .Width(40).Height(40).Fill(MaterialColors.PrimaryContainer).Corner(MaterialCorners.Full),
+                        Column(
+                            Text("Appearance").TextStyle(MaterialTypography.TitleMedium),
+                            Text("The gallery follows the system by default; these switches pin it.")
+                                .TextStyle(MaterialTypography.BodySmall).Color(MaterialColors.OnSurfaceVariant).Wrap())
+                            .Gap(2).Grow())
+                        .Gap(12).AlignItems(Align.Center),
+                    MaterialUI.HorizontalDivider(),
+                    MaterialUI.Switch(() => FollowsSystem, value => FollowsSystem = value, "Follow the system appearance"),
+                    MaterialUI.Switch(() => Dark, value => Dark = value, "Dark palette").Enabled(() => !FollowsSystem),
+                    MaterialUI.Switch(() => DynamicColor, value => DynamicColor = value, "Dynamic colour from the system accent"),
+                    MaterialUI.Switch(() => ShowsCode, value => ShowsCode = value, "Show source by default"))
+                    .Gap(14).Padding(20).AlignItems(Align.Stretch)),
+            MaterialUI.Surface(
+                    Row(
+                        Icon(Icons.Info).Width(20).Height(20).Color(MaterialColors.OnSurfaceVariant),
+                        Text(() => Appearance()).TextStyle(MaterialTypography.BodyMedium)
+                            .Color(MaterialColors.OnSurfaceVariant).Wrap().Grow())
+                        .Gap(10).AlignItems(Align.Center).Padding(16))
+                .Fill(MaterialColors.SurfaceContainerHigh).Corner(MaterialCorners.Large),
+            PageFooter())
+            .Gap(20).AlignItems(Align.Stretch);
+
+    private static Node PageFooter() =>
+        Column(
+            MaterialUI.HorizontalDivider(),
+            Text("Material 3 Expressive · Fuju").TextStyle(MaterialTypography.LabelSmall)
+                .Color(MaterialColors.OnSurfaceVariant))
+            .Gap(12).AlignItems(Align.Start);
+
+    private Node CatalogHome()
+    {
+        int pages = Components.Length;
+        return Column(
+            Hero(),
+            Wrap(
+                    Stat(pages.ToString(), "component pages", Icons.GridView),
+                    Stat("3", "appearance modes", Icons.Palette),
+                    Stat("48", "colour roles", Icons.AutoAwesome))
+                .Gap(12, 12),
+            Section("Browse by category", "Every page pairs an interactive example with the C# that builds it.", Categories()))
+            .Gap(28).AlignItems(Align.Stretch);
+    }
+
+    private Node Hero()
+    {
+        Node text = Column(
+                Text("MATERIAL 3 EXPRESSIVE").TextStyle(MaterialTypography.LabelLarge).Color(MaterialColors.Primary),
+                Text("Build interfaces that move like Material.").TextStyle(MaterialTypography.DisplaySmall)
+                    .Heading(1).Wrap(),
+                Text("Colour roles, a type scale, Expressive shapes and motion, and the controls that use them, "
+                        + "all ready for Fuju's native renderer.").TextStyle(MaterialTypography.BodyLarge)
+                    .Color(MaterialColors.OnSurfaceVariant).Wrap(),
+                Wrap(
+                        MaterialUI.FilledButton("Browse components", () => Navigate("buttons"), Icons.GridView),
+                        MaterialUI.OutlinedButton("Foundations", () => Navigate("foundations"), Icons.Palette),
+                        MaterialUI.TextButton("Settings", () => Navigate("settings"), Icons.Settings))
+                    .Gap(8))
+            .Gap(12).MinWidth(360).MaxWidth(480);
+        return MaterialUI.Surface(
+                Wrap(text, ShapeCluster()).Gap(24, 24).AlignItems(Align.Center).Padding(28))
+            .Fill(MaterialColors.SurfaceContainerLow)
+            .Border(1, MaterialColors.OutlineVariant)
+            .Corner(MaterialCorners.ExtraLarge);
+    }
+
+    private static Node ShapeCluster() =>
+        Row(
+                MaterialUI.Surface(Stack()).Width(108).Height(108)
+                    .Fill(MaterialColors.PrimaryContainer).Shape(MaterialShapes.Sunny),
+                MaterialUI.Surface(Stack()).Width(78).Height(78)
+                    .Fill(MaterialColors.SecondaryContainer).Shape(MaterialShapes.Cookie9Sided),
+                MaterialUI.Surface(Stack()).Width(60).Height(60)
+                    .Fill(MaterialColors.TertiaryContainer).Shape(MaterialShapes.Flower))
+            .Gap(10).AlignItems(Align.Center);
+
+    private static Node Stat(string value, string label, VectorPath icon) =>
+        MaterialUI.Surface(
+                Row(
+                        MaterialUI.Surface(Stack(Icon(icon).Width(20).Height(20)).AlignItems(Align.Center))
+                            .Width(36).Height(36).Fill(MaterialColors.SecondaryContainer).Corner(MaterialCorners.Full),
+                        Column(
+                            Text(value).TextStyle(MaterialTypography.HeadlineSmall),
+                            Text(label).TextStyle(MaterialTypography.LabelMedium)
+                                .Color(MaterialColors.OnSurfaceVariant))
+                            .Gap(0).Grow())
+                    .Gap(12).AlignItems(Align.Center).Padding(14))
+            .Fill(MaterialColors.SurfaceContainerHigh).Corner(MaterialCorners.Large).Width(260);
+
+    private Node Categories() =>
+        Column(Components.GroupBy(page => page.Group).Select(group =>
+                Column(
+                        Row(
+                                Text(group.Key).TextStyle(MaterialTypography.TitleMedium).Heading(3),
+                                Spacer().Grow(),
+                                Text(group.Count() == 1 ? "1 page" : $"{group.Count()} pages")
+                                    .TextStyle(MaterialTypography.LabelMedium).Color(MaterialColors.OnSurfaceVariant))
+                            .AlignItems(Align.Center),
+                        Wrap(group.Select(ComponentCard).ToArray()).Gap(12, 12))
+                    .Gap(12).AlignItems(Align.Stretch))
+                .ToArray())
+            .Gap(28).AlignItems(Align.Stretch);
+
+    private Node ComponentCard(CatalogPage page) =>
+        MaterialUI.FilledCard(
+                Row(
+                        MaterialUI.Surface(Stack(Icon(page.Icon()).Width(22).Height(22)).AlignItems(Align.Center))
+                            .Width(40).Height(40).Fill(MaterialColors.PrimaryContainer).Corner(MaterialCorners.Full),
+                        Column(
+                                Text(page.Title).TextStyle(MaterialTypography.TitleSmall),
+                                Text(page.Description).TextStyle(MaterialTypography.BodySmall)
+                                    .Color(MaterialColors.OnSurfaceVariant).MaxLines(2))
+                            .Gap(2).Grow(),
+                        Icon(Icons.ArrowForward).Width(18).Height(18).Color(MaterialColors.OnSurfaceVariant))
+                    .Gap(12).AlignItems(Align.Center).Padding(14),
+                () => Navigate(page.Id), page.Title)
+            .Width(288);
 
     /// <summary>What the settings resolve to now, for the settings page to show.</summary>
     private string Appearance()
@@ -334,6 +462,12 @@ sealed partial class Gallery : Component
 
     private static CatalogPage[] Matches(string query) =>
         [.. Components.Prepend(Home).Append(Settings).Where(page => page.Matches(query))];
+
+    private void ToggleTheme()
+    {
+        FollowsSystem = false;
+        Dark = !AppWindow.Current.Theme.IsDark;
+    }
 
     private void OnSearchKey(KeyEventArgs e)
     {

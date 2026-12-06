@@ -56,7 +56,9 @@ Which reference forms each family still lacks is tracked in
 [MaterialVariantCoverage.md](MaterialVariantCoverage.md), with the ordered plan in
 [MaterialVariantTodo.md](Docs/MaterialVariantTodo.md).
 
-The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Badges page
+The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Foundations page
+shows the colour roles, the type scale and the icon set against the live theme, and each family page follows the same
+page header and example card. Its Badges page
 covers standalone dots and text counts, reactive counts, and logical top-end attachment. Dividers demonstrates full
 and inset horizontal rules plus vertical rules. Lists covers one, two and three-line items, leading/supporting/trailing
 content, continuous and segmented groups, selectable and disabled states, and a scrollable list.

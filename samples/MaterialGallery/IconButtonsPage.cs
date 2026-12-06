@@ -20,6 +20,7 @@ sealed partial class IconButtonsPage : Component
             Column(
                 Wrap(MaterialUI.IconButton("Add item", Icons.Add, () => Count++),
                     MaterialUI.FilledIconButton("Add item (filled)", Icons.Add, () => Count++),
+                    MaterialUI.FilledTonalIconButton("Add item (tonal)", Icons.Add, () => Count++),
                     MaterialUI.OutlinedIconButton("Add item (outlined)", Icons.Add, () => Count++)).Gap(8),
                 Text(() => $"Items added: {Count}")).Gap(12)),
         Example("Sizes",
@@ -36,6 +37,7 @@ sealed partial class IconButtonsPage : Component
                 MaterialUI.OutlinedIconButton("Square", Icons.Add, () => Count++, shape: MaterialIconButtonShape.Square))
                 .Gap(8)),
         Example("Toggle icon",
-            Wrap(MaterialUI.FilledTonalToggleIconButton("Pin item", Icons.Keep, () => Pinned, value => Pinned = value),
+            Wrap(MaterialUI.FilledToggleIconButton("Pin item", Icons.Keep, () => Pinned, value => Pinned = value),
+                MaterialUI.FilledTonalToggleIconButton("Pin (tonal)", Icons.Keep, () => Pinned, value => Pinned = value),
                 MaterialUI.OutlinedToggleIconButton("Pin (outlined)", Icons.Keep, () => Pinned, value => Pinned = value)).Gap(8)));
 }

@@ -23,6 +23,13 @@ sealed partial class ButtonGroupsPage : Component
         Example("Standard group at narrow width (overflow)",
             Column(Row(StandardActions().Width(180), Spacer().Grow()),
                 Text(() => LastAction).Wrap()).Gap(12)),
+        Example("Connected icon actions",
+            MaterialUI.ConnectedButtonGroup(
+                MaterialUI.FilledIconButton("Undo", Icons.Undo, static () => { }),
+                MaterialUI.FilledIconButton("Redo", Icons.Redo, static () => { }),
+                MaterialUI.FilledIconButton("More", Icons.MoreVert, static () => { })),
+            "Connected corners apply to icon buttons as well: the shared edge keeps its small inner radius and the "
+                + "state layer follows the same shape."),
         Example("Connected toggles",
             MaterialUI.ConnectedToggleButtonGroup(
                 new MaterialButtonGroupItem(MaterialUI.FilledToggleButton("Bold", () => Bold, value => Bold = value), () => Bold),

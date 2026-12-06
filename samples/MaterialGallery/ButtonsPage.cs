@@ -24,6 +24,11 @@ sealed partial class ButtonsPage : Component
                     MaterialUI.OutlinedButton("Outlined", () => Clicks++),
                     MaterialUI.TextButton("Text", () => Clicks++)).Gap(8),
                 Text(() => $"Button actions: {Clicks}")).Gap(12)),
+        Example("With a leading icon",
+            Wrap(MaterialUI.FilledButton("Continue", () => Clicks++, Icons.ArrowForward),
+                MaterialUI.FilledTonalButton("Share", () => Clicks++, Icons.Share),
+                MaterialUI.OutlinedButton("Download", () => Clicks++, Icons.Download)).Gap(8),
+            "The icon takes the label's content role and the button keeps its size's inset and gap."),
         Example("Sizes",
             Column(Wrap(
                 MaterialUI.FilledButton("XS", () => Clicks++, size: MaterialButtonSize.XSmall),

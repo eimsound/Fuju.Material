@@ -717,10 +717,11 @@ is built; this list is what to add to the Gallery once it exists.
 
 | Page | Shown | Still owed |
 |---|---|---|
-| Buttons | five treatments, disabled, toggle, XS–XL sizes, square shape, shaped toggles | — |
-| Button groups | standard, standard with overflow, connected toggles, connected overflow | — |
-| Split buttons | menu, controlled trailing action, five sizes | — |
-| Icon buttons | standard/filled/outlined, toggle, XS–XL sizes, narrow/uniform/wide, square | — |
+| Foundations | colour roles, the type scale and the icon set | — |
+| Buttons | five treatments, leading icons, disabled, toggle, XS–XL sizes, square shape, shaped toggles | — |
+| Button groups | standard, standard with overflow, connected toggles, connected icon actions | — |
+| Split buttons | menu, controlled trailing action, four treatments, disabled, five sizes | — |
+| Icon buttons | standard/filled/tonal/outlined, toggle, XS–XL sizes, narrow/uniform/wide, square | — |
 | FAB | small/standard/medium/large, primary/secondary/tertiary presets, extended sizes, collapse, shaped FABs | scroll-driven transform (not implemented) |
 | FAB menu | expandable menu, controlled state | — |
 | Menus | baseline dropdown, vibrant, checkable rows | group headings (waiting on the Fuju menu-label change) |
