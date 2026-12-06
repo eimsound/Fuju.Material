@@ -388,6 +388,11 @@ public static class MaterialButtonGroup
             {
                 return;
             }
+            if (MenuBehaviour.Of(_overflow) is { } menu)
+            {
+                menu.Close();
+                return;
+            }
             ISemanticBehaviour? behavior = _overflow.SemanticBehaviour;
             if (behavior is null)
             {

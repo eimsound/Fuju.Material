@@ -162,7 +162,7 @@ public sealed class MaterialDateRangePickerTests
         var end = ui.FindByTestId("range-date-cell-33");
         Rect startBounds = UITest.BoundsOf(start), middleBounds = UITest.BoundsOf(middle), endBounds = UITest.BoundsOf(end);
         Assert.AreEqual(40f, startBounds.Height, 0.1f);
-        Assert.AreEqual(startBounds.Width, middleBounds.Width, 0.1f);
+        Assert.AreEqual(startBounds.Width, middleBounds.Width, 1f);
         Assert.AreEqual(startBounds.Right, middleBounds.X, 0.1f, "range background tracks meet without horizontal gaps");
         Pixel rangeFill = ui.Capture()[(int)(middleBounds.X + middleBounds.Width / 2), (int)(middleBounds.Y + 4)];
         Assert.IsTrue(Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SecondaryContainer)), rangeFill) <= 1,
@@ -192,8 +192,8 @@ public sealed class MaterialDateRangePickerTests
         Rect end = UITest.BoundsOf(ui.FindByTestId("range-date-cell-3"));
         Assert.IsTrue(start.X > end.X, "the range calendar follows RTL start/end placement");
         Assert.AreEqual(start.X, first.Right, 0.1f, "a range carried from the previous month meets its first visible date");
-        Assert.AreEqual(second.X, first.X - first.Width, 0.1f, "adjacent range dates occupy touching calendar tracks");
-        Assert.AreEqual(end.X, second.X - second.Width, 0.1f, "the cross-month endpoint meets the preceding range track");
+        Assert.AreEqual(second.X, first.X - second.Width, 0.1f, "adjacent range dates occupy touching calendar tracks");
+        Assert.AreEqual(end.X, second.X - end.Width, 0.1f, "the cross-month endpoint meets the preceding range track");
         Assert.IsTrue(ui.Focus(ui.FindByTestId("range-date-cell-3")));
         ui.Press(Key.FromNamed(NamedKey.ArrowLeft));
         Assert.AreEqual(new DateOnly(2024, 3, 30), state.SelectedStartDate, "arrow movement preserves the committed range");

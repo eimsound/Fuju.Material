@@ -31,7 +31,7 @@ MaterialDesign.Install();
 
 ## Build and verify
 
-The repository targets .NET 11. `global.json` configures `Fuju.Sdk` at `0.1.0-preview.8`; `Fuju` and `Fuju.Testing`
+The repository targets .NET 11. `global.json` configures `Fuju.Sdk` at `0.1.0-preview.11`; `Fuju` and `Fuju.Testing`
 use that same version from `Directory.Build.props`. These are NuGet dependency coordinates, not a statement that the
 packages are available on nuget.org or another feed. Restore uses the sources configured on your machine. Restore
 dependencies, build the library, run its tests, or start the native gallery:
