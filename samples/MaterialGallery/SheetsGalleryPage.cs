@@ -18,8 +18,7 @@ sealed class CarouselPage : Component
         {
             Node card = MaterialUI.FilledCard(Column(Text($"{prefix} {index}").TextStyle(MaterialTypography.TitleMedium).MaxLines(1),
                 Text(new[] { "Amber · warm light", "Cobalt · deep blue", "Coral · vivid color", "Emerald · green", "Indigo · dusk", "Lilac · soft violet" }[(index - 1) % 6]).MaxLines(1),
-                Text($"Distinct item {index} of {count}").MaxLines(1)).Gap(8).Padding(16)
-                .Background(MaterialColors.SurfaceContainerHigh).CornerRadius(16)).MinHeight(160);
+                Text($"Distinct item {index} of {count}").MaxLines(1)).Gap(8).Padding(16)).MinHeight(160);
             return sized ? card.Width(width) : card;
         }
         Node[] Cards(string prefix, int count, float width) =>
