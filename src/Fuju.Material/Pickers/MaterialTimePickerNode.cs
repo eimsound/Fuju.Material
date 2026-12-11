@@ -162,10 +162,10 @@ public sealed class MaterialTimePickerNode : Layout
                 _minuteField.SelectAll();
             UpdateInputAppearance();
         });
-        UpdateInputAppearance();
 
         _hourInputFrame = new MaterialTimePickerCenteredEditor(_hourField, hourMetric, hourTextWidth);
         _minuteInputFrame = new MaterialTimePickerCenteredEditor(_minuteField, minuteMetric, minuteTextWidth);
+        UpdateInputAppearance();
 
         Node inputToggle = Row(
             BuildModeToggle(MaterialTimePickerDisplayMode.Picker),
@@ -319,9 +319,9 @@ public sealed class MaterialTimePickerNode : Layout
 
     private void UpdateInputAppearance()
     {
-        _hourInputFrame?.Style(MaterialTimePickerStyles.InputField(IsHourInputValid(), _hourField.IsFocused));
+        _hourInputFrame.Style(MaterialTimePickerStyles.InputField(IsHourInputValid(), _hourField.IsFocused));
         ApplyInputAppearance(_hourField, IsHourInputValid());
-        _minuteInputFrame?.Style(MaterialTimePickerStyles.InputField(IsMinuteInputValid(), _minuteField.IsFocused));
+        _minuteInputFrame.Style(MaterialTimePickerStyles.InputField(IsMinuteInputValid(), _minuteField.IsFocused));
         ApplyInputAppearance(_minuteField, IsMinuteInputValid());
     }
 
