@@ -9,16 +9,15 @@ public APIs; it has no dependency on Fuju.Fluent. Material design values and ups
 
 ## Use the package
 
-Reference `Fuju.Material` at a version available from your configured package source. Replace the example
-`0.1.0-preview.1` with that version. The repository currently builds `0.1.0-preview.1` locally; that version is not a
-claim of public NuGet availability. Install the design before creating the first window:
+The package is on [nuget.org](https://www.nuget.org/packages/Fuju.Material). Reference it, leave out the Fluent design,
+and install the Material design before creating the first window:
 
 ```xml
 <PropertyGroup>
   <FujuFluent>false</FujuFluent>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="Fuju.Material" Version="0.1.0-preview.1" />
+  <PackageReference Include="Fuju.Material" Version="0.1.0-preview.*" />
 </ItemGroup>
 ```
 
@@ -30,15 +29,13 @@ MaterialDesign.Install();
 
 ## Build and verify
 
-The repository targets .NET 11. `global.json` configures `Fuju.Sdk` at `0.1.0-preview.11`; `Fuju` and `Fuju.Testing`
-use that same version from `Directory.Build.props`. These are NuGet dependency coordinates, not a statement that the
-packages are available on nuget.org or another feed. Restore uses the sources configured on your machine. Restore
-dependencies, build the library, run its tests, or start the native gallery:
+The repository targets .NET 11. The version of Fuju's packages everything builds against is the version of `Fuju.Sdk` in
+`global.json`. Restore dependencies, build the library, run its tests, or start the native gallery:
 
 ```sh
 dotnet restore src/Fuju.Material/Fuju.Material.csproj
 dotnet build src/Fuju.Material/Fuju.Material.csproj --no-restore
-dotnet test tests/Fuju.Material.Tests/Fuju.Material.Tests.csproj
+dotnet test --project tests/Fuju.Material.Tests
 dotnet run --project samples/MaterialGallery/MaterialGallery.csproj
 ```
 

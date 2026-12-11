@@ -129,6 +129,25 @@ public sealed class MaterialCarouselTests
     }
 
     [TestMethod]
+    public void AWheelTurnedWhileTheCarouselSettlesStillMovesIt()
+    {
+        Node carousel = MaterialUI.HorizontalCarousel(
+            Enumerable.Range(0, 6).Select(i => Stack(Text($"Tile {i}")).Height(96)).ToArray(),
+            itemWidth: 160, itemSpacing: 8).Width(180);
+        using var ui = UITest.Mount(() => Column(carousel), new Size(200, 130));
+        var scroll = (Fuju.ScrollViewNode)ui.Find<Node>(node => node is Fuju.ScrollViewNode)!;
+        Fuju.Point pointer = new(scroll.Bounds.X + 10, scroll.Bounds.Y + 10);
+        ui.Window.Scroll(new ScrollEvent(pointer, 60, 0) { IsPrecise = true });
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(160));
+        float settling = scroll.ScrollOffset.X;
+        Assert.IsTrue(scroll.IsScrollAnimating && settling is > 0 and < 60, "the carousel is on its way back to the first card");
+
+        ui.Window.Scroll(new ScrollEvent(pointer, 120, 0));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Assert.IsGreaterThan(settling, scroll.ScrollOffset.X, "the notch moves the content on");
+    }
+
+    [TestMethod]
     public void TrackpadEndWithZeroDeltaSnapsAndVerticalPhaseDoesNotInterruptIt()
     {
         Node carousel = MaterialUI.HorizontalCarousel(

@@ -106,7 +106,8 @@ public static class MaterialCarousel
             _items = strip.Items;
             _strip = strip;
             _scroll = ScrollView(strip, ScrollAxes.Horizontal).ScrollBars(false).Clip();
-            _scroll.OnPreviewScroll(OnScroll);
+            // Runs after the scroll view's own handler, which has by then moved the content or ended the snap's glide.
+            _scroll.OnScroll(OnScroll);
             AddChild(_scroll);
         }
 
@@ -158,11 +159,8 @@ public static class MaterialCarousel
             {
                 return;
             }
-            if (_snapping)
-            {
-                _scroll.ScrollTo(_scroll.ScrollOffset.X, 0);
-                _snapping = false;
-            }
+            // The scroll view replaced the snap's glide with this movement, so stopping it here would lose the movement.
+            _snapping = false;
             if (e.Phase is ScrollPhase.Began or ScrollPhase.Changed)
             {
                 _horizontalGesture = true;

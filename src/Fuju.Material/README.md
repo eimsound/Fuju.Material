@@ -5,10 +5,8 @@
 
 ## Install for an application
 
-For an application created with `Fuju.Sdk`, reference a `Fuju.Material` version available from your configured package
-source (replace the example `0.1.0-preview.1` below with that version), disable the SDK's Fluent reference, and install
-Material explicitly before creating its first window. This repository currently builds `0.1.0-preview.1` locally; that
-version is not a claim of public NuGet availability:
+For an application created with `Fuju.Sdk`, reference `Fuju.Material`, disable the SDK's Fluent reference, and install
+Material explicitly before creating its first window:
 
 ```xml
 <PropertyGroup>
@@ -16,7 +14,7 @@ version is not a claim of public NuGet availability:
 </PropertyGroup>
 
 <ItemGroup>
-  <PackageReference Include="Fuju.Material" Version="0.1.0-preview.1" />
+  <PackageReference Include="Fuju.Material" Version="0.1.0-preview.*" />
 </ItemGroup>
 ```
 

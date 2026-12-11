@@ -65,7 +65,7 @@ public sealed class MaterialScrollFieldNode : Layout
         this.Draggable(OnDrag);
         // The wheel of a mouse turns this field where the pointer is over it, before the page it sits in scrolls: a reader
         // turning the wheel over a time picker means the time, not the page.
-        this.OnPreviewScroll(OnWheel);
+        this.OnScroll(OnWheel);
         this.OnControlKeyDown(OnKeyDown);
         ClipsContent = true;
     }
@@ -181,7 +181,9 @@ public sealed class MaterialScrollFieldNode : Layout
 
     private void OnWheel(ScrollEventArgs e)
     {
-        if (_position is null)
+        // A wheel turned with Control or Meta asks for a zoom, which is for whoever is above this field.
+        bool zoom = (e.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 && (e.Modifiers & KeyModifiers.Alt) == 0;
+        if (_position is null || zoom)
             return;
         float step = MathF.Sign(e.DeltaY);
         if (step == 0)
