@@ -49,7 +49,7 @@ jobs:
         env:
           SUFFIX: ${{ inputs.suffix }}
         run: |
-          echo "$SUFFIX" | grep -qE '^preview\.[0-9]+$' || { echo "::error::The suffix must be preview.N, such as preview.2: got '$SUFFIX'"; exit 1; }
+          grep -qE '^preview\.[0-9]+$' <<< "$SUFFIX" || { echo "::error::The suffix must be preview.N, such as preview.2: got '$SUFFIX'"; exit 1; }
           prefix=$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' Directory.Build.props)
           [ -n "$prefix" ] || { echo "::error::Directory.Build.props has no VersionPrefix"; exit 1; }
           echo "version=$prefix-$SUFFIX" >> "$GITHUB_OUTPUT"
@@ -67,7 +67,7 @@ jobs:
           for package in Fuju.Material Fuju.Icons.Material; do
             id=$(echo "$package" | tr '[:upper:]' '[:lower:]')
             versions=$(curl -sf "https://api.nuget.org/v3-flatcontainer/$id/index.json" || true)
-            if echo "$versions" | grep -qi "\"$VERSION\""; then echo "::error::nuget.org already has $package $VERSION"; exit 1; fi
+            if grep -qi "\"$VERSION\"" <<< "$versions"; then echo "::error::nuget.org already has $package $VERSION"; exit 1; fi
             echo "nuget.org has no $package $VERSION"
           done
 
@@ -95,20 +95,20 @@ jobs:
             file=$package.$VERSION.nupkg
             nuspec=$(unzip -p "$file" '*.nuspec')
             echo "$nuspec"
-            echo "$nuspec" | grep -q "<id>$package</id>" || { echo "::error::$file: not package $package"; exit 1; }
-            echo "$nuspec" | grep -q "<version>$VERSION</version>" || { echo "::error::$file: not version $VERSION"; exit 1; }
-            echo "$nuspec" | grep -q '<repository type="git" url="https://github.com/eimsound/Fuju.Material"' || { echo "::error::$file: not from eimsound/Fuju.Material"; exit 1; }
-            echo "$nuspec" | grep -q "commit=\"$GITHUB_SHA\"" || { echo "::error::$file: not from commit $GITHUB_SHA"; exit 1; }
-            echo "$nuspec" | grep -q '<license type="expression">Apache-2.0</license>' || { echo "::error::$file: not Apache-2.0"; exit 1; }
+            grep -q "<id>$package</id>" <<< "$nuspec" || { echo "::error::$file: not package $package"; exit 1; }
+            grep -q "<version>$VERSION</version>" <<< "$nuspec" || { echo "::error::$file: not version $VERSION"; exit 1; }
+            grep -q '<repository type="git" url="https://github.com/eimsound/Fuju.Material"' <<< "$nuspec" || { echo "::error::$file: not from eimsound/Fuju.Material"; exit 1; }
+            grep -q "commit=\"$GITHUB_SHA\"" <<< "$nuspec" || { echo "::error::$file: not from commit $GITHUB_SHA"; exit 1; }
+            grep -q '<license type="expression">Apache-2.0</license>' <<< "$nuspec" || { echo "::error::$file: not Apache-2.0"; exit 1; }
             if [ "$package" = Fuju.Material ]; then
-              echo "$nuspec" | grep -q '<readme>material/README.md</readme>' || { echo "::error::$file: no readme"; exit 1; }
+              grep -q '<readme>material/README.md</readme>' <<< "$nuspec" || { echo "::error::$file: no readme"; exit 1; }
               same "$file" LICENSE LICENSE
               same "$file" NOTICE NOTICE
               same "$file" material/README.md src/Fuju.Material/README.md
               same "$file" material/MaterialTokens.md src/Fuju.Material/Docs/MaterialTokens.md
               same "$file" material/THIRD-PARTY-NOTICES.md src/Fuju.Material/THIRD-PARTY-NOTICES.md
             else
-              echo "$nuspec" | grep -q '<readme>material-icons/README.md</readme>' || { echo "::error::$file: no readme"; exit 1; }
+              grep -q '<readme>material-icons/README.md</readme>' <<< "$nuspec" || { echo "::error::$file: no readme"; exit 1; }
               same "$file" material-icons/README.md src/Fuju.Icons.Material/README.md
               same "$file" material-icons/THIRD-PARTY-NOTICES.md src/Fuju.Icons.Material/THIRD-PARTY-NOTICES.md
               same "$file" material-icons/LICENSE-MATERIAL-SYMBOLS.txt src/Fuju.Icons.Material/LICENSE-MATERIAL-SYMBOLS.txt
@@ -117,16 +117,16 @@ jobs:
               while read -r id version; do
                 version=${version#[}; version=${version%%,*}; version=${version%]}; version=${version%)}
                 lower=$(echo "$id" | tr '[:upper:]' '[:lower:]')
-                curl -sf "https://api.nuget.org/v3-flatcontainer/$lower/index.json" | grep -qi "\"$version\"" \
+                grep -qi "\"$version\"" <<< "$(curl -sf "https://api.nuget.org/v3-flatcontainer/$lower/index.json")" \
                   || { echo "::error::$file: depends on $id $version, which nuget.org does not have"; exit 1; }
                 echo "Dependency $id $version is on nuget.org"
               done
             mkdir ../pdb
             unzip -q "$package.$VERSION.snupkg" '*.pdb' -d ../pdb
-            for pdb in $(find ../pdb -name '*.pdb'); do
+            while read -r pdb; do
               grep -aq "raw.githubusercontent.com/eimsound/Fuju.Material/$GITHUB_SHA/\*" "$pdb" || { echo "::error::$pdb has no source link to the commit"; exit 1; }
               ! grep -aqE '/home/runner/|/Users/runner/|[A-Z]:\\a\\' "$pdb" || { echo "::error::$pdb holds a build machine's path"; exit 1; }
-            done
+            done < <(find ../pdb -name '*.pdb')
             rm -r ../pdb
           done
           rm ../expected.txt ../actual.txt
