@@ -17,6 +17,63 @@ public sealed class MaterialTimePickerTests
     public void Cleanup() => AppTheme.ReducesMotion = null;
 
     [TestMethod]
+    public void TheVerticalClockLaysItsReadoutOutAsVerticalClockDisplayDoes()
+    {
+        foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
+        {
+            var state = new MaterialTimePickerState(new TimeOnly(9, 5));
+            MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
+            using UITest ui = UITest.Mount(() => Column(picker).Direction(direction), new Size(420, 520));
+            ui.RunUntilIdle();
+            Rect hour = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-segment-hour"));
+            Rect separator = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-clock-separator"));
+            Rect minute = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-segment-minute"));
+            Rect am = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-period-clock-visual-am"));
+            Rect pm = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-period-clock-visual-pm"));
+            Rect dial = UITest.BoundsOf(picker.ClockFace);
+            string at = direction.ToString();
+
+            Rect hourText = UITest.BoundsOf(ui.FindAllContainingText("09").Single());
+            Assert.IsTrue(hour.Contains(new Point(hourText.X + hourText.Width / 2, hourText.Y + hourText.Height / 2)),
+                "the readout shows the hour with two digits, as toLocalString(minDigits = 2) does");
+            Assert.AreEqual((24f, 80f), (separator.Width, separator.Height), $"DisplaySeparator is 24 by the selector's 80 ({at})");
+            Assert.AreEqual(hour.Right, separator.X, $"no gap before the separator ({at})");
+            Assert.AreEqual(separator.Right, minute.X, $"no gap after it, and the hour stays on the left ({at})");
+            Assert.AreEqual(hour.Y, am.Y, $"the period keeps to the numbers' top ({at})");
+            Assert.AreEqual(80f, pm.Bottom - am.Y, $"the period is 80 tall, as the numbers are ({at})");
+            if (direction == LayoutDirection.LeftToRight)
+                Assert.AreEqual(4f, am.X - minute.Right, "PeriodTogglePaddingSmall separates the period from the numbers");
+            else
+                Assert.AreEqual(4f, hour.X - am.Right, "the period moves to the numbers' start side in right-to-left text");
+            Assert.AreEqual(36f, dial.Y - hour.Bottom, $"ClockDisplayBottomMargin separates the readout from the dial ({at})");
+            Assert.AreEqual(256f, dial.Width, $"the vertical picker's dial is ClockDialContainerSize ({at})");
+        }
+    }
+
+    [TestMethod]
+    public void AWidePageGetsTheHorizontalClockWithItsPeriodUnderTheNumbers()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(15, 5));
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
+        using UITest ui = UITest.Mount(() => Column(picker), new Size(720, 520));
+        ui.RunUntilIdle();
+        Rect hour = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-segment-hour"));
+        Rect minute = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-segment-minute"));
+        Rect am = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-period-clock-visual-am"));
+        Rect pm = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-period-clock-visual-pm"));
+        Rect dial = UITest.BoundsOf(picker.ClockFace);
+
+        Assert.AreEqual(16f, am.Y - hour.Bottom, "VibrantPeriodToggleLargePadding puts the period under the numbers");
+        Assert.AreEqual(hour.X, am.X, "the column keeps the period to the numbers' start");
+        Assert.AreEqual((106f, 38f), (am.Width, am.Height), "each item is half of the 216 by 38 toggle less the gap");
+        Assert.AreEqual(4f, pm.X - am.Right);
+        Assert.AreEqual(minute.Right, pm.Right, "the horizontal toggle is as wide as the numbers");
+        Assert.AreEqual(36f, dial.X - minute.Right, "ClockDisplayBottomMargin separates the readout from the dial");
+        float readoutHeight = pm.Bottom - hour.Y;
+        Assert.AreEqual(dial.Y + dial.Height / 2, hour.Y + readoutHeight / 2, 0.5f, "the row centres the readout on the dial");
+    }
+
+    [TestMethod]
     public void InvalidHourShowsAccessibleRangeErrorAndCanBeCorrectedWithoutLosingEditorFocus()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 15), false);
@@ -275,7 +332,7 @@ public sealed class MaterialTimePickerTests
         Assert.IsTrue(ui.Focus(picker.HourInput));
         ui.Window.Press(Key.End);
         ui.RunUntilIdle(); ui.RunAnimations(); ui.RunUntilIdle();
-        Assert.AreEqual("9", picker.HourInput.Text);
+        Assert.AreEqual("09", picker.HourInput.Text, "TimeInputImpl shows the hour with two digits");
         Assert.IsTrue(picker.HourInput.IsFocused);
         Assert.AreEqual(picker.HourInput.Selection.Caret, picker.HourInput.Selection.Anchor);
         Image focused = ui.Capture();
@@ -394,8 +451,8 @@ public sealed class MaterialTimePickerTests
         Node am = ui.FindByTestId("time-picker-period-clock-visual-am");
         Node pm = ui.FindByTestId("time-picker-period-clock-visual-pm");
         Rect amBounds = UITest.BoundsOf(am), pmBounds = UITest.BoundsOf(pm);
-        int x = (int)MathF.Min(amBounds.X, pmBounds.X) - 2;
-        int y = (int)MathF.Min(amBounds.Y, pmBounds.Y) - 2;
+        int x = Math.Max(0, (int)MathF.Min(amBounds.X, pmBounds.X) - 2);
+        int y = Math.Max(0, (int)MathF.Min(amBounds.Y, pmBounds.Y) - 2);
         int w = (int)MathF.Max(amBounds.Right, pmBounds.Right) - x + 2;
         int h = (int)MathF.Max(amBounds.Bottom, pmBounds.Bottom) - y + 2;
         Image Period(Image shot) => shot.Crop(x, y, w, h);
@@ -683,14 +740,20 @@ public sealed class MaterialTimePickerTests
                 string prefix = mode == 0 ? "clock" : "input";
                 Rect am = UITest.BoundsOf(ui.FindByTestId<Node>($"time-picker-period-{prefix}-am"));
                 Rect pm = UITest.BoundsOf(ui.FindByTestId<Node>($"time-picker-period-{prefix}-pm"));
-                Assert.AreEqual((52f, 48f), (am.Width, am.Height), $"AM target in {direction}, {viewport}, {prefix}");
-                Assert.AreEqual((52f, 48f), (pm.Width, pm.Height), $"PM target in {direction}, {viewport}, {prefix}");
-                Assert.AreEqual(4f, pm.Y - am.Bottom, $"targets stay adjacent and non-overlapping in {direction}, {viewport}, {prefix}");
+                // A clock too narrow for the readout's row puts the pair side by side under the numbers.
+                bool sideBySide = prefix == "clock" && viewport.Width < 272;
+                float itemWidth = sideBySide ? 106 : 52;
+                Assert.AreEqual((itemWidth, 48f), (am.Width, am.Height), $"AM target in {direction}, {viewport}, {prefix}");
+                Assert.AreEqual((itemWidth, 48f), (pm.Width, pm.Height), $"PM target in {direction}, {viewport}, {prefix}");
+                if (sideBySide)
+                    Assert.AreEqual(4f, MathF.Abs(pm.X - am.X) - itemWidth, $"targets stay adjacent and non-overlapping in {direction}, {viewport}");
+                else
+                    Assert.AreEqual(4f, pm.Y - am.Bottom, $"targets stay adjacent and non-overlapping in {direction}, {viewport}, {prefix}");
                 Assert.IsTrue(am.X >= 0 && am.Right <= viewport.Width && pm.X >= 0 && pm.Right <= viewport.Width,
                     $"period targets fit viewport {viewport}: AM={am}, PM={pm}");
                 ui.Window.Click(new Point(am.X + am.Width / 2, am.Bottom - 1));
                 Assert.AreEqual(9, state.Time.Hour, $"AM bottom-edge click in {direction}, {viewport}, {prefix}");
-                ui.Window.Click(new Point(pm.X + pm.Width / 2, pm.Y + 1));
+                ui.Window.Click(new Point(pm.X + pm.Width / 2, sideBySide ? pm.Bottom - 1 : pm.Y + 1));
                 Assert.AreEqual(21, state.Time.Hour, $"PM top-edge click in {direction}, {viewport}, {prefix}; AM=({am.X},{am.Y},{am.Width},{am.Height}), PM=({pm.X},{pm.Y},{pm.Width},{pm.Height}), result={state.Time:HH:mm}");
             }
         }

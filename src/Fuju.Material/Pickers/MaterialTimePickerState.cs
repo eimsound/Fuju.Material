@@ -82,7 +82,8 @@ public sealed class MaterialTimePickerState
         int hour = _time.Value.Hour % 12 + (pm ? 12 : 0);
         SetTime(new TimeOnly(hour, _time.Value.Minute));
     }
-    internal string FormatHour(TimeOnly t) => FormatDigits(Use24HourClock ? t.Hour : (t.Hour % 12 == 0 ? 12 : t.Hour % 12), Use24HourClock ? 2 : 1);
+    // Source: TimePicker.kt shows the hour with toLocalString(minDigits = 2) on either clock, in the readout and the field.
+    internal string FormatHour(TimeOnly t) => FormatDigits(Use24HourClock ? t.Hour : (t.Hour % 12 == 0 ? 12 : t.Hour % 12), 2);
     internal string FormatDigits(int value, int minimumDigits) => FormatWithDigits(value, minimumDigits, Culture.NumberFormat.NativeDigits);
     internal static string FormatWithDigits(int value, int minimumDigits, string[] nativeDigits)
     {

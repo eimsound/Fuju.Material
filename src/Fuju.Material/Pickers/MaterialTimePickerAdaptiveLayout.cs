@@ -1,67 +1,103 @@
-
 namespace Fuju.Material;
 
-/// <summary>The dial page: the time header beside or above the dial, with the form toggle under both.</summary>
+/// <summary>
+/// The clock page: VerticalTimePicker's readout over the dial, or HorizontalTimePicker's readout beside it, with the
+/// picker's own form toggle under either when it shows one.
+/// </summary>
 internal sealed class MaterialTimePickerAdaptiveLayout : Layout
 {
-    private const float HeaderDialGap = 16;
-    private const float ToggleGap = 8;
+    // Source: TimePicker.kt. ClockDisplayBottomMargin separates the readout from the dial in both forms (as a height in the
+    // vertical picker and as a width in the horizontal one); ClockFaceBottomMargin follows the vertical picker's dial.
+    private const float DisplayDialGap = 36;
+    private const float DialBottomMargin = 24;
+    // Source: ClockFaceSizeModifier. The horizontal picker's dial is 256 when it is offered TimePickerMaxHeight, 238 when it
+    // is offered TimePickerMidHeight and ClockDialMinContainerSize below that.
+    private const float MaxHeightForFullDial = 384;
+    private const float MidHeightForMidDial = 330;
+    private const float MidDialSize = 238;
+    private const float MinDialSize = 200;
 
-    private readonly Node _header;
-    private readonly Node _dial;
-    private readonly Node _toggle;
+    private readonly MaterialTimePickerClockHeaderLayout _header;
+    private readonly bool _hasToggle;
 
-    public MaterialTimePickerAdaptiveLayout(Node header, Node dial, Node toggle)
+    public MaterialTimePickerAdaptiveLayout(MaterialTimePickerClockHeaderLayout header, Node dial, Node? toggle)
     {
         _header = header;
-        _dial = dial;
-        _toggle = toggle;
+        _hasToggle = toggle is not null;
         AddChild(header);
         AddChild(dial);
-        AddChild(toggle);
+        if (toggle is not null)
+            AddChild(toggle);
     }
+
+    /// <summary>Whether the last layout chose the horizontal picker.</summary>
+    internal bool IsHorizontal { get; private set; }
 
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        float maxWidth = constraints.HasBoundedWidth ? constraints.MaxWidth : 640;
+        float maxWidth = constraints.HasBoundedWidth ? constraints.MaxWidth : float.PositiveInfinity;
         float maxHeight = constraints.HasBoundedHeight ? constraints.MaxHeight : float.PositiveInfinity;
         LayoutChild header = children[0];
         LayoutChild dial = children[1];
-        LayoutChild toggle = children[2];
-        header.Measure(Constraints.Loose(new Size(maxWidth, 220)));
-        dial.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.DialSize, MaterialTimePickerTokens.DialSize)));
-        toggle.Measure(Constraints.Loose(new Size(maxWidth, 48)));
+        Size toggle = _hasToggle ? children[2].Measure(Constraints.Loose(new Size(maxWidth, float.PositiveInfinity))) : default;
+        // Ours: the toggle sits under the picker, after the vertical picker's bottom margin; Compose's picker has none, and
+        // its dialog puts the toggle in its actions.
+        float toggleBlock = _hasToggle ? DialBottomMargin + toggle.Height : 0;
 
-        bool sideBySide = maxWidth >= header.Size.Width + HeaderDialGap + dial.Size.Width;
-        if (sideBySide)
+        // Ours: TimePickerDefaults.layoutType follows the screen's orientation. Here the picker is horizontal when it is
+        // offered the horizontal form's width and no more height than width, as a landscape window or a page that scrolls
+        // offers it.
+        _header.Horizontal = true;
+        header.Measure(Constraints.Loose(new Size(float.PositiveInfinity, float.PositiveInfinity)));
+        bool horizontal = maxWidth >= header.Size.Width + DisplayDialGap + MinDialSize
+            && (float.IsPositiveInfinity(maxHeight) || maxWidth > maxHeight);
+        IsHorizontal = horizontal;
+        if (horizontal)
         {
-            // Ours: a short page shrinks the dial to the height left above the toggle, as the stacked page does, rather
-            // than drawing past the page's bottom.
-            float roomForDial = MathF.Max(0, maxHeight - ToggleGap - toggle.Size.Height);
-            if (dial.Size.Height > roomForDial)
-                dial.Measure(Constraints.Loose(new Size(roomForDial, roomForDial)));
-            float contentWidth = header.Size.Width + HeaderDialGap + dial.Size.Width;
+            float pickerHeight = maxHeight - toggleBlock;
+            float side = pickerHeight >= MaxHeightForFullDial ? MaterialTimePickerTokens.DialSize
+                : pickerHeight >= MidHeightForMidDial ? MidDialSize
+                : MinDialSize;
+            // Ours: a page shorter than the smallest dial, or too narrow for the readout and the full dial, shrinks the
+            // dial to what is left rather than drawing past it.
+            side = MathF.Max(0, MathF.Min(side, MathF.Min(pickerHeight, maxWidth - header.Size.Width - DisplayDialGap)));
+            dial.Measure(Constraints.Tight(new Size(side, side)));
+            float contentWidth = header.Size.Width + DisplayDialGap + dial.Size.Width;
             float upperHeight = MathF.Max(header.Size.Height, dial.Size.Height);
-            float width = MathF.Max(contentWidth, toggle.Size.Width);
-            float height = upperHeight + ToggleGap + toggle.Size.Height;
-            Size size = constraints.Constrain(new Size(width, height));
+            float width = MathF.Max(contentWidth, toggle.Width);
+            Size size = constraints.Constrain(new Size(width, upperHeight + toggleBlock));
             float left = (size.Width - contentWidth) / 2;
+            // HorizontalTimePicker centres both vertically in its row.
             header.Place(left, (upperHeight - header.Size.Height) / 2);
-            dial.Place(left + header.Size.Width + HeaderDialGap, (upperHeight - dial.Size.Height) / 2);
-            toggle.Place((size.Width - toggle.Size.Width) / 2, upperHeight + ToggleGap);
+            dial.Place(left + header.Size.Width + DisplayDialGap, (upperHeight - dial.Size.Height) / 2);
+            if (_hasToggle)
+                children[2].Place((size.Width - toggle.Width) / 2, upperHeight + DialBottomMargin);
             return size;
         }
 
-        float availableDial = MathF.Max(0, maxHeight - header.Size.Height - toggle.Size.Height - HeaderDialGap - ToggleGap);
-        float dialSide = MathF.Min(MaterialTimePickerTokens.DialSize, MathF.Min(maxWidth, availableDial));
-        dial.Measure(Constraints.Loose(new Size(dialSide, dialSide)));
-        float stackedWidth = MathF.Max(header.Size.Width, MathF.Max(dial.Size.Width, toggle.Size.Width));
-        float stackedHeight = header.Size.Height + HeaderDialGap + dial.Size.Height + ToggleGap + toggle.Size.Height;
+        _header.Horizontal = false;
+        header.Measure(Constraints.Loose(new Size(float.PositiveInfinity, float.PositiveInfinity)));
+        if (header.Size.Width > maxWidth)
+        {
+            // Ours: a page too narrow for VerticalClockDisplay's row takes HorizontalClockDisplay's column, which is as wide
+            // as the numbers alone, rather than drawing the period past the page's edge.
+            _header.Horizontal = true;
+            header.Measure(Constraints.Loose(new Size(float.PositiveInfinity, float.PositiveInfinity)));
+        }
+        // Ours: a page too short or too narrow for ClockDialContainerSize shrinks the dial rather than drawing past it.
+        float room = maxHeight - header.Size.Height - DisplayDialGap - DialBottomMargin - toggle.Height;
+        float dialSide = MathF.Max(0, MathF.Min(MaterialTimePickerTokens.DialSize, MathF.Min(maxWidth, room)));
+        dial.Measure(Constraints.Tight(new Size(dialSide, dialSide)));
+        float stackedWidth = MathF.Max(header.Size.Width, MathF.Max(dial.Size.Width, toggle.Width));
+        float dialY = header.Size.Height + DisplayDialGap;
+        float stackedHeight = dialY + dial.Size.Height + DialBottomMargin + toggle.Height;
         Size stacked = constraints.Constrain(new Size(stackedWidth, stackedHeight));
+        // VerticalTimePicker centres its children horizontally.
         header.Place((stacked.Width - header.Size.Width) / 2, 0);
-        dial.Place((stacked.Width - dial.Size.Width) / 2, header.Size.Height + HeaderDialGap);
-        toggle.Place((stacked.Width - toggle.Size.Width) / 2, header.Size.Height + HeaderDialGap + dial.Size.Height + ToggleGap);
+        dial.Place((stacked.Width - dial.Size.Width) / 2, dialY);
+        if (_hasToggle)
+            children[2].Place((stacked.Width - toggle.Width) / 2, dialY + dial.Size.Height + DialBottomMargin);
         return stacked;
     }
 }
