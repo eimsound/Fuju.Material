@@ -15,8 +15,9 @@ namespace Fuju.Material;
 /// <para>
 /// <see cref="Over"/> keeps the colour's own alpha and multiplies it by the state's, which is what Compose's
 /// <c>Color.copy(alpha = alpha * state)</c> does. The renderer then blends the translucent result over the pixels
-/// already drawn, so a state layer over an image or another colour shows it through. <see cref="MaterialRipple"/> draws
-/// its state layer and ripple this way.
+/// already drawn, so a state layer over an image or another colour shows it through. <see cref="MaterialRipple"/>
+/// composites its state layer and ripple the same way, but replaces the content colour's alpha with the state's, as
+/// material3-ripple's <c>color.copy(alpha = alpha)</c> does.
 /// </para>
 /// </remarks>
 public static class MaterialStateLayer

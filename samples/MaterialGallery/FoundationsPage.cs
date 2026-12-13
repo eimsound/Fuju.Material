@@ -7,7 +7,7 @@ using Icons = Fuju.MaterialIcons.Outlined;
 
 namespace MaterialGallery;
 
-/// <summary>The design foundations the components draw with: colour roles, the type scale and the icon set.</summary>
+/// <summary>The design foundations the components draw with: colour roles, the shared interaction indication, the type scale and the icon set.</summary>
 sealed partial class FoundationsPage : Component
 {
     private static readonly (string Name, ColorToken Fill)[] Roles =
@@ -64,6 +64,13 @@ sealed partial class FoundationsPage : Component
             "Every role carries the content colour it pairs with. The page's theme is dynamic, so these change with the "
                 + "system accent; the same roles resolve to the baseline palette when dynamic colour is off."),
 
+        Example("Interaction",
+            Row(BoundedRipple(), UnboundedRipple()).Gap(40).AlignItems(Align.Center),
+            "The shared indication: a hover or focus layer and a press ripple in the content colour, over the surface. "
+                + "The first is bounded: its ripple starts where the pointer went down and is clipped to the shape. The "
+                + "second is unbounded with a 20 px radius, as a checkbox's is: it starts at the centre and is drawn "
+                + "past the 24 px icon it wraps."),
+
         Example("Type scale",
             Column(Type.Select(type => Row(
                     Text(type.Name).TextStyle(MaterialTypography.LabelMedium)
@@ -76,6 +83,22 @@ sealed partial class FoundationsPage : Component
         Example("Icons",
             Wrap(Glyphs.Select(glyph => IconTile(glyph.Name, glyph.Icon)).ToArray()).Gap(10, 10),
             "Material Symbols are 24 px vector paths; every control that takes an icon accepts one of these."));
+
+    private static Node BoundedRipple() =>
+        new MaterialRipple(MaterialColors.OnSecondaryContainer, MaterialCorners.Medium)
+            .Wrap(Stack(Text("Bounded").TextStyle(MaterialTypography.LabelLarge)).Padding(new Insets(32, 20)))
+            .Background(MaterialColors.SecondaryContainer)
+            .Foreground(MaterialColors.OnSecondaryContainer)
+            .CornerRadius(MaterialCorners.Medium)
+            .Clickable(static () => { });
+
+    private static Node UnboundedRipple() =>
+        Stack(new MaterialRipple(MaterialColors.Primary) { Bounded = false, Radius = 20 }
+                .Wrap(Icon(Icons.Star).Width(24).Height(24))
+                .Foreground(MaterialColors.Primary)
+                .Clickable(static () => { })
+                .AccessibleName("Unbounded ripple"))
+            .Width(48).Height(48).AlignItems(Align.Center);
 
     private static Node Pair(string name, ColorToken fill) =>
         MaterialUI.Surface(

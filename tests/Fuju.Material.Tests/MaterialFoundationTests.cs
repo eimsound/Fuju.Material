@@ -418,4 +418,119 @@ public sealed class MaterialFoundationTests
         ui.RunAnimations();
         AssertPixel(Color.White, ui.Capture()[1, 24], "the ring animates out");
     }
+
+    private static Node Driven(MaterialRipple ripple, float size, out Node root)
+    {
+        StackLayout stack = Stack().Width(80).Height(80).AlignItems(Align.Center);
+        Node surface = ripple.Wrap(Stack().Width(size).Height(size), stack);
+        stack.Add(surface);
+        stack.Background(Color.White).Clickable(Noop).TestId("root");
+        root = stack;
+        return surface;
+    }
+
+    [TestMethod]
+    public void APressThatStartsWhileAnotherIsHeldEndsIt()
+    {
+        // Source: material3-ripple, ripple/CommonRipple.kt, CommonRippleNode.addRipple: "Finish existing ripples".
+        var ripple = new MaterialRipple(Red, MaterialCorners.None);
+        Driven(ripple, 80, out Node root);
+        using var ui = UITest.Mount(() => Column(root).Background(Color.White).Theme(MaterialTheme.Light), new Size(80, 80));
+
+        ui.RunUntilIdle();
+        ripple.Press(new Point(40, 40));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+        ripple.Press(new Point(40, 40));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+        // One 0.10 ripple over white is 230; two held together would be 1 - 0.9 * 0.9 = 0.19, 207.
+        Assert.AreEqual(230, ui.Capture()[40, 40].G, 1, "the first press was ended when the second started");
+    }
+
+    [TestMethod]
+    public void TheLayersTakeTheirAlphaFromTheStateAloneWhateverTheContentColoursOwn()
+    {
+        // Source: material3-ripple, ripple/Ripple.kt, RippleNode.drawStateLayers: config.color().copy(alpha = alpha).
+        ColorToken translucent = ColorToken.Define(Color.Rgb(255, 0, 0).WithAlpha(0.5f), Color.Rgb(255, 0, 0).WithAlpha(0.5f));
+        var ripple = new MaterialRipple(translucent, MaterialCorners.None);
+        Node button = ripple.Wrap(Stack().Width(80).Height(48)).Background(Color.White).Clickable(Noop);
+        using var ui = UITest.Mount(() => Column(button).Background(Color.White).Theme(MaterialTheme.Light), new Size(80, 48));
+
+        ui.Hover(button);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(235, ui.Capture()[40, 24].G, 1, "the hover layer is 0.08 of the hue, not 0.08 of its 0.5");
+
+        ui.Window.Move(new Point(40, 24));
+        ui.Window.Down(new Point(40, 24));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+        Assert.AreEqual(212, ui.Capture()[40, 24].G, 1, "and the ripple is 0.10 of it over that");
+    }
+
+    [TestMethod]
+    public void TheInsetRingIsAWholePixelWideFromItsFirstFrame()
+    {
+        // Source: material3-ripple, ripple/Border.kt, BorderLogic.strokeWidthPx and strokeInsetPx round up to whole pixels.
+        using var insetRing = InsetFocusRing.Use();
+        var ripple = new MaterialRipple(Red, MaterialCorners.None);
+        Node button = ripple.Wrap(Stack().Width(80).Height(48)).Background(Color.White).Clickable(Noop);
+        Theme focusTheme = MaterialTheme.Light.With(b => b.Set(MaterialColors.OnSecondary, Color.Black));
+        using var ui = UITest.Mount(() => Column(button).Background(Color.White).Theme(focusTheme), new Size(80, 48));
+
+        ui.Tab();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(8));
+        Image image = ui.Capture();
+        AssertPixel(MaterialTheme.Light.Get(MaterialColors.Secondary), image[0, 24], "the outer band is one whole pixel");
+        AssertPixel(Color.Black, image[1, 24], "the inner band is one whole pixel, one pixel in");
+        AssertPixel(Color.White, image[2, 24], "and nothing is further in yet");
+    }
+
+    [TestMethod]
+    public void AnUnboundedRippleStartsAtTheCentreAndIsNotClippedToTheSurface()
+    {
+        // Source: material3-ripple, ripple/CommonRipple.kt, addRipple (the origin is null when unbounded) and
+        // ripple/RippleAnimation.kt, draw (no clipRect when unbounded); ripple/Ripple.kt, drawStateLayers likewise.
+        var ripple = new MaterialRipple(Red, MaterialCorners.None) { Bounded = false, Radius = 30 };
+        Driven(ripple, 40, out Node root); // the 40 px surface is at 20..60 of the 80 px root
+        using var ui = UITest.Mount(() => Column(root).Background(Color.White).Theme(MaterialTheme.Light), new Size(80, 80));
+
+        ui.Hover(root);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Image hovered = ui.Capture();
+        Assert.AreEqual(235, hovered[40, 40].G, 1, "the state layer at the centre");
+        Assert.AreEqual(235, hovered[14, 40].G, 1, "and 26 px from it, past the surface's edge, inside the 30 px radius");
+        Assert.AreEqual(235, hovered[21, 21].G, 1, "a square surface's corner is inside the circle");
+        AssertPixel(Color.White, hovered[6, 40], "34 px from the centre is outside the circle");
+        ui.Unhover();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+
+        ripple.Press(new Point(2, 2));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(8));
+        Image started = ui.Capture();
+        // The start radius is 0.3 * 40 = 12 px about the centre, whatever the press point.
+        Assert.IsTrue(started[40, 40].G < 255, "the ripple starts at the centre");
+        AssertPixel(Color.White, started[23, 23], "not at the press point");
+
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+        Image grown = ui.Capture();
+        Assert.AreEqual(230, grown[14, 40].G, 1, "it grows to the given radius, past the surface");
+        AssertPixel(Color.White, grown[6, 40], "and no further");
+    }
+
+    [TestMethod]
+    public void InvalidateOverlaysRepaintsAShapeThatMovedWithoutATrackedRead()
+    {
+        float radius = 24;
+        var ripple = new MaterialRipple(Red) { Shape = () => new CornerRadii(radius) };
+        Node button = ripple.Wrap(Stack().Width(80).Height(48)).Background(Color.White).Clickable(Noop);
+        using var ui = UITest.Mount(() => Column(button).Background(Color.White).Theme(MaterialTheme.Light), new Size(80, 48));
+
+        ui.Hover(button);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        AssertPixel(Color.White, ui.Capture()[1, 1], "the state layer is clipped by the rounded corner");
+
+        radius = 0;
+        ripple.InvalidateOverlays();
+        ui.RunUntilIdle();
+        Assert.AreEqual(235, ui.Capture()[1, 1].G, 1, "the squared corner is covered once the overlays are repainted");
+    }
 }

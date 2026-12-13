@@ -41,7 +41,10 @@ namespace Fuju.Material;
 /// <c>FastOutSlowInEasing</c>; its alpha fades in over 75 ms and out over 150 ms, both linear. A release or cancellation
 /// keeps its full alpha until that 225 ms growth finishes, then fades it out over 150 ms; a tap therefore shows its
 /// ripple at full strength while it grows. Each press has its own ripple, so a rapid second press does not cancel the
-/// first one's exit. Both are clipped to the live shape: its rounded rectangle, or its polygon (<see cref="Polygon"/>).
+/// first one's exit, and a press that starts while another is still held ends that one. Both are clipped to the live
+/// shape: its rounded rectangle, or its polygon (<see cref="Polygon"/>). An unbounded ripple (<see cref="Bounded"/>,
+/// <see cref="Radius"/>) starts at the centre instead and is not clipped. The ripple and the state layer take their
+/// hue from the content colour and their alpha from the state alone, as Compose's <c>color.copy(alpha = alpha)</c> does.
 /// </para>
 /// <para>
 /// <b>The state layer and focus ring.</b> The state layer is the resolved content role at its animated alpha
@@ -72,29 +75,33 @@ namespace Fuju.Material;
 public sealed class MaterialRipple
 {
     private Func<CornerRadii>? _shape;
-    // Source: androidx.compose.material3 1.5.0, material3-ripple/src/commonMain/.../RippleAnimation.kt: 225 ms for
-    // the radius with Compose's FastOutSlowInEasing, 75 ms fade in and 150 ms fade out, both linear, a start radius of
-    // 30 % of the longer side, and 10 dp beyond half the diagonal for a bounded ripple.
-    private static readonly Motion RadiusMotion = Motion.Milliseconds(225, MaterialMotion.Legacy); // Source: RippleAnimation.kt, RadiusDuration and FastOutSlowInEasing.
-    private static readonly Motion CenterMotion = Motion.Milliseconds(225, Easing.Linear); // Source: RippleAnimation.kt, RadiusDuration.
-    private static readonly Motion FadeInMotion = Motion.Milliseconds(75, Easing.Linear); // Source: RippleAnimation.kt, FadeInDuration.
-    private static readonly Motion FadeOutMotion = Motion.Milliseconds(150, Easing.Linear); // Source: RippleAnimation.kt, FadeOutDuration.
+    private readonly float? _radius;
+    // The ripple material3 1.5.0 draws is the material3-ripple artifact's (androidx.compose.material3.ripple, 1.5.0), not
+    // material-ripple's: "material3-ripple" below names its files, and "Ripple.kt" alone is material3's own.
+    // Source: material3-ripple, ripple/RippleAnimation.kt: 225 ms for the radius with Compose's FastOutSlowInEasing, 75 ms
+    // fade in and 150 ms fade out, both linear, a start radius of 30 % of the longer side, and 10 dp beyond half the
+    // diagonal for a bounded ripple.
+    // Ours: the animations take Fuju's clock, so they snap where the system asks for reduced motion.
+    private static readonly Motion RadiusMotion = Motion.Milliseconds(225, MaterialMotion.Legacy); // Source: material3-ripple, ripple/RippleAnimation.kt, RadiusDuration and FastOutSlowInEasing.
+    private static readonly Motion CenterMotion = Motion.Milliseconds(225, Easing.Linear); // Source: material3-ripple, ripple/RippleAnimation.kt, RadiusDuration.
+    private static readonly Motion FadeInMotion = Motion.Milliseconds(75, Easing.Linear); // Source: material3-ripple, ripple/RippleAnimation.kt, FadeInDuration.
+    private static readonly Motion FadeOutMotion = Motion.Milliseconds(150, Easing.Linear); // Source: material3-ripple, ripple/RippleAnimation.kt, FadeOutDuration.
 
-    // Source: androidx.compose.material3 1.5.0, material3-ripple/Ripple.kt: incomingStateLayerAnimationSpecFor and
+    // Source: material3-ripple, ripple/Ripple.kt: incomingStateLayerAnimationSpecFor and
     // outgoingStateLayerAnimationSpecFor. A hover enters and leaves over the default 15 ms; a focus enters over 45 ms
     // and leaves over the default 15 ms; both linear.
-    private static readonly Motion HoverStateMotion = Motion.Milliseconds(15, Easing.Linear); // Source: Ripple.kt, DefaultTweenSpec.
-    private static readonly Motion FocusStateInMotion = Motion.Milliseconds(45, Easing.Linear); // Source: Ripple.kt, FocusInteraction.Focus.
-    private static readonly Motion StateOutMotion = Motion.Milliseconds(15, Easing.Linear); // Source: Ripple.kt, DefaultTweenSpec.
+    private static readonly Motion HoverStateMotion = Motion.Milliseconds(15, Easing.Linear); // Source: material3-ripple, ripple/Ripple.kt, DefaultTweenSpec.
+    private static readonly Motion FocusStateInMotion = Motion.Milliseconds(45, Easing.Linear); // Source: material3-ripple, ripple/Ripple.kt, incomingStateLayerAnimationSpecFor(FocusInteraction.Focus).
+    private static readonly Motion StateOutMotion = Motion.Milliseconds(15, Easing.Linear); // Source: material3-ripple, ripple/Ripple.kt, DefaultTweenSpec.
 
-    // Source: androidx.compose.material3 1.5.0, Ripple.kt: the inset ring uses the theme's fast spatial spec to focus
+    // Source: Ripple.kt, DelegatingThemeAwareRippleNode: the inset ring uses the theme's fast spatial spec to focus
     // and fast effects spec to unfocus. This is Fuju.Material's Expressive theme, whose motion scheme is
     // MotionScheme.expressive(): ExpressiveMotionTokens.kt's fast spatial spring is stiffness 800 / damping 0.6 and its
     // fast effects spring is stiffness 3800 / damping 1.
     private static readonly Spring FocusRingIn = MaterialMotion.SpatialFast;
     private static readonly Spring FocusRingOut = MaterialMotion.EffectsFast;
 
-    // Source: androidx.compose.material3 1.5.0, material3-ripple's RippleAnimation.kt.
+    // Source: material3-ripple, ripple/RippleAnimation.kt, BoundedRippleExtraRadius and getRippleStartRadius.
     /// <summary>How much further than half the diagonal a bounded ripple grows, in logical pixels.</summary>
     public const float BoundedExtraRadius = 10;
     /// <summary>The radius a press starts at, as a fraction of the pressed surface's largest dimension.</summary>
@@ -102,8 +109,9 @@ public sealed class MaterialRipple
 
     // Source: androidx.compose.material3 1.5.0, material3/src/commonMain/.../Ripple.kt,
     // RippleDefaults.InsetFocusRingThemeConfiguration: outer stroke at 0 dp, 2 dp wide; inner stroke at 1 dp, 3 dp wide;
-    // outer colour colorScheme.secondary, inner colour colorScheme.onSecondary. RippleNode scales both the inset and the
-    // width of each stroke by the focus interpolation.
+    // outer colour colorScheme.secondary, inner colour colorScheme.onSecondary (DelegatingThemeAwareRippleNode).
+    // material3-ripple's RippleNode.drawStateLayers scales both the inset and the width of each stroke by the focus
+    // interpolation.
     private const float FocusOuterInset = 0;
     private const float FocusOuterWidth = 2;
     private const float FocusInnerInset = 1;
@@ -222,6 +230,38 @@ public sealed class MaterialRipple
     public MaterialFocusIndicator FocusIndicator { get; init; } = DefaultFocusIndicator;
 
     /// <summary>
+    /// Whether the indication is kept inside the surface, as <c>ripple(bounded = true)</c> is: the default. An unbounded
+    /// one, <c>ripple(bounded = false)</c>, is what a checkbox, a radio button and a switch's thumb use: its press starts
+    /// at the surface's centre wherever the pointer went down, it grows to <see cref="Radius"/> (or to half the surface's
+    /// diagonal, with no extra), and neither it nor the state layer, a circle of that radius about the centre, is clipped,
+    /// so both may be drawn past the surface's bounds.
+    /// </summary>
+    /// <remarks>
+    /// A press still starts at 30 % of the surface's longer side, so the surface the ripple wraps is the node Compose
+    /// puts the indication on. The focus ring keeps following the ripple's shape; Compose's default for a ripple with a
+    /// radius is a rounded rectangle of that corner radius, which a caller gets by giving that radius as the corners.
+    /// Set it before <see cref="Wrap(Node)"/> or <see cref="Wrap(Node, Node)"/>.
+    /// </remarks>
+    public bool Bounded { get; init; } = true;
+
+    /// <summary>
+    /// The radius the press ripple grows to and the state layer's circle has, in logical pixels, as the <c>radius</c> of
+    /// <c>ripple()</c> is; <see langword="null"/>, the default, is half the surface's diagonal, plus
+    /// <see cref="BoundedExtraRadius"/> when <see cref="Bounded"/>.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative or not a number.</exception>
+    public float? Radius
+    {
+        get => _radius;
+        init
+        {
+            if (value is { } radius && !(radius >= 0))
+                throw new ArgumentOutOfRangeException(nameof(value), "The radius must not be negative.");
+            _radius = value;
+        }
+    }
+
+    /// <summary>
     /// Whether the state layer shows the source's hover. A ripple given only a focusable's interactions, as ScrollField's
     /// <c>indication(interactionSource, ripple(focusRingShape))</c> is, sees no hover.
     /// </summary>
@@ -328,14 +368,15 @@ public sealed class MaterialRipple
     /// Starts a press ripple at a point in the surface's coordinates, for a control that drives this ripple itself (see
     /// <see cref="Wrap(Node, Node)"/>). Ignored before the surface is wrapped.
     /// </summary>
-    /// <param name="position">The press point, relative to the drawn surface; it is kept inside the surface's bounds.</param>
+    /// <param name="position">
+    /// The press point, relative to the drawn surface; it is kept inside the surface's bounds. An unbounded ripple
+    /// (<see cref="Bounded"/>) starts at the centre whatever the point.
+    /// </param>
+    /// <remarks>A press that is still held when another starts is ended first, as a release ends it.</remarks>
     public void Press(Point position)
     {
-        if (_control is not { } control)
-            return;
-        Begin(new Point(
-            Math.Clamp(position.X, 0, control.Bounds.Width),
-            Math.Clamp(position.Y, 0, control.Bounds.Height)));
+        if (_control is not null)
+            Begin(position);
     }
 
     /// <summary>Ends a press started with <see cref="Press"/>, fading the ripple out as a release does.</summary>
@@ -352,6 +393,11 @@ public sealed class MaterialRipple
         _hasPointerOrigin = true;
     }
 
+    // Source: Clickable.kt, AbstractClickableNode.onKeyEvent: a key press is a PressInteraction.Press at the node's
+    // centre, and a repeat starts none.
+    // Ours: which keys press is Fuju's clickable behaviour (Space, and Enter, without Control, Alt or Meta), since the
+    // ripple shows the pressed state that behaviour sets; Compose's isEnter also takes NumPadEnter and DirectionCenter
+    // and reads no modifier.
     private void OnKeyDown(KeyEventArgs e)
     {
         if (e.Handled || e.IsRepeat || e.Target != _control)
@@ -374,8 +420,9 @@ public sealed class MaterialRipple
     /// </summary>
     public void InvalidateOverlays()
     {
-        _fill.InvalidatePaint();
-        _feedback.InvalidatePaint();
+        // The canvases are what paint: invalidating the layouts around them repaints nothing of theirs.
+        _fillCanvas.InvalidatePaint();
+        _feedbackCanvas.InvalidatePaint();
     }
 
     /// <summary>
@@ -436,6 +483,11 @@ public sealed class MaterialRipple
     }
 
     /// <summary>Shows the inset focus ring while the control has focus, or hides it when the ring is not in use.</summary>
+    // Source: material3-ripple, ripple/Ripple.kt, RippleNode.onAttach: the ring's interpolation goes to 1 on the focusing
+    // spec when focus arrives and to 0 on the unfocusing spec when it leaves, and snaps to 0 under the opacity form.
+    // Ours: the ring follows focus whatever the state layer shows. RippleNode starts the ring's animation only inside
+    // "currentInteraction != newInteraction", so a focus that leaves while a later hover is still the shown interaction
+    // leaves the ring drawn on a component that has no focus; that is not reproduced.
     private void UpdateFocusRing(bool focus)
     {
         if (FocusIndicator == MaterialFocusIndicator.InsetRing)
@@ -500,16 +552,31 @@ public sealed class MaterialRipple
                 _ripples.RemoveAt(i);
         }
 
+        // Source: material3-ripple, ripple/CommonRipple.kt, CommonRippleNode.addRipple: "Finish existing ripples", so a
+        // press that starts while another is held leaves one ripple at full strength, not two.
+        for (int i = 0; i < _ripples.Count; i++)
+        {
+            if (!_ripples[i].Released)
+                End(_ripples[i]);
+        }
+
+        // Source: material3-ripple, ripple/CommonRipple.kt, addRipple: the origin is the press position for a bounded
+        // ripple and null, which RippleAnimation.draw reads as the centre, for an unbounded one.
+        // Ours: a bounded origin is kept inside the surface, where Compose takes a press in a touch target's margin as
+        // it is; the ripple is clipped to the surface either way.
         var press = new PressState(
-            new Point(
-                Math.Clamp(origin.X, 0, width),
-                Math.Clamp(origin.Y, 0, height)),
+            Bounded
+                ? new Point(Math.Clamp(origin.X, 0, width), Math.Clamp(origin.Y, 0, height))
+                : new Point(width / 2, height / 2),
             control.WindowHost?.Clock);
         press.RadiusPercent.AnimateTo(1, RadiusMotion);
         press.Center.AnimateTo(1, CenterMotion);
         press.Alpha.AnimateTo(1, FadeInMotion);
         press.StartedAt = press.RadiusPercent.Clock?.Now ?? default;
         _ripples.Add(press);
+        // Source: material3-ripple, ripple/CommonRipple.kt, addRipple ends with invalidateDraw(): the new ripple is drawn
+        // whether or not the source's state changed with the press, as it does not when a control calls Press alone.
+        _feedbackCanvas.InvalidatePaint();
     }
 
     private void EndLast()
@@ -584,16 +651,20 @@ public sealed class MaterialRipple
         CornerRadii radii = ResolveRadii(canvas, size);
         MaterialPolygon? polygon = Polygon?.Invoke();
         Color color = canvas.Resolve(ContentColorSource is { } source ? source() : _color);
+        float target = TargetRadius(size);
         if (_ripples.Count > 0)
         {
-            // A path clip is a layer of its own, so a shaped surface opens one only while it has ripples to clip.
-            PushShapeClip(canvas, bounds, radii, polygon);
+            // Source: material3-ripple, ripple/RippleAnimation.kt, draw: a bounded ripple is clipped, an unbounded one is
+            // not. A path clip is a layer of its own, so a shaped surface opens one only while it has ripples to clip.
+            if (Bounded)
+                PushShapeClip(canvas, bounds, radii, polygon);
             for (int i = 0; i < _ripples.Count; i++)
-                DrawRipple(canvas, color, size, _ripples[i]);
-            canvas.PopClip();
+                DrawRipple(canvas, color, size, target, _ripples[i]);
+            if (Bounded)
+                canvas.PopClip();
         }
 
-        DrawStateLayer(canvas, bounds, radii, color, size, polygon);
+        DrawStateLayer(canvas, bounds, radii, color, size, target, polygon);
         float focus = _focusRing.Value;
         if (focus > 0)
         {
@@ -616,41 +687,54 @@ public sealed class MaterialRipple
         canvas.PushClip(path);
     }
 
-    private static void DrawRipple(CanvasContext canvas, Color color, Size size, PressState press)
+    private static void DrawRipple(CanvasContext canvas, Color color, Size size, float target, PressState press)
     {
         float alpha = press.Alpha.Value;
-        // RippleAnimation.kt: the radius grows from 30% of the surface's largest dimension to half its diagonal plus the
-        // bounded extra radius, on the animated percentage, so a press starts at a visible size rather than at a point.
+        // Source: material3-ripple, ripple/RippleAnimation.kt, draw and getRippleStartRadius: the radius grows from 30 %
+        // of the surface's largest dimension to the target radius on the animated percentage, so a press starts at a
+        // visible size rather than at a point.
         float start = MathF.Max(size.Width, size.Height) * StartRadiusRatio;
-        float radius = start + ((EndRadius(size.Width, size.Height) - start) * Math.Clamp(press.RadiusPercent.Value, 0, 1));
+        float radius = start + ((target - start) * Math.Clamp(press.RadiusPercent.Value, 0, 1));
         if (!(alpha > 0) || !(radius > 0))
             return;
         float t = Math.Clamp(press.Center.Value, 0, 1);
         var center = new Point(
             press.Origin.X + ((size.Width / 2) - press.Origin.X) * t,
             press.Origin.Y + ((size.Height / 2) - press.Origin.Y) * t);
-        canvas.FillCircle(center, radius, MaterialStateLayer.Over(color, MaterialStateLayer.Pressed * alpha));
+        canvas.FillCircle(center, radius, Layer(color, MaterialStateLayer.Pressed * alpha));
     }
 
-    private void DrawStateLayer(CanvasContext canvas, Rect bounds, CornerRadii radii, Color color, Size size,
+    // Source: material3-ripple, ripple/CommonRipple.kt, drawRipples, and ripple/Ripple.kt, RippleNode.drawStateLayers:
+    // "config.color().copy(alpha = alpha)". The layer's alpha replaces the content colour's own, so a translucent content
+    // colour gives the same layer an opaque one of that hue does.
+    private static Color Layer(Color color, float alpha) => color.WithAlpha(Math.Clamp(alpha, 0, 1));
+
+    // Source: material3-ripple, ripple/Ripple.kt, RippleNode.drawStateLayers: a circle of the target radius about the
+    // centre, clipped when the ripple is bounded and not otherwise.
+    private void DrawStateLayer(CanvasContext canvas, Rect bounds, CornerRadii radii, Color color, Size size, float target,
         MaterialPolygon? polygon)
     {
         float alpha = _stateAlpha.Value;
         if (!(alpha > 0))
             return;
-        if (polygon is not null)
+        var center = new Point(size.Width / 2, size.Height / 2);
+        if (!Bounded)
         {
-            PathBuilder path = canvas.NewPath();
-            polygon.AddTo(path, bounds);
-            canvas.FillPath(path, MaterialStateLayer.Over(color, alpha));
+            canvas.FillCircle(center, target, Layer(color, alpha));
             return;
         }
 
-        canvas.PushClip(bounds, radii);
-        canvas.FillCircle(
-            new Point(size.Width / 2, size.Height / 2),
-            EndRadius(size.Width, size.Height),
-            MaterialStateLayer.Over(color, alpha));
+        if (polygon is not null && _radius is null)
+        {
+            // The default radius covers the whole surface, so the clipped circle is the shape itself.
+            PathBuilder path = canvas.NewPath();
+            polygon.AddTo(path, bounds);
+            canvas.FillPath(path, Layer(color, alpha));
+            return;
+        }
+
+        PushShapeClip(canvas, bounds, radii, polygon);
+        canvas.FillCircle(center, target, Layer(color, alpha));
         canvas.PopClip();
     }
 
@@ -660,6 +744,12 @@ public sealed class MaterialRipple
     {
         Color outer = canvas.Resolve(MaterialColors.Secondary);
         Color inner = canvas.Resolve(MaterialColors.OnSecondary);
+        float scale = canvas.Scale > 0 ? canvas.Scale : 1;
+        float minDimension = MathF.Min(bounds.Width, bounds.Height);
+        float innerInset = RingInset(FocusInnerInset * progress, scale);
+        float innerWidth = RingWidth(FocusInnerWidth * progress, innerInset, minDimension, scale);
+        float outerInset = RingInset(FocusOuterInset * progress, scale);
+        float outerWidth = RingWidth(FocusOuterWidth * progress, outerInset, minDimension, scale);
         if (polygon is not null)
         {
             // A stroke is centred on the outline and the clip keeps its inner half, so each stroke is twice as wide as the
@@ -668,16 +758,26 @@ public sealed class MaterialRipple
             // the inner inset) paints over, so the two agree wherever the outer colour is opaque, as Secondary is.
             PathBuilder path = canvas.NewPath();
             polygon.AddTo(path, bounds);
-            if (inner.A > 0)
-                canvas.StrokePath(path, inner, (FocusInnerInset + FocusInnerWidth) * 2 * progress);
-            if (outer.A > 0)
-                canvas.StrokePath(path, outer, (FocusOuterInset + FocusOuterWidth) * 2 * progress);
+            if (inner.A > 0 && innerInset + innerWidth > 0)
+                canvas.StrokePath(path, inner, (innerInset + innerWidth) * 2);
+            if (outer.A > 0 && outerInset + outerWidth > 0)
+                canvas.StrokePath(path, outer, (outerInset + outerWidth) * 2);
             return;
         }
 
-        DrawRing(canvas, bounds, radii, FocusInnerInset * progress, FocusInnerWidth * progress, inner);
-        DrawRing(canvas, bounds, radii, FocusOuterInset * progress, FocusOuterWidth * progress, outer);
+        DrawRing(canvas, bounds, radii, innerInset, innerWidth, inner);
+        DrawRing(canvas, bounds, radii, outerInset, outerWidth, outer);
     }
+
+    // Source: material3-ripple, ripple/Border.kt, BorderLogic.strokeInsetPx and strokeWidthPx: the inset and the width are
+    // each rounded up to whole device pixels, and the width is no more than half of what the inset leaves, rounded up. The
+    // ring therefore moves in whole pixels while its spring runs, and is a pixel wide from its first frame.
+    private static float RingInset(float inset, float scale) => MathF.Ceiling(inset * scale) / scale;
+
+    private static float RingWidth(float width, float inset, float minDimension, float scale) =>
+        MathF.Max(0, MathF.Min(
+            MathF.Ceiling(width * scale),
+            MathF.Ceiling(((minDimension - (inset * 2)) * scale) / 2))) / scale;
 
     private static void DrawRing(CanvasContext canvas, Rect bounds, CornerRadii radii, float inset, float width, Color color)
     {
@@ -710,8 +810,10 @@ public sealed class MaterialRipple
         return true;
     }
 
-    private static float EndRadius(float width, float height) =>
-        (MathF.Sqrt((width * width) + (height * height)) / 2) + BoundedExtraRadius;
+    // Source: material3-ripple, ripple/Ripple.kt, RippleNode.updateTargetRadius, and ripple/RippleAnimation.kt,
+    // getRippleEndRadius: the given radius, or half the diagonal, with the extra 10 dp only when bounded.
+    private float TargetRadius(Size size) =>
+        _radius ?? ((MathF.Sqrt((size.Width * size.Width) + (size.Height * size.Height)) / 2) + (Bounded ? BoundedExtraRadius : 0));
 
     private static CornerRadii Deflate(CornerRadii radii, float amount, Size size) =>
         Clamp(
