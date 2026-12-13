@@ -13,15 +13,14 @@ public static class MaterialSnackbarStyles
 {
     private static Style? s_surface;
 
-    // Source: SnackbarTokens.ContainerElevation is level 3 (6 dp). Ours: desktop shadow approximation.
-    /// <summary>The snackbar's surface: the inverse-surface background and the level-3 shadow.</summary>
+    /// <summary>The snackbar's surface: its level 3 shadow.</summary>
     public static Style Surface => s_surface ??= BuildSurface();
 
     private static Style BuildSurface()
     {
-        var shadow = new Elevation(
-            new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), // Ours: ambient shadow approximation.
-            new Shadow(1, 3, new Color(0, 0, 0, 0.15f))); // Ours: directional shadow approximation.
+        // Source: Snackbar.kt, Snackbar: shadowElevation = SnackbarTokens.ContainerElevation, ElevationTokens.Level3
+        // (6 dp). Ours: the shadow that stands for 6 dp is the package's, the one a resting FAB casts at the same level.
+        Elevation shadow = MaterialFabStyles.Level3;
         var style = new Style().Shadow(shadow);
         style.Freeze();
         return style;

@@ -1,3 +1,4 @@
+using Fuju.Graphics;
 using Fuju.Accessibility;
 using Fuju.Input;
 using Fuju.Testing;
@@ -211,5 +212,87 @@ public sealed class MaterialSnackbarTests
         Assert.IsLessThanOrEqualTo(8f, MathF.Abs((actionBounds.Y + actionBounds.Height / 2)
             - (messageBounds.Y + messageBounds.Height / 2)), "the action remains on the message row");
         Assert.IsGreaterThanOrEqualTo(actionBounds.Right, dismissBounds.X, "dismiss follows the action at the trailing edge");
+    }
+
+    [TestMethod]
+    public void TheSnackbarIsLaidOutAsTheLegacyOneRowSnackbar()
+    {
+        MaterialSnackbarHost host = null!;
+        using UITest ui = UITest.Mount(() => Stack(host = new MaterialSnackbarHost()).Theme(MaterialTheme.Light), new Size(800, 240));
+        host.Show("Archived", "Undo", withDismissAction: true);
+        ui.RunUntilIdle();
+
+        TextNode message = ui.FindByText("Archived");
+        Rect surface = UITest.BoundsOf(message.Parent!);
+        Rect text = UITest.BoundsOf(message);
+        Rect action = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Undo").Node!);
+        Rect label = UITest.BoundsOf(ui.FindByText("Undo"));
+        Rect dismiss = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Dismiss").Node!);
+        Assert.AreEqual(616f, surface.Width, 0.01f, "a 600 dp container after the 16 dp start padding, none at the dismiss button's end");
+        Assert.AreEqual(48f, surface.Height, 0.01f, "SnackbarTokens.SingleLineContainerHeight");
+        Assert.AreEqual(92f, surface.X, 0.01f, "centred in the host");
+        Assert.AreEqual(240f - 12f, surface.Bottom, 0.01f, "the snackbar's 12 dp padding");
+        Assert.AreEqual(surface.X + 16, text.X, 0.01f);
+        Assert.AreEqual(40f, dismiss.Width, 0.01f, "an icon button's 40 dp container");
+        Assert.AreEqual(40f, dismiss.Height, 0.01f);
+        Assert.AreEqual(surface.Right - 4, dismiss.Right, 0.01f, "the 48 dp target ends at the snackbar's edge");
+        Assert.AreEqual(dismiss.X - 4, action.Right, 0.01f, "the action sits before the dismiss button's target");
+        Assert.AreEqual(40f, action.Height, 0.01f, "ButtonDefaults.MinHeight");
+        Assert.AreEqual(58f, action.Width, 0.01f, "ButtonDefaults.MinWidth, wider than the label and its 12 dp paddings");
+        Assert.AreEqual(text.Y + text.Height / 2, label.Y + label.Height / 2, 1f, "the label shares the message's baseline");
+    }
+
+    [TestMethod]
+    public void ASnackbarWithoutADismissButtonKeepsEightAtItsEndAndGrowsForASecondLine()
+    {
+        Node one = MaterialUI.Snackbar("Saved", "Undo", () => { });
+        Node two = MaterialUI.Snackbar("A message that is long enough to need a second line at this width").TestId("two");
+        using UITest ui = UITest.Mount(() => Column(Stack(one).Width(300), Stack(two).Width(300)).AlignItems(Align.Start)
+            .Theme(MaterialTheme.Light), new Size(360, 240));
+
+        Rect surface = UITest.BoundsOf(one);
+        Rect action = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Undo").Node!);
+        Assert.AreEqual(300f, surface.Width, 0.01f);
+        Assert.AreEqual(surface.Right - 8, action.Right, 0.01f, "HorizontalSpacingButtonSide");
+
+        Rect tall = UITest.BoundsOf(two);
+        TextNode message = ui.FindByText("A message that is long enough to need a second line at this width");
+        Rect text = UITest.BoundsOf(message);
+        Assert.AreEqual(2, message.LineCount);
+        Assert.AreEqual(68f, tall.Height, 0.01f, "SnackbarTokens.TwoLinesContainerHeight");
+        Assert.AreEqual(300f - 16 - 8 - 8, text.Width, 24f, "the text leaves the end padding and TextEndExtraSpacing");
+        Assert.IsLessThanOrEqualTo(tall.X + 16 + 268 + 0.01f, text.Right, "the text stops 16 dp before the end");
+        Assert.AreEqual(40f, text.Height, 0.01f);
+        Assert.IsGreaterThan(tall.Y + (68f - 40f) / 2, text.Y, "the first baseline is 30 dp down, which is below centred");
+    }
+
+    [TestMethod]
+    public void ASnackbarWithItsActionOnANewLinePutsTheButtonsUnderTheMessage()
+    {
+        Node snackbar = MaterialUI.Snackbar("Saved", "Undo", () => { }, onDismiss: () => { }, actionOnNewLine: true);
+        using UITest ui = UITest.Mount(() => Column(Stack(snackbar).Width(300)).AlignItems(Align.Start)
+            .Theme(MaterialTheme.Light), new Size(360, 240));
+
+        Rect surface = UITest.BoundsOf(snackbar);
+        Rect text = UITest.BoundsOf(ui.FindByText("Saved"));
+        Rect action = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Undo").Node!);
+        Rect dismiss = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Dismiss").Node!);
+        Assert.AreEqual(300f, surface.Width, 0.01f);
+        Assert.AreEqual(surface.X + 16, text.X, 0.01f);
+        Assert.IsGreaterThanOrEqualTo(text.Bottom, action.Y, "the action is under the message");
+        Assert.AreEqual(surface.Right - 4, dismiss.Right, 0.01f, "no end padding beside a dismiss button");
+        Assert.AreEqual(dismiss.X - 4, action.Right, 0.01f);
+        Assert.AreEqual(surface.Bottom - 2 - 4, dismiss.Bottom, 0.01f, "SeparateButtonExtraY under the buttons' 48 dp row");
+    }
+
+    [TestMethod]
+    public void TheSnackbarCastsItsLevelThreeShadow()
+    {
+        Node snackbar = MaterialUI.Snackbar("Saved");
+        using UITest ui = UITest.Mount(() => Stack(Stack(snackbar).Width(300)).Padding(40).Theme(MaterialTheme.Light), new Size(400, 200));
+        float sigma = 0;
+        foreach (ShadowPrimitive shadow in ui.Scene.Shadows)
+            sigma = MathF.Max(sigma, shadow.Sigma);
+        Assert.AreEqual(2f, sigma, 0.01f, "the 6 px blur of the package's level 3 shadow, not level 1's 3 px");
     }
 }

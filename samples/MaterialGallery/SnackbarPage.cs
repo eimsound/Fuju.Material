@@ -18,6 +18,11 @@ sealed class SnackbarPage : Component
         Column(
             Wrap(MaterialUI.FilledButton("Show message", () => _ = _host.Show("Changes saved")),
                 MaterialUI.OutlinedButton("Show undo action", () => _ = _host.Show("Item archived", "Undo",
-                    withDismissAction: true))).Gap(8),
-            Stack(_host).AlignItems(Align.Stretch).Height(116)).Gap(12));
+                    withDismissAction: true)),
+                MaterialUI.OutlinedButton("Show two lines", () => _ = _host.Show(
+                    "The connection was lost while the archive was uploading, and the upload will start again when it returns",
+                    "Retry")),
+                MaterialUI.OutlinedButton("Show action on a new line", () => _ = _host.Show(
+                    "The archive could not be uploaded", "Try again", withDismissAction: true, actionOnNewLine: true))).Gap(8),
+            Stack(_host).AlignItems(Align.Stretch).Height(140)).Gap(12));
 }

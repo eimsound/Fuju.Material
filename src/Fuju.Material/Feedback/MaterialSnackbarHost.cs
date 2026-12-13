@@ -11,7 +11,9 @@ namespace Fuju.Material;
 /// <summary>Material 3 snackbar display and its single-message host.</summary>
 public sealed class MaterialSnackbarHost : Layout
 {
-    // Source: SnackbarHost.kt fades and scales from 80%. Fuju's enter/exit API accepts timed curves.
+    // Source: SnackbarHost.kt, FadeInFadeOutWithScale: the snackbar scales between 0.8 and 1 on FastSpatial and fades on
+    // FastEffects. Ours: Fuju's Enter and Exit, which keep the outgoing snackbar in the tree until it has left, take a
+    // timed motion and no spring, so the same two targets run on 200 ms in, 150 ms out and a 100 ms fade.
     private static readonly MotionToken SpatialEnter = MotionToken.Define(new Motion(MaterialMotion.Short4, MaterialMotion.StandardDecelerate));
     private static readonly MotionToken SpatialExit = MotionToken.Define(new Motion(MaterialMotion.Short3, MaterialMotion.StandardAccelerate));
     private static readonly Motion Fade = new(MaterialMotion.Short2, Easing.Linear);
@@ -59,10 +61,14 @@ public sealed class MaterialSnackbarHost : Layout
     /// <summary>Dismisses the current message and advances the queue. Call on the window's UI thread.</summary>
     public void Dismiss() => Finish(MaterialSnackbarResult.Dismissed);
 
+    // Source: Snackbar.kt, Snackbar(snackbarData): modifier.padding(12.dp) around the snackbar.
+    private const float Inset = 12;
+
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        var childConstraints = new Constraints(0, Math.Max(0, constraints.MaxWidth - 32), 0, constraints.MaxHeight);
+        var childConstraints = new Constraints(0, Math.Max(0, constraints.MaxWidth - (2 * Inset)), 0,
+            Math.Max(0, constraints.MaxHeight - (2 * Inset)));
         Size natural = default;
         for (int i = 0; i < children.Count; i++)
         {
@@ -70,14 +76,15 @@ public sealed class MaterialSnackbarHost : Layout
             natural = new Size(Math.Max(natural.Width, child.Width), Math.Max(natural.Height, child.Height));
         }
         Size size = constraints.Constrain(new Size(
-            float.IsFinite(constraints.MaxWidth) ? constraints.MaxWidth : natural.Width + (children.Count == 0 ? 0 : 32),
-            float.IsFinite(constraints.MaxHeight) ? constraints.MaxHeight : natural.Height + (children.Count == 0 ? 0 : 24)));
+            float.IsFinite(constraints.MaxWidth) ? constraints.MaxWidth : natural.Width + (children.Count == 0 ? 0 : 2 * Inset),
+            float.IsFinite(constraints.MaxHeight) ? constraints.MaxHeight : natural.Height + (children.Count == 0 ? 0 : 2 * Inset)));
         for (int i = 0; i < children.Count; i++)
         {
             LayoutChild child = children[i];
-            // Outgoing surfaces keep their position beneath the next request during the fade.
+            // Ours: the reference's host is placed by its Scaffold, at the bottom centre; a host on its own does the
+            // same. Outgoing surfaces keep their position beneath the next request during the fade.
             Size measured = child.Size;
-            child.Place((size.Width - measured.Width) / 2, Math.Max(0, size.Height - measured.Height - 24));
+            child.Place((size.Width - measured.Width) / 2, Math.Max(0, size.Height - measured.Height - Inset));
         }
         return size;
     }
