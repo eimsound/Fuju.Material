@@ -194,14 +194,25 @@ public static partial class MaterialUI
         MaterialNavigationDrawer.CreateDismissible(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName, gesturesEnabled);
 
     /// <summary>Builds a labeled tab row. Selection is externally owned and updates through <paramref name="onSelected"/>.</summary>
+    /// <param name="selectedIndex">Reads the selected tab; tracked.</param>
+    /// <param name="onSelected">Receives the tab the user selected.</param>
+    /// <param name="tabs">The tabs.</param>
+    /// <param name="kind">Primary or secondary.</param>
+    /// <param name="layout">Tabs of equal width filling the row, or a scrolling row of tabs as wide as their content.</param>
+    /// <param name="accessibleName">The tab list's name.</param>
+    /// <param name="unselectedContentColor">
+    /// The colour of a tab that is not selected. <see langword="null"/> is Tab.kt's default, the selected colour; the
+    /// tokens' inactive colour is <see cref="MaterialColors.OnSurfaceVariant"/>.
+    /// </param>
     public static Node TabRow(
         Func<int> selectedIndex,
         Action<int> onSelected,
         MaterialTab[] tabs,
         MaterialTabKind kind = MaterialTabKind.Primary,
         MaterialTabLayout layout = MaterialTabLayout.Fixed,
-        string accessibleName = "Tabs") =>
-        MaterialTabRow.Create(selectedIndex, onSelected, tabs, kind, layout, accessibleName);
+        string accessibleName = "Tabs",
+        ColorToken? unselectedContentColor = null) =>
+        MaterialTabRow.Create(selectedIndex, onSelected, tabs, kind, layout, accessibleName, unselectedContentColor);
 
     /// <summary>Creates a full-width horizontal divider with a logical start/end inset.</summary>
     public static Node HorizontalDivider(

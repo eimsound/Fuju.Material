@@ -549,4 +549,102 @@ public sealed class MaterialAppBarAndTabTests
             Assert.IsGreaterThan(MaterialAppBarRow.ItemSize, column.Height, "and grows down the axis");
         }
     }
+
+    [TestMethod]
+    public void TabIndicatorsLabelsAndDividerFollowTabRowDefaults()
+    {
+        Signal<int> selected = new(0);
+        MaterialTab[] tabs = [new("Overview"), new("A"), new("Details")];
+        using UITest ui = UITest.Mount(() => Column(
+                MaterialUI.TabRow(() => selected.Value, v => selected.Value = v, tabs).TestId("primary"),
+                MaterialUI.TabRow(() => selected.Value, v => selected.Value = v, tabs, MaterialTabKind.Secondary).TestId("secondary"))
+            .Width(600).AlignItems(Align.Stretch).Theme(MaterialTheme.Light), new Size(600, 200));
+        Node primary = ui.FindByTestId("primary"), secondary = ui.FindByTestId("secondary");
+        Node label = ui.Within(primary).FindByText("Overview");
+        Rect text = UITest.BoundsOf(label);
+        Assert.AreEqual(20f, text.Height, 0.5f, "a tab's label is TitleSmall, 14/20");
+        Rect indicator = UITest.BoundsOf(ui.Within(primary).FindByTestId("material-tab-indicator"));
+        Assert.AreEqual(text.Width, indicator.Width, 1f, "the primary indicator is as wide as the tab's content");
+        Assert.AreEqual(text.X, indicator.X, 1f, "and sits under it");
+        Assert.AreEqual(3f, indicator.Height);
+        Assert.AreEqual(UITest.BoundsOf(primary).Bottom, indicator.Bottom, 0.01f);
+
+        Rect bar = UITest.BoundsOf(ui.Within(secondary).FindByTestId("material-tab-indicator"));
+        Assert.AreEqual(200f, bar.Width, 0.5f, "the secondary indicator spans its tab");
+        Assert.AreEqual(3f, bar.Height, "and is PrimaryNavigationTabTokens.ActiveIndicatorHeight tall");
+        ui.Expect(ui.Within(secondary).FindByTestId("material-tab-indicator")).HasBackground(MaterialColors.Primary);
+
+        Rect divider = UITest.BoundsOf(ui.Within(primary).FindByTestId("material-tab-divider"));
+        Assert.AreEqual(600f, divider.Width, 0.5f, "a divider runs under the whole row");
+        Assert.AreEqual(1f, divider.Height);
+        Assert.AreEqual(UITest.BoundsOf(primary).Bottom, divider.Bottom, 0.01f);
+
+        selected.Value = 1;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        Assert.AreEqual(24f, UITest.BoundsOf(ui.Within(primary).FindByTestId("material-tab-indicator")).Width, 0.5f,
+            "a primary indicator is never narrower than 24 dp");
+
+        // Tab.kt: unselectedContentColor defaults to selectedContentColor, the row's content colour.
+        ui.Expect(ui.Within(primary).FindByText("Details")).HasForeground(MaterialColors.Primary);
+        ui.Expect(ui.Within(secondary).FindByText("Details")).HasForeground(MaterialColors.OnSurface);
+    }
+
+    [TestMethod]
+    public void AnUnselectedContentColourCanBeGivenToATabRow()
+    {
+        using UITest ui = UITest.Mount(() => MaterialUI.TabRow(() => 0, _ => { }, [new("One"), new("Two")],
+                unselectedContentColor: MaterialColors.OnSurfaceVariant).Width(300).Theme(MaterialTheme.Light),
+            new Size(300, 80));
+        ui.RunAnimations();
+        ui.Expect(ui.FindByText("One")).HasForeground(MaterialColors.Primary);
+        ui.Expect(ui.FindByText("Two")).HasForeground(MaterialColors.OnSurfaceVariant);
+    }
+
+    [TestMethod]
+    public void AScrollableRowPadsItsEndsAndCentresTheSelectedTabWheneverSelectionChanges()
+    {
+        Signal<int> selected = new(0);
+        MaterialTab[] tabs = Enumerable.Range(0, 10).Select(i => new MaterialTab("Tab number " + i)).ToArray();
+        using UITest ui = UITest.Mount(() => MaterialUI.TabRow(() => selected.Value, v => selected.Value = v, tabs,
+                MaterialTabKind.Primary, MaterialTabLayout.Scrollable).Width(400), new Size(400, 80));
+        ui.RunAnimations();
+        Node first = ui.FindAccessible(SemanticRole.Tab, "Tab number 0").Node!;
+        Rect firstBounds = UITest.BoundsOf(first);
+        Assert.AreEqual(52f, firstBounds.X, 0.5f, "the row starts after ScrollableTabRowEdgeStartPadding");
+        Rect text = UITest.BoundsOf(ui.FindByText("Tab number 0"));
+        Assert.AreEqual(MathF.Max(90, text.Width + 32), firstBounds.Width, 1f, "a tab is its text and 16 dp at each side");
+        var scroller = (ScrollViewNode)first.Parent!.Parent!;
+
+        selected.Value = 5;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(64));
+        Assert.IsGreaterThan(0f, scroller.ScrollOffset.X, "a selection made outside the row scrolls it too");
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        Rect chosen = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Tab, "Tab number 5").Node!);
+        Assert.AreEqual(200f, chosen.X + (chosen.Width / 2), 1f, "the selected tab ends at the scroller's centre");
+
+        selected.Value = 9;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        Rect last = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Tab, "Tab number 9").Node!);
+        Assert.AreEqual(400f - 52f, last.Right, 1f, "as near the centre as the row can scroll: the end padding shows");
+    }
+
+    [TestMethod]
+    public void ATabWithItsIconAboveItsLabelIsSeventyTwoHigh()
+    {
+        Node icon = Stack().Width(24).Height(24);
+        using UITest ui = UITest.Mount(() => Column(MaterialUI.TabRow(() => 0, _ => { },
+                [new("Photos", icon, IconAbove: true), new("Audio")]).TestId("row")).Width(300).AlignItems(Align.Stretch),
+            new Size(300, 120));
+        Rect row = UITest.BoundsOf(ui.FindByTestId("row"));
+        Assert.AreEqual(72f, row.Height, "Tab.kt's LargeTabHeight");
+        Node label = ui.FindByText("Photos");
+        Rect text = UITest.BoundsOf(label);
+        Rect image = UITest.BoundsOf(icon);
+        Assert.AreEqual(row.Bottom - 17f, text.Y + label.FirstLine.Baseline, 1f, "the baseline is 14 dp above the 3 dp indicator");
+        Assert.AreEqual(20f, text.Y + label.FirstLine.Baseline - image.Bottom, 1f, "and 20 dp under the icon");
+        Assert.AreEqual(image.X + 12, text.X + (text.Width / 2), 1f, "both are centred in the tab");
+    }
 }
