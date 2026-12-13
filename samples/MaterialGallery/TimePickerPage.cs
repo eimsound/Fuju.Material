@@ -15,7 +15,7 @@ sealed partial class TimePickerPage : Component
     [State] private partial bool Use24Hour { get; set; }
     [State] private partial string Result { get; set; } = "No time confirmed";
     private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
-    private readonly MaterialTimePickerState _state12 = new(new TimeOnly(9, 30)) { Mode = MaterialTimePickerDisplayMode.Input };
+    private readonly MaterialTimePickerState _state12 = new(new TimeOnly(9, 30), use24HourClock: false) { Mode = MaterialTimePickerDisplayMode.Input };
     private readonly MaterialTimePickerState _state24 = new(new TimeOnly(9, 30), use24HourClock: true) { Mode = MaterialTimePickerDisplayMode.Input };
     private MaterialTimePickerState ActiveState => Use24Hour ? _state24 : _state12;
 

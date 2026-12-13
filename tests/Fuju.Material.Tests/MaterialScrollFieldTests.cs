@@ -697,5 +697,34 @@ public sealed class MaterialScrollFieldTests
         ui.RunUntilIdle();
         Assert.AreEqual(31f, state.Position, 0.01f);
     }
-}
 
+    [TestMethod]
+    public void APressThatDriftsSidewaysIsStillAClickOnItsOption()
+    {
+        // Source: DragGestureDetector.kt, TouchSlopDetector: with an orientation the slop is finalChange.mainAxis() alone.
+        var state = new MaterialScrollFieldState(60, 30);
+        using UITest ui = MountInPage(state, out MaterialScrollFieldNode field, out _);
+
+        Point below = new(UITest.CenterOf(field).X, UITest.CenterOf(field).Y + field.ItemSize);
+        ui.Window.Move(below);
+        ui.Window.Down(below);
+        ui.Window.Move(new Point(below.X + 3, below.Y));
+        ui.Window.Up(new Point(below.X + 3, below.Y));
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(31f, state.Position, 0.01f, "the option pressed comes to the centre");
+    }
+
+    [TestMethod]
+    public void AnOptionOutsideTheListIsTakenAsItsFirstOrLast()
+    {
+        // Source: ScrollField.kt, rememberScrollFieldState and ScrollFieldState.scrollToOption: coerceIn(0, itemCount - 1).
+        Assert.AreEqual(0, new MaterialScrollFieldState(60, -1).SelectedIndex);
+        Assert.AreEqual(59, new MaterialScrollFieldState(60, 75).SelectedIndex);
+        var state = new MaterialScrollFieldState(60, 30);
+        state.ScrollToOption(60);
+        Assert.AreEqual(59, state.SelectedIndex);
+        state.ScrollToOption(-4);
+        Assert.AreEqual(0, state.SelectedIndex);
+    }
+}

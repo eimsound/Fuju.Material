@@ -22,11 +22,13 @@ public static class MaterialTimePicker
     /// <summary>Creates a picker backed by caller-owned time getter and setter.</summary>
     internal static MaterialTimePickerNode Create(
         Func<TimeOnly> time, Action<TimeOnly> setTime,
-        bool use24HourClock = false, CultureInfo? culture = null,
+        bool? use24HourClock = null, CultureInfo? culture = null,
         DateTimeFormatInfo? timeFormat = null, string accessibleName = "Select time")
     {
         ArgumentNullException.ThrowIfNull(time); ArgumentNullException.ThrowIfNull(setTime);
         CultureInfo resolvedCulture = culture ?? CultureInfo.CurrentCulture;
-        return new MaterialTimePickerNode(time, setTime, use24HourClock, resolvedCulture, timeFormat ?? resolvedCulture.DateTimeFormat, accessibleName);
+        DateTimeFormatInfo resolvedFormat = timeFormat ?? resolvedCulture.DateTimeFormat;
+        return new MaterialTimePickerNode(time, setTime, use24HourClock ?? MaterialTimePickerState.Uses24HourClock(resolvedFormat),
+            resolvedCulture, resolvedFormat, accessibleName);
     }
 }

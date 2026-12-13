@@ -13,7 +13,7 @@ namespace Fuju.Material;
 /// <summary>Time input mode presented by <see cref="MaterialTimePickerNode"/>.</summary>
 public enum MaterialTimePickerDisplayMode : byte
 {
-    /// <summary>Displays the clock dial, which is TimePicker.kt's <c>Picker</c> mode.</summary>
+    /// <summary>Displays the clock dial, which is TimePickerDialog.kt's TimePickerDisplayMode's <c>Picker</c> mode.</summary>
     Picker,
     /// <summary>Displays validated hour and minute text fields.</summary>
     Input,

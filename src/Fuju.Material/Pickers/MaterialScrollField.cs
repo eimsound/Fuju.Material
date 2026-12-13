@@ -21,9 +21,10 @@ namespace Fuju.Material;
 /// overlaps its neighbours rather than being cut.
 /// </para>
 /// <para>
-/// Ours: ScrollField.kt is a pager with a snap spec per drag; this keeps an unrolled fractional position over a repeating list and
-/// lands on it, which is what lets the wheel turn without a seam, move one option per key rather than one page, and jump to a far
-/// option instead of rolling through the whole list to reach it.
+/// Ours: ScrollField.kt is a pager of 100 000 pages, one option a page, with a snap spec per drag; this keeps an unrolled
+/// fractional position over a repeating list and lands on it. The two turn alike under a drag, a fling, a key and the wheel;
+/// they differ where the field is asked for an option: this one turns the shorter way round to it and jumps to one further
+/// than half the list away, where the pager's animateScrollToOption goes by the option's index.
 /// </para>
 /// <para>
 /// A drag or a trackpad moves the wheel with the fingers and, when they lift, lands it as the pager's fling does: on the nearest
@@ -143,7 +144,8 @@ public sealed class MaterialScrollFieldNode : Layout
 
         // Source: ScrollFieldImpl. Each page is clickable, so the option under the pointer takes the hover and press state
         // layer and ripple, drawn over its text in the content colour; the pager itself is only focusable, and its
-        // ripple(focusRingShape = ScrollFieldDefaults.shape) shows that focus as the inset ring.
+        // ripple(focusRingShape = ScrollFieldDefaults.shape) shows that focus as the theme does: the 0.10 focus layer, or
+        // the inset ring in that shape where an application opted into it.
         _itemRipple = new MaterialRipple(MaterialColors.OnSurface, new CornerRadii(0)) { FollowsFocus = false };
         _focusRipple = new MaterialRipple(MaterialColors.OnSurface, MaterialCorners.Large)
         {
@@ -438,10 +440,12 @@ public sealed class MaterialScrollFieldNode : Layout
         if (e.Phase == DragPhase.Moved)
         {
             // Source: DragGestureDetector.kt, pointerSlop: a mouse's slop is mouseSlop, 0.125 dp; a press that moves further is a
-            // drag and no longer a click. Ours: a finger gets the same slop, as Fuju's draggable takes one for every pointer.
+            // drag and no longer a click. TouchSlopDetector measures it along the pager's axis alone
+            // (finalChange.mainAxis().absoluteValue), so a press that drifts sideways is still a click.
+            // Ours: a finger gets the same slop, as Fuju's draggable takes one for every pointer.
             if (!_pastSlop)
             {
-                if (MathF.Abs(e.Total.Y) <= MouseSlop && MathF.Abs(e.Total.X) <= MouseSlop)
+                if (MathF.Abs(e.Total.Y) <= MouseSlop)
                     return;
                 _pastSlop = true;
                 // A press that turns into a drag is no longer a click on the option: its ripple is cancelled.
@@ -495,7 +499,7 @@ public sealed class MaterialScrollFieldNode : Layout
     {
         if (_position is null || !IsEffectivelyEnabled)
             return;
-        // Source: OneDimensionalScrollValueAdapter.toScrollValue: a vertical scrollable takes a delta only when it is at least
+        // Source: Scrollable.kt, ScrollingLogic.toSingleAxisDeltaFromAngle and VerticalAxisThresholdAngle: a vertical scrollable takes a delta only when it is at least
         // as much down as across; a sideways one is for whoever scrolls sideways.
         float deltaY = MathF.Abs(e.DeltaY) >= MathF.Abs(e.DeltaX) ? e.DeltaY : 0;
 

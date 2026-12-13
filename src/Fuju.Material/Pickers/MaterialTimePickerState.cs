@@ -20,11 +20,18 @@ public sealed class MaterialTimePickerState
     private readonly Signal<bool> _valid = new(true);
 
     /// <summary>Creates a state with a 24-hour or localized 12-hour display.</summary>
-    public MaterialTimePickerState(TimeOnly initialTime = default, bool use24HourClock = false, CultureInfo? culture = null, DateTimeFormatInfo? timeFormat = null)
+    /// <param name="initialTime">The time the picker starts on.</param>
+    /// <param name="use24HourClock">
+    /// Whether the clock is a 24-hour one; <see langword="null"/>, the default, takes it from the time format, as
+    /// rememberTimePickerState's <c>is24Hour = is24HourFormat</c> takes it from the system.
+    /// </param>
+    /// <param name="culture">The culture of the digits and the period labels; the current culture by default.</param>
+    /// <param name="timeFormat">The time format; the culture's by default.</param>
+    public MaterialTimePickerState(TimeOnly initialTime = default, bool? use24HourClock = null, CultureInfo? culture = null, DateTimeFormatInfo? timeFormat = null)
     {
-        Use24HourClock = use24HourClock;
         Culture = culture ?? CultureInfo.CurrentCulture;
         TimeFormat = CloneTimeFormat(timeFormat ?? Culture.DateTimeFormat);
+        Use24HourClock = use24HourClock ?? Uses24HourClock(TimeFormat);
         _time = new(initialTime);
         _hourText = new(FormatHour(initialTime));
         _minuteText = new(FormatDigits(initialTime.Minute, 2));
@@ -117,5 +124,25 @@ public sealed class MaterialTimePickerState
         }
         return true;
     }
+    // Source: TimePicker.kt, rememberTimePickerState: is24Hour defaults to is24HourFormat, the system's setting
+    // (TimeFormat.android.kt, DateFormat.is24HourFormat).
+    // Ours: .NET carries that setting in the short time pattern: an "H" or "k" hour is a 24-hour clock's, "h" or "K" a
+    // 12-hour one's. A quoted literal is skipped.
+    internal static bool Uses24HourClock(DateTimeFormatInfo format)
+    {
+        bool quoted = false;
+        foreach (char c in format.ShortTimePattern)
+        {
+            if (c == '\'')
+                quoted = !quoted;
+            else if (!quoted && c is 'H' or 'k')
+                return true;
+            else if (!quoted && c is 'h' or 'K')
+                return false;
+        }
+
+        return false;
+    }
+
     private static DateTimeFormatInfo CloneTimeFormat(DateTimeFormatInfo format) => (DateTimeFormatInfo)format.Clone();
 }

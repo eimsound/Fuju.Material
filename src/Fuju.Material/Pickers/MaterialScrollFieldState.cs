@@ -22,7 +22,8 @@ public sealed class MaterialScrollFieldState
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(itemCount, 1);
         ItemCount = itemCount;
-        _selected = Wrap(selectedIndex);
+        // Source: ScrollField.kt, rememberScrollFieldState: index.coerceIn(0, itemCount - 1).
+        _selected = Math.Clamp(selectedIndex, 0, itemCount - 1);
         _position = _selected;
         _targetPosition = _selected;
     }
@@ -53,8 +54,9 @@ public sealed class MaterialScrollFieldState
     internal float TargetPosition => _targetPosition;
 
     /// <summary>Asks the field to move to an option, which it animates to.</summary>
-    /// <param name="index">The option, wrapped into the list.</param>
-    public void ScrollToOption(int index) => Select(index);
+    /// <param name="index">The option; one outside the list is taken as its first or its last.</param>
+    // Source: ScrollField.kt, ScrollFieldState.scrollToOption and animateScrollToOption: option.coerceIn(0, itemCount - 1).
+    public void ScrollToOption(int index) => Select(Math.Clamp(index, 0, ItemCount - 1));
 
     /// <summary>Asks the field to select an option, which it animates to.</summary>
     /// <param name="index">The option, wrapped into the list.</param>
@@ -71,7 +73,8 @@ public sealed class MaterialScrollFieldState
     }
 
     /// <summary>
-    /// Runs when the field settles on a different option, which is how a picker follows which hour or minute the reader chose.
+    /// Runs when the field is asked for an option, before it has turned to it: by a key, a click, a wheel notch, the end of a
+    /// drag or <see cref="Select"/>. It is how a picker follows which hour or minute the reader chose.
     /// </summary>
     public event Action<int>? SelectedChanged;
 
