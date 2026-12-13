@@ -22,8 +22,8 @@ sealed partial class NavigationBarPage : Component
     private static readonly MaterialNavigationEntry[] Entries =
     [
         MaterialNavigationEntry.Destination("Home", Icons.Home),
-        MaterialNavigationEntry.Destination("Search", Icons.Search),
-        MaterialNavigationEntry.Destination("Saved", Icons.Bookmark),
+        MaterialNavigationEntry.Destination("Search", Icons.Search, badge: MaterialNavigationBadge.Dot),
+        MaterialNavigationEntry.Destination("Saved", Icons.Bookmark, badge: MaterialNavigationBadge.Count(12)),
         MaterialNavigationEntry.Destination("Profile", Icons.Person),
         MaterialNavigationEntry.Destination("Disabled", Icons.Block, isEnabled: false),
     ];

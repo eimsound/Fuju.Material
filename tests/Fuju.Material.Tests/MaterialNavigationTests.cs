@@ -115,6 +115,11 @@ public sealed class MaterialNavigationTests
             Assert.IsTrue(ui.FindAccessible(SemanticRole.Tab, "Disabled").IsDisabled);
             ui.Window.Press(Key.Tab);
             ui.Window.Press(Key.FromNamed(NamedKey.ArrowRight));
+            Assert.AreEqual(0, selected.Value, "an arrow key moves focus and selects nothing, as a Compose selectable does");
+            Assert.AreSame(ui.FindByTestId("navigation-item-1"), ui.FocusedNode);
+            ui.Window.Press(Key.FromNamed(NamedKey.ArrowDown));
+            Assert.AreSame(ui.FindByTestId("navigation-item-1"), ui.FocusedNode, "a bar's destinations are a row");
+            ui.Window.Press(Key.Enter);
             Assert.AreEqual(1, selected.Value);
             Assert.IsTrue(ui.FindAccessible(SemanticRole.Tab, "Search").Selected);
             Assert.AreEqual(MaterialNavigationBar.TallContainerHeight, UITest.BoundsOf(bar).Height,
@@ -142,6 +147,7 @@ public sealed class MaterialNavigationTests
 
         Assert.IsTrue(ui.Focus(ui.FindByTestId("navigation-item-0")));
         ui.Press(Key.FromNamed(NamedKey.ArrowRight));
+        ui.Press(Key.Enter);
         Assert.AreEqual(1, selected.Value);
         ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
         Assert.AreEqual(56, UITest.BoundsOf(searchIndicator).Width, 0.1f);
@@ -499,19 +505,154 @@ public sealed class MaterialNavigationTests
     }
 
     [TestMethod]
-    public void TheBarCastsItsContainerElevation()
+    public void NeitherBarCastsAShadow()
+    {
+        // Source: NavigationBar.kt, NavigationBarDefaults.Elevation is Level0 and tonal; ShortNavigationBar passes none.
+        var selected = new Signal<int>(0);
+        foreach (bool shortBar in new[] { false, true })
+        {
+            using UITest bar = UITest.Mount(() => Column(Spacer().Grow(),
+                    (shortBar
+                        ? MaterialUI.ShortNavigationBar(() => selected.Value, i => selected.Value = i, Entries())
+                        : MaterialUI.NavigationBar(() => selected.Value, i => selected.Value = i, Entries())).Width(360),
+                    Spacer().Height(40))
+                .Theme(MaterialTheme.Light), new Size(380, 200));
+            Image shot = bar.Capture();
+            Rect item = UITest.BoundsOf(bar.FindByTestId("navigation-item-0"));
+            Assert.AreEqual(shot[(int)item.X + 4, (int)item.Y - 8], shot[(int)item.X + 4, (int)item.Bottom + 3],
+                "the page below the bar is the page above it");
+        }
+    }
+
+    [TestMethod]
+    public void TheStandardBarsItemsAreLaidOutAsNavigationBarItemLayoutDoes()
     {
         var selected = new Signal<int>(0);
-        using UITest bar = UITest.Mount(() => Column(Spacer().Grow(),
-                MaterialUI.NavigationBar(() => selected.Value, i => selected.Value = i, Entries()).Width(360),
-                Spacer().Height(40))
-            .Theme(MaterialTheme.Light), new Size(380, 200));
-        Image shot = bar.Capture();
-        Rect item = UITest.BoundsOf(bar.FindByTestId("navigation-item-0"));
-        Pixel above = shot[(int)item.X + 4, (int)item.Y - 8];
-        Pixel below = shot[(int)item.X + 4, (int)item.Bottom + 8];
-        Assert.IsGreaterThan(6, Pixel.Distance(above, below),
-            "NavigationBarTokens.ContainerElevation is Level2, so the bar casts a shadow below itself");
+        Node bar = MaterialUI.NavigationBar(() => selected.Value, i => selected.Value = i, Entries()[..3]).Width(424);
+        using UITest ui = UITest.Mount(() => Column(bar).AlignItems(Align.Start), new Size(480, 160));
+        ui.RunUntilIdle();
+        Rect first = UITest.BoundsOf(ui.FindByTestId("navigation-item-0"));
+        Rect second = UITest.BoundsOf(ui.FindByTestId("navigation-item-1"));
+        Assert.AreEqual(80, first.Height, 0.1f, "an item is NavigationBarHeight tall");
+        Assert.AreEqual(136, first.Width, 0.1f, "three items share the bar less two 8 dp spaces");
+        Assert.AreEqual(first.Right + 8, second.X, 0.1f, "NavigationBarItemHorizontalPadding between items");
+        Rect indicator = UITest.BoundsOf(ui.FindByTestId("navigation-indicator-0"));
+        Rect label = UITest.BoundsOf(ui.FindByText("Home"));
+        Assert.AreEqual(12, indicator.Y - first.Y, 0.1f, "the 80 dp item centres 48 dp of content: 16 above the icon");
+        Assert.AreEqual(32, indicator.Height, 0.1f);
+        Assert.AreEqual(indicator.Bottom + 4, label.Y, 0.1f, "NavigationBarIndicatorToLabelPadding");
+    }
+
+    [TestMethod]
+    public void AHiddenLabelMovesWithItsIconAsTheSelectionArrives()
+    {
+        var selected = new Signal<int>(0);
+        Node bar = MaterialUI.NavigationBar(() => selected.Value, i => selected.Value = i, Entries(),
+            alwaysShowLabel: false).Width(416);
+        using UITest ui = UITest.Mount(() => Column(bar).AlignItems(Align.Start), new Size(480, 160));
+        ui.Host.Clock.ReducesMotion = false;
+        ui.RunUntilIdle();
+        Rect item = UITest.BoundsOf(ui.FindByTestId("navigation-item-1"));
+        Rect restingIndicator = UITest.BoundsOf(ui.FindByTestId("navigation-indicator-1"));
+        Rect restingLabel = UITest.BoundsOf(ui.FindByText("Search"));
+        Assert.AreEqual(24, restingIndicator.Y - item.Y, 0.1f, "an unselected icon is centred: 12 below its selected place");
+        Assert.AreEqual(60, restingLabel.Y - item.Y, 0.1f, "and its hidden label sits the same 12 below its own");
+        selected.Value = 1;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+        Assert.AreEqual(12, UITest.BoundsOf(ui.FindByTestId("navigation-indicator-1")).Y - item.Y, 0.1f);
+        Assert.AreEqual(48, UITest.BoundsOf(ui.FindByText("Search")).Y - item.Y, 0.1f);
+    }
+
+    [TestMethod]
+    public void TheShortBarsStartIconPillWrapsItsIconAndLabelInTheActiveIconsRole()
+    {
+        var selected = new Signal<int>(0);
+        Node bar = MaterialUI.ShortNavigationBar(() => selected.Value, i => selected.Value = i, Entries()[..3],
+            MaterialNavigationIconPosition.Start).Width(480);
+        using UITest ui = UITest.Mount(() => Column(bar).AlignItems(Align.Start).Theme(MaterialTheme.Light), new Size(480, 160));
+        ui.RunUntilIdle();
+        Rect item = UITest.BoundsOf(ui.FindByTestId("navigation-item-0"));
+        Rect indicator = UITest.BoundsOf(ui.FindByTestId("navigation-indicator-0"));
+        Rect label = UITest.BoundsOf(ui.FindByText("Home"));
+        Assert.AreEqual(64, item.Height, 0.1f);
+        Assert.AreEqual(40, indicator.Height, 0.1f, "NavigationBarHorizontalItemTokens.ActiveIndicatorHeight");
+        Assert.AreEqual(24 + 4 + label.Width + 32, indicator.Width, 0.5f,
+            "the pill is the icon, 4, the label, and 16 on each side");
+        Assert.AreEqual(indicator.Right - 16, label.Right, 0.5f, "the label is inside the pill");
+        Assert.AreEqual(item.X + (item.Width / 2), indicator.X + (indicator.Width / 2), 0.5f, "centred in the item");
+        Assert.IsGreaterThan(8, Count(ui.Capture(), label, Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnSecondaryContainer))),
+            "the selected label beside a start icon is selectedTextColorStartIconPosition, the active icon's role");
+    }
+
+    [TestMethod]
+    public void TheShortBarsTopIconItemAndCenteredArrangementFollowShortNavigationBar()
+    {
+        var selected = new Signal<int>(0);
+        Node top = MaterialUI.ShortNavigationBar(() => selected.Value, i => selected.Value = i, Entries()[..3]).Width(480);
+        using (UITest ui = UITest.Mount(() => Column(top).AlignItems(Align.Start), new Size(480, 160)))
+        {
+            ui.RunUntilIdle();
+            Rect item = UITest.BoundsOf(ui.FindByTestId("navigation-item-0"));
+            Rect indicator = UITest.BoundsOf(ui.FindByTestId("navigation-indicator-0"));
+            Assert.AreEqual(160, item.Width, 0.1f, "equal weight: the bar's width over its items");
+            Assert.AreEqual(6, indicator.Y - item.Y, 0.1f, "TopIconItemVerticalPadding above the indicator");
+            Assert.AreEqual(indicator.Bottom + 4, UITest.BoundsOf(ui.FindByText("Home")).Y, 0.1f,
+                "TopIconIndicatorToLabelPadding");
+        }
+
+        Node centered = MaterialUI.ShortNavigationBar(() => selected.Value, i => selected.Value = i, Entries()[..3],
+            MaterialNavigationIconPosition.Start, MaterialShortNavigationArrangement.Centered).Width(1000);
+        using UITest centeredUi = UITest.Mount(() => Column(centered).AlignItems(Align.Start), new Size(1000, 160));
+        centeredUi.RunUntilIdle();
+        Rect bar = UITest.BoundsOf(centered);
+        Assert.AreEqual(1000, bar.Width, 0.1f, "the centered bar still fills its width");
+        Rect first = UITest.BoundsOf(centeredUi.FindByTestId("navigation-item-0"));
+        Rect last = UITest.BoundsOf(centeredUi.FindByTestId("navigation-item-2"));
+        // Source: calculateCenteredContentHorizontalPadding: ((100 - 10 * (3 + 3)) / 2) % of 1000 is 200 each side.
+        Assert.AreEqual(200, first.X, 0.5f);
+        Assert.AreEqual(200, first.Width, 0.5f, "each item is an equal share of what the padding leaves");
+        Assert.AreEqual(800, last.Right, 0.5f);
+    }
+
+    [TestMethod]
+    public void ABarDestinationsStateLayerIsTheBarsContentRoleAndADisabledOneKeepsItsIndicator()
+    {
+        var selected = new Signal<int>(3);
+        Node bar = MaterialUI.NavigationBar(() => selected.Value, i => selected.Value = i, Entries()).Width(480);
+        using UITest ui = UITest.Mount(() => Column(bar).AlignItems(Align.Start).Theme(MaterialTheme.Light), new Size(480, 160));
+        ui.RunUntilIdle();
+        // Source: NavigationBarItemDefaults.colors: only the icon and the label are dimmed for a disabled destination.
+        Rect disabledIndicator = UITest.BoundsOf(ui.FindByTestId("navigation-indicator-3"));
+        Assert.AreEqual(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SecondaryContainer)),
+            ui.Capture()[(int)disabledIndicator.X + 6, (int)(disabledIndicator.Y + 16)],
+            "a selected, disabled destination's indicator is drawn at full strength");
+
+        Node search = ui.FindByTestId("navigation-item-1");
+        Rect item = UITest.BoundsOf(search);
+        (int x, int y) = ((int)(item.X + (item.Width / 2) - 22), (int)(item.Y + 28));
+        ui.Hover(search);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Color expected = Blend(MaterialTheme.Light.Get(MaterialColors.SurfaceContainer),
+            MaterialTheme.Light.Get(MaterialColors.OnSurface), MaterialStateLayer.Hover);
+        Assert.IsLessThan(3, Pixel.Distance(ui.Capture()[x, y], Pixel.Of(expected)),
+            "ripple() resolves the bar's content colour, onSurface, not the destination's icon colour");
+    }
+
+    [TestMethod]
+    public void ABarDestinationWearsItsBadgeOnItsIcon()
+    {
+        var selected = new Signal<int>(0);
+        Node bar = MaterialUI.NavigationBar(() => selected.Value, i => selected.Value = i,
+            [MaterialNavigationEntry.Destination("Home", badge: MaterialNavigationBadge.Count(3)),
+             MaterialNavigationEntry.Destination("Search", badge: MaterialNavigationBadge.Dot)]).Width(416);
+        using UITest ui = UITest.Mount(() => Column(bar).AlignItems(Align.Start), new Size(480, 160));
+        ui.RunUntilIdle();
+        Rect item = UITest.BoundsOf(ui.FindByTestId("navigation-item-0"));
+        Rect badge = UITest.BoundsOf(ui.FindByText("3"));
+        float iconRight = item.X + (item.Width / 2) + 12;
+        Assert.IsTrue(badge.X < iconRight && badge.Right > iconRight - 1, "the badge sits on the icon's top-end corner");
+        Assert.IsLessThan(item.Y + 28, badge.Y, "above the icon's middle");
     }
 
     [TestMethod]
@@ -733,13 +874,14 @@ public sealed class MaterialNavigationTests
         ui.RunUntilIdle();
 
         Rect bounds = UITest.BoundsOf(bar);
-        float half = bounds.Width / 2;
+        // Source: NavigationBar.kt: the items share the row less its 8 dp spacing.
+        float share = (bounds.Width - 8) / 2;
         Rect home = UITest.BoundsOf(ui.FindByText("Home"));
         Rect search = UITest.BoundsOf(ui.FindByText("Search"));
 
-        Assert.AreEqual(bounds.X + (half / 2), home.X + (home.Width / 2), 0.01f,
-            "the first destination's label is centred in its half of the bar");
-        Assert.AreEqual(bounds.X + half + (half / 2), search.X + (search.Width / 2), 0.01f,
+        Assert.AreEqual(bounds.X + (share / 2), home.X + (home.Width / 2), 0.01f,
+            "the first destination's label is centred in its share of the bar");
+        Assert.AreEqual(bounds.X + share + 8 + (share / 2), search.X + (search.Width / 2), 0.01f,
             "and the second's in its own");
     }
 
