@@ -37,28 +37,41 @@ public static class MaterialSurface
     }
 
     /// <summary>
-    /// The content role paired with a background role, as Compose's <c>contentColorFor</c>: a container's content on the
-    /// container, the on-surface role for every surface role, and the pairing each of the fixed roles carries.
+    /// The content role paired with a background role, as Compose's <c>ColorScheme.contentColorFor</c>: a container's
+    /// content on the container, the on-surface role for every surface role, and the pairing each of the fixed roles
+    /// carries. A role the scheme pairs with nothing gives no token (<see cref="ColorToken.IsDefined"/> is false), as
+    /// Compose gives <c>Color.Unspecified</c>; a surface filled with one leaves its content the colour around it.
     /// </summary>
     /// <param name="fill">The background role.</param>
+    // Source: ColorScheme.kt, ColorScheme.contentColorFor. Compose compares colours and this compares roles, so two roles
+    // of one colour, which Compose cannot tell apart, each keep their own pairing here.
     internal static ColorToken ContentColorFor(ColorToken fill) =>
         fill == MaterialColors.Primary ? MaterialColors.OnPrimary
-        : fill == MaterialColors.PrimaryContainer ? MaterialColors.OnPrimaryContainer
-        : fill == MaterialColors.PrimaryFixed ? MaterialColors.OnPrimaryFixed
-        : fill == MaterialColors.PrimaryFixedDim ? MaterialColors.OnPrimaryFixed
         : fill == MaterialColors.Secondary ? MaterialColors.OnSecondary
-        : fill == MaterialColors.SecondaryContainer ? MaterialColors.OnSecondaryContainer
-        : fill == MaterialColors.SecondaryFixed ? MaterialColors.OnSecondaryFixed
-        : fill == MaterialColors.SecondaryFixedDim ? MaterialColors.OnSecondaryFixed
         : fill == MaterialColors.Tertiary ? MaterialColors.OnTertiary
-        : fill == MaterialColors.TertiaryContainer ? MaterialColors.OnTertiaryContainer
+        : fill == MaterialColors.Background ? MaterialColors.OnBackground
         : fill == MaterialColors.Error ? MaterialColors.OnError
+        : fill == MaterialColors.PrimaryContainer ? MaterialColors.OnPrimaryContainer
+        : fill == MaterialColors.SecondaryContainer ? MaterialColors.OnSecondaryContainer
+        : fill == MaterialColors.TertiaryContainer ? MaterialColors.OnTertiaryContainer
         : fill == MaterialColors.ErrorContainer ? MaterialColors.OnErrorContainer
         : fill == MaterialColors.InverseSurface ? MaterialColors.InverseOnSurface
-        : fill == MaterialColors.InversePrimary ? MaterialColors.OnPrimary
+        : fill == MaterialColors.Surface ? MaterialColors.OnSurface
         : fill == MaterialColors.SurfaceVariant ? MaterialColors.OnSurfaceVariant
-        : fill == MaterialColors.Background ? MaterialColors.OnBackground
-        : MaterialColors.OnSurface;
+        : fill == MaterialColors.SurfaceBright ? MaterialColors.OnSurface
+        : fill == MaterialColors.SurfaceContainer ? MaterialColors.OnSurface
+        : fill == MaterialColors.SurfaceContainerHigh ? MaterialColors.OnSurface
+        : fill == MaterialColors.SurfaceContainerHighest ? MaterialColors.OnSurface
+        : fill == MaterialColors.SurfaceContainerLow ? MaterialColors.OnSurface
+        : fill == MaterialColors.SurfaceContainerLowest ? MaterialColors.OnSurface
+        : fill == MaterialColors.SurfaceDim ? MaterialColors.OnSurface
+        : fill == MaterialColors.PrimaryFixed ? MaterialColors.OnPrimaryFixed
+        : fill == MaterialColors.PrimaryFixedDim ? MaterialColors.OnPrimaryFixed
+        : fill == MaterialColors.SecondaryFixed ? MaterialColors.OnSecondaryFixed
+        : fill == MaterialColors.SecondaryFixedDim ? MaterialColors.OnSecondaryFixed
+        : fill == MaterialColors.TertiaryFixed ? MaterialColors.OnTertiaryFixed
+        : fill == MaterialColors.TertiaryFixedDim ? MaterialColors.OnTertiaryFixed
+        : default;
 
     private static Node Wrap(MaterialSurfaceNode surface, Action? onClick, string name,
         Func<bool>? isSelected, Action<bool>? onSelected, SemanticRole role)
@@ -66,9 +79,11 @@ public static class MaterialSurface
         ArgumentNullException.ThrowIfNull(surface);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         MetricToken shape = surface.CornerRadius;
-        var ripple = new MaterialRipple(surface.ContentColor, shape)
+        // Ours: a surface whose content is the colour around it has no role to draw its indication in, and the colour a
+        // node inherits cannot be read as a role, so its indication is on-surface.
+        var ripple = new MaterialRipple(Indication(surface), shape)
         {
-            ContentColorSource = () => surface.ContentColor,
+            ContentColorSource = () => Indication(surface),
             /* A shaped surface's indication follows the shape's outline rather than the surface's box. */
             Polygon = surface.Polygon is null ? null : () => surface.Polygon,
         };
@@ -83,5 +98,7 @@ public static class MaterialSurface
         ArgumentNullException.ThrowIfNull(onClick);
         return visual.Clickable(onClick).ClicksOnEnter();
     }
-}
 
+    private static ColorToken Indication(MaterialSurfaceNode surface) =>
+        surface.ContentColor.IsDefined ? surface.ContentColor : MaterialColors.OnSurface;
+}

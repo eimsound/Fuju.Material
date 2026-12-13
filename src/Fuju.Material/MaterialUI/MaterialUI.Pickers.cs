@@ -187,7 +187,8 @@ public static partial class MaterialUI
 
     /// <summary>
     /// The content role paired with a background role, as Compose's <c>contentColorFor</c>: a container's content on the
-    /// container, the on-surface role for every surface role, and the pairing each of the fixed roles carries.
+    /// container, the on-surface role for every surface role, and the pairing each of the fixed roles carries. A role
+    /// the scheme pairs with nothing gives no token (<see cref="ColorToken.IsDefined"/> is false).
     /// </summary>
     /// <param name="fill">The background role.</param>
     public static ColorToken SurfaceContentColor(ColorToken fill) => MaterialSurface.ContentColorFor(fill);

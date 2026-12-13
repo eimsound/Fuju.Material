@@ -134,10 +134,54 @@ public sealed class MaterialSurfaceTests
             (MaterialColors.InverseSurface, MaterialColors.InverseOnSurface),
             (MaterialColors.SurfaceContainerHighest, MaterialColors.OnSurface),
             (MaterialColors.SurfaceVariant, MaterialColors.OnSurfaceVariant),
+            (MaterialColors.TertiaryFixed, MaterialColors.OnTertiaryFixed),
+            (MaterialColors.TertiaryFixedDim, MaterialColors.OnTertiaryFixed),
+            (MaterialColors.SecondaryFixedDim, MaterialColors.OnSecondaryFixed),
+            (MaterialColors.Background, MaterialColors.OnBackground),
         ];
 
         foreach ((ColorToken fill, ColorToken content) in pairs)
             Assert.AreEqual(content, MaterialUI.SurfaceContentColor(fill), $"{fill} is paired with {content}");
+    }
+
+    [TestMethod]
+    public void ARoleTheSchemePairsWithNothingLeavesTheContentTheColourAroundTheSurface()
+    {
+        // Source: ColorScheme.kt contentColorFor: `else -> Color.Unspecified`, which the composable contentColorFor turns
+        // into LocalContentColor. inversePrimary and outline are in no pairing.
+        Assert.IsFalse(MaterialUI.SurfaceContentColor(MaterialColors.InversePrimary).IsDefined);
+        Assert.IsFalse(MaterialUI.SurfaceContentColor(MaterialColors.Outline).IsDefined);
+
+        Node label = Text("III").TextStyle(MaterialTypography.TitleLarge);
+        MaterialSurfaceNode unpaired = MaterialUI.Surface(Stack(label).Padding(12)).Fill(MaterialColors.Tertiary)
+            .Fill(MaterialColors.InversePrimary);
+        Node clickable = MaterialUI.ClickableSurface(unpaired, static () => { }, "Unpaired");
+        using UITest ui = Show(Stack(clickable).Foreground(MaterialColors.Error));
+        Assert.IsFalse(unpaired.ContentColor.IsDefined);
+        Image shot = ui.Capture();
+        Rect bounds = UITest.BoundsOf(label);
+        Pixel inherited = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Error));
+        bool found = false;
+        for (int y = (int)bounds.Top; y < (int)bounds.Bottom && !found; y++)
+            for (int x = (int)bounds.Left; x < (int)bounds.Right && !found; x++)
+                found = shot[x, y] == inherited;
+        Assert.IsTrue(found, "the text keeps the colour the surface is in");
+    }
+
+    [TestMethod]
+    public void ASurfaceInsideATonalSurfaceIsTintedByBothLevels()
+    {
+        // Source: Surface.kt, absoluteElevation = LocalAbsoluteTonalElevation.current + tonalElevation.
+        MaterialSurfaceNode inner = MaterialUI.Surface(Stack().Width(60).Height(30)).Tonal(MaterialElevation.Level1);
+        MaterialSurfaceNode plain = MaterialUI.Surface(Stack().Width(60).Height(30));
+        MaterialSurfaceNode outer = MaterialUI.Surface(Column(inner, plain).Gap(8).Padding(10)).Tonal(MaterialElevation.Level2);
+        using UITest ui = Show(outer);
+        Color surface = MaterialTheme.Light.Get(MaterialColors.Surface), tint = MaterialTheme.Light.Get(MaterialColors.SurfaceTint);
+        Assert.AreEqual(Tonal(surface, tint, 3), Surface(ui, UITest.BoundsOf(outer)).Background);
+        Assert.AreEqual(Tonal(surface, tint, 4), Surface(ui, UITest.BoundsOf(inner)).Background,
+            "a level 1 surface in a level 2 one is tinted at 1 + 3");
+        Assert.AreEqual(Tonal(surface, tint, 3), Surface(ui, UITest.BoundsOf(plain)).Background,
+            "and a surface with no level of its own at the level it is inside");
     }
 
     [TestMethod]

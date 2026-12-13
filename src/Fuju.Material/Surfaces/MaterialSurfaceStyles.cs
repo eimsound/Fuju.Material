@@ -11,9 +11,19 @@ public static class MaterialSurfaceStyles
     /// <summary>The inset focus ring a focused surface shows.</summary>
     public static Style Frame => s_frame ??= MaterialStyle.Freeze(NewFrame());
 
-    /// <summary>The frame of a surface that casts a shadow from its style: <see cref="Frame"/> and the shadow.</summary>
-    internal static Style FrameWith(Elevation shadow) =>
-        shadow.IsVisible ? MaterialStyle.Freeze(NewFrame().Shadow(shadow)) : Frame;
+    /// <summary>
+    /// The frame of a surface: <see cref="Frame"/>, the content role everything inside inherits when the surface has
+    /// one, and the shadow when it casts one from its style.
+    /// </summary>
+    internal static Style FrameWith(Elevation shadow, ColorToken content)
+    {
+        Style style = NewFrame();
+        if (content.IsDefined)
+            style.Foreground(content);
+        if (shadow.IsVisible)
+            style.Shadow(shadow);
+        return MaterialStyle.Freeze(style);
+    }
 
     private static Style NewFrame() => new Style().FocusVisible(static style => style.FocusVisual());
 }

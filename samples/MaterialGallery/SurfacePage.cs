@@ -37,6 +37,16 @@ sealed partial class SurfacePage : Component
                         .Corner(MaterialCorners.Medium).Padding(new Insets(16, 10)))
                     .Gap(12).AlignItems(Align.Center))
                 .Fill(MaterialColors.SurfaceContainerLow).Corner(MaterialCorners.Large)
+                .Padding(new Insets(16)),
+            Text("A surface inside a tonal surface is tinted by both levels: level 1 inside level 2 is deeper than level 2, "
+                + "and a surface with no level of its own takes the level it is inside.").Wrap(),
+            MaterialUI.Surface(Wrap(
+                    MaterialUI.Surface(Text("Level 1 in level 2")).Tonal(MaterialElevation.Level1)
+                        .Corner(MaterialCorners.Medium).Padding(new Insets(16, 10)),
+                    MaterialUI.Surface(Text("No level in level 2"))
+                        .Corner(MaterialCorners.Medium).Padding(new Insets(16, 10)))
+                    .Gap(12).AlignItems(Align.Center))
+                .Tonal(MaterialElevation.Level2).Corner(MaterialCorners.Large)
                 .Padding(new Insets(16))).Gap(12).AlignItems(Align.Start)),
         Example("Clickable", Column(
             Text("A button in semantics, with the shared ripple, focus indication and press indication.").Wrap(),

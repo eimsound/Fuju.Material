@@ -31,32 +31,42 @@ public sealed class MaterialSurfaceNode : Layout
     private MaterialPolygon? _shape;
     private MaterialShapeShadow? _shapeShadow;
     private readonly PathBuilder _path = new();
+    private readonly Signal<Style> _frame;
 
     internal MaterialSurfaceNode(Node content)
     {
         ArgumentNullException.ThrowIfNull(content);
         _content = new MaterialShapeClip(content);
         AddChild(_content);
-        this.Style(MaterialSurfaceStyles.Frame).Foreground(_contentColor);
+        // A style applied outright leaves what an earlier one set, so the frame is read from a signal: a surface whose
+        // content role goes away then inherits its content's colour again.
+        _frame = new Signal<Style>(MaterialSurfaceStyles.FrameWith(default, _contentColor));
+        this.Style(() => _frame.Value);
     }
 
     /// <summary>The background role; Surface by default. Changing it also pairs the content role with it.</summary>
     public ColorToken FillColor => _fill;
 
-    /// <summary>The content role everything inside inherits.</summary>
+    /// <summary>
+    /// The content role everything inside inherits, or no token (<see cref="ColorToken.IsDefined"/> is false) when the
+    /// background role is paired with none and the content keeps the colour around the surface.
+    /// </summary>
     public ColorToken ContentColor => _contentColor;
 
     /// <summary>The corner the fill, border and shadow take.</summary>
     public MetricToken CornerRadius => _corner;
 
     /// <summary>Paints the surface in a background role and pairs the content role with it, as Compose's
-    /// <c>contentColorFor</c> does. <see cref="MaterialColors.Surface"/> is the default.</summary>
+    /// <c>contentColorFor</c> does: a role the scheme pairs with nothing leaves the content the colour around the
+    /// surface. <see cref="MaterialColors.Surface"/> is the default.</summary>
     /// <param name="color">The background role.</param>
     public MaterialSurfaceNode Fill(ColorToken color)
     {
         _fill = color;
+        // Source: Surface.kt, contentColor = contentColorFor(color), which is LocalContentColor for a colour the scheme
+        // pairs with nothing.
         _contentColor = MaterialSurface.ContentColorFor(color);
-        this.Foreground(_contentColor);
+        ApplyFrame();
         InvalidatePaint();
         return this;
     }
@@ -66,7 +76,7 @@ public sealed class MaterialSurfaceNode : Layout
     public MaterialSurfaceNode Content(ColorToken color)
     {
         _contentColor = color;
-        this.Foreground(color);
+        ApplyFrame();
         InvalidatePaint();
         return this;
     }
@@ -84,8 +94,7 @@ public sealed class MaterialSurfaceNode : Layout
     {
         _shape = shape;
         _content.SetShape(shape);
-        if (_shadow.IsVisible)
-            ApplyShadow();
+        ApplyFrame();
         InvalidatePaint();
         return this;
     }
@@ -109,6 +118,10 @@ public sealed class MaterialSurfaceNode : Layout
     /// <c>ColorScheme.surfaceColorAtElevation</c> does. Any other background role keeps its own colour: Compose applies the
     /// tint only to the scheme's surface, which is why a tonal surface uses that role rather than a container role.
     /// </summary>
+    /// <remarks>
+    /// The depth a surface is tinted by is its own level and the levels of the surfaces it is inside, as Surface.kt adds
+    /// its <c>tonalElevation</c> to <c>LocalAbsoluteTonalElevation</c>.
+    /// </remarks>
     /// <param name="level">The tonal elevation, from <see cref="MaterialElevation"/>.</param>
     public MaterialSurfaceNode Tonal(MetricToken level)
     {
@@ -125,18 +138,19 @@ public sealed class MaterialSurfaceNode : Layout
     public MaterialSurfaceNode Shadow(Elevation shadow)
     {
         _shadow = shadow;
-        ApplyShadow();
+        ApplyFrame();
         InvalidatePaint();
         return this;
     }
 
     /// <summary>
-    /// Casts the shadow from the style while the surface is a rounded rectangle, and from the polygon while it is one,
+    /// Sets the style: the content role, which is the style's so that a surface with none inherits its content's colour,
+    /// and the shadow, cast from the style while the surface is a rounded rectangle and from the polygon while it is one,
     /// since the style's shadow is cast by the box.
     /// </summary>
-    private void ApplyShadow()
+    private void ApplyFrame()
     {
-        this.Style(MaterialSurfaceStyles.FrameWith(_shape is null ? _shadow : default));
+        _frame.Value = MaterialSurfaceStyles.FrameWith(_shape is null ? _shadow : default, _contentColor);
         _shapeShadow = _shape is not null && _shadow.IsVisible
             ? new MaterialShapeShadow(MaterialShapeElevations.Fixed(_shadow))
             : null;
@@ -176,8 +190,16 @@ public sealed class MaterialSurfaceNode : Layout
         if (!(size.Width > 0) || !(size.Height > 0))
             return;
 
+        // Source: Surface.kt, absoluteElevation = LocalAbsoluteTonalElevation.current + tonalElevation.
+        float depth = context.Theme.Get(_tonal);
+        for (Node? ancestor = Parent; ancestor is not null; ancestor = ancestor.Parent)
+        {
+            if (ancestor is MaterialSurfaceNode surface)
+                depth += context.Theme.Get(surface._tonal);
+        }
+
         Color fill = Tonal(context.Theme.Get(_fill), context.Theme.Get(MaterialColors.SurfaceTint),
-            context.Theme.Get(_tonal), context.Theme.Get(MaterialColors.Surface));
+            depth, context.Theme.Get(MaterialColors.Surface));
         if (_shape is { } shape)
         {
             _shapeShadow?.Paint(context, shape, size);
