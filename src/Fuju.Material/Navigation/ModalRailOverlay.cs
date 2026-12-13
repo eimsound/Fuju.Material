@@ -18,7 +18,7 @@ internal sealed class ModalRailOverlay : Layout
     {
         _host = host; _desiredWidth = desiredWidth;
         Progress = Animated.Create(0, host.Clock);
-        scrim.Opacity(() => Progress.Value * .32f);
+        scrim.Opacity(() => Progress.Value * MaterialColors.ScrimOpacity);
         if (rightToLeft is { } rtl)
         {
             this.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);

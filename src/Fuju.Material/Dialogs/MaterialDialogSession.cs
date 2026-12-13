@@ -58,7 +58,7 @@ public sealed class MaterialDialogSession : IDisposable
             .Role(SemanticRole.Dialog).Semantics(s => s.Name(title()).Modal(true))
             .TestId(surfaceTestId);
         Node backdrop = Stack().Cell(0, 0).AlignSelf(Align.Stretch)
-            .Background(MaterialDialog.Scrim).Opacity(() => Math.Clamp(_motion.Value, 0, 1))
+            .Background(MaterialColors.Scrim).Opacity(() => MaterialColors.ScrimOpacity * Math.Clamp(_motion.Value, 0, 1))
             .Focusable(false).TabStop(false).AccessibilityHidden()
             .TestId("material-dialog-backdrop");
         _overlay = Grid([Star], [Star], backdrop, (fullScreen ? surface.Cell(0, 0).AlignSelf(Align.Stretch) : surface.Cell(0, 0).AlignSelf(Align.Center)))

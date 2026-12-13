@@ -119,7 +119,7 @@ public sealed class MaterialSheetSession : IDisposable
     /// <summary>The scrim is the sheet's close action, described as one: "Close sheet".</summary>
     private static Node BuildScrim(string name, MaterialModalSheetLayout transition, Action close) =>
         Stack().Background(MaterialColors.Scrim)
-            .Opacity(() => transition.Progress.Value * 0.32f)
+            .Opacity(() => transition.Progress.Value * MaterialColors.ScrimOpacity)
             .Clickable(close)
             .Focusable()
             .Role(SemanticRole.Button)

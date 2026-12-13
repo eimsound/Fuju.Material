@@ -168,6 +168,12 @@ public static class MaterialColors
     /// <summary>The scrim behind modal content. <c>#000000</c> in both; nothing in high contrast.</summary>
     public static readonly ColorToken Scrim = ColorToken.Define(Rgb(0x000000), Rgb(0x000000), HighContrastRole.Transparent);
 
+    /// <summary>
+    /// How opaque the scrim is drawn: ScrimTokens.ContainerOpacity, 0.32, which ScrimDefaults.color, the modal drawer,
+    /// the modal sheet, the modal rail and the search view put on <see cref="Scrim"/>.
+    /// </summary>
+    public const float ScrimOpacity = 0.32f;
+
     /// <summary>The brightest surface tone. <c>#FEF7FF</c> light, <c>#3B383E</c> dark.</summary>
     public static readonly ColorToken SurfaceBright = ColorToken.Define(Rgb(0xFEF7FF), Rgb(0x3B383E), HighContrastRole.Window);
 

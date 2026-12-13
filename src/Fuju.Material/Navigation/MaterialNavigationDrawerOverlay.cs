@@ -11,8 +11,6 @@ namespace Fuju.Material;
 /// <summary>The full-window modal layer; its host makes it the input and focus root until dismissal.</summary>
 internal sealed class MaterialNavigationDrawerOverlay : Layout
 {
-    // Source: NavigationDrawer.kt ModalNavigationDrawer scrim uses the standard 0.32 alpha.
-    private const float ScrimOpacity = 0.32f;
     private readonly MaterialModalNavigationDrawerNode _owner;
     private readonly Node _scrim, _sheet;
     private readonly MaterialNavigationEntry[] _entries;
@@ -28,7 +26,7 @@ internal sealed class MaterialNavigationDrawerOverlay : Layout
         _selected = selected;
         _destinations = destinations;
         Progress = Animated.Create(0, clock);
-        _scrim = Stack().Background(MaterialNavigationDrawerStyles.Scrim).Opacity(() => Progress.Value * ScrimOpacity)
+        _scrim = Stack().Background(MaterialNavigationDrawerStyles.Scrim).Opacity(() => Progress.Value * MaterialColors.ScrimOpacity)
             .Clickable(() => owner.SetOpen(false)).Role(SemanticRole.Button).AccessibleName("Dismiss navigation drawer");
         _sheet = MaterialNavigationDrawer.Sheet(selected, select, entries, header, true, name, destinations);
         AddChild(_scrim); AddChild(_sheet);

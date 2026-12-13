@@ -22,7 +22,7 @@ internal sealed class MaterialSearchMorphOverlay : Layout
         // The dimming is a layer of its own: hanging its opacity on the root would fade the search with it. Tracked, so it
         // follows the growth — a plain read would freeze at the value it had when it was built.
         _scrim = Stack().Background(MaterialColors.Scrim)
-            .Opacity(() => 0.32f * Math.Clamp(_progress.Value, 0, 1));
+            .Opacity(() => MaterialColors.ScrimOpacity * Math.Clamp(_progress.Value, 0, 1));
         AddChild(_scrim);
         AddChild(surface);
     }

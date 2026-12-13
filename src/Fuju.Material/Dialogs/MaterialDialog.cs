@@ -13,10 +13,6 @@ namespace Fuju.Material;
 public static class MaterialDialog
 {
     internal static readonly ElevationToken ContainerElevation = ElevationToken.Define(Elevation.ForDepth(6, false), Elevation.ForDepth(6, true), default);
-    internal static readonly ColorToken Scrim = ColorToken.Define(
-        Color.Hex(0x000000).WithAlpha(.32f), // Source: pinned Compose Material3 Dialog default scrim.
-        Color.Hex(0x000000).WithAlpha(.32f), // Source: pinned Compose Material3 Dialog default scrim.
-        HighContrastRole.Transparent);
     /// <summary>Shows a basic dialog with caller-built content and actions. The confirmation action receives initial focus by default.</summary>
     internal static MaterialDialogSession Show(WindowHost host, string title, Node content, Node confirmButton,
         Node? dismissButton = null, Node? icon = null, Node? initialFocus = null,

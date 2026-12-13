@@ -14,12 +14,9 @@ namespace Fuju.Material;
 public static class MaterialDatePickerDialog
 {
     private static readonly ConditionalWeakTable<WindowHost, DialogExit> PendingExits = new();
-    // Source: DatePickerModalTokens.ContainerWidth/Height/Shape/Elevation and Material scrim opacity.
+    // Source: DatePickerModalTokens.ContainerWidth/Height/Shape/Elevation.
     private const float ModalWidth = 360;
     private const float ModalMaximumHeight = 568;
-    // Source: androidx.compose.material3 1.5.0 DatePickerDialog uses the standard dialog scrim at 32% opacity.
-    private static readonly ColorToken Scrim = ColorToken.Define(
-        Color.Hex(0x000000).WithAlpha(0.32f), Color.Hex(0x000000).WithAlpha(0.32f), HighContrastRole.Transparent);
     // Source: DatePickerModalTokens.ContainerElevation is ElevationTokens.Level3 (6); Fuju maps this to a desktop shadow.
     private static readonly ElevationToken ModalElevation = ElevationToken.Define(
         Elevation.ForDepth(6, dark: false), Elevation.ForDepth(6, dark: true), default);
@@ -74,7 +71,7 @@ public static class MaterialDatePickerDialog
             .Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
             .CornerRadius(28).Elevation(ModalElevation)
             .Role(SemanticRole.Dialog).AccessibleName(title);
-        Node backdrop = Stack().Cell(0, 0).AlignSelf(Align.Stretch).Background(Scrim).TestId("date-dialog-backdrop");
+        Node backdrop = Stack().Cell(0, 0).AlignSelf(Align.Stretch).Background(MaterialColors.Scrim).Opacity(MaterialColors.ScrimOpacity).TestId("date-dialog-backdrop");
         Node overlay = Grid([Star], [Star], backdrop, surface.Cell(0, 0).AlignSelf(Align.Center))
             // Ours: desktop overlay close uses the 167 ms ContentDialog close window with an opacity/scale fade.
             .Style(() => new Style().Opacity(closing.Value ? 0 : 1).Scale(closing.Value ? .96f : 1)

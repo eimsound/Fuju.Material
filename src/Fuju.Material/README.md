@@ -83,6 +83,10 @@ the pager scrolls a notch's pixels and lets its fling land them. The landing spr
 where a finger's slop is larger. The options draw no hover or press layer of their own, and the field's focus indicator
 is Fuju's.
 
+Every modal surface dims what is behind it with the `Scrim` role at 0.32, ScrimDefaults.color, which Compose's modal
+drawer, sheet, rail and search view use. Compose's dialogs, the date and time picker dialogs among them, leave dimming to
+the platform window instead, which a Fuju window does not do.
+
 `TimePickerDialog` lays out as TimePickerDialog's portrait form does in every form: the title above the picker and the
 actions below it. Compose gives a picker wider than it is tall a landscape form, with other paddings and the window's
 whole height; that form is not built. The picker is offered the room the window leaves after the dialog's padding,

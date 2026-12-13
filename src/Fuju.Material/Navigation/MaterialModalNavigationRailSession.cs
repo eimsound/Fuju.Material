@@ -91,7 +91,7 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
         ArgumentNullException.ThrowIfNull(host);
         Node rail = MaterialNavigationRail.Create(selected, select, entries, MaterialNavigationRailMode.Expanded, width, accessibleName: name);
         MaterialModalNavigationRailSession? session = null;
-        Node scrim = Stack().Background(MaterialColors.Scrim).Opacity(.32f).Clickable(() => session?.Close())
+        Node scrim = Stack().Background(MaterialColors.Scrim).Opacity(MaterialColors.ScrimOpacity).Clickable(() => session?.Close())
             .Focusable(false).TabStop(false).AccessibilityHidden()
             .TestId("material-modal-navigation-rail-scrim");
         Node close = Stack(Text("Close").TextStyle(MaterialTypography.LabelLarge)).MinHeight(48).Padding(new Insets(16, 8))
