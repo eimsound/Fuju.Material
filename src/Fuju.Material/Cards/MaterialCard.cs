@@ -97,7 +97,9 @@ public static class MaterialCard
         }
 
         var card = new MaterialCardNode(variant, content).Shape(shape);
-        Node visual = card.Style(MaterialCardStyles.Get(variant, clickable));
+        if (shape is not null)
+            card.CastShadow(clickable);
+        Node visual = card.Style(MaterialCardStyles.Get(variant, clickable, shaped: shape is not null));
         if (!clickable)
             return visual;
 
@@ -112,7 +114,7 @@ public static class MaterialCard
             Polygon = shape is null ? null : () => card.PolygonShape,
         };
         Node surface = ripple.Wrap(visual);
-        card.InteractionStateFrom(surface);
+        card.FollowState(surface);
         return surface.Clickable(onClick!).AccessibleName(accessibleName!).Enabled(enabled);
     }
 }

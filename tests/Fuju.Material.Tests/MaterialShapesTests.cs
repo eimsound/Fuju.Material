@@ -457,6 +457,38 @@ public sealed class MaterialShapesTests
     }
 
     [TestMethod]
+    public void AShapedSurfaceCastsTheShadowOfItsShapeAsARoundedOneWould()
+    {
+        var elevation = new Elevation(new Shadow(0, 3, new Color(0, 0, 0, 0.3f)), new Shadow(3, 8, new Color(0, 0, 0, 0.15f)));
+        MaterialSurfaceNode rounded = null!;
+        MaterialSurfaceNode shaped = null!;
+        MaterialSurfaceNode box = null!;
+        using var ui = UITest.Mount(
+            () => Row(
+                    rounded = MaterialUI.Surface(Stack()).Width(60).Height(60).Corner(MaterialCorners.Full).Shadow(elevation),
+                    shaped = MaterialUI.Surface(Stack()).Width(60).Height(60).Shape(MaterialShapes.Circle).Shadow(elevation),
+                    box = MaterialUI.Surface(Stack()).Width(60).Height(60).Shadow(elevation))
+                .Gap(30).Padding(20).Theme(MaterialTheme.Light),
+            new Size(320, 110));
+        ui.RunUntilIdle();
+        Image shot = ui.Capture();
+
+        // Below the middle and beside it, a circle's shadow is a circle's, whichever casts it. The polygon is a little
+        // smaller than its box (normalized() fits the curves' control points to it), so its shadow is a little lighter.
+        foreach ((float dx, float dy) in new[] { (30f, 60f), (30f, 61f), (30f, 62f), (60f, 30f), (61f, 32f) })
+        {
+            Pixel expected = shot[(int)(rounded.Bounds.X + dx), (int)(rounded.Bounds.Y + dy)];
+            Pixel actual = shot[(int)(shaped.Bounds.X + dx), (int)(shaped.Bounds.Y + dy)];
+            Assert.AreEqual(expected.R, actual.R, 6, $"the shadow at ({dx}, {dy}) matches the rounded surface's");
+            Assert.IsTrue(IsPainted(shot, shaped.Bounds.X + dx, shaped.Bounds.Y + dy), $"and is there at ({dx}, {dy})");
+        }
+
+        // Under the corner of the circle's box, far outside the circle, a box casts a shadow and the circle casts none.
+        Assert.IsTrue(IsPainted(shot, box.Bounds.X + 57, box.Bounds.Y + 62), "a box's shadow reaches under its corner");
+        Assert.IsFalse(IsPainted(shot, shaped.Bounds.X + 57, shaped.Bounds.Y + 62), "the circle's does not");
+    }
+
+    [TestMethod]
     public void AShapedSurfaceStillTakesABorder()
     {
         AppTheme.ReducesMotion = true;

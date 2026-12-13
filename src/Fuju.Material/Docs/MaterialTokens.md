@@ -136,6 +136,14 @@ logical pixels. They are `MetricToken`s. In Compose the level is a length handed
 shadow tokens (`ElevationToken`) cannot be defined outside the core, so this package exposes the levels as lengths and
 leaves the shadow recipe to the control. Material surfaces mostly separate themselves by surface-container tone.
 
+A surface, card or FAB drawn as a polygon casts its shadow from the polygon, as `Surface.kt` hands its shape to
+`graphicsLayer(shadowElevation)`: the outline, 1 pixel smaller and moved down, blurred with the Gaussian Fuju's style
+shadow uses for the same `Shadow`, so it matches a rounded control at the same level. It is not cut out under the
+control, as Android's platform shadow is not. It moves between the levels of the control's states as
+`internal/Elevation.kt` and `Card.kt` do: the most recent interaction decides, a new state comes in over 120 ms, a return to
+rest leaves over 150 ms, or 120 ms from hover, and a disabled control snaps. A style shadow cannot tell which state it
+leaves, so a rounded control leaves every state over 150 ms.
+
 ## Motion
 
 `tokens/ExpressiveMotionTokens.kt`, `tokens/StandardMotionTokens.kt` and `tokens/MotionTokens.kt`.

@@ -10,6 +10,7 @@ namespace Fuju.Material;
 public static class MaterialFabStyles
 {
     private static readonly Style?[] s_styles = new Style?[21];
+    private static Style? s_shaped;
     private static readonly Motion ElevationIn = Motion.Milliseconds(120, MaterialMotion.Legacy); // Source: internal/Elevation.kt, DefaultIncomingSpec.
     private static readonly Motion ElevationOut =
         Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0, 0.60f, 1)); // Source: internal/Elevation.kt, DefaultOutgoingSpec.
@@ -60,20 +61,21 @@ public static class MaterialFabStyles
     }
 
     /// <summary>
-    /// The style a shaped FAB's container takes: the Level 3 shadow and the disabled opacity, with no background or corner of
-    /// its own, because the polygon is what the FAB paints.
+    /// The style a shaped FAB's container takes: the disabled opacity, with no background, corner or shadow of its own,
+    /// because the polygon is what the FAB paints and what casts its shadow (<see cref="ShapedElevations"/>).
     /// </summary>
     public static Style Shaped(MaterialPolygon shape)
     {
         ArgumentNullException.ThrowIfNull(shape);
-        var style = new Style().Shadow(Level3)
-            .Transition(StyleProperties.Shadow, ElevationOut)
-            .Hover(static s => s.Shadow(Level4).Transition(StyleProperties.Shadow, ElevationIn))
-            .Pressed(static s => s.Shadow(Level3).Transition(StyleProperties.Shadow, ElevationIn))
-            .Disabled(static s => s.Opacity(0.38f));
-        style.Freeze();
-        return style;
+        return s_shaped ??= MaterialStyle.Freeze(new Style().Disabled(static s => s.Opacity(0.38f)));
     }
+
+    /// <summary>
+    /// The elevations a shaped FAB casts its polygon's shadow at: FabPrimaryContainerTokens' Level 3 at rest, focused
+    /// and pressed, and Level 4 hovered, as <see cref="For"/>'s style casts them.
+    /// </summary>
+    internal static MaterialShapeElevations ShapedElevations => new(Level3, Level4, Level3, Level3, Level3);
+
 
     /// <summary>The corner token an extended FAB form uses.</summary>
     /// <param name="index">The form, 0–6.</param>

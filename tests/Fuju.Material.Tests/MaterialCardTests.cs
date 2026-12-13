@@ -251,6 +251,28 @@ public sealed class MaterialCardTests
     }
 
     [TestMethod]
+    public void AShapedCardCastsItsShapesShadowAndRaisesItOnHover()
+    {
+        AppTheme.ReducesMotion = true;
+        Node card = MaterialUI.ElevatedCard(Stack().Width(80).Height(80), Noop, "Open", shape: MaterialShapes.Circle);
+        using var ui = UITest.Mount(() => Column(card).Padding(20).Theme(MaterialTheme.Light), new Size(130, 130));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(card);
+        int background = ui.Capture()[1, 1].R;
+        int below() => ui.Capture()[(int)(bounds.X + 40), (int)bounds.Bottom].R;
+
+        int rest = below();
+        Assert.AreEqual(0, ui.Scene.Shadows.Length, "the style casts no box shadow");
+        Assert.IsLessThan(background - 2, rest, "the circle casts the elevated card's shadow");
+        Assert.AreEqual(background, ui.Capture()[(int)(bounds.Right - 3), (int)(bounds.Bottom + 1)].R, 2,
+            "and none under its square's corner");
+
+        ui.Hover(card);
+        ui.RunUntilIdle();
+        Assert.IsLessThan(rest, below(), "hover raises it to level 2");
+    }
+
+    [TestMethod]
     public void SteadyFramesWhileTheCardIsHoveredAllocateNothing()
     {
         Node card = MaterialUI.ElevatedCard(Stack().Width(100).Height(60), Noop, "Open");

@@ -29,6 +29,7 @@ public sealed class MaterialSurfaceNode : Layout
     private float _borderWidth;
     private ColorToken _borderColor = MaterialColors.OutlineVariant;
     private MaterialPolygon? _shape;
+    private MaterialShapeShadow? _shapeShadow;
     private readonly PathBuilder _path = new();
 
     internal MaterialSurfaceNode(Node content)
@@ -75,14 +76,16 @@ public sealed class MaterialSurfaceNode : Layout
     /// rectangle. The polygon is fitted to the surface's box, so the same shape draws at any size.
     /// </summary>
     /// <remarks>
-    /// The shape is the surface's fill and border, and its content is clipped to it, drawing and hit testing alike, as
-    /// Surface.kt clips its content to its shape. <see cref="Corner"/> is ignored while a shape is set.
+    /// The shape is the surface's fill, border and shadow, and its content is clipped to it, drawing and hit testing
+    /// alike, as Surface.kt clips its content to its shape. <see cref="Corner"/> is ignored while a shape is set.
     /// </remarks>
     /// <param name="shape">The polygon to draw, or <see langword="null"/> to go back to a rounded rectangle.</param>
     public MaterialSurfaceNode Shape(MaterialPolygon? shape)
     {
         _shape = shape;
         _content.ClipShape = shape?.ToShape();
+        if (_shadow.IsVisible)
+            ApplyShadow();
         InvalidatePaint();
         return this;
     }
@@ -95,6 +98,8 @@ public sealed class MaterialSurfaceNode : Layout
     public MaterialSurfaceNode Corner(MetricToken corner)
     {
         _corner = corner;
+        // The style's corner is the one its shadow and focus visual take.
+        this.CornerRadius(corner);
         InvalidatePaint();
         return this;
     }
@@ -112,14 +117,29 @@ public sealed class MaterialSurfaceNode : Layout
         return this;
     }
 
-    /// <summary>Casts a shadow of the elevation given, from the Material elevation levels.</summary>
-    /// <param name="shadow">The shadow, such as one of <see cref="MaterialSurfaceStyles"/>' card levels.</param>
+    /// <summary>
+    /// Casts a shadow of the elevation given, of the surface's corner or of its polygon, as Surface.kt hands its shape to
+    /// <c>graphicsLayer(shadowElevation)</c>.
+    /// </summary>
+    /// <param name="shadow">The shadow.</param>
     public MaterialSurfaceNode Shadow(Elevation shadow)
     {
         _shadow = shadow;
-        this.Style(MaterialSurfaceStyles.Frame).Shadow(shadow);
+        ApplyShadow();
         InvalidatePaint();
         return this;
+    }
+
+    /// <summary>
+    /// Casts the shadow from the style while the surface is a rounded rectangle, and from the polygon while it is one,
+    /// since the style's shadow is cast by the box.
+    /// </summary>
+    private void ApplyShadow()
+    {
+        this.Style(MaterialSurfaceStyles.FrameWith(_shape is null ? _shadow : default));
+        _shapeShadow = _shape is not null && _shadow.IsVisible
+            ? new MaterialShapeShadow(MaterialShapeElevations.Fixed(_shadow))
+            : null;
     }
 
     /// <summary>Draws a border of the width and role given; none by default.</summary>
@@ -160,6 +180,7 @@ public sealed class MaterialSurfaceNode : Layout
             context.Theme.Get(_tonal), context.Theme.Get(MaterialColors.Surface));
         if (_shape is { } shape)
         {
+            _shapeShadow?.Paint(context, shape, size);
             _path.Clear();
             shape.AddTo(_path, new Rect(0, 0, size.Width, size.Height));
             context.FillPath(_path, default, 1, fill);

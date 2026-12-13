@@ -103,7 +103,7 @@ public static class MaterialFab
     /// <param name="preset">The container and content roles.</param>
     /// <remarks>
     /// Ours: FloatingActionButton.kt shapes a FAB with a corner radius, so a FAB takes a polygon here only through this
-    /// factory. Its ripple, state layer and focus ring are drawn inside the polygon.
+    /// factory. Its ripple, state layer and focus ring are drawn inside the polygon, and its shadow is cast by it.
     /// </remarks>
     internal static Node Shaped(string name, VectorPath icon, Action onClick, MaterialPolygon shape, float side = 56,
         float iconSide = 24, ColorPreset preset = ColorPreset.Primary)
@@ -121,7 +121,7 @@ public static class MaterialFab
         var target = new FabTarget();
         Node visual = ripple.Wrap(surface, target);
         target.SetVisual(visual);
-        surface.InteractionStateFrom(target);
+        surface.FollowState(target);
         target.AccessibleName(name).Clickable(onClick);
         target.Semantics(s => s.Role(SemanticRole.Button).Actions(SemanticActions.Click));
         new FabBehavior(target, visual, ripple).Attach();
@@ -135,6 +135,8 @@ public static class MaterialFab
         private readonly MaterialPolygon _shape;
         private readonly ColorPreset _preset;
         private readonly PathBuilder _path = new();
+        private readonly MaterialShapeShadow _shadow = new(MaterialFabStyles.ShapedElevations);
+        private Node? _source;
 
         internal FabShape(Node content, float side, MaterialPolygon shape, ColorPreset preset)
         {
@@ -144,6 +146,24 @@ public static class MaterialFab
             AddChild(content);
             this.Style(MaterialFabStyles.Shaped(shape)).Foreground(MaterialFabStyles.ContentFor(preset));
         }
+
+        /// <summary>Follows the FAB's interaction state: its style's disabled look, and its shadow's elevation.</summary>
+        internal void FollowState(Node source)
+        {
+            _source = source;
+            this.InteractionStateFrom(source);
+        }
+
+        protected override void OnStateSourceChanged()
+        {
+            base.OnStateSourceChanged();
+            if (_source is { } source)
+                _shadow.Update(IsEffectivelyEnabled, source.IsHovered, source.IsFocusVisible, source.IsPressed);
+        }
+
+        protected override void OnMount() => _shadow.Mount(this);
+
+        protected override void OnUnmount() => _shadow.Unmount();
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
@@ -163,6 +183,7 @@ public static class MaterialFab
             if (!(size.Width > 0) || !(size.Height > 0))
                 return;
             _path.Clear();
+            _shadow.Paint(context, _shape, size);
             _shape.AddTo(_path, new Rect(0, 0, size.Width, size.Height));
             context.FillPath(_path, default, 1, context.Theme.Get(MaterialFabStyles.ContainerFor(_preset)));
         }

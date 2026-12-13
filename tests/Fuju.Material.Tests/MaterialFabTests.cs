@@ -419,6 +419,58 @@ public sealed class MaterialFabTests
         Assert.IsTrue(Painted(shot, rounded, 10, 10), "where a rounded FAB paints");
     }
 
+    [TestMethod]
+    public void AShapedFabCastsItsShapesShadowAndRaisesItOnHover()
+    {
+        AppTheme.ReducesMotion = false;
+        Node fab = null!;
+        using var ui = UITest.Mount(
+            () => Column(fab = MaterialUI.ShapedFab("Add", Glyphs.Search, static () => { }, MaterialShapes.Circle))
+                .Padding(24).Theme(MaterialTheme.Light),
+            new Size(140, 130));
+        ui.RunUntilIdle();
+        // Below the circle's lowest point, and under its square's corner, which a box's shadow would darken.
+        int below() => ui.Capture()[(int)(fab.Bounds.X + 28), (int)(fab.Bounds.Bottom + 2)].R;
+        int rest = below();
+        Assert.IsTrue(rest < ui.Capture()[1, 1].R - 4, "the FAB casts a shadow at rest");
+        Assert.IsFalse(Painted(ui.Capture(), fab, 54, 57), "of its circle, not of its square");
+
+        ui.Window.Move(UITest.CenterOf(fab));
+        ui.Window.Frame();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(60));
+        int partway = below();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(150));
+        int hovered = below();
+        Assert.IsTrue(rest > partway && partway > hovered, $"hover raises it to level 4 through a frame between ({rest}, {partway}, {hovered})");
+
+        AppTheme.ReducesMotion = true;
+        ui.Window.Move(new Point(2, 2));
+        ui.Window.Frame();
+        Assert.AreEqual(rest, below(), 1, "and leaving goes back to level 3");
+    }
+
+    [TestMethod]
+    public void SteadyFramesWhileAShapedFabIsHoveredAllocateNothing()
+    {
+        Node fab = MaterialUI.ShapedFab("Add", Glyphs.Search, static () => { }, MaterialShapes.Cookie9Sided);
+        using var ui = UITest.Mount(() => Column(fab).Padding(24), new Size(140, 130));
+        ui.Hover(fab);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+        for (int i = 0; i < 3; i++)
+            ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+
+        long bytes = 0;
+        for (int pass = 0; pass < 3; pass++)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 10; i++)
+                ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        Assert.AreEqual(0, bytes, "steady frames with a hovered shaped FAB");
+    }
+
     private static bool Painted(Image image, Node node, int x, int y)
     {
         Pixel background = image[1, 1];

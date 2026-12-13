@@ -23,6 +23,8 @@ internal sealed class MaterialCardNode : Layout
     private readonly Node _content;
     private readonly PathBuilder _path = new();
     private MaterialPolygon? _shape;
+    private MaterialShapeShadow? _shadow;
+    private Node? _source;
 
     public MaterialCardNode(MaterialCardVariant variant, Node content)
     {
@@ -31,12 +33,40 @@ internal sealed class MaterialCardNode : Layout
         AddChild(_content);
     }
 
+    /// <summary>
+    /// Casts the shadow of a shaped card itself, at the variant's elevation in each state, since its style casts a
+    /// rounded rectangle's (<see cref="MaterialCardStyles.ElevationsFor"/>).
+    /// </summary>
+    internal void CastShadow(bool clickable) =>
+        _shadow = new MaterialShapeShadow(MaterialCardStyles.ElevationsFor(_variant, clickable));
+
+    /// <summary>Follows the clickable card's interaction state: its style's, and its shadow's elevation.</summary>
+    internal void FollowState(Node source)
+    {
+        _source = source;
+        this.InteractionStateFrom(source);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnStateSourceChanged()
+    {
+        base.OnStateSourceChanged();
+        if (_shadow is { } shadow && _source is { } source)
+            shadow.Update(IsEffectivelyEnabled, source.IsHovered, source.IsFocusVisible, source.IsPressed);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnMount() => _shadow?.Mount(this);
+
+    /// <inheritdoc/>
+    protected override void OnUnmount() => _shadow?.Unmount();
+
     /// <summary>The polygon the card is drawn as, or <see langword="null"/> for a rounded rectangle.</summary>
     public MaterialPolygon? PolygonShape => _shape;
 
     /// <summary>
     /// Draws the card as a polygon from the shape family instead of a rounded rectangle. Its content is clipped to the
-    /// polygon, drawing and hit testing alike, and its indication follows it.
+    /// polygon, drawing and hit testing alike, and its indication and shadow follow it.
     /// </summary>
     public MaterialCardNode Shape(MaterialPolygon? shape)
     {
@@ -101,6 +131,7 @@ internal sealed class MaterialCardNode : Layout
         if (_shape is { } shape)
         {
             // A shaped card is its outline: the container and the variant's border follow the polygon.
+            _shadow?.Paint(context, shape, size);
             _path.Clear();
             shape.AddTo(_path, bounds);
             context.FillPath(_path, default, 1, fill);
