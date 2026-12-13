@@ -579,6 +579,9 @@ public sealed class MaterialFabTests
         Assert.AreNotEqual(Pixel.Of(theme.Get(MaterialColors.Primary)), At(6, 6), "the corner is now 28 px, so this point is outside the circle");
         Assert.AreEqual(Pixel.Of(theme.Get(MaterialColors.OnPrimary)), At(28, 28), "the icon is onPrimary");
         Assert.AreEqual(56, toggle.Bounds.Width, 0.01f);
+
+        ui.Click(toggle);
+        Assert.IsFalse(expanded.Value, "the toggle lies over the room the items leave for it and takes the click");
     }
 
     [TestMethod]
@@ -599,6 +602,11 @@ public sealed class MaterialFabTests
                 radius = quad.CornerRadii.TopLeft;
         Assert.IsGreaterThanOrEqualTo(28, radius,
             "FabMenuBaselineTokens.ListItemContainerShape is CornerFull, so the item's container is a pill");
+        Rect toggle = UITest.BoundsOf(((MaterialFabMenuNode)menu).Toggle);
+        Assert.IsGreaterThan(0, ui.Scene.Shadows.Length, "the toggle casts its shadow");
+        foreach (ShadowPrimitive shadow in ui.Scene.Shadows)
+            Assert.IsGreaterThanOrEqualTo(toggle.Y - 1, shadow.ShapeBounds.Y,
+                "FloatingActionButtonMenuItem's Surface has no elevation, so no shadow lies at the item above the toggle");
     }
 
     private static bool Near(Rect a, Rect b) =>

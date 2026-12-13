@@ -25,6 +25,7 @@ public sealed class MaterialFloatingToolbarTests
         Assert.AreEqual(SemanticRole.Button, ui.FindAccessible(SemanticRole.Button, "More").Role);
         ui.PerformAccessibilityAction(ui.FindAccessible(SemanticRole.Button, "More"), SemanticAction.Click);
         Assert.IsTrue(expanded);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
         ui.PerformAccessibilityAction(ui.FindAccessible(SemanticRole.Button, "Upload"), SemanticAction.Click);
         Assert.AreEqual(1, second);
         Assert.AreEqual(0, first);
@@ -39,50 +40,68 @@ public sealed class MaterialFloatingToolbarTests
     }
 
     [TestMethod]
-    public void FabMenuProgressesInHeightAndExitsOutsideFocusTraversal()
+    public void FabMenuItemsComeNearestFirstGrowingFromTheirEndEdgeAndLeaveFurthestFirst()
     {
         bool expanded = false;
         MaterialFabMenuNode menu = MaterialUI.FabMenu(() => expanded, value => expanded = value,
             "More", Glyphs.Add, Glyphs.Close,
             MaterialUI.FabMenuItem("One", Glyphs.Add, static () => { }),
-            MaterialUI.FabMenuItem("Two", Glyphs.Add, static () => { }));
-        using var ui = UITest.Mount(() => Column(menu), new Size(260, 300));
-        Image collapsed = ui.Capture();
-        ui.PerformAccessibilityAction(ui.FindAccessible(SemanticRole.Button, "More"), SemanticAction.Click);
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(50));
-        Image midpoint = ui.Capture();
-        Assert.IsGreaterThan(0, menu.ExpansionProgress);
-        Assert.IsLessThan(1, menu.ExpansionProgress, "the midpoint frame remains between collapsed and expanded");
-        Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "One").Bounds.Height > 0);
-        Assert.IsGreaterThan(0, ImageComparison.Compare(collapsed, midpoint, 0).DifferentPixels);
-        float midpointHeight = menu.Bounds.Height;
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
-        Image settled = ui.Capture();
-        Assert.AreEqual(1, menu.ExpansionProgress, .001f);
-        Assert.IsGreaterThan(midpointHeight, menu.Bounds.Height,
-            $"the settled layout expands beyond its midpoint height; progress={menu.ExpansionProgress}, showChildren={menu.Children[0].Children.Length}, contentHeight={menu.Children[0].Children[0].Bounds.Height}, midpoint={midpointHeight}, settled={menu.Bounds.Height}");
-        Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "Two").Bounds.Height > 0);
-        Assert.IsGreaterThan(0, ImageComparison.Compare(midpoint, settled, 0).DifferentPixels);
+            MaterialUI.FabMenuItem("Two", Glyphs.Add, static () => { }),
+            MaterialUI.FabMenuItem("Three", Glyphs.Add, static () => { }));
+        using var ui = UITest.Mount(() => Column(menu), new Size(260, 400));
+        bool Has(string name)
+        {
+            try { return ui.FindAccessible(SemanticRole.Button, name).Node is not null; }
+            catch (UITestException) { return false; }
+        }
 
-        Image expandedFrame = ui.Capture();
-        float expandedHeight = menu.Bounds.Height;
-        Assert.AreEqual(1, menu.ExpansionProgress);
-        Assert.IsFalse(menu.Toggle.WindowHost!.Clock.ReducesMotion, "the same window is animating menu entry");
-        Assert.IsTrue(menu.WindowHost!.IsShowing, "the same host remains attached while closing");
+        Assert.AreEqual(72, menu.Bounds.Height, 0.01f, "collapsed, the menu is its toggle and the 16 px under it");
+        Assert.AreEqual(0, menu.Children[0].Children.Length, "no item exists while the menu is collapsed");
+        ui.PerformAccessibilityAction(ui.FindAccessible(SemanticRole.Button, "More"), SemanticAction.Click);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        Assert.IsTrue(menu.ExpansionProgress > 0 && menu.ExpansionProgress < 1, "the toggle is between its two states");
+
+        int frames = 0;
+        while (!Has("Three") && frames++ < 30)
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.IsTrue(Has("Three"), "the item nearest the toggle comes first");
+        Assert.IsFalse(Has("One"), "the furthest item has not come yet");
+        // Three items of 56 px, two 4 px gaps, and the 8 + 56 + 16 px the toggle takes under them.
+        Assert.AreEqual(256, menu.Bounds.Height, 0.01f, "the menu takes its whole height as soon as one item shows");
+        Node three = ui.FindAccessible(SemanticRole.Button, "Three").Node!;
+        Rect growing = UITest.BoundsOf(three);
+        Rect toggle = UITest.BoundsOf(menu.Toggle);
+        Assert.AreEqual(toggle.Right, growing.Right, 0.51f, "the item grows from its end edge, above the toggle's");
+        Assert.AreEqual(56, growing.Height, 0.01f);
+        float early = growing.Width;
+        Assert.IsTrue(three.Parent!.GroupOpacity > 0 && three.Parent.GroupOpacity < 1, "the item is fading in");
+
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+        Assert.AreEqual(1, menu.ExpansionProgress, .001f);
+        Assert.IsTrue(Has("One") && Has("Two") && Has("Three"));
+        Rect settled = UITest.BoundsOf(three);
+        toggle = UITest.BoundsOf(menu.Toggle);
+        Assert.IsGreaterThan(early, settled.Width, "the item was narrower while it grew");
+        Assert.AreEqual(toggle.Right, settled.Right, 0.51f);
+        Assert.AreEqual(1, three.Parent!.GroupOpacity, 0.001f);
+        Assert.AreEqual(256, menu.Bounds.Height, 0.01f);
+        Assert.AreEqual(toggle.Y - 8, settled.Bottom, 0.51f, "the last item ends 8 px above the toggle");
+        foreach (ShadowPrimitive shadow in ui.Scene.Shadows)
+            Assert.IsGreaterThanOrEqualTo(toggle.Y - 1, shadow.ShapeBounds.Y, "only the toggle casts a shadow; the items above it cast none");
+
         menu.SetExpanded(false);
         Assert.IsFalse(menu.IsExpanded, "the close request changes controlled state synchronously");
-        Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "One"));
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(50));
-        Image exitMidpoint = ui.Capture();
-        Assert.IsGreaterThan(0, menu.ExpansionProgress,
-            $"exit frame should be progressive; reduceMotion={menu.Toggle.WindowHost!.Clock.ReducesMotion}, expanded={menu.IsExpanded}, " +
-            $"hostShowing={menu.WindowHost.IsShowing}, clockNow={menu.Toggle.WindowHost.Clock.Now}, " +
-            $"runningAnimations={menu.Toggle.WindowHost.Clock.RunningCount}");
-        Assert.IsLessThan(1, menu.ExpansionProgress);
-        Assert.IsLessThan(expandedHeight, menu.Bounds.Height, "exit reduces the menu layout height before settling");
-        Assert.IsGreaterThan(0, ImageComparison.Compare(expandedFrame, exitMidpoint, 0).DifferentPixels);
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        frames = 0;
+        while (Has("One") && frames++ < 30)
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.IsFalse(Has("One"), "the furthest item leaves first");
+        Assert.IsTrue(Has("Three"), "the nearest item is still there");
+        Assert.AreEqual(256, menu.Bounds.Height, 0.01f, "the menu keeps its height while an item still shows");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
         Assert.AreEqual(0, menu.ExpansionProgress, .001f);
+        Assert.IsFalse(Has("Three"));
+        Assert.AreEqual(0, menu.Children[0].Children.Length, "the items are gone once the last has faded");
+        Assert.AreEqual(72, menu.Bounds.Height, 0.01f);
     }
 
     [TestMethod]
@@ -104,15 +123,18 @@ public sealed class MaterialFloatingToolbarTests
             using var ui = UITest.Mount(() => Column(menu), new Size(300, windowHeight));
             Node last = ui.FindAccessible(SemanticRole.Button, "Action 6").Node!;
             ScrollViewNode scroll = (ScrollViewNode)menu.Children[0].Children[0];
-            Assert.AreEqual(windowHeight - 112, scroll.Bounds.Height, 1,
-                "the viewport reserves the toggle, its spacing, and the menu's outer padding");
-            Assert.IsGreaterThan(scroll.Bounds.Bottom, last.Bounds.Bottom,
+            Node slot = last.Parent!;
+            Assert.AreEqual(windowHeight - 32, scroll.Bounds.Height, 1,
+                "the viewport is the window less 16 px at each end; the toggle lies over its lower part");
+            Assert.IsGreaterThan(scroll.Bounds.Bottom, slot.Bounds.Bottom,
                 "the final action begins outside the compact viewport before scrolling");
 
             ui.Scroll(scroll, 0, 400);
             ui.RunUntilIdle();
             Assert.IsGreaterThan(0, scroll.ScrollOffset.Y, "wheel input advances the menu scroll offset");
-            float visibleY = last.Bounds.Y - scroll.ScrollOffset.Y;
+            float visibleY = slot.Bounds.Y - scroll.ScrollOffset.Y;
+            Assert.IsLessThanOrEqualTo(scroll.Bounds.Height - 80 + 0.5f, visibleY + slot.Bounds.Height,
+                "the room under the items lets the final action scroll clear of the toggle");
             Assert.IsTrue(visibleY < scroll.Bounds.Bottom && visibleY + last.Bounds.Height > scroll.Bounds.Y,
                 $"scrolling brings the final action into the visible viewport; offset={scroll.ScrollOffset.Y}, visibleY={visibleY:0}, viewport={scroll.Bounds.Y:0}..{scroll.Bounds.Bottom:0}");
             ui.Click(last);
@@ -144,7 +166,7 @@ public sealed class MaterialFloatingToolbarTests
         for (int i = 0; i < 5; i++)
             Assert.IsTrue(ui.Press(Key.Tab), $"Tab advances through menu action {i + 2}");
         Assert.IsTrue(last.IsFocused, "the final action remains reachable by keyboard");
-        float visibleY = last.Bounds.Y - scroll.ScrollOffset.Y;
+        float visibleY = last.Parent!.Bounds.Y - scroll.ScrollOffset.Y;
         Assert.IsTrue(visibleY < scroll.Bounds.Bottom && visibleY + last.Bounds.Height > scroll.Bounds.Y,
             "focus traversal scrolls the final action into the viewport");
         Assert.IsTrue(ui.Press(Key.Space));
@@ -167,7 +189,8 @@ public sealed class MaterialFloatingToolbarTests
         menu.Toggle.Focus();
         menu.SetExpanded(true);
         menu.Toggle.Focus();
-        Assert.AreEqual(1, menu.ExpansionProgress, .001f, "reduced motion snaps the progressive height");
+        Assert.AreEqual(1, menu.ExpansionProgress, .001f, "reduced motion snaps the toggle");
+        Assert.AreEqual(1, ui.FindAccessible(SemanticRole.Button, "Action").Node!.Parent!.GroupOpacity, .001f, "and the items");
         Assert.IsTrue(expanded);
         ui.Click(outside);
         Assert.AreEqual(1, outsideCalls, "light dismissal must not consume the outside control's activation");
@@ -188,17 +211,20 @@ public sealed class MaterialFloatingToolbarTests
         ui.RunUntilIdle();
         Assert.IsTrue(menu.IsExpanded);
         Assert.AreEqual(0, callbacks, "external changes do not echo through the change callback");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
         Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "Action").Bounds.Height > 0);
         menu.Toggle.Focus();
 
         expanded.Value = false;
         ui.RunUntilIdle();
         Assert.IsFalse(menu.IsExpanded);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
         Assert.AreEqual(0, callbacks);
         Assert.AreSame(menu.Toggle, menu.Toggle.WindowHost?.FocusedNode, "external close preserves toggle focus");
         Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "Action"));
 
         ui.PerformAccessibilityAction(ui.FindAccessible(SemanticRole.Button, "More"), SemanticAction.Click);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
         ui.PerformAccessibilityAction(ui.FindAccessible(SemanticRole.Button, "Action"), SemanticAction.Click);
         Assert.AreEqual(1, actions);
         Assert.AreEqual(2, callbacks, "the local open and selection close each notify once");
@@ -320,6 +346,7 @@ public sealed class MaterialFloatingToolbarTests
         menuExpanded.Value = false;
         toolbarExpanded.Value = false;
         ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
         Assert.IsFalse(menu.IsExpanded, "the rebuilt FAB menu remains subscribed to external state");
         Assert.IsFalse(toolbar.IsExpanded, "the rebuilt toolbar remains subscribed to external state");
         Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "Menu action"));

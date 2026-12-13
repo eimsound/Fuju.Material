@@ -9,28 +9,38 @@ using static Fuju.UI;
 
 namespace Fuju.Material;
 
-/// <summary>A caller-controlled expandable FAB menu with staggered enter/exit motion.</summary>
-public sealed class MaterialFabMenuNode : Layout, IAnimator
+/// <summary>A caller-controlled expandable FAB menu whose toggle morphs and whose items appear one after another.</summary>
+/// <remarks>Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenu, FloatingActionButtonMenuItemColumn and ToggleFloatingActionButton.</remarks>
+public sealed class MaterialFabMenuNode : Layout
 {
-    private static readonly TimeSpan MotionDuration = MaterialMotion.Medium1;
-    // Ours: a 24 ms fixed delay approximates Compose's stagger spring with Fuju's timed enter/exit API.
-    private static readonly TimeSpan Stagger = TimeSpan.FromMilliseconds(24);
+    // Source: FloatingActionButtonMenu.kt, FabMenuButtonPaddingBottom.
+    private const float ButtonBottom = 16;
+    // Source: FloatingActionButtonMenu.kt, FabMenuPaddingBottom (FabMenuBaselineTokens.CloseButtonBetweenSpace).
+    private const float ButtonGap = 8;
+    // Source: FloatingActionButtonMenu.kt, FabMenuItemSpacingVertical (FabMenuBaselineTokens.ListItemBetweenSpace).
+    private const float ItemGap = 4;
+    // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItemColumn: the count of shown items is an
+    // Animatable<Int> on MotionSchemeKeyTokens.SlowEffects with visibilityThreshold = 1, so that the last item does
+    // not wait for the spring to settle.
+    private static readonly Spring StaggerSpring =
+        new(MaterialMotion.EffectsSlow.Stiffness, MaterialMotion.EffectsSlow.DampingRatio, 1);
     private readonly Signal<bool> _expanded;
     private readonly Func<bool> _readExpanded;
     private readonly Action<bool> _changed;
     private readonly Func<Action, Node>[] _items;
     private readonly VectorPath _openIcon, _closeIcon;
     private readonly string _name;
-    private readonly ShowNode _menu;
+    private readonly MenuHost _menu;
+    private readonly Signal<int> _itemsVersion = new(0);
+    private ItemSlot[]? _slots;
+    private ItemColumn? _column;
+    private Animated<float>? _stagger;
+    private Effect? _staggerEffect, _itemsEffect;
+    private float _staggerValue;
     private readonly Scope _bindingScope;
     private readonly Signal<float> _checked;
     private Animated<float>? _checkedSpring;
     private Effect? _checkedEffect;
-    private float _progress;
-    private float _from, _to;
-    private TimeSpan _started;
-    private bool _startOnNextFrame;
-    private AnimationClock? _clock;
 
     internal MaterialFabMenuNode(Func<bool> expanded, Action<bool> changed, string name, VectorPath openIcon, VectorPath closeIcon, Func<Action, Node>[] items)
     {
@@ -41,11 +51,14 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
         _openIcon = openIcon;
         _closeIcon = closeIcon;
         _items = items;
-        _progress = IsExpanded ? 1 : 0;
-        _checked = new Signal<float>(_progress);
+        _checked = new Signal<float>(IsExpanded ? 1 : 0);
+        // Source: FloatingActionButtonMenu.kt, FabMenuPaddingHorizontal.
         this.Padding(new Insets(16, 0, 16, 0));
-        _menu = Show(() => _expanded.Value, CreateMenuContent);
+        _menu = new MenuHost();
         AddChild(_menu);
+        _staggerValue = IsExpanded ? items.Length : 0;
+        if (IsExpanded)
+            EnsureItems(shown: true);
         Toggle = CreateToggle();
         AddChild(Toggle);
         this.OnControlKeyDown(OnKeyDown, first: true);
@@ -68,7 +81,7 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
     /// before it settles there.
     /// </summary>
     public float ExpansionProgress => _checked.Value;
-    /// <summary>Requests a state change, animating height and item visibility.</summary>
+    /// <summary>Requests a state change, which the toggle and the items animate to.</summary>
     public void SetExpanded(bool expanded)
     {
         if (!IsEffectivelyEnabled || IsExpanded == expanded)
@@ -88,45 +101,129 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
         Node? focused = WindowHost?.FocusedNode;
         bool returnFocus = !expanded && focused is not null && IsWithinThisMenu(focused);
         _expanded.Value = expanded;
-        _from = _progress;
-        _to = expanded ? 1 : 0;
-        if (WindowHost is { IsShowing: true } host && !host.Clock.ReducesMotion)
-        {
-            // Clock.Now is the last delivered frame, which can be stale after an idle interval. Start on
-            // the first frame requested by Add so a close after a long idle still gets its full duration.
-            _startOnNextFrame = true;
-            _clock = host.Clock;
-            host.Clock.Add(this);
-        }
-        else
-        {
-            _startOnNextFrame = false;
-            _progress = _to;
-            InvalidateMenuLayout();
-        }
+        bool animate = WindowHost is { IsShowing: true } host && !host.Clock.ReducesMotion;
 
         // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButton: checkedProgress is animateFloatAsState
         // on MotionSchemeKeyTokens.FastSpatial.
         float target = expanded ? 1 : 0;
-        if (_checkedSpring is { } spring && WindowHost is { IsShowing: true } showing && !showing.Clock.ReducesMotion)
+        if (_checkedSpring is { } spring && animate)
             _ = spring.AnimateTo(target, MaterialMotion.SpatialFast);
         else
         {
             _checkedSpring?.SnapTo(target);
             _checked.Value = target;
         }
+
+        if (expanded)
+            EnsureItems(shown: false);
+        float shownTarget = expanded ? _items.Length : 0;
+        // A spring that starts within its threshold of the target is there at once, as Compose's is.
+        if (_stagger is { } stagger && animate && MathF.Abs(shownTarget - _staggerValue) > StaggerSpring.Threshold)
+            _ = stagger.AnimateTo(shownTarget, StaggerSpring);
+        else if (_stagger is { } snapped && animate)
+            snapped.SnapTo(shownTarget);
+        else
+        {
+            _stagger?.SnapTo(shownTarget);
+            ApplyStagger(shownTarget, snap: true);
+        }
+
         Toggle.InvalidateSemantics();
         if (returnFocus)
             Toggle.Focus();
     }
 
+    /// <summary>Builds the items for an expansion; they stay until the last has faded after a collapse.</summary>
+    private void EnsureItems(bool shown)
+    {
+        if (_slots is not null)
+            return;
+        var slots = new ItemSlot[_items.Length];
+        AnimationClock? clock = _stagger is null ? null : WindowHost?.Clock;
+        for (int i = 0; i < slots.Length; i++)
+        {
+            slots[i] = new ItemSlot(_items[i](AfterSelection), shown);
+            if (clock is not null)
+                slots[i].StartMotion(clock);
+        }
+        _slots = slots;
+        _column = new ItemColumn(slots);
+        // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItemColumn: clipToBounds, and verticalScroll
+        // when the items are taller than the room.
+        _menu.SetContent(ScrollView(_column, ScrollAxes.Vertical).ScrollBars(false).Clip());
+        _itemsVersion.Value++;
+    }
+
+    private void RemoveItems()
+    {
+        if (_slots is not { } slots)
+            return;
+        foreach (ItemSlot slot in slots)
+            slot.StopMotion();
+        _slots = null;
+        _column = null;
+        _menu.SetContent(null);
+        _itemsVersion.Value++;
+    }
+
+    /// <summary>Shows the items the stagger has reached and hides the others.</summary>
+    private void ApplyStagger(float value, bool snap)
+    {
+        if (_slots is not { } slots)
+            return;
+        // Source: VectorConverters.kt, IntToVector: the animated Int is the spring's value truncated.
+        // FloatingActionButtonMenu.kt, FloatingActionButtonMenuItemColumn: itemVisible = index >= itemCount - value,
+        // so the item nearest the button comes first and the furthest leaves first.
+        _staggerValue = value;
+        int shown = (int)value;
+        for (int i = 0; i < slots.Length; i++)
+            slots[i].SetShown(i >= slots.Length - shown, snap);
+        if (snap)
+        {
+            _column?.Refresh();
+            RemoveItemsWhenGone();
+        }
+    }
+
+    private void RemoveItemsWhenGone()
+    {
+        if (_expanded.Peek() || _slots is not { } slots)
+            return;
+        foreach (ItemSlot slot in slots)
+            if (slot.Shown || slot.Alpha != 0)
+                return;
+        RemoveItems();
+    }
+
     /// <inheritdoc/>
     protected override void OnMount()
     {
-        Animated<float> spring = Animated.Create(IsExpanded ? 1f : 0f, WindowHost?.Clock);
+        AnimationClock? clock = WindowHost?.Clock;
+        Animated<float> spring = Animated.Create(IsExpanded ? 1f : 0f, clock);
         _checkedSpring = spring;
         _checked.Value = spring.Value;
         _checkedEffect = Effect.Start(() => _checked.Value = spring.Value);
+
+        if (IsExpanded)
+            EnsureItems(shown: true);
+        Animated<float> stagger = Animated.Create(IsExpanded ? _items.Length : 0f, clock);
+        _stagger = stagger;
+        if (_slots is { } existing && clock is not null)
+            foreach (ItemSlot slot in existing)
+                slot.StartMotion(clock);
+        _staggerEffect = Effect.Start(() => ApplyStagger(stagger.Value, snap: false));
+        _itemsEffect = Effect.Start(() =>
+        {
+            _ = _itemsVersion.Value;
+            if (_slots is not { } slots)
+                return;
+            bool changed = false;
+            foreach (ItemSlot slot in slots)
+                changed |= slot.FollowMotion();
+            if (changed)
+                _column?.Refresh();
+            RemoveItemsWhenGone();
+        });
     }
 
     /// <inheritdoc/>
@@ -137,68 +234,17 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
         _checkedSpring?.Stop();
         _checkedSpring = null;
         _checked.Value = IsExpanded ? 1 : 0;
+        _staggerEffect?.Dispose();
+        _staggerEffect = null;
+        _itemsEffect?.Dispose();
+        _itemsEffect = null;
+        _stagger?.Stop();
+        _stagger = null;
+        ApplyStagger(IsExpanded ? _items.Length : 0, snap: true);
+        if (_slots is { } slots)
+            foreach (ItemSlot slot in slots)
+                slot.StopMotion();
         _bindingScope.Dispose();
-        _clock?.Remove(this);
-        _clock = null;
-    }
-
-    bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
-    {
-        if (_startOnNextFrame)
-        {
-            _started = now;
-            _startOnNextFrame = false;
-        }
-        float t = reduceMotion ? 1 : Math.Clamp((float)((now - _started).TotalMilliseconds / MotionDuration.TotalMilliseconds), 0, 1);
-        float eased = MaterialMotion.EmphasizedDecelerate.Evaluate(t);
-        _progress = _from + (_to - _from) * eased;
-        InvalidateMenuLayout();
-        if (t < 1)
-        {
-            return true;
-        }
-        _progress = _to;
-        _clock = null;
-        return false;
-    }
-
-    private void InvalidateMenuLayout()
-    {
-        RefreshMenuTree(_menu);
-        InvalidateLayout();
-    }
-
-    private static void RefreshMenuTree(Node node)
-    {
-        if (node is ProgressiveMenuItems items)
-            items.RefreshLayout();
-        ReadOnlySpan<Node> children = node.Children;
-        for (int i = 0; i < children.Length; i++)
-            RefreshMenuTree(children[i]);
-    }
-
-    private Node CreateMenuContent()
-    {
-        Node[] nodes = new Node[_items.Length];
-        TimeSpan enterMotion = MaterialMotion.Short3;
-        TimeSpan stagger = TimeSpan.FromTicks(Math.Min(Stagger.Ticks * Math.Max(0, _items.Length - 1), Stagger.Ticks * 6));
-        for (int i = 0; i < nodes.Length; i++)
-        {
-            int reverse = nodes.Length - 1 - i;
-            nodes[i] = _items[i](AfterSelection)
-                .Enter(s => s.Opacity(0).Translate(0, 10))
-                .Exit(s => s.Opacity(0).Translate(0, 10))
-                .EnterTiming(StyleProperties.Opacity, new Motion(enterMotion, MaterialMotion.EmphasizedDecelerate), TimeSpan.FromTicks(reverse * Stagger.Ticks))
-                .EnterTiming(StyleProperties.Translation, new Motion(enterMotion, MaterialMotion.EmphasizedDecelerate), TimeSpan.FromTicks(reverse * Stagger.Ticks))
-                .ExitTiming(StyleProperties.Opacity, new Motion(enterMotion, MaterialMotion.StandardAccelerate), TimeSpan.FromTicks(i * Stagger.Ticks))
-                .ExitTiming(StyleProperties.Translation, new Motion(enterMotion, MaterialMotion.StandardAccelerate), TimeSpan.FromTicks(i * Stagger.Ticks));
-        }
-
-        return ScrollView(new ProgressiveMenuItems(this, nodes), ScrollAxes.Vertical)
-            .ScrollBars(false).Clip()
-            .Enter(s => s.Opacity(0)).Exit(s => s.Opacity(0))
-            .EnterTiming(StyleProperties.Opacity, new Motion(MaterialMotion.Medium1, MaterialMotion.EmphasizedDecelerate))
-            .ExitTiming(StyleProperties.Opacity, new Motion(MaterialMotion.Medium1 + stagger, MaterialMotion.StandardAccelerate));
     }
 
     private void AfterSelection()
@@ -332,86 +378,224 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        int toggleIndex = -1, menuIndex = -1;
-        for (int i = 0; i < children.Count; i++)
-        {
-            if (ReferenceEquals(children[i].Node, Toggle))
-            {
-                toggleIndex = i;
-            }
-            else menuIndex = i;
-        }
-        if (toggleIndex < 0)
-        {
-            return default;
-        }
-        Size fab = children[toggleIndex].Measure(constraints);
-        float availableMenuHeight = float.IsPositiveInfinity(constraints.MaxHeight)
-            ? float.PositiveInfinity
-            : MathF.Max(0, constraints.MaxHeight - fab.Height - 24);
-        // A root Column may measure its children with an unbounded height. In that case the viewport still
-        // has to fit the window: the node has 16 px outer padding at each end, plus an 8 px gap and 16 px
-        // bottom space after the 56 px toggle.
+        // The item column is the first child and the toggle the second; each is measured once.
+        // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenu's measure policy: both take the parent's
+        // constraints, the menu is as tall as the taller of the items' column and the button with its bottom
+        // padding, and both sit at the end. The column keeps room under its items for the button, which lies over it.
+        Size fab = children[1].Measure(new Constraints(0, constraints.MaxWidth, 0, constraints.MaxHeight));
+        float maxMenuHeight = constraints.MaxHeight;
+        // Ours: a parent that scrolls gives no height limit, and Compose's column would then never scroll; the
+        // column is kept within the window, less 16 px at each end, so that every item can still be reached.
         if (WindowHost is { } host)
-        {
-            float windowLimit = MathF.Max(0, host.Size.Height - fab.Height - 56);
-            availableMenuHeight = MathF.Min(availableMenuHeight, windowLimit);
-        }
-        Size menu = menuIndex >= 0
-            ? children[menuIndex].Measure(new Constraints(constraints.MinWidth, constraints.MaxWidth, 0, availableMenuHeight))
-            : default;
+            maxMenuHeight = MathF.Min(maxMenuHeight, MathF.Max(0, host.Size.Height - 32));
+        Size menu = children[0].Measure(new Constraints(0, constraints.MaxWidth, 0, maxMenuHeight));
         float width = MathF.Max(fab.Width, menu.Width);
-        float height = fab.Height + 16 + (menu.Height > 0 ? 8 + menu.Height : 0);
+        float height = MathF.Max(fab.Height + ButtonBottom, menu.Height);
         Size size = constraints.Constrain(new Size(width, height));
-        if (menuIndex >= 0)
-        {
-            children[menuIndex].Place(MathF.Max(0, size.Width - menu.Width), 0);
-        }
-        children[toggleIndex].Place(MathF.Max(0, size.Width - fab.Width), size.Height - fab.Height - 16);
+        children[0].Place(MathF.Max(0, size.Width - menu.Width), 0);
+        children[1].Place(MathF.Max(0, size.Width - fab.Width), size.Height - fab.Height - ButtonBottom);
         return size;
     }
 
-    private sealed class ProgressiveMenuItems : Layout
+    /// <summary>Holds the scrolling column of items while there are any, and is empty otherwise.</summary>
+    private sealed class MenuHost : Layout
     {
-        private readonly MaterialFabMenuNode _owner;
-        private readonly float[] _widths, _heights;
-        public ProgressiveMenuItems(MaterialFabMenuNode owner, Node[] items)
+        public void SetContent(Node? content)
         {
-            _owner = owner;
-            _widths = new float[items.Length];
-            _heights = new float[items.Length];
-            foreach (Node item in items)
-            {
-                AddChild(item);
-            }
+            if (Children.Length > 0)
+                RemoveChildAt(0);
+            if (content is not null)
+                AddChild(content);
         }
-
-        public void RefreshLayout() => InvalidateLayout();
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
-            float width = 0, fullHeight = 0;
+            if (children.Count == 0)
+                return default;
+            Size size = children[0].Measure(constraints);
+            children[0].Place(0, 0);
+            return size;
+        }
+    }
+
+    /// <summary>The items in a column, each at the end edge, with room under them for the toggle.</summary>
+    private sealed class ItemColumn : Layout
+    {
+        private readonly ItemSlot[] _slots;
+        private readonly float[] _widths, _heights;
+
+        public ItemColumn(ItemSlot[] slots)
+        {
+            _slots = slots;
+            _widths = new float[slots.Length];
+            _heights = new float[slots.Length];
+            foreach (ItemSlot slot in slots)
+                AddChild(slot);
+        }
+
+        public void Refresh() => InvalidateLayout();
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItemColumn's measure policy: the column
+            // is as wide as its widest item and, as soon as one item shows, as tall as all of them with their
+            // spacing and the room for the button; with none showing its height is zero.
+            float width = 0, height = 0;
+            bool any = false;
             for (int i = 0; i < children.Count; i++)
             {
-                Size item = children[i].Measure(constraints);
-                width = MathF.Max(width, item.Width);
+                Size item = children[i].Measure(new Constraints(0, constraints.MaxWidth, 0, float.PositiveInfinity));
                 _widths[i] = item.Width;
                 _heights[i] = item.Height;
-                fullHeight += _heights[i];
+                width = MathF.Max(width, item.Width);
+                height += item.Height;
+                any |= _slots[i].Alpha != 0;
             }
             if (children.Count > 1)
-            {
-                fullHeight += 4 * (children.Count - 1);
-            }
-            float visibleHeight = fullHeight * _owner._progress;
-            Size size = constraints.Constrain(new Size(width, visibleHeight));
-            float y = visibleHeight - fullHeight;
+                height += ItemGap * (children.Count - 1);
+            height += ToggleSize + ButtonBottom + ButtonGap;
+            float y = 0;
             for (int i = 0; i < children.Count; i++)
             {
-                children[i].Place(MathF.Max(0, width - _widths[i]), y);
-                y += _heights[i] + 4;
+                children[i].Place(width - _widths[i], y);
+                y += _heights[i] + ItemGap;
             }
-            return size;
+            return new Size(MathF.Min(width, constraints.MaxWidth), any ? height : 0);
+        }
+    }
+
+    /// <summary>One item's place in the column: it holds the item's size, width and alpha while the item comes and goes.</summary>
+    private sealed class ItemSlot : Layout
+    {
+        private readonly Node _item;
+        private readonly MaterialFabMenu.ItemContent? _content;
+        private readonly Signal<float> _opacity;
+        private readonly Signal<bool> _hidden;
+        private Animated<float>? _widthSpring, _alphaSpring;
+        private Size _natural;
+        private float _width;
+        private bool _measured;
+
+        public ItemSlot(Node item, bool shown)
+        {
+            _item = item;
+            _content = MaterialFabMenu.ContentOf(item);
+            Shown = shown;
+            _width = Alpha = shown ? 1 : 0;
+            _opacity = new Signal<float>(Alpha);
+            if (_content is not null)
+                _content.Progress = _width;
+            else
+                ClipsContent = true; // Ours: an item that is not MaterialUI.FabMenuItem's is cut at the slot's edge as it grows.
+            AddChild(item);
+            // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItem: placeWithLayer { alpha = alphaAnim.value }.
+            this.Opacity(_opacity);
+            _hidden = new Signal<bool>(Alpha == 0);
+            this.AccessibilityHidden(_hidden);
+        }
+
+        /// <summary>Whether the stagger has reached this item.</summary>
+        public bool Shown { get; private set; }
+        /// <summary>The item's alpha; an item at zero is not there, as Compose does not place it.</summary>
+        public float Alpha { get; private set; }
+
+        public void StartMotion(AnimationClock clock)
+        {
+            _widthSpring ??= Animated.Create(_width, clock);
+            _alphaSpring ??= Animated.Create(Alpha, clock);
+        }
+
+        public void StopMotion()
+        {
+            _widthSpring?.Stop();
+            _widthSpring = null;
+            _alphaSpring?.Stop();
+            _alphaSpring = null;
+        }
+
+        public void SetShown(bool shown, bool snap)
+        {
+            if (Shown == shown && !snap)
+                return;
+            Shown = shown;
+            float target = shown ? 1 : 0;
+            if (shown && Children.Length == 0)
+                AddChild(_item);
+            if (snap || _widthSpring is null || _alphaSpring is null)
+            {
+                _widthSpring?.SnapTo(target);
+                _alphaSpring?.SnapTo(target);
+                Apply(target, target);
+            }
+            else
+            {
+                // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItem: widthAnim on
+                // MotionSchemeKeyTokens.FastSpatial and alphaAnim on FastEffects.
+                _ = _widthSpring.AnimateTo(target, MaterialMotion.SpatialFast);
+                _ = _alphaSpring.AnimateTo(target, MaterialMotion.EffectsFast);
+            }
+        }
+
+        /// <summary>Takes the springs' values; true when the column has to be laid out again.</summary>
+        public bool FollowMotion() =>
+            _widthSpring is { } width && _alphaSpring is { } alpha && Apply(width.Value, alpha.Value);
+
+        private bool Apply(float width, float alpha)
+        {
+            bool wasThere = Alpha != 0;
+            bool changed = false;
+            if (_width != width)
+            {
+                _width = width;
+                if (_content is not null)
+                    _content.Progress = width;
+                InvalidateLayout();
+                changed = true;
+            }
+            if (Alpha != alpha)
+            {
+                Alpha = alpha;
+                _opacity.Value = Math.Clamp(alpha, 0, 1);
+                _hidden.Value = alpha == 0;
+                changed |= wasThere != (alpha != 0);
+            }
+            // Source: FloatingActionButtonMenu.kt, MenuItemVisibilityModifier: an item at alpha zero is not placed and
+            // its semantics are cleared. Here it is hidden from accessibility and the pointer, and leaves the tree,
+            // once it has been measured, until it is shown again.
+            if (alpha == 0 && !Shown && _measured && Children.Length > 0)
+            {
+                RemoveChildAt(0);
+                changed = true;
+            }
+            return changed;
+        }
+
+        protected override bool HitsContent(float x, float y) => false;
+
+        protected override Node? HitTestChildren(float x, float y) => Alpha == 0 ? null : base.HitTestChildren(x, y);
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            float progress = MathF.Max(_width, 0);
+            if (children.Count == 0)
+                return new Size(MathF.Min(_natural.Width * progress, constraints.MaxWidth), _natural.Height);
+
+            Size item = children[0].Measure(new Constraints(0, constraints.MaxWidth, 0, constraints.MaxHeight));
+            _measured = true;
+            if (_content is { } content)
+            {
+                // MaterialUI.FabMenuItem's pill grows by itself, from its end edge.
+                _natural = new Size(content.Natural.Width, item.Height);
+                children[0].Place(0, 0);
+                return item;
+            }
+
+            // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItem: the content is laid out at
+            // width * max(widthAnim, 0) and aligned to the end, so it is uncovered from its end edge.
+            _natural = item;
+            float width = MathF.Min(item.Width * progress, constraints.MaxWidth);
+            children[0].Place(width - item.Width, 0);
+            return new Size(width, item.Height);
         }
     }
 }

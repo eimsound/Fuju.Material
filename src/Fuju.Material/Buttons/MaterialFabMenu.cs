@@ -8,7 +8,7 @@ using static Fuju.UI;
 namespace Fuju.Material;
 
 /// <summary>Builds a Material 3 expressive FAB menu whose action nodes are rebuilt on each expansion.</summary>
-/// <remarks>Item sizes and ordering follow Compose Material 3 1.5.0 FloatingActionButtonMenu.kt and FabMenuBaselineTokens at AndroidX revision 919e948eaa351c590e7e6fc89d4014fad7a6e78c. Fuju's Show/Enter/Exit transitions keep exiting nodes painted while removing them from focus, hit testing, and semantics. Outside dismissal observes focus changes from the toggle; Fuju exposes no public window-wide pointer observer or pass-through overlay, so a click on a nonfocusable background cannot dismiss the menu without intercepting that click.</remarks>
+/// <remarks>Item sizes, ordering and motion follow Compose Material 3 1.5.0 FloatingActionButtonMenu.kt and FabMenuBaselineTokens at AndroidX revision 919e948eaa351c590e7e6fc89d4014fad7a6e78c. As there, an item that is fading out can still be focused and activated until it is gone. Outside dismissal observes focus changes from the toggle; Fuju exposes no public window-wide pointer observer or pass-through overlay, so a click on a nonfocusable background cannot dismiss the menu without intercepting that click.</remarks>
 public static class MaterialFabMenu
 {
     /// <summary>Creates a caller-controlled FAB menu bound to a tracked expanded-state getter.</summary>
@@ -42,20 +42,71 @@ public static class MaterialFabMenu
         ArgumentNullException.ThrowIfNull(onClick);
         return afterSelection =>
         {
-            Node contents = Row(Icon(icon).Width(24).Height(24), Text(label).TextStyle(MaterialTypography.TitleMedium))
-                .Gap(8).AlignItems(Align.Center).Padding(new Insets(24, 0, 24, 0));
+            // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItem: the Row is at least
+            // FabMenuItemMinWidth by FabMenuItemHeight (56), padded by FabMenuItemContentPaddingStart and End (24),
+            // with its icon and text FabMenuItemContentSpacingHorizontal (8) apart and centred; the text is titleMedium.
+            Node row = Row(Icon(icon).Width(24).Height(24), Text(label).TextStyle(MaterialTypography.TitleMedium))
+                .Gap(8).AlignItems(Align.Center).Justify(Justify.Center).Padding(new Insets(24, 0, 24, 0))
+                .MinWidth(56).MinHeight(56);
+            var content = new ItemContent(row);
             Action activate = () =>
             {
                 try { onClick(); }
                 finally { afterSelection(); }
             };
             // Source: FabMenuBaselineTokens.ListItemContainerShape is CornerFull; the container and the ripple share it.
-            return new MaterialRipple(MaterialColors.OnPrimaryContainer, MaterialCorners.Full)
-                .Wrap(contents).Background(MaterialColors.PrimaryContainer).Foreground(MaterialColors.OnPrimaryContainer)
-                .Style(MaterialFabMenuStyles.Item)
+            // FloatingActionButtonMenuItem's Surface takes no elevation, so the item casts no shadow.
+            Node pill = new MaterialRipple(MaterialColors.OnPrimaryContainer, MaterialCorners.Full)
+                .Wrap(content).Background(MaterialColors.PrimaryContainer).Foreground(MaterialColors.OnPrimaryContainer)
                 .CornerRadius(MaterialCorners.Full)
-                .MinWidth(56).MinHeight(56).Clickable(activate).Role(SemanticRole.Button).AccessibleName(label).ClicksOnEnter();
+                .Clickable(activate).Role(SemanticRole.Button).AccessibleName(label).ClicksOnEnter();
+            pill.ClipsContent = true;
+            s_contents.Add(pill, content);
+            return pill;
         };
     }
-}
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Node, ItemContent> s_contents = new();
+
+    /// <summary>The growing content of an item made by <see cref="Item"/>, or null for any other node.</summary>
+    internal static ItemContent? ContentOf(Node item) => s_contents.TryGetValue(item, out ItemContent? content) ? content : null;
+
+    /// <summary>An item's row, laid out at a share of its width and kept against the end edge.</summary>
+    /// <remarks>
+    /// Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItem: the Row's layout reports
+    /// width * max(widthAnim, 0) and places the row with horizontalAlignment (End), inside the Surface, so the pill
+    /// itself grows from its end edge and clips the row.
+    /// </remarks>
+    internal sealed class ItemContent : Layout
+    {
+        private float _progress = 1;
+
+        internal ItemContent(Node row) => AddChild(row);
+
+        /// <summary>The row's own size at its last measure.</summary>
+        internal Size Natural { get; private set; }
+
+        /// <summary>The share of the row's width the pill takes; it passes one while the spring settles.</summary>
+        internal float Progress
+        {
+            get => _progress;
+            set
+            {
+                if (_progress == value)
+                    return;
+                _progress = value;
+                InvalidateLayout();
+            }
+        }
+
+        /// <inheritdoc/>
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            Size natural = children[0].Measure(new Constraints(0, constraints.MaxWidth, 0, constraints.MaxHeight));
+            Natural = natural;
+            float width = MathF.Min(natural.Width * MathF.Max(_progress, 0), constraints.MaxWidth);
+            children[0].Place(width - natural.Width, 0);
+            return new Size(width, natural.Height);
+        }
+    }
+}
