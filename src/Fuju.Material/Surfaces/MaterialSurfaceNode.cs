@@ -20,7 +20,7 @@ namespace Fuju.Material;
 /// </example>
 public sealed class MaterialSurfaceNode : Layout
 {
-    private readonly Node _content;
+    private readonly MaterialShapeClip _content;
     private ColorToken _fill = MaterialColors.Surface;
     private ColorToken _contentColor = MaterialColors.OnSurface;
     private MetricToken _corner = MaterialCorners.None;
@@ -35,8 +35,8 @@ public sealed class MaterialSurfaceNode : Layout
     internal MaterialSurfaceNode(Node content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        _content = content;
-        AddChild(content);
+        _content = new MaterialShapeClip(content);
+        AddChild(_content);
         this.Style(MaterialSurfaceStyles.Frame).Foreground(_contentColor);
     }
 
@@ -83,7 +83,7 @@ public sealed class MaterialSurfaceNode : Layout
     public MaterialSurfaceNode Shape(MaterialPolygon? shape)
     {
         _shape = shape;
-        _content.ClipShape = shape?.ToShape();
+        _content.SetShape(shape);
         if (_shadow.IsVisible)
             ApplyShadow();
         InvalidatePaint();

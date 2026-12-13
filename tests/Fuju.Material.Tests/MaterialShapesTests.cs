@@ -415,8 +415,9 @@ public sealed class MaterialShapesTests
     public void AShapedSurfaceClipsItsContentToTheShape()
     {
         MaterialSurfaceNode shaped = null!;
+        Node content = null!;
         using var ui = UITest.Mount(
-            () => Stack(shaped = MaterialUI.Surface(Stack().Background(MaterialColors.Primary).Width(80).Height(80))
+            () => Stack(shaped = MaterialUI.Surface(content = Stack().Background(MaterialColors.Primary).Width(80).Height(80))
                     .Fill(MaterialColors.Surface).Shape(MaterialShapes.Heart))
                 .Padding(10).Theme(MaterialTheme.Light),
             new Size(100, 100));
@@ -426,6 +427,7 @@ public sealed class MaterialShapesTests
 
         Assert.IsTrue(IsPainted(shot, bounds.X + 40, bounds.Y + 40), "the content shows inside the shape");
         Assert.IsFalse(IsPainted(shot, bounds.X + 2, bounds.Y + 2), "and not in the corner of its box, outside it");
+        Assert.IsNull(content.ClipShape, "the surface clips a node of its own, not the caller's content");
     }
 
     [TestMethod]
