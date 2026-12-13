@@ -153,7 +153,7 @@ public sealed class MaterialPolygonMorph
             float shared = MathF.Min(leftEnd, rightEnd);
 
             MaterialMeasuredCubic leftPiece;
-            if (leftEnd > shared + Tolerance)
+            if (leftEnd > shared + AngleEpsilon)
             {
                 (leftPiece, left) = left.CutAtProgress(shared);
             }
@@ -164,7 +164,7 @@ public sealed class MaterialPolygonMorph
             }
 
             MaterialMeasuredCubic rightPiece;
-            if (rightEnd > shared + Tolerance)
+            if (rightEnd > shared + AngleEpsilon)
             {
                 (rightPiece, right) = right.CutAtProgress(
                     MaterialMeasuredPolygon.PositiveModulo(mapper.Map(shared) - cutPoint, 1));

@@ -54,7 +54,7 @@ internal sealed class MaterialMeasuredPolygon
         float start = 0;
         for (int i = 0; i < cubics.Count; i++)
         {
-            if (progress[i + 1] - progress[i] <= Tolerance)
+            if (progress[i + 1] - progress[i] <= DistanceEpsilon)
                 continue;
             measured.Add(new MaterialMeasuredCubic(cubics[i], start, progress[i + 1]));
             start = progress[i + 1];
@@ -79,7 +79,7 @@ internal sealed class MaterialMeasuredPolygon
     /// </summary>
     internal MaterialMeasuredPolygon CutAndShift(float cutPoint)
     {
-        if (cutPoint < Tolerance)
+        if (cutPoint < DistanceEpsilon)
             return this;
 
         int targetIndex = -1;

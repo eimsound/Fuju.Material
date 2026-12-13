@@ -62,12 +62,7 @@ public sealed class MaterialPolygon
 
         Center = center ?? Average(vertices);
         _features = Build(vertices, rounding);
-        List<MaterialPolygonCubic> cubics = [];
-        foreach (MaterialPolygonFeature feature in _features)
-            foreach (MaterialPolygonCubic cubic in feature.Cubics)
-                if (!cubic.IsZeroLength)
-                    cubics.Add(cubic);
-        Cubics = cubics;
+        Cubics = Flatten(_features);
     }
 
     /// <summary>
@@ -91,12 +86,57 @@ public sealed class MaterialPolygon
     {
         Center = center;
         _features = features;
-        List<MaterialPolygonCubic> cubics = [];
-        foreach (MaterialPolygonFeature feature in _features)
-            foreach (MaterialPolygonCubic cubic in feature.Cubics)
+        Cubics = Flatten(_features);
+    }
+
+    // Source: graphics-shapes RoundedPolygon.kt, the `cubics` initializer: the outline starts half way round the first
+    // corner when that corner is three curves, curves whose ends meet are dropped and the curve before them is ended
+    // where they end, and the last curve is ended exactly where the first starts.
+    private static List<MaterialPolygonCubic> Flatten(MaterialPolygonFeature[] features)
+    {
+        List<MaterialPolygonCubic> result = [];
+        MaterialPolygonCubic? first = null, last = null;
+        MaterialPolygonCubic[]? splitStart = null, splitEnd = null;
+        if (features.Length > 0 && features[0].Cubics.Count == 3)
+        {
+            (MaterialPolygonCubic start, MaterialPolygonCubic end) = features[0].Cubics[1].Split(.5f);
+            splitStart = [features[0].Cubics[0], start];
+            splitEnd = [end, features[0].Cubics[2]];
+        }
+
+        for (int i = 0; i <= features.Length; i++)
+        {
+            IReadOnlyList<MaterialPolygonCubic> cubics;
+            if (i == 0 && splitEnd is not null)
+                cubics = splitEnd;
+            else if (i == features.Length)
+            {
+                if (splitStart is null)
+                    break;
+                cubics = splitStart;
+            }
+            else
+                cubics = features[i].Cubics;
+
+            foreach (MaterialPolygonCubic cubic in cubics)
+            {
                 if (!cubic.IsZeroLength)
-                    cubics.Add(cubic);
-        Cubics = cubics;
+                {
+                    if (last is { } previous)
+                        result.Add(previous);
+                    last = cubic;
+                    first ??= cubic;
+                }
+                else if (last is { } previous)
+                {
+                    last = new MaterialPolygonCubic(previous.Anchor0, previous.Control0, previous.Control1, cubic.Anchor1);
+                }
+            }
+        }
+
+        if (last is { } final && first is { } initial)
+            result.Add(new MaterialPolygonCubic(final.Anchor0, final.Control0, final.Control1, initial.Anchor0));
+        return result;
     }
 
     /// <summary>
@@ -564,7 +604,7 @@ public sealed class MaterialPolygon
         internal List<MaterialPolygonCubic> Cubics(float allowedCutIn, float allowedCutOut)
         {
             float allowed = MathF.Min(allowedCutIn, allowedCutOut);
-            if (ExpectedRoundCut < Tolerance || allowed < Tolerance || _radius < Tolerance)
+            if (ExpectedRoundCut < DistanceEpsilon || allowed < DistanceEpsilon || _radius < DistanceEpsilon)
                 return [MaterialPolygonCubic.StraightLine(_vertex, _vertex)];
 
             float roundCut = MathF.Min(allowed, ExpectedRoundCut);

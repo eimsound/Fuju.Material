@@ -6,8 +6,14 @@ namespace Fuju.Material;
 /// <summary>The plane geometry the polygon family shares: distances, unit directions, turns and intersections.</summary>
 internal static class MaterialPolygonMath
 {
-    /// <summary>How close two points have to be to count as one, from the reference's <c>DistanceEpsilon</c>.</summary>
-    internal const float Tolerance = 1e-6f;
+    /// <summary>How close two points have to be to count as one.</summary>
+    internal const float DistanceEpsilon = 1e-4f; // Source: graphics-shapes Utils.kt, DistanceEpsilon.
+
+    /// <summary>How close two positions along an outline have to be to count as one.</summary>
+    internal const float AngleEpsilon = 1e-6f; // Source: graphics-shapes Utils.kt, AngleEpsilon.
+
+    // Ours: the tolerance of the measuring and mapping code, which follows a later graphics-shapes than these constants.
+    internal const float Tolerance = AngleEpsilon;
 
     internal static float Distance(Point from, Point to) => Distance(from.X - to.X, from.Y - to.Y);
 
@@ -47,10 +53,10 @@ internal static class MaterialPolygonMath
     {
         Point rotated = Rotate90(otherDirection);
         float denominator = Dot(direction, rotated);
-        if (MathF.Abs(denominator) < Tolerance)
+        if (MathF.Abs(denominator) < DistanceEpsilon)
             return null;
         float numerator = Dot(Subtract(otherPoint, point), rotated);
-        if (MathF.Abs(denominator) < Tolerance * MathF.Abs(numerator))
+        if (MathF.Abs(denominator) < DistanceEpsilon * MathF.Abs(numerator))
             return null;
         return Add(point, Scale(direction, numerator / denominator));
     }

@@ -34,13 +34,12 @@ public readonly struct MaterialPolygonCubic : IEquatable<MaterialPolygonCubic>
     public Point Anchor1 { get; init; }
 
     /// <summary>
-    /// Whether the curve is a point: the reference drops such curves from an outline, since they add nothing and can leave
-    /// seams in a filled shape.
+    /// Whether the curve's ends meet: the reference drops such curves from an outline, since they add nothing and can
+    /// leave seams in a filled shape.
     /// </summary>
+    // Source: graphics-shapes Cubic.kt, zeroLength.
     internal bool IsZeroLength =>
-        Distance(Anchor0, Anchor1) < Tolerance &&
-        Distance(Anchor0, Control0) < Tolerance &&
-        Distance(Anchor0, Control1) < Tolerance;
+        MathF.Abs(Anchor0.X - Anchor1.X) < DistanceEpsilon && MathF.Abs(Anchor0.Y - Anchor1.Y) < DistanceEpsilon;
 
     /// <summary>
     /// The box the curve itself covers, from its ends and its extremes rather than its control points, which is what a

@@ -136,6 +136,26 @@ public sealed class MaterialShapesTests
     }
 
     [TestMethod]
+    public void AnOutlineStartsHalfWayRoundItsFirstCornerAndEndsWhereItStarts()
+    {
+        // Source: graphics-shapes RoundedPolygon.kt, the `cubics` initializer: a three-curve first corner is split at
+        // the middle of its middle curve, and the last curve is ended exactly on the first one's start.
+        Point start = MaterialShapes.Square.Cubics[0].Anchor0;
+        Point center = MaterialShapes.Square.Center;
+        Assert.AreEqual(MathF.Abs(start.X - center.X), MathF.Abs(start.Y - center.Y), .001f,
+            "a rounded square starts on its diagonal, in the middle of a corner");
+        foreach ((string name, MaterialPolygon shape) in All())
+        {
+            Assert.AreEqual(shape.Cubics[0].Anchor0, shape.Cubics[^1].Anchor1, $"{name} is closed exactly");
+            foreach (MaterialPolygonCubic cubic in shape.Cubics)
+            {
+                Assert.IsTrue(MathF.Abs(cubic.Anchor0.X - cubic.Anchor1.X) >= 1e-4f || MathF.Abs(cubic.Anchor0.Y - cubic.Anchor1.Y) >= 1e-4f,
+                    $"{name} has no curve whose ends meet");
+            }
+        }
+    }
+
+    [TestMethod]
     public void EveryShapeTheIndicatorUsesCanBeScaledToStayInsideItsBox()
     {
         // The indicator turns as it morphs, so each shape is scaled to stay inside its box at any angle; a shape with no
