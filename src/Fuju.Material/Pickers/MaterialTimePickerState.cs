@@ -71,8 +71,8 @@ public sealed class MaterialTimePickerState
     public void SetInput(string hour, string minute)
     {
         _hourText.Value = hour; _minuteText.Value = minute;
-        bool hOk = TryParseDigits(hour, out int h);
-        bool mOk = TryParseDigits(minute, out int m);
+        bool hOk = TryParseHourField(hour, Use24HourClock, out int h);
+        bool mOk = TryParseMinuteField(minute, out int m);
         int max = Use24HourClock ? 23 : 12, min = Use24HourClock ? 0 : 1;
         _valid.Value = hOk && mOk && h >= min && h <= max && m is >= 0 and <= 59;
         if (_valid.Value)
@@ -106,6 +106,25 @@ public sealed class MaterialTimePickerState
         }
         return result.ToString();
     }
+    // Source: TimePicker.kt, TimeInputTransformation.transformInput: a field emptied of its text sets hourInput to 0, or to
+    // 12 in the afternoon of a 12-hour clock, and minuteInput to 0, which are valid: an empty hour is midnight or noon and
+    // an empty minute is the hour itself.
+    internal static bool TryParseHourField(string text, bool use24HourClock, out int value)
+    {
+        if (text.Length != 0)
+            return TryParseDigits(text, out value);
+        value = use24HourClock ? 0 : 12;
+        return true;
+    }
+
+    internal static bool TryParseMinuteField(string text, out int value)
+    {
+        if (text.Length != 0)
+            return TryParseDigits(text, out value);
+        value = 0;
+        return true;
+    }
+
     internal static bool TryParseDigits(string text, out int value)
     {
         value = 0;

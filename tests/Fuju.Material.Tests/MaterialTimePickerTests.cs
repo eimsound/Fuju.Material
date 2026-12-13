@@ -1743,4 +1743,24 @@ public sealed class MaterialTimePickerTests
         Assert.IsFalse(new MaterialTimePickerState(culture: invariant, timeFormat: quoted).Use24HourClock, "a quoted letter is text");
         Assert.IsFalse(new MaterialTimePickerState(use24HourClock: false, culture: invariant, timeFormat: twentyFour).Use24HourClock);
     }
+
+    [TestMethod]
+    public void AnEmptiedFieldIsMidnightOrNoonAndTheHourItself()
+    {
+        // Source: TimePicker.kt, TimeInputTransformation.transformInput, "if (length == 0)": hourInput = 12 in the afternoon
+        // of a 12-hour clock and 0 otherwise, minuteInput = 0, and the input stays valid.
+        var morning = new MaterialTimePickerState(new TimeOnly(9, 30), false);
+        morning.SetInput(string.Empty, "30");
+        Assert.IsTrue(morning.IsInputValid);
+        Assert.AreEqual(new TimeOnly(0, 30), morning.Time);
+
+        var afternoon = new MaterialTimePickerState(new TimeOnly(15, 5), false);
+        afternoon.SetInput(string.Empty, string.Empty);
+        Assert.IsTrue(afternoon.IsInputValid);
+        Assert.AreEqual(new TimeOnly(12, 0), afternoon.Time);
+
+        var twentyFour = new MaterialTimePickerState(new TimeOnly(15, 5), true);
+        twentyFour.SetInput(string.Empty, "05");
+        Assert.AreEqual(new TimeOnly(0, 5), twentyFour.Time);
+    }
 }

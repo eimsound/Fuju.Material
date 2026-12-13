@@ -356,12 +356,12 @@ public sealed class MaterialTimePickerNode : Layout
         return new Insets(inset, 0, inset, 0);
     }
     private bool IsHourInputValid() =>
-        MaterialTimePickerState.TryParseDigits(_hourDraft.Value, out int hour)
+        MaterialTimePickerState.TryParseHourField(_hourDraft.Value, _24, out int hour)
         && hour >= (_24 ? 0 : 1)
         && hour <= (_24 ? 23 : 12);
 
     private bool IsMinuteInputValid() =>
-        MaterialTimePickerState.TryParseDigits(_minuteDraft.Value, out int minute) && minute is >= 0 and <= 59;
+        MaterialTimePickerState.TryParseMinuteField(_minuteDraft.Value, out int minute) && minute is >= 0 and <= 59;
 
     private void UpdateInputAppearance()
     {
@@ -748,8 +748,8 @@ public sealed class MaterialTimePickerNode : Layout
         }
         else
         {
-            bool hourParsed = MaterialTimePickerState.TryParseDigits(_hourDraft.Value, out int hour);
-            bool minuteParsed = MaterialTimePickerState.TryParseDigits(_minuteDraft.Value, out int minute);
+            bool hourParsed = MaterialTimePickerState.TryParseHourField(_hourDraft.Value, _24, out int hour);
+            bool minuteParsed = MaterialTimePickerState.TryParseMinuteField(_minuteDraft.Value, out int minute);
             int minimumHour = _24 ? 0 : 1;
             int maximumHour = _24 ? 23 : 12;
             _inputValid.Value = hourParsed && minuteParsed && hour >= minimumHour && hour <= maximumHour
