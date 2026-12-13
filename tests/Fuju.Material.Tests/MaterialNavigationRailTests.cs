@@ -568,6 +568,39 @@ public sealed class MaterialNavigationRailTests
     }
 
     [TestMethod]
+    public void AnExpandingRailsLabelFadesOutUnderItsIconAndInBesideIt()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            var expanded = new Signal<bool>(false);
+            Node rail = MaterialUI.AnimatedNavigationRail(() => expanded.Value, () => 0, _ => { },
+                [MaterialNavigationRailEntry.Destination("Inbox", Glyphs.Checkmark)]).Height(300);
+            using UITest ui = UITest.Mount(() => Row(rail), new Size(480, 340));
+            ui.Host.Clock.ReducesMotion = false;
+            ui.RunUntilIdle();
+            Node label = ui.FindByText("Inbox");
+            Assert.AreEqual(1f, label.GroupOpacity, 0.01f);
+            Assert.AreEqual(16, UITest.BoundsOf(label).Height, 0.5f, "LabelMedium under the icon");
+            expanded.Value = true;
+            // Source: NavigationItem.kt, placeAnimatedLabelAndIcon: alpha = 4 * (iconPositionProgress - 0.5)², so the
+            // label is gone half way; and the style is the start icon's from the moment the rail heads for it.
+            float lowest = 1;
+            for (int frame = 0; frame < 40; frame++)
+            {
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(8));
+                lowest = Math.Min(lowest, label.GroupOpacity);
+            }
+
+            Assert.IsLessThan(0.2f, lowest, "the label fades through nothing on the way");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+            Assert.AreEqual(1f, label.GroupOpacity, 0.01f, "and is back beside the icon");
+            Assert.AreEqual(20, UITest.BoundsOf(label).Height, 0.5f, "in LabelLarge");
+        }
+        finally { AppTheme.ReducesMotion = null; }
+    }
+
+    [TestMethod]
     public void AnExpandedRailsIndicatorHugsItsContentAndTheRailTakesItsWidestDestinationsWidth()
     {
         var selected = new Signal<int>(0);
