@@ -1095,6 +1095,9 @@ public sealed class MaterialTimePickerTests
 
         Node minutes = ui.FindByTestId("time-picker-scroll-minute");
         ui.Scroll(minutes, 0, 40);
+        // A trackpad's scroll lands once its events have stopped for 50 ms.
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        ui.RunAnimations();
         ui.RunUntilIdle();
         Assert.AreEqual(new TimeOnly(9, 6), state.Time, "and the wheels still answer the mouse wheel");
         Assert.AreEqual("06", CentreLabel(minutes), "and the wheel shows the option it moved to");
@@ -1140,6 +1143,9 @@ public sealed class MaterialTimePickerTests
         // And back the other way: turning a wheel writes the time the fields show.
         Node minutes = ui.FindByTestId("time-picker-scroll-minute");
         ui.Scroll(minutes, 0, 40);
+        // A trackpad's scroll lands once its events have stopped for 50 ms.
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        ui.RunAnimations();
         ui.RunUntilIdle();
         state.Mode = MaterialTimePickerDisplayMode.Input;
         ui.RunUntilIdle();

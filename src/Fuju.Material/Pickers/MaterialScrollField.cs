@@ -21,6 +21,11 @@ namespace Fuju.Material;
 /// lands on it, which is what lets the wheel turn without a seam, move one option per key rather than one page, and jump to a far
 /// option instead of rolling through the whole list to reach it.
 /// </para>
+/// <para>
+/// A drag or a trackpad moves the wheel with the fingers and, when they lift, lands it as the pager's fling does: on the nearest
+/// option after a slow release, on the next one in the direction of a quick one, never further. A wheel that turns in notches
+/// moves one option per notch.
+/// </para>
 /// </remarks>
 public sealed class MaterialScrollFieldNode : Layout
 {
@@ -33,15 +38,34 @@ public sealed class MaterialScrollFieldNode : Layout
     /// <summary>How many options are visible: the three 40 dp rows that fill the reference's 120 dp field.</summary>
     public const int VisibleOptions = 3;
 
-    // Source: ScrollField.kt's snap, AnchoredDraggableDefaults.SnapAnimationSpec: a 300 ms tween on the legacy curve.
-    private static readonly Motion Snap = Motion.Milliseconds(300, MaterialMotion.Legacy);
+    // Source: SnapFlingBehavior.kt, MinFlingVelocityDp: 400 dp/s; slower, the pager lands on the closest page.
+    private const float MinFlingVelocity = 400;
+
+    // Source: MouseWheelScrollingLogic.kt, ScrollProgressTimeout: 50 ms without a scroll event ends a scroll that has no phases.
+    private static readonly TimeSpan ScrollProgressTimeout = TimeSpan.FromMilliseconds(50);
+
+    // Ours: the change over the last 100 ms, as Fuju's own touch fling estimates it.
+    private const long VelocityHorizonTicks = 100 * TimeSpan.TicksPerMillisecond;
+    private const int SampleCapacity = 8;
 
     private readonly Func<int, string> _label;
     private readonly TextNode[] _labels;
+    private readonly Spring _flingSnap;
+    private readonly Spring _pageSnap;
+    private readonly long[] _sampleTicks = new long[SampleCapacity];
+    private readonly float[] _samplePositions = new float[SampleCapacity];
+    private readonly ScrollQuiet _quiet;
+    private AnimationClock? _clock;
+
     private Animated<float>? _position;
     private Effect? _effect;
     private float _dragBase;
     private bool _dragging;
+    private bool _scrolling;
+    private bool _ownsGesture;
+    private bool _flung;
+    private int _sampleHead;
+    private int _sampleCount;
     private float _shown;
 
     internal MaterialScrollFieldNode(MaterialScrollFieldState state, Func<int, string> label, float itemHeight,
@@ -53,6 +77,13 @@ public sealed class MaterialScrollFieldNode : Layout
         State = state;
         _label = label;
         ItemSize = itemHeight;
+        // Source: PagerDefaults.flingBehavior, the VerticalPager default ScrollField.kt keeps: snapAnimationSpec
+        // spring(stiffness = StiffnessMediumLow (400), visibilityThreshold = 1 px), DampingRatioNoBouncy (1).
+        _flingSnap = new Spring(400, 1, 1 / itemHeight);
+        // Source: PagerState.animateScrollToPage, which ScrollField.kt's keys and animateScrollToOption call: spring(), that is
+        // StiffnessMedium (1500), DampingRatioNoBouncy (1) and a 0.01 px threshold.
+        _pageSnap = new Spring(1500, 1, 0.01f / itemHeight);
+        _quiet = new ScrollQuiet(this);
         _shown = MathF.Round(state.TargetPosition);
         _labels = new TextNode[(VisibleOptions * 2) + 1];
         for (int i = 0; i < _labels.Length; i++)
@@ -85,7 +116,8 @@ public sealed class MaterialScrollFieldNode : Layout
         // One subscription, made while the wheel is in the tree: a form switch takes the wheel out and puts the same instance
         // back, so a subscription made once in the constructor would be gone after the first round trip.
         State.TargetChanged += OnTargetChanged;
-        _position = Animated.Create(MathF.Round(State.TargetPosition), WindowHost?.Clock);
+        _clock = WindowHost?.Clock;
+        _position = Animated.Create(MathF.Round(State.TargetPosition), _clock);
         _shown = MathF.Round(State.TargetPosition);
         // A wheel put back into the tree keeps the labels of the layout it left; laying it out here is what puts the
         // option it was asked for on the centre line.
@@ -104,7 +136,13 @@ public sealed class MaterialScrollFieldNode : Layout
         _effect = null;
         _position?.Stop();
         _position = null;
+        _clock?.Remove(_quiet);
+        _clock = null;
+        _dragging = _scrolling = _ownsGesture = false;
     }
+
+    /// <summary>Whether a finger or a scroll gesture holds the wheel, which then goes where it is moved and nowhere else.</summary>
+    private bool Held => _dragging || _scrolling;
 
     /// <summary>Follows the animated position into the drawn one, and keeps the wheel from resting between two options.</summary>
     private void OnFrame()
@@ -117,7 +155,7 @@ public sealed class MaterialScrollFieldNode : Layout
             return;
         bool moved = MathF.Abs(value - _shown) > 0.0001f;
         _shown = value;
-        State.Arrive(value, _position.IsRunning || _dragging);
+        State.Arrive(value, _position.IsRunning || Held);
         if (moved)
         {
             // The labels are children placed by the layout, so moving the wheel lays it out again rather than only repainting:
@@ -128,7 +166,7 @@ public sealed class MaterialScrollFieldNode : Layout
 
         // At rest between two options — after an interrupted drag or animation — the wheel puts itself on the nearest one.
         float nearest = MathF.Round(value);
-        if (!_dragging && !_position.IsRunning && MathF.Abs(nearest - value) > 0.001f)
+        if (!Held && !_position.IsRunning && MathF.Abs(nearest - value) > 0.001f)
         {
             _position.SnapTo(nearest);
             InvalidateLayout();
@@ -153,8 +191,71 @@ public sealed class MaterialScrollFieldNode : Layout
             return;
         }
 
-        // The clock snaps a tween itself when motion is reduced, so the settle always asks for its own motion.
-        _ = _position.AnimateTo(target, Snap);
+        // The clock ends a spring itself when motion is reduced, so the settle always asks for its own motion.
+        _ = _position.AnimateTo(target, _flung ? _flingSnap : _pageSnap);
+    }
+
+    /// <summary>Lands the wheel as the pager's fling does when a gesture lets go of it.</summary>
+    /// <param name="velocity">How fast the wheel was turning, in options per second; positive towards later options.</param>
+    private void Release(float velocity)
+    {
+        if (_position is null)
+            return;
+        float position = _position.Value;
+        // Source: calculateFinalSnappingBound in PagerSnapLayoutInfoProvider.kt. A slow release lands on the closest page; a
+        // quick one on the next page in its direction, and PagerSnapDistance.atMost(1) keeps it from going further.
+        float target = MathF.Abs(velocity) * ItemSize < MinFlingVelocity ? MathF.Round(position)
+            : velocity > 0 ? MathF.Ceiling(position) : MathF.Floor(position);
+        Select(target, fling: true);
+    }
+
+    /// <summary>Selects the option at a position on the unrolled wheel, settling with the fling's spring or the page's.</summary>
+    private void Select(float position, bool fling)
+    {
+        _flung = fling;
+        State.Select(State.Nearest(position));
+        _flung = false;
+    }
+
+    /// <summary>Where the next step starts: the option the wheel is going to, as the pager's targetPage is, or where it rests.</summary>
+    private float StepBase => _position is { IsRunning: true } ? State.TargetPosition : _position?.Value ?? State.TargetPosition;
+
+    private void ClearSamples()
+    {
+        _sampleHead = 0;
+        _sampleCount = 0;
+        Sample();
+    }
+
+    private void Sample()
+    {
+        if (_position is null || _clock is null)
+            return;
+        _sampleTicks[_sampleHead] = _clock.Now.Ticks;
+        _samplePositions[_sampleHead] = _position.Value;
+        _sampleHead = (_sampleHead + 1) % SampleCapacity;
+        _sampleCount = Math.Min(_sampleCount + 1, SampleCapacity);
+    }
+
+    /// <summary>How fast the wheel has been turning, in options per second, from where it was over the last 100 ms.</summary>
+    private float Velocity()
+    {
+        if (_clock is null || _sampleCount == 0)
+            return 0;
+        // The release itself is a sample: a finger that stopped before it lifted has slowed the wheel to a rest.
+        Sample();
+        int newest = (_sampleHead + SampleCapacity - 1) % SampleCapacity;
+        long now = _sampleTicks[newest];
+        for (int i = _sampleCount - 1; i > 0; i--)
+        {
+            int index = (_sampleHead + SampleCapacity - 1 - i) % SampleCapacity;
+            long elapsed = now - _sampleTicks[index];
+            if (elapsed > VelocityHorizonTicks)
+                continue;
+            return elapsed <= 0 ? 0 : (_samplePositions[newest] - _samplePositions[index]) * TimeSpan.TicksPerSecond / elapsed;
+        }
+
+        return 0;
     }
 
     private void OnDrag(DragEventArgs e)
@@ -165,6 +266,7 @@ public sealed class MaterialScrollFieldNode : Layout
         {
             _dragging = true;
             _dragBase = _position.Value;
+            ClearSamples();
             return;
         }
 
@@ -172,24 +274,126 @@ public sealed class MaterialScrollFieldNode : Layout
         {
             // One option per item height, so the wheel follows the pointer exactly.
             _position.SnapTo(_dragBase - (e.Total.Y / ItemSize));
+            Sample();
             return;
         }
 
         _dragging = false;
-        State.Select(State.Nearest(_position.Value));
+        Release(Velocity());
     }
 
     private void OnWheel(ScrollEventArgs e)
     {
         // A wheel turned with Control or Meta asks for a zoom, which is for whoever is above this field.
         bool zoom = (e.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 && (e.Modifiers & KeyModifiers.Alt) == 0;
-        if (_position is null || zoom)
+        if (_position is null || zoom || _dragging)
             return;
-        float step = MathF.Sign(e.DeltaY);
-        if (step == 0)
+
+        // The system's momentum after a gesture this field took: the field has landed already, as the pager's own fling does in
+        // place of it, and the page behind must not scroll on with it.
+        if (e.IsMomentum)
+        {
+            if (!_ownsGesture)
+                return;
+            e.Handled = true;
+            if (e.Phase is ScrollPhase.Ended or ScrollPhase.Cancelled)
+                _ownsGesture = false;
             return;
-        State.Select(State.Nearest(_position.Value + step));
+        }
+
+        switch (e.Phase)
+        {
+            case ScrollPhase.MayBegin:
+            case ScrollPhase.Began:
+                // A gesture is the field's only when it begins here: one that began over the page and slid under the pointer is
+                // the page's to finish.
+                _ownsGesture = true;
+                if (e.Phase == ScrollPhase.Began)
+                {
+                    Hold();
+                    Move(e.DeltaY);
+                }
+
+                e.Handled = true;
+                return;
+            case ScrollPhase.Changed:
+                if (!_ownsGesture)
+                    return;
+                if (!_scrolling)
+                    Hold();
+                Move(e.DeltaY);
+                e.Handled = true;
+                return;
+            case ScrollPhase.Ended:
+            case ScrollPhase.Cancelled:
+                if (!_ownsGesture)
+                    return;
+                e.Handled = true;
+                if (_scrolling)
+                    LetGo();
+                return;
+        }
+
+        if (e.DeltaY == 0)
+            return;
         e.Handled = true;
+        if (!e.IsPrecise)
+        {
+            // Ours: a notch moves one option. The pager scrolls a notch's pixels and flings, which lands on a platform's line
+            // height rather than on an option: a short notch springs back to where it was, a long one skips options.
+            Select(StepBase + MathF.Sign(e.DeltaY), fling: true);
+            return;
+        }
+
+        // A precise scroll without phases, as a free-spinning wheel or some touchpads send: it moves the wheel as it comes and lands
+        // it once the events stop.
+        if (!_scrolling)
+            Hold();
+        Move(e.DeltaY);
+        if (_clock is not null)
+        {
+            _quiet.Due = _clock.Now + ScrollProgressTimeout;
+            _clock.Add(_quiet);
+        }
+    }
+
+    private void Hold()
+    {
+        _position?.Stop();
+        _scrolling = true;
+        ClearSamples();
+    }
+
+    private void Move(float deltaY)
+    {
+        if (_position is null || deltaY == 0)
+            return;
+        // A scroll down moves the content up, as dragging it up does: on to later options, one per item height.
+        _position.SnapTo(_position.Value + (deltaY / ItemSize));
+        Sample();
+    }
+
+    private void LetGo()
+    {
+        _clock?.Remove(_quiet);
+        _scrolling = false;
+        Release(Velocity());
+    }
+
+    /// <summary>Lands a phase-less precise scroll once its events have stopped coming.</summary>
+    private sealed class ScrollQuiet(MaterialScrollFieldNode owner) : IAnimator
+    {
+        internal TimeSpan Due;
+
+        bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
+        {
+            if (!owner._scrolling)
+                return false;
+            if (now < Due)
+                return true;
+            owner.LetGo();
+            return false;
+        }
     }
 
     private void OnKeyDown(KeyEventArgs e)
@@ -200,11 +404,11 @@ public sealed class MaterialScrollFieldNode : Layout
         {
             case NamedKey.ArrowDown:
             case NamedKey.ArrowRight:
-                State.Select(State.Nearest(_position.Value + 1));
+                Select(StepBase + 1, fling: false);
                 break;
             case NamedKey.ArrowUp:
             case NamedKey.ArrowLeft:
-                State.Select(State.Nearest(_position.Value - 1));
+                Select(StepBase - 1, fling: false);
                 break;
             case NamedKey.Home:
                 State.Select(0);
@@ -233,7 +437,7 @@ public sealed class MaterialScrollFieldNode : Layout
             // A wheel that is away from the screen cannot animate — a form switch keeps it mounted but hidden, and its frames stop
             // with it — so it takes the option it was asked for here instead of waiting for a frame that will not come.
             // A finger on the wheel is the authority while it is there, so nothing is taken from it.
-            if (!_dragging && (!IsEffectivelyVisible || !animation.IsRunning) &&
+            if (!Held && (!IsEffectivelyVisible || !animation.IsRunning) &&
                 MathF.Abs(animation.Value - State.TargetPosition) > 0.001f)
             {
                 animation.Stop();
