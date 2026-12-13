@@ -1,17 +1,17 @@
-/// <summary>Where a bottom sheet rests: the stops a caller can ask for by name.</summary>
-/// <remarks>
-/// The names are the reference's <c>SheetValue</c>. This package lets a drag leave a sheet at any height between the two
-/// visible stops, so <see cref="PartiallyExpanded"/> means "somewhere between peeking and fully open" rather than one
-/// fixed anchor, and the peek height is <see cref="MaterialSheetMetrics.PeekHeight"/>.
-/// </remarks>
+namespace Fuju.Material;
+
+/// <summary>The values a sheet rests on, from SheetDefaults.kt's <c>SheetValue</c>.</summary>
 public enum MaterialSheetValue
 {
-    /// <summary>The sheet is out of the way: it takes no height and holds no input.</summary>
+    /// <summary>The sheet is out of the way: none of it shows.</summary>
     Hidden,
 
-    /// <summary>The sheet is visible between its peek height and its expanded stop.</summary>
+    /// <summary>
+    /// The sheet shows part of itself: half the window's height for a modal bottom sheet, or the sheet's own height where
+    /// that is less, and the peek height (<see cref="MaterialSheetMetrics.PeekHeight"/>) for a standard one.
+    /// </summary>
     PartiallyExpanded,
 
-    /// <summary>The sheet is at its expanded stop.</summary>
+    /// <summary>The sheet shows all of itself.</summary>
     Expanded,
 }

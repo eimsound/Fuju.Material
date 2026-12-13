@@ -1,28 +1,32 @@
 using Fuju.Accessibility;
 using Fuju.Platform;
+using Fuju.Theming;
 using static Fuju.UI;
 
 namespace Fuju.Material;
 
-/// <summary>Material 3 modal bottom sheet surface and dismissal behavior.</summary>
+/// <summary>Material 3 bottom sheets: the standard one beside its page, and the modal one over the window.</summary>
 public static class MaterialBottomSheet
 {
-    /// <summary>Maximum width of a modal bottom sheet.</summary>
+    /// <summary>Maximum width of a bottom sheet.</summary>
+    // Source: SheetDefaults.kt, BottomSheetDefaults.SheetMaxWidth: 640.dp.
     public const float MaximumWidth = 640;
-    /// <summary>Creates a standard bottom sheet alongside the caller's content.</summary>
-    /// <remarks>
-    /// The sheet's stops are measured against the height it is given: its peek stop is <see
-    /// cref="MaterialSheetMetrics.PeekHeight"/> (56 dp, SheetDefaults' SheetPeekHeight) and its expanded stop is <see
-    /// cref="MaterialSheetMetrics.ExpandedShare"/> of it, so give it a bounded height (<c>.Height(360)</c>, a stretched
-    /// row, a window-sized region). In an unbounded column it can only be as tall as its own content and the stops
-    /// coincide, so the handle has nothing to move. Dragging the handle resizes the sheet freely and leaves it where it
-    /// is released, so it can rest part way open; a tap switches between the two stops.
-    /// </remarks>
-    /// <param name="content">The page the sheet rises over.</param>
-    /// <param name="sheet">The sheet's own content, which scrolls inside it.</param>
 
-    /// <param name="state">The sheet's stop and height, if the caller keeps it; a new one otherwise.</param>
-    /// <param name="metrics">How tall each stop is; the Material measurements when omitted.</param>
+    // Source: BottomSheetScaffold.kt, BottomSheetScaffold: sheetShadowElevation = BottomSheetDefaults.Elevation, which is
+    // SheetBottomTokens.DockedModalContainerElevation, ElevationTokens.Level1 (1 dp). A modal bottom sheet has none:
+    // ModalBottomSheet passes no shadow elevation and BottomSheet's default is 0.dp.
+    // Ours: the two layers that stand for Level1 are the package's own, the pair MaterialCardStyles gives an elevated
+    // card at the same level; Elevation.ForDepth, the core's recipe, casts nothing this shallow.
+    private static readonly Elevation s_level1 = new(
+        new Shadow(0, 2, new Color(0, 0, 0, 0.30f)),
+        new Shadow(1, 3, new Color(0, 0, 0, 0.15f)));
+    private static readonly ElevationToken s_standardElevation = ElevationToken.Define(s_level1, s_level1, default);
+
+    /// <summary>Creates a standard bottom sheet over the bottom edge of the caller's content.</summary>
+    /// <param name="content">The page the sheet rises over.</param>
+    /// <param name="sheet">The sheet's own content.</param>
+    /// <param name="state">The sheet's state, if the caller keeps it; a new one otherwise.</param>
+    /// <param name="metrics">The peek height; 56 when omitted.</param>
     /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded top edge.</param>
     internal static Node Standard(Node content, Node sheet, MaterialBottomSheetState? state = null,
         MaterialSheetMetrics? metrics = null, MaterialPolygon? shape = null)
@@ -30,40 +34,80 @@ public static class MaterialBottomSheet
         ArgumentNullException.ThrowIfNull(content); ArgumentNullException.ThrowIfNull(sheet);
         state ??= new MaterialBottomSheetState();
         metrics ??= MaterialSheetMetrics.Default;
-        // Ours: the shared handle is the button that cycles the sheet's stops, so the resize affordance has a keyboard
-        // alternative, which the accessibility guidance asks for. One gesture carries it — the layout below turns a
-        // press that stays put into a stop change and a press that moves into a resize — so it carries no click of its
-        // own, which would fire on the release of a drag and undo it.
-        Node handle = MaterialSheetSession.DragHandle().Focusable().Role(SemanticRole.Button)
-            .AccessibleName("Expand bottom sheet").TestId("material-bottom-sheet-handle");
-        // The body scrolls inside the sheet, so what a peek stop hides can be reached and nothing spills past the
-        // panel's own edge — Material's standard sheet scrolls its content the same way.
-        Node body = ScrollView(sheet, ScrollAxes.Vertical).ScrollBars(false).TestId("material-standard-sheet-scroll");
-        // Clipped: the panel is as tall as its stop, and a hidden sheet takes no height at all, so without the clip the
-        // top of its header kept painting where the panel used to begin.
-        var panel = new MaterialStandardBottomPanel(body, handle, state) { Shape = shape };
+        MaterialBottomSheetState held = state;
+        Node handle = StandardDragHandle(held);
+        ScrollViewNode body = ScrollView(sheet, ScrollAxes.Vertical);
+        Node panel = MaterialSheetSession.Surface(sheet, MaximumWidth, SheetEdge.Bottom, body, handle, shape);
+        body.ScrollBars(false).TestId("material-standard-sheet-scroll");
         if (shape is null)
+            panel.Elevation(s_standardElevation);
+        panel.Role(SemanticRole.Dialog).Semantics(s => s.Name("Bottom sheet").Modal(false));
+        // Source: BottomSheetScaffold.kt, StandardBottomSheet: anchoredDraggable on the whole sheet.
+        MaterialSheetSession.AttachDrag(panel, held, SheetEdge.Bottom, null);
+        return new MaterialStandardBottomLayout(content, panel, MaximumWidth, held, metrics.Value);
+    }
+
+    /// <summary>The standard sheet's handle, a button that steps the sheet.</summary>
+    // Source: BottomSheetScaffold.kt, StandardBottomSheet, the handle's clickable: Expanded -> hide() when the sheet has
+    // a hidden value, partialExpand() otherwise; PartiallyExpanded -> expand(); else show(). Its semantics offer expand
+    // when partially expanded and collapse otherwise, and dismiss when the sheet has a hidden value. Ours: the wording
+    // of the description and the actions; the reference's strings are platform resources.
+    private static Node StandardDragHandle(MaterialBottomSheetState state)
+    {
+        Node handle = new MaterialRipple(MaterialColors.OnSurfaceVariant).Wrap(MaterialSheetSession.DragHandle())
+            .Clickable(() =>
+            {
+                switch (state.CurrentValue)
+                {
+                    case MaterialSheetValue.Expanded:
+                        if (!state.SkipHiddenState)
+                            state.Hide();
+                        else if (!state.SkipPartiallyExpanded)
+                            state.PartialExpand();
+                        break;
+                    case MaterialSheetValue.PartiallyExpanded:
+                        state.Expand();
+                        break;
+                    default:
+                        state.Show();
+                        break;
+                }
+            })
+            .ClicksOnEnter().Focusable()
+            .Role(SemanticRole.Button).AccessibleName("Drag handle")
+            .ToolTip("Drag handle")
+            .AccessibleAction("Expand bottom sheet", () =>
+            {
+                if (state.CurrentValue == MaterialSheetValue.PartiallyExpanded)
+                    state.Expand();
+            })
+            .TestId("material-bottom-sheet-handle");
+        if (!state.SkipPartiallyExpanded)
         {
-            panel.Background(MaterialColors.SurfaceContainerLow)
-                .CornerRadius(new RelativeCornerRadii(MaterialSheetLayoutMetrics.CornerRadius, MaterialSheetLayoutMetrics.CornerRadius, 0, 0));
+            handle.AccessibleAction("Collapse bottom sheet", () =>
+            {
+                if (state.CurrentValue != MaterialSheetValue.PartiallyExpanded && state.HasPartiallyExpandedState)
+                    state.PartialExpand();
+            });
         }
 
-        panel.Clip().TestId("material-sheet-surface");
-        panel.Role(SemanticRole.Dialog).Semantics(s => s.Name("Bottom sheet").Modal(false));
-        return new MaterialStandardBottomLayout(content, panel, MaximumWidth, state, handle, metrics.Value);
+        if (!state.SkipHiddenState)
+            handle.AccessibleAction("Dismiss bottom sheet", state.Hide);
+        return handle;
     }
+
     /// <summary>Shows a modal bottom sheet over the current window and returns a handle to close it.</summary>
     /// <param name="host">The window to show it over.</param>
     /// <param name="content">The sheet's content, which scrolls inside it.</param>
     /// <param name="accessibleName">The dialog's name.</param>
     /// <param name="onDismiss">Runs once the sheet has closed.</param>
-    /// <param name="metrics">How far a drag must retract the sheet to dismiss it; the Material measurements when omitted.</param>
     /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded top edge.</param>
+    /// <param name="skipPartiallyExpanded">Whether the sheet opens fully instead of at its partially expanded anchor.</param>
     internal static MaterialSheetSession Show(WindowHost host, Node content, string accessibleName = "Bottom sheet",
-        Action? onDismiss = null, MaterialSheetMetrics? metrics = null, MaterialPolygon? shape = null)
+        Action? onDismiss = null, MaterialPolygon? shape = null, bool skipPartiallyExpanded = false)
     {
         ArgumentNullException.ThrowIfNull(host); ArgumentNullException.ThrowIfNull(content);
-        return MaterialSheetSession.Show(host, content, SheetEdge.Bottom, accessibleName, onDismiss, metrics: metrics,
-            shape: shape);
+        return MaterialSheetSession.Show(host, content, SheetEdge.Bottom, accessibleName, onDismiss, shape: shape,
+            skipPartiallyExpanded: skipPartiallyExpanded);
     }
 }

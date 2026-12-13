@@ -30,17 +30,19 @@ public sealed class MaterialSheetsTests
         ui.Click(trigger);
         Assert.AreSame(action, ui.Host.FocusedNode, "opening automatically focuses the first interactive sheet item");
         Assert.IsNotNull(ui.FindAccessible(SemanticRole.Dialog, "Options").Node);
-        // The reference's close action is the scrim, described as "Close Options": it is inside the modal's focus scope
-        // and a screen reader can reach it, while Escape stays the keyboard's way out.
+        // The reference's scrim is a click action with a description, "Close Options", and takes no focus (Scrim.kt):
+        // a screen reader can reach it, and Tab moves between the sheet's own controls, the drag handle among them.
         Node scrim = ui.FindByTestId("material-sheet-scrim");
+        Node handle = ui.FindByTestId("material-sheet-drag-handle-button");
+        Assert.IsFalse(scrim.IsFocusable, "the scrim is not a Tab stop");
+        Assert.AreSame(scrim, ui.FindAccessible(SemanticRole.Button, "Close Options").Node, "it is described as closing the sheet");
         ui.Press(Key.Tab);
-        Assert.AreSame(scrim, ui.Host.FocusedNode, "Tab advances to the sheet's close action, the scrim");
-        Assert.IsNotNull(ui.FindAccessible(SemanticRole.Button, "Close Options").Node, "and it is described as closing the sheet");
-        Assert.AreSame(scrim, ui.FindAccessible(SemanticRole.Button, "Close Options").Node);
+        Assert.AreSame(handle, ui.Host.FocusedNode, "Tab advances to the drag handle, which is a button");
+        Assert.AreSame(handle, ui.FindAccessible(SemanticRole.Button, "Drag handle").Node);
         ui.Press(Key.Tab);
         Assert.AreSame(action, ui.Host.FocusedNode, "Tab wraps inside the modal focus scope");
         ui.Window.Press(Key.Tab, KeyModifiers.Shift);
-        Assert.AreSame(scrim, ui.Host.FocusedNode, "Shift+Tab wraps backward inside the modal focus scope");
+        Assert.AreSame(handle, ui.Host.FocusedNode, "Shift+Tab wraps backward inside the modal focus scope");
         ui.Press(Key.Escape);
         Assert.IsFalse(sheet!.IsOpen, "Escape dismisses the modal sheet");
         Assert.IsTrue(trigger.IsFocused, "Escape returns focus to the opener");
@@ -161,7 +163,8 @@ public sealed class MaterialSheetsTests
         Rect bodyBounds = UITest.BoundsOf(body), sheetBounds = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
         Assert.AreEqual(0f, bodyBounds.Y, .1f);
         Assert.AreEqual(300f, bodyBounds.Height, .1f);
-        Assert.AreEqual(300f, sheetBounds.Bottom, .1f);
+        Assert.AreEqual(300f - MaterialSheetMetrics.DefaultPeekHeight, sheetBounds.Y, .1f, "the sheet shows its peek height over the page's bottom edge");
+        Assert.AreEqual(48f + 80f, sheetBounds.Height, .1f, "and is as tall as its handle and content, the rest below the edge");
         Assert.AreEqual(480f, sheetBounds.Width, .1f, "surface width follows viewport constraints");
         Assert.IsNotNull(ui.FindAccessible(SemanticRole.Dialog, "Bottom sheet").Node);
     }
@@ -171,27 +174,31 @@ public sealed class MaterialSheetsTests
     {
         var state = new MaterialBottomSheetState();
         Node body = Stack(Text("Main")).Width(300).Height(100);
-        Node sheet = Stack(Text("Sheet")).Width(200).Height(500);
+        Node sheet = Stack(Text("Sheet")).Width(200).Height(300);
         using var ui = UITest.Mount(() => MaterialUI.BottomSheet(body, sheet, state), new Size(800, 600));
         ui.Host.Clock.ReducesMotion = false;
         Rect initial = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
         Assert.AreEqual(640f, initial.Width, .1f);
         Assert.AreEqual(80f, initial.X, .1f);
-        state.SetExpanded(true);
+        Assert.AreEqual(600f - 56f, initial.Y, .1f, "the sheet starts at its peek height");
+        state.Expand();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
         Rect middle = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
-        Assert.IsTrue(middle.Height > initial.Height, $"expansion advances from peek: {initial.Height} -> {middle.Height}");
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        Assert.IsTrue(middle.Y < initial.Y && middle.Y > 600f - 348f, $"expansion advances from peek: {initial.Y} -> {middle.Y}");
+        Assert.AreEqual(initial.Height, middle.Height, .1f, "the sheet is moved, not resized");
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, state.CurrentValue, "the settled value waits for the animation");
+        Assert.AreEqual(MaterialSheetValue.Expanded, state.TargetValue);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1500));
         Rect expanded = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
-        Assert.IsTrue(expanded.Height > middle.Height, $"animation reaches expanded stop: {middle.Height} -> {expanded.Height}");
-        Assert.AreEqual(600f, expanded.Bottom, .1f);
+        Assert.AreEqual(600f, expanded.Bottom, .6f, "the expanded sheet shows all of itself: its content's height, not a share of the region");
+        Assert.AreEqual(348f, expanded.Height, .1f);
+        Assert.AreEqual(MaterialSheetValue.Expanded, state.CurrentValue);
         ui.Host.Clock.ReducesMotion = true;
-        state.SetExpanded(false);
+        state.PartialExpand();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
         Rect reduced = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
-        Assert.IsTrue(reduced.Height < expanded.Height, "reduced motion snaps back to peek without advancing the clock");
+        Assert.AreEqual(initial.Y, reduced.Y, .1f, "reduced motion snaps back to peek without advancing the clock");
         Assert.AreEqual(80f, reduced.X, .1f);
-
     }
 
     [TestMethod]
@@ -265,6 +272,7 @@ public sealed class MaterialSheetsTests
         using var ui = UITest.Mount(() => Column(trigger), new Size(360, 480));
         ui.Host.Clock.ReducesMotion = false;
         ui.Focus(trigger); ui.Click(trigger);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
         session!.Close();
         Assert.IsTrue(content.IsMounted, "content stays mounted during an animated exit");
         session.Dispose();
@@ -388,6 +396,9 @@ public sealed class MaterialSheetsTests
             : MaterialUI.ModalBottomSheet(WindowHost.Current!, content, "Options"));
         using var ui = UITest.Mount(() => Column(trigger), new Size(360, 190));
         ui.Click(trigger);
+        // A bottom sheet opens showing half the window's height of itself; its end is reached once it is fully open.
+        if (!isSide)
+            session!.Expand();
         ScrollViewNode scroll = (ScrollViewNode)ui.FindByTestId("material-sheet-scroll");
         ui.Scroll(scroll, 0, 2000);
         Rect lastBounds = UITest.BoundsOf(last), scrollBounds = UITest.BoundsOf(scroll);
@@ -433,97 +444,208 @@ public sealed class MaterialSheetsTests
             "and is not the sheet's own fill");
     }
 
+    private static (UITest Ui, Func<MaterialSheetSession> Sheet) OpenTallModalSheet(bool skipPartiallyExpanded = false)
+    {
+        // 600 px of content under the 48 px handle in a 480 by 640 window: taller than the window, so the sheet is the
+        // window's height, its partially expanded anchor shows half of it and its expanded anchor all of it.
+        MaterialSheetSession? sheet = null;
+        Node trigger = Trigger("Open", () => sheet = MaterialUI.ModalBottomSheet(WindowHost.Current!,
+            Stack(Text("No controls")).MinHeight(700), skipPartiallyExpanded: skipPartiallyExpanded));
+        var ui = UITest.Mount(() => Column(trigger), new Size(480, 640));
+        ui.Click(trigger);
+        ui.RunAnimations();
+        return (ui, () => sheet!);
+    }
+
     [TestMethod]
-    public void ADraggedModalSheetFollowsThePointerAndRestsWhereItIsLeft()
+    public void AModalBottomSheetOpensHalfWayAndEscapeStepsDownBeforeItDismisses()
+    {
+        (UITest ui, Func<MaterialSheetSession> sheet) = OpenTallModalSheet();
+        using (ui)
+        {
+            Node panel = ui.FindByTestId("material-bottom-sheet");
+            // Source: BottomSheet.kt, calculatePartiallyExpandedOffset: min(fullHeight / 2, sheetHeight) shows.
+            Assert.AreEqual(640f, UITest.BoundsOf(panel).Height, .1f, "a tall sheet is as tall as the window, with no 720 cap and no inset");
+            Assert.AreEqual(320f, UITest.BoundsOf(panel).Y, .1f, "the sheet opens showing half the window's height");
+            Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, sheet().CurrentValue);
+            Assert.IsTrue(sheet().HasPartiallyExpandedState);
+
+            sheet().Expand();
+            ui.RunAnimations();
+            Assert.AreEqual(0f, UITest.BoundsOf(panel).Y, .1f, "expanded, it shows all of itself");
+            Assert.AreEqual(MaterialSheetValue.Expanded, sheet().CurrentValue);
+
+            // Source: ModalBottomSheet.kt, settleToDismiss: Expanded with a partial state steps down first.
+            ui.Press(Key.Escape);
+            ui.RunAnimations();
+            Assert.IsTrue(sheet().IsOpen, "Escape on a fully open sheet does not dismiss it");
+            Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, sheet().CurrentValue, "it steps down to the half stop");
+            Assert.AreEqual(320f, UITest.BoundsOf(panel).Y, .1f);
+            ui.Press(Key.Escape);
+            ui.RunAnimations();
+            Assert.IsFalse(sheet().IsOpen, "and Escape from there dismisses it");
+        }
+
+        (ui, sheet) = OpenTallModalSheet(skipPartiallyExpanded: true);
+        using (ui)
+        {
+            Assert.AreEqual(0f, UITest.BoundsOf(ui.FindByTestId("material-bottom-sheet")).Y, .1f, "a sheet without the half stop opens fully");
+            Assert.IsFalse(sheet().HasPartiallyExpandedState);
+            Assert.ThrowsExactly<InvalidOperationException>(() => sheet().PartialExpand());
+            ui.Press(Key.Escape);
+            ui.RunAnimations();
+            Assert.IsFalse(sheet().IsOpen, "and Escape dismisses it at once");
+        }
+    }
+
+    [TestMethod]
+    public void AShortModalBottomSheetShowsAllOfItselfAtItsPartialStop()
     {
         MaterialSheetSession? sheet = null;
-        Node trigger = Trigger("Open", () => sheet = MaterialUI.ModalBottomSheet(WindowHost.Current!, Stack(Text("No controls")).MinHeight(200)));
+        Node trigger = Trigger("Open", () => sheet = MaterialUI.ModalBottomSheet(WindowHost.Current!, Stack(Text("Short")).Height(100)));
         using var ui = UITest.Mount(() => Column(trigger), new Size(480, 640));
         ui.Click(trigger);
         ui.RunAnimations();
+        Rect panel = UITest.BoundsOf(ui.FindByTestId("material-bottom-sheet"));
+        // Source: BottomSheet.kt, calculatePartiallyExpandedOffset with the deterministic flag: a sheet shorter than half
+        // the window is not lifted off the bottom edge.
+        Assert.AreEqual(148f, panel.Height, .1f, "the sheet is its handle and its content, with no inset around them");
+        Assert.AreEqual(640f, panel.Bottom, .1f, "and rests on the bottom edge");
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, sheet!.CurrentValue, "at its partially expanded value, as show() leaves it");
+        Assert.AreEqual(0f, UITest.BoundsOf(ui.FindByTestId("material-sheet-scroll")).X - panel.X, .1f, "the content reaches the sheet's edges");
+    }
 
+    [TestMethod]
+    public void AReleasedModalSheetSettlesOnAnAnchor()
+    {
+        (UITest ui, Func<MaterialSheetSession> sheet) = OpenTallModalSheet();
+        using var _ = ui;
         Node panel = ui.FindByTestId("material-bottom-sheet");
-        Rect resting = UITest.BoundsOf(panel);
-        Point start = new(resting.X + resting.Width / 2, resting.Y + 20);
-        ui.Window.Down(start);
+        var start = new Point(240, 320 + 100);
 
-        // A pull short of retracting most of the sheet moves it with the pointer and leaves it there, so a sheet can be
-        // nudged down without being thrown away.
+        // A pull shorter than the 56 dp positional threshold follows the pointer and springs back when released.
+        ui.Window.Down(start);
+        ui.Window.Move(new Point(start.X, start.Y + 10));
         ui.Window.Move(new Point(start.X, start.Y + 40));
         ui.RunAnimations();
-        Assert.AreEqual(resting.Y + 40, UITest.BoundsOf(panel).Y, 2f, "the sheet follows the pointer while it is held");
-
+        Assert.AreEqual(320f + 40f, UITest.BoundsOf(panel).Y, 1f, "the sheet follows the pointer while it is held");
         ui.Window.Up(new Point(start.X, start.Y + 40));
         ui.RunAnimations();
-        Assert.AreEqual(resting.Y + 40, UITest.BoundsOf(panel).Y, 2f, "and rests at the height it was released at");
-        Assert.IsTrue(sheet!.IsOpen, "a small pull does not dismiss the sheet");
+        Assert.AreEqual(320f, UITest.BoundsOf(panel).Y, .6f, "released short of the threshold, it settles back on its anchor");
+        Assert.IsTrue(sheet().IsOpen);
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, sheet().CurrentValue);
 
-        // A second pull continues from where the sheet rests instead of snapping back to its edge first.
-        var resumed = new Point(start.X, UITest.BoundsOf(panel).Y + 20);
-        ui.Window.Down(resumed);
-        ui.Window.Move(new Point(resumed.X, resumed.Y + 40));
-        ui.Window.Up(new Point(resumed.X, resumed.Y + 40));
-        ui.RunAnimations();
-        Assert.AreEqual(resting.Y + 80, UITest.BoundsOf(panel).Y, 2f, "the next pull adds to the distance it already keeps");
-        Assert.IsTrue(sheet.IsOpen, "and it is still open");
-    }
-
-    [TestMethod]
-    public void AModalSheetIsThrownAwayOnceADragRetractsMostOfIt()
-    {
-        MaterialSheetSession? sheet = null;
-        Node trigger = Trigger("Open", () => sheet = MaterialUI.ModalBottomSheet(WindowHost.Current!, Stack(Text("No controls")).MinHeight(200)));
-        using var ui = UITest.Mount(() => Column(trigger), new Size(480, 640));
-        ui.Click(trigger);
-        ui.RunAnimations();
-
-        Node panel = ui.FindByTestId("material-bottom-sheet");
-        Rect resting = UITest.BoundsOf(panel);
-        float retract = resting.Height * MaterialSheetMetrics.DefaultRetractShare + 8;
-        Point start = new(resting.X + resting.Width / 2, resting.Y + 20);
+        // A pull up past the threshold goes on to the expanded anchor.
         ui.Window.Down(start);
-        ui.Window.Move(new Point(start.X, start.Y + retract));
-        ui.Window.Up(new Point(start.X, start.Y + retract));
+        ui.Window.Move(new Point(start.X, start.Y - 10));
+        ui.Window.Move(new Point(start.X, start.Y - 60));
+        ui.Window.Up(new Point(start.X, start.Y - 60));
         ui.RunAnimations();
-        Assert.IsFalse(sheet!.IsOpen, $"a drag of {retract} px, most of the sheet's {resting.Height} px, dismisses it");
+        Assert.AreEqual(0f, UITest.BoundsOf(panel).Y, .6f, "pulled up 60 px, it opens fully");
+        Assert.AreEqual(MaterialSheetValue.Expanded, sheet().CurrentValue);
+
+        // Pulled down past the threshold from fully open, it steps to the half stop, not away.
+        ui.Window.Down(start);
+        ui.Window.Move(new Point(start.X, start.Y + 10));
+        ui.Window.Move(new Point(start.X, start.Y + 60));
+        ui.Window.Up(new Point(start.X, start.Y + 60));
+        ui.RunAnimations();
+        Assert.AreEqual(320f, UITest.BoundsOf(panel).Y, .6f, "pulled down 60 px, it settles on the next anchor down");
+        Assert.IsTrue(sheet().IsOpen);
+
+        // A pull that turns round is judged from the anchor behind its last movement: 100 down then 60 back up is 60
+        // from the hidden side's nearest anchor behind it, which is the half stop it left, so it returns there.
+        ui.Window.Down(start);
+        ui.Window.Move(new Point(start.X, start.Y + 100));
+        ui.Window.Move(new Point(start.X, start.Y + 40));
+        ui.Window.Up(new Point(start.X, start.Y + 40));
+        ui.RunAnimations();
+        Assert.AreEqual(320f, UITest.BoundsOf(panel).Y, .6f);
+        Assert.IsTrue(sheet().IsOpen);
+
+        // And pulled down past the threshold from the half stop, it is dismissed.
+        ui.Window.Down(start);
+        ui.Window.Move(new Point(start.X, start.Y + 10));
+        ui.Window.Move(new Point(start.X, start.Y + 60));
+        ui.Window.Up(new Point(start.X, start.Y + 60));
+        ui.RunAnimations();
+        Assert.IsFalse(sheet().IsOpen, "pulled down 60 px from the half stop, the sheet is dismissed");
     }
 
     [TestMethod]
-    public void DraggingTheStandardSheetsHandleLeavesItAtTheHeightItWasReleasedAt()
+    public void TheModalDragHandleIsAButtonThatStepsTheSheet()
+    {
+        (UITest ui, Func<MaterialSheetSession> sheet) = OpenTallModalSheet();
+        using var _ = ui;
+        Node panel = ui.FindByTestId("material-bottom-sheet");
+        Node handle = ui.FindByTestId("material-sheet-drag-handle-button");
+        // Source: BottomSheet.kt, the handle's clickable: PartiallyExpanded -> expand(), Expanded -> animateToDismiss().
+        ui.Click(handle);
+        ui.RunAnimations();
+        Assert.AreEqual(0f, UITest.BoundsOf(panel).Y, .6f, "a press on the handle of a half-open sheet opens it fully");
+        Assert.IsTrue(ui.Focus(handle));
+        ui.Press(Key.Enter);
+        ui.RunAnimations();
+        Assert.IsFalse(sheet().IsOpen, "and a press on the handle of a fully open sheet dismisses it");
+    }
+
+    [TestMethod]
+    public void TheStandardSheetIsDraggedAnywhereOnItAndSettlesOnAnAnchor()
     {
         var state = new MaterialBottomSheetState();
         Node sheet = MaterialUI.BottomSheet(Column(Text("Main")).Padding(16),
-            Column(Text("Body")).Padding(16), state).Height(400);
+            Stack(Text("Body")).Height(200), state).Height(400);
         using var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460));
         ui.RunUntilIdle();
 
         Node handle = ui.FindByTestId("material-bottom-sheet-handle");
         Node panel = ui.FindByTestId("material-sheet-surface");
         Rect peek = UITest.BoundsOf(panel);
-        Rect h = UITest.BoundsOf(handle);
+        Assert.AreEqual(248f, peek.Height, .1f);
+        Assert.AreEqual(420f - 56f, peek.Y, .1f);
 
-        // Hold the handle and pull it up: the sheet follows the pointer, part way between its stops, and stays there
-        // when it is released instead of jumping to a stop.
-        ui.Window.Down(new Point(h.X + 20, h.Y + 20));
-        ui.Window.Move(new Point(h.X + 20, h.Y + 10));
-        ui.Window.Move(new Point(h.X + 20, h.Y - 60));
+        // Hold the sheet beside its handle and pull it up: it follows the pointer, and springs back when it is released
+        // short of the threshold.
+        var grip = new Point(peek.X + 30, peek.Y + 20);
+        ui.Window.Down(grip);
+        ui.Window.Move(new Point(grip.X, grip.Y - 10));
+        ui.Window.Move(new Point(grip.X, grip.Y - 40));
         ui.RunAnimations();
-        Rect pulled = UITest.BoundsOf(panel);
-        Assert.IsTrue(pulled.Height > peek.Height, "a drag makes the sheet taller while it is held");
-        Assert.IsTrue(state.Fraction > 0.05f && state.Fraction < 0.95f, $"and it is between the stops ({state.Fraction})");
-
-        ui.Window.Up(new Point(h.X + 20, h.Y - 60));
+        Assert.AreEqual(peek.Y - 40, UITest.BoundsOf(panel).Y, 1f, "a drag moves the sheet while it is held");
+        Assert.AreEqual(peek.Height, UITest.BoundsOf(panel).Height, .1f, "and does not resize it");
+        ui.Window.Up(new Point(grip.X, grip.Y - 40));
         ui.RunAnimations();
-        Assert.AreEqual(pulled.Height, UITest.BoundsOf(panel).Height, 1f, "the sheet keeps the height it was released at");
-        Assert.IsTrue(!state.IsExpanded && state.Fraction > 0.05f, "a sheet can rest part way open");
+        Assert.AreEqual(peek.Y, UITest.BoundsOf(panel).Y, .6f, "released 40 px up, it settles back at its peek height");
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, state.CurrentValue);
 
-        // A tap still switches stops.
+        ui.Window.Down(grip);
+        ui.Window.Move(new Point(grip.X, grip.Y - 10));
+        ui.Window.Move(new Point(grip.X, grip.Y - 70));
+        ui.Window.Up(new Point(grip.X, grip.Y - 70));
+        ui.RunAnimations();
+        Assert.AreEqual(420f - 248f, UITest.BoundsOf(panel).Y, .6f, "released 70 px up, it settles fully open");
+        Assert.AreEqual(MaterialSheetValue.Expanded, state.CurrentValue);
+
+        // A sheet without a hidden value cannot be dragged below its peek height.
+        Rect open = UITest.BoundsOf(panel);
+        grip = new Point(open.X + 30, open.Y + 20);
+        ui.Window.Down(grip);
+        ui.Window.Move(new Point(grip.X, grip.Y + 10));
+        ui.Window.Move(new Point(grip.X, grip.Y + 380));
+        ui.RunAnimations();
+        Assert.AreEqual(peek.Y, UITest.BoundsOf(panel).Y, 1f, "the drag stops at the lowest anchor");
+        ui.Window.Up(new Point(grip.X, grip.Y + 380));
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, state.CurrentValue);
+
+        // Source: BottomSheetScaffold.kt, the handle's clickable: PartiallyExpanded -> expand(); Expanded ->
+        // partialExpand() when the sheet has no hidden value.
         ui.Click(handle);
         ui.RunAnimations();
-        Assert.IsTrue(state.IsExpanded, "a tap on the handle expands the sheet");
+        Assert.AreEqual(MaterialSheetValue.Expanded, state.CurrentValue, "a tap on the handle expands the sheet");
         ui.Click(handle);
         ui.RunAnimations();
-        Assert.IsFalse(state.IsExpanded, "and another collapses it");
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, state.CurrentValue, "and another returns it to its peek height");
     }
 
     [TestMethod]
@@ -574,89 +696,70 @@ public sealed class MaterialSheetsTests
         ui.Window.Down(beside);
         ui.Window.Up(beside);
         ui.RunAnimations();
-        Assert.IsFalse(state.IsExpanded, "a press beside the handle is not a tap on it");
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, state.CurrentValue, "a press beside the handle is not a tap on it");
     }
 
     [TestMethod]
-    public void SheetMetricsSetEachStopAndTheRetractDistance()
+    public void SheetMetricsSetThePeekHeight()
     {
-        var metrics = new MaterialSheetMetrics(peekHeight: 96, expandedShare: .8f, retractShare: .3f);
+        var metrics = new MaterialSheetMetrics(peekHeight: 96);
         Assert.AreEqual(96f, metrics.PeekHeight);
-        Assert.AreEqual(.8f, metrics.ExpandedShare);
-        Assert.AreEqual(.3f, metrics.RetractShare);
+        Assert.AreEqual(56f, default(MaterialSheetMetrics).PeekHeight, "a default struct is the Material measurements");
         Assert.AreEqual(MaterialSheetMetrics.Default, MaterialSheetMetrics.Default.With(), "With keeps what it is not given");
 
-        // A standard sheet with a taller peek stop.
         var state = new MaterialBottomSheetState();
-        Node sheet = MaterialUI.BottomSheet(Column(Text("Main")).Padding(16), Column(Text("Body")).Padding(16), state, metrics).Height(400);
+        Node sheet = MaterialUI.BottomSheet(Column(Text("Main")).Padding(16), Stack(Text("Body")).Height(200), state, metrics).Height(400);
         using (var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460)))
         {
             ui.RunUntilIdle();
-            Assert.AreEqual(96f, UITest.BoundsOf(ui.FindByTestId("material-sheet-surface")).Height, 1f,
-                "the peek stop is the height the metrics name");
+            Assert.AreEqual(420f - 96f, UITest.BoundsOf(ui.FindByTestId("material-sheet-surface")).Y, 1f,
+                "the peek stop shows the height the metrics name");
         }
 
-        // A modal sheet that a short pull dismisses, because its retract share is small.
-        MaterialSheetSession? modal = null;
-        Node trigger = Trigger("Open", () => modal = MaterialUI.ModalBottomSheet(WindowHost.Current!,
-            Stack(Text("No controls")).MinHeight(200), metrics: metrics));
-        using (var ui = UITest.Mount(() => Column(trigger), new Size(480, 640)))
-        {
-            ui.Click(trigger);
-            ui.RunAnimations();
-            Rect panel = UITest.BoundsOf(ui.FindByTestId("material-bottom-sheet"));
-            float pull = panel.Height * .3f + 8;
-            Point start = new(panel.X + panel.Width / 2, panel.Y + 20);
-            ui.Window.Down(start);
-            ui.Window.Move(new Point(start.X, start.Y + pull));
-            ui.Window.Up(new Point(start.X, start.Y + pull));
-            ui.RunAnimations();
-            Assert.IsFalse(modal!.IsOpen, $"a {pull} px pull dismisses a sheet whose retract share is .3");
-        }
-
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSheetMetrics(retractShare: 0));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSheetMetrics(expandedShare: 1.5f));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new MaterialSheetMetrics(peekHeight: -1));
     }
 
     [TestMethod]
     public void TheStandardSheetSettlesOnTheStopsTheReferenceNames()
     {
-        var state = new MaterialBottomSheetState();
+        var state = new MaterialBottomSheetState(skipHiddenState: false);
         Node sheet = MaterialUI.BottomSheet(Column(Text("Main")).Padding(16),
-            Column(Text("Body")).Padding(16), state).Height(400);
+            Stack(Text("Body")).Height(200), state).Height(400);
         using var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460));
         ui.RunUntilIdle();
 
         Node panel = ui.FindByTestId("material-sheet-surface");
-        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, state.Value, "a standard sheet starts at its peek height");
-        float peek = UITest.BoundsOf(panel).Height;
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, state.CurrentValue, "a standard sheet starts at its peek height");
+        Assert.AreEqual(420f - 56f, UITest.BoundsOf(panel).Y, .6f);
 
-        Assert.IsTrue(state.SetValue(MaterialSheetValue.Expanded), "expanded is one of this sheet's stops");
+        state.Expand();
         ui.RunAnimations();
-        float expanded = UITest.BoundsOf(panel).Height;
-        Assert.AreEqual(MaterialSheetValue.Expanded, state.Value);
-        Assert.IsTrue(expanded > peek, "expanded is taller than the peek height");
+        Assert.AreEqual(MaterialSheetValue.Expanded, state.CurrentValue);
+        Assert.AreEqual(420f - 248f, UITest.BoundsOf(panel).Y, .6f, "expanded shows the whole sheet");
 
-        state.SetValue(MaterialSheetValue.PartiallyExpanded);
+        state.PartialExpand();
         ui.RunAnimations();
-        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, state.Value);
-        Assert.AreEqual(peek, UITest.BoundsOf(panel).Height, 1f, "and it returns to the peek height");
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, state.CurrentValue);
+        Assert.AreEqual(420f - 56f, UITest.BoundsOf(panel).Y, .6f, "and it returns to the peek height");
 
-        Assert.IsTrue(state.SetValue(MaterialSheetValue.Hidden), "hidden is one of this sheet's stops");
+        state.Hide();
         ui.RunAnimations();
-        Assert.AreEqual(MaterialSheetValue.Hidden, state.Value);
-        Assert.AreEqual(0f, UITest.BoundsOf(panel).Height, 1f, "a hidden sheet takes no height");
+        Assert.AreEqual(MaterialSheetValue.Hidden, state.CurrentValue);
+        Assert.IsFalse(state.IsVisible);
+        Assert.AreEqual(420f, UITest.BoundsOf(panel).Y, .6f, "a hidden sheet is below the region's edge");
 
-        // A hidden sheet toggles back open rather than to its peek height.
-        state.Toggle();
+        // Source: SheetDefaults.kt, SheetState.show: to the partially expanded anchor when the sheet has one.
+        state.Show();
         ui.RunAnimations();
-        Assert.AreEqual(MaterialSheetValue.Expanded, state.Value, "a tap on a hidden sheet opens it");
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, state.CurrentValue, "showing a hidden sheet brings it to its peek height");
 
-        // A sheet that is never out of the way refuses the stop.
-        var fixedState = new MaterialBottomSheetState(allowHidden: false);
-        Assert.IsFalse(fixedState.SetValue(MaterialSheetValue.Hidden), "a sheet may refuse to hide");
-        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, fixedState.Value);
+        // Source: BottomSheetScaffold.kt, rememberBottomSheetScaffoldState: enabledValues = setOf(PartiallyExpanded,
+        // Expanded), so a standard sheet has no hidden value unless it is asked for.
+        var fixedState = new MaterialBottomSheetState();
+        Assert.IsTrue(fixedState.SkipHiddenState, "a standard sheet cannot be hidden by default");
+        Assert.ThrowsExactly<InvalidOperationException>(fixedState.Hide);
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, fixedState.CurrentValue);
+        Assert.ThrowsExactly<ArgumentException>(() => new MaterialBottomSheetState(MaterialSheetValue.Hidden));
     }
 
     private static void AssertPixelNear(Pixel expected, Pixel actual, string message) =>
@@ -687,5 +790,84 @@ public sealed class MaterialSheetsTests
         Assert.IsGreaterThan(3, Pixel.Distance(surface, shot[(int)bounds.X + 4, (int)bounds.Y + 4]),
             "the content-facing corner is rounded, so the page shows through it");
         AssertPixelNear(surface, shot[(int)bounds.Right - 2, (int)bounds.Y + 2], "the window corner is square, so the sheet fills it");
+    }
+
+    [TestMethod]
+    public void ASideSheetIsDrawnAsTheShapeItIsGiven()
+    {
+        // Standard: the polygon replaces the rounded rectangle, so the window corner is no longer filled.
+        using (var ui = UITest.Mount(() => MaterialUI.SideSheet(Stack(Text("Page")), Stack(Text("Side").Padding(16)),
+            shape: MaterialShapes.Circle).Theme(MaterialTheme.Light), new Size(900, 400)))
+        {
+            ui.RunUntilIdle();
+            Rect bounds = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
+            Image shot = ui.Capture();
+            Pixel surface = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerLow));
+            AssertPixelNear(surface, shot[(int)(bounds.X + bounds.Width / 2), (int)(bounds.Y + bounds.Height / 2)], "the shape is filled in the middle");
+            Assert.IsGreaterThan(3, Pixel.Distance(surface, shot[(int)bounds.Right - 2, (int)bounds.Y + 2]),
+                "and the sheet's corner is outside the shape");
+        }
+
+        MaterialSheetSession? modal = null;
+        Node trigger = Trigger("Open", () => modal = MaterialUI.ModalSideSheet(WindowHost.Current!, Stack(Text("Side").Padding(16)),
+            shape: MaterialShapes.Circle));
+        using var window = UITest.Mount(() => Column(trigger).Theme(MaterialTheme.Light), new Size(900, 400));
+        window.Click(trigger);
+        window.RunAnimations();
+        Rect panel = UITest.BoundsOf(window.FindByTestId("material-side-sheet"));
+        Assert.AreEqual(400f, panel.Height, .1f, "a modal side sheet spans the window's height");
+        Assert.AreEqual(0f, panel.Y, .1f);
+        Image modalShot = window.Capture();
+        Pixel fill = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerLow));
+        AssertPixelNear(fill, modalShot[(int)(panel.X + panel.Width / 2), 200], "the modal sheet's shape is filled in the middle");
+        Assert.IsGreaterThan(3, Pixel.Distance(fill, modalShot[(int)panel.Right - 2, 2]), "and its corner is outside the shape");
+        modal!.Dispose();
+    }
+
+    [TestMethod]
+    public void AModalSheetSettlesOnSpringsAndFadesItsScrimApartFromItsMovement()
+    {
+        AppTheme.ReducesMotion = false;
+        MaterialSheetSession? sheet = null;
+        Node trigger = Trigger("Open", () => sheet = MaterialUI.ModalBottomSheet(WindowHost.Current!, Stack(Text("No controls")).MinHeight(700)));
+        using var ui = UITest.Mount(() => Column(trigger), new Size(480, 640));
+        ui.Host.Clock.ReducesMotion = false;
+        ui.Click(trigger);
+        Node scrim = ui.FindByTestId("material-sheet-scrim");
+        Node panel = ui.FindByTestId("material-bottom-sheet");
+        ui.RunAnimations();
+        Assert.AreEqual(320f, UITest.BoundsOf(panel).Y, .6f);
+        Assert.AreEqual(MaterialColors.ScrimOpacity, scrim.GroupOpacity, .005f, "the scrim is at 0.32 once the sheet is shown");
+
+        var start = new Point(240, 420);
+        ui.Window.Down(start);
+        ui.Window.Move(new Point(start.X, start.Y + 10));
+        ui.Window.Move(new Point(start.X, start.Y + 40));
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialColors.ScrimOpacity, scrim.GroupOpacity, .005f, "a drag that stays nearest an open anchor leaves the scrim alone");
+        ui.Window.Up(new Point(start.X, start.Y + 40));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        float settling = UITest.BoundsOf(panel).Y;
+        Assert.IsTrue(settling > 320.5f && settling < 360f, $"the release settles over time, not at once: {settling}");
+        ui.RunAnimations();
+        Assert.AreEqual(320f, UITest.BoundsOf(panel).Y, .6f);
+
+        // Source: ModalBottomSheet.kt: the scrim follows targetValue != Hidden on its own effects spring, so it is on its
+        // way out as soon as the sheet is asked to hide, whatever the sheet's position.
+        sheet!.Close();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        Assert.IsTrue(scrim.GroupOpacity < MaterialColors.ScrimOpacity - .01f && scrim.GroupOpacity >= 0, $"the scrim fades as the sheet hides: {scrim.GroupOpacity}");
+        ui.RunAnimations();
+        Assert.IsFalse(sheet.IsOpen);
+    }
+
+    [TestMethod]
+    public void TheStandardBottomSheetCastsItsLevelOneShadow()
+    {
+        Node body = Stack().Background(MaterialColors.Surface);
+        using var ui = UITest.Mount(() => MaterialUI.BottomSheet(body, Stack(Text("Sheet")).Height(100)).Theme(MaterialTheme.Light), new Size(480, 300));
+        ui.RunUntilIdle();
+        // Source: BottomSheetScaffold.kt: sheetShadowElevation = BottomSheetDefaults.Elevation (Level1).
+        Assert.IsGreaterThan(0, ui.Scene.Shadows.Length, "the standard sheet casts a shadow");
     }
 }

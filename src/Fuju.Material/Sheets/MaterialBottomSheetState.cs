@@ -1,94 +1,400 @@
+using Fuju.Animation;
+
 namespace Fuju.Material;
 
 /// <summary>
-/// A standard sheet's state: the stop it rests at (<see cref="MaterialSheetValue"/>), how far it is between its peek
-/// height and its expanded stop, and whether it is out of the way.
+/// A sheet's state, from SheetDefaults.kt's <c>SheetState</c>: the value it has settled on, the value it is heading for,
+/// and the moves between them.
 /// </summary>
+/// <remarks>
+/// <para>
+/// A sheet rests on anchors, one per enabled <see cref="MaterialSheetValue"/>, which its layout places each time it is
+/// measured. Between them it is either dragged or animating: a move to a value runs on the spring the reference gives
+/// that move, and a released drag settles on the anchor <c>AnchoredDraggable.kt</c>'s <c>computeTarget</c> picks.
+/// </para>
+/// <para>
+/// Ours: the reference's moves are suspending, where these start the sheet's own animation and return; it also takes a
+/// <c>confirmValueChange</c> veto, which this state does not offer.
+/// </para>
+/// </remarks>
 public sealed class MaterialBottomSheetState
 {
-    private float _fraction;
-    private bool _hidden;
+    // Source: SheetDefaults.kt, BottomSheetDefaults.PositionalThreshold: 56.dp.
+    internal const float PositionalThreshold = 56;
 
-    /// <summary>Creates the state of a standard sheet.</summary>
-    /// <param name="allowHidden">
-    /// Whether the sheet may be <see cref="MaterialSheetValue.Hidden"/>, which the reference calls
-    /// <c>skipHiddenState</c> the other way round: <see langword="true"/> unless a sheet is never out of the way.
+    private readonly bool _skipPartiallyExpanded;
+    private readonly bool _skipHiddenState;
+    private Animated<float>? _travel;
+    private AnimationClock? _clock;
+    private Action? _invalidate;
+    private float _from;
+    private bool _dragging;
+    private float _dragAt;
+    private int _dragDirection;
+    private float _partialAt = float.NaN;
+    private float _expandedAt = float.NaN;
+    private bool _anchored;
+    private MaterialSheetValue _current;
+    private MaterialSheetValue _target;
+    private int _generation;
+
+    /// <summary>Creates the state of a standard bottom sheet.</summary>
+    /// <param name="initialValue">
+    /// The value the sheet starts on. Source: BottomSheetScaffold.kt, rememberBottomSheetScaffoldState:
+    /// <c>initialValue = PartiallyExpanded</c>.
     /// </param>
-    public MaterialBottomSheetState(bool allowHidden = true) => AllowHidden = allowHidden;
-
-    /// <summary>Whether <see cref="MaterialSheetValue.Hidden"/> is one of this sheet's stops.</summary>
-    public bool AllowHidden { get; }
-
-    /// <summary>Where the sheet rests: hidden, somewhere between its peek height and its expanded stop, or fully open.</summary>
-    public MaterialSheetValue Value =>
-        _hidden ? MaterialSheetValue.Hidden
-        : _fraction >= 1 - 0.0005f ? MaterialSheetValue.Expanded
-        : MaterialSheetValue.PartiallyExpanded;
-
-    /// <summary>
-    /// How far the sheet is between its peek stop (0) and its expanded stop (1). A drag leaves it wherever it is
-    /// released, so this is not always 0 or 1.
-    /// </summary>
-    public float Fraction => _fraction;
-
-    /// <summary>Whether the sheet is nearer its expanded stop than its peek stop, which decides what a tap does.</summary>
-    public bool IsExpanded => !_hidden && _fraction >= 0.5f;
-
-    /// <summary>Runs whenever <see cref="Fraction"/> changes, for the height the sheet draws while it is dragged.</summary>
-    internal event Action<float>? FractionChanged;
-
-    /// <summary>Runs when the sheet leaves for, or returns from, being out of the way.</summary>
-    internal event Action<bool>? HiddenChanged;
-
-    /// <summary>Moves the sheet to a fraction of the way between its stops, which is how a drag resizes it.</summary>
-    /// <param name="fraction">0 at the peek stop, 1 at the expanded one.</param>
-    public void SetFraction(float fraction)
+    /// <param name="skipPartiallyExpanded">
+    /// Whether <see cref="MaterialSheetValue.PartiallyExpanded"/> is left out of the sheet's values, so it is either
+    /// fully open or hidden.
+    /// </param>
+    /// <param name="skipHiddenState">
+    /// Whether <see cref="MaterialSheetValue.Hidden"/> is left out of the sheet's values. Source: BottomSheetScaffold.kt,
+    /// rememberBottomSheetScaffoldState: <c>enabledValues = setOf(PartiallyExpanded, Expanded)</c>, so a standard sheet
+    /// cannot be hidden unless the caller asks for it.
+    /// </param>
+    /// <exception cref="ArgumentException">The initial value is one the sheet skips.</exception>
+    public MaterialBottomSheetState(
+        MaterialSheetValue initialValue = MaterialSheetValue.PartiallyExpanded,
+        bool skipPartiallyExpanded = false,
+        bool skipHiddenState = true)
     {
-        fraction = Math.Clamp(fraction, 0, 1);
-        if (MathF.Abs(fraction - _fraction) < 0.0005f)
-            return;
-        _fraction = fraction;
-        FractionChanged?.Invoke(fraction);
+        // Source: SheetDefaults.kt, SheetState.init: "The initial value must be one of the enabled values."
+        if ((initialValue == MaterialSheetValue.PartiallyExpanded && skipPartiallyExpanded)
+            || (initialValue == MaterialSheetValue.Hidden && skipHiddenState))
+        {
+            throw new ArgumentException("The initial value must be one of the sheet's values.", nameof(initialValue));
+        }
+
+        if (initialValue is not (MaterialSheetValue.Hidden or MaterialSheetValue.PartiallyExpanded or MaterialSheetValue.Expanded))
+            throw new ArgumentOutOfRangeException(nameof(initialValue), "Unknown sheet value.");
+
+        _skipPartiallyExpanded = skipPartiallyExpanded;
+        _skipHiddenState = skipHiddenState;
+        _current = _target = initialValue;
     }
 
+    /// <summary>Whether <see cref="MaterialSheetValue.PartiallyExpanded"/> is left out of this sheet's values.</summary>
+    public bool SkipPartiallyExpanded => _skipPartiallyExpanded;
+
+    /// <summary>Whether <see cref="MaterialSheetValue.Hidden"/> is left out of this sheet's values.</summary>
+    public bool SkipHiddenState => _skipHiddenState;
+
+    /// <summary>The value the sheet has settled on; it does not change while the sheet is dragged or animating.</summary>
+    public MaterialSheetValue CurrentValue => _current;
+
     /// <summary>
-    /// Moves the sheet to a named stop: hidden takes it out of the way, partially expanded returns it to its peek height,
-    /// and expanded opens it fully. Each is animated, and the stops are the anchors the reference names.
+    /// The value the sheet is heading for: the one a move asked for, or, while it is dragged, the one nearest to where
+    /// it is.
     /// </summary>
-    /// <param name="value">The stop to rest at.</param>
-    /// <returns><see langword="false"/> when the stop is hidden and <see cref="AllowHidden"/> is false.</returns>
-    public bool SetValue(MaterialSheetValue value)
+    public MaterialSheetValue TargetValue => _dragging ? Nearest(_dragAt) : _target;
+
+    /// <summary>Whether any of the sheet shows, which is so from the moment it starts to open until it has hidden.</summary>
+    public bool IsVisible => _current != MaterialSheetValue.Hidden || _target != MaterialSheetValue.Hidden || _dragging;
+
+    /// <summary>Whether the sheet has an expanded anchor, which it has once it has been measured with any height.</summary>
+    public bool HasExpandedState => _anchored && !float.IsNaN(_expandedAt);
+
+    /// <summary>Whether the sheet has a partially expanded anchor.</summary>
+    public bool HasPartiallyExpandedState => _anchored ? !float.IsNaN(_partialAt) : !_skipPartiallyExpanded;
+
+    /// <summary>Whether the sheet is moving to <see cref="TargetValue"/> on its own.</summary>
+    public bool IsAnimationRunning => !_dragging && _target != _current;
+
+    /// <summary>Opens the sheet fully.</summary>
+    // Source: SheetDefaults.kt, SheetState.expand: animateTo(Expanded, showMotionSpec); BottomSheet.kt: showMotion is
+    // defaultSpatialSpec.
+    public void Expand() => AnimateTo(MaterialSheetValue.Expanded, MaterialMotion.SpatialDefault);
+
+    /// <summary>Moves the sheet to its partially expanded anchor.</summary>
+    /// <exception cref="InvalidOperationException">The sheet skips <see cref="MaterialSheetValue.PartiallyExpanded"/>.</exception>
+    // Source: SheetDefaults.kt, SheetState.partialExpand: animateTo(PartiallyExpanded, hideMotionSpec); BottomSheet.kt:
+    // hideMotion is fastEffectsSpec.
+    public void PartialExpand()
     {
-        switch (value)
+        if (_skipPartiallyExpanded)
+            throw new InvalidOperationException("The sheet skips its partially expanded value.");
+        AnimateTo(MaterialSheetValue.PartiallyExpanded, MaterialMotion.EffectsFast);
+    }
+
+    /// <summary>Shows the sheet: at its partially expanded anchor when it has one, fully open otherwise.</summary>
+    // Source: SheetDefaults.kt, SheetState.show.
+    public void Show() => AnimateTo(
+        HasPartiallyExpandedState ? MaterialSheetValue.PartiallyExpanded : MaterialSheetValue.Expanded,
+        MaterialMotion.SpatialDefault);
+
+    /// <summary>Hides the sheet.</summary>
+    /// <exception cref="InvalidOperationException">The sheet skips <see cref="MaterialSheetValue.Hidden"/>.</exception>
+    // Source: SheetDefaults.kt, SheetState.hide: animateTo(Hidden, hideMotionSpec).
+    public void Hide()
+    {
+        if (_skipHiddenState)
+            throw new InvalidOperationException("The sheet skips its hidden value.");
+        AnimateTo(MaterialSheetValue.Hidden, MaterialMotion.EffectsFast);
+    }
+
+    /// <summary>Raised when <see cref="CurrentValue"/> or <see cref="TargetValue"/> may have changed.</summary>
+    internal event Action? ValueChanged;
+
+    /// <summary>Whether a drag may take the sheet to its hidden anchor.</summary>
+    internal bool HiddenIsAnchor { get; set; }
+
+    /// <summary>
+    /// How much of the sheet shows, in logical pixels along the axis it moves on: zero when hidden, its whole extent when
+    /// expanded. Reading it tracks the animation.
+    /// </summary>
+    internal float Visible
+    {
+        get
         {
-            case MaterialSheetValue.Hidden:
-                if (!AllowHidden)
-                    return false;
-                SetHidden(true);
-                return true;
-            case MaterialSheetValue.Expanded:
-                SetHidden(false);
-                SetFraction(1);
-                return true;
-            default:
-                SetHidden(false);
-                SetFraction(0);
-                return true;
+            if (_dragging)
+                return _dragAt;
+            float to = AnchorOf(_target);
+            float travel = _travel is null ? 1 : _travel.Value;
+            // Ours: a spring that overshoots the expanded anchor would lift the sheet off its edge; the reference
+            // stretches the surface over the gap (SheetDefaults.kt, verticalScaleUp), where this stops at the anchor.
+            return Math.Clamp(_from + ((to - _from) * travel), 0, MaxAnchor);
         }
     }
 
-    /// <summary>Changes the selected stop.</summary>
-    /// <param name="expanded">Whether the sheet settles at its expanded stop.</param>
-    public void SetExpanded(bool expanded) => SetValue(expanded ? MaterialSheetValue.Expanded : MaterialSheetValue.PartiallyExpanded);
-
-    /// <summary>Switches between the peek and expanded stops, returning a hidden sheet to its expanded stop.</summary>
-    public void Toggle() => SetExpanded(_hidden || !IsExpanded);
-
-    private void SetHidden(bool hidden)
+    /// <summary>Gives the state the clock its animations run on and the layout to invalidate when a drag moves it.</summary>
+    internal void Attach(AnimationClock? clock, Action invalidate)
     {
-        if (_hidden == hidden)
+        _clock = clock;
+        _invalidate = invalidate;
+        _travel?.Stop();
+        _travel = Animated.Create(1, clock);
+        _from = AnchorOf(_target);
+        _current = _target;
+    }
+
+    /// <summary>Releases the layout the state was attached to.</summary>
+    internal void Detach()
+    {
+        _generation++;
+        _travel?.Stop();
+        _travel = null;
+        _invalidate = null;
+        _dragging = false;
+        _current = _target;
+    }
+
+    /// <summary>
+    /// Places the anchors, as the reference's <c>draggableAnchors</c> block does on every measurement.
+    /// </summary>
+    /// <param name="partialAt">How much shows at the partially expanded anchor, or NaN when the sheet has none.</param>
+    /// <param name="expandedAt">How much shows when expanded, or NaN when the sheet has no extent.</param>
+    internal void SetAnchors(float partialAt, float expandedAt)
+    {
+        if (_skipPartiallyExpanded)
+            partialAt = float.NaN;
+        if (_anchored && Same(partialAt, _partialAt) && Same(expandedAt, _expandedAt))
             return;
-        _hidden = hidden;
-        HiddenChanged?.Invoke(hidden);
+
+        // Source: BottomSheet.kt, shouldPromoteToExpanded: a sheet whose partial and expanded anchors coincided follows
+        // the expanded one when they part.
+        bool converged = _anchored && !float.IsNaN(_partialAt) && !float.IsNaN(_expandedAt) && _partialAt == _expandedAt;
+        _partialAt = partialAt;
+        _expandedAt = expandedAt;
+        _anchored = true;
+
+        MaterialSheetValue target = _target;
+        if (target == MaterialSheetValue.PartiallyExpanded)
+        {
+            if (converged && !float.IsNaN(expandedAt))
+                target = MaterialSheetValue.Expanded;
+            else if (float.IsNaN(partialAt))
+                target = float.IsNaN(expandedAt) ? MaterialSheetValue.Hidden : MaterialSheetValue.Expanded;
+        }
+        else if (target == MaterialSheetValue.Expanded && float.IsNaN(expandedAt))
+        {
+            target = MaterialSheetValue.Hidden;
+        }
+
+        if (target == _target)
+            return;
+        bool settled = _current == _target;
+        _target = target;
+        if (settled)
+            _current = target;
+        ValueChanged?.Invoke();
+    }
+
+    /// <summary>Takes hold of the sheet where it is.</summary>
+    internal void BeginDrag()
+    {
+        float at = Visible;
+        _generation++;
+        _travel?.Stop();
+        _dragging = true;
+        _dragAt = at;
+        _dragDirection = 0;
+        ValueChanged?.Invoke();
+    }
+
+    /// <summary>Moves a held sheet.</summary>
+    /// <param name="opening">How far the pointer moved, in logical pixels, positive towards the open side.</param>
+    internal void DragBy(float opening)
+    {
+        if (!_dragging || opening == 0)
+            return;
+        MaterialSheetValue before = Nearest(_dragAt);
+        // Source: SheetDefaults.kt, SheetState.newOffsetForDelta: a drag stays between the outermost anchors.
+        _dragAt = Math.Clamp(_dragAt + opening, MinAnchor, MaxAnchor);
+        _dragDirection = opening > 0 ? 1 : -1;
+        _invalidate?.Invoke();
+        if (Nearest(_dragAt) != before)
+            ValueChanged?.Invoke();
+    }
+
+    /// <summary>Lets go of the sheet, which settles on the anchor its position and direction pick.</summary>
+    // Source: BottomSheet.kt, BottomSheetImpl: AnchoredDraggableDefaults.flingBehavior(animationSpec = spatialFlingSpec),
+    // which is defaultSpatialSpec.
+    internal void EndDrag()
+    {
+        if (!_dragging)
+            return;
+        AnimateTo(ComputeTarget(_dragAt, _dragDirection), MaterialMotion.SpatialDefault);
+    }
+
+    /// <summary>Ends a drag that was cancelled: the sheet settles on the nearest anchor.</summary>
+    internal void CancelDrag()
+    {
+        if (!_dragging)
+            return;
+        AnimateTo(Nearest(_dragAt), MaterialMotion.SpatialDefault);
+    }
+
+    /// <summary>Puts the sheet on a value without animating.</summary>
+    internal void SnapTo(MaterialSheetValue value)
+    {
+        _generation++;
+        _dragging = false;
+        _travel?.SnapTo(1);
+        _target = _current = value;
+        _from = AnchorOf(value);
+        _invalidate?.Invoke();
+        ValueChanged?.Invoke();
+    }
+
+    internal void AnimateTo(MaterialSheetValue value, Spring spring)
+    {
+        if (!_dragging && value == _target)
+            return;
+
+        float now = Visible;
+        int generation = ++_generation;
+        _dragging = false;
+        _from = now;
+        _target = value;
+        if (_travel is null || _clock is null || _clock.ReducesMotion)
+        {
+            _travel?.SnapTo(1);
+            _current = value;
+            _invalidate?.Invoke();
+            ValueChanged?.Invoke();
+            return;
+        }
+
+        float distance = MathF.Abs(AnchorOf(value) - now);
+        if (_anchored && distance < 0.5f)
+        {
+            _travel.SnapTo(1);
+            _current = value;
+            _invalidate?.Invoke();
+            ValueChanged?.Invoke();
+            return;
+        }
+
+        _travel.SnapTo(0);
+        _invalidate?.Invoke();
+        ValueChanged?.Invoke();
+        // The spring runs over the unit interval, so its rest threshold is half a pixel of the distance it stands for.
+        if (_anchored)
+            spring = spring with { Threshold = Math.Clamp(0.5f / distance, 0.0001f, 0.01f) };
+        _ = Finish(_travel.AnimateTo(1, spring), generation, value);
+    }
+
+    private async Task Finish(Task<bool> settle, int generation, MaterialSheetValue value)
+    {
+        if (!await settle || generation != _generation)
+            return;
+        _current = value;
+        _from = AnchorOf(value);
+        ValueChanged?.Invoke();
+    }
+
+    private static bool Same(float a, float b) => a == b || (float.IsNaN(a) && float.IsNaN(b));
+
+    private float MaxAnchor => !float.IsNaN(_expandedAt) ? _expandedAt : !float.IsNaN(_partialAt) ? _partialAt : 0;
+
+    private float MinAnchor => HiddenIsAnchor ? 0 : !float.IsNaN(_partialAt) ? _partialAt : MaxAnchor;
+
+    private float AnchorOf(MaterialSheetValue value) => value switch
+    {
+        MaterialSheetValue.Hidden => 0,
+        MaterialSheetValue.PartiallyExpanded when !float.IsNaN(_partialAt) => _partialAt,
+        _ => MaxAnchor,
+    };
+
+    /// <summary>
+    /// The anchor nearest a position. Source: AnchoredDraggable.kt, DefaultDraggableAnchors.closestAnchor: of anchors
+    /// equally near, the one added last, and the sheets add Hidden, PartiallyExpanded, Expanded in that order.
+    /// </summary>
+    private MaterialSheetValue Nearest(float at)
+    {
+        MaterialSheetValue nearest = _current;
+        float distance = float.PositiveInfinity;
+        Consider(HiddenIsAnchor, MaterialSheetValue.Hidden, 0);
+        Consider(!float.IsNaN(_partialAt), MaterialSheetValue.PartiallyExpanded, _partialAt);
+        Consider(!float.IsNaN(_expandedAt), MaterialSheetValue.Expanded, _expandedAt);
+        return nearest;
+
+        void Consider(bool available, MaterialSheetValue value, float anchor)
+        {
+            if (!available || MathF.Abs(at - anchor) > distance)
+                return;
+            nearest = value;
+            distance = MathF.Abs(at - anchor);
+        }
+    }
+
+    /// <summary>The nearest anchor on one side of a position, itself included.</summary>
+    private MaterialSheetValue NearestToward(float at, bool opening)
+    {
+        MaterialSheetValue nearest = _current;
+        float distance = float.PositiveInfinity;
+        Consider(HiddenIsAnchor, MaterialSheetValue.Hidden, 0);
+        Consider(!float.IsNaN(_partialAt), MaterialSheetValue.PartiallyExpanded, _partialAt);
+        Consider(!float.IsNaN(_expandedAt), MaterialSheetValue.Expanded, _expandedAt);
+        return nearest;
+
+        void Consider(bool available, MaterialSheetValue value, float anchor)
+        {
+            float delta = opening ? anchor - at : at - anchor;
+            if (!available || delta < 0 || delta > distance)
+                return;
+            nearest = value;
+            distance = delta;
+        }
+    }
+
+    /// <summary>
+    /// Where a released sheet settles. Source: AnchoredDraggable.kt, computeTarget, in its branch for a release slower than
+    /// the velocity threshold: the sheet goes on to the next anchor in the direction it was moving once it is the
+    /// positional threshold away from the anchor behind it, and back to that anchor otherwise; a release that never
+    /// moved takes the nearest anchor.
+    /// </summary>
+    /// <remarks>
+    /// Ours: the reference also sends a release faster than BottomSheetDefaults.VelocityThreshold (125 dp/s) on to the
+    /// next anchor whatever its distance. Fuju's drag reports no release velocity, so only the distance decides here.
+    /// </remarks>
+    private MaterialSheetValue ComputeTarget(float at, int direction)
+    {
+        if (direction == 0)
+            return Nearest(at);
+        bool opening = direction > 0;
+        MaterialSheetValue ahead = NearestToward(at, opening);
+        MaterialSheetValue behind = NearestToward(at, !opening);
+        return MathF.Abs(at - AnchorOf(behind)) >= PositionalThreshold ? ahead : behind;
     }
 }

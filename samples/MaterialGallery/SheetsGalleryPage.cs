@@ -63,17 +63,17 @@ sealed partial class BottomSheetPage : Component
     [State] private partial string Result { get; set; } = "No sheet action yet.";
     [State] private partial bool StandardOpen { get; set; } = true;
     [State] private partial bool ConfiguredOpen { get; set; } = true;
-    private readonly MaterialBottomSheetState _stopState = new();
+    private readonly MaterialBottomSheetState _stopState = new(skipHiddenState: false);
     [State] private partial string ConfiguredResult { get; set; } = "Nothing configured yet.";
     private MaterialSheetSession? _session;
     protected override Node Build() => Sections(
         Example("Standard bottom sheet", Column(
             Row(
                 MaterialUI.OutlinedButton("Toggle standard sheet", () => StandardOpen = !StandardOpen).TestId("toggle-standard-sheet"),
-                MaterialUI.TextButton("Peek", () => _stopState.SetValue(MaterialSheetValue.PartiallyExpanded)).TestId("sheet-value-peek"),
-                MaterialUI.TextButton("Expanded", () => _stopState.SetValue(MaterialSheetValue.Expanded)).TestId("sheet-value-expanded"),
-                MaterialUI.TextButton("Hide", () => _stopState.SetValue(MaterialSheetValue.Hidden)).TestId("sheet-value-hidden")).Gap(8),
-            Text("Drag the handle to resize the sheet: it stays at the height you leave it. A click, Space or Enter switches its stops.").Wrap(),
+                MaterialUI.TextButton("Peek", () => _stopState.PartialExpand()).TestId("sheet-value-peek"),
+                MaterialUI.TextButton("Expanded", () => _stopState.Expand()).TestId("sheet-value-expanded"),
+                MaterialUI.TextButton("Hide", () => _stopState.Hide()).TestId("sheet-value-hidden")).Gap(8),
+            Text("Drag the sheet between its peek height and its content's height: released, it settles on the nearer anchor once it has moved 56 dp. A click, Space or Enter on the handle steps to the next anchor. This one was given a hidden value, so the handle of the open sheet hides it; a standard sheet has none by default.").Wrap(),
             Dynamic(() =>
             {
                 Node main = Column(Text("Primary content stays available above a standard bottom sheet."),
@@ -81,12 +81,11 @@ sealed partial class BottomSheetPage : Component
                 if (!StandardOpen) return main;
                 Node sheet = Column(Text("Standard sheet").TextStyle(MaterialTypography.TitleMedium),
                     Text("Secondary content that coexists with the page.")).Gap(8).Padding(16);
-                // The sheet expands into the height it is given: without one it can only be as tall as its own content,
-                // so a drag would have nowhere to go.
+                // The sheet's anchors are measured against the height it is given: without one it sits open under the page.
                 Node content = Column(sheet,
                     MaterialUI.TextButton("Close standard sheet",
                         () => { StandardOpen = false; Result = "Standard sheet closed."; }).TestId("standard-sheet-close"))
-                    .Gap(8).Padding(16);
+                    .Gap(8).Padding(new Insets(16, 0, 16, 16));
                 return MaterialUI.BottomSheet(main, content, _stopState).Height(360);
             })).Gap(12)),
         Example("Modal bottom sheet", Column(
@@ -97,7 +96,15 @@ sealed partial class BottomSheetPage : Component
             _session = MaterialUI.ModalBottomSheet(WindowHost.Current!, content, "Example bottom sheet", () => Result = "Bottom sheet dismissed.");
             Result = "Bottom sheet opened.";
         }).TestId("open-bottom-sheet"),
-        Text("Drag the sheet down to rest it lower, or most of the way down to dismiss it. Escape and the scrim dismiss it too; a sheet that wants a visible close action puts one in its own content."),
+        Text("The sheet opens showing half the window's height of itself. Drag it up, or press its handle, to open it fully; drag it down 56 dp to step back. Escape steps a fully open sheet back to half and dismisses it from there, and the scrim dismisses it at once. A sheet that wants a visible close action puts one in its own content.").Wrap(),
+        MaterialUI.OutlinedButton("Open without the half stop", () =>
+        {
+            Node content = Column(Enumerable.Range(1, 24).Select(i =>
+                Text($"Scrollable result {i}: additional details for the selected item.").Padding(12)).ToArray()).Gap(4);
+            _session = MaterialUI.ModalBottomSheet(WindowHost.Current!, content, "Fully open bottom sheet",
+                () => Result = "Bottom sheet dismissed.", skipPartiallyExpanded: true);
+            Result = "Bottom sheet opened fully.";
+        }).TestId("open-full-bottom-sheet"),
         Text(() => Result).TestId("bottom-sheet-result")).Gap(12)),
         Example("Sheet drawn as a shape", Column(
             Text("A sheet takes a polygon from the shape family instead of its rounded edge; nothing is drawn outside the "
@@ -110,21 +117,22 @@ sealed partial class BottomSheetPage : Component
                         Text("A soft boom for a sheet.")).Gap(8).Padding(24),
                     "Shaped sheet", shape: MaterialShapes.SoftBoom);
             }).TestId("open-shaped-sheet")).Gap(12)),
-        Example("Configured sheet", Column(
-            Text("A sheet's measurements are a MaterialSheetMetrics: this one leaves 120 dp peeking, expands to 70 % of its height, and is thrown away once a drag retracts half of it."),
+        Example("Taller peek", Column(
+            Text("A standard sheet's peek height is a MaterialSheetMetrics: this one leaves 120 dp showing.").Wrap(),
             MaterialUI.OutlinedButton("Toggle configured sheet", () => ConfiguredOpen = !ConfiguredOpen).TestId("toggle-configured-sheet"),
             Dynamic(() =>
             {
-                Node main = Column(Text("The page keeps its own space while the sheet rests part way open."),
+                Node main = Column(Text("The page keeps its own space above the sheet."),
                     Text(() => ConfiguredResult).TestId("configured-sheet-result")).Gap(8).Padding(16);
                 if (!ConfiguredOpen) return main;
                 Node body = Column(Text("Configured sheet").TextStyle(MaterialTypography.TitleMedium),
-                    Text("Peek 120 dp, expanded 70 %, retract 50 %.")).Gap(8).Padding(16);
-                var metrics = new MaterialSheetMetrics(peekHeight: 120, expandedShare: .7f, retractShare: .5f);
+                    Text("Peek 120 dp; expanded, it is as tall as this content."),
+                    Text("More of the sheet, below the fold of its peek height.")).Gap(8).Padding(16);
+                var metrics = new MaterialSheetMetrics(peekHeight: 120);
                 Node content = Column(body,
                     MaterialUI.TextButton("Close configured sheet",
                         () => { ConfiguredOpen = false; ConfiguredResult = "Configured sheet closed."; }).TestId("configured-sheet-close"))
-                    .Gap(8).Padding(16);
+                    .Gap(8).Padding(new Insets(16, 0, 16, 16));
                 return MaterialUI.BottomSheet(main, content, metrics: metrics).Height(360);
             })).Gap(12)));
 }

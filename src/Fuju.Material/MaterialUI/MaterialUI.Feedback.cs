@@ -104,20 +104,18 @@ public static partial class MaterialUI
         Action? onDismiss = null) =>
         MaterialDialog.ShowFullScreen(host, title, content, confirmButton, dismissButton, initialFocus, onDismiss);
 
-    /// <summary>Creates a standard bottom sheet alongside the caller's content.</summary>
+    /// <summary>Creates a standard bottom sheet over the bottom edge of the caller's content.</summary>
     /// <remarks>
-    /// The sheet's stops are measured against the height it is given: its peek stop is <see
-    /// cref="MaterialSheetMetrics.PeekHeight"/> (56 dp, SheetDefaults' SheetPeekHeight) and its expanded stop is <see
-    /// cref="MaterialSheetMetrics.ExpandedShare"/> of it, so give it a bounded height (<c>.Height(360)</c>, a stretched
-    /// row, a window-sized region). In an unbounded column it can only be as tall as its own content and the stops
-    /// coincide, so the handle has nothing to move. Dragging the handle resizes the sheet freely and leaves it where it
-    /// is released, so it can rest part way open; a tap switches between the two stops.
+    /// The sheet is as tall as its content, up to the height it is given, and rests on anchors measured against that
+    /// height: partially expanded shows <see cref="MaterialSheetMetrics.PeekHeight"/> of it (56 dp, SheetDefaults'
+    /// SheetPeekHeight) and expanded shows all of it, so give it a bounded height (<c>.Height(360)</c>, a stretched row, a
+    /// window-sized region). In an unbounded column the sheet sits open under the page. The whole sheet can be dragged
+    /// and settles on an anchor when released; a press on its handle steps to the next one.
     /// </remarks>
     /// <param name="content">The page the sheet rises over.</param>
-    /// <param name="sheet">The sheet's own content, which scrolls inside it.</param>
-
-    /// <param name="state">The sheet's stop and height, if the caller keeps it; a new one otherwise.</param>
-    /// <param name="metrics">How tall each stop is; the Material measurements when omitted.</param>
+    /// <param name="sheet">The sheet's own content.</param>
+    /// <param name="state">The sheet's state, if the caller keeps it; a new one otherwise.</param>
+    /// <param name="metrics">The peek height; 56 when omitted.</param>
     /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded top edge.</param>
     public static Node BottomSheet(
         Node content,
@@ -128,22 +126,31 @@ public static partial class MaterialUI
         MaterialBottomSheet.Standard(content, sheet, state, metrics, shape);
 
     /// <summary>Shows a modal bottom sheet over the current window and returns a handle to close it.</summary>
+    /// <remarks>
+    /// The sheet opens at its partially expanded anchor, which shows half the window's height of it, or all of it where
+    /// it is shorter than that. A press on its handle or a drag opens it fully; Escape steps a fully open sheet back to
+    /// that anchor and dismisses it from there, and the scrim dismisses it at once.
+    /// </remarks>
     /// <param name="host">The window to show it over.</param>
     /// <param name="content">The sheet's content, which scrolls inside it.</param>
     /// <param name="accessibleName">The dialog's name.</param>
     /// <param name="onDismiss">Runs once the sheet has closed.</param>
-    /// <param name="metrics">How far a drag must retract the sheet to dismiss it; the Material measurements when omitted.</param>
     /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded top edge.</param>
+    /// <param name="skipPartiallyExpanded">Whether the sheet opens fully instead of at its partially expanded anchor.</param>
     public static MaterialSheetSession ModalBottomSheet(
         WindowHost host,
         Node content,
         string accessibleName = "Bottom sheet",
         Action? onDismiss = null,
-        MaterialSheetMetrics? metrics = null,
-        MaterialPolygon? shape = null) =>
-        MaterialBottomSheet.Show(host, content, accessibleName, onDismiss, metrics, shape);
+        MaterialPolygon? shape = null,
+        bool skipPartiallyExpanded = false) =>
+        MaterialBottomSheet.Show(host, content, accessibleName, onDismiss, shape, skipPartiallyExpanded);
 
     /// <summary>Creates a standard side sheet alongside the caller's content.</summary>
+    /// <param name="content">The page the sheet sits beside.</param>
+    /// <param name="sheet">The sheet's own content, which scrolls inside it.</param>
+    /// <param name="rightToLeft">Whether the sheet sits at the left edge; <see langword="null"/> follows the layout direction.</param>
+    /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded page-facing edge.</param>
     public static Node SideSheet(
         Node content,
         Node sheet,
@@ -152,13 +159,18 @@ public static partial class MaterialUI
         MaterialSideSheet.Standard(content, sheet, rightToLeft, shape);
 
     /// <summary>Shows a modal side sheet over the current window.</summary>
+    /// <param name="host">The window to show it over.</param>
+    /// <param name="content">The sheet's content, which scrolls inside it.</param>
+    /// <param name="accessibleName">The dialog's name.</param>
+    /// <param name="onDismiss">Runs once the sheet has closed.</param>
+    /// <param name="rightToLeft">Whether the sheet sits at the left edge; <see langword="null"/> follows the window.</param>
+    /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded page-facing edge.</param>
     public static MaterialSheetSession ModalSideSheet(
         WindowHost host,
         Node content,
         string accessibleName = "Side sheet",
         Action? onDismiss = null,
         bool? rightToLeft = null,
-        MaterialSheetMetrics? metrics = null,
         MaterialPolygon? shape = null) =>
-        MaterialSideSheet.ShowModal(host, content, accessibleName, onDismiss, rightToLeft, metrics, shape);
+        MaterialSideSheet.ShowModal(host, content, accessibleName, onDismiss, rightToLeft, shape);
 }

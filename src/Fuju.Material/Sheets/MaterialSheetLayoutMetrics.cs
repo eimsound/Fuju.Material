@@ -6,18 +6,15 @@ namespace Fuju.Material;
 /// </summary>
 internal static class MaterialSheetLayoutMetrics
 {
-    /// <summary>The tallest a sheet grows; a taller window leaves the rest to the page or the scrim.</summary>
-    public const float MaximumHeight = 720;
-
-    /// <summary>The square target of a drag handle, and the height of the header row that holds it.</summary>
+    /// <summary>The height of a drag handle's row: its 4 dp bar with 22 dp above and below.</summary>
+    // Source: SheetBottomTokens.DockedDragHandleHeight (4.dp) and SheetDefaults.kt, DragHandleVerticalPadding (22.dp).
     public const float HandleSize = 48;
 
-    /// <summary>How far a sheet's controls sit from its edges.</summary>
-    public const float EdgeInset = 16;
-
     /// <summary>The corner radius of a bottom sheet, square where it meets the bottom edge.</summary>
+    // Source: SheetBottomTokens.DockedContainerShape: CornerExtraLargeTop, 28 dp.
     public const float CornerRadius = 28;
 
     /// <summary>The corner radius of a side sheet.</summary>
+    // Ours: the reference has no side sheet; 16 dp is the large corner the official side sheet spec gives it.
     public const float SideCornerRadius = 16;
 }
