@@ -95,6 +95,25 @@ public sealed class MaterialListItemTests
     }
 
     [TestMethod]
+    public void AnItemGrowsToThreeLinesInTheFrameItsSupportingTextWraps()
+    {
+        var width = new Signal<float>(600);
+        var supporting = Text("Supporting text that is long enough to take two lines here");
+        Node item = MaterialUI.ListItem(Text("Headline"), supporting: supporting);
+        using var ui = UITest.Mount(() => Column(Column(item).Width(() => width.Value).AlignItems(Align.Stretch))
+            .AlignItems(Align.Start).Theme(MaterialTheme.Light), new Size(700, 200));
+        Assert.AreEqual(1, supporting.LineCount);
+        Assert.AreEqual(MaterialListTokens.TwoLineHeight, UITest.BoundsOf(item).Height, 0.1f);
+
+        width.Value = 240;
+        ui.RunUntilIdle();
+        Assert.AreEqual(240, UITest.BoundsOf(item).Width, 0.1f);
+        Assert.AreEqual(2, supporting.LineCount);
+        Assert.AreEqual(MaterialListTokens.ThreeLineHeight, UITest.BoundsOf(item).Height, 0.1f,
+            "the line count read is the one of the layout that is running");
+    }
+
+    [TestMethod]
     public void TheSlotsTakeListItemDefaultsColours()
     {
         // Source: ListItemDefaults.colors: the content on-surface, the other parts on-surface-variant; every part

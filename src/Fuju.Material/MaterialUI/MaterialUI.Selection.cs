@@ -132,6 +132,11 @@ public static partial class MaterialUI
     /// <paramref name="onClick"/> is given, which makes it an item that is clicked, with a ripple and a shape that
     /// follows the pointer, the focus and the press.
     /// </summary>
+    /// <remarks>
+    /// <c>segmented</c> names the item one of a segmented list and changes nothing by itself: Compose's
+    /// <c>SegmentedListItem</c> differs from <c>ListItem</c> in the shapes its list gives it, which
+    /// <see cref="ListGroup"/> gives every item of a segmented group here.
+    /// </remarks>
     public static Node ListItem(
         Node headline,
         Node? leading = null,

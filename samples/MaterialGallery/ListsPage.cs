@@ -35,7 +35,7 @@ sealed partial class ListsPage : Component
                     MaterialUI.SelectableListItem(Text("Project update"), () => Selected, value => Selected = value,
                         supporting: Text("A new update is ready"), leading: Icon(Icons.Mail).Width(24).Height(24),
                         trailing: Text("9:41"), accessibleName: "Project update"),
-                    MaterialUI.HorizontalDivider(startInset: 56),
+                    MaterialUI.HorizontalDivider(startInset: 52),
                     MaterialUI.SelectableListItem(Text("Weekly summary"), () => false, static _ => { },
                         supporting: Text("Your weekly activity report"), leading: Icon(Icons.Description).Width(24).Height(24),
                         enabled: false, accessibleName: "Weekly summary"),
