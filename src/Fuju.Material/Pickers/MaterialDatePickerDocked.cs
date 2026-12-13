@@ -18,18 +18,20 @@ public static class MaterialDatePickerDocked
         ArgumentNullException.ThrowIfNull(state); ArgumentNullException.ThrowIfNull(onConfirm);
         DateOnly? original = null;
         DateOnly originalMonth = default;
+        MaterialDatePickerDisplayMode originalMode = default;
         PopupNode popup = ShowPopup(isOpen, () =>
         {
             original = state.SelectedDate;
             originalMonth = state.DisplayedMonth;
-            Node cancel = ActionButton(MaterialDatePickerStrings.DialogDismiss, () => { state.SelectedDate = original; state.DisplayedMonth = originalMonth; close(); });
+            originalMode = state.DisplayMode;
+            Node cancel = ActionButton(MaterialDatePickerStrings.DialogDismiss, () => { state.SelectedDate = original; state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; close(); });
             Node confirm = ActionButton(MaterialDatePickerStrings.DialogConfirm, () => { onConfirm(state.SelectedDate); close(); });
             return Panel(MaterialDatePicker.Create(state), cancel, confirm, "date-picker-docked");
         }, new PopupOptions
         {
             Anchor = anchor, Direction = PopupDirection.Below, Align = PopupAlign.Start,
             Adjustments = PopupAdjustments.All, LightDismiss = true, TakesKeyboard = true,
-            Dismissed = () => { state.SelectedDate = original; state.DisplayedMonth = originalMonth; close(); onDismiss?.Invoke(); }
+            Dismissed = () => { state.SelectedDate = original; state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; close(); onDismiss?.Invoke(); }
         });
         anchor.AttachFragment(popup);
         return popup;
@@ -43,12 +45,14 @@ public static class MaterialDatePickerDocked
         ArgumentNullException.ThrowIfNull(state); ArgumentNullException.ThrowIfNull(onConfirm);
         DateOnly? originalStart = null, originalEnd = null;
         DateOnly originalMonth = default;
+        MaterialDatePickerDisplayMode originalMode = default;
         PopupNode popup = ShowPopup(isOpen, () =>
         {
             originalStart = state.SelectedStartDate;
             originalEnd = state.SelectedEndDate;
             originalMonth = state.DisplayedMonth;
-            Node cancel = ActionButton(MaterialDatePickerStrings.DialogDismiss, () => { state.SetSelection(originalStart, originalEnd); state.DisplayedMonth = originalMonth; close(); });
+            originalMode = state.DisplayMode;
+            Node cancel = ActionButton(MaterialDatePickerStrings.DialogDismiss, () => { state.SetSelection(originalStart, originalEnd); state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; close(); });
             Node confirm = ActionButton(MaterialDatePickerStrings.DialogConfirm, () =>
             {
                 if (state.SelectedStartDate is not { } start || state.SelectedEndDate is not { } end)
@@ -63,7 +67,7 @@ public static class MaterialDatePickerDocked
         {
             Anchor = anchor, Direction = PopupDirection.Below, Align = PopupAlign.Start,
             Adjustments = PopupAdjustments.All, LightDismiss = true, TakesKeyboard = true,
-            Dismissed = () => { state.SetSelection(originalStart, originalEnd); state.DisplayedMonth = originalMonth; close(); onDismiss?.Invoke(); }
+            Dismissed = () => { state.SetSelection(originalStart, originalEnd); state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; close(); onDismiss?.Invoke(); }
         });
         anchor.AttachFragment(popup);
         return popup;

@@ -32,7 +32,7 @@ internal sealed class MaterialDatePickerYears : Layout, IAnimator
             grid.Add(cell);
         }
         // Source: YearPicker's background(colors.containerColor), inside its horizontal padding.
-        _scroll = ScrollView(grid, ScrollAxes.Vertical).Background(MaterialColors.SurfaceContainerHigh);
+        _scroll = ScrollView(grid, ScrollAxes.Vertical).ScrollBars(false).Background(MaterialColors.SurfaceContainerHigh);
         AddChild(_scroll);
         // Source: the divider composed under the years, DatePickerContent.
         AddChild(MaterialDivider.Horizontal());

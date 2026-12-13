@@ -23,10 +23,13 @@ public static partial class MaterialUI
         float height = MaterialScrollFieldNode.FieldHeight) =>
         MaterialScrollFieldNode.Create(state, label, accessibleName, itemHeight, height);
 
-    /// <summary>Creates a date picker surface for caller-owned state. It may be embedded in a dialog or used inline.</summary>
+    /// <summary>
+    /// Creates a date picker for caller-owned state: a calendar of months paged sideways, a grid of years and a text
+    /// input form. It fills the width it is given (360 when that is unbounded) and may be used inline or in a dialog.
+    /// </summary>
     public static Node DatePicker(MaterialDatePickerState state, bool showModeToggle = true) => MaterialDatePicker.Create(state, showModeToggle);
 
-    /// <summary>Shows a single-date modal picker. Cancelling restores the original selected date and month.</summary>
+    /// <summary>Shows a single-date modal picker. Cancelling restores the original selected date, month and form.</summary>
     public static MaterialDatePickerDialogSession DatePickerDialog(
         WindowHost host,
         MaterialDatePickerState state,
@@ -35,7 +38,7 @@ public static partial class MaterialUI
         bool dismissOnClickOutside = true) =>
         MaterialDatePickerDialog.Show(host, state, onConfirm, onDismiss, dismissOnClickOutside);
 
-    /// <summary>Shows a date-range modal. Confirmation requires both endpoints; cancellation restores range and month.</summary>
+    /// <summary>Shows a date-range modal. Confirmation requires both endpoints; cancellation restores the range, the month and the form.</summary>
     public static MaterialDatePickerDialogSession DateRangePickerDialog(
         WindowHost host,
         MaterialDateRangePickerState state,
@@ -65,7 +68,10 @@ public static partial class MaterialUI
         Action? onDismiss = null) =>
         MaterialDatePickerDocked.CreateRange(anchor, isOpen, close, state, onConfirm, onDismiss);
 
-    /// <summary>Creates an embeddable range picker node using caller-owned state.</summary>
+    /// <summary>
+    /// Creates a date-range picker for caller-owned state: months listed one under another, and a text input form of two
+    /// fields. It fills the width it is given, and its months fill the height: give it a bounded height.
+    /// </summary>
     public static Node DateRangePicker(MaterialDateRangePickerState state, bool showModeToggle = true) => MaterialDateRangePicker.Create(state, showModeToggle);
 
     /// <summary>Creates a picker backed by caller-owned observable state.</summary>

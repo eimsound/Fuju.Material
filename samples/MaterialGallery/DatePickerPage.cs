@@ -16,6 +16,8 @@ sealed partial class DatePickerPage : Component
     private static readonly DateOnly Initial = new(Today.Year, Today.Month, Today.Day == 15 ? 16 : 15);
     private readonly MaterialDatePickerState _single = new(Initial);
     private readonly MaterialDateRangePickerState _range = CreateRange();
+    private readonly MaterialDatePickerState _input = new(displayMode: MaterialDatePickerDisplayMode.Input);
+    private readonly MaterialDateRangePickerState _modalRange = new();
     private readonly MaterialDatePickerState _docked = new(Initial);
     private readonly MaterialDatePickerState _modal = new(Initial);
     [State] private partial bool DockedOpen { get; set; }
@@ -52,6 +54,23 @@ sealed partial class DatePickerPage : Component
             () => Result = "Cancelled");
     }
 
+    private void OpenRangeModal()
+    {
+        WindowHost host = WindowHost.Current ?? throw new InvalidOperationException("The date picker needs an active window.");
+        MaterialUI.DateRangePickerDialog(host, _modalRange,
+            (start, end) => Result = $"Confirmed: {start.ToString("d", _modalRange.DateFormat)} – {end.ToString("d", _modalRange.DateFormat)}",
+            () => Result = "Cancelled");
+    }
+
+    // The pickers fill the width they are given, and the range picker's months the height: the examples give them the
+    // dialog's 360 by 568.
+    private Node Sized(Node picker, float? height = null)
+    {
+        Node box = Stack(picker).Width(360)
+            .Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
+        return height is { } value ? box.Height(value) : box;
+    }
+
     protected override Node Build()
     {
         Node anchor = MaterialUI.FilledTonalButton("Choose a date", () => DockedOpen = !DockedOpen, Icons.CalendarToday)
@@ -59,14 +78,15 @@ sealed partial class DatePickerPage : Component
         MaterialUI.DockedDatePicker(anchor, () => DockedOpen, () => DockedOpen = false, _docked,
             value => Result = value is { } date ? "Docked: " + date.ToString("D", _docked.DateFormat) : "Docked: none");
         return Sections(
-            Example("Single date and text input", Column(
+            Example("Single date: calendar, years and text input", Column(
                 MaterialUI.FilledTonalToggleButton("Right to left", () => RightToLeft, value => RightToLeft = value),
-                MaterialUI.DatePicker(_single).Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight),
+                Sized(MaterialUI.DatePicker(_single)),
                 Text(() => SingleSelection)
                     .TextStyle(MaterialTypography.BodyLarge).TestId("date-single-selection"))
                 .Gap(8).AlignItems(Align.Start)),
+            Example("Opening in the text input form", Sized(MaterialUI.DatePicker(_input))),
             Example("Date range", Column(
-                MaterialUI.DateRangePicker(_range).Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight),
+                Sized(MaterialUI.DateRangePicker(_range), 568),
                 Text(() => RangeSelection)
                     .TextStyle(MaterialTypography.BodyLarge).TestId("date-range-selection"))
                 .Gap(8).AlignItems(Align.Start)),
@@ -75,6 +95,8 @@ sealed partial class DatePickerPage : Component
             Example("Modal picker draft", Column(
                 MaterialUI.FilledTonalButton("Open date picker dialog", OpenModal, Icons.CalendarToday)
                     .TestId("open-date-picker-dialog"),
+                MaterialUI.FilledTonalButton("Open date range picker dialog", OpenRangeModal, Icons.DateRange)
+                    .TestId("open-date-range-picker-dialog"),
                 Text(() => Result).TestId("date-picker-dialog-result"))
                 .Gap(8).AlignItems(Align.Start)));
     }
