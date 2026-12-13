@@ -18,41 +18,47 @@ sealed partial class FloatingToolbarPage : Component
     protected override Node Build()
     {
         var toolbar = MaterialUI.FloatingToolbar(() => Expanded, value => Expanded = value,
-            "More editing actions", Icons.Add, Icons.Close,
-            vertical: false, vibrant: false,
-            after => MaterialUI.IconButton("Undo", Icons.ContentCopy, () => { LastAction = "Undo"; after(); }),
+            "More editing actions", Icons.Edit, Icons.Close,
+            vertical: true, vibrant: false,
+            after => MaterialUI.IconButton("Undo", Icons.Undo, () => { LastAction = "Undo"; after(); }),
+            after => MaterialUI.IconButton("Copy", Icons.ContentCopy, () => { LastAction = "Copied"; after(); }),
             after => MaterialUI.IconButton("Add", Icons.Add, () => { LastAction = "Added item"; after(); }));
-        ScrollViewNode document = ScrollView(Column(Enumerable.Range(1, 18)
+        ScrollViewNode document = ScrollView(Column(Enumerable.Range(1, 40)
                 .Select(i => Text($"Document paragraph {i}. Scroll here to collapse or reveal the toolbar.")
                     .Wrap().Padding(12, 10)).ToArray()).Gap(4), ScrollAxes.Vertical)
-            .ScrollBars(true).Height(180).Grow().Background(MaterialColors.SurfaceContainerLow)
+            .ScrollBars(true).Height(280).Grow().Background(MaterialColors.SurfaceContainerLow)
             .CornerRadius(MaterialCorners.Medium);
         toolbar.BindScrollHost(document);
 
         return Sections(
-            Example("Docked standard toolbar (scroll to more actions)", MaterialUI.DockedToolbar(
-                Enumerable.Range(1, 8).Select(i => MaterialUI.IconButton($"Action {i}", i == 1 ? Icons.Add : Icons.ContentCopy,
-                    () => LastAction = $"Standard action {i}")).ToArray()).Width(260)),
+            Example("Docked standard toolbar", MaterialUI.DockedToolbar(
+                Enumerable.Range(1, 4).Select(i => MaterialUI.IconButton($"Action {i}", i == 1 ? Icons.Add : Icons.ContentCopy,
+                    () => LastAction = $"Standard action {i}")).ToArray()).Width(360)),
             Example("Docked vibrant toolbar (scroll to more actions)", MaterialUI.VibrantDockedToolbar(
                 Enumerable.Range(1, 8).Select(i => MaterialUI.IconButton($"Action {i}", i == 1 ? Icons.Add : Icons.ContentCopy,
                     () => LastAction = $"Vibrant action {i}")).ToArray()).Width(260)),
             Example("Standard horizontal toolbar", MaterialUI.HorizontalFloatingToolbar(
-                MaterialUI.IconButton("Undo", Icons.ContentCopy, () => LastAction = "Undo"),
+                MaterialUI.IconButton("Undo", Icons.Undo, () => LastAction = "Undo"),
+                MaterialUI.IconButton("Copy", Icons.ContentCopy, () => LastAction = "Copied"),
                 MaterialUI.IconButton("Add", Icons.Add, () => LastAction = "Added item"))),
-            Example("Emphasized toolbar with FAB", MaterialUI.VibrantHorizontalFloatingToolbarWithFab(
-                MaterialUI.Fab("Create", Icons.Add, () => LastAction = "Created item"),
+            Example("Standard toolbar with FAB", MaterialUI.HorizontalFloatingToolbarWithFab(
+                MaterialUI.FloatingToolbarFab("Create", Icons.Add, () => LastAction = "Created item"),
+                MaterialUI.IconButton("Copy", Icons.ContentCopy, () => LastAction = "Copied"),
+                MaterialUI.IconButton("Archive", Icons.Archive, () => LastAction = "Archived"))),
+            Example("Vibrant toolbar with FAB", MaterialUI.VibrantHorizontalFloatingToolbarWithFab(
+                MaterialUI.VibrantFloatingToolbarFab("Create", Icons.Add, () => LastAction = "Created item"),
                 MaterialUI.IconButton("Copy", Icons.ContentCopy, () => LastAction = "Copied"),
                 MaterialUI.IconButton("Archive", Icons.Archive, () => LastAction = "Archived"))),
             Example("Vertical toolbar", MaterialUI.VerticalFloatingToolbar(
-                MaterialUI.IconButton("Undo", Icons.ContentCopy, () => LastAction = "Undo"),
+                MaterialUI.IconButton("Undo", Icons.Undo, () => LastAction = "Undo"),
                 MaterialUI.IconButton("Add", Icons.Add, () => LastAction = "Added item"))),
-            Example("Emphasized vertical toolbar with FAB", MaterialUI.VibrantVerticalFloatingToolbarWithFab(
-                MaterialUI.Fab("Create", Icons.Add, () => LastAction = "Created item"),
+            Example("Vibrant vertical toolbar with FAB", MaterialUI.VibrantVerticalFloatingToolbarWithFab(
+                MaterialUI.VibrantFloatingToolbarFab("Create", Icons.Add, () => LastAction = "Created item"),
                 MaterialUI.IconButton("Copy", Icons.ContentCopy, () => LastAction = "Copied"),
                 MaterialUI.IconButton("Archive", Icons.Archive, () => LastAction = "Archived"))),
-            Example("Scroll to collapse and expand", Column(
-                Text("Scroll down in the document to collapse the action slots. Scroll up to reveal them again."),
-                Row(toolbar, document).Gap(16).AlignItems(Align.Start).Height(200),
-                Text(() => LastAction)).Gap(12).AlignItems(Align.Start)));
+            Example("Collapse and expand: scroll 40 down or up, or press the FAB", Column(
+                Text("The toolbar keeps its place while it collapses toward the FAB, and the FAB grows from 56 to 80."),
+                Row(document, toolbar).Gap(16).AlignItems(Align.End).Height(280),
+                Text(() => LastAction)).Gap(12).AlignItems(Align.Stretch)));
     }
 }

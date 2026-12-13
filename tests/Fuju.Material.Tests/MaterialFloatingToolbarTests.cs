@@ -291,13 +291,13 @@ public sealed class MaterialFloatingToolbarTests
             Assert.AreEqual(1, calls);
         }
         Node dockedAction = MaterialUI.IconButton("Undo", Glyphs.Add, static () => { });
-        Node withFab = MaterialUI.HorizontalFloatingToolbarWithFab(MaterialUI.Fab("Create", Glyphs.Add, static () => { }), dockedAction);
+        Node withFab = MaterialUI.HorizontalFloatingToolbarWithFab(MaterialUI.FloatingToolbarFab("Create", Glyphs.Add, static () => { }), dockedAction);
         using var dockedUi = UITest.Mount(() => Column(withFab), new Size(300, 120));
         Assert.IsGreaterThan(0, withFab.Bounds.Width);
         Assert.AreEqual(2, withFab.Children.Length, "WithFab keeps the toolbar surface and FAB as independent siblings");
         Assert.AreNotSame(withFab.Children[0], withFab.Children[1]);
-        Assert.IsGreaterThan(0, withFab.Children[1].Bounds.X - withFab.Children[0].Bounds.Right,
-            "the attached FAB sits outside the toolbar surface with a gap");
+        Assert.AreEqual(8f, withFab.Children[1].Bounds.X - withFab.Children[0].Bounds.Right, .01f,
+            "the FAB sits ToolbarToFabGap after the toolbar");
     }
 
     [TestMethod]
@@ -416,7 +416,7 @@ public sealed class MaterialFloatingToolbarTests
         Assert.IsTrue(first.Bounds.Y < second.Bounds.Y && second.Bounds.Y < toggle.Bounds.Y,
             "vertical toolbar action slots stack above the toggle");
         Assert.AreEqual(first.Bounds.X, second.Bounds.X, .5f, "fixed-size slots share the RTL centerline");
-        Assert.IsTrue(first.Bounds.X > 0, "RTL toolbar remains laid out inside the desktop content bounds");
+        Assert.IsTrue(UITest.BoundsOf(first).X > 0, "RTL toolbar remains laid out inside the desktop content bounds");
         Assert.IsTrue(ui.FindAccessible(SemanticRole.Toolbar, "Toolbar").Bounds.Width > 0);
     }
 
@@ -438,7 +438,7 @@ public sealed class MaterialFloatingToolbarTests
         }
 
         Node withFab = MaterialUI.HorizontalFloatingToolbarWithFab(
-                MaterialUI.Fab("Create", Glyphs.Add, static () => { }),
+                MaterialUI.FloatingToolbarFab("Create", Glyphs.Add, static () => { }),
                 MaterialUI.IconButton("Undo", Glyphs.Add, static () => { }));
         using var toolbarUi = UITest.Mount(() => Row(Text("Canvas"), withFab).Gap(8)
             .Direction(LayoutDirection.RightToLeft), new Size(180, 100));
@@ -466,5 +466,192 @@ public sealed class MaterialFloatingToolbarTests
             "horizontal fixed action slots precede the separate FAB in LTR");
         Assert.IsLessThanOrEqualTo(680, toolbar.Bounds.Right);
         Assert.IsGreaterThanOrEqualTo(64, ui.FindAccessible(SemanticRole.Toolbar, "Toolbar").Bounds.Height);
+    }
+
+    [TestMethod]
+    public void AToolbarWithAFabKeepsItsSizeWhileTheToolbarNarrowsTowardTheFabAndTheFabGrows()
+    {
+        var expanded = new Signal<bool>(false);
+        MaterialFloatingToolbarNode toolbar = MaterialUI.FloatingToolbar(() => expanded.Value, value => expanded.Value = value,
+            "More", Glyphs.Add, Glyphs.Close, vertical: false, vibrant: false,
+            after => MaterialUI.IconButton("First", Glyphs.Add, after),
+            after => MaterialUI.IconButton("Second", Glyphs.Add, after));
+        using var ui = UITest.Mount(() => Row(toolbar).AlignItems(Align.Start), new Size(400, 200));
+        Node first = toolbar.Toolbar.Children[0].Children[0].Children[0];
+        float actions = first.Bounds.Width * 2;
+        float full = actions + 16;
+
+        Rect collapsed = UITest.BoundsOf(toolbar);
+        Assert.AreEqual(full + 8 + 56, collapsed.Width, .01f, "a collapsed toolbar keeps the width of an expanded one");
+        Assert.AreEqual(80f, collapsed.Height, .01f, "the least height is the FAB's larger size");
+        Assert.AreEqual(0f, UITest.BoundsOf(toolbar.Toolbar).Width, .01f);
+        Rect fab = UITest.BoundsOf(toolbar.Toggle);
+        Assert.AreEqual(80f, fab.Width, .01f, "the FAB is 80 beside a collapsed toolbar");
+        Assert.AreEqual(80f, fab.Height, .01f);
+        Assert.AreEqual(collapsed.Right, fab.Right, .01f);
+
+        expanded.Value = true;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        Rect midBar = UITest.BoundsOf(toolbar.Toolbar);
+        Rect midFab = UITest.BoundsOf(toolbar.Toggle);
+        Assert.IsTrue(midBar.Width > 0 && midBar.Width < full, $"the toolbar is part open: {midBar.Width}");
+        Assert.IsTrue(midFab.Width > 56 && midFab.Width < 80, $"the FAB is between its sizes: {midFab.Width}");
+        Assert.AreEqual(collapsed.X + full, midBar.Right, .01f, "the toolbar's edge beside the FAB stays where it is");
+        Assert.AreEqual(midBar.X + 8, UITest.BoundsOf(first).X, .01f, "the content travels with the toolbar's moving edge");
+        Assert.AreEqual(collapsed, UITest.BoundsOf(toolbar), "the node does not change size while it animates");
+
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        Rect bar = UITest.BoundsOf(toolbar.Toolbar);
+        fab = UITest.BoundsOf(toolbar.Toggle);
+        Assert.AreEqual(full, bar.Width, .01f);
+        Assert.AreEqual(64f, bar.Height, .01f);
+        Assert.AreEqual(collapsed.X, bar.X, .01f);
+        Assert.AreEqual(56f, fab.Width, .01f, "the FAB is 56 beside an expanded toolbar");
+        Assert.AreEqual(8f, fab.X - bar.Right, .01f);
+        Assert.AreEqual(collapsed.Y + 12, fab.Y, .01f, "the FAB is centred across the 80");
+        Assert.AreEqual(collapsed, UITest.BoundsOf(toolbar));
+    }
+
+    [TestMethod]
+    public void ToolbarsPadTheirContentByEightOnEverySideAndPutNothingBetweenActions()
+    {
+        Node first = MaterialUI.IconButton("First", Glyphs.Add, static () => { });
+        Node second = MaterialUI.IconButton("Second", Glyphs.Add, static () => { });
+        Node toolbar = MaterialUI.HorizontalFloatingToolbar(first, second);
+        Node above = MaterialUI.IconButton("Above", Glyphs.Add, static () => { });
+        Node below = MaterialUI.IconButton("Below", Glyphs.Add, static () => { });
+        Node vertical = MaterialUI.VerticalFloatingToolbar(above, below);
+        using var ui = UITest.Mount(() => Row(toolbar, vertical).Gap(20).AlignItems(Align.Start), new Size(400, 300));
+
+        Rect bar = UITest.BoundsOf(toolbar), a = UITest.BoundsOf(first), b = UITest.BoundsOf(second);
+        Assert.AreEqual(8f, a.X - bar.X, .01f);
+        Assert.AreEqual(8f, a.Y - bar.Y, .01f);
+        Assert.AreEqual(a.Right, b.X, .01f, "nothing separates two actions");
+        Assert.AreEqual(8f, bar.Right - b.Right, .01f);
+        Assert.AreEqual(8f, bar.Bottom - a.Bottom, .01f);
+        Assert.AreEqual(64f, bar.Height, .01f);
+
+        Rect column = UITest.BoundsOf(vertical), top = UITest.BoundsOf(above), bottom = UITest.BoundsOf(below);
+        Assert.AreEqual(64f, column.Width, .01f);
+        Assert.AreEqual(8f, top.Y - column.Y, .01f);
+        Assert.AreEqual(top.Bottom, bottom.Y, .01f);
+        Assert.AreEqual(8f, column.Bottom - bottom.Bottom, .01f);
+        Assert.AreEqual(8f, top.X - column.X, .01f);
+    }
+
+    [TestMethod]
+    public void AToolbarShowsTheCallersStateAndDoesNotCollapseItself()
+    {
+        bool expanded = true, accept = false;
+        int asked = 0;
+        MaterialFloatingToolbarNode toolbar = MaterialUI.FloatingToolbar(() => expanded,
+            value => { asked++; if (accept) expanded = value; },
+            "More", Glyphs.Add, Glyphs.Close, vertical: false, vibrant: false,
+            after => MaterialUI.IconButton("First", Glyphs.Add, after));
+        Node outside = MaterialUI.FilledButton("Outside", static () => { });
+        using var ui = UITest.Mount(() => Column(toolbar, outside).AlignItems(Align.Start), new Size(400, 200));
+
+        ui.Click(toolbar.Toggle);
+        Assert.AreEqual(1, asked);
+        Assert.IsTrue(toolbar.IsExpanded, "a caller that keeps its state keeps the toolbar open");
+
+        toolbar.Toggle.Focus();
+        outside.Focus();
+        ui.RunUntilIdle();
+        Assert.AreEqual(1, asked, "losing focus asks for nothing");
+        Assert.IsTrue(toolbar.IsExpanded);
+
+        toolbar.Toggle.Focus();
+        ui.Press(Key.Escape);
+        Assert.AreEqual(1, asked, "Escape asks for nothing");
+
+        accept = true;
+        ui.Click(toolbar.Toggle);
+        Assert.IsFalse(toolbar.IsExpanded);
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        toolbar.Toggle.Focus();
+        ui.Press(Key.Tab);
+        Assert.AreSame(outside, ui.Host.FocusedNode, "Tab passes a collapsed toolbar's actions");
+    }
+
+    [TestMethod]
+    public void ABoundToolbarCollapsesAndExpandsAfterFortyOfScrollFromTheFurthestPoint()
+    {
+        var expanded = new Signal<bool>(true);
+        MaterialFloatingToolbarNode toolbar = MaterialUI.FloatingToolbar(() => expanded.Value, value => expanded.Value = value,
+            "More", Glyphs.Add, Glyphs.Close, vertical: true, vibrant: false,
+            after => MaterialUI.IconButton("First", Glyphs.Add, after));
+        ScrollViewNode content = ScrollView(Column(Enumerable.Range(0, 80)
+            .Select(i => (Node)Text($"Line {i}").Height(20)).ToArray()), ScrollAxes.Vertical);
+        toolbar.BindScrollHost(content);
+        using var ui = UITest.Mount(() => Row(content.Width(200).Height(160), toolbar).Gap(8), new Size(400, 240));
+
+        content.ScrollTo(0, 30);
+        ui.RunUntilIdle();
+        Assert.IsTrue(toolbar.IsExpanded, "thirty is short of the threshold");
+        content.ScrollTo(0, 60);
+        ui.RunUntilIdle();
+        Assert.IsFalse(toolbar.IsExpanded, "sixty has passed it");
+        content.ScrollTo(0, 260);
+        ui.RunUntilIdle();
+        content.ScrollTo(0, 230);
+        ui.RunUntilIdle();
+        Assert.IsFalse(toolbar.IsExpanded, "thirty back from the furthest point is short of the threshold");
+        content.ScrollTo(0, 215);
+        ui.RunUntilIdle();
+        Assert.IsTrue(toolbar.IsExpanded, "forty-five back from the furthest point expands");
+        content.ScrollTo(0, 250);
+        ui.RunUntilIdle();
+        Assert.IsTrue(toolbar.IsExpanded);
+        content.ScrollTo(0, 256);
+        ui.RunUntilIdle();
+        Assert.IsFalse(toolbar.IsExpanded, "forty-one on from where it expanded collapses");
+    }
+
+    [TestMethod]
+    public void TheToolbarsFabTakesItsContainerFromTheToolbarsColoursAndVerticalToolbarsStackAboveIt()
+    {
+        foreach ((bool vibrant, ColorToken token) in new[]
+        {
+            (false, MaterialColors.PrimaryContainer), (true, MaterialColors.TertiaryContainer),
+        })
+        {
+            Node action = MaterialUI.IconButton("Copy", Glyphs.Add, static () => { });
+            Node fab = vibrant
+                ? MaterialUI.VibrantFloatingToolbarFab("Create", Glyphs.Add, static () => { })
+                : MaterialUI.FloatingToolbarFab("Create", Glyphs.Add, static () => { });
+            MaterialFloatingToolbarNode toolbar = vibrant
+                ? MaterialUI.VibrantVerticalFloatingToolbarWithFab(fab, action)
+                : MaterialUI.VerticalFloatingToolbarWithFab(fab, action);
+            using var ui = UITest.Mount(() => Row(toolbar).AlignItems(Align.Start).Theme(MaterialTheme.Light), new Size(200, 300));
+            Rect all = UITest.BoundsOf(toolbar), bar = UITest.BoundsOf(toolbar.Toolbar), button = UITest.BoundsOf(fab);
+            Assert.AreEqual(80f, all.Width, .01f, "the least width is the FAB's larger size");
+            Assert.AreEqual(64f, bar.Width, .01f);
+            Assert.AreEqual(8f, bar.X - all.X, .01f, "the toolbar is centred across the 80");
+            Assert.AreEqual(56f, button.Width, .01f);
+            Assert.AreEqual(56f, button.Height, .01f);
+            Assert.AreEqual(8f, button.Y - bar.Bottom, .01f);
+            Assert.AreEqual(all.Bottom, button.Bottom, .01f);
+            Pixel actual = ui.Capture()[(int)(button.X + 6), (int)(button.Y + 28)];
+            Pixel expected = Pixel.Of(MaterialTheme.Light.Get(token));
+            Assert.IsTrue(Pixel.Distance(actual, expected) <= 2, $"vibrant={vibrant}, expected={expected}, actual={actual}");
+        }
+    }
+
+    [TestMethod]
+    public void AToolbarWithAFabScrollsItsContentWhenThereIsLessRoomThanItNeeds()
+    {
+        Node[] actions = Enumerable.Range(1, 6)
+            .Select(i => MaterialUI.IconButton($"Action {i}", Glyphs.Add, static () => { })).ToArray();
+        Node fab = MaterialUI.FloatingToolbarFab("Create", Glyphs.Add, static () => { });
+        MaterialFloatingToolbarNode toolbar = MaterialUI.HorizontalFloatingToolbarWithFab(fab, actions);
+        using var ui = UITest.Mount(() => Column(toolbar).AlignItems(Align.Start), new Size(240, 120));
+        Rect all = UITest.BoundsOf(toolbar), bar = UITest.BoundsOf(toolbar.Toolbar);
+        Assert.AreEqual(240f, all.Width, .01f);
+        Assert.AreEqual(240f - 8 - 56, bar.Width, .01f, "the toolbar takes what the FAB leaves");
+        Assert.AreEqual(all.Right, UITest.BoundsOf(fab).Right, .01f);
+        var scroller = (ScrollViewNode)toolbar.Toolbar.Children[0];
+        Assert.IsGreaterThan(0f, scroller.MaxScrollOffset.X, "the content scrolls inside the toolbar");
     }
 }

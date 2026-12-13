@@ -1,226 +1,323 @@
+using System.Numerics;
 using Fuju.Accessibility;
 using Fuju.Animation;
 using Fuju.Graphics;
-using Fuju.Input;
-using Fuju.Styling;
 using static Fuju.UI;
 
 namespace Fuju.Material;
 
-/// <summary>A floating toolbar whose action slots remain out of focus, hit testing and semantics while collapsed or exiting.</summary>
-/// <remarks>Outside dismissal is focus based when the toggle owns focus; the core exposes no public window-wide pointer observer for nonfocusable background clicks.</remarks>
-public sealed class MaterialFloatingToolbarNode : Layout
+/// <summary>A floating toolbar with a floating action button after it (below it when vertical).</summary>
+/// <remarks>
+/// <para>
+/// The node keeps one size whatever its state: the toolbar's full length, the gap and the FAB's smaller size. Collapsing
+/// narrows the toolbar toward the FAB until nothing of it is left, and grows the FAB from 56 to 80. The collapsed
+/// toolbar's actions stay in the tree; they are hidden from assistive technology at once and disabled when the toolbar
+/// has closed.
+/// </para>
+/// <para>
+/// The state is the caller's: the node shows what the <c>expanded</c> function returns and asks for a change through
+/// <c>onExpandedChange</c>, nothing else.
+/// </para>
+/// </remarks>
+public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
 {
-    // Ours: Fuju enter timing uses delays rather than Compose's spring-based toolbar animator.
-    private static readonly TimeSpan Stagger = TimeSpan.FromMilliseconds(24);
-    private readonly Signal<bool> _expanded;
     private readonly Func<bool> _readExpanded;
     private readonly Action<bool> _changed;
-    private readonly Func<Action, Node>[] _actions;
-    private readonly bool _vertical, _vibrant;
-    private readonly string _toggleName;
-    private readonly VectorPath _openIcon, _closeIcon;
-    private readonly ShowNode _toolbar;
+    private readonly bool _vertical;
+    private readonly ToolbarSurface _surface;
+    private readonly Node _strip;
+    private readonly Signal<bool> _expanded;
     private readonly Scope _bindingScope;
-    private Node? _scrollHost;
-    internal MaterialFloatingToolbarNode(Func<bool> expanded, Action<bool> changed, string name, VectorPath openIcon,
-        VectorPath closeIcon, bool vertical, bool vibrant, Func<Action, Node>[] actions)
+    private Track _progress;
+    private AnimationClock? _clock;
+    private Scroller? _scroller;
+    private float _lastScrollOffset, _contentOffset, _threshold;
+
+    internal MaterialFloatingToolbarNode(Func<bool> expanded, Action<bool> changed, Node strip, Node fab, bool vertical, bool vibrant)
     {
         _readExpanded = expanded;
-        _expanded = new Signal<bool>(expanded());
         _changed = changed;
-        _toggleName = name;
-        _openIcon = openIcon;
-        _closeIcon = closeIcon;
         _vertical = vertical;
-        _vibrant = vibrant;
-        _actions = actions;
-        _toolbar = Show(() => _expanded.Value, BuildToolbar);
-        AddChild(_toolbar);
-        Toggle = BuildToggle();
-        AddChild(Toggle);
-        this.OnControlKeyDown(OnKeyDown, first: true);
-        WireToggle(Toggle);
+        _strip = strip;
+        bool initial = expanded();
+        _expanded = new Signal<bool>(initial);
+        _progress.SnapTo(new Vector4(initial ? 1 : 0, 0, 0, 0));
+        _surface = MaterialFloatingToolbar.Colours(new ToolbarSurface(strip, vertical), vibrant);
+        _surface.Progress = initial ? 1 : 0;
+        _surface.Style(() => _expanded.Value ? MaterialFloatingToolbar.ExpandedWithFab : MaterialFloatingToolbar.CollapsedWithFab);
+        Toggle = fab;
+        // Source: FloatingToolbar.kt, HorizontalFloatingToolbarWithFabLayout: the toolbar is the first measurable and the
+        // FAB the second, so the FAB is drawn over the toolbar's end while it is larger than 56.
+        AddChild(_surface);
+        AddChild(fab);
+        // Source: FloatingToolbar.kt, customToolbarActions: a custom accessibility action expands a collapsed toolbar
+        // and collapses an expanded one.
+        // Ours: Compose's actions override the caller's state inside the toolbar, which also stays expanded while touch
+        // exploration is on. Fuju has no signal that a screen reader is running, so the actions ask the caller for
+        // the change as the FAB does, and both are always listed because an action's name cannot follow the state.
+        this.AccessibleAction("Expand toolbar", () => SetExpanded(true));
+        this.AccessibleAction("Collapse toolbar", () => SetExpanded(false));
+        ApplyReachability(initial, closed: !initial);
         _bindingScope = new Scope(Scope.Current, this);
         _bindingScope.Run(() => Effect.Start(() =>
         {
             bool value = _readExpanded();
             if (value != _expanded.Peek())
-                ApplyExpandedState(value);
+                Apply(value);
         }));
     }
-    /// <summary>The FAB that controls expansion.</summary>
-    public Node Toggle { get; private set; }
-    /// <summary>Whether action slots are expanded.</summary>
+
+    /// <summary>The floating action button.</summary>
+    public Node Toggle { get; }
+
+    /// <summary>The toolbar's container, which carries its role and its accessible name.</summary>
+    public Node Toolbar => _surface;
+
+    /// <summary>Whether the toolbar is expanded.</summary>
     public bool IsExpanded => _expanded.Value;
-    /// <summary>Binds exit-always behavior to a desktop scroll host. Positive vertical deltas collapse; negative deltas reveal. The handler leaves the event unhandled so the host continues scrolling.</summary>
-    /// <remarks>Bind once to a node containing the scrollable content, such as its <see cref="ScrollViewNode"/>. The host handler holds only a weak reference to this toolbar. Fuju's public desktop input API exposes routed scroll deltas but no nested-scroll consumption or fling callbacks, so this binding cannot implement partial offsets or fling settling.</remarks>
-    public void BindScrollHost(Node scrollHost)
+
+    /// <summary>
+    /// Collapses the toolbar when the content of <paramref name="scroller"/> has scrolled 40 toward its end and expands
+    /// it when the content has scrolled 40 back, as <c>Modifier.floatingToolbarVerticalNestedScroll</c> does.
+    /// </summary>
+    /// <remarks>
+    /// The toolbar asks for each change through its <c>onExpandedChange</c>; the scrolling container is not touched.
+    /// Bind once.
+    /// </remarks>
+    public void BindScrollHost(Scroller scroller)
     {
-        ArgumentNullException.ThrowIfNull(scrollHost);
-        if (_scrollHost is not null && !ReferenceEquals(_scrollHost, scrollHost))
+        ArgumentNullException.ThrowIfNull(scroller);
+        if (_scroller is not null && !ReferenceEquals(_scroller, scroller))
             throw new InvalidOperationException("This toolbar is already bound to a scroll host.");
-        if (_scrollHost is not null)
-        {
+        if (_scroller is not null)
             return;
-        }
-        _scrollHost = scrollHost;
-        var weak = new WeakReference<MaterialFloatingToolbarNode>(this);
-        scrollHost.OnScroll(e =>
-        {
-            if (weak.TryGetTarget(out MaterialFloatingToolbarNode? toolbar))
-                toolbar.OnScroll(e);
-        }, first: true);
+        _scroller = scroller;
+        _lastScrollOffset = scroller.ScrollOffset.Y;
+        UpdateThreshold();
+        // Ours: Compose counts the distance the content consumed in each nested-scroll step. Fuju's scroll events carry
+        // what was asked for, not what was consumed, and a touch drag, a key or the scroll bar sends none, so the
+        // distance is read from the container's offset instead. A scroll the application makes counts too.
+        Binding<float>.Start(this, () => scroller.ScrollOffset.Y, static (node, offset) => ((MaterialFloatingToolbarNode)node).OnContentScrolled(offset));
     }
 
-    private void OnScroll(ScrollEventArgs e)
+    /// <summary>Asks the caller to expand or collapse the toolbar, then shows the state the caller holds.</summary>
+    public void SetExpanded(bool expanded)
     {
-        if (e.DeltaY > 0 && IsExpanded)
+        if (expanded == _expanded.Peek())
+            return;
+        _changed(expanded);
+        bool value = _readExpanded();
+        if (value != _expanded.Peek())
+            Apply(value);
+    }
+
+    // Source: FloatingToolbar.kt, VerticalNestedScrollExpansionNode.onPostScroll. Compose's delta is negative when the
+    // content moves toward its end, which is a growing offset here.
+    private void OnContentScrolled(float offset)
+    {
+        float delta = _lastScrollOffset - offset;
+        _lastScrollOffset = offset;
+        if (delta == 0)
+            return;
+        _contentOffset += delta;
+        if (delta < 0 && _contentOffset <= _threshold)
         {
+            _threshold = _contentOffset + MaterialFloatingToolbar.ScrollDistanceThreshold;
             SetExpanded(false);
         }
-        else if (e.DeltaY < 0 && !IsExpanded) SetExpanded(true);
+        else if (delta > 0 && _contentOffset >= _threshold)
+        {
+            _threshold = _contentOffset - MaterialFloatingToolbar.ScrollDistanceThreshold;
+            SetExpanded(true);
+        }
+    }
+
+    // Source: FloatingToolbar.kt, VerticalNestedScrollExpansionNode.updateThreshold.
+    private void UpdateThreshold() => _threshold = _expanded.Peek()
+        ? _contentOffset - MaterialFloatingToolbar.ScrollDistanceThreshold
+        : _contentOffset + MaterialFloatingToolbar.ScrollDistanceThreshold;
+
+    private void Apply(bool expanded)
+    {
+        Node? focused = WindowHost?.FocusedNode;
+        _expanded.Value = expanded;
+        UpdateThreshold();
+        InvalidateSemantics();
+        Toggle.InvalidateSemantics();
+        float target = expanded ? 1 : 0;
+        if (_clock is null || _clock.ReducesMotion)
+        {
+            _progress.SnapTo(new Vector4(target, 0, 0, 0));
+            SetProgress(target);
+            ApplyReachability(expanded, closed: !expanded);
+        }
+        else
+        {
+            ApplyReachability(expanded, closed: false);
+            // Source: FloatingToolbar.kt, FloatingToolbarDefaults.animationSpec: MotionSchemeKeyTokens.FastSpatial.
+            _progress.StartSpring(_progress.Value, new Vector4(target, 0, 0, 0), MaterialMotion.SpatialFast);
+            _clock.Add(this);
+        }
+
+        // Ours: focus inside a toolbar that collapses moves to the FAB, so that it is not left on a control that can no
+        // longer be seen.
+        if (!expanded && focused is not null && _surface.IsAncestorOrSelf(focused))
+            Toggle.Focus();
+    }
+
+    // Ours: Compose leaves a collapsed toolbar's actions focusable and in the semantics tree at zero width. Here they
+    // leave the accessibility tree as soon as the toolbar starts to collapse and are disabled once it has closed, so
+    // that Tab does not stop on a control nobody can see; they are not disabled sooner because a disabled control
+    // would be drawn dimmed while it slides away.
+    private void ApplyReachability(bool expanded, bool closed)
+    {
+        _surface.AccessibilityHidden(!expanded);
+        _strip.Enabled(!closed);
+    }
+
+    private void SetProgress(float value)
+    {
+        _surface.Progress = value;
+        InvalidateLayout();
     }
 
     /// <inheritdoc/>
-    protected override void OnUnmount() => _bindingScope.Dispose();
-    /// <summary>Sets the expanded state.</summary>
-    public void SetExpanded(bool expanded)
+    protected override void OnMount()
     {
-        if (!IsEffectivelyEnabled || expanded == IsExpanded)
-        {
-            return;
-        }
-        _changed(expanded);
-        ApplyExpandedState(expanded);
+        _clock = WindowHost?.Clock;
+        if (_progress.IsActive)
+            _clock?.Add(this);
     }
 
-    private void ApplyExpandedState(bool expanded)
+    /// <inheritdoc/>
+    protected override void OnUnmount()
     {
-        if (expanded == _expanded.Peek())
-        {
-            return;
-        }
-        Node? focused = WindowHost?.FocusedNode;
-        bool keepToggleFocus = ReferenceEquals(focused, Toggle);
-        bool returnFocus = !expanded && focused is not null && IsWithinThis(focused);
-        _expanded.Value = expanded;
-        Toggle.RemoveFocusChanged(OnToggleFocusChanged);
-        RemoveChildAt(1);
-        Toggle = BuildToggle();
-        AddChild(Toggle);
-        WireToggle(Toggle);
-        InvalidateSemantics();
-        if (keepToggleFocus || returnFocus)
-            Toggle.Focus();
+        _clock?.Remove(this);
+        _clock = null;
+        float target = _expanded.Peek() ? 1 : 0;
+        _progress.SnapTo(new Vector4(target, 0, 0, 0));
+        _surface.Progress = target;
+        ApplyReachability(target > 0, closed: target == 0);
     }
-    private Node BuildToolbar()
+
+    bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
     {
-        Node[] nodes = new Node[_actions.Length];
-        var enter = new Motion(MaterialMotion.Short4, MaterialMotion.EmphasizedDecelerate);
-        var exit = new Motion(MaterialMotion.Short4, MaterialMotion.StandardAccelerate);
-        for (int i = 0; i < nodes.Length; i++)
-        {
-            TimeSpan enterDelay = TimeSpan.FromTicks((nodes.Length - 1L - i) * Stagger.Ticks);
-            TimeSpan exitDelay = TimeSpan.FromTicks(i * Stagger.Ticks);
-            nodes[i] = _actions[i](AfterSelection)
-                .Enter(s => s.Opacity(0).Translate(0, _vertical ? -8 : 0))
-                .Exit(s => s.Opacity(0).Translate(0, _vertical ? -8 : 0))
-                .EnterTiming(StyleProperties.Opacity, enter, enterDelay)
-                .ExitTiming(StyleProperties.Opacity, exit, exitDelay);
-        }
-        Node strip = _vertical ? (Node)Column(nodes).Gap(4).AlignItems(Align.Center) : Row(nodes).Gap(4).AlignItems(Align.Center);
-        return MaterialFloatingToolbar.Surface(strip, _vertical, _vibrant)
-            .Enter(s => s.Opacity(0).Translate(0, _vertical ? 8 : 0))
-            .Exit(s => s.Opacity(0).Translate(0, _vertical ? 8 : 0));
+        if (!_progress.IsActive)
+            return false;
+        bool active = _progress.Advance(now, reduceMotion);
+        SetProgress(_progress.Value.X);
+        if (!active && !_expanded.Peek())
+            ApplyReachability(expanded: false, closed: true);
+        return active;
     }
-    private void AfterSelection()
-    {
-        SetExpanded(false);
-        Toggle.Focus();
-    }
-    private Node BuildToggle() => MaterialFab.Standard(_toggleName, IsExpanded ? _closeIcon : _openIcon,
-        ToggleState).Semantics(s => s.Expanded(IsExpanded));
-    private void ToggleState()
-    {
-        SetExpanded(!IsExpanded);
-        Toggle.Focus();
-    }
-    private void WireToggle(Node toggle)
-    {
-        toggle.OnControlKeyDown(OnKeyDown, first: true);
-        toggle.OnFocusChanged(OnToggleFocusChanged);
-    }
-    private void OnToggleFocusChanged(bool focused)
-    {
-        if (!focused && IsExpanded && !(WindowHost?.FocusedNode is { } next && IsWithinThis(next)))
-            SetExpanded(false);
-    }
-    private bool IsWithinThis(Node node)
-    {
-        for (Node? current = node; current is not null; current = current.Parent)
-            if (ReferenceEquals(current, this))
-            {
-                return true;
-            }
-        return false;
-    }
-    private void OnKeyDown(KeyEventArgs e)
-    {
-        if (e.Handled)
-        {
-            return;
-        }
-        if (e.Key.Named == NamedKey.Escape && IsExpanded)
-        {
-            SetExpanded(false);
-            Toggle.Focus();
-            e.Handled = true;
-            return;
-        }
-        NamedKey first = _vertical ? NamedKey.ArrowDown : NamedKey.ArrowRight;
-        bool focusFirstAction = IsExpanded
-            && ReferenceEquals(e.Target, Toggle)
-            && (e.Key.Named == first || e.Key.Named == NamedKey.Tab)
-            && (e.Modifiers & KeyModifiers.Shift) == 0
-            && _toolbar.Children.Length > 0
-            && _toolbar.Children[0].Children.Length > 0
-            && _toolbar.Children[0].Children[0].Focus();
-        if (focusFirstAction)
-        {
-            e.Handled = true;
-        }
-    }
+
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        int toggleIndex = -1, barIndex = -1;
-        for (int i = 0; i < children.Count; i++)
-        {
-            if (ReferenceEquals(children[i].Node, Toggle))
-            {
-                toggleIndex = i;
-            }
-            else barIndex = i;
-        }
-        if (toggleIndex < 0)
-        {
+        if (children.Count < 2)
             return default;
-        }
-        Size bar = barIndex >= 0 ? children[barIndex].Measure(constraints) : default;
-        Size fab = children[toggleIndex].Measure(constraints);
-        Size size = constraints.Constrain(_vertical
-            ? new Size(MathF.Max(bar.Width, fab.Width), bar.Height + (bar.Height > 0 ? 8 : 0) + fab.Height)
-            : new Size(bar.Width + (bar.Width > 0 ? 8 : 0) + fab.Width, MathF.Max(bar.Height, fab.Height)));
-        float barX = _vertical ? (size.Width - bar.Width) / 2 : 0;
-        float barY = _vertical ? 0 : (size.Height - bar.Height) / 2;
-        float fabX = _vertical ? (size.Width - fab.Width) / 2 : size.Width - fab.Width;
-        float fabY = _vertical ? size.Height - fab.Height : (size.Height - fab.Height) / 2;
-        if (barIndex >= 0)
+        LayoutChild toolbar = children[0], fab = children[1];
+        float progress = _surface.Progress;
+        // Source: FloatingToolbar.kt, HorizontalFloatingToolbarWithFabLayout: `FabSizeRange.lerp(1f - expandedProgress)`,
+        // which a spring that overshoots takes a little past either end.
+        float fabSize = MathF.Max(0, MaterialFloatingToolbar.ExpandedFabSize
+            + ((MaterialFloatingToolbar.CollapsedFabSize - MaterialFloatingToolbar.ExpandedFabSize) * (1 - progress)));
+        float reserved = MaterialFloatingToolbar.ToolbarToFabGap + MaterialFloatingToolbar.ExpandedFabSize;
+        float maxMain = _vertical ? constraints.MaxHeight : constraints.MaxWidth;
+        float maxCross = _vertical ? constraints.MaxWidth : constraints.MaxHeight;
+        float minCross = _vertical ? constraints.MinWidth : constraints.MinHeight;
+        // Ours: Compose lets the toolbar take the whole of the space offered and the FAB fall outside it. The toolbar
+        // here takes what is left beside the FAB, and its content scrolls within that, so the FAB stays in reach.
+        float room = MathF.Max(0, maxMain - reserved);
+        Size bar = toolbar.Measure(_vertical
+            ? new Constraints(0, maxCross, 0, room)
+            : new Constraints(0, room, 0, maxCross));
+        Size button = fab.Measure(Constraints.Tight(new Size(fabSize, fabSize)));
+        float full = _surface.FullLength;
+        // Source: the same layout: `width = maxToolbarPlaceableWidth + toolbarToFabGap + FabSizeRange.start` and
+        // `height = constraints.minHeight` under `defaultMinSize(minHeight = FabSizeRange.endInclusive)`.
+        float main = full + reserved;
+        float cross = minCross > 0 ? minCross : MaterialFloatingToolbar.CollapsedFabSize;
+        // Ours: content taller than the default keeps its room.
+        cross = MathF.Min(MathF.Max(cross, _vertical ? bar.Width : bar.Height), maxCross);
+        float barMain = _vertical ? bar.Height : bar.Width;
+        float barCross = _vertical ? bar.Width : bar.Height;
+        // Source: the same layout, FabPosition.End: `toolbarX = maxToolbarPlaceableWidth - toolbarPlaceable.width` and
+        // `fabX = width - fabPlaceable.width`, both centred across.
+        float barAt = full - barMain, fabAt = main - fabSize;
+        if (_vertical)
         {
-            children[barIndex].Place(barX, barY);
+            toolbar.Place((cross - barCross) / 2, barAt);
+            fab.Place((cross - fabSize) / 2, fabAt);
+            return constraints.Constrain(new Size(cross, main));
         }
-        children[toggleIndex].Place(fabX, fabY);
-        return size;
+
+        toolbar.Place(barAt, (cross - barCross) / 2);
+        fab.Place(fabAt, (cross - fabSize) / 2);
+        return constraints.Constrain(new Size(main, cross));
+    }
+
+    /// <summary>
+    /// The toolbar's container: as long as <see cref="Progress"/> of its content's length, with the content at its start
+    /// and cut off at its end, and scrolling when there is less room than the content needs.
+    /// </summary>
+    private sealed class ToolbarSurface : Layout
+    {
+        private readonly bool _vertical;
+        private float _progress = 1;
+
+        public ToolbarSurface(Node strip, bool vertical)
+        {
+            _vertical = vertical;
+            // Source: FloatingToolbar.kt, HorizontalFloatingToolbarWithFabLayout: the toolbar's Row has
+            // `padding(toolbarContentPadding).horizontalScroll(rememberScrollState())` (verticalScroll in the vertical one).
+            AddChild(ScrollView(strip, vertical ? ScrollAxes.Vertical : ScrollAxes.Horizontal).ScrollBars(false).Focusable(false));
+        }
+
+        /// <summary>The length the toolbar has when fully expanded, from the last pass.</summary>
+        public float FullLength { get; private set; }
+
+        public float Progress
+        {
+            get => _progress;
+            set
+            {
+                if (_progress == value)
+                    return;
+                _progress = value;
+                InvalidateLayout();
+            }
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            const float Padding = MaterialFloatingToolbar.ContentPadding * 2;
+            float maxMain = _vertical ? constraints.MaxHeight : constraints.MaxWidth;
+            float maxCross = _vertical ? constraints.MaxWidth : constraints.MaxHeight;
+            Size content = default;
+            if (children.Count > 0)
+            {
+                float main = MathF.Max(0, maxMain - Padding), across = MathF.Max(0, maxCross - Padding);
+                content = children[0].Measure(_vertical ? new Constraints(0, across, 0, main) : new Constraints(0, main, 0, across));
+            }
+
+            float contentMain = _vertical ? content.Height : content.Width;
+            float contentCross = _vertical ? content.Width : content.Height;
+            FullLength = MathF.Min(contentMain + Padding, maxMain);
+            // Source: the same layout: `targetWidth = (maxToolbarPlaceableWidth * expandedProgress).toInt()` coerced to
+            // no less than zero, and `minHeight = ContainerSize`.
+            float length = Math.Clamp(FullLength * _progress, 0, FullLength);
+            float cross = MathF.Min(MathF.Max(MaterialFloatingToolbar.ContainerSize, contentCross + Padding), maxCross);
+            if (children.Count > 0)
+            {
+                float at = MathF.Max(MaterialFloatingToolbar.ContentPadding, (cross - contentCross) / 2);
+                if (_vertical)
+                    children[0].Place(at, MaterialFloatingToolbar.ContentPadding);
+                else
+                    children[0].Place(MaterialFloatingToolbar.ContentPadding, at);
+            }
+
+            return _vertical ? new Size(cross, length) : new Size(length, cross);
+        }
     }
 }

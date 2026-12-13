@@ -234,39 +234,59 @@ public static partial class MaterialUI
     /// <summary>Creates a vibrant primary-container docked toolbar.</summary>
     public static Node VibrantDockedToolbar(params Node[] actions) => MaterialDockedToolbar.Vibrant(actions);
 
-    /// <summary>A horizontal floating toolbar with 64 px minimum height.</summary>
+    /// <summary>A horizontal floating toolbar: a pill at least 64 high with 8 of padding around its actions.</summary>
     public static Node HorizontalFloatingToolbar(params Node[] actions) => MaterialFloatingToolbar.Horizontal(actions);
 
-    /// <summary>The official horizontal floating-toolbar-with-FAB form, with separate toolbar and FAB surfaces.</summary>
-    public static Node HorizontalFloatingToolbarWithFab(Node fab, params Node[] actions) => MaterialFloatingToolbar.HorizontalWithFab(fab, actions);
+    /// <summary>A horizontal floating toolbar with a FAB after it. Give it a <see cref="FloatingToolbarFab"/>.</summary>
+    public static MaterialFloatingToolbarNode HorizontalFloatingToolbarWithFab(Node fab, params Node[] actions) => MaterialFloatingToolbar.HorizontalWithFab(fab, actions);
 
-    /// <summary>A horizontal floating toolbar with the vibrant primary-container treatment.</summary>
+    /// <summary>A horizontal floating toolbar in the vibrant colours: a primary container.</summary>
     public static Node VibrantHorizontalFloatingToolbar(params Node[] actions) => MaterialFloatingToolbar.VibrantHorizontal(actions);
 
-    /// <summary>The official horizontal vibrant floating-toolbar-with-FAB form.</summary>
-    public static Node VibrantHorizontalFloatingToolbarWithFab(Node fab, params Node[] actions) => MaterialFloatingToolbar.VibrantHorizontalWithFab(fab, actions);
+    /// <summary>A horizontal vibrant floating toolbar with a FAB after it. Give it a <see cref="VibrantFloatingToolbarFab"/>.</summary>
+    public static MaterialFloatingToolbarNode VibrantHorizontalFloatingToolbarWithFab(Node fab, params Node[] actions) => MaterialFloatingToolbar.VibrantHorizontalWithFab(fab, actions);
 
-    /// <summary>A vertical floating toolbar with 64 px minimum width.</summary>
+    /// <summary>A vertical floating toolbar: a pill at least 64 wide with 8 of padding around its actions.</summary>
     public static Node VerticalFloatingToolbar(params Node[] actions) => MaterialFloatingToolbar.Vertical(actions);
 
-    /// <summary>The official vertical floating-toolbar-with-FAB form, with separate toolbar and FAB surfaces.</summary>
-    public static Node VerticalFloatingToolbarWithFab(Node fab, params Node[] actions) => MaterialFloatingToolbar.VerticalWithFab(fab, actions);
+    /// <summary>A vertical floating toolbar with a FAB below it. Give it a <see cref="FloatingToolbarFab"/>.</summary>
+    public static MaterialFloatingToolbarNode VerticalFloatingToolbarWithFab(Node fab, params Node[] actions) => MaterialFloatingToolbar.VerticalWithFab(fab, actions);
 
-    /// <summary>A vertical floating toolbar with the vibrant primary-container treatment.</summary>
+    /// <summary>A vertical floating toolbar in the vibrant colours: a primary container.</summary>
     public static Node VibrantVerticalFloatingToolbar(params Node[] actions) => MaterialFloatingToolbar.VibrantVertical(actions);
 
-    /// <summary>The official vertical vibrant floating-toolbar-with-FAB form.</summary>
-    public static Node VibrantVerticalFloatingToolbarWithFab(Node fab, params Node[] actions) => MaterialFloatingToolbar.VibrantVerticalWithFab(fab, actions);
+    /// <summary>A vertical vibrant floating toolbar with a FAB below it. Give it a <see cref="VibrantFloatingToolbarFab"/>.</summary>
+    public static MaterialFloatingToolbarNode VibrantVerticalFloatingToolbarWithFab(Node fab, params Node[] actions) => MaterialFloatingToolbar.VibrantVerticalWithFab(fab, actions);
 
-    /// <summary>Creates a controlled floating toolbar bound to tracked caller state. Its toggle remains available as action slots enter and exit.</summary>
-    /// <param name="expanded">A getter that reads reactive Fuju state. External changes update the toolbar without invoking <paramref name="onExpandedChange"/>.</param>
-    /// <param name="onExpandedChange">Receives toggle, selection, Escape and scroll state changes; write the reactive state read by <paramref name="expanded"/>.</param>
-    /// <param name="toggleName">Accessible name of the FAB toggle.</param>
-    /// <param name="openIcon">Icon shown while collapsed.</param>
-    /// <param name="closeIcon">Icon shown while expanded.</param>
-    /// <param name="vertical">Whether the toolbar is vertical.</param>
-    /// <param name="vibrant">Whether it uses the primary-container treatment.</param>
-    /// <param name="actions">Factories in leading-to-trailing or top-to-bottom order. Each receives a close-after-selection action.</param>
+    /// <summary>
+    /// The FAB of a standard floating toolbar: a primary container that fills the size the toolbar gives it, with a
+    /// level 2 shadow that rises to level 3 under the pointer.
+    /// </summary>
+    public static Node FloatingToolbarFab(string name, VectorPath icon, Action onClick)
+    {
+        ArgumentNullException.ThrowIfNull(icon);
+        return MaterialFloatingToolbar.Fab(name, () => icon, onClick, vibrant: false);
+    }
+
+    /// <summary>The FAB of a vibrant floating toolbar: as <see cref="FloatingToolbarFab"/>, in a tertiary container.</summary>
+    public static Node VibrantFloatingToolbarFab(string name, VectorPath icon, Action onClick)
+    {
+        ArgumentNullException.ThrowIfNull(icon);
+        return MaterialFloatingToolbar.Fab(name, () => icon, onClick, vibrant: true);
+    }
+
+    /// <summary>
+    /// A floating toolbar whose FAB opens and closes it. The toolbar keeps one size; collapsing narrows it toward the FAB
+    /// and grows the FAB from 56 to 80.
+    /// </summary>
+    /// <param name="expanded">Reads the caller's state. The toolbar follows it and never changes it itself.</param>
+    /// <param name="onExpandedChange">Called when the FAB, an action's close callback, an accessibility action or a bound scrolling container asks for a change; write the state <paramref name="expanded"/> reads.</param>
+    /// <param name="toggleName">The FAB's accessible name.</param>
+    /// <param name="openIcon">The FAB's icon while the toolbar is collapsed.</param>
+    /// <param name="closeIcon">The FAB's icon while the toolbar is expanded.</param>
+    /// <param name="vertical">Whether the toolbar is vertical, with the FAB below it.</param>
+    /// <param name="vibrant">Whether the toolbar is a primary container with a tertiary-container FAB.</param>
+    /// <param name="actions">The actions, from the start (the top when vertical). Each factory is called once and receives an action that asks for the toolbar to collapse.</param>
     public static MaterialFloatingToolbarNode FloatingToolbar(
         Func<bool> expanded,
         Action<bool> onExpandedChange,
