@@ -25,17 +25,21 @@ internal readonly struct MaterialLoadingIndicatorPaintState
 }
 
 /// <summary>
-/// Draws the loading indicator: the contained circle, and one morph frame of the shape sequence, scaled and turned. The
+/// Draws the loading indicator: the contained form's container, and one morph frame of the shape sequence, scaled and turned. The
 /// node owns the value, the cycle and the semantics; this owns the frame's geometry, the morph timing and the paint.
 /// </summary>
 internal sealed class MaterialLoadingIndicatorPainter
 {
-    // Source: AndroidX LoadingIndicator.kt: MorphIntervalMillis and GlobalRotationDurationMillis.
     private const int MorphIntervalMilliseconds = 650; // Source: LoadingIndicator.kt, MorphIntervalMillis.
     private const int GlobalRotationMilliseconds = 4666; // Source: LoadingIndicator.kt, GlobalRotationDurationMillis.
-    // Source: AndroidX LoadingIndicator.kt: spring(dampingRatio=.6, stiffness=200, visibilityThreshold=.1).
+    // Source: LoadingIndicator.kt, LoadingIndicatorImpl: spring(dampingRatio = 0.6f, stiffness = 200f,
+    // visibilityThreshold = 0.1f).
     private const float SpringDamping = .6f;
     private const float SpringStiffness = 200f;
+    private const float SpringVisibilityThreshold = .1f;
+
+    /// <summary>How long the morph's spring runs before the animation ends and its value becomes the target.</summary>
+    internal static readonly float SpringSeconds = SpringDurationMilliseconds() / 1000f;
 
     private static readonly long MorphInterval = TimeSpan.FromMilliseconds(MorphIntervalMilliseconds).Ticks;
     private static readonly long GlobalRotationDuration = TimeSpan.FromMilliseconds(GlobalRotationMilliseconds).Ticks;
@@ -55,10 +59,19 @@ internal sealed class MaterialLoadingIndicatorPainter
         {
             if (containerShape is null)
             {
-                float side = MathF.Min(width, height);
+                // Source: LoadingIndicatorTokens.kt, ContainerShape = CornerFull: the box clipped to corners of half
+                // its shorter side, a circle only while the box is square.
+                float r = MathF.Min(width, height) / 2;
                 _containerPath.Clear()
-                    .MoveTo(width / 2, (height / 2) - (side / 2))
-                    .AddArc(new Point(width / 2, height / 2), side / 2, -90, 360)
+                    .MoveTo(r, 0)
+                    .LineTo(width - r, 0)
+                    .AddArc(new Point(width - r, r), r, -90, 90)
+                    .LineTo(width, height - r)
+                    .AddArc(new Point(width - r, height - r), r, 0, 90)
+                    .LineTo(r, height)
+                    .AddArc(new Point(r, height - r), r, 90, 90)
+                    .LineTo(0, r)
+                    .AddArc(new Point(r, r), r, 180, 90)
                     .Close();
             }
             else
@@ -90,37 +103,26 @@ internal sealed class MaterialLoadingIndicatorPainter
         float sin = MathF.Sin(radians), cos = MathF.Cos(radians);
         IReadOnlyList<MaterialPolygonCubic> cubics = state.Morphs[frame.index].CubicsAt(frame.morph);
 
-        // The frame is placed by its own middle, as LoadingIndicator.kt's processPath does, and then centred again once it has
-        // turned: a shape whose middle is not the middle of its box — a pentagon's bounds are not centred on its centre — would
-        // otherwise orbit, and turning it about the box's middle would let a lopsided frame drift off centre. Ours: the
-        // second centring, which the reference leaves to the canvas's own rotation.
-        Rect frameBounds = TightBounds(cubics);
+        // Source: LoadingIndicator.kt, processPath and the `rotate` around it: the frame is scaled, moved so that the
+        // middle of its bounds is the middle of the box, and the canvas is then turned about the middle of the box.
+        // Nothing centres it again once it has turned.
+        Rect frameBounds = PathBounds(cubics);
         float middleX = frameBounds.X + (frameBounds.Width / 2), middleY = frameBounds.Y + (frameBounds.Height / 2);
-        var placed = new MaterialPolygonCubic[cubics.Count];
-        MaterialBounds turned = default;
+        _path.Clear();
         for (int i = 0; i < cubics.Count; i++)
         {
             MaterialPolygonCubic cubic = cubics[i];
-            Transform(cubic.Anchor0, activeScale, width / 2, height / 2, sin, cos, middleX, middleY, out float ax, out float ay);
             Transform(cubic.Control0, activeScale, width / 2, height / 2, sin, cos, middleX, middleY, out float c0x, out float c0y);
             Transform(cubic.Control1, activeScale, width / 2, height / 2, sin, cos, middleX, middleY, out float c1x, out float c1y);
             Transform(cubic.Anchor1, activeScale, width / 2, height / 2, sin, cos, middleX, middleY, out float bx, out float by);
-            placed[i] = new MaterialPolygonCubic(
-                new Point(ax, ay), new Point(c0x, c0y), new Point(c1x, c1y), new Point(bx, by));
-            turned = placed[i].IncludeTightBounds(turned);
-        }
-
-        Rect turnedBounds = turned.ToRect();
-        float shiftX = (width / 2) - (turnedBounds.X + (turnedBounds.Width / 2));
-        float shiftY = (height / 2) - (turnedBounds.Y + (turnedBounds.Height / 2));
-        _path.Clear();
-        for (int i = 0; i < placed.Length; i++)
-        {
-            MaterialPolygonCubic cubic = placed[i];
             if (i == 0)
-                _path.MoveTo(cubic.Anchor0.X + shiftX, cubic.Anchor0.Y + shiftY);
-            _path.CubicTo(cubic.Control0.X + shiftX, cubic.Control0.Y + shiftY,
-                cubic.Control1.X + shiftX, cubic.Control1.Y + shiftY, cubic.Anchor1.X + shiftX, cubic.Anchor1.Y + shiftY);
+            {
+                Transform(cubic.Anchor0, activeScale, width / 2, height / 2, sin, cos, middleX, middleY, out float ax, out float ay);
+                _path.MoveTo(ax, ay);
+                LastFirstPoint = new Point(ax, ay);
+            }
+
+            _path.CubicTo(c0x, c0y, c1x, c1y, bx, by);
         }
 
         _path.Close();
@@ -141,8 +143,11 @@ internal sealed class MaterialLoadingIndicatorPainter
         return widest / diameter;
     }
 
-    /// <summary>The morph fraction an indeterminate indicator has reached after the elapsed spring.</summary>
-    internal static float SpringProgress(float seconds) => Math.Clamp(SpringValue(seconds), 0, 1);
+    /// <summary>Where the last frame's outline started, for tests.</summary>
+    internal Point LastFirstPoint { get; private set; }
+
+    /// <summary>The morph progress an indeterminate indicator has reached this long into a morph interval.</summary>
+    internal static float SpringProgress(float seconds) => SpringValue(seconds % (MorphIntervalMilliseconds / 1000f));
 
     /// <summary>The frame and within-frame fraction a determinate value selects.</summary>
     internal static (int index, double fraction) Segment(double value, int count)
@@ -167,14 +172,20 @@ internal sealed class MaterialLoadingIndicatorPainter
         float spring = SpringValue(seconds);
         float morphRotation = ((index + 1) * 90) + (spring * 90);
         float globalRotation = (float)(elapsed % GlobalRotationDuration) / GlobalRotationDuration * 360;
-        return (index, Math.Clamp(spring, 0, 1), morphRotation, globalRotation);
+        // Source: LoadingIndicator.kt, LoadingIndicatorImpl: `progress = morphProgress.value` goes to Morph.toPath as
+        // it is, overshoot included (the comment beside it speaks of a coerced value, but nothing coerces it), and
+        // the same value turns the shape.
+        return (index, spring, morphRotation, globalRotation);
     }
 
-    // Analytical unit-mass under-damped spring response. The source uses Animatable.spring and
-    // hides numerical overshoot by clamping morph geometry to [0,1]. The 650ms delayed restart
-    // and angle still use this spring value, matching the source's separate morph and rotation.
+    // Source: LoadingIndicator.kt, LoadingIndicatorImpl with animation-core's FloatSpringSpec.getDurationNanos and
+    // TargetBasedAnimation.getValueFromNanos: the spring's value is read until the estimated duration has passed and is
+    // the target from then on, so the overshoot ends in a step back to 1; the next morph starts 650 ms after this one
+    // did. The value itself is the unit-mass under-damped response SpringSimulation computes.
     private static float SpringValue(float seconds)
     {
+        if (seconds >= SpringSeconds)
+            return 1;
         float omega = MathF.Sqrt(SpringStiffness);
         float damped = omega * MathF.Sqrt(1 - (SpringDamping * SpringDamping));
         float coefficient = SpringDamping / MathF.Sqrt(1 - (SpringDamping * SpringDamping));
@@ -182,16 +193,45 @@ internal sealed class MaterialLoadingIndicatorPainter
             * (MathF.Cos(damped * seconds) + (coefficient * MathF.Sin(damped * seconds))));
     }
 
-    /// <summary>
-    /// The box an outline covers as it is drawn, from the curves' extremes: a canvas reports a path's tight bounds, and a
-    /// rounded corner's control points lie outside the curve they shape.
-    /// </summary>
-    private static Rect TightBounds(IReadOnlyList<MaterialPolygonCubic> cubics)
+    // Source: animation-core SpringEstimation.kt, estimateAnimationDurationMillis and estimateUnderDamped, called as
+    // FloatSpringSpec.getDurationNanos calls it: displacement and velocity divided by the visibility threshold, delta 1.
+    private static long SpringDurationMilliseconds()
     {
-        MaterialBounds bounds = default;
+        double dampingCoefficient = 2.0 * SpringDamping * Math.Sqrt(SpringStiffness);
+        double partialRoot = (dampingCoefficient * dampingCoefficient) - (4.0 * SpringStiffness);
+        double rootReal = -dampingCoefficient * 0.5;
+        double rootImaginary = Math.Sqrt(Math.Abs(partialRoot)) * 0.5;
+        double p0 = Math.Abs((0f - 1f) / SpringVisibilityThreshold);
+        double c2 = -rootReal * p0 / rootImaginary;
+        double c = Math.Sqrt((p0 * p0) + (c2 * c2));
+        return (long)(Math.Log(1.0 / c) / rootReal * 1000.0);
+    }
+
+    /// <summary>
+    /// The bounds <c>processPath</c> centres by, <c>Path.getBounds()</c>.
+    /// </summary>
+    // Ours: taken as the box of the anchors and control points, which is what the Android and Skia paths behind
+    // Compose's Path report; that is those platforms' behaviour, not something Compose's own sources state.
+    private static Rect PathBounds(IReadOnlyList<MaterialPolygonCubic> cubics)
+    {
+        float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
         foreach (MaterialPolygonCubic cubic in cubics)
-            bounds = cubic.IncludeTightBounds(bounds);
-        return bounds.ToRect();
+        {
+            Include(cubic.Anchor0);
+            Include(cubic.Control0);
+            Include(cubic.Control1);
+            Include(cubic.Anchor1);
+        }
+
+        return cubics.Count == 0 ? default : new Rect(minX, minY, maxX - minX, maxY - minY);
+
+        void Include(Point point)
+        {
+            minX = MathF.Min(minX, point.X);
+            minY = MathF.Min(minY, point.Y);
+            maxX = MathF.Max(maxX, point.X);
+            maxY = MathF.Max(maxY, point.Y);
+        }
     }
 
     /// <summary>

@@ -100,7 +100,8 @@ public sealed class MaterialShapesTests
         [
             (nameof(MaterialShapes.Circle), MaterialShapes.Circle, 10),
             (nameof(MaterialShapes.Square), MaterialShapes.Square, 4),
-            (nameof(MaterialShapes.Slanted), MaterialShapes.Slanted, 2 * ((2 * 2) - 1)),
+            // Source: MaterialShapes.kt, slanted: customPolygon(..., 2) with no mirroring.
+            (nameof(MaterialShapes.Slanted), MaterialShapes.Slanted, 2 * 2),
             (nameof(MaterialShapes.Pentagon), MaterialShapes.Pentagon, 1 * ((2 * 3) - 1)),
             (nameof(MaterialShapes.Pill), MaterialShapes.Pill, 2 * ((2 * 3) - 1)),
             (nameof(MaterialShapes.Heart), MaterialShapes.Heart, 1 * ((2 * 4) - 1)),
@@ -120,6 +121,18 @@ public sealed class MaterialShapesTests
 
         foreach ((string name, MaterialPolygon shape, int corners) in expected)
             Assert.AreEqual(corners, shape.Vertices.Count, $"{name} has the corners its construction gives it");
+    }
+
+    [TestMethod]
+    public void ACustomPolygonsCentreIsThePointItsSectorsTurnAbout()
+    {
+        // Source: MaterialShapes.kt, customPolygon: `centerX = center.x, centerY = center.y`, (0.5, 0.5), not the average
+        // of the vertices. An arrow's vertices average well below that point.
+        Point center = MaterialShapes.Arrow.Center;
+        Assert.AreEqual(.5f, center.X, .02f);
+        Assert.AreEqual(.5f, center.Y, .06f);
+        float averageY = MaterialShapes.Arrow.Vertices.Average(static vertex => vertex.Y);
+        Assert.IsGreaterThan(.08f, averageY - center.Y, "the centre is not the vertices' average");
     }
 
     [TestMethod]

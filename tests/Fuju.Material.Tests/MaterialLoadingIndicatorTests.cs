@@ -243,9 +243,9 @@ public sealed class MaterialLoadingIndicatorTests
     [TestMethod]
     public void TheShapeIsCentredInTheIndicatorWhateverItsOwnMiddleIs()
     {
-        // A pentagon's own middle is not the middle of its box — its bounds sit below its centre — so a frame drawn by its
-        // own coordinates orbits the indicator's centre as it turns. The reference centres each frame on the frame's bounds;
-        // this holds that, by measuring where the ink lands.
+        // Source: LoadingIndicator.kt, processPath: each frame is moved so the middle of its bounds is the middle of the
+        // box, and the canvas is then turned about the middle of the box. A frame that has not turned, or has turned
+        // half way round, is therefore centred whatever the shape's own middle is.
         (string Name, IReadOnlyList<MaterialPolygon> Shapes)[] sequences =
         [
             ("pentagon", [MaterialShapes.Pentagon, MaterialShapes.Pentagon]),
@@ -253,27 +253,104 @@ public sealed class MaterialLoadingIndicatorTests
             ("the reference's loop", MaterialLoadingIndicator.DefaultShapes),
         ];
 
-        float[] progresses = [0f, 0.25f, 0.5f, 0.75f, 1f];
         foreach ((string name, IReadOnlyList<MaterialPolygon> shapes) in sequences)
         {
-            foreach (float progress in progresses)
+            foreach (float progress in new[] { 0f, 1f })
             {
-                MaterialLoadingIndicatorNode node = null!;
-                using UITest ui = UITest.Mount(
-                    () => Stack(node = MaterialUI.DeterminateLoadingIndicator(() => progress, "Loading", shapes))
-                        .Theme(MaterialTheme.Light),
-                    new Size(80, 80));
-                Image frame = ui.Capture();
-                Rect bounds = node.Bounds;
-                (float Left, float Top, float Right, float Bottom) ink = Ink(frame, bounds);
-                float centreX = (ink.Left + ink.Right) / 2, centreY = (ink.Top + ink.Bottom) / 2;
-                Assert.AreEqual(bounds.X + (bounds.Width / 2), centreX, 1f,
-                    $"{name} is centred across the indicator at {progress}");
-                Assert.AreEqual(bounds.Y + (bounds.Height / 2), centreY, 1f,
-                    $"{name} is centred down the indicator at {progress}");
+                (float x, float y) = InkCentre(shapes, progress);
+                Assert.AreEqual(0, x, 1f, $"{name} is centred across the indicator at {progress}");
+                Assert.AreEqual(0, y, 1f, $"{name} is centred down the indicator at {progress}");
             }
         }
+
+        // Nothing centres the frame again after the turn: a pentagon, whose bounds are not centred on the point it
+        // turns about, sits off the middle while it is part of the way round.
+        (_, float turnedY) = InkCentre([MaterialShapes.Pentagon, MaterialShapes.Pentagon], .75f);
+        Assert.IsGreaterThan(1f, MathF.Abs(turnedY), "a turned pentagon is where the turn leaves it");
     }
+
+    private static (float X, float Y) InkCentre(IReadOnlyList<MaterialPolygon> shapes, float progress)
+    {
+        MaterialLoadingIndicatorNode node = null!;
+        using UITest ui = UITest.Mount(
+            () => Stack(node = MaterialUI.DeterminateLoadingIndicator(() => progress, "Loading", shapes))
+                .Theme(MaterialTheme.Light),
+            new Size(80, 80));
+        (float Left, float Top, float Right, float Bottom) ink = Ink(ui.Capture(), node.Bounds);
+        Rect bounds = node.Bounds;
+        return (((ink.Left + ink.Right + 1) / 2) - (bounds.X + (bounds.Width / 2)),
+            ((ink.Top + ink.Bottom + 1) / 2) - (bounds.Y + (bounds.Height / 2)));
+    }
+
+    [TestMethod]
+    public void TheDefaultContainerIsAFullyRoundedBox()
+    {
+        // Source: LoadingIndicatorTokens.kt, ContainerShape = CornerFull.
+        MaterialLoadingIndicatorNode node = null!;
+        using var ui = UITest.Mount(
+            () => Column(node = MaterialUI.ContainedDeterminateLoadingIndicator(() => .5).Width(96).Height(48))
+                .AlignItems(Align.Start).Theme(MaterialTheme.Light),
+            new Size(120, 80));
+        Rect bounds = UITest.BoundsOf(node);
+        Image image = ui.Capture();
+        Pixel container = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.PrimaryContainer));
+        int y = (int)(bounds.Y + 24);
+        Assert.IsLessThanOrEqualTo(10, Pixel.Distance(image[(int)bounds.X + 4, y], container), "the container reaches the box's ends");
+        Assert.IsLessThanOrEqualTo(10, Pixel.Distance(image[(int)bounds.Right - 5, y], container));
+        Assert.IsGreaterThan(10, Pixel.Distance(image[(int)bounds.X + 2, (int)bounds.Y + 2], container), "and its corners are round");
+    }
+
+    [TestMethod]
+    public void TheMorphSpringOvershootsAndEndsWhereItsEstimatedDurationDoes()
+    {
+        // Source: LoadingIndicator.kt, LoadingIndicatorImpl: spring(0.6, 200, visibilityThreshold 0.1) estimated by
+        // animation-core's SpringEstimation.kt ends 297 ms in, while the value is past 1; the raw value is drawn.
+        MaterialLoadingIndicatorNode node = null!;
+        using UITest ui = UITest.Mount(
+            () => Column(node = MaterialUI.IndeterminateLoadingIndicator()).Theme(MaterialTheme.Light),
+            new Size(100, 100));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        double start = node.MorphFraction;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(280));
+        double near = node.MorphFraction;
+        _ = ui.Capture();
+        Point overshot = Diagnostic<Point>(node, "LastFirstPoint");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(40));
+        double ended = node.MorphFraction;
+        _ = ui.Capture();
+        Point settled = Diagnostic<Point>(node, "LastFirstPoint");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+        Assert.IsLessThan(.2, start);
+        Assert.IsGreaterThan(1.05, near, "the spring is past its target just before it ends");
+        Assert.AreEqual(1, ended, 0, "and the animation ends on the target");
+        Assert.AreEqual(1, node.MorphFraction, 0, "where it waits for the next morph");
+        Assert.AreNotEqual(overshot, settled, "the overshoot is drawn, not clamped away");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Assert.IsLessThan(.9, node.MorphFraction, "which starts 650 ms after this one did");
+    }
+
+    [TestMethod]
+    public void ACallersPolygonIsNormalizedBeforeItIsMorphed()
+    {
+        // Source: LoadingIndicator.kt, morphSequence: `polygons[i].normalized()`.
+        MaterialPolygon big = MaterialPolygon.Rectangle(3f, 3f, MaterialCornerRounding.Arc(.9f));
+        MaterialPolygon unit = big.Normalized();
+        (float Left, float Top, float Right, float Bottom) Draw(MaterialPolygon shape)
+        {
+            MaterialLoadingIndicatorNode node = null!;
+            using UITest ui = UITest.Mount(
+                () => Stack(node = MaterialUI.DeterminateLoadingIndicator(() => 0, "Loading", [shape, shape]))
+                    .Theme(MaterialTheme.Light),
+                new Size(80, 80));
+            return Ink(ui.Capture(), node.Bounds);
+        }
+
+        Assert.AreEqual(Draw(unit), Draw(big));
+    }
+
+    private static T Diagnostic<T>(MaterialLoadingIndicatorNode node, string name) =>
+        (T)typeof(MaterialLoadingIndicatorNode).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(node)!;
 
     private static (float Left, float Top, float Right, float Bottom) Ink(Image frame, Rect bounds)
     {

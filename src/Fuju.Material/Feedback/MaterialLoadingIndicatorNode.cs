@@ -47,9 +47,14 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
         }
 
         _scaleFactor = ActiveSize / ContainerSize * scale;
+        // Source: LoadingIndicator.kt, morphSequence: each polygon is normalized before it is morphed, so a caller's
+        // polygon of any size or place fills the same unit box as the built-in shapes.
+        var normalized = new MaterialPolygon[sequence.Count];
+        for (int i = 0; i < sequence.Count; i++)
+            normalized[i] = sequence[i].Normalized();
         _morphs = new MaterialPolygonMorph[sequence.Count];
         for (int i = 0; i < sequence.Count; i++)
-            _morphs[i] = new MaterialPolygonMorph(sequence[i], sequence[(i + 1) % sequence.Count]);
+            _morphs[i] = new MaterialPolygonMorph(normalized[i], normalized[(i + 1) % sequence.Count]);
         if (progress is not null)
         {
             Binding<double>.Start(this, progress,
@@ -67,10 +72,10 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
     /// <summary>The colour roles the indicator paints with.</summary>
     public MaterialLoadingIndicatorColors Colors => _colors;
 
-    /// <summary>The contained form's container shape, or <see langword="null"/> for the reference's circle.</summary>
+    /// <summary>The contained form's container shape, or <see langword="null"/> for the reference's fully rounded box.</summary>
     public MaterialPolygon? ContainerShape => _containerShape;
 
-    /// <summary>Sets the contained form's container shape, or null for the circle.</summary>
+    /// <summary>Sets the contained form's container shape, or null for the fully rounded box.</summary>
     public MaterialLoadingIndicatorNode SetContainerShape(MaterialPolygon? shape)
     {
         if (ReferenceEquals(_containerShape, shape))
@@ -94,7 +99,10 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
         return this;
     }
 
-    /// <summary>The current within-shape morph fraction.</summary>
+    /// <summary>
+    /// The current within-shape morph progress. An indeterminate indicator's passes 1 while its spring overshoots, as
+    /// the reference's does.
+    /// </summary>
     public double MorphFraction => IsIndeterminate
         ? MaterialLoadingIndicatorPainter.SpringProgress(
             (float)Math.Max(0, _now - Math.Max(0, _start)) / TimeSpan.TicksPerSecond)
@@ -169,6 +177,8 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
         _clock = host.Clock;
         host.Clock.Add(this);
     }
+
+    internal Point LastFirstPoint => _painter.LastFirstPoint;
 
     bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
     {
