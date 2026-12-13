@@ -8,8 +8,8 @@ namespace Fuju.Material;
 
 /// <summary>
 /// A checkbox. <see cref="Invalid"/> marks it as failing validation: the box and its mark take the error roles, and
-/// assistive technology hears that it is invalid. Ours: the pinned source's checkbox has no error state, which the
-/// official specs ask for.
+/// assistive technology hears that it is invalid. Ours: Checkbox.kt takes no error state; CheckboxTokens.kt names the
+/// roles of one, and those are the roles used.
 /// </summary>
 public sealed class MaterialCheckboxNode : Layout
 {

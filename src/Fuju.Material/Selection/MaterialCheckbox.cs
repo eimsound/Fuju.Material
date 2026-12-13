@@ -9,12 +9,14 @@ namespace Fuju.Material;
 /// <summary>Material 3 Expressive checkbox, including its three-state parent form.</summary>
 public static class MaterialCheckbox
 {
-    // Source: androidx.compose.material3 1.5.0, tokens/CheckboxTokens.kt and Checkbox.kt: the container, its
-    // indication, stroke, corner, target and the check path's proportions.
+    // Source: androidx.compose.material3 1.5.0, Checkbox.kt and tokens/CheckboxTokens.kt. Checkbox.kt reads
+    // ComposeMaterial3Flags.isCheckboxStylingFixEnabled, which is false by default, so the box is CheckboxSize, the check
+    // path is the wider one and the ripple takes the content colour.
     // The measurements a caller reads off the control, kept here rather than in the styles, which draw with them
     // and declare no constants of their own.
     /// <summary>The visible container side.</summary>
-    public const float BoxSize = 18;
+    // Source: Checkbox.kt, CheckboxSize.
+    public const float BoxSize = 20;
     /// <summary>The unbounded indication diameter.</summary>
     public const float StateLayerSize = 40;
     /// <summary>The checkbox stroke width.</summary>
@@ -28,15 +30,19 @@ public static class MaterialCheckbox
     /// <summary>The disabled outline opacity.</summary>
     public const float DisabledContentOpacity = 0.38f;
     /// <summary>The checked path's cross point y fraction.</summary>
-    public const float CheckCrossY = 0.65f;
+    // Source: Checkbox.kt, drawCheck, the values of the flag's default.
+    public const float CheckCrossY = 0.7f;
     /// <summary>The checked path's start x fraction.</summary>
-    public const float CheckLeftX = 0.25f;
+    public const float CheckLeftX = 0.2f;
     /// <summary>The checked path's end x fraction.</summary>
-    public const float CheckRightX = 0.75f;
+    public const float CheckRightX = 0.8f;
 
     /// <summary>Delay before the checkmark snaps away when unchecked.</summary>
     // Source: Checkbox.kt, SnapAnimationDelay.
     public static readonly TimeSpan UncheckDelay = TimeSpan.FromMilliseconds(100);
+
+    // Source: Checkbox.kt, CheckboxDefaultPadding: the node the ripple is attached to is the box and this padding.
+    private const float RippleExtent = BoxSize + (2 * 2);
 
     /// <summary>Creates a two-state checkbox with an optional label.</summary>
     internal static MaterialCheckboxNode Create(Func<bool> isChecked, Action<bool> setChecked, string? label = null)
@@ -44,17 +50,30 @@ public static class MaterialCheckbox
         ArgumentNullException.ThrowIfNull(isChecked);
         ArgumentNullException.ThrowIfNull(setChecked);
         MaterialCheckboxNode node = Build(() => isChecked(), label);
-        node.Checkable(isChecked, setChecked);
+        // Source: Clickable.kt, KeyEvent.isEnter: Enter toggles as Space does.
+        node.Checkable(isChecked, setChecked).ClicksOnEnter();
         return node;
     }
 
     /// <summary>Creates a checkbox whose state is unchecked, checked, or indeterminate.</summary>
+    // Ours: Checkbox.kt's TriStateCheckbox has no cycle, only onClick. A setter is given what the reference's own
+    // sample does with a parent checkbox: everything off when everything is on, and on otherwise. A click never proposes
+    // the indeterminate state, which is what the children show, not what a click asks for.
     internal static MaterialCheckboxNode Create(Func<bool?> state, Action<bool?> setState, string? label = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(setState);
+        return Create(state, () => setState(state() != true), label);
+    }
+
+    /// <summary>Creates a checkbox whose state is unchecked, checked, or indeterminate and whose click is the caller's.</summary>
+    // Source: Checkbox.kt, TriStateCheckbox(state, onClick).
+    internal static MaterialCheckboxNode Create(Func<bool?> state, Action onClick, string? label = null)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(onClick);
         MaterialCheckboxNode node = Build(state, label);
-        node.Checkable(state, setState);
+        node.Checkable(state, _ => onClick()).ClicksOnEnter();
         return node;
     }
 
@@ -70,45 +89,47 @@ public static class MaterialCheckbox
 
         var indicator = new MaterialCheckboxIndicator(state, () => node.IsInvalid)
             .Width(MaterialCheckbox.StateLayerSize).Height(MaterialCheckbox.StateLayerSize);
-        var ripple = new MaterialRipple(MaterialColors.Primary, MaterialCorners.Full)
-        {
-            Shape = () => new CornerRadii(10),
-            ContentColorSource = () => state() == true || state() is null ? MaterialColors.Primary : MaterialColors.OnSurface,
-        };
+        // Source: Checkbox.kt, CheckboxImpl: ripple(bounded = false, radius = StateLayerSize / 2,
+        // focusRingShape = RoundedCornerShape(25)); the state layer is the circle, the ring the rounded square.
+        MaterialRipple ripple = SelectionIndication.Create(MaterialCheckbox.StateLayerSize, RippleExtent,
+            static () => new CornerRadii(MaterialCheckbox.StateLayerSize * 0.25f));
         Node indication = ripple.Wrap(indicator, node);
+        SelectionIndication.FollowPress(ripple, node);
         row.Add(Stack(indication).Width(MaterialCheckbox.TouchTargetSize).Height(MaterialCheckbox.TouchTargetSize).AlignItems(Align.Center));
         if (label is not null)
             row.Add(Text(label).Padding(start: 8));
         return node;
     }
 
-    internal static void Paint(CanvasContext context, Func<bool?> state, float progress, float centerShift, bool invalid)
+    internal static void Paint(CanvasContext context, Color box, Color border, Color mark, float progress, float centerShift)
     {
-        bool? value = state();
         float left = (context.Size.Width - MaterialCheckbox.BoxSize) / 2;
         float top = (context.Size.Height - MaterialCheckbox.BoxSize) / 2;
         var bounds = new Rect(left, top, MaterialCheckbox.BoxSize, MaterialCheckbox.BoxSize);
-        bool disabled = context.IsDisabled;
-        // The error state is the official checkbox spec's, absent from the pinned source: the outline, the container and
-        // the mark take the error roles while the checkbox still shows unchecked, checked or indeterminate.
-        Color surface = context.Resolve(MaterialColors.Surface);
-        Color outline = context.Resolve(disabled ? MaterialColors.OnSurface : invalid ? MaterialColors.Error : MaterialColors.OnSurfaceVariant);
-        Color box = value == false ? Color.Transparent
-            : context.Resolve(disabled ? MaterialColors.OnSurface : invalid ? MaterialColors.Error : MaterialColors.Primary);
-        Color mark = progress > 0
-            ? context.Resolve(disabled ? MaterialColors.Surface : invalid ? MaterialColors.OnError : MaterialColors.OnPrimary)
-            : Color.Transparent;
-        if (disabled)
+        // Source: Checkbox.kt, drawBox: one fill when the box and its border are the same colour, otherwise the box
+        // inside the border's stroke.
+        if (box == border)
         {
-            box = box.WithAlpha(box.A * MaterialCheckbox.DisabledContainerOpacity);
-            outline = outline.WithAlpha(outline.A * MaterialCheckbox.DisabledContentOpacity);
+            context.FillRoundedRect(bounds, new CornerRadii(MaterialCheckbox.CornerRadius), box);
+        }
+        else
+        {
+            if (box.A > 0)
+            {
+                context.FillRoundedRect(
+                    new Rect(left + MaterialCheckbox.StrokeWidth, top + MaterialCheckbox.StrokeWidth,
+                        MaterialCheckbox.BoxSize - (2 * MaterialCheckbox.StrokeWidth),
+                        MaterialCheckbox.BoxSize - (2 * MaterialCheckbox.StrokeWidth)),
+                    new CornerRadii(MathF.Max(0, MaterialCheckbox.CornerRadius - MaterialCheckbox.StrokeWidth)), box);
+            }
+
+            context.DrawRect(bounds, Color.Transparent, border, MaterialCheckbox.StrokeWidth,
+                new CornerRadii(MaterialCheckbox.CornerRadius));
         }
 
-        if (value == false || (disabled && value == false))
-            context.DrawRect(bounds, surface.WithAlpha(0), outline, MaterialCheckbox.StrokeWidth, new CornerRadii(MaterialCheckbox.CornerRadius));
-        else
-            context.FillRoundedRect(bounds, new CornerRadii(MaterialCheckbox.CornerRadius), box);
-
+        if (!(mark.A > 0) || !(progress > 0))
+            return;
+        // Source: Checkbox.kt, drawCheck.
         float crossX = left + Lerp(0.4f, 0.5f, centerShift) * MaterialCheckbox.BoxSize;
         float crossY = top + Lerp(MaterialCheckbox.CheckCrossY, 0.5f, centerShift) * MaterialCheckbox.BoxSize;
         float leftX = left + MaterialCheckbox.CheckLeftX * MaterialCheckbox.BoxSize;

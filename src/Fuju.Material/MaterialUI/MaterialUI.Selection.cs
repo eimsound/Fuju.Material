@@ -15,8 +15,18 @@ public static partial class MaterialUI
     /// <summary>Creates a two-state checkbox with an optional label.</summary>
     public static MaterialCheckboxNode Checkbox(Func<bool> isChecked, Action<bool> setChecked, string? label = null) => MaterialCheckbox.Create(isChecked, setChecked, label);
 
-    /// <summary>Creates a checkbox whose state is unchecked, checked, or indeterminate.</summary>
+    /// <summary>
+    /// Creates a checkbox whose state is unchecked, checked, or indeterminate. A click asks for unchecked when the state
+    /// is checked and for checked otherwise; it never asks for the indeterminate state, which is for the caller to show.
+    /// </summary>
     public static MaterialCheckboxNode Checkbox(Func<bool?> state, Action<bool?> setState, string? label = null) => MaterialCheckbox.Create(state, setState, label);
+
+    /// <summary>
+    /// Creates a checkbox whose state is unchecked, checked, or indeterminate and which leaves what a click does to the
+    /// caller, as Compose's <c>TriStateCheckbox</c> does: a parent checkbox reads its state from its children and sets
+    /// them in <paramref name="onClick"/>.
+    /// </summary>
+    public static MaterialCheckboxNode TriStateCheckbox(Func<bool?> state, Action onClick, string? label = null) => MaterialCheckbox.Create(state, onClick, label);
 
     /// <summary>Creates a standalone radio button.</summary>
     public static RowLayout RadioButton(Func<bool> isSelected, Action select, string? label = null) => MaterialRadioButton.Create(isSelected, select, label);

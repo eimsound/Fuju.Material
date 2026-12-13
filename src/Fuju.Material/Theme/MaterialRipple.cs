@@ -273,6 +273,16 @@ public sealed class MaterialRipple
     internal bool FollowsFocus { get; init; } = true;
 
     /// <summary>
+    /// The largest side of the node the reference attaches an unbounded ripple to, which the press's first radius is
+    /// taken from; zero takes the drawn surface's.
+    /// </summary>
+    // Source: material3-ripple, ripple/RippleAnimation.kt, getRippleStartRadius.
+    internal float UnboundedExtent { get; init; }
+
+    /// <summary>The focus ring's shape where it differs from the state layer's, as <c>ripple(focusRingShape)</c> gives it.</summary>
+    internal Func<CornerRadii>? FocusRingShape { get; init; }
+
+    /// <summary>
     /// A shape read when the overlays paint, for a component whose corners move: the ripple, state layer, disabled fill
     /// and focus ring are clipped to the current corners rather than to one fixed shape. The values are physical, as a
     /// <see cref="Node.CornerRadii"/> is. <see langword="null"/> keeps the shape given to the constructor.
@@ -671,8 +681,9 @@ public sealed class MaterialRipple
         float focus = _focusRing.Value;
         if (focus > 0)
         {
-            PushShapeClip(canvas, bounds, radii, polygon);
-            DrawFocusRing(canvas, bounds, radii, focus, polygon);
+            CornerRadii ring = FocusRingShape is { } ringShape ? Clamp(ringShape(), size) : radii;
+            PushShapeClip(canvas, bounds, ring, polygon);
+            DrawFocusRing(canvas, bounds, ring, focus, polygon);
             canvas.PopClip();
         }
     }
@@ -690,13 +701,14 @@ public sealed class MaterialRipple
         canvas.PushClip(path);
     }
 
-    private static void DrawRipple(CanvasContext canvas, Color color, Size size, float target, PressState press)
+    private void DrawRipple(CanvasContext canvas, Color color, Size size, float target, PressState press)
     {
         float alpha = press.Alpha.Value;
         // Source: material3-ripple, ripple/RippleAnimation.kt, draw and getRippleStartRadius: the radius grows from 30 %
-        // of the surface's largest dimension to the target radius on the animated percentage, so a press starts at a
-        // visible size rather than at a point.
-        float start = MathF.Max(size.Width, size.Height) * StartRadiusRatio;
+        // of the largest dimension of the node the indication is on to the target radius on the animated percentage, so
+        // a press starts at a visible size rather than at a point.
+        float extent = !Bounded && UnboundedExtent > 0 ? UnboundedExtent : MathF.Max(size.Width, size.Height);
+        float start = extent * StartRadiusRatio;
         float radius = start + ((target - start) * Math.Clamp(press.RadiusPercent.Value, 0, 1));
         if (!(alpha > 0) || !(radius > 0))
             return;
