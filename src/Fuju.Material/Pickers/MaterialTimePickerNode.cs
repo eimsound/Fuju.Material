@@ -387,11 +387,13 @@ public sealed class MaterialTimePickerNode : Layout
                 return;
             CommitWheelTime(_hourScroll!.SelectedIndex, index);
         };
-        MaterialScrollFieldNode hours = _hourScrollField = MaterialUI.ScrollField(_hourScroll, HourWheelLabel, "Hour")
-            .Width(MaterialTimePickerTokens.TimeSegmentWidth).TestId("time-picker-scroll-hour");
+        MaterialScrollFieldNode hours = _hourScrollField = MaterialUI.ScrollField(_hourScroll, HourWheelLabel, "Hour",
+                MaterialTimePickerTokens.ScrollFieldItemHeight, MaterialTimePickerTokens.ScrollFieldHeight)
+            .Width(MaterialTimePickerTokens.ScrollFieldWidth).TestId("time-picker-scroll-hour");
         MaterialScrollFieldNode minutes = _minuteScrollField =
-            MaterialUI.ScrollField(_minuteScroll, index => FormatDigits(index, 2), "Minute")
-            .Width(MaterialTimePickerTokens.TimeSegmentWidth).TestId("time-picker-scroll-minute");
+            MaterialUI.ScrollField(_minuteScroll, index => FormatDigits(index, 2), "Minute",
+                MaterialTimePickerTokens.ScrollFieldItemHeight, MaterialTimePickerTokens.ScrollFieldHeight)
+            .Width(MaterialTimePickerTokens.ScrollFieldWidth).TestId("time-picker-scroll-minute");
         Node side = _24
             ? BuildScrollToggle(MaterialTimePickerDisplayMode.Input)
             : Column(
@@ -399,8 +401,8 @@ public sealed class MaterialTimePickerNode : Layout
                 BuildScrollToggle(MaterialTimePickerDisplayMode.Input)).Gap(16);
         Node body = Row(hours,
                 Stack(Text(":").TextStyle(MaterialTypography.DisplayLarge).TextAlign(TextAlignment.Center))
-                    .Width(MaterialTimePickerTokens.DisplaySeparatorWidth)
-                    .Height(MaterialScrollFieldNode.ItemHeight * MaterialScrollFieldNode.VisibleOptions)
+                    .Width(MaterialTimePickerTokens.ScrollSeparatorWidth)
+                    .Height(MaterialTimePickerTokens.ScrollFieldHeight)
                     .AlignItems(Align.Center)
                     .TestId("time-picker-scroll-separator"),
                 minutes,
@@ -423,8 +425,8 @@ public sealed class MaterialTimePickerNode : Layout
         return hour == 0 ? 11 : hour - 1;
     }
 
-    private string HourWheelLabel(int index) =>
-        _24 ? FormatDigits(index, 2) : FormatDigits(index + 1, 1);
+    // Source: TimeScrollImpl draws each hour with ScrollFieldDefaults.Item, which formats it with two digits on either clock.
+    private string HourWheelLabel(int index) => FormatDigits(_24 ? index : index + 1, 2);
 
     /// <summary>Writes a wheel pair back as the picker's time, keeping the period the wheels do not show.</summary>
     private void CommitWheelTime(int hourIndex, int minute)

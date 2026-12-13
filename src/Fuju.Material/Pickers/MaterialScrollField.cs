@@ -2,6 +2,7 @@ using Fuju.Accessibility;
 using Fuju.Animation;
 using Fuju.Input;
 using Fuju.Platform;
+using Fuju.Styling;
 using Fuju.Theming;
 using static Fuju.UI;
 
@@ -13,8 +14,11 @@ namespace Fuju.Material;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The options repeat, so a wheel turns past its last option into its first without a seam; the selected one sits on the centre
-/// line and its neighbours fade with distance from it.
+/// The options repeat, so a wheel turns past its last option into its first without a seam. The field is a
+/// <c>surfaceContainerLowest</c> container with large corners; the option on the centre line is selected, drawn in
+/// <c>onSurface</c> and growing from display medium to emphasized display large, while the others are drawn in <c>outline</c>,
+/// as <c>ScrollFieldDefaults.Item</c> draws them, both changes on the fast spatial spring. A selected option taller than its slot
+/// overlaps its neighbours rather than being cut.
 /// </para>
 /// <para>
 /// Ours: ScrollField.kt is a pager with a snap spec per drag; this keeps an unrolled fractional position over a repeating list and
@@ -30,13 +34,31 @@ namespace Fuju.Material;
 public sealed class MaterialScrollFieldNode : Layout
 {
     /// <summary>
-    /// How tall one option is. Ours: 40 dp fits three rows in the reference's 120 dp <c>ScrollFieldHeight</c>;
-    /// <c>ScrollFieldDefaults.ItemHeight</c> is 52 dp, which shows about two and a quarter rows.
+    /// How tall one option's slot is, which is also the distance between the centres of two options: 52 dp, which leaves a 16 dp
+    /// gap between the default items.
     /// </summary>
-    public const float ItemHeight = 40; // Source: ScrollFieldHeight 120 dp from ScrollField.kt; the slot height is ours.
+    public const float ItemHeight = 52; // Source: ScrollFieldDefaults.ItemHeight in ScrollField.kt.
 
-    /// <summary>How many options are visible: the three 40 dp rows that fill the reference's 120 dp field.</summary>
-    public const int VisibleOptions = 3;
+    /// <summary>
+    /// How tall the field is unless the caller sizes it: 120 dp, which shows the selected option with the ones above and below it
+    /// partly visible.
+    /// </summary>
+    public const float FieldHeight = 120; // Source: ScrollFieldDefaults.ScrollFieldHeight in ScrollField.kt.
+
+    // Source: ScrollFieldDefaults.Item: the text style is lerp(displayMedium, displayLargeEmphasized, selectionFraction).
+    private static readonly TextStyle Unselected = new(FontFamily.System, 45, 52);
+    private static readonly TextStyle Selected = new(FontFamily.System, 57, 64, 500);
+
+    // Source: ScrollFieldDefaults.colors: outline for the options that are not selected, onSurface for the selected one, both
+    // animated with MotionScheme.fastSpatialSpec.
+    private static readonly Style UnselectedLabel = MaterialStyle.Freeze(new Style().Foreground(MaterialColors.Outline)
+        .Transition(StyleProperties.Foreground, MaterialMotion.SpatialFast));
+    private static readonly Style SelectedLabel = MaterialStyle.Freeze(new Style().Foreground(MaterialColors.OnSurface)
+        .Transition(StyleProperties.Foreground, MaterialMotion.SpatialFast));
+
+    // Source: ScrollFieldDefaults.colors and shape: a surfaceContainerLowest container with ShapeDefaults.Large corners.
+    private static readonly Style Container = MaterialStyle.Freeze(new Style().Background(MaterialColors.SurfaceContainerLowest)
+        .CornerRadius(MaterialCorners.Large));
 
     // Source: SnapFlingBehavior.kt, MinFlingVelocityDp: 400 dp/s; slower, the pager lands on the closest page.
     private const float MinFlingVelocity = 400;
@@ -53,6 +75,10 @@ public sealed class MaterialScrollFieldNode : Layout
 
     private readonly Func<int, string> _label;
     private readonly TextNode[] _labels;
+    private readonly int[] _labelOptions;
+    private readonly bool[] _labelSelected;
+    private readonly Animated<float>?[] _selection;
+    private readonly float[] _laidFractions;
     private readonly Spring _flingSnap;
     private readonly Spring _pageSnap;
     private readonly long[] _sampleTicks = new long[SampleCapacity];
@@ -73,7 +99,7 @@ public sealed class MaterialScrollFieldNode : Layout
     private int _sampleCount;
     private float _shown;
 
-    internal MaterialScrollFieldNode(MaterialScrollFieldState state, Func<int, string> label, float itemHeight,
+    internal MaterialScrollFieldNode(MaterialScrollFieldState state, Func<int, string> label, float itemHeight, float height,
         string accessibleName)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -81,7 +107,10 @@ public sealed class MaterialScrollFieldNode : Layout
         ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
         State = state;
         _label = label;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(itemHeight);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
         ItemSize = itemHeight;
+        Height = height;
         // Source: PagerDefaults.flingBehavior, the VerticalPager default ScrollField.kt keeps: snapAnimationSpec
         // spring(stiffness = StiffnessMediumLow (400), visibilityThreshold = 1 px), DampingRatioNoBouncy (1).
         _flingSnap = new Spring(400, 1, 1 / itemHeight);
@@ -90,12 +119,22 @@ public sealed class MaterialScrollFieldNode : Layout
         _pageSnap = new Spring(1500, 1, 0.01f / itemHeight);
         _quiet = new ScrollQuiet(this);
         _shown = MathF.Round(state.TargetPosition);
-        _labels = new TextNode[(VisibleOptions * 2) + 1];
-        for (int i = 0; i < _labels.Length; i++)
+        // One label per option that can show at once, the selected one's taller text included, each kept by its option for as
+        // long as the option shows, so that its selection animates with it as the wheel turns.
+        int count = (2 * Reach) + 1;
+        _labels = new TextNode[count];
+        _labelOptions = new int[count];
+        _labelSelected = new bool[count];
+        _selection = new Animated<float>?[count];
+        _laidFractions = new float[count];
+        for (int i = 0; i < count; i++)
         {
-            _labels[i] = Text(string.Empty).TextStyle(MaterialTypography.DisplaySmall).MaxLines(1);
+            _labels[i] = Text(string.Empty).TextStyle(MaterialTypography.DisplayMedium).MaxLines(1).Style(UnselectedLabel);
+            _labelOptions[i] = int.MinValue;
             AddChild(_labels[i]);
         }
+
+        this.Style(Container);
 
         this.AccessibleName(accessibleName).Role(SemanticRole.SpinButton).Focusable();
         this.Draggable(OnDrag);
@@ -112,6 +151,11 @@ public sealed class MaterialScrollFieldNode : Layout
     /// <summary>How tall one option is.</summary>
     public float ItemSize { get; }
 
+    /// <summary>How tall the field is.</summary>
+    public float Height { get; }
+
+    /// <summary>How many options either side of the centre can show, the selected one's taller text spilling into them.</summary>
+    private int Reach => (int)MathF.Ceiling(((Height / 2) + (Selected.LineHeight / 2)) / ItemSize);
     /// <summary>Lays the wheel out again, so the numbers it shows are the ones it holds.</summary>
     internal void Relayout() => InvalidateLayout();
 
@@ -124,6 +168,12 @@ public sealed class MaterialScrollFieldNode : Layout
         _clock = WindowHost?.Clock;
         _position = Animated.Create(MathF.Round(State.TargetPosition), _clock);
         _shown = MathF.Round(State.TargetPosition);
+        for (int i = 0; i < _labels.Length; i++)
+        {
+            _selection[i] = Animated.Create(_labelSelected[i] ? 1f : 0f, _clock);
+            _labelOptions[i] = int.MinValue;
+        }
+
         // A wheel put back into the tree keeps the labels of the layout it left; laying it out here is what puts the
         // option it was asked for on the centre line.
         InvalidateLayout();
@@ -141,6 +191,12 @@ public sealed class MaterialScrollFieldNode : Layout
         _effect = null;
         _position?.Stop();
         _position = null;
+        for (int i = 0; i < _selection.Length; i++)
+        {
+            _selection[i]?.Stop();
+            _selection[i] = null;
+        }
+
         _clock?.Remove(_quiet);
         _clock = null;
         _dragging = _scrolling = _ownsGesture = _ownsMomentum = false;
@@ -155,6 +211,16 @@ public sealed class MaterialScrollFieldNode : Layout
     {
         if (_position is null || !IsMounted)
             return;
+        // A selection on its way in or out changes its label's size, which the layout sets.
+        bool selecting = false;
+        for (int i = 0; i < _selection.Length; i++)
+        {
+            if (_selection[i] is { } selection && selection.Value != _laidFractions[i])
+                selecting = true;
+        }
+
+        if (selecting)
+            InvalidateLayout();
         float value = _position.Value;
         // A wheel whose value is not a number has nothing to show and nothing to settle: it neither lays out nor spins.
         if (!float.IsFinite(value))
@@ -466,9 +532,8 @@ public sealed class MaterialScrollFieldNode : Layout
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        float height = ItemSize * VisibleOptions;
         float width = constraints.HasBoundedWidth ? constraints.MaxWidth : ItemSize * 2;
-        Size size = constraints.Constrain(new Size(width, height));
+        Size size = constraints.Constrain(new Size(width, Height));
         float centre = size.Height / 2;
         // Laying out is what makes the wheel show what it holds: a wheel asked for another option while it was away from the tree
         // cannot have animated to it, so it takes the option here, and one that is still moving lays out where it has reached.
@@ -487,36 +552,63 @@ public sealed class MaterialScrollFieldNode : Layout
             if (float.IsFinite(animation.Value))
                 _shown = animation.Value;
         }
-        int first = (int)MathF.Floor(_shown);
-        for (int i = 0; i < children.Count; i++)
+
+        // Source: ScrollFieldImpl: the selected page is the pager's currentPage, the one nearest the centre line.
+        int selected = (int)MathF.Round(_shown);
+        int reach = Reach;
+        for (int option = selected - reach; option <= selected + reach; option++)
         {
-            LayoutChild child = children[i];
-            // Each label is the option that sits where that label's slot is, so the wheel is a window onto the list.
-            int option = first + (i - (VisibleOptions - 1));
-            if (child.Node is TextNode text)
+            int slot = ((option % _labels.Length) + _labels.Length) % _labels.Length;
+            LayoutChild child = children[slot];
+            TextNode text = _labels[slot];
+            bool isSelected = option == selected;
+            Animated<float>? selection = _selection[slot];
+            if (_labelOptions[slot] != option)
             {
+                // A label taken by an option coming into view starts as that option is, rather than animating from the last one.
+                _labelOptions[slot] = option;
                 string label = _label(((option % State.ItemCount) + State.ItemCount) % State.ItemCount);
                 if (!string.Equals(text.Content, label, StringComparison.Ordinal))
                     text.Content = label;
+                selection?.SnapTo(isSelected ? 1 : 0);
+                _labelSelected[slot] = isSelected;
+                text.Style(isSelected ? SelectedLabel : UnselectedLabel);
+            }
+            else if (_labelSelected[slot] != isSelected)
+            {
+                _labelSelected[slot] = isSelected;
+                text.Style(isSelected ? SelectedLabel : UnselectedLabel);
+                _ = selection?.AnimateTo(isSelected ? 1 : 0, MaterialMotion.SpatialFast);
             }
 
-            Size measured = child.Measure(Constraints.Loose(new Size(size.Width, ItemSize)));
+            // Source: ScrollFieldDefaults.Item: the fraction is coerced to 0..1 before the styles are lerped, so the spring's
+            // overshoot shows only in the colour.
+            float raw = selection?.Value ?? (isSelected ? 1 : 0);
+            _laidFractions[slot] = raw;
+            float fraction = Math.Clamp(raw, 0, 1);
+            text.FontSize(Lerp(Unselected.Size, Selected.Size, fraction))
+                .LineHeight(Lerp(Unselected.LineHeight, Selected.LineHeight, fraction))
+                .FontWeight((int)MathF.Round(Lerp(Unselected.Weight, Selected.Weight, fraction)));
+
+            // Source: ScrollFieldImpl, wrapContentHeight(unbounded = true): a selected option taller than its slot stays centred
+            // in it and overlaps its neighbours.
+            Size measured = child.Measure(Constraints.Loose(new Size(size.Width, float.PositiveInfinity)));
             float y = centre + ((option - _shown) * ItemSize) - (measured.Height / 2);
             child.Place((size.Width - measured.Width) / 2, y);
-            // Options fade with their distance from the centre line, as ScrollField's rows do.
-            float distance = MathF.Abs(option - _shown);
-            child.Node.Opacity(Math.Clamp(1 - (distance * 0.45f), 0, 1));
         }
 
         return size;
     }
+
+    private static float Lerp(float from, float to, float fraction) => from + ((to - from) * fraction);
 
     /// <summary>A field of options, snapping to the one under its centre.</summary>
     /// <param name="state">The field's position, which the caller keeps to read the selected option.</param>
     /// <param name="label">The text of an option.</param>
     /// <param name="accessibleName">The field's accessible name.</param>
     /// <param name="itemHeight">How tall one option is; <see cref="ItemHeight"/> when omitted.</param>
+    /// <param name="height">How tall the field is; <see cref="FieldHeight"/> when omitted.</param>
     internal static MaterialScrollFieldNode Create(MaterialScrollFieldState state, Func<int, string> label,
-        string accessibleName, float itemHeight = ItemHeight) =>
-        new(state, label, itemHeight, accessibleName);
+        string accessibleName, float itemHeight = ItemHeight, float height = FieldHeight) =>
+        new(state, label, itemHeight, height, accessibleName);
 }

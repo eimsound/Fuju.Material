@@ -468,5 +468,80 @@ public sealed class MaterialScrollFieldTests
         Assert.IsTrue(strip.ScrollOffset.X > 0, "a mostly sideways gesture scrolls the strip");
         Assert.AreEqual(30f, state.Position, 0.01f, "and leaves the wheel alone");
     }
+
+    /// <summary>The label showing an option, wherever the wheel has put it.</summary>
+    private static TextNode LabelOf(Node wheel, string text)
+    {
+        foreach (Node child in wheel.Children)
+        {
+            if (child is TextNode label && label.Content == text && label.Bounds.Bottom > 0 && label.Bounds.Y < wheel.Bounds.Height)
+                return label;
+        }
+
+        throw new AssertFailedException($"No label shows {text}.");
+    }
+
+    [TestMethod]
+    public void TheSelectedOptionIsLargerAndInOnSurfaceAndTheOthersInOutline()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialScrollFieldState(60, 30);
+        MaterialScrollFieldNode field = null!;
+        using var ui = UITest.Mount(
+            () => Stack(field = MaterialUI.ScrollField(state, i => $"{i:00}", "Minute")).Width(140).Padding(10)
+                .Theme(MaterialTheme.Light),
+            new Size(200, 200));
+        ui.RunUntilIdle();
+
+        Assert.AreEqual(MaterialScrollFieldNode.FieldHeight, field.Bounds.Height, 0.01f, "the field is 120 tall by default");
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerLowest), field.ResolvedColors.Background,
+            "on a surfaceContainerLowest container");
+        TextNode selected = LabelOf(field, "30");
+        TextNode below = LabelOf(field, "31");
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.OnSurface), selected.ResolvedColors.Foreground);
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.Outline), below.ResolvedColors.Foreground);
+        Assert.AreEqual(64f, selected.Bounds.Height, 0.5f, "the selected option is emphasized display large, taller than its slot");
+        Assert.AreEqual(52f, below.Bounds.Height, 0.5f, "its neighbours display medium");
+        Assert.AreEqual(1f, below.GroupOpacity, 0.001f, "and they do not fade with distance");
+        Assert.AreEqual(field.ItemSize, (below.Bounds.Y + (below.Bounds.Height / 2)) - (selected.Bounds.Y + (selected.Bounds.Height / 2)),
+            0.5f, "each option a slot below the last, centred in it");
+
+        // The option that comes to the centre takes the selected look, and keeps the label it had while it came.
+        field.Focus();
+        ui.RunUntilIdle();
+        ui.Press(NamedKey.ArrowDown);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreSame(below, LabelOf(field, "31"), "an option keeps its label as the wheel turns");
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.OnSurface), below.ResolvedColors.Foreground);
+        Assert.AreEqual(64f, below.Bounds.Height, 0.5f);
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.Outline), selected.ResolvedColors.Foreground,
+            "and the one that left it goes back to outline");
+        Assert.AreEqual(52f, selected.Bounds.Height, 0.5f);
+    }
+
+    [TestMethod]
+    public void ANewSelectionGrowsOnTheFastSpatialSpring()
+    {
+        AppTheme.ReducesMotion = false;
+        var state = new MaterialScrollFieldState(60, 30);
+        MaterialScrollFieldNode field = null!;
+        using var ui = UITest.Mount(
+            () => Stack(field = MaterialUI.ScrollField(state, i => $"{i:00}", "Minute")).Width(140).Padding(10)
+                .Theme(MaterialTheme.Light),
+            new Size(200, 200));
+        ui.RunUntilIdle();
+
+        // Move the wheel just past half an option, where the next one becomes the selected one, and hold it there.
+        Gesture(ui, field, 0, ScrollPhase.Began);
+        Gesture(ui, field, field.ItemSize * 0.6f, ScrollPhase.Changed);
+        TextNode next = LabelOf(field, "31");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        float early = next.Bounds.Height;
+        Assert.IsTrue(early > 52.5f && early < 63.5f, $"the new selection grows over frames rather than at once: {early}");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+        Assert.AreEqual(64f, next.Bounds.Height, 0.5f, "and settles at the selected size");
+        Gesture(ui, field, 0, ScrollPhase.Ended);
+    }
 }
 
