@@ -1,5 +1,5 @@
-// Adapted from androidx.graphics:graphics-shapes 1.0.1 (PolygonMeasure.kt, FloatMapping.kt), Copyright 2023-2024 The
-// Android Open Source Project, Apache License 2.0. Material3 1.5.0 pins androidx.graphics:graphics-shapes:1.0.1.
+// Adapted from androidx.graphics:graphics-shapes 1.0.1 (PolygonMeasure.kt), Copyright 2023-2024 The Android Open Source
+// Project, Apache License 2.0. Material3 1.5.0 pins androidx.graphics:graphics-shapes:1.0.1.
 
 using static Fuju.Material.MaterialPolygonMath;
 
@@ -11,23 +11,42 @@ namespace Fuju.Material;
 /// </summary>
 internal sealed class MaterialMeasuredPolygon
 {
-    private MaterialMeasuredPolygon(MaterialMeasuredFeature[] features, MaterialMeasuredCubic[] cubics)
+    private readonly IMaterialMeasurer _measurer;
+
+    // Source: PolygonMeasure.kt, MeasuredPolygon's constructor: a curve that covers no more than DistanceEpsilon of the
+    // outline is left out, and the last piece is ended at 1.
+    private MaterialMeasuredPolygon(IMaterialMeasurer measurer, MaterialMeasuredFeature[] features,
+        List<MaterialPolygonCubic> cubics, float[] outlineProgress)
     {
+        _measurer = measurer;
         Features = features;
-        Cubics = cubics;
+        List<MaterialMeasuredCubic> measured = [];
+        float start = 0;
+        for (int i = 0; i < cubics.Count; i++)
+        {
+            if (outlineProgress[i + 1] - outlineProgress[i] > DistanceEpsilon)
+            {
+                measured.Add(new MaterialMeasuredCubic(measurer, cubics[i], start, outlineProgress[i + 1]));
+                start = outlineProgress[i + 1];
+            }
+        }
+
+        if (measured.Count > 0)
+            measured[^1].EndOutlineProgress = 1;
+        Cubics = measured;
     }
 
-    /// <summary>The corners and edges with the progress at which each sits.</summary>
+    /// <summary>The corners with the progress at which each sits.</summary>
     internal IReadOnlyList<MaterialMeasuredFeature> Features { get; }
 
     /// <summary>The outline's pieces, in order, each with the progress range it covers.</summary>
     internal IReadOnlyList<MaterialMeasuredCubic> Cubics { get; }
 
     /// <summary>
-    /// Measures a polygon: its curves are laid end to end, their lengths (as the measurer counts them) become the outline's
-    /// progress, and each corner is placed at the middle of the curve that represents it.
+    /// Measures a polygon, from <c>measurePolygon</c>: its features' curves are laid end to end, their measures become the
+    /// outline's progress, and each corner is placed at the middle of its middle curve.
     /// </summary>
-    internal static MaterialMeasuredPolygon Measure(MaterialPolygon polygon)
+    internal static MaterialMeasuredPolygon Measure(IMaterialMeasurer measurer, MaterialPolygon polygon)
     {
         ArgumentNullException.ThrowIfNull(polygon);
         List<MaterialPolygonCubic> cubics = [];
@@ -44,33 +63,20 @@ internal sealed class MaterialMeasuredPolygon
 
         var measures = new float[cubics.Count + 1];
         for (int i = 0; i < cubics.Count; i++)
-            measures[i + 1] = measures[i] + MaterialLengthMeasurer.Instance.Measure(cubics[i]);
+            measures[i + 1] = measures[i] + measurer.Measure(cubics[i]);
         float total = measures[^1];
         var progress = new float[measures.Length];
         for (int i = 0; i < measures.Length; i++)
             progress[i] = total > 0 ? measures[i] / total : 0;
 
-        List<MaterialMeasuredCubic> measured = [];
-        float start = 0;
-        for (int i = 0; i < cubics.Count; i++)
+        var features = new MaterialMeasuredFeature[featureCubics.Count];
+        for (int i = 0; i < features.Length; i++)
         {
-            if (progress[i + 1] - progress[i] <= DistanceEpsilon)
-                continue;
-            measured.Add(new MaterialMeasuredCubic(cubics[i], start, progress[i + 1]));
-            start = progress[i + 1];
+            int index = featureCubics[i].Index;
+            features[i] = new MaterialMeasuredFeature((progress[index] + progress[index + 1]) / 2, featureCubics[i].Feature);
         }
 
-        if (measured.Count > 0)
-            measured[^1].EndOutlineProgress = 1;
-
-        List<MaterialMeasuredFeature> features = [];
-        foreach ((MaterialPolygonFeature feature, int index) in featureCubics)
-        {
-            float at = PositiveModulo((progress[index] + progress[index + 1]) / 2, 1);
-            features.Add(new MaterialMeasuredFeature(at, feature, MaterialFeatureMapping.Representative(feature)));
-        }
-
-        return new MaterialMeasuredPolygon([.. features], [.. measured]);
+        return new MaterialMeasuredPolygon(measurer, features, cubics, progress);
     }
 
     /// <summary>
@@ -103,6 +109,7 @@ internal sealed class MaterialMeasuredPolygon
             rotated.Add(Cubics[(i + targetIndex) % Cubics.Count].Cubic);
         rotated.Add(before.Cubic);
 
+        // The pieces keep the progress they had, moved back by the cut.
         var progress = new float[Cubics.Count + 2];
         progress[0] = 0;
         progress[^1] = 1;
@@ -112,35 +119,13 @@ internal sealed class MaterialMeasuredPolygon
             progress[i] = PositiveModulo(Cubics[cubicIndex].EndOutlineProgress - cutPoint, 1);
         }
 
-        // Re-measure the rotated outline so its pieces carry the progress they now cover.
-        var measures = new float[rotated.Count + 1];
-        for (int i = 0; i < rotated.Count; i++)
-            measures[i + 1] = measures[i] + MaterialLengthMeasurer.Instance.Measure(rotated[i]);
-        float total = measures[^1];
-        List<MaterialMeasuredCubic> measured = [];
-        float start = 0;
-        for (int i = 0; i < rotated.Count; i++)
-        {
-            float end = total > 0 ? measures[i + 1] / total : 0;
-            if (end - start > Tolerance)
-            {
-                measured.Add(new MaterialMeasuredCubic(rotated[i], start, end));
-                start = end;
-            }
-        }
+        var features = new MaterialMeasuredFeature[Features.Count];
+        for (int i = 0; i < features.Length; i++)
+            features[i] = new MaterialMeasuredFeature(PositiveModulo(Features[i].Progress - cutPoint, 1), Features[i].Feature);
 
-        if (measured.Count > 0)
-            measured[^1].EndOutlineProgress = 1;
-
-        List<MaterialMeasuredFeature> features = [];
-        foreach (MaterialMeasuredFeature feature in Features)
-            features.Add(new MaterialMeasuredFeature(PositiveModulo(feature.Progress - cutPoint, 1), feature.Feature,
-                feature.Point));
-
-        return new MaterialMeasuredPolygon([.. features], [.. measured]);
+        return new MaterialMeasuredPolygon(_measurer, features, rotated, progress);
     }
 
     /// <summary>A progress wrapped into [0, 1), from the reference's <c>positiveModulo</c>.</summary>
     internal static float PositiveModulo(float value, int modulo) => ((value % modulo) + modulo) % modulo;
 }
-

@@ -1,4 +1,4 @@
-// Adapted from androidx.graphics:graphics-shapes 1.0.1 (FloatMapping.kt), Copyright 2023-2024 The Android
+// Adapted from androidx.graphics:graphics-shapes 1.0.1 (PolygonMeasure.kt), Copyright 2023-2024 The Android
 // Open Source Project, Apache License 2.0.
 
 namespace Fuju.Material;

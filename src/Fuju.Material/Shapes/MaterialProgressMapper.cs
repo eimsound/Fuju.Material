@@ -14,14 +14,14 @@ internal sealed class MaterialProgressMapper
     private readonly float[] _from;
     private readonly float[] _to;
 
+    // Source: FloatMapping.kt, DoubleMapper: the pairs are kept in the order they are given.
     internal MaterialProgressMapper(IReadOnlyList<(float From, float To)> mappings)
     {
         ArgumentNullException.ThrowIfNull(mappings);
-        if (mappings.Count < 2)
-            throw new ArgumentException("A mapping needs at least two pinned points.", nameof(mappings));
+        if (mappings.Count < 1)
+            throw new ArgumentException("A mapping needs a pinned point.", nameof(mappings));
         _from = [.. mappings.Select(entry => entry.From)];
         _to = [.. mappings.Select(entry => entry.To)];
-        Array.Sort(_from, _to);
         Validate(_from);
         Validate(_to);
     }
@@ -52,20 +52,16 @@ internal sealed class MaterialProgressMapper
         return MaterialMeasuredPolygon.PositiveModulo(yValues[start] + (sizeY * position), 1);
     }
 
-    /// <summary>Checks the pinned points rise with at most one wrap, which is what makes the interpolation one-to-one.</summary>
+    // Source: FloatMapping.kt, validateProgress.
     private static void Validate(float[] values)
     {
-        float previous = values[^1];
         int wraps = 0;
-        foreach (float value in values)
+        for (int i = 0; i < values.Length; i++)
         {
-            if (value < 0 || value >= 1)
-                throw new ArgumentOutOfRangeException(nameof(values), "A mapping's progress stays within [0, 1).");
-            if (MaterialFeatureMapping.ProgressDistance(value, previous) <= MaterialPolygonMath.Tolerance)
-                throw new ArgumentException("A mapping repeats a progress.", nameof(values));
-            if (value < previous && ++wraps > 1)
+            if (values[i] is < 0 or > 1)
+                throw new ArgumentOutOfRangeException(nameof(values), "A mapping's progress stays within [0, 1].");
+            if (i > 0 && values[i] < values[i - 1] && ++wraps > 1)
                 throw new ArgumentException("A mapping wraps more than once.", nameof(values));
-            previous = value;
         }
     }
 }

@@ -9,12 +9,13 @@ namespace Fuju.Material;
 
 /// <summary>
 /// Morphs one <see cref="MaterialPolygon"/> into another, from the reference's <c>Morph</c>: the two outlines' corners are
-/// paired up, each shape's curves are cut wherever the other's need a partner, and the paired curves are interpolated.
+/// paired up in order round the outlines, each shape's curves are cut wherever the other's need a partner, and the paired curves are interpolated.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Two polygons rarely have the same number of curves, so morphing is mostly about deciding which part of one answers to
-/// which part of the other: corners are paired by proximity, keeping convex with convex, and the space between them is
+/// which part of the other: corners are paired with the nearest that keeps their order, convex with convex, and the space
+/// between them is
 /// interpolated by <see cref="MaterialProgressMapper"/>. Curves are then cut at the points where their partners end, which is
 /// what makes the two lists line up one to one.
 /// </para>
@@ -133,8 +134,9 @@ public sealed class MaterialPolygonMorph
     /// </summary>
     private static (MaterialPolygonCubic From, MaterialPolygonCubic To)[] Match(MaterialPolygon start, MaterialPolygon end)
     {
-        MaterialMeasuredPolygon first = MaterialMeasuredPolygon.Measure(start);
-        MaterialMeasuredPolygon second = MaterialMeasuredPolygon.Measure(end);
+        // Source: Morph.kt, match: each shape is measured by angle about its own centre.
+        MaterialMeasuredPolygon first = MaterialMeasuredPolygon.Measure(new MaterialAngleMeasurer(start.Center), start);
+        MaterialMeasuredPolygon second = MaterialMeasuredPolygon.Measure(new MaterialAngleMeasurer(end.Center), end);
         MaterialProgressMapper mapper = MaterialFeatureMapping.Map(first.Features, second.Features);
 
         float cutPoint = mapper.Map(0);

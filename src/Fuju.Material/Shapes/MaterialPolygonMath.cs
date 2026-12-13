@@ -12,9 +12,6 @@ internal static class MaterialPolygonMath
     /// <summary>How close two positions along an outline have to be to count as one.</summary>
     internal const float AngleEpsilon = 1e-6f; // Source: graphics-shapes Utils.kt, AngleEpsilon.
 
-    // Ours: the tolerance of the measuring and mapping code, which follows a later graphics-shapes than these constants.
-    internal const float Tolerance = AngleEpsilon;
-
     internal static float Distance(Point from, Point to) => Distance(from.X - to.X, from.Y - to.Y);
 
     internal static float Distance(float x, float y) => MathF.Sqrt((x * x) + (y * y));

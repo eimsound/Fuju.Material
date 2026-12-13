@@ -1,13 +1,11 @@
 // Adapted from androidx.graphics:graphics-shapes 1.0.1 (FeatureMapping.kt, FloatMapping.kt), Copyright 2023-2024 The Android
 // Open Source Project, Apache License 2.0. Material3 1.5.0 pins androidx.graphics:graphics-shapes:1.0.1.
 
-using static Fuju.Material.MaterialPolygonMath;
-
 namespace Fuju.Material;
 
 /// <summary>
-/// Pairs the corners of two outlines by where they sit on each shape, from the reference's <c>featureMapper</c>: the closest
-/// pairs are taken first, each corner is paired once, and no pair may make the mapping cross itself.
+/// Pairs the corners of two outlines, from the reference's <c>featureMapper</c>: each corner of the shape with fewer is
+/// given, in order round the outline, the nearest corner of the other that still leaves enough for the corners after it.
 /// </summary>
 internal static class MaterialFeatureMapping
 {
@@ -17,91 +15,84 @@ internal static class MaterialFeatureMapping
     {
         List<MaterialMeasuredFeature> cornersFirst = [.. first.Where(feature => feature.Feature.IsCorner)];
         List<MaterialMeasuredFeature> cornersSecond = [.. second.Where(feature => feature.Feature.IsCorner)];
-        return new MaterialProgressMapper(DoMapping(cornersFirst, cornersSecond));
+        if (cornersFirst.Count == 0 || cornersSecond.Count == 0)
+        {
+            // Source: FloatMapping.kt, DoubleMapper.Identity. Ours: used where a shape has no corner to pair; a
+            // RoundedPolygon always has one.
+            return new MaterialProgressMapper([(0, 0), (.5f, .5f)]);
+        }
+
+        List<MaterialMeasuredFeature> one, two;
+        if (cornersFirst.Count > cornersSecond.Count)
+        {
+            one = DoMapping(cornersSecond, cornersFirst);
+            two = cornersSecond;
+        }
+        else
+        {
+            one = cornersFirst;
+            two = DoMapping(cornersFirst, cornersSecond);
+        }
+
+        var mapping = new (float From, float To)[Math.Min(one.Count, two.Count)];
+        for (int i = 0; i < mapping.Length; i++)
+            mapping[i] = (one[i].Progress, two[i].Progress);
+        return new MaterialProgressMapper(mapping);
     }
 
-    /// <summary>The point that stands for a feature, from <c>featureRepresentativePoint</c>: the middle of its curve.</summary>
-    internal static Point Representative(MaterialPolygonFeature feature) => new(
-        (feature.Cubics[0].Anchor0.X + feature.Cubics[^1].Anchor1.X) / 2,
-        (feature.Cubics[0].Anchor0.Y + feature.Cubics[^1].Anchor1.Y) / 2);
-
-    private static (float From, float To)[] DoMapping(
-        IReadOnlyList<MaterialMeasuredFeature> first, IReadOnlyList<MaterialMeasuredFeature> second)
+    // Source: FeatureMapping.kt, featureDistSquared: corners of different concavity are infinitely far apart, and the
+    // rest are as far apart as the middles of their chords.
+    private static float DistanceSquared(MaterialPolygonFeature first, MaterialPolygonFeature second)
     {
-        var candidates = new List<MaterialFeatureDistance>();
-        foreach (MaterialMeasuredFeature one in first)
+        if (first.IsCorner && second.IsCorner && first.Convex != second.Convex)
+            return float.MaxValue;
+        float dx = ((first.Cubics[0].Anchor0.X + first.Cubics[^1].Anchor1.X) / 2) -
+            ((second.Cubics[0].Anchor0.X + second.Cubics[^1].Anchor1.X) / 2);
+        float dy = ((first.Cubics[0].Anchor0.Y + first.Cubics[^1].Anchor1.Y) / 2) -
+            ((second.Cubics[0].Anchor0.Y + second.Cubics[^1].Anchor1.Y) / 2);
+        return (dx * dx) + (dy * dy);
+    }
+
+    // Source: FeatureMapping.kt, doMapping: the first pick is the nearest of all, and each later one the nearest among
+    // those after the last pick that leave one each for the features still to come.
+    private static List<MaterialMeasuredFeature> DoMapping(
+        List<MaterialMeasuredFeature> first, List<MaterialMeasuredFeature> second)
+    {
+        int m = first.Count, n = second.Count;
+        int start = Nearest(first[0], second, 0, n - 1);
+        List<MaterialMeasuredFeature> result = [second[start]];
+        int lastPicked = start;
+        for (int i = 1; i < m; i++)
         {
-            foreach (MaterialMeasuredFeature two in second)
+            int last = start - (m - i);
+            if (last <= lastPicked)
+                last += n;
+            int best = Nearest(first[i], second, lastPicked + 1, last);
+            result.Add(second[best % n]);
+            lastPicked = best;
+        }
+
+        return result;
+    }
+
+    private static int Nearest(MaterialMeasuredFeature feature, List<MaterialMeasuredFeature> among, int from, int to)
+    {
+        int best = from;
+        float nearest = float.PositiveInfinity;
+        for (int i = from; i <= to; i++)
+        {
+            float distance = DistanceSquared(feature.Feature, among[i % among.Count].Feature);
+            if (distance < nearest)
             {
-                // A convex corner only pairs with a convex one: a notch that morphed into a bump would turn the shape inside
-                // out on the way, so the reference refuses those pairs outright.
-                if (one.Feature.Convex != two.Feature.Convex)
-                    continue;
-                candidates.Add(new MaterialFeatureDistance(DistanceSquared(one.Point, two.Point), one, two));
+                nearest = distance;
+                best = i;
             }
         }
 
-        candidates.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
-
-        if (candidates.Count == 0)
-            return [(0, 0), (.5f, .5f)];
-        if (candidates.Count == 1)
-        {
-            float from = candidates[0].First.Progress, to = candidates[0].Second.Progress;
-            return [(from, to), (PositiveModulo(from + .5f), PositiveModulo(to + .5f))];
-        }
-
-        var mapping = new List<(float From, float To)>();
-        var usedFirst = new HashSet<MaterialMeasuredFeature>();
-        var usedSecond = new HashSet<MaterialMeasuredFeature>();
-        foreach (MaterialFeatureDistance candidate in candidates)
-            AddMapping(mapping, usedFirst, usedSecond, candidate.First, candidate.Second);
-
-        return mapping.Count >= 2 ? [.. mapping] : [(0, 0), (.5f, .5f)];
-    }
-
-    private static void AddMapping(List<(float From, float To)> mapping, HashSet<MaterialMeasuredFeature> usedFirst,
-        HashSet<MaterialMeasuredFeature> usedSecond, MaterialMeasuredFeature one, MaterialMeasuredFeature two)
-    {
-        if (usedFirst.Contains(one) || usedSecond.Contains(two))
-            return;
-
-        int index = mapping.FindIndex(entry => entry.From >= one.Progress);
-        int insertion = index < 0 ? mapping.Count : index;
-        int count = mapping.Count;
-        if (count >= 1)
-        {
-            (float beforeFrom, float beforeTo) = mapping[(insertion + count - 1) % count];
-            (float afterFrom, float afterTo) = mapping[insertion % count];
-            if (ProgressDistance(one.Progress, beforeFrom) < Tolerance ||
-                ProgressDistance(one.Progress, afterFrom) < Tolerance ||
-                ProgressDistance(two.Progress, beforeTo) < Tolerance ||
-                ProgressDistance(two.Progress, afterTo) < Tolerance)
-            {
-                return;
-            }
-
-            // The mapping may wrap once; a second crossing would make it ambiguous.
-            if (count > 1 && !ProgressInRange(two.Progress, beforeTo, afterTo))
-                return;
-        }
-
-        mapping.Insert(insertion, (one.Progress, two.Progress));
-        usedFirst.Add(one);
-        usedSecond.Add(two);
+        return best;
     }
 
     /// <summary>Whether a progress lies in a range that may wrap, from <c>progressInRange</c>.</summary>
     internal static bool ProgressInRange(float progress, float from, float to) =>
         to >= from ? progress >= from && progress <= to : progress >= from || progress <= to;
-
-    /// <summary>The distance between two progresses, which may wrap: 0.99 and 0.01 are 0.02 apart.</summary>
-    internal static float ProgressDistance(float first, float second)
-    {
-        float difference = MathF.Abs(first - second);
-        return MathF.Min(difference, 1 - difference);
-    }
-
-    private static float PositiveModulo(float value) => MaterialMeasuredPolygon.PositiveModulo(value, 1);
 }
-

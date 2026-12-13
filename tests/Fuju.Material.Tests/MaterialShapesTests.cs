@@ -351,6 +351,33 @@ public sealed class MaterialShapesTests
     }
 
     [TestMethod]
+    public void AMorphMeasuresItsShapesByAngleAboutTheirCentres()
+    {
+        // Source: graphics-shapes 1.0.1 Morph.kt, match: `MeasuredPolygon.measurePolygon(AngleMeasurer(p.centerX,
+        // p.centerY), p)`. A rectangle's four corners pair with the same four of a copy that has a fifth, off the
+        // middle of the right side; the rectangle's right side is cut where that corner's angle falls, a sixth of the
+        // way up from the middle (tan of the angle of (1.5, 0.25)), not where its distance along the outline would.
+        Point origin = new(0, 0);
+        var rectangle = new MaterialPolygon(
+            [new Point(1, .5f), new Point(-1, .5f), new Point(-1, -.5f), new Point(1, -.5f)],
+            MaterialCornerRounding.Unrounded, origin);
+        var house = new MaterialPolygon(
+            [new Point(1, .5f), new Point(-1, .5f), new Point(-1, -.5f), new Point(1, -.5f), new Point(1.5f, .25f)],
+            MaterialCornerRounding.Unrounded, origin);
+        var morph = new MaterialPolygonMorph(rectangle, house);
+
+        bool cutByAngle = false;
+        foreach (MaterialPolygonCubic cubic in morph.CubicsAt(0))
+            cutByAngle |= MathF.Abs(cubic.Anchor1.X - 1) < .001f && MathF.Abs(cubic.Anchor1.Y - (1f / 6)) < .01f;
+        Assert.IsTrue(cutByAngle, "the rectangle is cut at the angle of the other shape's extra corner");
+
+        bool reachesCorner = false;
+        foreach (MaterialPolygonCubic cubic in morph.CubicsAt(1))
+            reachesCorner |= MathF.Abs(cubic.Anchor1.X - 1.5f) < .001f && MathF.Abs(cubic.Anchor1.Y - .25f) < .001f;
+        Assert.IsTrue(reachesCorner, "and that cut becomes the corner");
+    }
+
+    [TestMethod]
     public void AMorphOfAShapeWithItselfIsThatShape()
     {
         var morph = new MaterialPolygonMorph(MaterialShapes.Sunny, MaterialShapes.Sunny);
