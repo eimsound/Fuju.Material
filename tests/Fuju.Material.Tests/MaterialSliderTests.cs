@@ -760,6 +760,33 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
+    public void ADisabledSliderTakesItsColoursFromTheSchemeInUse()
+    {
+        // Slider.kt, SliderDefaults.defaultSliderColors: OnSurface at 0.38 and 0.12, the handle's composited over surface.
+        Theme theme = MaterialTheme.Dynamic(Color.Hex(0x2E7D32), ThemeVariant.Light);
+        Color onSurface = theme.Get(MaterialColors.OnSurface);
+        Color surface = theme.Get(MaterialColors.Surface);
+        Assert.AreNotEqual(MaterialTheme.Light.Get(MaterialColors.OnSurface), onSurface, "the scheme has its own on-surface");
+        Signal<double> value = new(0.5);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(
+            () => Column(slider.Enabled(false)).Background(MaterialColors.Surface).Theme(theme), new Size(240, 80));
+        Rect bounds = UITest.BoundsOf(slider);
+        int row = (int)TrackMiddle(bounds);
+        int handle = (int)UITest.CenterOf(slider.Thumb).X;
+        Image shot = ui.Capture();
+        static Pixel Over(Color top, float opacity, Color bottom) => Pixel.Of(new Color(
+            (top.R * opacity) + (bottom.R * (1 - opacity)), (top.G * opacity) + (bottom.G * (1 - opacity)),
+            (top.B * opacity) + (bottom.B * (1 - opacity)), 1));
+        AssertSameColour(Over(onSurface, 0.38f, surface), shot[handle - 30, row], "the active track is on-surface at 38 percent");
+        AssertSameColour(Over(onSurface, 0.12f, surface), shot[handle + 30, row], "the inactive track at 12 percent");
+        AssertSameColour(Over(onSurface, 0.38f, surface), shot[handle, row], "and the handle at 38 percent over the surface");
+        // The handle is opaque: where it stands, nothing of what is under it shows, though it is drawn over the track's
+        // own row in the same colour as the 38 percent track would have over the surface.
+        AssertSameColour(Over(onSurface, 0.38f, surface), shot[handle, (int)bounds.Y + 4], "the handle is the same above the track");
+    }
+
+    [TestMethod]
     public void ArrowKeysStepFromTheMinimumAndNeverStickOrSkip()
     {
         // Slider.kt, slideOnKeyEvents: value ± range / (steps + 1), snapped to ticks counted from the range's start.

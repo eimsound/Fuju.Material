@@ -10,16 +10,43 @@ public static class MaterialSliderTokens
     /// <summary>Inactive track and stop marks: SliderTokens.InactiveTrackColor, secondary container.</summary>
     public static readonly ColorToken Inactive = ColorToken.DefineAlias(MaterialColors.SecondaryContainer, HighContrastRole.ButtonFace);
 
-    // Source: SliderTokens.kt disabled active track/handle opacity 0.38 and disabled inactive track/stop opacity 0.12,
-    // composited over surface. Fixed baseline colours keep the token opacity and map to GrayText in high contrast.
-    // As in other Material controls, a theme override of OnSurface does not alter these opacity-composited values.
-    /// <summary>The disabled active segment at 38 percent and the system GrayText role in high contrast.</summary>
-    public static readonly ColorToken DisabledActive = Disabled(0x1D1B20, 0xE6E0E9, 0.38f);
-    /// <summary>The disabled handle at 38 percent and the system GrayText role in high contrast.</summary>
-    public static readonly ColorToken DisabledHandle = Disabled(0x1D1B20, 0xE6E0E9, 0.38f);
-    /// <summary>The disabled inactive segment and stop marks at 12 percent and the system GrayText role in high contrast.</summary>
-    public static readonly ColorToken DisabledInactive = Disabled(0x1D1B20, 0xE6E0E9, 0.12f);
+    // Source: Slider.kt, SliderDefaults.defaultSliderColors: the disabled colours are the on-surface role at the
+    // SliderTokens opacities, 0.38 for the active track and the handle and 0.12 for the inactive track, and the handle's
+    // is composited over the surface, so the track does not show through it.
+    // A colour alias cannot carry an opacity, so each token is the on-surface role itself and <see cref="Resolve"/> applies
+    // the opacity where the slider paints; a theme's or a dynamic scheme's OnSurface carries through.
+    // Ours: in high contrast the three are the system GrayText role, opaque.
+    /// <summary>The disabled active segment's role, drawn at <see cref="DisabledActiveOpacity"/>; GrayText in high contrast.</summary>
+    public static readonly ColorToken DisabledActive = ColorToken.DefineAlias(MaterialColors.OnSurface, HighContrastRole.GrayText);
+    /// <summary>The disabled handle's role, drawn at <see cref="DisabledHandleOpacity"/> over the surface; GrayText in high contrast.</summary>
+    public static readonly ColorToken DisabledHandle = ColorToken.DefineAlias(MaterialColors.OnSurface, HighContrastRole.GrayText);
+    /// <summary>The disabled inactive segment's and stop marks' role, drawn at <see cref="DisabledInactiveOpacity"/>; GrayText in high contrast.</summary>
+    public static readonly ColorToken DisabledInactive = ColorToken.DefineAlias(MaterialColors.OnSurface, HighContrastRole.GrayText);
 
-    private static ColorToken Disabled(uint light, uint dark, float opacity) =>
-        ColorToken.Define(Color.Hex(light).WithAlpha(opacity), Color.Hex(dark).WithAlpha(opacity), HighContrastRole.GrayText);
+    /// <summary>The opacity of the disabled active track, from <c>SliderTokens.DisabledActiveTrackOpacity</c>.</summary>
+    public const float DisabledActiveOpacity = 0.38f;
+    /// <summary>The opacity of the disabled handle, from <c>SliderTokens.DisabledHandleOpacity</c>.</summary>
+    public const float DisabledHandleOpacity = 0.38f;
+    /// <summary>The opacity of the disabled inactive track, from <c>SliderTokens.DisabledInactiveTrackOpacity</c>.</summary>
+    public const float DisabledInactiveOpacity = 0.12f;
+
+    /// <summary>A disabled colour as the slider draws it in a theme: the role at its opacity, or opaque in high contrast.</summary>
+    internal static Color Resolve(Theme theme, ColorToken token, float opacity)
+    {
+        Color color = theme.Get(token);
+        return theme.Variant == ThemeVariant.HighContrast ? color : color.WithAlpha(color.A * opacity);
+    }
+
+    /// <summary>The disabled handle's colour: its role at its opacity over the surface, so it is opaque.</summary>
+    internal static Color ResolveHandle(Theme theme)
+    {
+        Color over = Resolve(theme, DisabledHandle, DisabledHandleOpacity);
+        Color surface = theme.Get(MaterialColors.Surface);
+        float a = over.A;
+        return new Color(
+            (over.R * a) + (surface.R * (1 - a)),
+            (over.G * a) + (surface.G * (1 - a)),
+            (over.B * a) + (surface.B * (1 - a)),
+            a + (surface.A * (1 - a)));
+    }
 }

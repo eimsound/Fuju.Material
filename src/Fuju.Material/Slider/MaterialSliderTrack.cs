@@ -110,8 +110,12 @@ internal sealed class MaterialSliderTrack : Node
         float origin = flipped ? length : 0;
         float centre = length / 2;
 
-        Color active = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledActive : MaterialSliderTokens.Active);
-        Color inactive = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledInactive : MaterialSliderTokens.Inactive);
+        Color active = context.IsDisabled
+            ? MaterialSliderTokens.Resolve(context.Theme, MaterialSliderTokens.DisabledActive, MaterialSliderTokens.DisabledActiveOpacity)
+            : context.Theme.Get(MaterialSliderTokens.Active);
+        Color inactive = context.IsDisabled
+            ? MaterialSliderTokens.Resolve(context.Theme, MaterialSliderTokens.DisabledInactive, MaterialSliderTokens.DisabledInactiveOpacity)
+            : context.Theme.Get(MaterialSliderTokens.Inactive);
 
         // Source: Slider.kt, TrackImpl: a gap is half the handle's width and the 6 dp space; a centred track has the
         // handle's half only on the side the handle is on, so the gap at the centre is the 6 dp alone, and a plain
@@ -183,8 +187,10 @@ internal sealed class MaterialSliderTrack : Node
         // end stop mark is, and so is the first of a centred or range track; a tick inside a gap is left out.
         if (steps > 0)
         {
-            Color activeTick = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledInactive : MaterialSliderTokens.Inactive);
-            Color inactiveTick = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledActive : MaterialSliderTokens.Active);
+            // Source: Slider.kt, defaultSliderColors: a tick on the active track takes the inactive track's colour and
+            // one on the inactive track the active track's.
+            Color activeTick = inactive;
+            Color inactiveTick = active;
             float centreGap = valueEnd > centre ? startGap : endGap;
             float handleGap = centered ? (valueEnd > centre ? endGap : startGap) : endGap;
             for (int i = 0; i <= steps + 1; i++)
@@ -201,7 +207,9 @@ internal sealed class MaterialSliderTrack : Node
             }
         }
 
-        Color handle = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledHandle : MaterialSliderTokens.Active);
+        Color handle = context.IsDisabled
+            ? MaterialSliderTokens.ResolveHandle(context.Theme)
+            : context.Theme.Get(MaterialSliderTokens.Active);
         // Each handle follows its own value, whichever side of the track right-to-left layout puts it on.
         if (PaintsFirst)
             PaintHandle(context, lowAlong, FirstNarrowed(), handle, region, metrics);
@@ -238,11 +246,11 @@ internal sealed class MaterialSliderTrack : Node
                 bool underHandle = MathF.Abs(lowAlong - middle) <= reach || MathF.Abs(highAlong - middle) <= reach;
                 // Ours: the reference has no inset icon, so its disabled ink follows the package's disabled content — the
                 // on-surface role at the 38 percent the disabled track and handle use, not the 12 percent of a track.
-                ColorToken ink = context.IsDisabled
-                    ? MaterialSliderTokens.DisabledActive
-                    : underFill || underHandle ? MaterialColors.OnPrimary : MaterialColors.OnSecondaryContainer;
+                Color ink = context.IsDisabled
+                    ? active
+                    : context.Theme.Get(underFill || underHandle ? MaterialColors.OnPrimary : MaterialColors.OnSecondaryContainer);
                 context.FillPath(inset, vertical ? new Point(across, left) : new Point(left, across),
-                    size / style.Size, context.Theme.Get(ink));
+                    size / style.Size, ink);
             }
         }
     }
