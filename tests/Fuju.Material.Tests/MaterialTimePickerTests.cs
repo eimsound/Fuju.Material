@@ -1062,16 +1062,19 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
-    public void EveryButtonOfEveryFormIsInsideThePickerAndTheDialog()
+    public void EveryFormPutsItsOneToggleAtTheStartOfTheDialogsActions()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false);
         using UITest ui = UITest.Mount(() => Column(Text("Open")), new Size(900, 700));
         MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
         (MaterialTimePickerDisplayMode Mode, string[] Toggles)[] forms =
         [
+            // Source: TimePickerDialogDefaults.DisplayModeToggle and ScrollDisplayModeToggle, one at a time; text input
+            // offers the form it came from.
             (MaterialTimePickerDisplayMode.Picker, ["Switch to text input mode"]),
-            (MaterialTimePickerDisplayMode.Input, ["Switch to clock mode", "Switch to scroll mode"]),
+            (MaterialTimePickerDisplayMode.Input, ["Switch to clock mode"]),
             (MaterialTimePickerDisplayMode.Scroll, ["Switch to text input mode"]),
+            (MaterialTimePickerDisplayMode.Input, ["Switch to scroll mode"]),
         ];
         foreach ((MaterialTimePickerDisplayMode mode, string[] toggles) in forms)
         {
@@ -1083,11 +1086,16 @@ public sealed class MaterialTimePickerTests
             ui.RunUntilIdle();
             Rect surface = UITest.BoundsOf(ui.FindByTestId("material-time-picker-dialog"));
             Rect picker = UITest.BoundsOf(session.Picker);
+            Rect cancel = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Cancel time").Node!);
+            string[] all = ["Switch to text input mode", "Switch to clock mode", "Switch to scroll mode"];
+            Assert.AreEqual(1, all.Count(name => !IsMissingAccessible(ui, SemanticRole.Button, name)), $"{mode}: one toggle");
             foreach (string name in toggles)
             {
                 Rect button = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, name).Node!);
-                Assert.IsTrue(Inside(button, picker), $"{mode}: {name} at {button.Left}..{button.Right} lies outside the picker at {picker.Left}..{picker.Right}");
                 Assert.IsTrue(Inside(button, surface), $"{mode}: {name} at {button.Left}..{button.Right} lies outside the dialog at {surface.Left}..{surface.Right}");
+                Assert.IsGreaterThanOrEqualTo(picker.Bottom - 0.5f, button.Top, $"{mode}: {name} is under the picker, in the actions");
+                Assert.AreEqual(cancel.Y + cancel.Height / 2, button.Y + button.Height / 2, 0.5f, $"{mode}: {name} shares the actions' row");
+                Assert.AreEqual(surface.Left + 24, button.Left, 0.5f, $"{mode}: {name} starts the row");
             }
             foreach (string name in new[] { "Cancel time", "Confirm time" })
             {
@@ -1095,6 +1103,34 @@ public sealed class MaterialTimePickerTests
                 Assert.IsTrue(Inside(button, surface), $"{mode}: {name} at {button.Left}..{button.Right} lies outside the dialog at {surface.Left}..{surface.Right}");
             }
         }
+        session.Dispose();
+    }
+
+    [TestMethod]
+    public void AWideWindowGivesTheClockDialogItsLandscapeForm()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false);
+        using UITest ui = UITest.Mount(() => Column(Text("Open")), new Size(900, 700));
+        MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
+        ui.RunUntilIdle();
+        Rect surface = UITest.BoundsOf(ui.FindByTestId("material-time-picker-dialog"));
+        Rect picker = UITest.BoundsOf(session.Picker);
+        Rect title = UITest.BoundsOf(ui.FindAllContainingText("Select Time").Single(n => n.Content == "Select Time"));
+        Rect confirm = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Confirm time").Node!);
+        Rect dial = UITest.BoundsOf(session.Picker.ClockFace);
+
+        Assert.IsGreaterThan(picker.Height, picker.Width, "the wide window gives the horizontal picker");
+        Assert.AreEqual(256f, dial.Height, "a tall enough window keeps ClockDialContainerSize");
+        // Source: TimePickerCustomLayout's landscape branch, at landMaxDialogHeight.
+        Assert.AreEqual(384f, surface.Height, "the landscape surface is landMaxDialogHeight tall here");
+        Assert.AreEqual(picker.Width + 48, surface.Width, "and the picker's width with contentPadding at either side");
+        Assert.AreEqual((24f, 24f), (title.X - surface.X, title.Y - surface.Y), "the title sits at (24, 24)");
+        Assert.AreEqual(24f, picker.X - surface.X, "the picker starts contentPadding in");
+        float actionsHeight = confirm.Height;
+        float remaining = surface.Height - (16 + picker.Height + 4 + actionsHeight + 8);
+        Assert.AreEqual(16 + remaining / 2, picker.Y - surface.Y, 1f, "the picker is centred in the room left");
+        Assert.AreEqual(picker.Bottom + 4 - 16 + remaining / 2, confirm.Y, 1f, "the actions sit under it, pulled up 16");
+        Assert.AreEqual(surface.Right - 24, confirm.Right, 0.5f, "the confirm button ends the actions");
         session.Dispose();
     }
 
@@ -1111,7 +1147,8 @@ public sealed class MaterialTimePickerTests
         Rect toggle = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Switch to text input mode").Node!);
         Assert.IsTrue(Inside(surface, window), $"the dialog at {surface.Top}..{surface.Bottom} lies outside the window");
         Assert.IsTrue(Inside(confirm, surface), $"Confirm at {confirm.Top}..{confirm.Bottom} lies outside the dialog at {surface.Top}..{surface.Bottom}");
-        Assert.IsTrue(toggle.Bottom <= confirm.Top + 0.5f, $"the form toggle at {toggle.Top}..{toggle.Bottom} runs into the actions at {confirm.Top}..{confirm.Bottom}; dialog {surface.Top}..{surface.Bottom}");
+        Assert.IsTrue(Inside(toggle, surface), $"the form toggle at {toggle.Top}..{toggle.Bottom} lies outside the dialog at {surface.Top}..{surface.Bottom}");
+        Assert.IsTrue(toggle.Right <= confirm.Left, "the toggle keeps to the start of the actions, clear of the buttons");
         session.Dispose();
     }
 

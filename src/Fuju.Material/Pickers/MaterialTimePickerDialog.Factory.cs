@@ -36,7 +36,7 @@ public static class MaterialTimePickerDialog
         {
             Mode = state.Mode,
         };
-        var picker = MaterialTimePicker.Create(draft);
+        var picker = MaterialTimePicker.CreateForDialog(draft);
         Node body = Layout(draft, picker, title, onCancel, () =>
         {
             if (!picker.IsInputValid)
@@ -60,14 +60,14 @@ public static class MaterialTimePickerDialog
         Node heading = Text(() => title ?? TitleFor(draft.Mode)).TextStyle(MaterialTypography.LabelMedium)
             .Padding(new Insets(0, 0, 0, 20));
         // Source: the samples pass TextButtons; TimePickerDialogLayout spaces the actions 8 dp apart, after a weighted
-        // spacer, so they sit at the end.
+        // spacer, so they sit at the end, and puts the form toggle before the spacer.
         Node dismissButton = MaterialUI.TextButton("Cancel", cancel).AccessibleName("Cancel time");
         Node confirmButton = MaterialUI.TextButton("OK", confirm).AccessibleName("Confirm time")
             .Enabled(() => picker.IsInputValid);
-        Node actions = Row(Spacer().Grow(), dismissButton, confirmButton).Gap(8).AlignItems(Align.Center);
+        Node buttons = Row(dismissButton, confirmButton).Gap(8).AlignItems(Align.Center);
         // Source: TimePickerDialogDefaults.shape is DialogTokens.ContainerShape, CornerExtraLarge. The surface has tonal
         // elevation only; the shadow is the one MaterialDialog's basic dialog draws (Ours).
-        return new MaterialTimePickerDialogLayout(heading, picker, actions)
+        return new MaterialTimePickerDialogLayout(heading, picker, picker.BuildDialogModeToggle(), buttons)
             .CornerRadius(MaterialCorners.ExtraLarge).Elevation(MaterialDialog.ContainerElevation);
     }
 

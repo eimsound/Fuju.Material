@@ -47,12 +47,18 @@ internal sealed class MaterialTimePickerAdaptiveLayout : Layout
 
         // Ours: TimePickerDefaults.layoutType follows the screen's orientation. Here the picker is horizontal when it is
         // offered the horizontal form's width and no more height than width, as a landscape window or a page that scrolls
-        // offers it.
-        _header.Horizontal = true;
-        header.Measure(Constraints.Loose(new Size(float.PositiveInfinity, float.PositiveInfinity)));
-        bool horizontal = maxWidth >= header.Size.Width + DisplayDialGap + MinDialSize
+        // offers it. The readout's widths are the tokens', so the form is chosen before the readout is measured once.
+        float numbersWidth = 2 * MaterialTimePickerTokens.TimeSegmentWidth + MaterialTimePickerTokens.DisplaySeparatorWidth;
+        float rowWidth = _header.HasPeriod
+            ? numbersWidth + MaterialTimePickerClockHeaderLayout.VerticalPeriodPadding + MaterialTimePickerTokens.PeriodWidth
+            : numbersWidth;
+        bool horizontal = maxWidth >= numbersWidth + DisplayDialGap + MinDialSize
             && (float.IsPositiveInfinity(maxHeight) || maxWidth > maxHeight);
         IsHorizontal = horizontal;
+        // Ours: a page too narrow for VerticalClockDisplay's row takes HorizontalClockDisplay's column, which is as wide as
+        // the numbers alone, rather than drawing the period past the page's edge.
+        _header.Horizontal = horizontal || rowWidth > maxWidth;
+        header.Measure(Constraints.Loose(new Size(float.PositiveInfinity, float.PositiveInfinity)));
         if (horizontal)
         {
             float pickerHeight = maxHeight - toggleBlock;
@@ -76,15 +82,6 @@ internal sealed class MaterialTimePickerAdaptiveLayout : Layout
             return size;
         }
 
-        _header.Horizontal = false;
-        header.Measure(Constraints.Loose(new Size(float.PositiveInfinity, float.PositiveInfinity)));
-        if (header.Size.Width > maxWidth)
-        {
-            // Ours: a page too narrow for VerticalClockDisplay's row takes HorizontalClockDisplay's column, which is as wide
-            // as the numbers alone, rather than drawing the period past the page's edge.
-            _header.Horizontal = true;
-            header.Measure(Constraints.Loose(new Size(float.PositiveInfinity, float.PositiveInfinity)));
-        }
         // Ours: a page too short or too narrow for ClockDialContainerSize shrinks the dial rather than drawing past it.
         float room = maxHeight - header.Size.Height - DisplayDialGap - DialBottomMargin - toggle.Height;
         float dialSide = MathF.Max(0, MathF.Min(MaterialTimePickerTokens.DialSize, MathF.Min(maxWidth, room)));

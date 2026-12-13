@@ -8,7 +8,7 @@ internal sealed class MaterialTimePickerClockHeaderLayout : Layout
 {
     // Source: TimePicker.kt. VerticalClockDisplay pads the toggle PeriodTogglePaddingSmall from the numbers, as the updated
     // toggle does; HorizontalClockDisplay pads it VibrantPeriodToggleLargePadding below them.
-    private const float VerticalPeriodPadding = 4;
+    internal const float VerticalPeriodPadding = 4;
     private const float HorizontalPeriodPadding = 16;
 
     private readonly MaterialTimePickerPeriodLayout? _period;
@@ -23,6 +23,9 @@ internal sealed class MaterialTimePickerClockHeaderLayout : Layout
         if (period is not null)
             AddChild(period);
     }
+
+    /// <summary>Whether the readout has a period toggle: it does on a 12-hour clock.</summary>
+    internal bool HasPeriod => _period is not null;
 
     /// <summary>Whether the readout is HorizontalClockDisplay's column, for the horizontal picker.</summary>
     internal bool Horizontal

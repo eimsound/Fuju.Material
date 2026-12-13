@@ -445,11 +445,15 @@ public sealed class MaterialTimePickerNode : Layout
             MaterialUI.ScrollField(_minuteScroll, index => FormatDigits(index, 2), "Minute",
                 MaterialTimePickerTokens.ScrollFieldItemHeight, MaterialTimePickerTokens.ScrollFieldHeight)
             .Width(MaterialTimePickerTokens.ScrollFieldWidth).TestId("time-picker-scroll-minute");
-        Node side = _24
-            ? BuildScrollToggle(MaterialTimePickerDisplayMode.Input)
-            : Column(
+        Node side = (_24, _inlineToggles) switch
+        {
+            (true, true) => BuildScrollToggle(MaterialTimePickerDisplayMode.Input),
+            (false, true) => Column(
                 BuildPeriodToggle(scroll: true),
-                BuildScrollToggle(MaterialTimePickerDisplayMode.Input)).Gap(16);
+                BuildScrollToggle(MaterialTimePickerDisplayMode.Input)).Gap(16),
+            (false, false) => BuildPeriodToggle(scroll: true),
+            _ => Spacer().Width(0).Height(0),
+        };
         Node body = Row(hours,
                 Stack(Text(":").TextStyle(MaterialTypography.DisplayLarge).TextAlign(TextAlignment.Center))
                     .Width(MaterialTimePickerTokens.ScrollSeparatorWidth)
@@ -510,6 +514,31 @@ public sealed class MaterialTimePickerNode : Layout
         }
 
         _syncingScroll = false;
+    }
+
+    /// <summary>
+    /// The toggle TimePickerDialog puts at the start of its actions, for a picker that shows none of its own:
+    /// TimePickerDialogDefaults.DisplayModeToggle between the clock and text input, or ScrollDisplayModeToggle between the
+    /// wheels and text input. Text input offers whichever of the two forms the picker last showed.
+    /// </summary>
+    internal Node BuildDialogModeToggle()
+    {
+        var other = new Signal<byte>((byte)(Mode == MaterialTimePickerDisplayMode.Scroll
+            ? MaterialTimePickerDisplayMode.Scroll
+            : MaterialTimePickerDisplayMode.Picker));
+        bool InputFrom(MaterialTimePickerDisplayMode form) =>
+            Mode == MaterialTimePickerDisplayMode.Input && other.Value == (byte)form;
+        Node toggle = Stack(
+            BuildModeToggle(MaterialTimePickerDisplayMode.Input).Visible(() => Mode == MaterialTimePickerDisplayMode.Picker),
+            BuildScrollToggle(MaterialTimePickerDisplayMode.Input).Visible(() => Mode == MaterialTimePickerDisplayMode.Scroll),
+            BuildModeToggle(MaterialTimePickerDisplayMode.Picker).Visible(() => InputFrom(MaterialTimePickerDisplayMode.Picker)),
+            BuildScrollToggle(MaterialTimePickerDisplayMode.Scroll).Visible(() => InputFrom(MaterialTimePickerDisplayMode.Scroll)));
+        Binding<int>.Start(toggle, () => (int)Mode, (_, mode) =>
+        {
+            if (mode != (int)MaterialTimePickerDisplayMode.Input)
+                other.Value = (byte)mode;
+        });
+        return toggle;
     }
 
     private Node BuildModeToggle(MaterialTimePickerDisplayMode targetMode)

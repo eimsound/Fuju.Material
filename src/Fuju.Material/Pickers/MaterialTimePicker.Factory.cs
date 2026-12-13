@@ -15,6 +15,10 @@ public static class MaterialTimePicker
 {
     /// <summary>Creates a picker backed by caller-owned observable state.</summary>
     internal static MaterialTimePickerNode Create(MaterialTimePickerState state, string accessibleName = "Select time") => new(state, accessibleName);
+
+    /// <summary>Creates a picker for a dialog that offers the form toggle in its own actions.</summary>
+    internal static MaterialTimePickerNode CreateForDialog(MaterialTimePickerState state) =>
+        new(state, "Select time", inlineToggles: false);
     /// <summary>Creates a picker backed by caller-owned time getter and setter.</summary>
     internal static MaterialTimePickerNode Create(
         Func<TimeOnly> time, Action<TimeOnly> setTime,
