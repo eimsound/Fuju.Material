@@ -44,7 +44,9 @@ internal sealed class MaterialTimePickerInputLayout : Layout
         separator.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.DisplaySeparatorWidth, MaterialTimePickerTokens.TimeInputFieldHeight)));
         minute.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.TimeSegmentWidth, MaterialTimePickerTokens.TimeInputFieldHeight)));
         period.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.PeriodWidth, MaterialTimePickerTokens.PeriodInputHeight)));
-        toggle.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.PeriodWidth, 200)));
+        // The toggles are a row of two icon buttons, wider than the period: measured at the period's width they would
+        // draw past the width the page reports, and past a dialog sized to it.
+        toggle.Measure(Constraints.Loose(new Size(float.PositiveInfinity, 200)));
 
         float fieldHeight = MaterialTimePickerTokens.TimeInputFieldHeight;
         float fieldsWidth = hour.Size.Width + (FieldGap * 2) + separator.Size.Width + minute.Size.Width;
@@ -63,7 +65,7 @@ internal sealed class MaterialTimePickerInputLayout : Layout
             Size size = constraints.Constrain(new Size(rowWidth, height));
             PlaceFields(hour, separator, minute, 0, fieldY);
             float sideX = fieldsWidth + SideGap;
-            PlaceSide(period, toggle, sideX, sideWidth, fieldHeight, 0);
+            PlaceSide(period, toggle, sideX, fieldHeight, 0);
             return size;
         }
 
@@ -73,7 +75,7 @@ internal sealed class MaterialTimePickerInputLayout : Layout
         float fieldX = (stacked.Width - fieldsWidth) / 2;
         PlaceFields(hour, separator, minute, fieldX, 0);
         float sideY = fieldHeight + StackGap;
-        PlaceSide(period, toggle, (stacked.Width - sideWidth) / 2, sideWidth, fieldHeight, sideY);
+        PlaceSide(period, toggle, (stacked.Width - sideWidth) / 2, fieldHeight, sideY);
         return stacked;
     }
 
@@ -86,16 +88,17 @@ internal sealed class MaterialTimePickerInputLayout : Layout
         minute.Place(x, y);
     }
 
-    private void PlaceSide(LayoutChild period, LayoutChild toggle, float x, float width, float fieldHeight, float y)
+    private void PlaceSide(LayoutChild period, LayoutChild toggle, float x, float fieldHeight, float y)
     {
+        // Ours: the column keeps to its start edge, so the first toggle sits under the period and the second runs on past it.
         if (_hasPeriod)
         {
-            period.Place(x + ((width - period.Size.Width) / 2), y);
-            toggle.Place(x + ((width - toggle.Size.Width) / 2), y + period.Size.Height + SideGap);
+            period.Place(x, y);
+            toggle.Place(x, y + period.Size.Height + SideGap);
             return;
         }
 
         // Without a period the toggle sits on the fields' bottom edge, as the reference places it.
-        toggle.Place(x + ((width - toggle.Size.Width) / 2), y + MathF.Max(0, fieldHeight - toggle.Size.Height));
+        toggle.Place(x, y + MathF.Max(0, fieldHeight - toggle.Size.Height));
     }
 }

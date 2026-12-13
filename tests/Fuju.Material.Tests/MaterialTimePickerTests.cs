@@ -959,6 +959,98 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    public void EveryButtonOfEveryFormIsInsideThePickerAndTheDialog()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false);
+        using UITest ui = UITest.Mount(() => Column(Text("Open")), new Size(900, 700));
+        MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
+        (MaterialTimePickerDisplayMode Mode, string[] Toggles)[] forms =
+        [
+            (MaterialTimePickerDisplayMode.Picker, ["Switch to text input mode"]),
+            (MaterialTimePickerDisplayMode.Input, ["Switch to clock mode", "Switch to scroll mode"]),
+            (MaterialTimePickerDisplayMode.Scroll, ["Switch to text input mode"]),
+        ];
+        foreach ((MaterialTimePickerDisplayMode mode, string[] toggles) in forms)
+        {
+            session.Picker.Mode = mode;
+            // The outgoing form holds its room until its exit has played.
+            ui.RunUntilIdle();
+            ui.AdvanceTime(TimeSpan.FromSeconds(1));
+            ui.RunAnimations();
+            ui.RunUntilIdle();
+            Rect surface = UITest.BoundsOf(ui.FindByTestId("material-time-picker-dialog"));
+            Rect picker = UITest.BoundsOf(session.Picker);
+            foreach (string name in toggles)
+            {
+                Rect button = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, name).Node!);
+                Assert.IsTrue(Inside(button, picker), $"{mode}: {name} at {button.Left}..{button.Right} lies outside the picker at {picker.Left}..{picker.Right}");
+                Assert.IsTrue(Inside(button, surface), $"{mode}: {name} at {button.Left}..{button.Right} lies outside the dialog at {surface.Left}..{surface.Right}");
+            }
+            foreach (string name in new[] { "Cancel time", "Confirm time" })
+            {
+                Rect button = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, name).Node!);
+                Assert.IsTrue(Inside(button, surface), $"{mode}: {name} at {button.Left}..{button.Right} lies outside the dialog at {surface.Left}..{surface.Right}");
+            }
+        }
+        session.Dispose();
+    }
+
+    [TestMethod]
+    public void AShortWindowKeepsTheClockDialogsActionsInsideIt()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false);
+        using UITest ui = UITest.Mount(() => Column(Text("Open")), new Size(640, 380));
+        MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
+        ui.RunUntilIdle();
+        var window = new Rect(0, 0, 640, 380);
+        Rect surface = UITest.BoundsOf(ui.FindByTestId("material-time-picker-dialog"));
+        Rect confirm = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Confirm time").Node!);
+        Rect toggle = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Switch to text input mode").Node!);
+        Assert.IsTrue(Inside(surface, window), $"the dialog at {surface.Top}..{surface.Bottom} lies outside the window");
+        Assert.IsTrue(Inside(confirm, surface), $"Confirm at {confirm.Top}..{confirm.Bottom} lies outside the dialog at {surface.Top}..{surface.Bottom}");
+        Assert.IsTrue(toggle.Bottom <= confirm.Top + 0.5f, $"the form toggle at {toggle.Top}..{toggle.Bottom} runs into the actions at {confirm.Top}..{confirm.Bottom}; dialog {surface.Top}..{surface.Bottom}");
+        session.Dispose();
+    }
+
+    [TestMethod]
+    public void TheDialogTakesTheContentsDirection()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false);
+        using UITest ui = UITest.Mount(() => Column(Text("Open")).Direction(LayoutDirection.RightToLeft), new Size(900, 700));
+        MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
+        ui.RunUntilIdle();
+        Rect surface = UITest.BoundsOf(ui.FindByTestId("material-time-picker-dialog"));
+        Rect title = UITest.BoundsOf(ui.FindAllContainingText("Select Time").Single(n => n.Content == "Select Time"));
+        Assert.AreEqual(surface.Right - 24, title.Right, 1f, $"the title at {title.X},{title.Width} in the dialog at {surface.X},{surface.Width} keeps to the start edge, on the right");
+        session.Dispose();
+    }
+
+    [TestMethod]
+    public void ADialogShownFromConfirmKeepsTheFocusWhenTheFirstOneLeaves()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false);
+        using UITest ui = UITest.Mount(() => Column(Text("Open").Clickable(() => { }).Role(SemanticRole.Button).AccessibleName("Open dialog")), new Size(900, 700));
+        Node trigger = ui.FindAccessible(SemanticRole.Button, "Open dialog").Node!;
+        ui.Focus(trigger);
+        MaterialTimePickerDialogSession? second = null;
+        MaterialTimePickerDialogSession first = MaterialUI.TimePickerDialog(ui.Host, state,
+            _ => second = MaterialUI.TimePickerDialog(ui.Host, state));
+        ui.RunUntilIdle();
+        first.Confirm();
+        ui.RunUntilIdle();
+        Assert.IsNotNull(second);
+        Assert.AreEqual(1, ui.Host.OverlayRoots.Length, "the first dialog has left");
+        Node? focused = ui.FocusedNode;
+        Assert.IsTrue(focused is not null && ui.Host.OverlayRoots[0].IsAncestorOrSelf(focused),
+            $"focus is on {focused}, not in the dialog shown from Confirm");
+        second.Dispose();
+    }
+
+    private static bool Inside(Rect inner, Rect outer) =>
+        inner.Left >= outer.Left - 0.5f && inner.Top >= outer.Top - 0.5f &&
+        inner.Right <= outer.Right + 0.5f && inner.Bottom <= outer.Bottom + 0.5f;
+
+    [TestMethod]
     public void TheDialogsTitleFollowsTheFormItShows()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false);

@@ -25,7 +25,7 @@ internal sealed class MaterialTimePickerAdaptiveLayout : Layout
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         float maxWidth = constraints.HasBoundedWidth ? constraints.MaxWidth : 640;
-        float maxHeight = constraints.HasBoundedHeight ? constraints.MaxHeight : 416;
+        float maxHeight = constraints.HasBoundedHeight ? constraints.MaxHeight : float.PositiveInfinity;
         LayoutChild header = children[0];
         LayoutChild dial = children[1];
         LayoutChild toggle = children[2];
@@ -36,6 +36,11 @@ internal sealed class MaterialTimePickerAdaptiveLayout : Layout
         bool sideBySide = maxWidth >= header.Size.Width + HeaderDialGap + dial.Size.Width;
         if (sideBySide)
         {
+            // Ours: a short page shrinks the dial to the height left above the toggle, as the stacked page does, rather
+            // than drawing past the page's bottom.
+            float roomForDial = MathF.Max(0, maxHeight - ToggleGap - toggle.Size.Height);
+            if (dial.Size.Height > roomForDial)
+                dial.Measure(Constraints.Loose(new Size(roomForDial, roomForDial)));
             float contentWidth = header.Size.Width + HeaderDialGap + dial.Size.Width;
             float upperHeight = MathF.Max(header.Size.Height, dial.Size.Height);
             float width = MathF.Max(contentWidth, toggle.Size.Width);

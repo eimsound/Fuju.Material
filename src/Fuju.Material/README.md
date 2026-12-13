@@ -83,10 +83,11 @@ the pager scrolls a notch's pixels and lets its fling land them. The landing spr
 where a finger's slop is larger. The options draw no hover or press layer of their own, and the field's focus indicator
 is Fuju's.
 
-`TimePickerDialog` lays out as TimePickerDialog's portrait form does, title above the picker and actions below, in every
-form; it does not take the window's height for a picker wider than it is tall, as Compose's landscape form does. The
-picker keeps its own form toggles, where Compose's dialog puts one in its actions, and its surface casts the basic
-dialog's shadow besides its tonal colour.
+`TimePickerDialog` lays out as TimePickerDialog's portrait form does in every form: the title above the picker and the
+actions below it. Compose gives a picker wider than it is tall a landscape form, with other paddings and the window's
+whole height; that form is not built. The picker is offered the room the window leaves after the dialog's padding,
+title and actions, where Compose offers it the window's. The picker keeps its own form toggles, where Compose's dialog
+puts one in its actions, and its surface casts the basic dialog's shadow besides its tonal colour.
 
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.

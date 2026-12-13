@@ -188,8 +188,11 @@ public sealed class MaterialDialogSession : IDisposable
         _generation++;
         _progress.Stop();
         _effect.Dispose();
+        // Focus goes back only if it is still in this dialog: one shown from a callback while this one played its exit
+        // keeps it.
+        bool focusHere = _host.FocusedNode is not { } focused || _overlay.IsAncestorOrSelf(focused);
         _host.RemoveOverlay(_overlay);
-        if (_previousFocus is { IsMounted: true, IsFocusable: true })
+        if (focusHere && _previousFocus is { IsMounted: true, IsFocusable: true })
         {
             _previousFocus.Focus();
         }

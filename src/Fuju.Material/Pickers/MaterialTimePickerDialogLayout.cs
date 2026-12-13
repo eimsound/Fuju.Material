@@ -28,7 +28,12 @@ internal sealed class MaterialTimePickerDialogLayout : Layout
         // TimePickerCustomLayout offers it the dialog's own constraints.
         float maxWidth = constraints.HasBoundedWidth ? MathF.Max(0, constraints.MaxWidth - 2 * Padding) : float.PositiveInfinity;
         float maxHeight = constraints.HasBoundedHeight ? constraints.MaxHeight : float.PositiveInfinity;
-        content.Measure(Constraints.Loose(new Size(maxWidth, maxHeight)));
+        // Ours: the picker is offered the height the title, the actions and the padding leave, so a short window shrinks
+        // the dial rather than pushing the actions out of the surface; TimePickerCustomLayout offers it the whole height.
+        title.Measure(Constraints.Loose(new Size(maxWidth, maxHeight)));
+        actions.Measure(Constraints.Loose(new Size(maxWidth, maxHeight)));
+        float contentMaxHeight = MathF.Max(0, maxHeight - 2 * Padding - title.Size.Height - actions.Size.Height);
+        content.Measure(Constraints.Loose(new Size(maxWidth, contentMaxHeight)));
         float contentWidth = content.Size.Width;
         // The actions are a Row with fillMaxWidth measured at most as wide as the content, so they take its width.
         actions.Measure(new Constraints(contentWidth, contentWidth, 0, maxHeight));
@@ -36,9 +41,9 @@ internal sealed class MaterialTimePickerDialogLayout : Layout
         float width = contentWidth + 2 * Padding;
         float height = Padding + title.Size.Height + content.Size.Height + actions.Size.Height + Padding;
         Size size = constraints.Constrain(new Size(width, height));
-        // Ours: the title keeps to the start edge in right-to-left text; TimePickerCustomLayout places it with place, not
-        // placeRelative, so it stays on the left there.
-        title.Place(IsRightToLeft ? size.Width - Padding - title.Size.Width : Padding, Padding);
+        // Ours: Fuju mirrors a layout's placements in right-to-left text, so the title keeps to the start edge there;
+        // TimePickerCustomLayout places it with place, not placeRelative, so it stays on the left.
+        title.Place(Padding, Padding);
         float contentY = Padding + title.Size.Height;
         content.Place((size.Width - contentWidth) / 2, contentY);
         actions.Place((size.Width - actions.Size.Width) / 2, contentY + content.Size.Height);

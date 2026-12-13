@@ -101,14 +101,18 @@ public static partial class MaterialUI
         string? title = null) =>
         MaterialTimePickerDialog.Create(state, onConfirm, onCancel, title);
 
-    /// <summary>Shows a modal picker with an isolated draft, committing only when Confirm is invoked.</summary>
+    /// <summary>
+    /// Shows a modal picker with an isolated draft, committing only when Confirm is invoked. Escape cancels it, and so
+    /// does a click outside it unless <paramref name="dismissOnClickOutside"/> is false.
+    /// </summary>
     public static MaterialTimePickerDialogSession TimePickerDialog(
         WindowHost host,
         MaterialTimePickerState state,
         Action<TimeOnly>? onConfirm = null,
         Action? onCancel = null,
-        string? title = null) =>
-        MaterialTimePickerDialog.Show(host, state, onConfirm, onCancel, title);
+        string? title = null,
+        bool dismissOnClickOutside = true) =>
+        MaterialTimePickerDialog.Show(host, state, onConfirm, onCancel, title, dismissOnClickOutside);
 
     /// <summary>Creates an action item with an optional leading icon and a tracked enabled state.</summary>
     /// <param name="label">The item's label.</param>

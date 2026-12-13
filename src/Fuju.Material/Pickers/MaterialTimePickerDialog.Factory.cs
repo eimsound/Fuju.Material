@@ -73,11 +73,11 @@ public static class MaterialTimePickerDialog
 
     /// <summary>Shows a modal picker with an isolated draft, committing only when Confirm is invoked.</summary>
     internal static MaterialTimePickerDialogSession Show(WindowHost host, MaterialTimePickerState state,
-        Action<TimeOnly>? onConfirm = null, Action? onCancel = null, string? title = null)
+        Action<TimeOnly>? onConfirm = null, Action? onCancel = null, string? title = null, bool dismissOnClickOutside = true)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(state);
-        var session = new MaterialTimePickerDialogSession(host, state, onConfirm, onCancel, title);
+        var session = new MaterialTimePickerDialogSession(host, state, onConfirm, onCancel, title, dismissOnClickOutside);
         session.Show();
         return session;
     }
