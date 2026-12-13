@@ -13,32 +13,48 @@ namespace Fuju.Material;
 /// <summary>The Material 3 Expressive control factories, in one place.</summary>
 public static partial class MaterialUI
 {
-    /// <summary>Creates the 64-pixel small app bar with navigation, actions, and a title that an optional search field replaces.</summary>
+    /// <summary>
+    /// Creates the 64-pixel small app bar, AppBar.kt's <c>TopAppBar</c>: a navigation icon, a title an optional search
+    /// field replaces, an optional subtitle under it, and the actions.
+    /// </summary>
+    /// <param name="title">The title; it inherits TitleLarge and OnSurface.</param>
+    /// <param name="navigation">The navigation icon at the bar's start, or <see langword="null"/>.</param>
+    /// <param name="actions">The actions at the bar's end, or <see langword="null"/>.</param>
+    /// <param name="search">A search field shown in the title's place, or <see langword="null"/>.</param>
+    /// <param name="accessibleName">The toolbar's name.</param>
+    /// <param name="subtitle">A subtitle under the title, or <see langword="null"/>; it inherits LabelMedium and OnSurfaceVariant.</param>
+    /// <param name="scrollBehavior">What the bar does while the content scrolls, or <see langword="null"/>.</param>
     public static Node SmallAppBar(
         Node title,
         Node? navigation = null,
         Node? actions = null,
         Node? search = null,
-        string accessibleName = "App bar") =>
-        MaterialAppBar.Small(title, navigation, actions, search, accessibleName);
+        string accessibleName = "App bar",
+        Node? subtitle = null,
+        MaterialAppBarScrollBehavior? scrollBehavior = null) =>
+        MaterialAppBar.Small(title, navigation, actions, search, accessibleName, subtitle, scrollBehavior);
 
     /// <summary>
-    /// Creates the 64-pixel small app bar whose title is centred in the bar, with the navigation icon and the actions
-    /// flanking it: AppBar.kt's <c>CenterAlignedTopAppBar</c>. The title keeps its centre wherever the two slots end, and
-    /// the slots keep their own heights.
+    /// Creates the 64-pixel small app bar whose title is centred in the bar, AppBar.kt's <c>CenterAlignedTopAppBar</c>.
+    /// The title is centred on the whole bar and then moved clear of the navigation icon or the actions where it would
+    /// reach under them.
     /// </summary>
-    /// <param name="title">The title, centred in the bar.</param>
+    /// <param name="title">The title; it inherits TitleLarge and OnSurface.</param>
     /// <param name="navigation">The navigation icon at the bar's start, or <see langword="null"/>.</param>
     /// <param name="actions">The actions at the bar's end, or <see langword="null"/>.</param>
     /// <param name="accessibleName">The toolbar's name.</param>
+    /// <param name="subtitle">A subtitle under the title, or <see langword="null"/>.</param>
+    /// <param name="scrollBehavior">What the bar does while the content scrolls, or <see langword="null"/>.</param>
     public static Node CenterAlignedSmallAppBar(
         Node title,
         Node? navigation = null,
         Node? actions = null,
-        string accessibleName = "App bar") =>
-        MaterialAppBar.SmallCentered(title, navigation, actions, accessibleName);
+        string accessibleName = "App bar",
+        Node? subtitle = null,
+        MaterialAppBarScrollBehavior? scrollBehavior = null) =>
+        MaterialAppBar.SmallCentered(title, navigation, actions, accessibleName, subtitle, scrollBehavior);
 
-    /// <summary>Creates a medium flexible app bar, collapsing from 112 pixels to the 64-pixel small bar.</summary>
+    /// <summary>Creates a medium flexible app bar, collapsing from 112 pixels (136 with a subtitle) to the 64-pixel small bar. Its one title travels between the two rows; the two-title form lays out Compose's two titles.</summary>
     public static Node MediumFlexibleAppBar(
         Node title,
         Node? navigation = null,
@@ -48,7 +64,7 @@ public static partial class MaterialUI
         string accessibleName = "App bar") =>
         MaterialAppBar.MediumFlexible(title, navigation, actions, subtitle, scrollBehavior, accessibleName);
 
-    /// <summary>Creates a large flexible app bar, collapsing from 152 pixels to the 64-pixel small bar.</summary>
+    /// <summary>Creates a large flexible app bar, collapsing from 120 pixels (152 with a subtitle) to the 64-pixel small bar. Its one title travels between the two rows; the two-title form lays out Compose's two titles.</summary>
     public static Node LargeFlexibleAppBar(
         Node title,
         Node? navigation = null,
@@ -58,7 +74,7 @@ public static partial class MaterialUI
         string accessibleName = "App bar") =>
         MaterialAppBar.LargeFlexible(title, navigation, actions, subtitle, scrollBehavior, accessibleName);
 
-    /// <summary>Creates a medium flexible app bar with caller-owned expanded and compact title slots.</summary>
+    /// <summary>Creates a medium flexible app bar with an expanded and a compact title, as AppBar.kt's <c>MediumFlexibleTopAppBar</c> composes its title twice; <c>compactSubtitle</c> is the small row's subtitle.</summary>
     public static Node MediumFlexibleAppBarWithTitles(
         Node expandedTitle,
         Node compactTitle,
@@ -66,10 +82,11 @@ public static partial class MaterialUI
         Node? actions = null,
         Node? subtitle = null,
         MaterialAppBarScrollBehavior? scrollBehavior = null,
-        string accessibleName = "App bar") =>
-        MaterialAppBar.MediumFlexibleWithTitles(expandedTitle, compactTitle, navigation, actions, subtitle, scrollBehavior, accessibleName);
+        string accessibleName = "App bar",
+        Node? compactSubtitle = null) =>
+        MaterialAppBar.MediumFlexibleWithTitles(expandedTitle, compactTitle, navigation, actions, subtitle, scrollBehavior, accessibleName, compactSubtitle);
 
-    /// <summary>Creates a large flexible app bar with caller-owned expanded and compact title slots.</summary>
+    /// <summary>Creates a large flexible app bar with an expanded and a compact title, as AppBar.kt's <c>LargeFlexibleTopAppBar</c> composes its title twice; <c>compactSubtitle</c> is the small row's subtitle.</summary>
     public static Node LargeFlexibleAppBarWithTitles(
         Node expandedTitle,
         Node compactTitle,
@@ -77,8 +94,9 @@ public static partial class MaterialUI
         Node? actions = null,
         Node? subtitle = null,
         MaterialAppBarScrollBehavior? scrollBehavior = null,
-        string accessibleName = "App bar") =>
-        MaterialAppBar.LargeFlexibleWithTitles(expandedTitle, compactTitle, navigation, actions, subtitle, scrollBehavior, accessibleName);
+        string accessibleName = "App bar",
+        Node? compactSubtitle = null) =>
+        MaterialAppBar.LargeFlexibleWithTitles(expandedTitle, compactTitle, navigation, actions, subtitle, scrollBehavior, accessibleName, compactSubtitle);
 
     /// <summary>Creates a compact search app bar with caller-provided search field and optional navigation/actions.</summary>
     public static Node SearchAppBar(

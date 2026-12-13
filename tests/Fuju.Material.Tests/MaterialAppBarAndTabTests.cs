@@ -12,7 +12,7 @@ public sealed class MaterialAppBarAndTabTests
     [TestMethod]
     public void AppBarVariantsExposeNamedSlotsAndStayWithinNarrowLayout()
     {
-        var behavior = new MaterialAppBarScrollBehavior();
+        var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
         using UITest ui = UITest.Mount(() => Column(
                 MaterialUI.SmallAppBar(Text("Inbox"), Text("Navigation"), Text("Actions"), Text("Inline search")),
                 MaterialUI.MediumFlexibleAppBar(Text("Library"), subtitle: Text("Your collection"), scrollBehavior: behavior, accessibleName: "Medium bar"),
@@ -69,48 +69,204 @@ public sealed class MaterialAppBarAndTabTests
             "the viewport remains clipped to the narrow host");
     }
 
-    [TestMethod]
-    public void FlexibleAppBarCollapsesAndExpandsFromScrollHostInput()
+    private static (Node Bar, ScrollViewNode Scroll) BarOverList(UITest? _, Func<MaterialAppBarScrollBehavior, Node> bar,
+        MaterialAppBarScrollBehavior behavior, out Func<Node> build)
     {
-        var behavior = new MaterialAppBarScrollBehavior();
-        Node bar = null!;
-        Node scrollHost = null!;
-        Node[] contentLines = Enumerable.Range(0, 24).Select(i => Text("Scrollable content " + i)).ToArray();
-        using UITest ui = UITest.Mount(() => Column(
-                bar = MaterialUI.MediumFlexibleAppBar(Text("Library"), subtitle: Text("Your collection"), scrollBehavior: behavior),
-                scrollHost = behavior.Bind(ScrollView(Column(contentLines), ScrollAxes.Vertical).Height(180)))
-            .AlignItems(Align.Stretch), new Size(360, 360));
-        float expanded = UITest.BoundsOf(bar).Height;
-        TextNode title = ui.FindByText("Library");
-        float expandedTitleY = UITest.BoundsOf(title).Y - UITest.BoundsOf(bar).Y;
-        Assert.IsGreaterThanOrEqualTo(MaterialAppBarTokens.SmallHeight, expandedTitleY, "the expanded title occupies the lower row");
-        Assert.AreEqual(0f, behavior.Offset);
+        Node barNode = null!;
+        ScrollViewNode scroll = null!;
+        Node[] lines = Enumerable.Range(0, 40).Select(i => Text("Scrollable content " + i)).ToArray();
+        barNode = bar(behavior);
+        scroll = behavior.Bind(ScrollView(Column(lines), ScrollAxes.Vertical));
+        build = () => Column(barNode, scroll.Grow()).AlignItems(Align.Stretch);
+        return (barNode, scroll);
+    }
 
-        ui.Scroll(scrollHost, 0, 24);
-        ui.RunUntilIdle();
-        Assert.IsTrue(((Fuju.ScrollViewNode)scrollHost).ScrollOffset.Y > 0, "the host content also receives the real wheel delta");
-        float intermediate = UITest.BoundsOf(bar).Height;
-        float intermediateTitleY = UITest.BoundsOf(title).Y - UITest.BoundsOf(bar).Y;
-        Assert.IsTrue(behavior.CollapseFraction > 0 && behavior.CollapseFraction < 1);
-        Assert.IsTrue(intermediate < expanded, "upward content scroll reduces expanded app bar height");
-        Assert.IsLessThan(expandedTitleY, intermediateTitleY, "the title moves toward the compact row");
+    [TestMethod]
+    public void AnExitUntilCollapsedBarCollapsesBeforeTheContentScrollsAndExpandsOnlyAtItsStart()
+    {
+        var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
+        (Node bar, ScrollViewNode scroll) = BarOverList(null,
+            b => MaterialUI.MediumFlexibleAppBar(Text("Library"), scrollBehavior: b), behavior, out Func<Node> build);
+        using UITest ui = UITest.Mount(build, new Size(360, 360));
+        Assert.AreEqual(112f, UITest.BoundsOf(bar).Height);
+        Assert.AreEqual(-48f, behavior.HeightOffsetLimit, "the limit is the lower row's height");
 
-        ui.Scroll(scrollHost, 0, 120);
-        ui.RunUntilIdle();
-        Assert.AreEqual(1f, behavior.CollapseFraction);
+        ui.Scroll(scroll, 0, 30);
+        Assert.AreEqual(-30f, behavior.HeightOffset, 0.01f, "the bar takes the scroll first");
+        Assert.AreEqual(0f, scroll.ScrollOffset.Y, "and consumes it: the content has not moved");
+        Assert.AreEqual(82f, UITest.BoundsOf(bar).Height, 0.5f);
+
+        ui.Scroll(scroll, 0, 30);
+        Assert.AreEqual(1f, behavior.CollapsedFraction, "the bar stops at its limit");
+        Assert.AreEqual(0f, scroll.ScrollOffset.Y, "a scroll the bar moved by is consumed whole, as onPreScroll does");
         Assert.AreEqual(MaterialAppBarTokens.SmallHeight, UITest.BoundsOf(bar).Height);
-        Assert.IsLessThan(intermediateTitleY, UITest.BoundsOf(title).Y - UITest.BoundsOf(bar).Y);
 
-        ui.Scroll(scrollHost, 0, -120);
+        ui.Scroll(scroll, 0, 100);
+        Assert.AreEqual(100f, scroll.ScrollOffset.Y, 0.01f, "a collapsed bar leaves the scroll to the content");
+
+        ui.Scroll(scroll, 0, -60);
+        Assert.AreEqual(40f, scroll.ScrollOffset.Y, 0.01f);
+        Assert.AreEqual(1f, behavior.CollapsedFraction, "scrolling back does not expand the bar while content is above it");
+
+        ui.Scroll(scroll, 0, -60);
+        Assert.AreEqual(0f, scroll.ScrollOffset.Y, 0.01f);
+        ui.Scroll(scroll, 0, -48);
+        Assert.AreEqual(0f, behavior.CollapsedFraction, "at the content's start the scroll expands the bar");
+        Assert.AreEqual(112f, UITest.BoundsOf(bar).Height);
+    }
+
+    [TestMethod]
+    public void ABarLeftPartlyCollapsedSettlesToTheNearerEndOnceScrollingStops()
+    {
+        foreach ((float scrolled, float settled) in new[] { (10f, 0f), (40f, 1f) })
+        {
+            var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
+            (Node bar, ScrollViewNode scroll) = BarOverList(null,
+                b => MaterialUI.MediumFlexibleAppBar(Text("Library"), scrollBehavior: b), behavior, out Func<Node> build);
+            using UITest ui = UITest.Mount(build, new Size(360, 360));
+            ui.Scroll(scroll, 0, scrolled);
+            Assert.AreEqual(scrolled / 48f, behavior.CollapsedFraction, 0.01f);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+            Assert.AreEqual(scrolled / 48f, behavior.CollapsedFraction, 0.01f, "it waits for the scrolling to stop");
+            ui.AdvanceTime(TimeSpan.FromSeconds(1));
+            Assert.AreEqual(settled, behavior.CollapsedFraction, 0.001f,
+                $"a bar {scrolled} dp into its 48 settles as settleAppBar does, below or above one half");
+            Assert.AreEqual(settled == 0 ? 112f : 64f, UITest.BoundsOf(bar).Height, 0.5f);
+        }
+    }
+
+    [TestMethod]
+    public void AnEnterAlwaysBarLeavesWithTheScrollAndReturnsAsSoonAsItTurns()
+    {
+        var behavior = MaterialAppBarScrollBehavior.EnterAlways();
+        (Node bar, ScrollViewNode scroll) = BarOverList(null,
+            b => MaterialUI.SmallAppBar(Text("Inbox"), scrollBehavior: b), behavior, out Func<Node> build);
+        using UITest ui = UITest.Mount(build, new Size(360, 360));
+        Assert.AreEqual(64f, UITest.BoundsOf(bar).Height);
+        Assert.AreEqual(-64f, behavior.HeightOffsetLimit, "a single-row bar leaves by its whole height");
+
+        ui.Scroll(scroll, 0, 64);
+        Assert.AreEqual(0f, UITest.BoundsOf(bar).Height, 0.5f, "the bar has left");
+        Assert.AreEqual(0f, scroll.ScrollOffset.Y, "and took the scroll that moved it");
+        ui.Scroll(scroll, 0, 200);
+        Assert.AreEqual(200f, scroll.ScrollOffset.Y, 0.01f);
+
+        ui.Scroll(scroll, 0, -64);
+        Assert.AreEqual(64f, UITest.BoundsOf(bar).Height, 0.5f, "it returns on the first scroll back, wherever the content is");
+        Assert.AreEqual(200f, scroll.ScrollOffset.Y, 0.01f);
+    }
+
+    [TestMethod]
+    public void APinnedBarKeepsItsHeightAndTakesTheScrolledColourOnceContentIsUnderIt()
+    {
+        var behavior = MaterialAppBarScrollBehavior.Pinned();
+        (Node bar, ScrollViewNode scroll) = BarOverList(null,
+            b => MaterialUI.SmallAppBar(Text("Inbox"), scrollBehavior: b), behavior, out Func<Node> build);
+        using UITest ui = UITest.Mount(() => build().Theme(MaterialTheme.Light), new Size(360, 360));
+        ui.RunAnimations();
+        Pixel surface = ui.Capture()[300, 32];
+        Assert.AreEqual(0f, behavior.OverlappedFraction);
+
+        ui.Scroll(scroll, 0, 20);
+        ui.RunAnimations();
+        Assert.AreEqual(20f, scroll.ScrollOffset.Y, 0.01f, "a pinned bar consumes nothing");
+        Assert.AreEqual(64f, UITest.BoundsOf(bar).Height);
+        Assert.IsGreaterThan(0.01f, behavior.OverlappedFraction);
+        Pixel scrolled = ui.Capture()[300, 32];
+        Assert.AreNotEqual(surface, scrolled, "the container is SurfaceContainer while content is under the bar");
+
+        ui.Scroll(scroll, 0, -20);
+        ui.RunAnimations();
+        Assert.AreEqual(surface, ui.Capture()[300, 32], "and Surface again at the content's start");
+    }
+
+    [TestMethod]
+    public void AWheelNotchGlidesTheBarAndAPressOnAnActionStillClicks()
+    {
+        var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
+        int clicks = 0;
+        (Node bar, ScrollViewNode scroll) = BarOverList(null,
+            b => MaterialUI.LargeFlexibleAppBar(Text("Explore"),
+                actions: MaterialUI.IconButton("More", Glyphs.More, () => clicks++), scrollBehavior: b),
+            behavior, out Func<Node> build);
+        using UITest ui = UITest.Mount(build, new Size(360, 360));
+        ui.Click(ui.FindAccessible(SemanticRole.Button, "More").Node!);
+        Assert.AreEqual(1, clicks, "the bar's own drag starts only past its threshold");
+
+        Rect bounds = UITest.BoundsOf(scroll);
+        ui.Window.Scroll(new Point(bounds.X + 20, bounds.Y + 20), 0, 120, precise: false);
         ui.RunUntilIdle();
-        Assert.AreEqual(0f, behavior.CollapseFraction);
-        Assert.AreEqual(expanded, UITest.BoundsOf(bar).Height);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        Assert.IsTrue(behavior.CollapsedFraction > 0 && behavior.CollapsedFraction < 1,
+            "a notch is not applied in one frame: the bar glides over it");
+        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(1f, behavior.CollapsedFraction);
+        Assert.AreEqual(0f, scroll.ScrollOffset.Y, "the notch the bar took is consumed");
+    }
+
+    [TestMethod]
+    public void TopAppBarSlotsSitWhereTopAppBarLayoutPutsThem()
+    {
+        Node navigation = Stack().Width(48).Height(48);
+        Node actions = Stack().Width(96).Height(48);
+        Node bar = MaterialUI.SmallAppBar(Text("Inbox"), navigation, actions, subtitle: Text("3 new"));
+        Node bare = MaterialUI.SmallAppBar(Text("Plain"));
+        using UITest ui = UITest.Mount(() => Column(bar, bare).Width(400).AlignItems(Align.Stretch), new Size(400, 200));
+        Rect bounds = UITest.BoundsOf(bar);
+        Assert.AreEqual(64f, bounds.Height);
+        Assert.AreEqual(4f, UITest.BoundsOf(navigation).X, "the navigation icon is 4 dp from the start");
+        Assert.AreEqual(396f, UITest.BoundsOf(actions).Right, "the actions end 4 dp from the end");
+        Rect title = UITest.BoundsOf(ui.FindByText("Inbox"));
+        Rect subtitle = UITest.BoundsOf(ui.FindByText("3 new"));
+        Assert.AreEqual(56f, title.X, "the title follows the navigation icon's box by its own 4 dp");
+        Assert.AreEqual(28f, title.Height, 0.5f, "the title inherits TitleLarge, 22/28");
+        Assert.AreEqual(16f, subtitle.Height, 0.5f, "and the subtitle LabelMedium, 12/16");
+        Assert.AreEqual(title.Bottom, subtitle.Y, 0.5f);
+        Assert.AreEqual(32f, (title.Y + subtitle.Bottom) / 2, 0.5f, "the pair is centred in the bar");
+        Assert.AreEqual(16f, UITest.BoundsOf(ui.FindByText("Plain")).X, "without a navigation icon the title starts at 16 dp");
+    }
+
+    [TestMethod]
+    public void ACentredTitleMovesClearOfActionsItWouldReachUnder()
+    {
+        Node actions = Stack().Width(260).Height(48).TestId("actions");
+        Node bar = MaterialUI.CenterAlignedSmallAppBar(Text("A centred title"), actions: actions);
+        using UITest ui = UITest.Mount(() => Column(bar).Width(480).AlignItems(Align.Stretch), new Size(480, 100));
+        Rect title = UITest.BoundsOf(ui.FindByText("A centred title"));
+        Rect slot = UITest.BoundsOf(actions);
+        Assert.IsLessThanOrEqualTo(slot.X, title.Right, "the title ends where the actions' box starts");
+        Assert.IsGreaterThan(200f, title.Right, "and is otherwise as near the centre as the actions allow");
+    }
+
+    [TestMethod]
+    public void TheExpandedTitlesBaselineSitsItsPaddingAboveTheBarsBottomEdge()
+    {
+        foreach ((bool large, float padding) in new[] { (false, 24f), (true, 28f) })
+        {
+            Node expanded = Text("Expanded");
+            Node bar = large
+                ? MaterialUI.LargeFlexibleAppBarWithTitles(expanded, Text("Compact"))
+                : MaterialUI.MediumFlexibleAppBarWithTitles(expanded, Text("Compact"));
+            using UITest ui = UITest.Mount(() => Column(bar).Width(400).AlignItems(Align.Stretch), new Size(400, 200));
+            Rect bounds = UITest.BoundsOf(bar);
+            Rect title = UITest.BoundsOf(expanded);
+            Assert.AreEqual(large ? 120f : 112f, bounds.Height);
+            Assert.AreEqual(large ? 44f : 36f, title.Height, 0.5f, "the expanded title inherits the flexible bar's title font");
+            // Source: AppBar.kt, placeTopAppBar: the padding is measured from the baseline and gives way to the row's height.
+            float descent = title.Height - expanded.FirstLine.Baseline;
+            float lowerRow = bounds.Height - 64;
+            float fromBottom = MathF.Max(0, MathF.Min(padding - descent, lowerRow - title.Height));
+            Assert.IsGreaterThan(0f, fromBottom);
+            Assert.AreEqual(fromBottom + descent, bounds.Bottom - (title.Y + expanded.FirstLine.Baseline), 1f,
+                "Medium/LargeTitleBottomPadding is measured from the title's baseline, less what the row cannot hold");
+            Assert.AreEqual(16f, title.X, "the large title starts at 16 dp");
+        }
     }
 
     [TestMethod]
     public void NarrowFlexibleAppBarKeepsTitleOutOfTheSlotsAndDropsItsSubtitleWhileCollapsing()
     {
-        var behavior = new MaterialAppBarScrollBehavior();
+        var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
         Node bar = null!;
         Node scrollHost = null!;
         Node[] contentLines = Enumerable.Range(0, 24).Select(i => Text("Scrollable content " + i)).ToArray();
@@ -118,7 +274,7 @@ public sealed class MaterialAppBarAndTabTests
                 bar = MaterialUI.MediumFlexibleAppBar(Text("Library collection"), navigation: Text("Nav"),
                     actions: Text("Actions"), subtitle: Text("Your collection"), scrollBehavior: behavior,
                     accessibleName: "Narrow bar"),
-                scrollHost = behavior.Bind(ScrollView(Column(contentLines), ScrollAxes.Vertical).Height(160)))
+                scrollHost = behavior.Bind(ScrollView(Column(contentLines), ScrollAxes.Vertical)).Height(160))
             .AlignItems(Align.Stretch), new Size(220, 320));
 
         TextNode title = ui.FindByText("Library collection");
@@ -135,7 +291,7 @@ public sealed class MaterialAppBarAndTabTests
                 ui.Scroll(scrollHost, 0, offset);
                 ui.RunUntilIdle();
             }
-            float progress = behavior.CollapseFraction;
+            float progress = behavior.CollapsedFraction;
             Rect bounds = UITest.BoundsOf(bar);
             Rect titleBounds = UITest.BoundsOf(title);
             Rect subtitleBounds = UITest.BoundsOf(subtitle);
@@ -153,17 +309,12 @@ public sealed class MaterialAppBarAndTabTests
                     $"{stage}: the expanded subtitle sits under the title");
                 Assert.IsLessThan(bounds.Bottom, subtitleBounds.Bottom, $"{stage}: the expanded subtitle is visible");
             }
-            else if (progress >= 0.5f)
-            {
-                Assert.IsGreaterThanOrEqualTo(bounds.Bottom - 0.01f, subtitleBounds.Y,
-                    $"{stage}: a half-collapsed bar clips its subtitle out of the viewport");
-            }
         }
 
-        Assert.AreEqual(1f, behavior.CollapseFraction, "the narrow bar reaches the compact row");
+        Assert.AreEqual(1f, behavior.CollapsedFraction, "the narrow bar reaches the compact row");
         ui.Scroll(scrollHost, 0, -400);
         ui.RunUntilIdle();
-        Assert.AreEqual(0f, behavior.CollapseFraction);
+        Assert.AreEqual(0f, behavior.CollapsedFraction);
         Rect restored = UITest.BoundsOf(subtitle);
         Rect restoredBar = UITest.BoundsOf(bar);
         Assert.IsLessThan(restoredBar.Bottom, restored.Bottom, "expanding again brings the subtitle back");
@@ -175,7 +326,7 @@ public sealed class MaterialAppBarAndTabTests
         foreach (float width in new[] { 240f, 280f })
         foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
         {
-            var behavior = new MaterialAppBarScrollBehavior();
+            var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
             Node bar = null!;
             Node scrollHost = null!;
             using UITest ui = UITest.Mount(() => Column(
@@ -184,7 +335,7 @@ public sealed class MaterialAppBarAndTabTests
                         Text("Library").TextStyle(MaterialTypography.TitleLarge).AccessibleName("Compact title"),
                         navigation: Text("Nav"), actions: Text("Actions"),
                         subtitle: Text("Long descriptive subtitle").AccessibleName("Subtitle"), scrollBehavior: behavior),
-                    scrollHost = behavior.Bind(ScrollView(Column(Enumerable.Range(0, 20).Select(i => Text($"Row {i}")).ToArray()).Height(120)))
+                    scrollHost = behavior.Bind(ScrollView(Column(Enumerable.Range(0, 20).Select(i => Text($"Row {i}")).ToArray()))).Height(120)
                 ).AlignItems(Align.Stretch).Direction(direction), new Size(width, 300));
 
             Node expandedTitle = ui.FindByText("A very long expanded library title");
@@ -201,7 +352,7 @@ public sealed class MaterialAppBarAndTabTests
                 ui.Scroll(scrollHost, 0, delta);
                 ui.RunUntilIdle();
                 step++;
-                Assert.AreEqual(step * 0.25f, behavior.CollapseFraction, 0.02f, $"collapse fraction at step {step}");
+                Assert.AreEqual(step * 0.25f, behavior.CollapsedFraction, 0.02f, $"collapse fraction at step {step}");
                 Assert.IsTrue(UITest.BoundsOf(bar).Height <= 136.01f);
                 Rect compact = UITest.BoundsOf(compactTitle);
                 Rect nav = UITest.BoundsOf(navigation);
@@ -213,16 +364,16 @@ public sealed class MaterialAppBarAndTabTests
                     Rect subtitleBounds = UITest.BoundsOf(subtitle);
                     Rect lowerViewport = UITest.BoundsOf(ui.FindByTestId("appbar-expanded-title-viewport"));
                     Assert.IsTrue(lowerViewport.Y >= nav.Bottom - 0.01f, "expanded content is clipped to the lower row below navigation/actions");
-                    Assert.IsTrue(Overlaps(subtitleBounds, lowerViewport), "subtitle remains in the clipped lower row as title fades");
-                    Assert.IsTrue(expanded.Y < lowerViewport.Bottom && expanded.Bottom > lowerViewport.Y,
-                        "expanded title remains in its lower row; pixels outside this viewport are clipped");
-                    Assert.IsTrue(lowerViewport.Height < subtitleBounds.Height + expanded.Height, "the lower title row clips its shared title/subtitle column");
+                    Assert.IsLessThan(lowerViewport.Bottom, subtitleBounds.Y,
+                        "the subtitle stays in the lower row's column, arranged to its bottom edge");
+                    Assert.IsLessThanOrEqualTo(subtitleBounds.Y + 0.01f, expanded.Bottom, "with the title above it");
+                    Assert.AreEqual(18f, lowerViewport.Height, 0.5f, "the lower row is what is left of its 72 dp");
                 }
                 Assert.AreEqual(step < 2, HasAccessible(ui, "Expanded title"), "the compact/expanded title semantics switch at 0.5");
                 Assert.AreEqual(step < 2, HasAccessible(ui, "Subtitle"), "subtitle semantics follow the expanded title row");
                 Assert.AreEqual(step >= 2, HasAccessible(ui, "Compact title"), "only one title remains in the semantic tree");
             }
-            Assert.IsTrue(behavior.CollapseFraction >= 0.5f);
+            Assert.IsTrue(behavior.CollapsedFraction >= 0.5f);
             Assert.IsFalse(HasAccessible(ui, "Expanded title"));
             Assert.IsTrue(HasAccessible(ui, "Compact title"));
             Assert.IsNotNull(expandedTitle);
