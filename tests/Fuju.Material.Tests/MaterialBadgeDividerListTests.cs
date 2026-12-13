@@ -116,6 +116,7 @@ public sealed class MaterialBadgeDividerListTests
         Assert.IsTrue(ui.PerformAccessibilityAction(item, SemanticAction.Click));
         Assert.IsTrue(selected.Value);
         Assert.IsTrue(ui.FindAccessible(SemanticRole.CheckBox, "Selectable row").Toggled);
+        ui.RunAnimations(); // the container's colour moves on the default effects spring
         bool selectedFill = false;
         foreach (Quad quad in ui.Scene.Quads)
             if (quad.Background == MaterialTheme.Light.Get(MaterialListTokens.SelectedContainer)) selectedFill = true;

@@ -18,6 +18,8 @@ sealed partial class ListsPage : Component
     private readonly MaterialSwipeToDismissBoxState _swipeArchive = new();
     [State] private partial string LastDismissed { get; set; } = "";
     [State] private partial int Density { get; set; }
+    [State] private partial bool Vibrates { get; set; }
+    [State] private partial int Clicks { get; set; }
 
     protected override Node Build() => Sections(
         Example("Single and multi-line slots",
@@ -47,10 +49,25 @@ sealed partial class ListsPage : Component
                 MaterialUI.RadioListItem(Text("Compact"), () => Density == 1, _ => Density = 1,
                     supporting: Text("More rows on the page"), accessibleName: "Compact"))),
         Example("Segmented list group",
-            MaterialUI.ListGroup(true,
-                MaterialUI.ListItem(Text("Sound"), supporting: Text("Choose a notification sound."), segmented: true),
-                MaterialUI.ListItem(Text("Vibration"), supporting: Text("Control vibration patterns."), segmented: true),
-                MaterialUI.ListItem(Text("Do not disturb"), segmented: true, enabled: false))),
+            // The items are the surface colour, so the list stands on a container colour that shows the gaps and the
+            // corners: large at the top of the first item and the bottom of the last, extra small between.
+            Stack(MaterialUI.ListGroup(true,
+                    MaterialUI.ListItem(Text("Sound"), supporting: Text("Choose a notification sound."), segmented: true,
+                        onClick: () => Clicks++),
+                    MaterialUI.SelectableListItem(Text("Vibration"), () => Vibrates, value => Vibrates = value,
+                        supporting: Text("Control vibration patterns."), segmented: true, accessibleName: "Vibration"),
+                    MaterialUI.ListItem(Text("Do not disturb"), segmented: true, enabled: false)))
+                .Padding(16).CornerRadius(MaterialCorners.Large).Background(MaterialColors.SurfaceContainer).MaxWidth(480)),
+        Example("Clickable items and a supporting text of several lines",
+            Column(
+                    MaterialUI.ListItem(Text("Clicked item"), leading: Icon(Icons.Person).Width(24).Height(24),
+                        supporting: Text(() => $"Clicked {Clicks} times"), trailing: Text("Open"), onClick: () => Clicks++),
+                    MaterialUI.ListItem(Text("Three lines by its supporting text"),
+                        leading: Icon(Icons.Description).Width(24).Height(24),
+                        supporting: Text("A supporting text of two lines makes a three-line item, whose leading and "
+                            + "trailing content sit at its top instead of at its centre."),
+                        trailing: Text("Top"), onClick: () => Clicks++))
+                .AlignItems(Align.Stretch).MaxWidth(360)),
         Example("Swipe to dismiss", Column(
             Text("A row dismisses past 56 dp, or on a flick faster than 125 dp per second; the background shows the action "
                     + "the swipe performs.").Wrap().Foreground(MaterialColors.OnSurfaceVariant),

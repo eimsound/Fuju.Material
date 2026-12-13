@@ -127,7 +127,11 @@ public static partial class MaterialUI
         MaterialSliderMetrics? metrics = null) =>
         MaterialSlider.Range(start, setStart, end, setEnd, minimum, maximum, steps, startName, endName, size, metrics);
 
-    /// <summary>Builds a non-interactive item with leading, supporting and trailing content slots.</summary>
+    /// <summary>
+    /// Builds an item with leading, supporting, trailing and overline content slots. It takes no interaction unless
+    /// <paramref name="onClick"/> is given, which makes it an item that is clicked, with a ripple and a shape that
+    /// follows the pointer, the focus and the press.
+    /// </summary>
     public static Node ListItem(
         Node headline,
         Node? leading = null,
@@ -135,10 +139,11 @@ public static partial class MaterialUI
         Node? trailing = null,
         Node? overline = null,
         bool segmented = false,
-        bool enabled = true) =>
-        MaterialListItem.Create(headline, leading, supporting, trailing, overline, segmented, enabled);
+        bool enabled = true,
+        Action? onClick = null) =>
+        MaterialListItem.Create(headline, leading, supporting, trailing, overline, segmented, enabled, onClick);
 
-    /// <summary>Builds an interactive selectable item backed by reactive checked state.</summary>
+    /// <summary>Builds a checkable item backed by reactive checked state: Compose's <c>ListItem(checked, onCheckedChange, …)</c>.</summary>
     public static Node SelectableListItem(
         Node headline,
         Func<bool> isSelected,
@@ -156,10 +161,7 @@ public static partial class MaterialUI
     /// Builds a single-choice item: the same row as <see cref="MaterialListItem.Selectable"/>, announced as a radio button so a list of
     /// them reads as one choice among several instead of as many independent check boxes.
     /// </summary>
-    /// <remarks>
-    /// Ours: the pinned source's <c>ListItem</c> takes no selection role — a caller passes <c>Modifier.selectable</c> with
-    /// the role it wants — so this package offers the two roles it needs as named factories.
-    /// </remarks>
+    /// <remarks>Compose's <c>ListItem(selected, onClick, …)</c>, whose role is the radio button's.</remarks>
     public static Node RadioListItem(
         Node headline,
         Func<bool> isSelected,
@@ -176,7 +178,10 @@ public static partial class MaterialUI
     /// <summary>Creates a non-interactive group heading.</summary>
     public static Node ListHeading(string label) => MaterialListItem.Heading(label);
 
-    /// <summary>Groups items continuously with standard spacing, or with the compact segmented gap.</summary>
+    /// <summary>
+    /// Groups items one under the other, or as a segmented list: 2 apart, with the list's large corners at the top of
+    /// the first item and the bottom of the last.
+    /// </summary>
     public static Node ListGroup(bool segmented, params Node[] items) => MaterialListItem.Group(segmented, items);
 
     /// <summary>
