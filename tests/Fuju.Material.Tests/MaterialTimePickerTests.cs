@@ -1151,5 +1151,25 @@ public sealed class MaterialTimePickerTests
         ui.RunUntilIdle();
         Assert.AreEqual("49", state.MinuteText, "and the fields take the wheel's minute");
     }
+
+    [TestMethod]
+    public void ThePickerIsAsTallAsTheFormItShows()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30)) { Mode = MaterialTimePickerDisplayMode.Scroll };
+        Node picker = null!;
+        using var ui = UITest.Mount(
+            () => Column(picker = MaterialUI.TimePicker(state)).Theme(MaterialTheme.Light),
+            new Size(420, 800));
+        ui.RunUntilIdle();
+
+        float scroll = picker.Bounds.Height;
+        Assert.AreEqual(MaterialTimePickerTokens.ScrollFieldHeight, ui.FindByTestId("time-picker-scroll-minute").Bounds.Height, 0.01f);
+        Assert.IsTrue(scroll < 200, $"the wheels' form takes the wheels' height, not a fixed one: {scroll}");
+
+        state.Mode = MaterialTimePickerDisplayMode.Picker;
+        ui.RunUntilIdle();
+        Assert.IsTrue(picker.Bounds.Height > MaterialTimePickerTokens.DialSize, "the dial's form is as tall as the dial and its header");
+    }
 }
 

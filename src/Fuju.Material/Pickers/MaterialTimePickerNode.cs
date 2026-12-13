@@ -274,11 +274,13 @@ public sealed class MaterialTimePickerNode : Layout
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children,Constraints constraints)
     {
+        // As TimePicker, TimeInput and TimeScroll are, the picker is as large as the form it shows: a dialog around it grows
+        // and shrinks with the form rather than leaving a short form floating in the tallest one's space.
         float width = constraints.HasBoundedWidth ? MathF.Min(constraints.MaxWidth, 640) : 384;
-        float height = constraints.HasBoundedHeight ? MathF.Min(constraints.MaxHeight, 416) : 416;
-        Size size = constraints.Constrain(new Size(width, height));
+        float height = constraints.HasBoundedHeight ? constraints.MaxHeight : float.PositiveInfinity;
         LayoutChild content = children[0];
-        content.Measure(Constraints.Loose(size));
+        content.Measure(Constraints.Loose(new Size(width, height)));
+        Size size = constraints.Constrain(content.Size);
         content.Place(MathF.Max(0, (size.Width - content.Size.Width) / 2), MathF.Max(0, (size.Height - content.Size.Height) / 2));
         return size;
     }
