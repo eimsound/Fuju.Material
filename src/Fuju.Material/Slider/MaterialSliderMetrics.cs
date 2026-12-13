@@ -34,7 +34,8 @@ public readonly struct MaterialSliderMetrics : IEquatable<MaterialSliderMetrics>
     /// <summary>The minimum interactive height of a horizontal slider.</summary>
     public const float MinimumTarget = 48;
 
-    /// <summary>The gap between a value label and the track, in logical pixels.</summary>
+    /// <summary>The gap between a value label and the handle it is shown above, in logical pixels.</summary>
+    // Source: Tooltip.kt, SpacingBetweenTooltipAndAnchor.
     public const float ValueLabelGap = 4;
 
     /// <summary>

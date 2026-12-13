@@ -22,13 +22,15 @@ public static class MaterialSliderStyles
     public static Style Thumb => s_thumb ??= Freeze(new Style());
 
     /// <summary>
-    /// The value label a slider shows while it is pressed, dragged or focused: InverseSurface behind InverseOnSurface
-    /// text, from the official sliders spec's value-label configuration.
+    /// The value label a slider shows while it is pressed, dragged or focused by the keyboard: a plain tooltip's
+    /// surface, InverseSurface behind InverseOnSurface text.
     /// </summary>
+    // Source: Tooltip.kt, PlainTooltip, PlainTooltipContentPadding; PlainTooltipTokens.kt, ContainerShape,
+    // SupportingTextFont. SliderTokens.kt's ValueIndicator tokens are read by no component.
     public static Style ValueLabel => s_valueLabel ??= Freeze(new Style()
         .Background(MaterialColors.InverseSurface).Foreground(MaterialColors.InverseOnSurface)
-        .CornerRadius(MaterialCorners.Small)
+        .CornerRadius(MaterialCorners.ExtraSmall)
         .Padding(new Insets(8, 4, 8, 4))
-        .TextStyle(MaterialTypography.LabelMedium));
+        .TextStyle(MaterialTypography.BodySmall));
 
 }

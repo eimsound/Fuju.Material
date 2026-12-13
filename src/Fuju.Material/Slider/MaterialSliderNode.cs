@@ -38,7 +38,8 @@ public sealed class MaterialSliderNode : Layout
 
     private Func<double, VectorPath?>? _insetIcon;
     private float _insetIconMargin = MaterialSliderMetrics.InsetIconMargin;
-    private Node? _valueLabel;
+    private PopupNode? _valueLabel;
+    private readonly Signal<bool> _valueLabelShown = new(false);
     private Func<string>? _valueFormat;
 
     private float _travel;
@@ -144,68 +145,54 @@ public sealed class MaterialSliderNode : Layout
     }
 
     /// <summary>
-    /// Shows the value in a label above the handle while the slider is pressed, dragged or focused, in the inverse
-    /// surface role the official spec gives it. The label's row is reserved above the track only while it is shown, and
-    /// the label is one line, trimmed to the slider's width.
+    /// Shows the value in a label beside the handle while the slider is pressed, dragged or focused: a popup above the
+    /// handle (before it, for a vertical slider's, when there is no room above), which takes no room in the layout and
+    /// no input, as the reference's <c>Label</c> does. The label is one line in the inverse surface role.
     /// </summary>
     /// <param name="format">Reads the text of the label; <see langword="null"/> removes the label.</param>
-    /// <exception cref="InvalidOperationException">The slider is vertical, where a label above the handle has no room.</exception>
     public MaterialSliderNode ValueLabel(Func<string>? format)
     {
-        if (format is not null && _orientation == Orientation.Vertical)
-            throw new InvalidOperationException(
-                "A vertical slider has no room for a value label above its handle; use a horizontal slider.");
         _valueFormat = format;
-        if (format is null)
+        if (format is not null && _valueLabel is null)
         {
-            if (_valueLabel is not null)
+            // Source: Label.kt, Label: a BasicTooltipBox above its anchor, placed as a plain tooltip is, that is not
+            // focusable and takes no user input. Tooltip.kt, SpacingBetweenTooltipAndAnchor: 4 dp from the anchor.
+            _valueLabel = UI.ShowPopup(() => _valueLabelShown.Value && _valueFormat is not null, () =>
             {
-                RemoveChildAt(IndexOfChild(_valueLabel));
-                _valueLabel = null;
-            }
-
-            InvalidateOwnLayout();
-            return this;
-        }
-
-        if (_valueLabel is null)
-        {
-            var label = new TextNode { Wrapping = TextWrapping.NoWrap };
-            label.Style(MaterialSliderStyles.ValueLabel).MaxLines(1);
-            label.IsVisible = false;
-            label.AccessibilityHidden(); // The handle already reports its value.
-            _valueLabel = label;
-            AddChild(label);
+                TextNode label = UI.Text(() => _valueFormat?.Invoke() ?? "");
+                label.Wrapping = TextWrapping.NoWrap;
+                label.Style(MaterialSliderStyles.ValueLabel).MaxLines(1);
+                label.AccessibilityHidden(); // The handle already reports its value.
+                return label;
+            }, new PopupOptions
+            {
+                Anchor = _thumb,
+                Direction = PopupDirection.Above,
+                Align = PopupAlign.Center,
+                Gap = MaterialSliderMetrics.ValueLabelGap,
+                LightDismiss = false,
+                TakesKeyboard = false,
+            });
+            this.AttachFragment(_valueLabel);
         }
 
         RefreshValueLabel();
         return this;
     }
 
-    /// <summary>
-    /// Shows or hides the value label as the interaction changes, outside the layout pass: a node measured while it was
-    /// hidden keeps its zero size for the rest of that pass, and the label's row would not appear.
-    /// </summary>
-    private void RefreshValueLabel()
-    {
-        if (_valueLabel is null)
-            return;
-        bool shown = ShowsValueLabel;
-        if (_valueLabel.IsVisible == shown)
-            return;
-        _valueLabel.IsVisible = shown;
-        InvalidateOwnLayout();
-        _track.InvalidatePaint();
-    }
+    /// <summary>Opens or closes the value label as the interaction changes.</summary>
+    private void RefreshValueLabel() => _valueLabelShown.Value = ShowsValueLabel;
 
     /// <summary>
-    /// Whether the value label is on show: the slider is pressed, holds a key or has focus, or its handle is focus-visible.
-    /// The keyboard reaches the slider rather than the handle, so its own focus counts — the reference shows the value
-    /// for a focused handle, and a keyboard user must see the same feedback a pointer user gets.
+    /// Whether the value label is on show: the slider is pressed or dragged, as Label.kt's HandleInteractions shows it,
+    /// or holds a key or the keyboard focus.
     /// </summary>
+    // Ours: Label.kt shows the label for a press, a drag and a hover of the handle. The keyboard reaches the slider, and
+    // a keyboard user must see the value a pointer user sees, so the focus shows it too; a hover alone does not, since
+    // the label would cover what is above every slider the pointer crosses.
     private bool ShowsValueLabel =>
-        _valueLabel is not null &&
-        (IsFocused || GetInteraction() is { IsPressed: true } or { IsKeyPressed: true } || _thumb.IsFocused);
+        _valueFormat is not null && IsEffectivelyEnabled &&
+        (IsFocusVisible || GetInteraction() is { IsPressed: true } or { IsKeyPressed: true });
 
     private void OnKey(KeyEventArgs e)
     {
@@ -257,60 +244,32 @@ public sealed class MaterialSliderNode : Layout
             ? (constraints.HasBoundedHeight ? constraints.MaxHeight : MaterialSliderMetrics.DefaultLength)
             : (constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderMetrics.DefaultLength);
 
-        // A value label needs its own row above the track; without one nothing is reserved.
-        Size labelSize = default;
-        if (_valueLabel is TextNode label)
-        {
-            label.Content = _valueFormat?.Invoke() ?? "";
-            float labelMax = constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderMetrics.DefaultLength;
-            labelSize = Measure(children, label, new Constraints(0, labelMax, 0, float.PositiveInfinity));
-        }
-
-        float labelRow = labelSize.Height > 0 ? labelSize.Height + MaterialSliderMetrics.ValueLabelGap : 0;
         Size own = constraints.Constrain(vertical
             ? new Size(MathF.Max(_metrics.HandleLength, MaterialSliderMetrics.MinimumTarget), extent)
-            : new Size(extent, _metrics.TargetHeight + labelRow));
-        float span = vertical ? MathF.Max(0, own.Height - labelRow) : own.Width;
+            : new Size(extent, _metrics.TargetHeight));
+        float span = vertical ? own.Height : own.Width;
         _travel = MathF.Max(0, span - MaterialSliderMetrics.HandleWidth);
 
         float along = (MaterialSliderMetrics.HandleWidth / 2) + Axis(CurrentFraction);
         for (int i = 0; i < children.Count; i++)
         {
             LayoutChild child = children[i];
-            if (ReferenceEquals(child.Node, _valueLabel))
-            {
-                float centred = (MaterialSliderMetrics.HandleWidth / 2) + along - (labelSize.Width / 2);
-                // Measured above, at the size it is placed at.
-                child.Place(Math.Clamp(centred, 0, MathF.Max(0, own.Width - labelSize.Width)), 0);
-                continue;
-            }
-
             if (ReferenceEquals(child.Node, _thumb))
             {
                 float width = vertical ? _metrics.HandleLength : MaterialSliderMetrics.HandleWidth;
                 float height = vertical ? MaterialSliderMetrics.HandleWidth : _metrics.HandleLength;
-                float cross = labelRow + (((own.Height - labelRow) - height) / 2);
                 MaterialSliderGeometry.Place(child,
                     vertical ? (own.Width - width) / 2 : along - (width / 2),
-                    vertical ? labelRow + along - (height / 2) : cross,
+                    vertical ? along - (height / 2) : (own.Height - height) / 2,
                     width, height);
-                continue;
             }
-
-            // The track occupies what the label's row leaves.
-            MaterialSliderGeometry.Place(child, 0, labelRow, own.Width, own.Height - labelRow);
+            else if (ReferenceEquals(child.Node, _track))
+            {
+                MaterialSliderGeometry.Place(child, 0, 0, own.Width, own.Height);
+            }
         }
 
         return own;
-    }
-
-    /// <summary>A child measured with the constraints given, or zero when it is not a child.</summary>
-    private static Size Measure(LayoutChildren children, Node node, Constraints constraints)
-    {
-        for (int i = 0; i < children.Count; i++)
-            if (ReferenceEquals(children[i].Node, node))
-                return children[i].Measure(constraints);
-        return default;
     }
 
     private void OnDrag(DragEventArgs e)

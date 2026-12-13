@@ -1312,48 +1312,52 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
-    public void TheValueLabelAppearsWhileTheSliderIsPressed()
+    public void TheValueLabelAppearsAboveTheHandleWhileTheSliderIsPressed()
     {
         var value = new Signal<double>(0.4);
         MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume")
             .ValueLabel(() =>
                 Math.Round(value.Value * 100).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%");
-        Node elsewhere = UI.Text("somewhere else").Focusable();
         Color surface = MaterialTheme.Light.Get(MaterialColors.Surface);
         using UITest ui = UITest.Mount(
-            () => Column(slider, elsewhere).Padding(20).Background(surface), new Size(320, 200));
+            () => Column(slider).Padding(60).Background(surface), new Size(320, 200));
         ui.RunUntilIdle();
 
-        // The label's row is reserved only while it is shown, so the slider's height is the label's presence too.
         Rect resting = UITest.BoundsOf(slider);
-        Assert.AreEqual(MaterialSliderMetrics.For(MaterialSliderSize.XSmall).TargetHeight, resting.Height, 0.01f,
-            "no label row at rest");
+        Assert.AreEqual(MaterialSliderMetrics.For(MaterialSliderSize.XSmall).TargetHeight, resting.Height, 0.01f);
+        Assert.AreEqual(0, ui.Window.Popups.Count, "no label at rest");
 
-        ui.Window.Down(new Point(resting.X + 40, resting.Y + (resting.Height / 2)));
+        var press = new Point(resting.X + 80, resting.Y + (resting.Height / 2));
+        ui.Window.Down(press);
         ui.RunAnimations();
-        Rect pressed = UITest.BoundsOf(slider);
-        Assert.IsTrue(pressed.Height > resting.Height, "pressing reserves the label's row");
 
-        // The label is painted in the new row in the inverse surface role.
-        Image shot = ui.Capture();
+        // Source: Label.kt, Label: the label is a tooltip popup above its anchor, so the slider keeps its box.
+        Assert.AreEqual(resting, UITest.BoundsOf(slider), "the label takes no room in the layout");
+        Assert.AreEqual(1, ui.Window.Popups.Count, "pressing shows the label");
+        Rect popup = ui.Window.Popups[0].Placement.Bounds;
+        Assert.AreEqual(UITest.BoundsOf(slider.Thumb).Y - MaterialSliderMetrics.ValueLabelGap, popup.Bottom, 0.51f,
+            "the label sits the tooltip's spacing above the handle");
+        Assert.AreEqual(press.X, popup.X + (popup.Width / 2), 1.01f, "centred on the handle");
+
+        Image shot = ui.Window.Popups[0].TestRenderer.Capture();
         Pixel expected = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.InverseSurface));
         int painted = 0;
-        for (int x = (int)pressed.X; x < (int)pressed.Right; x++)
-            for (int y = (int)pressed.Y; y < (int)(pressed.Y + (pressed.Height - resting.Height)); y++)
+        for (int x = 0; x < shot.Width; x++)
+            for (int y = 0; y < shot.Height; y++)
                 if (Pixel.Distance(shot[x, y], expected) <= 2)
                     painted++;
-        Assert.IsGreaterThan(0, painted, "the label is drawn in its row in the inverse surface role");
+        Assert.IsGreaterThan(0, painted, "the label is drawn in the inverse surface role");
 
-        // Releasing keeps it while the slider holds focus, as a keyboard user needs; leaving focus takes it away.
-        ui.Window.Up(new Point(resting.X + 40, resting.Y + (resting.Height / 2)));
+        // The label follows the handle while it is dragged.
+        ui.Window.Move(new Point(press.X + 60, press.Y));
         ui.RunAnimations();
-        Assert.AreEqual(pressed.Height, UITest.BoundsOf(slider).Height, 0.01f,
-            "the focused slider keeps showing its value");
+        Rect moved = ui.Window.Popups[0].Placement.Bounds;
+        Assert.AreEqual(press.X + 60, moved.X + (moved.Width / 2), 1.01f, "the label follows the handle");
 
-        ui.Focus(elsewhere);
+        // Source: Label.kt, Modifier.handleGestures: the label is dismissed when the press ends.
+        ui.Window.Up(new Point(press.X + 60, press.Y));
         ui.RunAnimations();
-        Assert.AreEqual(resting.Height, UITest.BoundsOf(slider).Height, 0.01f,
-            "and takes the row away when focus leaves");
+        Assert.AreEqual(0, ui.Window.Popups.Count, "releasing takes the label away");
     }
 
     [TestMethod]
@@ -1411,39 +1415,49 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
-    public void ALongValueLabelIsTrimmedToTheSliderInsteadOfOverflowingIt()
+    public void AValueLabelIsOneLineAndLeavesTheSliderItsBox()
     {
         var value = new Signal<double>(0.5);
         MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume",
                 size: MaterialSliderSize.Medium)
-            .ValueLabel(() => "a value label far too long for this slider")
+            .ValueLabel(() => "a value label wider than this slider")
             .Width(120);
         using UITest ui = UITest.Mount(
-            () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
-            new Size(320, 160));
+            () => Column(slider).Padding(60).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            new Size(400, 240));
         ui.RunUntilIdle();
 
         Rect resting = UITest.BoundsOf(slider);
         ui.Window.Down(new Point(resting.X + 60, resting.Y + 40));
         ui.RunAnimations();
 
-        Rect pressed = UITest.BoundsOf(slider);
-        Assert.IsTrue(pressed.Height > resting.Height, "the label's row appears");
-        Assert.IsTrue(pressed.Width <= 120f + 0.01f, "and the slider keeps the width it was given");
-
-        TextNode label = (TextNode)ui.FindAll(node => node is TextNode { IsVisible: true })
-            .First(node => node is TextNode text && text.Content.Length > 0);
-        Rect bounds = UITest.BoundsOf(label);
-        Assert.IsTrue(bounds.Right <= pressed.Right + 0.01f, "the label ends inside the slider, trimmed to one line");
-        Assert.IsTrue(label.Wrapping == TextWrapping.NoWrap, "a value label does not wrap");
+        Assert.AreEqual(resting, UITest.BoundsOf(slider), "the slider keeps the box it was given");
+        Assert.AreEqual(1, ui.Window.Popups.Count);
+        Rect popup = ui.Window.Popups[0].Placement.Bounds;
+        Assert.IsGreaterThan(120f, popup.Width, "the label is as wide as its text, not as the slider");
+        Assert.IsLessThan(40f, popup.Height, "on one line");
     }
 
     [TestMethod]
-    public void AVerticalSliderRefusesAValueLabel()
+    public void AVerticalSliderShowsItsValueLabelToo()
     {
-        Assert.ThrowsExactly<InvalidOperationException>(() =>
-            MaterialUI.VerticalSlider(static () => 0.5, static _ => { }, name: "Volume")
-                .ValueLabel(static () => "50%"));
+        var value = new Signal<double>(0.5);
+        MaterialSliderNode slider = MaterialUI.VerticalSlider(() => value.Value, v => value.Value = v, name: "Volume")
+            .ValueLabel(static () => "50%");
+        using UITest ui = UITest.Mount(
+            () => Row(slider.Height(160)).Padding(60).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            new Size(240, 300));
+        ui.RunUntilIdle();
+
+        Rect resting = UITest.BoundsOf(slider);
+        ui.Window.Down(new Point(resting.X + (resting.Width / 2), resting.Y + 80));
+        ui.RunAnimations();
+
+        Assert.AreEqual(resting, UITest.BoundsOf(slider));
+        Assert.AreEqual(1, ui.Window.Popups.Count, "a vertical slider shows the label as a horizontal one does");
+        Rect popup = ui.Window.Popups[0].Placement.Bounds;
+        Assert.AreEqual(resting.X + (resting.Width / 2), popup.X + (popup.Width / 2), 1.01f);
+        Assert.IsLessThan(resting.Y + 80, popup.Bottom, "above the handle");
     }
 
     [TestMethod]
@@ -1452,20 +1466,33 @@ public sealed class MaterialSliderTests
         var value = new Signal<double>(0.5);
         MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume")
             .ValueLabel(() => "50%");
+        Node elsewhere = UI.Text("somewhere else").Focusable();
         using UITest ui = UITest.Mount(
-            () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
-            new Size(320, 160));
+            () => Column(slider, elsewhere).Padding(60).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            new Size(320, 240));
         ui.RunUntilIdle();
         Rect resting = UITest.BoundsOf(slider);
 
-        ui.Focus(slider);
+        ui.Tab();
         ui.RunAnimations();
+        Assert.AreSame(slider, ui.FocusedNode);
         ui.Press(Key.FromNamed(NamedKey.ArrowRight));
         ui.RunAnimations();
 
         Assert.IsGreaterThan(0.5, value.Value, "the arrow key moved the value");
-        Assert.IsGreaterThan(resting.Height, UITest.BoundsOf(slider).Height,
+        Assert.AreEqual(resting, UITest.BoundsOf(slider));
+        Assert.AreEqual(1, ui.Window.Popups.Count,
             "the value label is shown to a keyboard user as well as to the pointer");
+
+        ui.Focus(elsewhere);
+        ui.RunAnimations();
+        Assert.AreEqual(0, ui.Window.Popups.Count, "and goes when the keyboard focus leaves");
+
+        // A click focuses the slider without the keyboard, so the label leaves with the press.
+        ui.Window.Click(new Point(resting.X + 40, resting.Y + (resting.Height / 2)));
+        ui.RunAnimations();
+        Assert.AreSame(slider, ui.FocusedNode);
+        Assert.AreEqual(0, ui.Window.Popups.Count, "a pointer's focus does not keep the label");
     }
 
     [TestMethod]
@@ -1501,8 +1528,8 @@ public sealed class MaterialSliderTests
             .InsetIcon(Glyphs.ValidationSuccess)
             .ValueLabel(() => "30%");
         using UITest ui = UITest.Mount(
-            () => Column(slider).Padding(20).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
-            new Size(360, 260));
+            () => Column(slider).Padding(60).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            new Size(400, 300));
         ui.RunUntilIdle();
         MaterialSliderMetrics metrics = MaterialSliderMetrics.For(MaterialSliderSize.XLarge);
         Rect resting = UITest.BoundsOf(slider);
@@ -1511,7 +1538,7 @@ public sealed class MaterialSliderTests
 
         ui.Window.Down(new Point(resting.X + 60, resting.Y + 60));
         ui.RunAnimations();
-        Assert.IsTrue(UITest.BoundsOf(slider).Height > resting.Height, "pressing adds the label's row");
+        Assert.AreEqual(1, ui.Window.Popups.Count, "pressing shows the label");
 
         // The icon keeps its margin from the 96 px track's edges.
         Pixel ink = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnPrimary));
