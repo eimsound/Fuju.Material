@@ -98,8 +98,16 @@ public sealed class MaterialPolygon
         Cubics = cubics;
     }
 
-    /// <summary>A circle through <paramref name="numVertices"/> points, from the reference's <c>RoundedPolygon.circle</c>.</summary>
-    public static MaterialPolygon Circle(int numVertices = 10) => Regular(numVertices, MaterialCornerRounding.Unrounded);
+    /// <summary>
+    /// A circle of radius 1 made of <paramref name="numVertices"/> arcs, from the reference's <c>RoundedPolygon.circle</c>:
+    /// a regular polygon whose vertices lie at <c>1 / cos(π / numVertices)</c>, so that each corner, rounded with radius 1,
+    /// meets its neighbours on the circle.
+    /// </summary>
+    public static MaterialPolygon Circle(int numVertices = 8)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(numVertices, 3);
+        return Regular(numVertices, MaterialCornerRounding.Arc(1f), 1f / MathF.Cos(MathF.PI / numVertices));
+    }
 
     /// <summary>A regular polygon of <paramref name="numVertices"/> corners, from <c>RoundedPolygon(numVertices, rounding)</c>.</summary>
     public static MaterialPolygon Regular(int numVertices, MaterialCornerRounding rounding, float radius = 1f)

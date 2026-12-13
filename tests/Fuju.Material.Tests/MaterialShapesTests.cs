@@ -429,6 +429,34 @@ public sealed class MaterialShapesTests
     }
 
     [TestMethod]
+    public void ACircleIsRoundAsTheReferencesIs()
+    {
+        // RoundedPolygon.circle rounds every vertex of a polygon set out at 1 / cos(π / n) with radius 1, so the outline
+        // stays on the circle between the vertices, where a bare polygon's edges would fall inside it.
+        foreach ((string name, MaterialPolygon circle) in new[]
+                 {
+                     ("Circle()", MaterialPolygon.Circle()),
+                     ("Circle(10)", MaterialPolygon.Circle(10)),
+                     ("MaterialShapes.Circle", MaterialShapes.Circle),
+                 })
+        {
+            float min = float.MaxValue, max = 0;
+            foreach (MaterialPolygonCubic cubic in circle.Cubics)
+            {
+                for (int i = 0; i <= 8; i++)
+                {
+                    Point p = cubic.PointOnCurve(i / 8f);
+                    float r = MathF.Sqrt(((p.X - circle.Center.X) * (p.X - circle.Center.X)) + ((p.Y - circle.Center.Y) * (p.Y - circle.Center.Y)));
+                    min = MathF.Min(min, r);
+                    max = MathF.Max(max, r);
+                }
+            }
+
+            Assert.IsLessThan(0.002f, (max - min) / max, $"{name} keeps one radius all round ({min} to {max})");
+        }
+    }
+
+    [TestMethod]
     public void AShapedSurfaceStillTakesABorder()
     {
         AppTheme.ReducesMotion = true;

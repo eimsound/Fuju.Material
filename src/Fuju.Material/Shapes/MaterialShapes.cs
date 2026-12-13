@@ -19,7 +19,7 @@ public static class MaterialShapes
     private static MaterialPolygon? _circle;
 
     /// <summary>A circle through ten points.</summary>
-    public static MaterialPolygon Circle => _circle ??= MaterialPolygon.Regular(10, MaterialCornerRounding.Unrounded).Normalized();
+    public static MaterialPolygon Circle => _circle ??= MaterialPolygon.Circle(10).Normalized();
 
     private static MaterialPolygon? _square;
 
