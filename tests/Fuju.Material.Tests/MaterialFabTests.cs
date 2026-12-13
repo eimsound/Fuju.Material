@@ -14,11 +14,23 @@ public sealed class MaterialFabTests
     [TestCleanup]
     public void Cleanup() => AppTheme.ReducesMotion = null;
 
+    private static float ContainerCorner(UITest ui, Node body)
+    {
+        Rect bounds = UITest.BoundsOf(body);
+        foreach (Quad quad in ui.Scene.Quads)
+            if (quad.Background.A > 0 && MathF.Abs(quad.Bounds.X - bounds.X) < 0.5f && MathF.Abs(quad.Bounds.Width - bounds.Width) < 0.5f &&
+                MathF.Abs(quad.Bounds.Height - bounds.Height) < 0.5f)
+                return quad.CornerRadii.TopLeft;
+        return -1;
+    }
+
     [TestMethod]
     public void IconFabsUsePinnedSizesAccessibleButtonSemanticsAndPointerActivation()
     {
-        (float Side, float Icon)[] cases = [(56, 24), (40, 24), (80, 28), (96, 32)];
-        foreach ((float side, float expectedIcon) in cases)
+        // Source: FloatingActionButton.kt, FloatingActionButtonDefaults: LargeIconSize = 36.dp and mediumShape =
+        // ShapeDefaults.LargeIncreased (20), where the token files say 32 and nothing.
+        (float Side, float Icon, float Corner)[] cases = [(56, 24, 16), (40, 24, 12), (80, 28, 20), (96, 36, 28)];
+        foreach ((float side, float expectedIcon, float corner) in cases)
         {
             int calls = 0;
             Node fab = side switch
@@ -35,6 +47,7 @@ public sealed class MaterialFabTests
             Node body = fab.Children[0].Children[1];
             Assert.AreEqual(side, body.Bounds.Width, .01f);
             Assert.AreEqual(side, body.Bounds.Height, .01f);
+            Assert.AreEqual(corner, ContainerCorner(ui, body), .01f, $"{side}: container corner");
             Node icon = body.Children[0].Children[0];
             Assert.AreEqual(expectedIcon, icon.Bounds.Width, .01f);
             Assert.AreEqual(expectedIcon, icon.Bounds.Height, .01f);
@@ -127,11 +140,13 @@ public sealed class MaterialFabTests
     [TestMethod]
     public void ExpressiveExtendedFabVariantsUsePinnedDimensionsAndTypographyMetrics()
     {
-        (MaterialFab.ExtendedFabSize Size, float Height, float Icon, float Inset, float Gap, float TypeHeight)[] variants =
+        // Source: FloatingActionButton.kt: MediumExtendedFabIconPadding = 12.dp, LargeExtendedFabIconPadding = 16.dp and
+        // mediumExtendedFabShape = ShapeDefaults.LargeIncreased (20).
+        (MaterialFab.ExtendedFabSize Size, float Height, float Icon, float Inset, float Gap, float TypeHeight, float Corner)[] variants =
         [
-            (MaterialFab.ExtendedFabSize.Small, 56, 24, 16, 8, 24),
-            (MaterialFab.ExtendedFabSize.Medium, 80, 28, 26, 16, 28),
-            (MaterialFab.ExtendedFabSize.Large, 96, 32, 28, 20, 32),
+            (MaterialFab.ExtendedFabSize.Small, 56, 24, 16, 8, 24, 16),
+            (MaterialFab.ExtendedFabSize.Medium, 80, 28, 26, 12, 28, 20),
+            (MaterialFab.ExtendedFabSize.Large, 96, 32, 28, 16, 32, 28),
         ];
         foreach (var v in variants)
         {
@@ -141,6 +156,7 @@ public sealed class MaterialFabTests
             Node icon = body.Children[0].Children[0];
             Node text = body.Children[0].Children[1];
             Assert.AreEqual(v.Height, body.Bounds.Height, .01f);
+            Assert.AreEqual(v.Corner, ContainerCorner(ui, body), .01f, $"{v.Size}: container corner");
             Assert.IsGreaterThanOrEqualTo(v.Height, body.Bounds.Width);
             Assert.AreEqual(v.Icon, icon.Bounds.Width, .01f);
             Assert.AreEqual(v.Icon, icon.Bounds.Height, .01f);

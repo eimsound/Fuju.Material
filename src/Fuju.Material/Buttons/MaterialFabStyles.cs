@@ -77,14 +77,22 @@ public static class MaterialFabStyles
     internal static MaterialShapeElevations ShapedElevations => new(Level3, Level4, Level3, Level3, Level3);
 
 
-    /// <summary>The corner token an extended FAB form uses.</summary>
-    /// <param name="index">The form, 0–6.</param>
+    /// <summary>The corner token a FAB form uses.</summary>
+    /// <param name="index">
+    /// The form: 0 standard, 1 small, 2 large, 3 extended and small extended, 4 medium extended, 5 large extended, 6 medium.
+    /// </param>
     public static MetricToken ShapeFor(int index)
     {
-        // Pinned ExtendedFabSmallTokens/ExtendedFabPrimaryTokens use CornerLarge (16). ExtendedFabMediumTokens
-        // names CornerLargeIncreased but keeps it commented as unavailable; use the available CornerLarge token.
-        // ExtendedFabLargeTokens uses CornerExtraLarge (28). Icon FABs use FabSmall/large tokens as below.
-        return index switch { 1 => MaterialCorners.Medium, 2 => MaterialCorners.ExtraLarge, 5 => MaterialCorners.ExtraLarge, _ => MaterialCorners.Large };
+        // Source: FloatingActionButton.kt, FloatingActionButtonDefaults: shape and extendedFabShape/smallExtendedFabShape
+        // are CornerLarge (16), smallShape CornerMedium (12), largeShape and largeExtendedFabShape CornerExtraLarge (28),
+        // and mediumShape and mediumExtendedFabShape are ShapeDefaults.LargeIncreased (20).
+        return index switch
+        {
+            1 => MaterialCorners.Medium,
+            2 or 5 => MaterialCorners.ExtraLarge,
+            4 or 6 => MaterialCorners.LargeIncreased,
+            _ => MaterialCorners.Large,
+        };
     }
 
     private static Style Build(int index, MaterialFab.ColorPreset preset)

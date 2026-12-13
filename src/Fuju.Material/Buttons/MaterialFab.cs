@@ -32,11 +32,16 @@ public static class MaterialFab
     /// <summary>A medium icon FAB using the selected color preset.</summary>
     internal static Node Medium(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 80, 28, preset);
     /// <summary>A large icon FAB using the selected color preset.</summary>
-    internal static Node Large(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 96, 32, preset);
+    // Source: FloatingActionButton.kt, FloatingActionButtonDefaults.LargeIconSize = 36.dp ("FabLargeTokens.IconSize is incorrect").
+    internal static Node Large(string name, VectorPath icon, Action onClick, ColorPreset preset) => Icon(name, icon, onClick, 96, LargeIconSize, preset);
     /// <summary>A small 40 px icon FAB.</summary>
     internal static Node Small(string name, VectorPath icon, Action onClick) => Icon(name, icon, onClick, 40, 24);
     /// <summary>A large 96 px icon FAB.</summary>
-    internal static Node Large(string name, VectorPath icon, Action onClick) => Icon(name, icon, onClick, 96, 32);
+    internal static Node Large(string name, VectorPath icon, Action onClick) => Icon(name, icon, onClick, 96, LargeIconSize);
+
+    /// <summary>The icon side of a large FAB, in logical pixels: 36.</summary>
+    /// <remarks>Source: FloatingActionButton.kt, FloatingActionButtonDefaults.LargeIconSize, which the component's code gives instead of FabLargeTokens.IconSize (32).</remarks>
+    public const float LargeIconSize = 36;
 
     /// <summary>An extended FAB with a leading icon and visible label.</summary>
     internal static Node Extended(string label, VectorPath icon, Action onClick)
@@ -74,8 +79,10 @@ public static class MaterialFab
         (float height, float iconSize, float inset, float gap, float endInset, int styleIndex) = size switch
         {
             ExtendedFabSize.Small => (56, 24, 16, 8, 16, 3),
-            ExtendedFabSize.Medium => (80, 28, 26, 16, 26, 4),
-            ExtendedFabSize.Large => (96, 32, 28, 20, 28, 5),
+            // Source: FloatingActionButton.kt, MediumExtendedFabIconPadding = 12.dp and LargeExtendedFabIconPadding =
+            // 16.dp ("ExtendedFab*Tokens.IconLabelSpace is incorrect"): the code's gaps, not the token files' 16 and 20.
+            ExtendedFabSize.Medium => (80, 28, 26, 12, 26, 4),
+            ExtendedFabSize.Large => (96, 32, 28, 16, 28, 5),
             _ => throw new ArgumentOutOfRangeException(nameof(size)),
         };
         var typography = size switch
@@ -99,7 +106,7 @@ public static class MaterialFab
     /// <param name="onClick">What activating it does.</param>
     /// <param name="shape">The polygon the FAB is drawn as; it is fitted to the FAB's square.</param>
     /// <param name="side">The FAB's side: 40 small, 56 standard, 80 medium, 96 large.</param>
-    /// <param name="iconSide">The icon's side, which follows the FAB's size.</param>
+    /// <param name="iconSide">The icon's side, which follows the FAB's size: 24, 28 medium, 36 large.</param>
     /// <param name="preset">The container and content roles.</param>
     /// <remarks>
     /// Ours: FloatingActionButton.kt shapes a FAB with a corner radius, so a FAB takes a polygon here only through this
