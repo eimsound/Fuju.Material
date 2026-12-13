@@ -88,7 +88,7 @@ public static class MaterialSegmentedButton
             segments[i] = target;
             // Ours: a second, unpainted copy of the label, which the row measures to learn the segment's width
             // before it measures the segment itself; Fuju has no intrinsic measurement and a child is measured once.
-            probes[i] = Text(item.Label).TextStyle(MaterialTypography.LabelLarge).Opacity(0).AccessibilityHidden();
+            probes[i] = new WidthProbe(item.Label);
         }
 
         var row = new SegmentRow(segments, probes);
@@ -151,7 +151,7 @@ public static class MaterialSegmentedButton
             // Ours: the shares are rounded only when the parent decides the width; the row's own width divides
             // exactly.
             float total = rowWidth + overlap;
-            float share = rowWidth == natural ? widest : MathF.Round(total / count);
+            float share = rowWidth == natural ? widest : MathF.Floor(total / count + 0.5f);
             float remainder = rowWidth == natural ? 0 : total - share * count;
 
             Span<float> heights = count <= 16 ? stackalloc float[count] : new float[count];
@@ -173,6 +173,27 @@ public static class MaterialSegmentedButton
             for (int i = 0; i < count; i++)
                 children[i].Place(starts[i], (height - heights[i]) / 2);
             return constraints.Constrain(new Size(rowWidth, height));
+        }
+    }
+
+    /// <summary>A label that is measured and never seen, heard or hit.</summary>
+    private sealed class WidthProbe : Layout
+    {
+        internal WidthProbe(string label)
+        {
+            AddChild(Text(label).TextStyle(MaterialTypography.LabelLarge));
+            this.Opacity(0).AccessibilityHidden();
+        }
+
+        protected override bool HitsContent(float x, float y) => false;
+
+        protected override Node? HitTestChildren(float x, float y) => null;
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            Size label = children[0].Measure(constraints);
+            children[0].Place(0, 0);
+            return label;
         }
     }
 

@@ -289,7 +289,23 @@ public sealed class MaterialSegmentedButtonTests
         Assert.AreEqual(3 * expected - 2 * MaterialSegmentedButton.BorderWidth, group.Bounds.Width, 0.01f);
         Rect surface = UITest.BoundsOf(week.Children[0]), text = UITest.BoundsOf(Find<TextNode>(week, "Week"));
         Assert.AreEqual(surface.X + surface.Width / 2, text.X + text.Width / 2, 0.51f, "A short unselected label is centred in its wider segment.");
-        ui.Click(week);
+    }
+
+    [TestMethod]
+    public void EverySegmentTakesThePointerOverItsWholeArea()
+    {
+        var selected = new Signal<int>(1);
+        Node group = MaterialUI.SingleChoiceSegmentedButton(() => selected.Value, value => selected.Value = value,
+            new("Day"), new("Week"), new("Every other month"));
+        using var ui = UITest.Mount(() => Row(group).Padding(8), new Size(700, 100));
+        Rect first = UITest.BoundsOf(group.Children[0]);
+        // The labels the row measures for width are placed at its start and must not be in the pointer's way.
+        var corner = new Point(first.X + 6, first.Y + 6);
+        ui.Window.Move(corner);
+        ui.Window.Down(corner);
+        ui.Window.Up(corner);
+        ui.RunUntilIdle();
+        Assert.AreEqual(0, selected.Value);
     }
 
     [TestMethod]
