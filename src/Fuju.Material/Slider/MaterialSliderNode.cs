@@ -161,7 +161,8 @@ public sealed class MaterialSliderNode : Layout
             {
                 TextNode label = UI.Text(() => _valueFormat?.Invoke() ?? "");
                 label.Wrapping = TextWrapping.NoWrap;
-                label.Style(MaterialSliderStyles.ValueLabel).MaxLines(1);
+                // Source: Tooltip.kt, PlainTooltip, sizeIn(minWidth = TooltipMinWidth, minHeight = TooltipMinHeight).
+                label.Style(MaterialSliderStyles.ValueLabel).MaxLines(1).MinWidth(40).MinHeight(24);
                 label.AccessibilityHidden(); // The handle already reports its value.
                 return label;
             }, new PopupOptions

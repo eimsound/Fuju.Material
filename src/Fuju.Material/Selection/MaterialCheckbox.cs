@@ -91,6 +91,8 @@ public static class MaterialCheckbox
             .Width(MaterialCheckbox.StateLayerSize).Height(MaterialCheckbox.StateLayerSize);
         // Source: Checkbox.kt, CheckboxImpl: ripple(bounded = false, radius = StateLayerSize / 2,
         // focusRingShape = RoundedCornerShape(25)); the state layer is the circle, the ring the rounded square.
+        // Ours: the ring, which only an application that opts into the inset ring sees, goes around the 40 px layer
+        // with a quarter of that as its corner. The sources read here do not include the code that sizes the ring.
         MaterialRipple ripple = SelectionIndication.Create(MaterialCheckbox.StateLayerSize, RippleExtent,
             static () => new CornerRadii(MaterialCheckbox.StateLayerSize * 0.25f));
         Node indication = ripple.Wrap(indicator, node);

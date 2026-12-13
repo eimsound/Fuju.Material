@@ -186,6 +186,28 @@ public sealed class MaterialCheckboxTests
         Assert.IsLessThan(3, Pixel.Distance(ui.Capture()[x - 6, y - 6], primary), "the box ends in the primary role");
     }
 
+    [TestMethod]
+    public void TheInsetRingIsARoundedSquareAroundTheCircularLayer()
+    {
+        using InsetFocusRing ring = InsetFocusRing.Use();
+        var value = new Signal<bool>(false);
+        MaterialCheckboxNode control = MaterialUI.Checkbox(() => value.Value, v => value.Value = v, "Option");
+        Color surface = MaterialTheme.Light.Get(MaterialColors.Surface);
+        using var ui = UITest.Mount(
+            () => Column(control).Background(surface).Theme(MaterialTheme.Light), new Size(200, 100));
+        ui.RunUntilIdle();
+        ui.Tab();
+        ui.RunAnimations();
+        (int x, int y) = Centre(control);
+        Image shot = ui.Capture();
+        Pixel outer = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Secondary));
+
+        // Source: Checkbox.kt, CheckboxImpl, focusRingShape = RoundedCornerShape(25).
+        Assert.IsLessThan(3, Pixel.Distance(shot[x - 20, y], outer), "the ring runs along the layer's edge");
+        Assert.IsLessThan(40, Pixel.Distance(shot[x - 17, y - 17], outer),
+            "and turns a corner a circle of radius 20 would not reach");
+    }
+
     private static (int X, int Y) Centre(Node checkbox)
     {
         Rect bounds = UITest.BoundsOf(checkbox);
