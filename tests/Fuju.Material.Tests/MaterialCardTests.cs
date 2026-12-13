@@ -13,6 +13,9 @@ public sealed class MaterialCardTests
 {
     private static readonly Action Noop = static () => { };
 
+    [TestCleanup]
+    public void Cleanup() => AppTheme.ReducesMotion = null;
+
     private static float ShadowSigma(UITest ui)
     {
         float sigma = 0;
@@ -221,6 +224,30 @@ public sealed class MaterialCardTests
         ui.RunUntilIdle();
         ui.Tab();
         Assert.IsTrue(card.IsFocusVisible, "keyboard focus is exposed to the core's focus visual");
+    }
+
+    [TestMethod]
+    public void AnOutlinedCardKeepsItsLevelOnHoverAndADisabledElevatedCardKeepsLevelOne()
+    {
+        // CardDefaults.outlinedCardElevation defaults its hovered level to the resting Level0, and
+        // ElevatedCardTokens.DisabledContainerElevation is Level1.
+        Node outlined = MaterialUI.OutlinedCard(Stack().Width(100).Height(60), Noop, "Open");
+        using (var ui = UITest.Mount(() => Column(outlined).Padding(20).Theme(MaterialTheme.Light), new Size(180, 120)))
+        {
+            ui.Hover(outlined);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(200));
+            Assert.AreEqual(0, ui.Scene.Shadows.Length, "a hovered outlined card casts no shadow");
+        }
+
+        Node disabled = MaterialUI.ElevatedCard(Stack().Width(100).Height(60), Noop, "Open", enabled: false);
+        Node enabled = MaterialUI.ElevatedCard(Stack().Width(100).Height(60), Noop, "Open");
+        using (var ui = UITest.Mount(() => Column(disabled, enabled).Gap(20).Padding(20).Theme(MaterialTheme.Light),
+                   new Size(180, 220)))
+        {
+            Assert.AreEqual(4, ui.Scene.Shadows.Length, "both cards cast their two shadows");
+            Assert.AreEqual(ui.Scene.Shadows[0].Sigma, ui.Scene.Shadows[2].Sigma, 0.001f, "at the same level");
+            Assert.AreEqual(ui.Scene.Shadows[1].Sigma, ui.Scene.Shadows[3].Sigma, 0.001f);
+        }
     }
 
     [TestMethod]
