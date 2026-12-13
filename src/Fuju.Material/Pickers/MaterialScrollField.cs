@@ -73,6 +73,8 @@ public sealed class MaterialScrollFieldNode : Layout
     private const long VelocityHorizonTicks = 100 * TimeSpan.TicksPerMillisecond;
     private const int SampleCapacity = 8;
 
+    private const float TouchSlop = 8;
+
     private readonly Func<int, string> _label;
     private readonly TextNode[] _labels;
     private readonly int[] _labelOptions;
@@ -89,6 +91,8 @@ public sealed class MaterialScrollFieldNode : Layout
     private Animated<float>? _position;
     private Effect? _effect;
     private float _dragBase;
+    private float _dragOrigin;
+    private bool _tapPending;
     private bool _dragging;
     private bool _scrolling;
     private bool _ownsGesture;
@@ -137,7 +141,10 @@ public sealed class MaterialScrollFieldNode : Layout
         this.Style(Container);
 
         this.AccessibleName(accessibleName).Role(SemanticRole.SpinButton).Focusable();
-        this.Draggable(OnDrag);
+        // Source: ViewConfiguration's touch slop, 8 dp: a press that moves less is a click on an option, and a drag starts past it.
+        this.Draggable(OnDrag, threshold: TouchSlop);
+        this.OnPointerPressed(OnPressed);
+        this.OnPointerReleased(OnReleased);
         // The wheel of a mouse turns this field where the pointer is over it, before the page it sits in scrolls: a reader
         // turning the wheel over a time picker means the time, not the page.
         this.OnScroll(OnWheel);
@@ -338,7 +345,10 @@ public sealed class MaterialScrollFieldNode : Layout
         if (e.Phase == DragPhase.Started)
         {
             _dragging = true;
+            _tapPending = false;
             _dragBase = _position.Value;
+            // Source: Compose's draggable hands on the movement past the slop, so the wheel starts from where the slop ran out.
+            _dragOrigin = e.Total.Y;
             ClearSamples();
             return;
         }
@@ -346,13 +356,29 @@ public sealed class MaterialScrollFieldNode : Layout
         if (e.Phase == DragPhase.Moved)
         {
             // One option per item height, so the wheel follows the pointer exactly.
-            _position.SnapTo(_dragBase - (e.Total.Y / ItemSize));
+            _position.SnapTo(_dragBase - ((e.Total.Y - _dragOrigin) / ItemSize));
             Sample();
             return;
         }
 
         _dragging = false;
         Release(Velocity(atEvent: true));
+    }
+
+    private void OnPressed(PointerEventArgs e) => _tapPending = e.Button == PointerButton.Primary && !Held;
+
+    /// <summary>
+    /// Selects the option a click lands on, as ScrollFieldImpl's clickable items do, animating to it as animateScrollToOption
+    /// does. Ours: the option clicked is the one under the pointer, where animateScrollToOption counts from the selected option
+    /// within the list and so may turn the wheel the long way round to an option shown next to it.
+    /// </summary>
+    private void OnReleased(PointerEventArgs e)
+    {
+        if (!_tapPending || _position is null || e.Button != PointerButton.Primary)
+            return;
+        _tapPending = false;
+        float offset = (e.Position.Y - (Bounds.Height / 2)) / ItemSize;
+        Select(MathF.Round(_shown + offset), fling: false);
     }
 
     private void OnWheel(ScrollEventArgs e)
@@ -508,6 +534,8 @@ public sealed class MaterialScrollFieldNode : Layout
             return;
         switch (e.Key.Named)
         {
+            // Ours beyond the arrows down and up, which are ScrollFieldImpl's keys: right and left as a spin button's, and the first
+            // and last options on Home and End.
             case NamedKey.ArrowDown:
             case NamedKey.ArrowRight:
                 Select(StepBase + 1, fling: false);

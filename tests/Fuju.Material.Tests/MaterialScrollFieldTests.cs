@@ -543,5 +543,31 @@ public sealed class MaterialScrollFieldTests
         Assert.AreEqual(64f, next.Bounds.Height, 0.5f, "and settles at the selected size");
         Gesture(ui, field, 0, ScrollPhase.Ended);
     }
+
+    [TestMethod]
+    public void AClickOnAnOptionSelectsItAndAPressThatBarelyMovesIsStillAClick()
+    {
+        var state = new MaterialScrollFieldState(60, 30);
+        using UITest ui = MountInPage(state, out MaterialScrollFieldNode field, out _);
+
+        // A click on the option below the centre selects it.
+        Point below = new(UITest.CenterOf(field).X, UITest.CenterOf(field).Y + field.ItemSize);
+        ui.Window.Move(below);
+        ui.Window.Down(below);
+        ui.Window.Up(below);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(31f, state.Position, 0.01f, "the option clicked comes to the centre");
+
+        // A press that wanders less than the touch slop before it lifts is a click too, on the option above.
+        Point above = new(UITest.CenterOf(field).X, UITest.CenterOf(field).Y - field.ItemSize);
+        ui.Window.Move(above);
+        ui.Window.Down(above);
+        ui.Window.Move(new Point(above.X, above.Y + 5));
+        ui.Window.Up(new Point(above.X, above.Y + 5));
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(30f, state.Position, 0.01f, "and selects the option above");
+    }
 }
 
