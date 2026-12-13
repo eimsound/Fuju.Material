@@ -14,13 +14,6 @@ namespace Fuju.Material;
 public static class MaterialDatePickerDialog
 {
     private static readonly ConditionalWeakTable<WindowHost, DialogExit> PendingExits = new();
-    // Source: DatePickerModalTokens.ContainerWidth/Height/Shape/Elevation.
-    private const float ModalWidth = 360;
-    private const float ModalMaximumHeight = 568;
-    // Source: DatePickerModalTokens.ContainerElevation is ElevationTokens.Level3 (6); Fuju maps this to a desktop shadow.
-    private static readonly ElevationToken ModalElevation = ElevationToken.Define(
-        Elevation.ForDepth(6, dark: false), Elevation.ForDepth(6, dark: true), default);
-
     /// <summary>Shows a single-date modal picker. Cancelling restores the original selected date and month.</summary>
     internal static MaterialDatePickerDialogSession Show(WindowHost host, MaterialDatePickerState state,
         Action<DateOnly?> onConfirm, Action? onDismiss = null, bool dismissOnClickOutside = true)
@@ -31,7 +24,7 @@ public static class MaterialDatePickerDialog
         DateOnly? original = state.SelectedDate;
         DateOnly originalMonth = state.DisplayedMonth;
         return ShowCore(host, MaterialDatePicker.Create(state), () => { onConfirm(state.SelectedDate); return true; },
-            () => { state.SelectedDate = original; state.DisplayedMonth = originalMonth; }, onDismiss, "Select date", dismissOnClickOutside);
+            () => { state.SelectedDate = original; state.DisplayedMonth = originalMonth; }, onDismiss, MaterialDatePickerStrings.DatePickerTitle, dismissOnClickOutside);
     }
 
     /// <summary>Shows a date-range modal. Confirmation requires both endpoints; cancellation restores range and month.</summary>
@@ -51,7 +44,7 @@ public static class MaterialDatePickerDialog
             }
             onConfirm(start, end);
             return true;
-        }, () => { state.SetSelection(originalStart, originalEnd); state.DisplayedMonth = originalMonth; }, onDismiss, "Select date range", dismissOnClickOutside);
+        }, () => { state.SetSelection(originalStart, originalEnd); state.DisplayedMonth = originalMonth; }, onDismiss, MaterialDatePickerStrings.DateRangePickerTitle, dismissOnClickOutside);
     }
 
     private static MaterialDatePickerDialogSession ShowCore(WindowHost host, Node picker, Func<bool> onConfirm,
@@ -64,13 +57,19 @@ public static class MaterialDatePickerDialog
         }
         MaterialDatePickerDialogSession? session = null;
         var closing = new Signal<bool>(false);
-        Node closeButton = Button("Cancel", () => session!.Cancel()).TestId("date-dialog-cancel");
-        Node confirmButton = Button("OK", () => session!.Confirm()).TestId("date-dialog-confirm");
-        Node surface = Column(picker, Row(closeButton, Spacer(), confirmButton).Gap(8).Padding(new Insets(24, 8, 8, 8)))
-            .Width(ModalWidth).MaxWidth(ModalWidth).MaxHeight(ModalMaximumHeight)
+        Node closeButton = Button(MaterialDatePickerStrings.DialogDismiss, () => session!.Cancel()).TestId("date-dialog-cancel");
+        Node confirmButton = Button(MaterialDatePickerStrings.DialogConfirm, () => session!.Confirm()).TestId("date-dialog-confirm");
+        // Source: DatePickerDialog.android.kt: a Surface of DatePickerDefaults.shape (CornerExtraLarge) in the picker's
+        // container colour with DatePickerDefaults.TonalElevation, Level0, and no shadow elevation.
+        // Ours: the reference's dialog is a platform window, which this overlay is not; it carries the shadow
+        // MaterialDialog's basic dialog draws, as the time picker dialog does.
+        Node surface = new MaterialDatePickerDialogSurface(picker, closeButton, confirmButton)
             .Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
-            .CornerRadius(28).Elevation(ModalElevation)
-            .Role(SemanticRole.Dialog).AccessibleName(title);
+            .CornerRadius(MaterialCorners.ExtraLarge).Clip().Elevation(MaterialDialog.ContainerElevation)
+            .Role(SemanticRole.Dialog).AccessibleName(title)
+            .TestId("date-dialog-surface");
+        // Ours: a Fuju window does not dim like a platform dialog, so the overlay draws the Scrim role at ScrimOpacity
+        // behind the surface, as the package's other dialogs do.
         Node backdrop = Stack().Cell(0, 0).AlignSelf(Align.Stretch).Background(MaterialColors.Scrim).Opacity(MaterialColors.ScrimOpacity).TestId("date-dialog-backdrop");
         Node overlay = Grid([Star], [Star], backdrop, surface.Cell(0, 0).AlignSelf(Align.Center))
             // Ours: desktop overlay close uses the 167 ms ContentDialog close window with an opacity/scale fade.
@@ -152,6 +151,39 @@ public static class MaterialDatePickerDialog
         }
     }
 
-    // DatePickerDialog's actions are TextButtons in the reference, so they are the package's own text button here.
+    // Source: DatePickerDialog's samples pass TextButtons for its confirmButton and dismissButton.
     private static Node Button(string text, Action click) => MaterialButton.Text(text, click);
+}
+
+/// <summary>
+/// The dialog's surface: the picker over the actions. Source: DatePickerDialog.android.kt: requiredWidth(ContainerWidth)
+/// and heightIn(max = ContainerHeight); the content in a Box of weight 1 that does not fill, so the actions keep their
+/// room and the surface shrinks with the input form; the actions end-aligned in DialogButtonsPadding (bottom 8, end 6),
+/// the dismiss action before the confirm action, DialogButtonsMainAxisSpacing (8) apart.
+/// </summary>
+internal sealed class MaterialDatePickerDialogSurface : Layout
+{
+    private readonly float _maxHeight;
+
+    public MaterialDatePickerDialogSurface(Node picker, Node dismiss, Node confirm,
+        float maxHeight = MaterialDatePickerTokens.ContainerHeight)
+    {
+        _maxHeight = maxHeight;
+        AddChild(picker);
+        AddChild(Fuju.UI.Row(dismiss, confirm).Gap(MaterialDatePickerTokens.DialogButtonsSpacing));
+    }
+
+    protected override Size Arrange(LayoutChildren children, Constraints constraints)
+    {
+        float width = MaterialDatePickerTokens.ContainerWidth;
+        float maxHeight = MathF.Min(_maxHeight, constraints.MaxHeight);
+        LayoutChild picker = children[0];
+        LayoutChild actions = children[1];
+        Size actionsSize = actions.Measure(new Constraints(0, width, 0, float.PositiveInfinity));
+        float actionsHeight = actionsSize.Height + MaterialDatePickerTokens.DialogButtonsBottom;
+        Size pickerSize = picker.Measure(new Constraints(width, width, 0, MathF.Max(0, maxHeight - actionsHeight)));
+        picker.Place(0, 0);
+        actions.Place(width - MaterialDatePickerTokens.DialogButtonsEnd - actionsSize.Width, pickerSize.Height);
+        return new Size(width, pickerSize.Height + actionsHeight);
+    }
 }

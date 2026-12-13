@@ -22,8 +22,8 @@ public static class MaterialDatePickerDocked
         {
             original = state.SelectedDate;
             originalMonth = state.DisplayedMonth;
-            Node cancel = ActionButton("Cancel", () => { state.SelectedDate = original; state.DisplayedMonth = originalMonth; close(); });
-            Node confirm = ActionButton("OK", () => { onConfirm(state.SelectedDate); close(); });
+            Node cancel = ActionButton(MaterialDatePickerStrings.DialogDismiss, () => { state.SelectedDate = original; state.DisplayedMonth = originalMonth; close(); });
+            Node confirm = ActionButton(MaterialDatePickerStrings.DialogConfirm, () => { onConfirm(state.SelectedDate); close(); });
             return Panel(MaterialDatePicker.Create(state), cancel, confirm, "date-picker-docked");
         }, new PopupOptions
         {
@@ -48,8 +48,8 @@ public static class MaterialDatePickerDocked
             originalStart = state.SelectedStartDate;
             originalEnd = state.SelectedEndDate;
             originalMonth = state.DisplayedMonth;
-            Node cancel = ActionButton("Cancel", () => { state.SetSelection(originalStart, originalEnd); state.DisplayedMonth = originalMonth; close(); });
-            Node confirm = ActionButton("OK", () =>
+            Node cancel = ActionButton(MaterialDatePickerStrings.DialogDismiss, () => { state.SetSelection(originalStart, originalEnd); state.DisplayedMonth = originalMonth; close(); });
+            Node confirm = ActionButton(MaterialDatePickerStrings.DialogConfirm, () =>
             {
                 if (state.SelectedStartDate is not { } start || state.SelectedEndDate is not { } end)
                 {
@@ -69,10 +69,14 @@ public static class MaterialDatePickerDocked
         return popup;
     }
 
+    // Ours: androidx.compose.material3 1.5.0 has no docked date picker and no DatePickerDockedTokens. The popup is the
+    // dialog's surface (the picker over its end-aligned actions, 360 wide and at most 568 tall) anchored to a field, in
+    // the large corner the Material 3 guidelines give a docked picker's container.
     private static Node Panel(Node picker, Node cancel, Node confirm, string testId) =>
-        Column(picker, Row(cancel, Spacer(), confirm).Gap(8).Padding(8))
-            .Background(MaterialColors.SurfaceContainerHigh).CornerRadius(16).TestId(testId);
+        new MaterialDatePickerDialogSurface(picker, cancel, confirm)
+            .Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
+            .CornerRadius(MaterialCorners.Large).Clip().TestId(testId);
 
-    // The docked picker's actions are TextButtons in the reference, so they are the package's own text button here.
+    // Ours: text buttons, as the dialog's actions are.
     private static Node ActionButton(string label, Action click) => MaterialButton.Text(label, click);
 }

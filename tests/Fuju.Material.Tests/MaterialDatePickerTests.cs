@@ -1,8 +1,8 @@
 using System.Globalization;
 using Fuju;
 using Fuju.Graphics;
-using Fuju.Testing;
 using Fuju.Input;
+using Fuju.Testing;
 using static Fuju.UI;
 
 namespace Fuju.Material.Tests;
@@ -10,174 +10,291 @@ namespace Fuju.Material.Tests;
 [TestClass]
 public sealed class MaterialDatePickerTests
 {
+    private static readonly Size Window = new(360, 620);
+
+    private static MaterialDatePickerState March(DateOnly? selected = null, Func<DateOnly, bool>? isSelectable = null) =>
+        new(selected, isDateEnabled: isSelectable, dateFormat: UnitedStates(),
+            firstYear: 2000, lastYear: 2060) { DisplayedMonth = new DateOnly(2024, 3, 1) };
+
+    /// <summary>The tests run without culture data, so the formats of en-US are written out.</summary>
+    internal static DateTimeFormatInfo UnitedStates() => new()
+    {
+        ShortDatePattern = "M/d/yyyy", LongDatePattern = "dddd, MMMM d, yyyy", YearMonthPattern = "MMMM yyyy",
+        FirstDayOfWeek = DayOfWeek.Sunday,
+    };
+
     [TestMethod]
-    public void TodayHasItsOutlinedTokenTreatmentUntilItBecomesSelected()
+    public void HeaderHasTheTitleTheHeadlineTheModeToggleAndTheDivider()
+    {
+        MaterialDatePickerState state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Rect picker = UITest.BoundsOf(ui.FindByTestId("date-picker-inline"));
+        Assert.AreEqual(360f, picker.Width, 0.1f);
+        Rect title = UITest.BoundsOf(ui.FindByText("Select date"));
+        Assert.AreEqual(24f, title.X, 0.1f, "DatePickerTitlePadding starts at 24");
+        Assert.AreEqual(16f, title.Y, 0.1f, "DatePickerTitlePadding has 16 above");
+        Rect headline = UITest.BoundsOf(ui.FindByText("Selected date"));
+        Assert.AreEqual(24f, headline.X, 0.1f);
+        Rect toggle = UITest.BoundsOf(ui.FindByTestId("date-mode-toggle"));
+        Assert.AreEqual(360f - 12f, toggle.Right, 0.1f, "DatePickerModeTogglePadding ends 12 from the edge");
+        Assert.IsTrue(toggle.Y < headline.Bottom && toggle.Bottom > headline.Y, "the toggle shares the headline's row");
+        Rect navigation = UITest.BoundsOf(ui.FindByTestId("date-month"));
+        // Source: DatePickerModalTokens.HeaderContainerHeight, 120, the divider its last line, then MonthYearHeight, 56.
+        Assert.AreEqual(120f + (56f - navigation.Height) / 2f, navigation.Y, 0.6f, "the header is 120 tall");
+        // The row centres the headline (40 and 12 below) beside the toggle (a 48 target and 12 below).
+        Assert.AreEqual(119f - 12f - 4f, headline.Bottom, 0.6f, "DatePickerHeadlinePadding has 12 below");
+
+        state.SelectedDate = new DateOnly(2024, 3, 10);
+        ui.RunAnimations();
+        Assert.IsNotNull(ui.FindByText("Mar 10, 2024"), "the headline is the date with its abbreviated month");
+        Pixel divider = ui.Capture()[180, 119];
+        Assert.IsTrue(Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OutlineVariant)), divider) <= 2,
+            $"a divider closes the header: {divider}");
+    }
+
+    [TestMethod]
+    public void NavigationRowHasTheYearMenuButtonAndTheMonthArrowsOnly()
+    {
+        MaterialDatePickerState state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Assert.IsNotNull(ui.FindByText("March 2024"));
+        Rect previous = UITest.BoundsOf(ui.FindByTestId("date-nav-previous-month"));
+        Rect next = UITest.BoundsOf(ui.FindByTestId("date-nav-next-month"));
+        Rect menu = UITest.BoundsOf(ui.FindByTestId("date-month"));
+        Assert.AreEqual(12f, menu.X, 0.1f, "the row has DatePickerHorizontalPadding");
+        Assert.AreEqual(360f - 12f, next.Right, 0.1f);
+        Assert.AreEqual(previous.Right, next.X, 0.1f, "the arrows sit together at the end");
+        Assert.AreEqual(120f + 28f, previous.Y + previous.Height / 2, 0.6f, "the row is MonthYearHeight, 56, tall");
+        Assert.ThrowsExactly<UITestException>(() => ui.FindByTestId("date-nav-previous-year"));
+        Assert.ThrowsExactly<UITestException>(() => ui.FindByTestId("date-nav-next-year"));
+        Rect weekdays = UITest.BoundsOf(ui.FindByTestId("date-weekdays"));
+        Assert.AreEqual(120f + 56f, weekdays.Y, 0.6f);
+        Assert.AreEqual(48f, weekdays.Height, 0.1f);
+    }
+
+    [TestMethod]
+    public void DaysAreFortyEightTargetsOfThisMonthOnly()
+    {
+        MaterialDatePickerState state = March(new DateOnly(2024, 3, 10));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Rect months = UITest.BoundsOf(ui.FindByTestId("date-months"));
+        Assert.AreEqual(288f, months.Height, 0.1f, "six rows of RecommendedSizeForAccessibility");
+        Rect first = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-01"));
+        Rect second = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-02"));
+        Rect third = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-03"));
+        Assert.AreEqual(48f, first.Width, 0.1f);
+        Assert.AreEqual(48f, first.Height, 0.1f);
+        Assert.AreEqual(months.Y, first.Y, 0.1f);
+        Assert.AreEqual(first.Y + 48f, third.Y, 0.1f, "the weeks are 48 apart");
+        // March 1st 2024 is a Friday: with Sunday first, the sixth of seven columns spaced evenly in 336.
+        Assert.AreEqual(12f + 5 * 48f, first.X, 0.1f);
+        Assert.AreEqual(first.Right, second.X, 0.1f);
+        Assert.AreEqual(12f, third.X, 0.1f);
+        // Source: Month composes no day outside the month: February's last day is on February's page, off to the left.
+        if (TryFind(ui, "date-day-2024-02-29") is { } february)
+        {
+            Assert.IsTrue(UITest.BoundsOf(february).Right <= months.X + 0.1f, "the days before the first belong to the page before");
+        }
+        Image image = ui.Capture();
+        Pixel container = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHigh));
+        Assert.IsTrue(Pixel.Distance(container, image[12 + 24, (int)months.Y + 24]) <= 1, "nothing is drawn where the month has no day");
+        // Source: DatePickerModalTokens.DateSelectedContainerColor, Primary, in a DateStateLayerWidth/Height circle of 40.
+        Rect selected = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-10"));
+        Pixel primary = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary));
+        Assert.IsTrue(Pixel.Distance(primary, image[(int)selected.X + 24, (int)selected.Y + 8]) <= 2, "the selected day is a Primary circle");
+        Assert.IsTrue(Pixel.Distance(primary, image[(int)selected.X + 7, (int)selected.Y + 24]) <= 2, "the circle is 40 wide");
+        Assert.IsTrue(Pixel.Distance(container, image[(int)selected.X + 2, (int)selected.Y + 24]) <= 1, "and no wider");
+        Assert.IsTrue(Pixel.Distance(container, image[(int)selected.X + 6, (int)selected.Y + 6]) <= 1, "its corners are round");
+    }
+
+    [TestMethod]
+    public void ArrowsPageTheMonthsHorizontallyAndStopAtTheYearRange()
+    {
+        MaterialDatePickerState state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Rect months = UITest.BoundsOf(ui.FindByTestId("date-months"));
+        Rect march = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-15"));
+        ui.Click(ui.FindByTestId("date-nav-next-month"));
+        ui.Window.Frame(TimeSpan.FromMilliseconds(64));
+        Rect moving = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-15"));
+        Assert.IsTrue(moving.X < march.X - 1 && moving.Right > months.X, $"the month slides away to the left: {march.X} to {moving.X}");
+        Assert.AreEqual(march.Y, moving.Y, 0.1f, "and only sideways");
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth);
+        Assert.IsNotNull(ui.FindByText("April 2024"));
+        Rect april = UITest.BoundsOf(ui.FindByTestId("date-day-2024-04-01"));
+        Assert.AreEqual(12f + 48f, april.X, 0.1f, "April 1st 2024, a Monday, settles in the second column");
+        ui.Click(ui.FindByTestId("date-nav-previous-month"));
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, 3, 1), state.DisplayedMonth);
+
+        state.DisplayedMonth = new DateOnly(2060, 12, 1);
+        ui.RunAnimations();
+        Assert.IsNotNull(ui.FindByText("December 2060"));
+        Assert.IsFalse(ui.FindByTestId("date-nav-next-month").IsEnabled, "no month follows the last year's December");
+        Assert.IsTrue(ui.FindByTestId("date-nav-previous-month").IsEnabled);
+        state.DisplayedMonth = new DateOnly(2000, 1, 1);
+        ui.RunAnimations();
+        Assert.IsFalse(ui.FindByTestId("date-nav-previous-month").IsEnabled, "no month precedes the first year's January");
+    }
+
+    [TestMethod]
+    public void ScrollingSidewaysMovesTheMonthsAndSettlesOnAPage()
+    {
+        MaterialDatePickerState state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Node months = ui.FindByTestId("date-months");
+        ui.Scroll(months, 250, 0);
+        Rect dragged = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-15"));
+        Assert.AreEqual(12f + 5 * 48f - 250f, dragged.X, 0.6f, "the months follow the scroll");
+        ui.Window.Frame(TimeSpan.FromMilliseconds(400));
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth, "the nearest page is April");
+        Assert.AreEqual(12f + 48f, UITest.BoundsOf(ui.FindByTestId("date-day-2024-04-01")).X, 0.1f, "and the months rest on it");
+        ui.Scroll(months, -100, 0);
+        ui.Window.Frame(TimeSpan.FromMilliseconds(400));
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth, "less than half a page falls back");
+        Assert.AreEqual(12f + 48f, UITest.BoundsOf(ui.FindByTestId("date-day-2024-04-01")).X, 0.1f);
+    }
+
+    [TestMethod]
+    public void YearsOpenAsAGridOfThreeColumnsAtTheDisplayedYear()
+    {
+        MaterialDatePickerState state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Node menu = ui.FindByTestId("date-month");
+        ui.Click(menu);
+        ui.RunAnimations();
+        Assert.IsFalse(ui.FindByTestId("date-nav-next-month").IsEffectivelyVisible, "the month arrows leave while the years are open");
+        Assert.IsFalse(ui.FindByTestId("date-nav-previous-month").IsEffectivelyVisible);
+        Rect years = UITest.BoundsOf(ui.FindByTestId("date-years"));
+        // Source: YearPicker's height is RecommendedSizeForAccessibility * (MaxCalendarRows + 1) less the divider under it.
+        Assert.AreEqual(48f * 7f, years.Height, 0.1f, "the years and their divider stand where the weekdays and the weeks do");
+        Assert.AreEqual(120f + 56f, years.Y, 0.6f);
+        Rect y2024 = UITest.BoundsOf(ui.FindByTestId("date-year-2024"));
+        Rect y2025 = UITest.BoundsOf(ui.FindByTestId("date-year-2025"));
+        Rect y2026 = UITest.BoundsOf(ui.FindByTestId("date-year-2026"));
+        Rect y2027 = UITest.BoundsOf(ui.FindByTestId("date-year-2027"));
+        Assert.AreEqual(72f, y2024.Width, 0.1f, "DatePickerModalTokens.SelectionYearContainerWidth");
+        Assert.AreEqual(36f, y2024.Height, 0.1f, "DatePickerModalTokens.SelectionYearContainerHeight");
+        Assert.AreEqual(y2024.Y, y2025.Y, 0.1f);
+        Assert.AreEqual(y2024.Y, y2026.Y, 0.1f);
+        Assert.AreEqual(y2024.X, y2027.X, 0.1f, "three years to a row");
+        Assert.AreEqual(y2024.Y + 36f + 16f, y2027.Y, 0.1f, "YearsVerticalPadding, 16, between the rows");
+        // Three columns of the grid's width (360 less DatePickerHorizontalPadding twice), each year centred in its own.
+        Assert.AreEqual(12f + 56f - 36f, y2024.X, 0.1f);
+        Assert.AreEqual(12f + 112f + 56f - 36f, y2025.X, 0.1f);
+        // Source: the grid opens at index max(0, displayed year - first year - YearsInRow): one row above the year's own.
+        Rect y2021 = UITest.BoundsOf(ui.FindByTestId("date-year-2021"));
+        Assert.AreEqual(years.Y, y2021.Y, 0.6f, "the row above the displayed year's is the first in view");
+        Assert.IsTrue(ui.FindByTestId("date-year-2024").IsFocused, "the displayed year takes the focus");
+
+        ui.Click(ui.FindByTestId("date-year-2026"));
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2026, 3, 1), state.DisplayedMonth, "a year keeps the month");
+        Assert.IsNotNull(ui.FindByText("March 2026"));
+        Assert.IsTrue(ui.FindByTestId("date-nav-next-month").IsEffectivelyVisible, "and the arrows return");
+        Assert.IsNull(TryFind(ui, "date-years"), "and the years leave");
+    }
+
+    [TestMethod]
+    public void ArrowKeysMoveTheFocusAcrossMonthsAndEnterSelects()
+    {
+        MaterialDatePickerState state = March(new DateOnly(2024, 3, 30));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Assert.IsTrue(ui.Focus(ui.FindByTestId("date-day-2024-03-30")));
+        ui.Press(Key.FromNamed(NamedKey.ArrowRight));
+        Assert.IsTrue(ui.FindByTestId("date-day-2024-03-31").IsFocused);
+        Assert.AreEqual(new DateOnly(2024, 3, 30), state.SelectedDate, "moving the focus selects nothing");
+        ui.Press(Key.FromNamed(NamedKey.ArrowRight));
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth, "past the month's last day the next month scrolls in");
+        Assert.IsTrue(ui.FindByTestId("date-day-2024-04-01").IsFocused, "and its first day takes the focus");
+        ui.Press(Key.FromNamed(NamedKey.ArrowDown));
+        Assert.IsTrue(ui.FindByTestId("date-day-2024-04-08").IsFocused);
+        ui.Press(Key.Enter);
+        Assert.AreEqual(new DateOnly(2024, 4, 8), state.SelectedDate);
+    }
+
+    [TestMethod]
+    public void RightToLeftMirrorsTheWeekTheArrowsAndTheKeys()
+    {
+        MaterialDatePickerState state = March(new DateOnly(2024, 3, 10));
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)).Direction(LayoutDirection.RightToLeft), Window);
+        Rect sunday = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-10"));
+        Rect monday = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-11"));
+        Assert.AreEqual(360f - 12f, sunday.Right, 0.1f, "the week starts at the right");
+        Assert.AreEqual(sunday.X, monday.Right, 0.1f);
+        Assert.IsTrue(UITest.BoundsOf(ui.FindByTestId("date-nav-next-month")).X < UITest.BoundsOf(ui.FindByTestId("date-nav-previous-month")).X);
+        Assert.IsTrue(ui.Focus(ui.FindByTestId("date-day-2024-03-10")));
+        ui.Press(Key.FromNamed(NamedKey.ArrowLeft));
+        Assert.IsTrue(ui.FindByTestId("date-day-2024-03-11").IsFocused, "left is the next day");
+        ui.Click(ui.FindByTestId("date-nav-next-month"));
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth);
+        Rect april = UITest.BoundsOf(ui.FindByTestId("date-day-2024-04-01"));
+        Assert.AreEqual(360f - 12f - 48f, april.Right, 0.1f, "the next month rests mirrored on its page");
+    }
+
+    [TestMethod]
+    public void TodayIsOutlinedAndADayThatCannotBeChosenIsDimmedAndRefusesTheClick()
     {
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
-        var state = new MaterialDatePickerState(culture: CultureInfo.InvariantCulture);
-        state.DisplayedMonth = today;
-        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), new Size(360, 568));
-        int cellIndex = ((int)today.DayOfWeek - (int)state.FirstDayOfWeek + 7) % 7 + (today.Day - 1);
-        Node todayCell = ui.FindByTestId($"date-cell-{cellIndex}");
-        Node ordinaryCell = ui.FindByTestId($"date-cell-{(cellIndex == 0 ? 1 : 0)}");
-        Rect todayBounds = UITest.BoundsOf(todayCell);
-        Assert.AreEqual(40f, todayBounds.Height, 0.1f);
-        Image outlinedToday = ui.Capture();
-        state.SelectedDate = today;
-        ui.RunAnimations();
-        Assert.AreEqual(today, state.SelectedDate);
-        CollectionAssert.AreNotEqual(outlinedToday.Bytes, ui.Capture().Bytes,
-            "selecting today replaces the primary outline treatment with the selected primary fill");
-        Assert.IsTrue(UITest.BoundsOf(ordinaryCell).Width > 0);
+        DateOnly other = today.Day > 15 ? today.AddDays(-7) : today.AddDays(7);
+        DateOnly refused = today.Day > 15 ? today.AddDays(-8) : today.AddDays(8);
+        var state = new MaterialDatePickerState(isDateEnabled: date => date != refused, dateFormat: UnitedStates());
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Image image = ui.Capture();
+        Rect cell = UITest.BoundsOf(ui.FindByTestId($"date-day-{today:yyyy-MM-dd}"));
+        // Source: DatePickerModalTokens.DateTodayContainerOutlineColor, Primary, DateTodayContainerOutlineWidth, 1,
+        // round the 40 circle; DateTodayLabelTextColor, Primary.
+        Pixel primary = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary));
+        Pixel container = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHigh));
+        Assert.IsTrue(Closest(image, new Rect(cell.X + 23, cell.Y + 3, 2, 3), primary) <= 40, "today has a Primary outline at the circle's edge");
+        Assert.IsTrue(Pixel.Distance(container, image[(int)cell.X + 24, (int)cell.Y + 8]) <= 1, "and no fill");
+        Rect plain = UITest.BoundsOf(ui.FindByTestId($"date-day-{other:yyyy-MM-dd}"));
+        Assert.IsTrue(Pixel.Distance(container, image[(int)plain.X + 24, (int)plain.Y + 4]) <= 1, "another day has no outline");
+
+        // Source: DatePickerDefaults.colors, disabledDayContentColor: DateUnselectedLabelTextColor (OnSurface) at
+        // DatePickerModalTokens.DateUnselectedDisabledLabelTextOpacity, 0.38.
+        Rect dimmed = UITest.BoundsOf(ui.FindByTestId($"date-day-{refused:yyyy-MM-dd}"));
+        Pixel onSurface = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnSurface));
+        float plainInk = Closest(image, plain, onSurface);
+        float dimmedInk = Closest(image, dimmed, onSurface);
+        float full = Pixel.Distance(container, onSurface);
+        Assert.IsTrue(plainInk <= full * 0.15f, $"an enabled day is written in OnSurface: {plainInk} of {full}");
+        Assert.AreEqual(full * 0.62f, dimmedInk, full * 0.08f, $"a disabled day's label has 0.38 of it: {dimmedInk} of {full}");
+        Assert.IsFalse(ui.FindByTestId($"date-day-{refused:yyyy-MM-dd}").IsEnabled);
+        ui.Click(ui.FindByTestId($"date-day-{refused:yyyy-MM-dd}"));
+        Assert.IsNull(state.SelectedDate);
+        ui.Click(ui.FindByTestId($"date-day-{other:yyyy-MM-dd}"));
+        Assert.AreEqual(other, state.SelectedDate);
     }
 
-    [TestMethod]
-    public void CalendarRendersSevenColumnsAndDisabledDatesCannotBeChosen()
+    /// <summary>How far the pixel of <paramref name="area"/> nearest to <paramref name="colour"/> is from it.</summary>
+    internal static float Closest(Image image, Rect area, Pixel colour)
     {
-        var selected = new DateOnly(2024, 3, 10); // A US daylight-saving transition date.
-        var state = new MaterialDatePickerState(selected, new DateOnly(2024, 3, 8), new DateOnly(2024, 3, 15), d => d.Day != 12,
-            firstDayOfWeek: DayOfWeek.Sunday, dateFormat: DateFormat("MM/dd/yyyy", DayOfWeek.Sunday, "März"));
-        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), new Size(400, 650));
-
-        Assert.IsNotNull(ui.FindByText("März 2024"), "the supplied month name is used in the calendar heading");
-        var chosenDay = ui.FindByTestId("date-cell-14");
-        var unavailableDay = ui.FindByTestId("date-cell-16");
-        Assert.IsNotNull(chosenDay);
-        Assert.IsNotNull(unavailableDay);
-        var cell = UITest.BoundsOf(chosenDay);
-        var adjacentCell = UITest.BoundsOf(ui.FindByTestId("date-cell-15"));
-        Assert.AreEqual(40f, cell.Height, 0.1f, "date targets use the 40 dp Material calendar cell height");
-        Assert.IsTrue(cell.Width > 0 && Math.Abs(cell.Width - adjacentCell.Width) < 0.1f, "calendar cells in adjacent columns share their responsive track width");
-        Assert.IsTrue(adjacentCell.X > cell.X, "week columns proceed in LTR order");
-        ui.Click(unavailableDay);
-        Assert.AreEqual(new DateOnly(2024, 3, 10), state.SelectedDate, "disabled dates ignore pointer selection");
-        Assert.IsTrue(state.IsSelectable(new DateOnly(2024, 3, 10)));
-        Assert.IsFalse(state.IsSelectable(new DateOnly(2024, 3, 12)));
-        Assert.AreEqual(new DateOnly(2024, 3, 10), state.SelectedDate);
-    }
-
-    [TestMethod]
-    public void BoundsAndCustomConstraintAreInclusiveAndValidatedTextDoesNotReplaceSelection()
-    {
-        var state = new MaterialDatePickerState(new DateOnly(2024, 2, 29), new DateOnly(2024, 2, 1), new DateOnly(2024, 3, 31),
-            d => d.DayOfWeek != DayOfWeek.Sunday, firstDayOfWeek: DayOfWeek.Monday, dateFormat: DateFormat("dd/MM/yyyy", DayOfWeek.Monday));
-        Assert.IsTrue(state.TrySetText("29/02/2024"));
-        Assert.IsFalse(state.TrySetText("31/02/2024"));
-        Assert.IsFalse(state.TrySetText("03/03/2024")); // Sunday rejected by the custom constraint.
-        Assert.IsFalse(state.TrySetText("01/04/2024")); // Outside maximum.
-        Assert.AreEqual(new DateOnly(2024, 2, 29), state.SelectedDate);
-        Assert.AreEqual(new DateOnly(2024, 2, 1), state.DisplayedMonth);
-    }
-
-    [TestMethod]
-    public void MonthNavigationClampsAndDateOnlySelectionIsTimezoneIndependent()
-    {
-        var state = new MaterialDatePickerState(new DateOnly(2024, 1, 31), new DateOnly(2024, 1, 1), new DateOnly(2024, 2, 29));
-        state.MoveMonth(1);
-        Assert.AreEqual(new DateOnly(2024, 2, 1), state.DisplayedMonth);
-        Assert.AreEqual(new DateOnly(2024, 1, 31), state.SelectedDate);
-        Assert.IsTrue(state.TrySetText("02/29/2024"));
-        Assert.AreEqual(new DateOnly(2024, 2, 29), state.SelectedDate);
-    }
-
-    [TestMethod]
-    public void MonthNavigationUpdatesBoundsAndKeepsButtonsUsable()
-    {
-        var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10), new DateOnly(2024, 3, 1), new DateOnly(2024, 5, 31));
-        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), new Size(400, 620));
-        ui.Click(ui.FindByTestId("date-nav-next-month"));
-        Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth);
-        ui.Click(ui.FindByTestId("date-nav-previous-month"));
-        Assert.AreEqual(new DateOnly(2024, 3, 1), state.DisplayedMonth);
-    }
-
-    [TestMethod]
-    public void KeyboardMovesByDaysAndWeeksAndTextModeShowsValidation()
-    {
-        var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10), firstDayOfWeek: DayOfWeek.Sunday, dateFormat: DateFormat("MM/dd/yyyy", DayOfWeek.Sunday));
-        DateOnly? externallyObserved = null;
-        state.SelectionChanged += date => externallyObserved = date;
-        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), new Size(380, 620));
-        var day = ui.FindByTestId("date-cell-14");
-        Assert.IsTrue(ui.Focus(day));
-        ui.Press(Key.FromNamed(NamedKey.ArrowRight));
-        Assert.AreEqual(new DateOnly(2024, 3, 10), state.SelectedDate, "arrow keys move focus without committing a date");
-        Assert.IsTrue(ui.FindByTestId("date-cell-15").IsFocused);
-        Assert.IsNull(externallyObserved, "focus movement does not raise a selection change");
-        ui.Press(Key.FromNamed(NamedKey.ArrowDown));
-        Assert.IsTrue(ui.FindByTestId("date-cell-22").IsFocused);
-        Assert.AreEqual(new DateOnly(2024, 3, 10), state.SelectedDate);
-        ui.Press(Key.Enter);
-        Assert.AreEqual(new DateOnly(2024, 3, 18), state.SelectedDate);
-        Assert.AreEqual(state.SelectedDate, externallyObserved, "the owning view observes the committed keyboard selection");
-
-        ui.Click(ui.FindByTestId("date-mode-toggle"));
-        var field = ui.FindByTestId("date-input");
-        Assert.IsNotNull(field);
-        ((TextEditorNode)field).Text = "02/31/2024";
-        ui.Click(ui.FindByTestId("date-apply"));
-        Assert.IsNotNull(ui.FindByTestId("date-validation-error"));
-        Assert.AreEqual(new DateOnly(2024, 3, 18), state.SelectedDate);
-        ((TextEditorNode)ui.FindByTestId("date-input")).Text = "03/21/2024";
-        ui.Click(ui.FindByTestId("date-apply"));
-        Assert.AreEqual(new DateOnly(2024, 3, 21), state.SelectedDate);
-    }
-
-    [TestMethod]
-    public void RightToLeftMirrorsCalendarTracksAndArrowKeyMovement()
-    {
-        var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10), firstDayOfWeek: DayOfWeek.Sunday);
-        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)).Direction(LayoutDirection.RightToLeft), new Size(380, 620));
-        var firstWeekdayCell = UITest.BoundsOf(ui.FindByTestId("date-cell-14")); // Sunday in first week row.
-        var nextWeekdayCell = UITest.BoundsOf(ui.FindByTestId("date-cell-15"));
-        Assert.IsTrue(firstWeekdayCell.X > nextWeekdayCell.X, "the first logical week column mirrors to the right edge");
-        Assert.IsTrue(ui.Focus(ui.FindByTestId("date-cell-14")));
-        ui.Press(Key.FromNamed(NamedKey.ArrowLeft));
-        Assert.AreEqual(new DateOnly(2024, 3, 10), state.SelectedDate, "RTL focus movement does not commit selection");
-        Assert.IsTrue(ui.FindByTestId("date-cell-15").IsFocused, "left moves toward the next logical day in RTL");
-        ui.Press(Key.Enter);
-        Assert.AreEqual(new DateOnly(2024, 3, 11), state.SelectedDate);
-    }
-
-    [TestMethod]
-    public void KeyboardCrossingMonthMovesFocusButCommitsOnlyOnEnter()
-    {
-        var state = new MaterialDatePickerState(new DateOnly(2024, 3, 31), minimumDate: new DateOnly(2024, 3, 1),
-            maximumDate: new DateOnly(2024, 4, 30), firstDayOfWeek: DayOfWeek.Sunday);
-        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), new Size(380, 620));
-        Assert.IsTrue(ui.Focus(ui.FindByTestId("date-cell-35")));
-        ui.Press(Key.FromNamed(NamedKey.ArrowRight));
-        Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth);
-        Assert.AreEqual(new DateOnly(2024, 3, 31), state.SelectedDate);
-        ui.RunAnimations();
-        Assert.IsTrue(ui.FindByTestId("date-cell-1").IsFocused, "focus follows the same day into the next rendered month");
-        ui.Press(Key.Enter);
-        Assert.AreEqual(new DateOnly(2024, 4, 1), state.SelectedDate);
-    }
-
-    [TestMethod]
-    public void YearMenuSelectsInsideBoundsAndCalendarFitsACompactWidth()
-    {
-        var state = new MaterialDatePickerState(new DateOnly(2024, 3, 10), new DateOnly(2024, 3, 1), new DateOnly(2025, 12, 31));
-        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), new Size(320, 620));
-        ui.Click(ui.FindByTestId("date-month"));
-        ui.Click(ui.FindByTestId("date-year-2025"));
-        Assert.AreEqual(new DateOnly(2025, 3, 1), state.DisplayedMonth);
-        Rect surface = UITest.BoundsOf(ui.FindByTestId("date-picker-inline"));
-        Rect cell = UITest.BoundsOf(ui.FindByTestId("date-cell-14"));
-        Assert.IsTrue(surface.Width <= 320, "the inline surface shrinks to a compact host");
-        Assert.IsTrue(cell.Width > 0 && cell.Right <= surface.Right, "calendar columns remain inside the responsive surface");
-    }
-
-    private static DateTimeFormatInfo DateFormat(string shortDatePattern, DayOfWeek firstDay, string? march = null)
-    {
-        var format = new DateTimeFormatInfo { ShortDatePattern = shortDatePattern, FirstDayOfWeek = firstDay };
-        if (march is not null)
+        float best = float.MaxValue;
+        for (int y = (int)area.Y; y < (int)area.Bottom; y++)
         {
-            string[] months = (string[])format.MonthNames.Clone();
-            months[2] = march;
-            format.MonthNames = months;
+            for (int x = (int)area.X; x < (int)area.Right; x++)
+            {
+                best = MathF.Min(best, Pixel.Distance(image[x, y], colour));
+            }
         }
-        return format;
+        return best;
+    }
+
+    private static Node? TryFind(UITest ui, string testId)
+    {
+        try
+        {
+            return ui.FindByTestId(testId);
+        }
+        catch (UITestException)
+        {
+            return null;
+        }
     }
 }

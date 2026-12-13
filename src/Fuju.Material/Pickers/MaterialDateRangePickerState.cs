@@ -1,24 +1,41 @@
-using System.Collections.Generic;
 using System.Globalization;
-using Fuju.Accessibility;
-using Fuju.Input;
-using Fuju.Platform;
-using Fuju.Styling;
-using static Fuju.UI;
 
 namespace Fuju.Material;
 
-/// <summary>Caller-owned selection, display month and constraints for a Material date-range picker.</summary>
-public sealed class MaterialDateRangePickerState
+/// <summary>
+/// Caller-owned selection, displayed month, display mode and constraints for a Material date-range picker, as
+/// DateRangePicker.kt's <c>DateRangePickerState</c>.
+/// </summary>
+/// <remarks>
+/// Ours: dates are <see cref="DateOnly"/> rather than UTC milliseconds, the inclusive bounds are the package's own, and
+/// <see cref="SetSelection"/> refuses a pair the reference's <c>setSelection</c> would clear.
+/// </remarks>
+public sealed class MaterialDateRangePickerState : IMaterialDatePickerCalendarSource
 {
-    private readonly Signal<int> _revision = new(0);
+    private readonly Signal<int> _selectionRevision = new(0);
+    private readonly Signal<int> _monthRevision = new(0);
+    private readonly Signal<int> _displayMode;
     private DateOnly? _start, _end;
     private DateOnly _month;
 
     /// <summary>Creates range state. An end date requires a start, and an end cannot precede its start.</summary>
+    /// <param name="selectedStartDate">The range's start at first, or null.</param>
+    /// <param name="selectedEndDate">The range's end at first, or null.</param>
+    /// <param name="minimumDate">The first selectable date, or null for the start of the year range.</param>
+    /// <param name="maximumDate">The last selectable date, or null for the end of the year range.</param>
+    /// <param name="isDateEnabled">A further filter on dates, <c>SelectableDates.isSelectableDate</c>.</param>
+    /// <param name="culture">The culture whose names and patterns are used; the current one when omitted.</param>
+    /// <param name="firstDayOfWeek">The first weekday of a row; the culture's when omitted.</param>
+    /// <param name="dateFormat">The names and patterns used, for an invariant-globalization deployment.</param>
+    /// <param name="displayMode">The form shown at first.</param>
+    /// <param name="firstYear">The first year listed: the minimum date's year, or 1900, when omitted.</param>
+    /// <param name="lastYear">The last year listed: the maximum date's year, or 2100, when omitted.</param>
+    /// <param name="isYearEnabled">A filter on years, <c>SelectableDates.isSelectableYear</c>.</param>
     public MaterialDateRangePickerState(DateOnly? selectedStartDate = null, DateOnly? selectedEndDate = null,
         DateOnly? minimumDate = null, DateOnly? maximumDate = null, Func<DateOnly, bool>? isDateEnabled = null,
-        CultureInfo? culture = null, DayOfWeek? firstDayOfWeek = null, DateTimeFormatInfo? dateFormat = null)
+        CultureInfo? culture = null, DayOfWeek? firstDayOfWeek = null, DateTimeFormatInfo? dateFormat = null,
+        MaterialDatePickerDisplayMode displayMode = MaterialDatePickerDisplayMode.Picker,
+        int? firstYear = null, int? lastYear = null, Func<int, bool>? isYearEnabled = null)
     {
         if (minimumDate > maximumDate)
         {
@@ -26,37 +43,84 @@ public sealed class MaterialDateRangePickerState
         }
         MinimumDate = minimumDate;
         MaximumDate = maximumDate;
+        // Ours: the bounds narrow the year range, so a bounded picker does not list years it cannot select in.
+        FirstYear = firstYear ?? minimumDate?.Year ?? MaterialDatePickerState.DefaultFirstYear;
+        LastYear = lastYear ?? maximumDate?.Year ?? MaterialDatePickerState.DefaultLastYear;
+        if (FirstYear < 1 || LastYear > 9999 || FirstYear > LastYear)
+        {
+            throw new ArgumentOutOfRangeException(nameof(firstYear), "The year range must lie within years 1 to 9999 and not be empty.");
+        }
         IsDateEnabled = isDateEnabled ?? (static _ => true);
+        IsYearEnabled = isYearEnabled ?? (static _ => true);
         Culture = culture ?? CultureInfo.CurrentCulture;
         DateFormat = dateFormat ?? Culture.DateTimeFormat;
         FirstDayOfWeek = firstDayOfWeek ?? DateFormat.FirstDayOfWeek;
         ValidatePair(selectedStartDate, selectedEndDate);
         _start = selectedStartDate;
         _end = selectedEndDate;
-        DateOnly initial = selectedStartDate ?? DateOnly.FromDateTime(DateTime.Today);
-        if (MinimumDate is { } min && initial < min)
-        {
-            initial = min;
-        }
-        if (MaximumDate is { } max && initial > max)
-        {
-            initial = max;
-        }
-        _month = new DateOnly(initial.Year, initial.Month, 1);
+        _displayMode = new Signal<int>((int)displayMode);
+        _month = MaterialDatePickerFormat.InitialMonth(selectedStartDate, minimumDate, maximumDate, FirstYear, LastYear);
     }
 
     /// <summary>The selected range's inclusive start, or null until the first date is chosen.</summary>
     public DateOnly? SelectedStartDate => _start;
     /// <summary>The selected range's inclusive end, or null while a range is incomplete.</summary>
     public DateOnly? SelectedEndDate => _end;
-    /// <summary>The first day of the displayed month.</summary>
-    public DateOnly DisplayedMonth { get => _month; set { ValidateYear(value); _month = new DateOnly(value.Year, value.Month, 1); _revision.Value++; } }
+
+    /// <summary>
+    /// The first day of the month at the top of the list. As <c>displayedMonthMillis</c> does, a month outside the year
+    /// range is not taken.
+    /// </summary>
+    public DateOnly DisplayedMonth
+    {
+        get => _month;
+        set
+        {
+            // Source: DatePicker.kt, BaseDatePickerStateImpl.displayedMonthMillis sets the month only inside yearRange.
+            if (value.Year < FirstYear || value.Year > LastYear)
+            {
+                return;
+            }
+            var month = new DateOnly(value.Year, value.Month, 1);
+            if (month == _month)
+            {
+                return;
+            }
+            _month = month;
+            _monthRevision.Value++;
+        }
+    }
+
+    /// <summary>
+    /// The form shown: the calendar or text input. Tracked. Setting it shows the start date's month, as
+    /// <c>DateRangePickerStateImpl.displayMode</c> does.
+    /// </summary>
+    public MaterialDatePickerDisplayMode DisplayMode
+    {
+        get => (MaterialDatePickerDisplayMode)_displayMode.Value;
+        set
+        {
+            // Source: DateRangePicker.kt, DateRangePickerStateImpl.displayMode's setter.
+            if (_start is { } start)
+            {
+                DisplayedMonth = start;
+            }
+            _displayMode.Value = (int)value;
+        }
+    }
+
     /// <summary>Inclusive minimum selectable date.</summary>
     public DateOnly? MinimumDate { get; }
     /// <summary>Inclusive maximum selectable date.</summary>
     public DateOnly? MaximumDate { get; }
+    /// <summary>The first year the picker lists; 1900 by default, as DatePickerDefaults.YearRange.</summary>
+    public int FirstYear { get; }
+    /// <summary>The last year the picker lists; 2100 by default, as DatePickerDefaults.YearRange.</summary>
+    public int LastYear { get; }
     /// <summary>Additional date filter, applied to pointer, keyboard and text selection.</summary>
     public Func<DateOnly, bool> IsDateEnabled { get; }
+    /// <summary>A filter on years: the days of a year it refuses are disabled.</summary>
+    public Func<int, bool> IsYearEnabled { get; }
     /// <summary>Presentation culture.</summary>
     public CultureInfo Culture { get; }
     /// <summary>Date names and parsing/formatting patterns; useful in invariant-globalization deployments.</summary>
@@ -65,11 +129,20 @@ public sealed class MaterialDateRangePickerState
     public DayOfWeek FirstDayOfWeek { get; }
     /// <summary>Raised when a user selection or <see cref="SetSelection"/> changes either endpoint.</summary>
     public event Action<DateOnly?, DateOnly?>? SelectionChanged;
-    internal int Revision => _revision.Value;
 
-    /// <summary>Whether a date is within the bounds and custom date filter.</summary>
-    public bool IsSelectable(DateOnly date) => (MinimumDate is null || date >= MinimumDate) &&
-        (MaximumDate is null || date <= MaximumDate) && IsDateEnabled(date);
+    internal int Revision => _selectionRevision.Value + _monthRevision.Value;
+    int IMaterialDatePickerCalendarSource.SelectionRevision => _selectionRevision.Value;
+    int IMaterialDatePickerCalendarSource.MonthRevision => _monthRevision.Value;
+    DateOnly? IMaterialDatePickerCalendarSource.Start => _start;
+    DateOnly? IMaterialDatePickerCalendarSource.End => _end;
+    bool IMaterialDatePickerCalendarSource.IsRange => true;
+    bool IMaterialDatePickerCalendarSource.IsYearSelectable(int year) => IsYearEnabled(year);
+    void IMaterialDatePickerCalendarSource.Pick(DateOnly date) => Select(date);
+
+    /// <summary>Whether a date is within the bounds, the year range and the custom filters.</summary>
+    public bool IsSelectable(DateOnly date) => date.Year >= FirstYear && date.Year <= LastYear &&
+        (MinimumDate is null || date >= MinimumDate) && (MaximumDate is null || date <= MaximumDate) &&
+        IsYearEnabled(date.Year) && IsDateEnabled(date);
 
     /// <summary>Sets both endpoints atomically. Invalid pairs throw without changing the current range.</summary>
     public void SetSelection(DateOnly? start, DateOnly? end)
@@ -81,7 +154,7 @@ public sealed class MaterialDateRangePickerState
         }
         _start = start;
         _end = end;
-        _revision.Value++;
+        _selectionRevision.Value++;
         SelectionChanged?.Invoke(start, end);
     }
 
@@ -92,6 +165,7 @@ public sealed class MaterialDateRangePickerState
         {
             return false;
         }
+        // Source: DateRangePicker.kt, updateDateSelection.
         if (_start is null || _end is not null)
         {
             SetSelection(date, null);
@@ -102,17 +176,12 @@ public sealed class MaterialDateRangePickerState
     }
 
     /// <summary>Moves the displayed month, clamped to the months containing the configured date bounds.</summary>
-    public void MoveMonth(int months)
-    {
-        long current = (long)(DisplayedMonth.Year - 1) * 12 + DisplayedMonth.Month - 1;
-        long minimum = (long)((MinimumDate?.Year ?? 1) - 1) * 12 + (MinimumDate?.Month ?? 1) - 1;
-        long maximum = (long)((MaximumDate?.Year ?? 9999) - 1) * 12 + (MaximumDate?.Month ?? 12) - 1;
-        int target = (int)Math.Clamp(current + months, minimum, maximum);
-        DisplayedMonth = new DateOnly(target / 12 + 1, target % 12 + 1, 1);
-    }
+    public void MoveMonth(int months) =>
+        DisplayedMonth = MaterialDatePickerFormat.MoveMonth(DisplayedMonth, months, MinimumDate, MaximumDate, FirstYear, LastYear);
 
     /// <summary>Changes the displayed year while preserving the month, clamped to bound years.</summary>
-    public void ShowYear(int year) => DisplayedMonth = new DateOnly(Math.Clamp(year, MinimumDate?.Year ?? 1, MaximumDate?.Year ?? 9999), DisplayedMonth.Month, 1);
+    public void ShowYear(int year) => DisplayedMonth = new DateOnly(
+        Math.Clamp(year, Math.Max(FirstYear, MinimumDate?.Year ?? 1), Math.Min(LastYear, MaximumDate?.Year ?? 9999)), DisplayedMonth.Month, 1);
 
     /// <summary>Parses an incomplete or complete localized range. Invalid/reversed input preserves the existing range.</summary>
     public bool TrySetText(string? startText, string? endText)
@@ -133,21 +202,6 @@ public sealed class MaterialDateRangePickerState
         SetSelection(start, end);
         DisplayedMonth = start;
         return true;
-    }
-
-    internal bool TryGetCalendarDate(int cell, out DateOnly date)
-    {
-        int offset = ((int)DisplayedMonth.DayOfWeek - (int)FirstDayOfWeek + 7) % 7;
-        int dayNumber = DisplayedMonth.DayNumber - offset + cell;
-        if ((uint)dayNumber > (uint)DateOnly.MaxValue.DayNumber) { date = default; return false; }
-        date = DateOnly.FromDayNumber(dayNumber);
-        return true;
-    }
-
-    private void ValidateYear(DateOnly date)
-    {
-        if ((MinimumDate is { } min && date.Year < min.Year) || (MaximumDate is { } max && date.Year > max.Year))
-            throw new ArgumentOutOfRangeException(nameof(date), "Displayed month must fall within the configured date years.");
     }
 
     private void ValidatePair(DateOnly? start, DateOnly? end)
