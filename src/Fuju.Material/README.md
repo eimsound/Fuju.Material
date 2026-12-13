@@ -76,11 +76,12 @@ operations and IME are still the core editor's.
 A `MaterialRipple` draws its state layer and ripple over its content, and its layers take no pointer or key input:
 content with its own interactive controls keeps them, as a clickable card's nested button does.
 
-`MaterialScrollFieldNode` turns as ScrollField's pager does, with three differences. A wheel notch moves one option,
-where the pager scrolls a notch's pixels and lets its fling land them. The landing spring starts at rest, because
-Fuju's `Animated` cannot be given the fling's velocity. A clicked option is the one under the pointer, where
-`animateScrollToOption` may turn the long way round to it. The options draw no hover or press layer of their own, and
-the field's focus indicator is Fuju's.
+`MaterialScrollFieldNode` turns as ScrollField's pager does, except as follows. A wheel notch moves one option, where
+the pager scrolls a notch's pixels and lets its fling land them. The landing spring starts at rest, because Fuju's
+`Animated` cannot be given the fling's velocity. A clicked option is the one under the pointer, where
+`animateScrollToOption` may turn the long way round to it. A drag starts past the mouse's slop whatever the pointer,
+where a finger's slop is larger. The options draw no hover or press layer of their own, and the field's focus indicator
+is Fuju's.
 
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.

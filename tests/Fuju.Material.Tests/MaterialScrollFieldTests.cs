@@ -545,7 +545,7 @@ public sealed class MaterialScrollFieldTests
     }
 
     [TestMethod]
-    public void AClickOnAnOptionSelectsItAndAPressThatBarelyMovesIsStillAClick()
+    public void AClickOnAnOptionSelectsItAndAPressThatMovesTurnsTheWheelInstead()
     {
         var state = new MaterialScrollFieldState(60, 30);
         using UITest ui = MountInPage(state, out MaterialScrollFieldNode field, out _);
@@ -559,7 +559,8 @@ public sealed class MaterialScrollFieldTests
         ui.RunUntilIdle();
         Assert.AreEqual(31f, state.Position, 0.01f, "the option clicked comes to the centre");
 
-        // A press that wanders less than the touch slop before it lifts is a click too, on the option above.
+        // A mouse press that moves before it lifts is a drag, as a mouse's slop is an eighth of a point: it turns the wheel by
+        // what it moved and lands on the nearest option, rather than selecting the option it began on.
         Point above = new(UITest.CenterOf(field).X, UITest.CenterOf(field).Y - field.ItemSize);
         ui.Window.Move(above);
         ui.Window.Down(above);
@@ -567,7 +568,20 @@ public sealed class MaterialScrollFieldTests
         ui.Window.Up(new Point(above.X, above.Y + 5));
         ui.RunAnimations();
         ui.RunUntilIdle();
-        Assert.AreEqual(30f, state.Position, 0.01f, "and selects the option above");
+        Assert.AreEqual(31f, state.Position, 0.01f, "a short drag lands back where it was");
+
+        // And a press released away from the field leaves no click behind for a later release over it.
+        Point centre = UITest.CenterOf(field);
+        Point away = new(centre.X, field.Bounds.Bottom + 200);
+        ui.Window.Move(below);
+        ui.Window.Down(below);
+        ui.Window.Up(away);
+        ui.Window.Down(away);
+        ui.Window.Move(below);
+        ui.Window.Up(below);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(31f, state.Position, 0.01f);
     }
 }
 
