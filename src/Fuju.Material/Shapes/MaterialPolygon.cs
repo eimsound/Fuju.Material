@@ -27,6 +27,8 @@ namespace Fuju.Material;
 public sealed class MaterialPolygon
 {
     private readonly MaterialPolygonFeature[] _features;
+    private MaterialPolygon? _unit;
+    private IShape? _shape;
 
     /// <summary>
     /// Creates a polygon from its vertices, each rounded the same way, from the reference's
@@ -342,7 +344,8 @@ public sealed class MaterialPolygon
     public void AddTo(PathBuilder path, Rect bounds)
     {
         ArgumentNullException.ThrowIfNull(path);
-        MaterialPolygon unit = Normalized();
+        // Normalised once: a shape drawn every frame would otherwise copy itself every frame.
+        MaterialPolygon unit = _unit ??= Normalized();
         if (unit.Cubics.Count == 0)
             return;
         Point Map(Point point) => new(bounds.X + (point.X * bounds.Width), bounds.Y + (point.Y * bounds.Height));
@@ -355,6 +358,27 @@ public sealed class MaterialPolygon
         }
 
         path.Close();
+    }
+
+    /// <summary>
+    /// The polygon as a Fuju <see cref="IShape"/>, fitted to the box it is given as <see cref="AddTo(PathBuilder, Rect)"/>
+    /// fits it, from the reference's <c>toShape</c>: clip any node to it with <c>.Clip(polygon.ToShape())</c>.
+    /// </summary>
+    /// <remarks>
+    /// The node's drawing, its descendants and its hit testing are confined to the outline; its outer shadow and focus visual
+    /// are not. The same instance is returned on every call, so setting it again does not resolve the clip again.
+    /// </remarks>
+    public IShape ToShape() => _shape ??= new PolygonShape(this);
+
+    private sealed class PolygonShape(MaterialPolygon polygon) : IShape
+    {
+        public ShapeOutline Outline(Size size, bool rightToLeft, PathBuilder path)
+        {
+            if (!(size.Width > 0) || !(size.Height > 0))
+                return ShapeOutline.Empty;
+            polygon.AddTo(path, new Rect(0, 0, size.Width, size.Height));
+            return ShapeOutline.FromBuilder();
+        }
     }
 
     private static MaterialCornerRounding[] Repeat(MaterialCornerRounding rounding, int count)

@@ -62,7 +62,7 @@ sealed partial class ShapesPage : Component
         Example("A surface drawn as a shape",
             Column(
                 Text("A surface, a card and a sheet take a polygon instead of a corner radius: the fill, the border and the "
-                    + "elevation follow the outline, while the content stays in the surface's own padding.").Wrap()
+                    + "elevation follow the outline, and the content is clipped to it.").Wrap()
                     .Foreground(MaterialColors.OnSurfaceVariant),
                 Row(
                         MaterialUI.Surface(
@@ -81,7 +81,30 @@ sealed partial class ShapesPage : Component
                             .Width(160).Height(90).Fill(MaterialColors.TertiaryContainer)
                             .Shape(MaterialShapes.Pill).Border(2, MaterialColors.Outline))
                     .Gap(16).AlignItems(Align.Center))
+                .Gap(12).AlignItems(Align.Stretch)),
+
+        Example("Clipping to a shape",
+            Column(
+                Text("Any node can be clipped to a polygon with .Clip(shape.ToShape()): its drawing, its children and where it "
+                    + "takes the pointer. A clickable surface keeps its ripple and focus ring inside its shape.").Wrap()
+                    .Foreground(MaterialColors.OnSurfaceVariant),
+                Row(
+                        Stripes().Clip(MaterialShapes.Cookie12Sided.ToShape()),
+                        Stripes().Clip(MaterialShapes.Arch.ToShape()),
+                        MaterialUI.ClickableSurface(
+                            MaterialUI.Surface(Stack(Text("Press").TextStyle(MaterialTypography.LabelLarge)).AlignItems(Align.Center))
+                                .Width(120).Height(120).Fill(MaterialColors.PrimaryContainer).Shape(MaterialShapes.Sunny),
+                            static () => { }, "Press"))
+                    .Gap(16).AlignItems(Align.Center))
                 .Gap(12).AlignItems(Align.Stretch)));
+
+    /// <summary>Bands of the accent roles, which show where a clip cuts them.</summary>
+    private static Node Stripes() => Column(
+            Stack().Background(MaterialColors.Primary).Grow(),
+            Stack().Background(MaterialColors.Secondary).Grow(),
+            Stack().Background(MaterialColors.Tertiary).Grow(),
+            Stack().Background(MaterialColors.PrimaryContainer).Grow())
+        .AlignItems(Align.Stretch).Width(120).Height(120);
 
     private static Node Tile((string Name, MaterialPolygon Shape) item) => Column(
             Canvas(context =>

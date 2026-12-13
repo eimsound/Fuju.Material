@@ -7,8 +7,8 @@ namespace Fuju.Material;
 internal static class MaterialSheetShape
 {
     /// <summary>
-    /// Fills the sheet's outline in the surface-container role. Nothing is drawn outside it; clipping content to the
-    /// outline waits on eimsound/Fuju#2.
+    /// Fills the sheet's outline in the surface-container role; the sheet node clips itself and its content to the same
+    /// outline.
     /// </summary>
     internal static void Paint(PaintContext context, Size size, PathBuilder path, MaterialPolygon? shape)
     {

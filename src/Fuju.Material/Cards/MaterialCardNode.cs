@@ -35,12 +35,13 @@ internal sealed class MaterialCardNode : Layout
     public MaterialPolygon? PolygonShape => _shape;
 
     /// <summary>
-    /// Draws the card as a polygon from the shape family instead of a rounded rectangle. Its indication follows the polygon;
-    /// see <see cref="MaterialSurfaceNode.Shape"/> for what waits on Fuju (eimsound/Fuju#2).
+    /// Draws the card as a polygon from the shape family instead of a rounded rectangle. Its content is clipped to the
+    /// polygon, drawing and hit testing alike, and its indication follows it.
     /// </summary>
     public MaterialCardNode Shape(MaterialPolygon? shape)
     {
         _shape = shape;
+        _content.ClipShape = shape?.ToShape();
         InvalidatePaint();
         return this;
     }

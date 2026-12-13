@@ -412,6 +412,23 @@ public sealed class MaterialShapesTests
     }
 
     [TestMethod]
+    public void AShapedSurfaceClipsItsContentToTheShape()
+    {
+        MaterialSurfaceNode shaped = null!;
+        using var ui = UITest.Mount(
+            () => Stack(shaped = MaterialUI.Surface(Stack().Background(MaterialColors.Primary).Width(80).Height(80))
+                    .Fill(MaterialColors.Surface).Shape(MaterialShapes.Heart))
+                .Padding(10).Theme(MaterialTheme.Light),
+            new Size(100, 100));
+        ui.RunUntilIdle();
+        Image shot = ui.Capture();
+        Rect bounds = shaped.Bounds;
+
+        Assert.IsTrue(IsPainted(shot, bounds.X + 40, bounds.Y + 40), "the content shows inside the shape");
+        Assert.IsFalse(IsPainted(shot, bounds.X + 2, bounds.Y + 2), "and not in the corner of its box, outside it");
+    }
+
+    [TestMethod]
     public void AShapedSurfaceStillTakesABorder()
     {
         AppTheme.ReducesMotion = true;

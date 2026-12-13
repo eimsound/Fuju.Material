@@ -25,8 +25,7 @@ internal sealed class MaterialSheetSurfaceLayout : Layout
     /// </summary>
     /// <remarks>
     /// Ours: the reference shapes a sheet with corners — Bend.kt and the sheet tokens — so a polygon sheet has no counterpart
-    /// there. Nothing is drawn outside the outline, so the sheet's content stays in its padding; clipping to a path waits on
-    /// eimsound/Fuju#2.
+    /// there. The sheet and its content are clipped to the outline, drawing and hit testing alike.
     /// </remarks>
     internal MaterialPolygon? Shape
     {
@@ -34,6 +33,7 @@ internal sealed class MaterialSheetSurfaceLayout : Layout
         set
         {
             _shape = value;
+            ClipShape = value?.ToShape();
             InvalidatePaint();
         }
     }

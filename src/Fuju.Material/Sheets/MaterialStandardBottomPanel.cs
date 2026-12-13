@@ -27,8 +27,8 @@ internal sealed class MaterialStandardBottomPanel : Layout
 
     /// <summary>Draws the panel as a polygon from the shape family instead of rounding its top pair.</summary>
     /// <remarks>
-    /// Ours: the reference shapes a sheet with corners, so a polygon sheet has no counterpart there. The panel still clips to
-    /// its box, which holds the shape whole; clipping content to the outline waits on eimsound/Fuju#2.
+    /// Ours: the reference shapes a sheet with corners, so a polygon sheet has no counterpart there. The panel and its content
+    /// are clipped to the outline, drawing and hit testing alike.
     /// </remarks>
     internal MaterialPolygon? Shape
     {
@@ -36,6 +36,7 @@ internal sealed class MaterialStandardBottomPanel : Layout
         set
         {
             _shape = value;
+            ClipShape = value?.ToShape();
             InvalidatePaint();
         }
     }
