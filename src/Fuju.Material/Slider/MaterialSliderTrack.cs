@@ -11,9 +11,10 @@ namespace Fuju.Material;
 
 
 /// <summary>
-/// Paints the track the way Compose Material 3's default track does: the inactive track breaks off 8 dp short of each
-/// handle, so the surface shows through the gap, and its ends facing a handle take the 2 dp inside corner. The handles
-/// are painted here too, so one picture cannot show a handle and a track taken from different values.
+/// Paints the track the way Compose Material 3's default track does: the track breaks off 8 dp short of each handle, so
+/// the surface shows through the gap, and its ends facing a handle take the 2 dp inside corner; a centred track also
+/// breaks off 6 dp from the centre on the side the handle is not on. The handles are painted here too, so one picture
+/// cannot show a handle and a track taken from different values.
 /// </summary>
 internal sealed class MaterialSliderTrack : Node, IAnimator
 {
@@ -132,96 +133,104 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         float cross = (ownThickness - thickness) / 2;
         bool mirrored = !vertical && IsRightToLeft;
         float corner = metrics.TrackCorner;
-        float gap = (MaterialSliderMetrics.HandleWidth / 2) + MaterialSliderMetrics.ThumbTrackGap;
         var region = new Segment(offset, cross, length, thickness, vertical);
 
+        // Source: Slider.kt, SliderDefaults.drawTrack. The track is worked out along the axis the value grows on, from 0 at
+        // the range's start to the track's length, and drawn mirrored where the value grows the other way: in
+        // right-to-left layout, and in a vertical slider that grows upwards (Slider.kt flips that one's canvas).
+        bool centered = _centered();
+        bool flipped = mirrored || (vertical && !topToBottom);
         // A glide animates a fraction, so it is applied before the axis mapping.
-        float lowAlong = Position(Shown(ref _glideFirst, (float)low), steps, length, corner, vertical, topToBottom, mirrored);
-        float highAlong = range
-            ? Position(Shown(ref _glideSecond, (float)high), steps, length, corner, vertical, topToBottom, mirrored)
-            : lowAlong;
-        float first = MathF.Min(lowAlong, highAlong);
-        float second = MathF.Max(lowAlong, highAlong);
-        float origin = Position(0, steps, length, corner, vertical, topToBottom, mirrored);
-        float far = Position(1, steps, length, corner, vertical, topToBottom, mirrored);
+        float lowFraction = Math.Clamp(Shown(ref _glideFirst, (float)low), 0, 1);
+        float highFraction = range ? Math.Clamp(Shown(ref _glideSecond, (float)high), 0, 1) : lowFraction;
+        float valueStart = MaterialSliderGeometry.Along(lowFraction, steps, length, corner);
+        float valueEnd = MaterialSliderGeometry.Along(highFraction, steps, length, corner);
+        float lowAlong = flipped ? length - valueStart : valueStart;
+        float highAlong = flipped ? length - valueEnd : valueEnd;
+        float origin = flipped ? length : 0;
+        float centre = length / 2;
 
         Color active = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledActive : MaterialSliderTokens.Active);
         Color inactive = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledInactive : MaterialSliderTokens.Inactive);
 
-        // The active part runs from the end the range starts at to the handle, and stops 8 dp short of it.
-        float activeStart;
-        float activeEnd;
-        if (range)
+        // Source: Slider.kt, TrackImpl: a gap is half the handle's width and the 6 dp space; a centred track has the
+        // handle's half only on the side the handle is on, so the gap at the centre is the 6 dp alone, and a plain
+        // slider has no start gap.
+        float half = MaterialSliderMetrics.HandleWidth / 2;
+        float startGap = 0;
+        float endGap = half + MaterialSliderMetrics.ThumbTrackGap;
+        if (centered)
         {
-            activeStart = first + gap;
-            activeEnd = second - gap;
+            startGap = (highFraction > 0.5f ? 0 : half) + MaterialSliderMetrics.ThumbTrackGap;
+            endGap = (highFraction < 0.5f ? 0 : half) + MaterialSliderMetrics.ThumbTrackGap;
         }
-        else if (_centered())
+        else if (range)
         {
-            float middle = Position(0.5, steps, length, corner, vertical, topToBottom, mirrored);
-            activeStart = MathF.Min(middle, first) + (middle <= first ? 0 : gap);
-            activeEnd = MathF.Max(middle, first) - (middle <= first ? gap : 0);
-        }
-        else if (origin <= first)
-        {
-            activeStart = 0;
-            activeEnd = first - gap;
-        }
-        else
-        {
-            activeStart = first + gap;
-            activeEnd = length;
+            startGap = endGap;
         }
 
-        PaintSegment(context, activeStart, activeEnd, active, region, metrics);
-        if (range)
+        // Source: Slider.kt, drawTrack: a segment shorter than the track's corner is left out, except on CenteredTrack,
+        // which enables corner shrinking for a continuous track.
+        bool cornerShrinking = centered && steps == 0;
+        float cornerThreshold = cornerShrinking ? 0 : corner;
+
+        // The inactive track before the start handle of a range, or before the handle or the centre of a centred track,
+        // with its stop mark.
+        float adjustedEnd = centered ? MathF.Min(valueEnd, centre) : valueStart;
+        if ((centered || range) && adjustedEnd > startGap + cornerThreshold)
         {
-            PaintSegment(context, 0, first - gap, inactive, region, metrics);
-            PaintSegment(context, second + gap, length, inactive, region, metrics);
-        }
-        else if (_centered())
-        {
-            PaintSegment(context, 0, activeStart, inactive, region, metrics);
-            PaintSegment(context, activeEnd, length, inactive, region, metrics);
-        }
-        else if (origin <= first)
-        {
-            PaintSegment(context, first + gap, length, inactive, region, metrics);
-        }
-        else
-        {
-            PaintSegment(context, 0, first - gap, inactive, region, metrics);
+            PaintSegment(context, 0, adjustedEnd - startGap, startIsTrackEnd: true, endIsTrackEnd: false, flipped,
+                inactive, region, metrics);
+            PaintDot(context, flipped ? length - corner : corner, active, region);
         }
 
-        // A stop mark belongs to an end of the *value* range, and is drawn only while that end is long enough to hold it:
-        // Slider.kt draws each stop indicator inside the branch that paints the inactive segment it marks, so a handle at
-        // an end takes the mark away. The two ends are the fractions 0 and 1, which right-to-left layout swaps in the
-        // drawing, so both the space in front of an end and the mark's own place are taken from the drawing position of
-        // that fraction rather than from the track's left or right side.
-        float rangeStart = origin;
-        float rangeEnd = far;
-        float middleOfTrack = (rangeStart + rangeEnd) / 2;
-        float startSpace = MathF.Abs(rangeStart - first) - gap;
-        float endSpace = MathF.Abs(rangeEnd - second) - gap;
-        if ((range || _centered()) && startSpace > corner)
-            PaintDot(context, rangeStart + (MathF.Sign(middleOfTrack - rangeStart) * corner), active, region);
-        if (endSpace > corner)
-            PaintDot(context, rangeEnd + (MathF.Sign(middleOfTrack - rangeEnd) * corner), active, region);
+        // The inactive track after the handle, or after the centre of a centred track, with its stop mark.
+        float adjustedStart = centered ? MathF.Max(valueEnd, centre) : valueEnd;
+        if (adjustedStart < length - endGap - cornerThreshold)
+        {
+            PaintSegment(context, adjustedStart + endGap, length, startIsTrackEnd: false, endIsTrackEnd: true, flipped,
+                inactive, region, metrics);
+            PaintDot(context, flipped ? corner : length - corner, active, region);
+        }
 
-        // Ticks: the discrete grid inset by the corner, skipping the ends the stops stand at and the gaps beside a handle.
+        // The active track: from the range's start, the start handle or the centre, to the handle.
+        float activeFrom = centered
+            ? adjustedEnd + (adjustedEnd < centre ? startGap : 0)
+            : range ? valueStart + startGap : 0;
+        float activeTo = centered
+            ? adjustedStart - (adjustedStart > centre ? endGap : 0)
+            : valueEnd - endGap;
+        // Source: Slider.kt, drawTrack, activeTrackThreshold: the active track's start corner, which is the inside corner
+        // for a centred or range track and, as the source reads, for a horizontal track in right-to-left layout.
+        float activeThreshold = cornerShrinking ? 0
+            : centered || range || mirrored ? MaterialSliderMetrics.InsideCorner : corner;
+        if (activeTo - activeFrom > activeThreshold)
+            PaintSegment(context, activeFrom, activeTo, startIsTrackEnd: !centered && !range, endIsTrackEnd: false,
+                flipped, active, region, metrics);
+
+        // The same span in drawing order, for what is laid over the track.
+        float activeStart = flipped ? length - activeTo : activeFrom;
+        float activeEnd = flipped ? length - activeFrom : activeTo;
+
+        // Source: Slider.kt, drawTrack: the ticks stand on the grid inside the track's corners. The last one is where the
+        // end stop mark is, and so is the first of a centred or range track; a tick inside a gap is left out.
         if (steps > 0)
         {
             Color activeTick = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledInactive : MaterialSliderTokens.Inactive);
             Color inactiveTick = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledActive : MaterialSliderTokens.Active);
+            float centreGap = valueEnd > centre ? startGap : endGap;
+            float handleGap = centered ? (valueEnd > centre ? endGap : startGap) : endGap;
             for (int i = 0; i <= steps + 1; i++)
             {
-                if (i == steps + 1 || (range && i == 0))
+                if (i == steps + 1 || ((centered || range) && i == 0))
                     continue;
-                float tick = TickPosition(i / (double)(steps + 1), length, corner, vertical, topToBottom, mirrored);
-                if (MathF.Abs(tick - first) <= gap || (range && MathF.Abs(tick - second) <= gap))
+                float tick = MaterialSliderGeometry.Tick(i / (float)(steps + 1), length, corner);
+                if ((centered && MathF.Abs(tick - centre) <= centreGap)
+                    || (range && MathF.Abs(tick - valueStart) <= startGap)
+                    || MathF.Abs(tick - valueEnd) <= handleGap)
                     continue;
-                bool selected = activeEnd - activeStart > 0.01f && tick > activeStart - 0.01f && tick < activeEnd + 0.01f;
-                PaintDot(context, tick, selected ? activeTick : inactiveTick, region);
+                bool selected = tick >= activeFrom && tick <= activeTo;
+                PaintDot(context, flipped ? length - tick : tick, selected ? activeTick : inactiveTick, region);
             }
         }
 
@@ -268,26 +277,6 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         }
     }
 
-    /// <summary>Where a tick sits along the axis in drawing order, mirrored for right-to-left layout.</summary>
-    private static float TickPosition(double fraction, float length, float corner, bool vertical, bool topToBottom,
-        bool mirrored)
-    {
-        float along = MaterialSliderGeometry.Tick((float)Math.Clamp(fraction, 0, 1), length, corner);
-        if (vertical && !topToBottom)
-            along = length - along;
-        return mirrored ? length - along : along;
-    }
-
-    /// <summary>Where a fraction sits along the axis in drawing order, mirrored for right-to-left layout.</summary>
-    private static float Position(double fraction, int steps, float length, float corner, bool vertical,
-        bool topToBottom, bool mirrored)
-    {
-        float along = MaterialSliderGeometry.Along((float)Math.Clamp(fraction, 0, 1), steps, length, corner);
-        if (vertical && !topToBottom)
-            along = length - along;
-        return mirrored ? length - along : along;
-    }
-
     /// <summary>Where the track lies inside the slider node: its start, its thickness axis and its length.</summary>
     private readonly struct Segment(float offset, float cross, float length, float thickness, bool vertical)
     {
@@ -298,17 +287,23 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         public bool Vertical { get; } = vertical;
     }
 
-    private static void PaintSegment(PaintContext context, float start, float end, Color color, in Segment region,
-        MaterialSliderMetrics metrics)
+    /// <summary>
+    /// Fills a segment given along the axis the value grows on, mirrored when the track is drawn the other way; each end
+    /// takes the track's corner or the inside corner.
+    /// </summary>
+    private static void PaintSegment(PaintContext context, float from, float to, bool startIsTrackEnd, bool endIsTrackEnd,
+        bool flipped, Color color, in Segment region, MaterialSliderMetrics metrics)
     {
-        if (end - start <= 0.01f)
+        if (!(to - from > 0))
             return;
+        float start = flipped ? region.Length - to : from;
+        float end = flipped ? region.Length - from : to;
         Rect rect = region.Vertical
             ? new Rect(region.Cross, region.Offset + start, region.Thickness, end - start)
             : new Rect(region.Offset + start, region.Cross, end - start, region.Thickness);
         context.FillQuad(rect, color, default, default, MaterialSliderGeometry.Radii(
-            start <= 0.01f, end >= region.Length - 0.01f, rect.Width, rect.Height, region.Vertical,
-            metrics.TrackCorner, MaterialSliderMetrics.InsideCorner));
+            flipped ? endIsTrackEnd : startIsTrackEnd, flipped ? startIsTrackEnd : endIsTrackEnd, rect.Width,
+            rect.Height, region.Vertical, metrics.TrackCorner, MaterialSliderMetrics.InsideCorner));
     }
 
     private static void PaintHandle(PaintContext context, float along, bool narrowed, Color color, in Segment region,

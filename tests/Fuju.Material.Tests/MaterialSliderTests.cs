@@ -654,6 +654,76 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
+    public void ACentredTrackBreaksOffBesideTheHandleAndSixPixelsFromTheCentre()
+    {
+        // Slider.kt, TrackImpl and drawTrack with isCentered: the end inactive track starts at max(valueEnd, centre) +
+        // endGap, the start one ends at min(valueEnd, centre) - startGap, and the gap on the side without the handle is
+        // the 6 dp space alone.
+        Signal<double> value = new(0.75);
+        MaterialSliderNode slider = MaterialUI.CenteredSlider(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
+        Rect bounds = UITest.BoundsOf(slider);
+        int row = (int)TrackMiddle(bounds);
+        Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
+        Pixel inactive = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Inactive));
+        Image shot = ui.Capture();
+        Pixel surface = shot[(int)bounds.X + 1, (int)bounds.Y + 1];
+        int centre = (int)(bounds.X + (bounds.Width / 2));
+        int handle = (int)UITest.CenterOf(slider.Thumb).X;
+
+        AssertSameColour(inactive, shot[centre - 9, row], "the inactive track runs up to 6 px before the centre");
+        AssertSameColour(surface, shot[centre - 3, row], "the surface shows in the gap at the centre");
+        AssertSameColour(active, shot[centre + 3, row], "the active track starts at the centre");
+        AssertSameColour(active, shot[handle - 11, row], "and reaches the gap before the handle");
+        AssertSameColour(surface, shot[handle - 5, row], "the surface shows before the handle");
+        AssertSameColour(surface, shot[handle + 5, row], "and after it");
+        AssertSameColour(inactive, shot[handle + 11, row], "the inactive track starts past the gap after the handle");
+
+        value.Value = -0.75;
+        ui.RunAnimations(); ui.RunUntilIdle();
+        shot = ui.Capture();
+        handle = (int)UITest.CenterOf(slider.Thumb).X;
+        AssertSameColour(inactive, shot[handle - 11, row], "mirrored: the inactive track ends before the handle");
+        AssertSameColour(surface, shot[handle - 5, row], "mirrored: the gap before the handle");
+        AssertSameColour(surface, shot[handle + 5, row], "mirrored: the gap after the handle");
+        AssertSameColour(active, shot[handle + 11, row], "mirrored: the active track starts after the handle");
+        AssertSameColour(active, shot[centre - 3, row], "mirrored: and ends at the centre");
+        AssertSameColour(surface, shot[centre + 3, row], "mirrored: the gap at the centre");
+        AssertSameColour(inactive, shot[centre + 9, row], "mirrored: the inactive track starts 6 px after the centre");
+
+        value.Value = 0;
+        ui.RunAnimations(); ui.RunUntilIdle();
+        shot = ui.Capture();
+        AssertSameColour(surface, shot[centre - 6, row], "at the centre the handle has its 8 px gap on both sides");
+        AssertSameColour(surface, shot[centre + 6, row], "at the centre the handle has its 8 px gap on both sides");
+        AssertSameColour(inactive, shot[centre - 11, row], "and inactive track beyond them");
+        AssertSameColour(inactive, shot[centre + 11, row], "and inactive track beyond them");
+    }
+
+    [TestMethod]
+    public void ATrackSegmentShorterThanTheCornerIsNotDrawn()
+    {
+        // Slider.kt, drawTrack: inactiveTrackThreshold = sliderEnd - endGap - cornerSize, and the active track is drawn
+        // only when it is wider than its start corner.
+        Signal<double> value = new(0.95);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
+        Rect bounds = UITest.BoundsOf(slider);
+        int row = (int)TrackMiddle(bounds);
+        Image shot = ui.Capture();
+        Pixel surface = shot[(int)bounds.X + 1, (int)bounds.Y + 1];
+        // The handle is at 226.2; 3.8 px are left past its gap, less than the 8 px corner.
+        AssertSameColour(surface, shot[(int)bounds.Right - 4, row], "no sliver of inactive track at the end");
+
+        value.Value = 0.05;
+        ui.RunAnimations(); ui.RunUntilIdle();
+        shot = ui.Capture();
+        AssertSameColour(surface, shot[(int)bounds.X + 4, row], "no sliver of active track at the start");
+        AssertSameColour(Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Inactive)), shot[(int)bounds.X + 40, row],
+            "while the long inactive track is there");
+    }
+
+    [TestMethod]
     public void ArrowKeysStepFromTheMinimumAndNeverStickOrSkip()
     {
         // Slider.kt, slideOnKeyEvents: value ± range / (steps + 1), snapped to ticks counted from the range's start.
