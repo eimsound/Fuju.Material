@@ -9,10 +9,21 @@ namespace Fuju.Material;
 /// snackbar placed over it, as Scaffold.kt lays them out.
 /// </summary>
 /// <remarks>
-/// Ours: Composed places the content at the window's origin and hands it the bars' heights as padding, so content can
-/// scroll under a bar. The bars here are opaque window furniture and Fuju clips a child to its parent, so the content is
-/// laid out in the space the bars leave instead; the geometry the FAB and the snackbar use is Compose's — 16 dp from the
-/// edge and above the bottom bar, the snackbar centred above whichever of the two comes last.
+/// <para>
+/// Ours: Compose places the content at the scaffold's origin, under the bars, and hands it the bars' heights as padding
+/// for the content to apply. The content here is laid out in the space the bars leave instead, which is what content
+/// that applies that padding to itself comes to under an opaque bar, and what a collapsing top bar needs in Fuju: the
+/// bar takes the scroll before the content does (<see cref="MaterialAppBarScrollBehavior"/>), so the content keeps its
+/// offset while its box grows by what the bar gave up, as a Compose list's does when its padding shrinks. The geometry
+/// of the floating action button and the snackbar is Scaffold.kt's: 16 dp from the edge and above the bottom bar, the
+/// snackbar centred above whichever of the two comes last. <see cref="BarsPadding"/> reports the bars' heights.
+/// </para>
+/// <para>
+/// The slots are kept in one order whatever order they were given in: top bar, content, snackbar, bottom bar, button.
+/// Scaffold.kt paints content, top bar, snackbar, bottom bar and button in that order and moves focus through top bar,
+/// content, snackbar, button and bottom bar. Ours: a Fuju node's children are painted and tabbed through in one order,
+/// so the button, which must be painted over the bottom bar it may overlap, is also reached after it.
+/// </para>
 /// </remarks>
 public sealed class MaterialScaffoldNode : Layout
 {
@@ -29,6 +40,9 @@ public sealed class MaterialScaffoldNode : Layout
         ArgumentNullException.ThrowIfNull(content);
         _content = content;
         AddChild(content);
+        // Source: Scaffold.kt, Scaffold: a Surface of `containerColor = MaterialTheme.colorScheme.background` whose
+        // content colour is contentColorFor(containerColor), OnBackground.
+        this.Background(MaterialColors.Background).Foreground(MaterialColors.OnBackground);
     }
 
     /// <summary>The bar at the top of the window, or <see langword="null"/>.</summary>
@@ -85,9 +99,26 @@ public sealed class MaterialScaffoldNode : Layout
             RemoveChildAt(IndexOfChild(slot));
         slot = value;
         if (value is not null)
-            AddChild(value);
+            InsertChild(IndexFor(value), value);
         InvalidateOwnLayout();
         return this;
+    }
+
+    /// <summary>Where a slot's node goes among the children: after the slots that come before it in the fixed order.</summary>
+    private int IndexFor(Node value)
+    {
+        // The order of the remarks: top bar, content, snackbar, bottom bar, button.
+        ReadOnlySpan<Node?> order = [_topBar, _content, _snackbar, _bottomBar, _fab];
+        int index = 0;
+        foreach (Node? slot in order)
+        {
+            if (ReferenceEquals(slot, value))
+                break;
+            if (slot is not null)
+                index++;
+        }
+
+        return index;
     }
 
     /// <inheritdoc/>

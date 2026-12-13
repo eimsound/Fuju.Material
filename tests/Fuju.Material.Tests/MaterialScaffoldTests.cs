@@ -154,4 +154,35 @@ public sealed class MaterialScaffoldTests
         ui.RunUntilIdle();
         Assert.IsNull(scaffold.ShownSnackbar, "and hiding it takes it away");
     }
+
+    [TestMethod]
+    public void TheSlotsKeepOneOrderWhateverOrderTheyAreGivenIn()
+    {
+        var shown = new Signal<bool>(false);
+        Node content = MaterialUI.TextButton("Content", () => { });
+        Node top = MaterialUI.TextButton("Top", () => { });
+        Node bottom = MaterialUI.TextButton("Bottom", () => { });
+        Node fab = MaterialUI.Fab("Add", Glyphs.More, () => { });
+        Node? snackbar = null;
+        MaterialScaffoldNode scaffold = MaterialUI.Scaffold(content)
+            .WithFab(fab)
+            .WithSnackbar(() => shown.Value ? snackbar ??= Snackbar() : null)
+            .WithBottomBar(bottom)
+            .WithTopBar(top);
+        using UITest ui = UITest.Mount(() => scaffold.Theme(MaterialTheme.Light), new Size((int)Width, (int)Height));
+        shown.Value = true;
+        ui.RunUntilIdle();
+
+        // Scaffold.kt paints content, top bar, snackbar, bottom bar, button and tabs top bar, content, snackbar, button,
+        // bottom bar; one child order serves both except for the button, which must be painted over the bottom bar.
+        CollectionAssert.AreEqual(new[] { top, content, snackbar!, bottom, fab }, scaffold.Children.ToArray());
+
+        ui.Tab();
+        Assert.IsTrue(top.IsFocused, "the top bar is reached before the content");
+        ui.Tab();
+        Assert.IsTrue(content.IsFocused);
+
+        Pixel background = ui.Capture()[8, (int)Height / 2];
+        Assert.AreEqual(new Pixel(0xFE, 0xF7, 0xFF, 0xFF), background, "the scaffold is a Background surface");
+    }
 }

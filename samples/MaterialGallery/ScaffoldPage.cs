@@ -18,16 +18,21 @@ sealed partial class ScaffoldPage : Component
 
     protected override Node Build()
     {
-        Node appBar = MaterialUI.SmallAppBar(Text("Scaffold"),
-            actions: MaterialUI.IconButton("Search", Icons.Search, () => { }));
+        var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
+        Node appBar = MaterialUI.MediumFlexibleAppBar(Text("Scaffold"),
+            actions: MaterialUI.IconButton("Search", Icons.Search, () => { }), scrollBehavior: behavior);
         Node bottomBar = MaterialUI.NavigationBar(() => 0, _ => { },
             [MaterialNavigationEntry.Destination("Home", Icons.Home),
              MaterialNavigationEntry.Destination("Search", Icons.Search)]);
         Node fab = MaterialUI.Fab("New item", Icons.Add, () => Count++);
-        Node body = Column(
-                Text("Content fills the rows the bars leave. The button sits 16 dp from the edge and above the bar; the "
-                    + "snackbar is centred above whichever of the two comes last.").Wrap(),
-                Text(() => $"Items added: {Count}")).Gap(12).Padding(16).AlignItems(Align.Start);
+        Node body = behavior.Bind(ScrollView(Column(
+            [
+                Text("Content fills the rows the bars leave. Scrolling collapses the top bar before the content moves, "
+                    + "and expands it again once the content is back at its start. The button sits 16 dp from the edge "
+                    + "and above the bar; the snackbar is centred above whichever of the two comes last.").Wrap(),
+                Text(() => $"Items added: {Count}"),
+                .. Enumerable.Range(1, 20).Select(i => (Node)Text($"Row {i}")),
+            ]).Gap(12).Padding(16).AlignItems(Align.Start)));
 
         Node scaffold = MaterialUI.Scaffold(body)
             .WithTopBar(appBar)
