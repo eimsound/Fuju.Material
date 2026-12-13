@@ -9,8 +9,22 @@ public static class MaterialCoreColors
     public static readonly ColorToken Foreground = ColorToken.DefineAlias(MaterialColors.OnSurface, HighContrastRole.WindowText);
     /// <summary>The core's secondary text colour.</summary>
     public static readonly ColorToken ForegroundSecondary = ColorToken.DefineAlias(MaterialColors.OnSurfaceVariant, HighContrastRole.ButtonText);
-    /// <summary>The core's disabled text colour.</summary>
-    public static readonly ColorToken ForegroundDisabled = ColorToken.DefineAlias(MaterialColors.OnSurfaceVariant, HighContrastRole.GrayText);
+    /// <summary>
+    /// The core's disabled text colour: on-surface at 0.38, as every Material component's disabled content is
+    /// (ListTokens.ItemDisabledLabelTextColor at ItemDisabledLabelTextOpacity, and the like).
+    /// </summary>
+    /// <remarks>
+    /// Ours: a Fuju alias follows another token's colour but cannot carry an alpha, so this is a colour of its own: the
+    /// baseline scheme's on-surface at 0.38 here, and each scheme's own on-surface at 0.38 in the themes
+    /// <see cref="MaterialTheme"/> makes. A subtree that sets <see cref="MaterialColors.OnSurface"/> alone, without making
+    /// a theme from a scheme, keeps the disabled colour of the theme around it.
+    /// </remarks>
+    // Source: ColorScheme.kt expressiveLightColorScheme / darkColorScheme onSurface (ColorLightTokens.OnSurface,
+    // ColorDarkTokens.OnSurface) and ListTokens.ItemDisabledLabelTextOpacity.
+    public static readonly ColorToken ForegroundDisabled = ColorToken.Define(
+        Color.Hex(0x1D1B20).WithAlpha(MaterialStateLayer.Disabled),
+        Color.Hex(0xE6E0E9).WithAlpha(MaterialStateLayer.Disabled),
+        HighContrastRole.GrayText);
     /// <summary>The window background.</summary>
     public static readonly ColorToken WindowBackground = ColorToken.DefineAlias(MaterialColors.Background, HighContrastRole.Window);
     /// <summary>The outer focus ring.</summary>

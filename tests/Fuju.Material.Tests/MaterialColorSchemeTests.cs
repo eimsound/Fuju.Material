@@ -194,5 +194,22 @@ public sealed class MaterialColorSchemeTests
         Assert.AreEqual(Color.Hex(0xFFFFFFFF), theme.Get(MaterialColors.OnPrimary),
             "a role the caller paired with a background is taken as given rather than derived");
     }
-}
 
+    [TestMethod]
+    public void TheCoresDisabledTextIsOnSurfaceAtThirtyEightPercentInEveryMaterialTheme()
+    {
+        // Source: ListTokens.ItemDisabledLabelTextColor (OnSurface) at ItemDisabledLabelTextOpacity (0.38), which is what
+        // every Material component's disabled content resolves to.
+        foreach (Theme theme in new[]
+        {
+            MaterialTheme.Light, MaterialTheme.Dark,
+            MaterialTheme.Dynamic(Color.Hex(0x386A20), ThemeVariant.Light),
+            MaterialTheme.Expressive(Color.Hex(0x386A20), ThemeVariant.Dark),
+        })
+        {
+            Color expected = theme.Get(MaterialColors.OnSurface).WithAlpha(0.38f);
+            Assert.AreEqual(expected, theme.Get(ThemeColors.ForegroundDisabled));
+            Assert.AreEqual(expected, theme.Get(MaterialCoreColors.ForegroundDisabled));
+        }
+    }
+}
