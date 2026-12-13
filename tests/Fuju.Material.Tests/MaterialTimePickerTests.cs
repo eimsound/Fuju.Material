@@ -51,6 +51,45 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    public void TheInputFormLaysItsFieldsOutAsTimeInputImplDoes()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 5)) { Mode = MaterialTimePickerDisplayMode.Input };
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
+        using UITest ui = UITest.Mount(() => Column(picker).Theme(MaterialTheme.Light), new Size(480, 400));
+        ui.RunAnimations();
+        Rect hour = UITest.BoundsOf(picker.HourInput);
+        Rect minute = UITest.BoundsOf(picker.MinuteInput);
+        Rect separator = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-input-separator"));
+        Rect am = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-period-input-visual-am"));
+        Rect hourLabel = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-input-hour-label"));
+        Rect minuteLabel = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-input-minute-label"));
+
+        Assert.AreEqual(hour.Right, separator.X, "no gap between the hour field and the separator");
+        Assert.AreEqual(separator.Right, minute.X, "nor between the separator and the minute field");
+        Assert.AreEqual(4f, am.X - minute.Right, "PeriodTogglePaddingSmall separates the period from the fields");
+        Assert.AreEqual(hour.Y, am.Y, "the row keeps the period to the fields' top");
+        Assert.AreEqual(7f, hourLabel.Y - hour.Bottom, "SupportLabelTop puts the supporting text under the hour field");
+        Assert.AreEqual(hour.X, hourLabel.X);
+        Assert.AreEqual(7f, minuteLabel.Y - minute.Bottom);
+        Assert.AreEqual(minute.X, minuteLabel.X);
+
+        // The field that is not selected is a TimeSelector, with no outline.
+        Image shot = ui.Capture();
+        Pixel container = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHighest));
+        Assert.IsLessThanOrEqualTo(6, Pixel.Distance(container, shot[(int)(minute.X + minute.Width / 2), (int)minute.Y + 1]),
+            "the unselected minute field has no outline");
+
+        ui.Focus(picker.HourInput);
+        ui.PressShortcut(Key.FromCodePoint('A'));
+        ui.Type("13");
+        ui.RunUntilIdle();
+        Rect error = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-input-hour-error"));
+        Assert.AreEqual(hour.X, error.X, "the range shows under the field it is about");
+        Assert.AreEqual(7f, error.Y - hour.Bottom);
+        Assert.IsTrue(IsMissingAccessible(ui, SemanticRole.Label, "Minute must be 0–59"), "the valid minute shows no error");
+    }
+
+    [TestMethod]
     public void AWidePageGetsTheHorizontalClockWithItsPeriodUnderTheNumbers()
     {
         var state = new MaterialTimePickerState(new TimeOnly(15, 5));
@@ -88,7 +127,7 @@ public sealed class MaterialTimePickerTests
         Assert.IsFalse(session.Picker.IsInputValid);
         Assert.AreSame(session.Picker.HourInput, ui.FocusedNode, "invalid hour keeps focus in the editable field");
         Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "Confirm time").IsDisabled);
-        AccessibleElement error = ui.FindAccessible(SemanticRole.Label, "Enter an hour from 1–12.");
+        AccessibleElement error = ui.FindAccessible(SemanticRole.Label, "Hour must be 1–12");
         Assert.IsNotNull(error.Node, "invalid hour guidance is exposed to accessibility");
         Assert.IsTrue(error.Node!.IsMounted);
         Assert.AreEqual("13", session.Picker.HourInput.Text);
@@ -97,7 +136,7 @@ public sealed class MaterialTimePickerTests
         ui.RunUntilIdle();
         Assert.IsTrue(session.Picker.IsInputValid);
         Assert.AreSame(session.Picker.MinuteInput, ui.FocusedNode, "a valid two digit hour advances to minutes");
-        Assert.IsTrue(IsMissingAccessible(ui, SemanticRole.Label, "Enter an hour from 1–12."), "valid input removes the stale error announcement");
+        Assert.IsTrue(IsMissingAccessible(ui, SemanticRole.Label, "Hour must be 1–12"), "valid input removes the stale error announcement");
         Assert.AreEqual(new TimeOnly(0, 15), session.Draft.Time, "12 AM maps to canonical midnight");
         ui.Click(ui.FindAccessible(SemanticRole.Button, "Confirm time").Node!);
         Assert.IsTrue(session.IsClosed);
@@ -272,7 +311,7 @@ public sealed class MaterialTimePickerTests
         Assert.IsFalse(session.Picker.IsInputValid);
         Assert.AreSame(session.Picker.MinuteInput, ui.FocusedNode);
         Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "Confirm time").IsDisabled);
-        Assert.AreEqual("Enter minutes from 0–59.", ui.FindAccessible(SemanticRole.Label, "Enter minutes from 0–59.").Name);
+        Assert.AreEqual("Minute must be 0–59", ui.FindAccessible(SemanticRole.Label, "Minute must be 0–59").Name);
         ui.PressShortcut(Key.FromCodePoint('A'));
         ui.Type("4"); ui.Type("5");
         ui.RunUntilIdle();
@@ -336,7 +375,8 @@ public sealed class MaterialTimePickerTests
         Assert.IsTrue(picker.HourInput.IsFocused);
         Assert.AreEqual(picker.HourInput.Selection.Caret, picker.HourInput.Selection.Anchor);
         Image focused = ui.Capture();
-        AssertBorder(focused, hourBounds, MaterialTheme.Light.Get(MaterialColors.Primary), "focused valid");
+        // Source: TimeInputDefaults.colors outlines the focused field in Outline, not Primary.
+        AssertBorder(focused, hourBounds, MaterialTheme.Light.Get(MaterialColors.Outline), "focused valid");
         Assert.IsGreaterThan(100, Count(focused, hourBounds, MaterialTheme.Light.Get(MaterialColors.PrimaryContainer)));
         Assert.IsGreaterThan(0, Count(focused, hourBounds, MaterialTheme.Light.Get(MaterialColors.OnPrimaryContainer)));
 
@@ -366,7 +406,7 @@ public sealed class MaterialTimePickerTests
         ui.RunUntilIdle(); ui.RunAnimations(); ui.RunUntilIdle();
         Assert.IsTrue(picker.IsInputValid);
         Rect recoveredMinuteBounds = UITest.BoundsOf(picker.MinuteInput);
-        AssertBorder(ui.Capture(), recoveredMinuteBounds, MaterialTheme.Light.Get(MaterialColors.Primary), "focused recovered");
+        AssertBorder(ui.Capture(), recoveredMinuteBounds, MaterialTheme.Light.Get(MaterialColors.Outline), "focused recovered");
 
         ui.Window.Click(new Point(hourBounds.X + hourBounds.Width / 2, hourBounds.Y + hourBounds.Height / 2));
         ui.RunUntilIdle(); ui.RunAnimations(); ui.RunUntilIdle();

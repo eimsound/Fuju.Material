@@ -3,36 +3,32 @@ using static Fuju.UI;
 namespace Fuju.Material;
 
 /// <summary>
-/// The text-entry page: the hour and minute fields with the period and the form toggle in a side column, as
-/// TimeInputImpl lays them out. The side column starts at the fields' top; when the page is too narrow it drops under
-/// them. Without a period the toggle sits on the fields' bottom edge.
+/// The text-entry page as TimeInputImpl lays it out: the hour field, the separator and the minute field side by side
+/// with nothing between them, each field over its supporting text, and the period PeriodTogglePaddingSmall past them,
+/// all keeping to the top. The picker's own form toggles, when it shows them, sit under the period as SideControlColumn
+/// puts its toggle. When the page is too narrow the period and the toggles drop under the fields.
 /// </summary>
 internal sealed class MaterialTimePickerInputLayout : Layout
 {
-    private const float FieldGap = 8;
-    private const float SideGap = 16;
+    // Source: TimePicker.kt. VerticalPeriodToggle is padded PeriodTogglePaddingSmall from the fields; SideControlColumn
+    // leaves 16 between the PM item and its toggle.
+    private const float PeriodPadding = 4;
+    private const float ToggleGap = 16;
+    // Ours: the gap above the period and the toggles when they drop under the fields.
     private const float StackGap = 8;
 
-    private readonly Node _hour;
-    private readonly Node _separator;
-    private readonly Node _minute;
-    private readonly Node _period;
     private readonly bool _hasPeriod;
-    private readonly Node _toggle;
+    private readonly bool _hasToggle;
 
-    public MaterialTimePickerInputLayout(Node hour, Node separator, Node minute, Node? period, Node toggle)
+    public MaterialTimePickerInputLayout(Node hour, Node separator, Node minute, Node? period, Node? toggle)
     {
-        _hour = hour;
-        _separator = separator;
-        _minute = minute;
         _hasPeriod = period is not null;
-        _period = period ?? Spacer();
-        _toggle = toggle;
+        _hasToggle = toggle is not null;
         AddChild(hour);
         AddChild(separator);
         AddChild(minute);
-        AddChild(_period);
-        AddChild(toggle);
+        AddChild(period ?? Spacer());
+        AddChild(toggle ?? Spacer());
     }
 
     /// <inheritdoc/>
@@ -40,65 +36,68 @@ internal sealed class MaterialTimePickerInputLayout : Layout
     {
         LayoutChild hour = children[0], separator = children[1], minute = children[2];
         LayoutChild period = children[3], toggle = children[4];
-        hour.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.TimeSegmentWidth, MaterialTimePickerTokens.TimeInputFieldHeight)));
-        separator.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.DisplaySeparatorWidth, MaterialTimePickerTokens.TimeInputFieldHeight)));
-        minute.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.TimeSegmentWidth, MaterialTimePickerTokens.TimeInputFieldHeight)));
-        period.Measure(Constraints.Loose(new Size(MaterialTimePickerTokens.PeriodWidth, MaterialTimePickerTokens.PeriodInputHeight)));
-        // The toggles are a row of two icon buttons, wider than the period: measured at the period's width they would
-        // draw past the width the page reports, and past a dialog sized to it.
-        toggle.Measure(Constraints.Loose(new Size(float.PositiveInfinity, 200)));
+        var loose = Constraints.Loose(new Size(float.PositiveInfinity, float.PositiveInfinity));
+        hour.Measure(loose);
+        separator.Measure(loose);
+        minute.Measure(loose);
+        Size periodSize = _hasPeriod ? period.Measure(loose) : default;
+        Size toggleSize = _hasToggle ? toggle.Measure(loose) : default;
+        if (!_hasPeriod)
+            period.Measure(Constraints.Tight(default));
+        if (!_hasToggle)
+            toggle.Measure(Constraints.Tight(default));
 
         float fieldHeight = MaterialTimePickerTokens.TimeInputFieldHeight;
-        float fieldsWidth = hour.Size.Width + (FieldGap * 2) + separator.Size.Width + minute.Size.Width;
-        float sideWidth = MathF.Max(_hasPeriod ? period.Size.Width : 0, toggle.Size.Width);
-        float sideHeight = _hasPeriod ? period.Size.Height + SideGap + toggle.Size.Height : toggle.Size.Height;
-        float rowWidth = fieldsWidth + SideGap + sideWidth;
+        float fieldsWidth = hour.Size.Width + separator.Size.Width + minute.Size.Width;
+        float fieldsHeight = MathF.Max(hour.Size.Height, MathF.Max(separator.Size.Height, minute.Size.Height));
+        float sideWidth = MathF.Max(periodSize.Width, toggleSize.Width);
+        float sideHeight = periodSize.Height + (_hasPeriod && _hasToggle ? ToggleGap : 0) + toggleSize.Height;
+        bool hasSide = _hasPeriod || _hasToggle;
+        float rowWidth = fieldsWidth + (hasSide ? PeriodPadding + sideWidth : 0);
         float maxWidth = constraints.HasBoundedWidth ? constraints.MaxWidth : rowWidth;
-        bool sideBySide = maxWidth >= rowWidth;
 
-        if (sideBySide)
+        if (maxWidth >= rowWidth)
         {
-            // The period's visual group is centred in its 100 dp hit group, so the fields line up with that visual
-            // group's top rather than with the hit group's.
-            float fieldY = _hasPeriod ? MathF.Max(0, (period.Size.Height - fieldHeight) / 2) : 0;
-            float height = MathF.Max(fieldY + fieldHeight, sideHeight);
-            Size size = constraints.Constrain(new Size(rowWidth, height));
-            PlaceFields(hour, separator, minute, 0, fieldY);
-            float sideX = fieldsWidth + SideGap;
-            PlaceSide(period, toggle, sideX, fieldHeight, 0);
-            return size;
+            PlaceFields(hour, separator, minute, 0);
+            float sideX = fieldsWidth + PeriodPadding;
+            float sideBottom = PlaceSide(period, toggle, periodSize, toggleSize, sideX, 0, fieldHeight);
+            return constraints.Constrain(new Size(rowWidth, MathF.Max(fieldsHeight, sideBottom)));
         }
 
         float stackedWidth = MathF.Max(fieldsWidth, sideWidth);
-        float stackedHeight = fieldHeight + StackGap + sideHeight;
-        Size stacked = constraints.Constrain(new Size(stackedWidth, stackedHeight));
-        float fieldX = (stacked.Width - fieldsWidth) / 2;
-        PlaceFields(hour, separator, minute, fieldX, 0);
-        float sideY = fieldHeight + StackGap;
-        PlaceSide(period, toggle, (stacked.Width - sideWidth) / 2, fieldHeight, sideY);
-        return stacked;
+        float fieldX = (stackedWidth - fieldsWidth) / 2;
+        PlaceFields(hour, separator, minute, fieldX);
+        float sideY = fieldsHeight + StackGap;
+        float bottom = PlaceSide(period, toggle, periodSize, toggleSize, (stackedWidth - sideWidth) / 2, sideY, fieldHeight);
+        return constraints.Constrain(new Size(stackedWidth, MathF.Max(fieldsHeight, bottom)));
     }
 
-    private void PlaceFields(LayoutChild hour, LayoutChild separator, LayoutChild minute, float x, float y)
+    private static void PlaceFields(LayoutChild hour, LayoutChild separator, LayoutChild minute, float x)
     {
-        hour.Place(x, y);
-        x += hour.Size.Width + FieldGap;
-        separator.Place(x, y);
-        x += separator.Size.Width + FieldGap;
-        minute.Place(x, y);
+        hour.Place(x, 0);
+        separator.Place(x + hour.Size.Width, 0);
+        minute.Place(x + hour.Size.Width + separator.Size.Width, 0);
     }
 
-    private void PlaceSide(LayoutChild period, LayoutChild toggle, float x, float fieldHeight, float y)
+    /// <summary>Places the period and the toggles in their column and returns the column's bottom.</summary>
+    private float PlaceSide(LayoutChild period, LayoutChild toggle, Size periodSize, Size toggleSize, float x, float y,
+        float fieldHeight)
     {
-        // Ours: the column keeps to its start edge, so the first toggle sits under the period and the second runs on past it.
         if (_hasPeriod)
         {
             period.Place(x, y);
-            toggle.Place(x, y + period.Size.Height + SideGap);
-            return;
+            if (!_hasToggle)
+                return y + periodSize.Height;
+            // Ours: the column keeps to its start edge, so the first toggle sits under the period and the second runs on.
+            toggle.Place(x, y + periodSize.Height + ToggleGap);
+            return y + periodSize.Height + ToggleGap + toggleSize.Height;
         }
 
-        // Without a period the toggle sits on the fields' bottom edge, as the reference places it.
-        toggle.Place(x, y + MathF.Max(0, fieldHeight - toggle.Size.Height));
+        if (!_hasToggle)
+            return y;
+        // Source: SideControlColumn aligns a lone toggle with the bottom of the fields.
+        float toggleY = y + MathF.Max(0, fieldHeight - toggleSize.Height);
+        toggle.Place(x, toggleY);
+        return toggleY + toggleSize.Height;
     }
 }

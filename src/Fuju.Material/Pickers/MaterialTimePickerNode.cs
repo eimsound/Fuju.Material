@@ -163,16 +163,24 @@ public sealed class MaterialTimePickerNode : Layout
             if (e.Button == PointerButton.Primary)
                 WindowHost?.Clock.Add(new SelectAllNextFrame(_minuteField));
         });
+        // Source: TimeInputImpl moves its selection to the field that takes focus, and draws the selected field as the
+        // outlined text field and the other as a TimeSelector.
         _hourField.OnFocusChanged(focused =>
         {
             if (focused)
+            {
                 _hourField.SelectAll();
+                Segment = MaterialTimePickerPart.Hour;
+            }
             UpdateInputAppearance();
         });
         _minuteField.OnFocusChanged(focused =>
         {
             if (focused)
+            {
                 _minuteField.SelectAll();
+                Segment = MaterialTimePickerPart.Minute;
+            }
             UpdateInputAppearance();
         });
 
@@ -180,27 +188,45 @@ public sealed class MaterialTimePickerNode : Layout
         _minuteInputFrame = new MaterialTimePickerCenteredEditor(_minuteField, minuteMetric, minuteTextWidth);
         UpdateInputAppearance();
 
-        Node inputToggle = Row(
-            BuildModeToggle(MaterialTimePickerDisplayMode.Picker),
-            BuildScrollToggle(MaterialTimePickerDisplayMode.Scroll)).Gap(4).AlignItems(Align.Center);
+        Node? inputToggle = _inlineToggles
+            ? Row(
+                BuildModeToggle(MaterialTimePickerDisplayMode.Picker),
+                BuildScrollToggle(MaterialTimePickerDisplayMode.Scroll)).Gap(4).AlignItems(Align.Center)
+            : null;
         Node inputRow = new MaterialTimePickerInputLayout(
-            _hourInputFrame,
-            Text(":").TestId("time-picker-input-separator")
-                .TextStyle(MaterialTypography.DisplayLarge)
-                .TextAlign(TextAlignment.Center)
-                .Width(MaterialTimePickerTokens.DisplaySeparatorWidth)
-                .Height(MaterialTimePickerTokens.TimeInputFieldHeight),
-            _minuteInputFrame,
+            Column(_hourInputFrame, BuildSupportingText(MaterialTimePickerPart.Hour)),
+            BuildSeparator(MaterialTypography.DisplayMedium, MaterialTimePickerTokens.TimeInputFieldHeight)
+                .TestId("time-picker-input-separator"),
+            Column(_minuteInputFrame, BuildSupportingText(MaterialTimePickerPart.Minute)),
             _24 ? null : BuildPeriodToggle(input: true),
             inputToggle);
-        TextNode inputError = Text(() => InputErrorText()).MaxLines(2).TextStyle(MaterialTypography.BodySmall)
+        return inputRow.WithModeTransition();
+    }
+
+    /// <summary>
+    /// SupportingText under a time field: "Hour" or "Minute" in TimeFieldSupportingTextFont and its colour while the
+    /// field holds a valid value, which says nothing to assistive technology, and the range the value must fall in, in
+    /// the error colour and announced, while it does not.
+    /// </summary>
+    private Node BuildSupportingText(MaterialTimePickerPart part)
+    {
+        bool hour = part == MaterialTimePickerPart.Hour;
+        bool Valid() => hour ? IsHourInputValid() : IsMinuteInputValid();
+        string error = hour ? (_24 ? "Hour must be 0–23" : "Hour must be 1–12") : "Minute must be 0–59";
+        string suffix = hour ? "hour" : "minute";
+        TextNode label = Text(hour ? "Hour" : "Minute").TextStyle(MaterialTypography.BodySmall)
+            .Foreground(MaterialColors.OnSurfaceVariant)
+            .Visible(() => Valid())
+            .AccessibilityHidden()
+            .TestId($"time-picker-input-{suffix}-label");
+        TextNode errorText = Text(error).TextStyle(MaterialTypography.BodySmall)
             .Foreground(MaterialColors.Error)
-            .Visible(() => !IsInputValid)
+            .Visible(() => !Valid())
             .Semantics(s => s.LiveRegion(LiveRegion.Polite, atomic: true))
-            .AccessibleName(() => InputErrorText())
-            .TestId("time-picker-input-error")
-            .Width(280);
-        return Column(inputRow, inputError).AlignItems(Align.Center).WithModeTransition();
+            .AccessibleName(error)
+            .TestId($"time-picker-input-{suffix}-error");
+        // Source: SupportLabelTop puts the text 7 pixels under the field, as wide as the field.
+        return Stack(label, errorText).Width(MaterialTimePickerTokens.TimeSegmentWidth).Padding(new Insets(0, 7, 0, 0));
     }
 
     /// <summary>
@@ -331,31 +357,28 @@ public sealed class MaterialTimePickerNode : Layout
     private bool IsMinuteInputValid() =>
         MaterialTimePickerState.TryParseDigits(_minuteDraft.Value, out int minute) && minute is >= 0 and <= 59;
 
-    private string InputErrorText()
-    {
-        if (!IsHourInputValid())
-        {
-            return $"Enter an hour from {(_24 ? "0–23" : "1–12")}.";
-        }
-        if (!IsMinuteInputValid())
-        {
-            return "Enter minutes from 0–59.";
-        }
-        return string.Empty;
-    }
-
     private void UpdateInputAppearance()
     {
-        _hourInputFrame.Style(MaterialTimePickerStyles.InputField(IsHourInputValid(), _hourField.IsFocused));
-        ApplyInputAppearance(_hourField, IsHourInputValid());
-        _minuteInputFrame.Style(MaterialTimePickerStyles.InputField(IsMinuteInputValid(), _minuteField.IsFocused));
-        ApplyInputAppearance(_minuteField, IsMinuteInputValid());
+        if (_hourInputFrame is null)
+            return;
+        ApplyInputAppearance(_hourInputFrame, _hourField, IsHourInputValid(), Segment == MaterialTimePickerPart.Hour);
+        ApplyInputAppearance(_minuteInputFrame, _minuteField, IsMinuteInputValid(), Segment == MaterialTimePickerPart.Minute);
     }
 
-    private static void ApplyInputAppearance(TextEditorNode field, bool valid)
+    /// <summary>
+    /// TimePickerTextField's look: the selected field is the outlined text field and the other a TimeSelector, each in the
+    /// error colours while its value is out of range.
+    /// </summary>
+    private static void ApplyInputAppearance(MaterialTimePickerCenteredEditor frame, TextEditorNode field, bool valid,
+        bool selected)
     {
         bool focused = field.IsFocused;
-        ColorToken foreground = !valid ? MaterialColors.Error : focused ? MaterialColors.OnPrimaryContainer : MaterialColors.OnSurface;
+        frame.Style(MaterialTimePickerStyles.InputField(valid, selected, focused));
+        // Source: the selected field's text is timeSelectorContentColor(true), or the error colour; a TimeSelector's is its
+        // content colour, OnErrorContainer when invalid.
+        ColorToken foreground = selected
+            ? valid ? MaterialColors.OnPrimaryContainer : MaterialColors.Error
+            : valid ? MaterialColors.OnSurface : MaterialColors.OnErrorContainer;
         field.Foreground(foreground).Background(Color.Transparent).Border(0, Color.Transparent);
     }
     private MaterialTimePickerPeriodLayout BuildPeriodToggle(bool input = false, bool scroll = false)
@@ -653,6 +676,7 @@ public sealed class MaterialTimePickerNode : Layout
         _dial.Retarget();
         SyncScrollFields();
         SyncInputDrafts();
+        UpdateInputAppearance();
         if (IsMounted)
         {
             InvalidateOwnLayout();

@@ -9,7 +9,7 @@ public static class MaterialTimePickerStyles
 {
     private static Style? s_dial, s_dialLabel, s_dialLabelSelected, s_segment, s_unselectedSegment;
     private static Style? s_period, s_selectedPeriod, s_periodInput, s_periodInputSelected;
-    private static Style? s_input, s_inputFocused, s_inputError;
+    private static readonly Style?[] s_input = new Style?[8];
 
     /// <summary>256 dp high-contrast aware clock face.</summary>
     public static Style Dial => s_dial ??= Freeze(new Style()
@@ -55,24 +55,31 @@ public static class MaterialTimePickerStyles
         _ => s_period ??= BuildPeriod(false, unselectedRadius == 17 ? unselectedRadius : 19),
     };
 
-    /// <summary>Input time field colors and outline for normal, focused, and invalid entry.</summary>
-    public static Style InputField(bool isValid, bool isFocused) => !isValid
-        ? s_inputError ??= Freeze(new Style()
-            .Background(MaterialColors.ErrorContainer)
-            .Foreground(MaterialColors.OnErrorContainer)
-            .BorderWidth(2).BorderColor(MaterialColors.Error)
-            .CornerRadius(MaterialCorners.Small))
-        : isFocused
-            ? s_inputFocused ??= Freeze(new Style()
-                .Background(MaterialTimePickerTokens.SegmentSelected)
-                .Foreground(MaterialTimePickerTokens.SegmentSelectedText)
-                .BorderWidth(2).BorderColor(MaterialColors.Primary)
-                .CornerRadius(MaterialCorners.Small))
-            : s_input ??= Freeze(new Style()
-                .Background(MaterialColors.SurfaceContainerHighest)
-                .Foreground(MaterialColors.OnSurface)
-                .BorderWidth(1).BorderColor(MaterialColors.Outline)
-                .CornerRadius(MaterialCorners.Small));
+    /// <summary>
+    /// A time field's container: TimeSelector's for the field that is not selected, and the outlined text field's for the
+    /// one that is, from TimeInputDefaults.colors. The outline is Outline, 2 pixels while focused and 1 otherwise; out of
+    /// range, the container is ErrorContainer and the outline Error.
+    /// </summary>
+    public static Style InputField(bool isValid, bool isSelected, bool isFocused)
+    {
+        int key = (isValid ? 1 : 0) | (isSelected ? 2 : 0) | (isFocused ? 4 : 0);
+        return s_input[key] ??= Freeze(BuildInputField(isValid, isSelected, isFocused));
+    }
+
+    private static Style BuildInputField(bool isValid, bool isSelected, bool isFocused)
+    {
+        var style = new Style().CornerRadius(MaterialCorners.Small);
+        if (!isSelected)
+            return isValid
+                ? style.Background(MaterialColors.SurfaceContainerHighest).Foreground(MaterialColors.OnSurface)
+                : style.Background(MaterialColors.ErrorContainer).Foreground(MaterialColors.OnErrorContainer);
+        ColorToken container = !isValid ? MaterialColors.ErrorContainer
+            : isFocused ? MaterialTimePickerTokens.SegmentSelected : MaterialColors.SurfaceContainerHighest;
+        return style.Background(container)
+            .Foreground(isValid ? MaterialTimePickerTokens.SegmentSelectedText : MaterialColors.Error)
+            .BorderWidth(isFocused ? 2 : 1)
+            .BorderColor(isValid ? MaterialColors.Outline : MaterialColors.Error);
+    }
 
     private static Style BuildPeriod(bool selected, float unselectedRadius) => Freeze(new Style()
         .Background(selected ? MaterialTimePickerTokens.PeriodSelected : MaterialTimePickerTokens.PeriodUnselected)
