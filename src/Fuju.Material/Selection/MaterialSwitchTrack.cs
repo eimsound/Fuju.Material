@@ -21,8 +21,6 @@ internal sealed class MaterialSwitchTrack : Layout, IAnimator
     private readonly MaterialRipple _thumbRipple;
     private readonly Node _thumbRippleSurface;
     private bool _thumbRippleActive;
-    private Point _pressPosition;
-    private bool _hasPressPosition;
 
     public MaterialSwitchTrack(Func<bool> isChecked, Node interactionSource, bool withIcon)
     {
@@ -39,13 +37,11 @@ internal sealed class MaterialSwitchTrack : Layout, IAnimator
             .TestId("material-switch-track");
         _thumbCanvas = Canvas(PaintThumb).Width(MaterialSwitch.StateLayerSize).Height(MaterialSwitch.StateLayerSize)
             .TestId("material-switch-thumb-canvas");
-        _thumbRipple = new MaterialRipple(MaterialColors.OnPrimaryContainer, MaterialCorners.Full)
-        {
-            ContentColorSource = () => _checked() ? MaterialColors.OnPrimaryContainer : MaterialColors.SurfaceContainerHighest,
-            FocusIndicator = MaterialFocusIndicator.Opacity,
-            // Source: Switch.kt's thumb ripple takes the switch's interactions, its focus only when the track has no ring.
-            FollowsFocus = MaterialRipple.DefaultFocusIndicator != MaterialFocusIndicator.InsetRing,
-        };
+        // Source: Switch.kt, SwitchImpl: the thumb's ripple(bounded = false, radius = StateLayerSize / 2,
+        // enableFocusIndication = !useInsetRing) takes the switch's interactions and no colour of its own, and is
+        // attached to the thumb, which is PressedHandleWidth wide while a press's ripple starts.
+        _thumbRipple = SelectionIndication.Create(MaterialSwitch.StateLayerSize, MaterialSwitch.PressedHandleSize,
+            followsFocus: MaterialRipple.DefaultFocusIndicator != MaterialFocusIndicator.InsetRing);
         _thumbRippleSurface = _thumbRipple.Wrap(_thumbCanvas, interactionSource).TestId("material-switch-thumb");
         AddChild(trackCanvas);
         AddChild(_thumbRippleSurface);
@@ -72,14 +68,6 @@ internal sealed class MaterialSwitchTrack : Layout, IAnimator
         UpdateThumbRipple();
     }
 
-    internal void RememberPress(PointerEventArgs e)
-    {
-        if (e.Button != PointerButton.Primary)
-            return;
-        _pressPosition = ToThumbLocal(e.WindowPosition);
-        _hasPressPosition = true;
-    }
-
     private void UpdateThumbRipple()
     {
         bool pressed = _interactionSource.GetInteraction() is { IsPressed: true } or { IsKeyPressed: true };
@@ -87,26 +75,9 @@ internal sealed class MaterialSwitchTrack : Layout, IAnimator
             return;
         _thumbRippleActive = pressed;
         if (pressed)
-        {
-            Point center = new(_thumbRippleSurface.Bounds.Width / 2, _thumbRippleSurface.Bounds.Height / 2);
-            _thumbRipple.Press(_hasPressPosition ? _pressPosition : center);
-        }
+            _thumbRipple.Press(default); // An unbounded ripple starts at its centre.
         else
-        {
             _thumbRipple.Release();
-            _hasPressPosition = false;
-        }
-    }
-
-    private Point ToThumbLocal(Point windowPosition)
-    {
-        float x = 0, y = 0;
-        for (Node? node = _thumbRippleSurface; node is not null; node = node.Parent)
-        {
-            x += node.Bounds.X;
-            y += node.Bounds.Y;
-        }
-        return new Point(windowPosition.X - x, windowPosition.Y - y);
     }
 
     private void Retarget(bool on)
@@ -166,26 +137,29 @@ internal sealed class MaterialSwitchTrack : Layout, IAnimator
         float top = (context.Size.Height - diameter) / 2;
         bool on = _checked();
         bool disabled = context.IsDisabled;
+        // Source: Switch.kt, SwitchColors.thumbColor(enabled, checked): the handle's colour answers the state and
+        // nothing else, so a hover, a focus or a press does not change it.
         Color fill = context.Resolve(on ? MaterialColors.OnPrimary : MaterialColors.Outline);
-        bool active = _interactionSource.GetInteraction() is { IsHovered: true } or { IsFocusVisible: true } or { IsPressed: true } or { IsKeyPressed: true };
+        // Source: Switch.kt, SwitchDefaults.defaultSwitchColors: every disabled colour is composited over the surface,
+        // so the handle is opaque over its track.
+        Color surface = context.Resolve(MaterialColors.Surface);
         if (disabled)
-            fill = on ? context.Resolve(MaterialColors.Surface) : context.Resolve(MaterialColors.OnSurface).WithAlpha(0.38f);
-        if (!disabled && active)
-            fill = context.Resolve(on ? MaterialColors.PrimaryContainer : MaterialColors.OnSurfaceVariant);
+            fill = on ? surface : Disabled(context.Resolve(MaterialColors.OnSurface), 0.38f, surface);
         context.FillRoundedRect(new Rect(left, top, diameter, diameter), new CornerRadii(diameter / 2), fill);
         if (_withIcon && on)
         {
             Color icon = context.Resolve(disabled ? MaterialColors.OnSurface : MaterialColors.OnPrimaryContainer);
             if (disabled)
-            {
-                icon = icon.WithAlpha(0.38f);
-            }
+                icon = Disabled(icon, 0.38f, surface);
             float cx = context.Size.Width / 2;
             float cy = context.Size.Height / 2;
             context.DrawLine(new Point(cx - 4, cy), new Point(cx - 1, cy + 3), icon, 2, StrokeCap.Square);
             context.DrawLine(new Point(cx - 1, cy + 3), new Point(cx + 5, cy - 3), icon, 2, StrokeCap.Square);
         }
     }
+
+    private static Color Disabled(Color color, float opacity, Color surface) =>
+        SelectionIndication.Over(color.WithAlpha(color.A * opacity), surface);
 
     private static void PaintTrack(CanvasContext context, Func<bool> isChecked)
     {
@@ -195,8 +169,13 @@ internal sealed class MaterialSwitchTrack : Layout, IAnimator
         Color border = on ? Color.Transparent : context.Resolve(MaterialColors.Outline);
         if (disabled)
         {
-            fill = context.Resolve(on ? MaterialColors.OnSurface : MaterialColors.SurfaceContainerHighest).WithAlpha(MaterialSwitch.DisabledTrackOpacity);
-            border = on ? Color.Transparent : context.Resolve(MaterialColors.OnSurface).WithAlpha(MaterialSwitch.DisabledTrackOpacity);
+            // Source: Switch.kt, SwitchDefaults.defaultSwitchColors.
+            Color surface = context.Resolve(MaterialColors.Surface);
+            fill = Disabled(context.Resolve(on ? MaterialColors.OnSurface : MaterialColors.SurfaceContainerHighest),
+                MaterialSwitch.DisabledTrackOpacity, surface);
+            border = on
+                ? Color.Transparent
+                : Disabled(context.Resolve(MaterialColors.OnSurface), MaterialSwitch.DisabledTrackOpacity, surface);
         }
         context.DrawRect(new Rect(0, 0, context.Size.Width, context.Size.Height), fill, border,
             on ? 0 : MaterialSwitch.TrackOutlineWidth,

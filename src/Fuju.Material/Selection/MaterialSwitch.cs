@@ -53,7 +53,9 @@ public static class MaterialSwitch
         ArgumentNullException.ThrowIfNull(setChecked);
         RowLayout target = Row().MinWidth(MaterialSwitch.TouchTargetSize)
             .MinHeight(MaterialSwitch.TouchTargetSize).AlignItems(Align.Center)
-            .Style(MaterialSwitchStyles.Root).Checkable(isChecked, setChecked, keypad: false).Role(SemanticRole.Switch);
+            // Source: Clickable.kt, KeyEvent.isEnter: Enter toggles as Space does.
+            .Style(MaterialSwitchStyles.Root).Checkable(isChecked, setChecked, keypad: false).ClicksOnEnter()
+            .Role(SemanticRole.Switch);
         if (label is not null)
             target.AccessibleName(label);
 
@@ -71,7 +73,6 @@ public static class MaterialSwitch
         };
         Node visual = trackFeedback.Wrap(track, target);
         target.Add(visual);
-        target.OnPointerPressed(track.RememberPress);
         if (label is not null)
             target.Add(Text(label).Padding(start: 8));
         return target;
