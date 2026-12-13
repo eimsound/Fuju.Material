@@ -66,8 +66,12 @@ public sealed class MaterialSliderNode : Layout
         _metrics = metrics;
         bool vertical = orientation == Orientation.Vertical;
 
-        this.Adjustable(value, v => setValue(Snap(v)), minimum, maximum, Change, Change, orientation,
+        // Source: Slider.kt, slideOnKeyEvents. Core's Adjustable gives the slider its focus and its range semantics; its
+        // own keys step on a grid counted from zero and take no Page Up or Page Down, so the slider's handler runs first.
+        this.Adjustable(value, v => setValue(Snap(v)), minimum, maximum, SliderMath.KeyDelta(minimum, maximum, steps),
+            SliderMath.KeyPage(steps) * SliderMath.KeyDelta(minimum, maximum, steps), orientation,
             reversed: vertical && topToBottom);
+        this.OnControlKeyDown(OnKey, first: true);
         if (name is not null)
             this.AccessibleName(name);
 
@@ -79,7 +83,7 @@ public sealed class MaterialSliderNode : Layout
             () => _insetIcon?.Invoke(CurrentValue))
         {
             PaintsFirst = true,
-            FirstNarrowed = () => MaterialSlider.IsNarrowed(this, _thumb, dragging: true),
+            FirstNarrowed = () => MaterialSlider.IsNarrowed(this, _thumb, dragging: true, sliderHoldsFocus: true),
         };
 
         this.AddInteractionFollower(_track);
@@ -87,7 +91,11 @@ public sealed class MaterialSliderNode : Layout
         // The value label follows press, held keys, focus and the handle's own focus; the follower covers the pointer and
         // key states, and focus has its own callback because leaving focus is not an interaction-state change.
         _track.InteractionChanged = RefreshValueLabel;
-        this.OnFocusChanged(_ => RefreshValueLabel());
+        this.OnFocusChanged(_ =>
+        {
+            RefreshValueLabel();
+            _track.InvalidatePaint(); // The handle narrows while the slider has the keyboard focus.
+        });
         AddChild(_track);
         AddChild(_thumb);
         this.Style(MaterialSliderStyles.Root).Cursor(CursorShape.PointingHand).Draggable(OnDrag);
@@ -197,7 +205,20 @@ public sealed class MaterialSliderNode : Layout
         _valueLabel is not null &&
         (IsFocused || GetInteraction() is { IsPressed: true } or { IsKeyPressed: true } || _thumb.IsFocused);
 
-    private double Change => _steps == 0 ? (_maximum - _minimum) / 100 : (_maximum - _minimum) / (_steps + 1);
+    private void OnKey(KeyEventArgs e)
+    {
+        if (e.Handled || e.Target != this)
+            return;
+        bool vertical = _orientation == Orientation.Vertical;
+        // Source: Slider.kt, SliderImpl, reverseDirection.
+        bool reverse = vertical ? !_topToBottom : IsRightToLeft;
+        double value = Math.Clamp(Reactive.Untracked(_value), _minimum, _maximum);
+        if (SliderMath.KeyTarget(e, value, _minimum, _maximum, _steps, vertical, reverse, IsRightToLeft, _minimum,
+                _maximum) is not { } target)
+            return;
+        _set(Snap(target));
+        e.Handled = true;
+    }
 
     private double CurrentValue => Math.Clamp(
         double.IsNaN(_intermediate) ? Reactive.Untracked(_value) : _intermediate, _minimum, _maximum);
@@ -365,8 +386,10 @@ public sealed class MaterialSliderNode : Layout
 
     private void Move(double fraction)
     {
-        _intermediate = _minimum + (Math.Clamp(fraction, 0, 1) * (_maximum - _minimum));
-        _set(Snap(_intermediate));
+        // Source: Slider.kt, SliderState.dispatchRawDeltaInternal: every drag delta goes through calculateSnappedValue, so
+        // a discrete slider's handle steps from stop to stop under the pointer.
+        _intermediate = Snap(_minimum + (Math.Clamp(fraction, 0, 1) * (_maximum - _minimum)));
+        _set(_intermediate);
         InvalidateOwnLayout();
         _track.InvalidatePaint();
     }

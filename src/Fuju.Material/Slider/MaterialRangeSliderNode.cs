@@ -33,6 +33,12 @@ public sealed class MaterialRangeSliderNode : Layout
     private float _paintedHigh = float.NaN;
     private double _pressFraction;
     private bool _dragged;
+    private bool _undecided;
+
+    // Ours: Slider.kt takes the pointer's slop here, which for a mouse is 0.125 dp (DragGestureDetector.kt, mouseSlop):
+    // too little for a press to land on two handles that have met. A press inside both drawn handles, half their width
+    // from each centre, is on both.
+    private const float CaptureSlop = MaterialSliderMetrics.HandleWidth / 2;
 
     internal MaterialRangeSliderNode(Func<double> start, Action<double> setStart, Func<double> end, Action<double> setEnd,
         double minimum, double maximum, int steps, string? startName, string? endName, MaterialSliderMetrics metrics)
@@ -52,15 +58,18 @@ public sealed class MaterialRangeSliderNode : Layout
         _steps = steps;
         _metrics = metrics;
 
-        double separation = steps == 0 ? 0 : (maximum - minimum) / (steps + 1);
+        // Source: Slider.kt, rangeSliderOnKeyEvents. Core's Adjustable gives each handle its focus and its range semantics;
+        // the handle's own key handler runs first, for the reference's stepping, pages and limits.
+        double delta = SliderMath.KeyDelta(minimum, maximum, steps);
+        double page = SliderMath.KeyPage(steps) * delta;
         _startThumb = new MaterialSliderThumb(_metrics)
-            .Adjustable(start, v => SetStart(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum,
-                Math.Max(separation, (maximum - minimum) / 100), Math.Max(separation, (maximum - minimum) / 10))
+            .Adjustable(start, v => SetStart(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum, delta, page)
             .AccessibleName(startName ?? "Start");
         _endThumb = new MaterialSliderThumb(_metrics)
-            .Adjustable(end, v => SetEnd(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum,
-                Math.Max(separation, (maximum - minimum) / 100), Math.Max(separation, (maximum - minimum) / 10))
+            .Adjustable(end, v => SetEnd(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum, delta, page)
             .AccessibleName(endName ?? "End");
+        _startThumb.OnControlKeyDown(e => OnKey(e, start: true), first: true);
+        _endThumb.OnControlKeyDown(e => OnKey(e, start: false), first: true);
 
         _track = new MaterialSliderTrack(() => (LowFraction, HighFraction), () => _steps, () => true, () => false,
             () => true, null, () => _metrics, static () => default, static () => null)
@@ -99,11 +108,30 @@ public sealed class MaterialRangeSliderNode : Layout
 
     private double HighFraction => (_maximum > _minimum) ? (High - _minimum) / (_maximum - _minimum) : 0;
 
-    private double Separation => _steps == 0 ? 0 : (_maximum - _minimum) / (_steps + 1);
+    // Source: Slider.kt, RangeSliderState.startValue and endValue: each value is kept on its own side of the other, and
+    // the two may be equal.
+    private void SetStart(double value) => _setStart(Math.Clamp(value, _minimum, High));
 
-    private void SetStart(double value) => _setStart(Math.Clamp(value, _minimum, Math.Max(_minimum, High - Separation)));
+    private void SetEnd(double value) => _setEnd(Math.Clamp(value, Low, _maximum));
 
-    private void SetEnd(double value) => _setEnd(Math.Clamp(value, Math.Min(_maximum, Low + Separation), _maximum));
+    private void OnKey(KeyEventArgs e, bool start)
+    {
+        if (e.Handled || e.Target != (start ? _startThumb : _endThumb))
+            return;
+        double low = Low;
+        double high = High;
+        // Source: Slider.kt, rangeSliderOnKeyEvents: the start handle moves within the range's start and the end value,
+        // the end handle within the start value and the range's end; Home and End go to those limits.
+        if (SliderMath.KeyTarget(e, start ? low : high, _minimum, _maximum, _steps, vertical: false,
+                reverse: IsRightToLeft, IsRightToLeft, start ? _minimum : low, start ? high : _maximum) is not { } target)
+            return;
+        double snapped = SliderMath.Snap(target, _minimum, _maximum, _steps);
+        if (start)
+            SetStart(snapped);
+        else
+            SetEnd(snapped);
+        e.Handled = true;
+    }
 
     /// <summary>
     /// Lays the handles out again, repaints the track, and moves a handle over when its value changed from somewhere
@@ -185,7 +213,12 @@ public sealed class MaterialRangeSliderNode : Layout
                 b = Bounds.Size.Width - b;
             }
 
-            _dragStart = MathF.Abs(x - a) <= MathF.Abs(x - b);
+            // Source: Slider.kt, rangeSliderPressDragModifier: the nearer handle takes the press; at equal distances the
+            // start handle takes one before it and the end handle one on or after it.
+            float toStart = MathF.Abs(x - a);
+            float toEnd = MathF.Abs(x - b);
+            _dragStart = toStart != toEnd ? toStart < toEnd : (IsRightToLeft ? a < x : a > x);
+            _undecided = toStart <= CaptureSlop && toEnd <= CaptureSlop;
             _dragging = true;
             _dragged = false;
             _pressFraction = PointFraction(x);
@@ -196,6 +229,10 @@ public sealed class MaterialRangeSliderNode : Layout
         {
             if (!_dragged)
             {
+                // Source: Slider.kt, rangeSliderPressDragModifier, shouldUpdateCapturedThumb: when the press was within
+                // the slop of both handles, the direction of the drag picks the one that can move that way.
+                if (_undecided)
+                    _dragStart = IsRightToLeft ? e.Total.X >= 0 : e.Total.X < 0;
                 _dragged = true;
                 _dragFraction = _pressFraction;
                 Move(_dragFraction);

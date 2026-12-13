@@ -621,7 +621,7 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
-    public void RangeSliderKeepsThumbsOrderedAndSeparatedAndExposesBothValues()
+    public void RangeSliderKeepsThumbsOrderedLetsThemMeetAndExposesBothValues()
     {
         Signal<double> start = new(0.25), end = new(0.75);
         MaterialRangeSliderNode slider = MaterialUI.RangeSlider(() => start.Value, v => start.Value = v,
@@ -632,21 +632,230 @@ public sealed class MaterialSliderTests
         Assert.AreEqual(0.25, a.Number, 0.001);
         Assert.AreEqual(0.75, b.Number, 0.001);
 
+        // Slider.kt's RangeSliderState coerces the start value into trackRange.start..endValue: the handles may meet.
         Point startPoint = UITest.CenterOf(slider.StartThumb);
         Point beyondEnd = new(UITest.BoundsOf(slider).Right - 1, startPoint.Y);
         ui.Window.Move(startPoint); ui.Window.Down(startPoint); ui.RunUntilIdle();
         ui.Window.Move(beyondEnd); ui.RunUntilIdle();
         ui.Window.Up(beyondEnd); ui.RunUntilIdle();
-        Assert.AreEqual(0.5, start.Value, 0.001);
+        Assert.AreEqual(0.75, start.Value, 0.001, "a discrete start handle reaches the end handle's stop");
         Assert.AreEqual(0.75, end.Value, 0.001);
 
+        start.Value = 0.5;
+        ui.RunUntilIdle();
         RangeBehaviour startRange = (RangeBehaviour)slider.StartThumb.SemanticBehaviour!;
         startRange.SetValue(0.9);
-        Assert.AreEqual(0.5, start.Value, 0.001);
+        Assert.AreEqual(0.75, start.Value, 0.001, "and never passes it");
         Assert.AreEqual(0.75, end.Value, 0.001);
+        start.Value = 0.5;
         ((RangeBehaviour)slider.EndThumb.SemanticBehaviour!).SetValue(0.1);
         Assert.AreEqual(0.5, start.Value, 0.001);
-        Assert.AreEqual(0.75, end.Value, 0.001);
+        Assert.AreEqual(0.5, end.Value, 0.001);
+    }
+
+    [TestMethod]
+    public void ArrowKeysStepFromTheMinimumAndNeverStickOrSkip()
+    {
+        // Slider.kt, slideOnKeyEvents: value ± range / (steps + 1), snapped to ticks counted from the range's start.
+        Signal<double> value = new(1);
+        MaterialSliderNode slider = MaterialUI.CenteredSlider(() => value.Value, v => value.Value = v, steps: 4);
+        using var ui = UITest.Mount(() => Column(slider), new Size(240, 80));
+        Assert.IsTrue(ui.Focus(slider));
+        double[] down = [0.6, 0.2, -0.2, -0.6, -1, -1];
+        foreach (double expected in down)
+        {
+            ui.Press(Key.FromNamed(NamedKey.ArrowLeft));
+            Assert.AreEqual(expected, value.Value, 0.0001, "Left moves one stop down from 1 in a -1..1 range");
+        }
+
+        double[] up = [-0.6, -0.2, 0.2, 0.6, 1, 1];
+        foreach (double expected in up)
+        {
+            ui.Press(Key.FromNamed(NamedKey.ArrowRight));
+            Assert.AreEqual(expected, value.Value, 0.0001, "Right visits every stop");
+        }
+
+        // Ours: core's Adjustable takes the arrows across the slider; they move by the same delta.
+        ui.Press(Key.FromNamed(NamedKey.ArrowDown));
+        Assert.AreEqual(0.6, value.Value, 0.0001, "Down leaves a maximum that is not a multiple of the step");
+        ui.Press(Key.FromNamed(NamedKey.ArrowUp));
+        Assert.AreEqual(1, value.Value, 0.0001);
+
+        Signal<double> continuous = new(3);
+        MaterialSliderNode offGrid = MaterialUI.Slider(() => continuous.Value, v => continuous.Value = v, 3, 10);
+        ui.Dispose();
+        using var second = UITest.Mount(() => Column(offGrid), new Size(240, 80));
+        Assert.IsTrue(second.Focus(offGrid));
+        second.Press(Key.FromNamed(NamedKey.ArrowRight));
+        Assert.AreEqual(3.07, continuous.Value, 0.0001, "a continuous slider moves by one percent of its range");
+        second.Press(Key.FromNamed(NamedKey.ArrowRight));
+        Assert.AreEqual(3.14, continuous.Value, 0.0001, "from where it is, not to a multiple of the step counted from zero");
+    }
+
+    [TestMethod]
+    public void PageKeysMoveATenthOfTheStepsAndHomeAndEndGoToTheEnds()
+    {
+        // Slider.kt, slideOnKeyEvents: page = (actualSteps / 10).coerceIn(1, 10) deltas.
+        Signal<double> value = new(0.5);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider), new Size(240, 80));
+        Assert.IsTrue(ui.Focus(slider));
+        ui.Press(Key.FromNamed(NamedKey.PageUp));
+        Assert.AreEqual(0.6, value.Value, 0.0001, "a continuous slider's page is ten percent");
+        ui.Press(Key.FromNamed(NamedKey.PageDown));
+        ui.Press(Key.FromNamed(NamedKey.PageDown));
+        Assert.AreEqual(0.4, value.Value, 0.0001);
+        ui.Press(Key.FromNamed(NamedKey.End));
+        Assert.AreEqual(1, value.Value, 0.0001);
+        ui.Press(Key.FromNamed(NamedKey.Home));
+        Assert.AreEqual(0, value.Value, 0.0001);
+
+        Signal<double> stepped = new(0);
+        MaterialSliderNode discrete = MaterialUI.Slider(() => stepped.Value, v => stepped.Value = v, 0, 30, 29);
+        ui.Dispose();
+        using var second = UITest.Mount(() => Column(discrete), new Size(240, 80));
+        Assert.IsTrue(second.Focus(discrete));
+        second.Press(Key.FromNamed(NamedKey.PageUp));
+        Assert.AreEqual(3, stepped.Value, 0.0001, "thirty steps page by three");
+
+        Signal<double> few = new(0);
+        MaterialSliderNode coarse = MaterialUI.Slider(() => few.Value, v => few.Value = v, 0, 10, 4);
+        second.Dispose();
+        using var third = UITest.Mount(() => Column(coarse), new Size(240, 80));
+        Assert.IsTrue(third.Focus(coarse));
+        third.Press(Key.FromNamed(NamedKey.PageUp));
+        Assert.AreEqual(2, few.Value, 0.0001, "and fewer than ten steps page by one");
+    }
+
+    [TestMethod]
+    public void PageKeysIgnoreRightToLeftOnAHorizontalSliderAndFollowTheArrowsOnAVerticalOne()
+    {
+        Signal<double> value = new(0.5);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Direction(LayoutDirection.RightToLeft), new Size(240, 80));
+        Assert.IsTrue(ui.Focus(slider));
+        ui.Press(Key.FromNamed(NamedKey.ArrowRight));
+        Assert.AreEqual(0.49, value.Value, 0.0001, "Right lowers the value in right-to-left layout");
+        ui.Press(Key.FromNamed(NamedKey.PageUp));
+        Assert.AreEqual(0.59, value.Value, 0.0001, "Page Up raises it in either direction");
+
+        Signal<double> down = new(0.5);
+        MaterialSliderNode vertical = MaterialUI.VerticalSlider(() => down.Value, v => down.Value = v);
+        ui.Dispose();
+        using var second = UITest.Mount(() => Row(vertical), new Size(80, 240));
+        Assert.IsTrue(second.Focus(vertical));
+        second.Press(Key.FromNamed(NamedKey.ArrowUp));
+        Assert.AreEqual(0.49, down.Value, 0.0001, "Up lowers a top-to-bottom slider");
+        second.Press(Key.FromNamed(NamedKey.PageUp));
+        Assert.AreEqual(0.39, down.Value, 0.0001, "and Page Up goes the same way");
+        second.Press(Key.FromNamed(NamedKey.PageDown));
+        Assert.AreEqual(0.49, down.Value, 0.0001);
+    }
+
+    [TestMethod]
+    public void RangeHandlesStepPageAndStopAtEachOther()
+    {
+        // Slider.kt, rangeSliderOnKeyEvents: the start handle is coerced into trackRange.start..valueEnd and End takes it
+        // to the end value; the end handle into valueStart..trackRange.endInclusive and Home takes it to the start value.
+        Signal<double> start = new(1), end = new(9);
+        MaterialRangeSliderNode slider = MaterialUI.RangeSlider(() => start.Value, v => start.Value = v,
+            () => end.Value, v => end.Value = v, 1, 11, 4);
+        using var ui = UITest.Mount(() => Column(slider), new Size(240, 80));
+        Assert.IsTrue(ui.Focus(slider.EndThumb));
+        ui.Press(Key.FromNamed(NamedKey.ArrowRight));
+        Assert.AreEqual(11, end.Value, 0.0001);
+        ui.Press(Key.FromNamed(NamedKey.ArrowLeft));
+        Assert.AreEqual(9, end.Value, 0.0001, "the end handle leaves a maximum that is not a multiple of the step");
+        ui.Press(Key.FromNamed(NamedKey.Home));
+        Assert.AreEqual(1, end.Value, 0.0001, "Home takes the end handle to the start value");
+        ui.Press(Key.FromNamed(NamedKey.End));
+        Assert.AreEqual(11, end.Value, 0.0001);
+        end.Value = 7;
+
+        Assert.IsTrue(ui.Focus(slider.StartThumb));
+        ui.Press(Key.FromNamed(NamedKey.PageUp));
+        Assert.AreEqual(3, start.Value, 0.0001, "five steps page by one");
+        ui.Press(Key.FromNamed(NamedKey.End));
+        Assert.AreEqual(7, start.Value, 0.0001, "End takes the start handle to the end value");
+        ui.Press(Key.FromNamed(NamedKey.ArrowRight));
+        Assert.AreEqual(7, start.Value, 0.0001, "and no further");
+        Assert.AreEqual(7, end.Value, 0.0001);
+    }
+
+    [TestMethod]
+    public void RangeHandlesThatMetArePartedByTheDirectionOfTheDrag()
+    {
+        // Slider.kt, rangeSliderPressDragModifier, shouldUpdateCapturedThumb.
+        Signal<double> start = new(0.5), end = new(0.5);
+        MaterialRangeSliderNode slider = MaterialUI.RangeSlider(() => start.Value, v => start.Value = v,
+            () => end.Value, v => end.Value = v);
+        using var ui = UITest.Mount(() => Column(slider), new Size(240, 80));
+        Point both = UITest.CenterOf(slider.StartThumb);
+        Point right = new(both.X + 40, both.Y);
+        ui.Window.Move(both); ui.Window.Down(both); ui.RunUntilIdle();
+        ui.Window.Move(right); ui.RunUntilIdle(); ui.Window.Up(right); ui.RunUntilIdle();
+        Assert.AreEqual(0.5, start.Value, 0.001, "a drag to the right leaves the start handle");
+        Assert.IsGreaterThan(0.6, end.Value, "and takes the end handle");
+
+        end.Value = 0.5;
+        ui.RunAnimations(); ui.RunUntilIdle();
+        Point left = new(both.X - 40, both.Y);
+        ui.Window.Move(both); ui.Window.Down(both); ui.RunUntilIdle();
+        ui.Window.Move(left); ui.RunUntilIdle(); ui.Window.Up(left); ui.RunUntilIdle();
+        Assert.IsLessThan(0.4, start.Value, "a drag to the left takes the start handle");
+        Assert.AreEqual(0.5, end.Value, 0.001);
+
+        start.Value = 0; end.Value = 0;
+        ui.RunAnimations(); ui.RunUntilIdle();
+        Point atMinimum = UITest.CenterOf(slider.EndThumb);
+        Point away = new(atMinimum.X + 60, atMinimum.Y);
+        ui.Window.Move(atMinimum); ui.Window.Down(atMinimum); ui.RunUntilIdle();
+        ui.Window.Move(away); ui.RunUntilIdle(); ui.Window.Up(away); ui.RunUntilIdle();
+        Assert.AreEqual(0, start.Value, 0.001);
+        Assert.IsGreaterThan(0.2, end.Value, "two handles at the minimum come apart");
+    }
+
+    [TestMethod]
+    public void ADiscreteHandleStepsFromStopToStopWhileItIsDragged()
+    {
+        // Slider.kt, SliderState.dispatchRawDeltaInternal: calculateSnappedValue on every delta.
+        Signal<double> value = new(0);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, 0, 10, 4);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(240, 80));
+        Rect bounds = UITest.BoundsOf(slider);
+        Point from = UITest.CenterOf(slider.Thumb);
+        float travel = bounds.Width - MaterialSliderMetrics.HandleWidth;
+        // 27 percent of the way: between the stops at 20 and 40 percent, nearer the first.
+        Point between = new(bounds.X + (MaterialSliderMetrics.HandleWidth / 2) + (0.27f * travel), from.Y);
+        ui.Window.Move(from); ui.Window.Down(from); ui.RunUntilIdle();
+        ui.Window.Move(between); ui.RunUntilIdle();
+        Assert.AreEqual(2, value.Value, 0.001);
+        float corner = slider.Metrics.TrackCorner;
+        float stop = bounds.X + (MaterialSliderMetrics.HandleWidth / 2) + corner + (0.2f * (travel - (2 * corner)));
+        Assert.AreEqual(stop, UITest.CenterOf(slider.Thumb).X, 0.6f, "the handle stands on the stop, not under the pointer");
+        Assert.AreEqual(stop, PaintedHandleX(ui, (int)bounds.Y + 6, bounds), 1.1f, "and is painted there");
+        ui.Window.Up(between); ui.RunUntilIdle();
+    }
+
+    [TestMethod]
+    public void TheHandleNarrowsWhileTheSliderHasTheKeyboardFocus()
+    {
+        // Slider.kt, ThumbContent: a FocusInteraction halves the handle's width.
+        Signal<double> value = new(0.5);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
+        Node other = MaterialUI.Switch(() => false, _ => { }, "Other");
+        using var ui = UITest.Mount(() => Column(slider, other).Theme(MaterialTheme.Light), new Size(240, 140));
+        Rect bounds = UITest.BoundsOf(slider);
+        int row = (int)bounds.Y + 6;
+        Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
+        int centre = (int)UITest.CenterOf(slider.Thumb).X;
+        Assert.AreEqual(4, RunLength(ui.Capture(), centre, row, active), "at rest the handle is 4 px wide");
+        ui.Window.KeyDown(Key.Tab); ui.Window.KeyUp(Key.Tab); ui.RunUntilIdle();
+        Assert.IsTrue(slider.IsFocusVisible);
+        Assert.AreEqual(2, RunLength(ui.Capture(), centre, row, active), "with the keyboard focus it is 2 px wide");
+        ui.Window.KeyDown(Key.Tab); ui.Window.KeyUp(Key.Tab); ui.RunUntilIdle();
+        Assert.IsFalse(slider.IsFocusVisible);
+        Assert.AreEqual(4, RunLength(ui.Capture(), centre, row, active), "and wide again when the focus leaves");
     }
 
     [TestMethod]

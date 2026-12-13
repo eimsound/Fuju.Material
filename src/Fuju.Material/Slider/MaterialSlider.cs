@@ -61,7 +61,7 @@ public static class MaterialSlider
         new(value, setValue, minimum, maximum, steps, name, Orientation.Vertical, topToBottom, centered: false,
             metrics ?? MaterialSliderMetrics.For(size));
 
-    /// <summary>Creates a horizontal range slider with two ordered handles and a non-crossing minimum separation.</summary>
+    /// <summary>Creates a horizontal range slider with two ordered handles, which may meet and never cross.</summary>
     /// <param name="start">Reads the lower value.</param>
     /// <param name="setStart">Writes the lower value.</param>
     /// <param name="end">Reads the upper value.</param>
@@ -81,10 +81,13 @@ public static class MaterialSlider
 
     /// <summary>
     /// Whether a handle draws its narrow form: its own press, held key or visible focus, or the drag of the slider it
-    /// belongs to, which the core reports on the control rather than on the part.
+    /// belongs to, which the core reports on the control rather than on the part. A single slider takes the keyboard
+    /// focus itself, so its focus narrows its handle too.
     /// </summary>
-    internal static bool IsNarrowed(Node slider, Node thumb, bool dragging) =>
+    // Source: Slider.kt, ThumbContent: the handle halves its width while a Focus, Press or Drag interaction is on.
+    internal static bool IsNarrowed(Node slider, Node thumb, bool dragging, bool sliderHoldsFocus = false) =>
         thumb.GetInteraction() is { IsPressed: true } or { IsKeyPressed: true } or { IsFocusVisible: true } ||
-        (dragging && slider.GetInteraction() is { IsPressed: true } or { IsKeyPressed: true });
+        (dragging && slider.GetInteraction() is { IsPressed: true } or { IsKeyPressed: true }) ||
+        (sliderHoldsFocus && slider.GetInteraction() is { IsFocusVisible: true });
 }
 
