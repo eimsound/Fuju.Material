@@ -262,12 +262,13 @@ public static class MaterialSplitButton
             // still choose its own size, so only impose the split control's minimum target here.
             float targetHeight = MathF.Min(MaterialButton.TouchTargetSize, constraints.MaxHeight);
             var buttonConstraints = new Constraints(0, constraints.MaxWidth, targetHeight, constraints.MaxHeight);
-            Size a = children[0].Measure(buttonConstraints);
+            // Source: SplitButtonLayout measures the trailing button first, which gives it priority for width, and the
+            // leading one in what is left. It evens their heights through intrinsic measurement, which a Fuju layout does
+            // not have, so each keeps its own and both are centred.
             Size b = children[1].Measure(buttonConstraints);
+            Size a = children[0].Measure(new Constraints(0, MathF.Max(0, constraints.MaxWidth - b.Width - _gap), targetHeight,
+                constraints.MaxHeight));
             float height = MathF.Max(a.Height, b.Height);
-            a = children[0].Measure(new Constraints(0, MathF.Max(0, constraints.MaxWidth - b.Width - _gap), targetHeight, constraints.MaxHeight));
-            b = children[1].Measure(new Constraints(0, b.Width, targetHeight, constraints.MaxHeight));
-            height = MathF.Max(a.Height, b.Height);
             children[0].Place(0, (height - a.Height) / 2);
             children[1].Place(a.Width + _gap, (height - b.Height) / 2);
             return constraints.Constrain(new Size(a.Width + b.Width + _gap, height));

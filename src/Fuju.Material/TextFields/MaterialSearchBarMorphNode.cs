@@ -174,7 +174,8 @@ public sealed class MaterialSearchBarMorphNode : Layout, IAnimator
     /// </summary>
     private void Release(Node node)
     {
-        if (node.Parent is not { } holder || holder == this)
+        // The pill gives its field up itself, keeping its leading slot (see MaterialSearchPill.ReleaseField).
+        if (node.Parent is not { } holder || holder == this || holder == _pill)
             return;
         holder.Detach(node);
         if (holder is MaterialSearchMorphSurface surface)

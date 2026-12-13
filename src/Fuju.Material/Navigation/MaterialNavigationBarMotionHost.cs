@@ -22,9 +22,7 @@ internal sealed class MaterialNavigationBarMotionHost : Layout
 
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        Size measured = children[0].Measure(constraints);
-        Size size = constraints.Constrain(measured);
-        children[0].Measure(Constraints.Tight(size));
+        Size size = constraints.Constrain(children[0].Measure(constraints));
         children[0].Place(0, 0);
         return size;
     }

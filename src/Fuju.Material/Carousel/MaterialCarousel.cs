@@ -241,10 +241,6 @@ public static class MaterialCarousel
                     _scroll.ScrollTo(_strip.AnchorAt(focused), 0);
                 }
             }
-            if (resized)
-            {
-                child.Measure(constraints);
-            }
             child.Place(0, 0);
             return constraints.Constrain(child.Size);
         }

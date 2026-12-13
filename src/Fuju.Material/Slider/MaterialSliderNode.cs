@@ -275,8 +275,8 @@ public sealed class MaterialSliderNode : Layout
             if (ReferenceEquals(child.Node, _valueLabel))
             {
                 float centred = (MaterialSliderMetrics.HandleWidth / 2) + along - (labelSize.Width / 2);
-                MaterialSliderGeometry.Place(child, Math.Clamp(centred, 0, MathF.Max(0, own.Width - labelSize.Width)), 0,
-                    labelSize.Width, labelSize.Height);
+                // Measured above, at the size it is placed at.
+                child.Place(Math.Clamp(centred, 0, MathF.Max(0, own.Width - labelSize.Width)), 0);
                 continue;
             }
 

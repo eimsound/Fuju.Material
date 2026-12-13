@@ -163,14 +163,27 @@ internal sealed class MaterialStandardBottomLayout : Layout
     }
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        Size content = children[0].Measure(constraints);
-        Size panelNatural = children[1].Measure(constraints);
-        float width = constraints.HasBoundedWidth ? constraints.MaxWidth : Math.Max(content.Width, _maxWidth);
-        float height = constraints.HasBoundedHeight ? constraints.MaxHeight : content.Height + panelNatural.Height;
-        Size size = constraints.Constrain(new Size(width, height));
-        float panelWidth = Math.Min(size.Width, _maxWidth);
-        children[0].Measure(new Constraints(size.Width, size.Width, size.Height, size.Height));
+        // Each child is measured once. Given a height, the content fills it and the panel takes its stop's share of it;
+        // in an unbounded column, where there is nothing to take a share of, both keep their own heights and the panel
+        // sits under the content.
+        bool boundedWidth = constraints.HasBoundedWidth;
+        bool boundedHeight = constraints.HasBoundedHeight;
+        Size content = children[0].Measure(new Constraints(
+            boundedWidth ? constraints.MaxWidth : 0, boundedWidth ? constraints.MaxWidth : float.PositiveInfinity,
+            boundedHeight ? constraints.MaxHeight : 0, boundedHeight ? constraints.MaxHeight : float.PositiveInfinity));
+        float width = boundedWidth ? constraints.MaxWidth : Math.Max(content.Width, _maxWidth);
+        float panelWidth = Math.Min(constraints.Constrain(new Size(width, 0)).Width, _maxWidth);
         children[0].Place(0, 0);
+        if (!boundedHeight)
+        {
+            Size panel = children[1].Measure(new Constraints(panelWidth, panelWidth, 0, float.PositiveInfinity));
+            Size natural = constraints.Constrain(new Size(width, content.Height + panel.Height));
+            _expanded = _peek = panel.Height;
+            children[1].Place((natural.Width - panelWidth) / 2, Math.Max(0, natural.Height - panel.Height));
+            return natural;
+        }
+
+        Size size = constraints.Constrain(new Size(width, constraints.MaxHeight));
         float expandedHeight = Math.Min(size.Height, Math.Max(MinimumExpanded, size.Height * _metrics.ExpandedShare));
         float peekHeight = Math.Min(expandedHeight, Math.Max(0, _metrics.PeekHeight));
         _expanded = expandedHeight;

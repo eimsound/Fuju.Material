@@ -98,25 +98,28 @@ public sealed class MaterialScaffoldNode : Layout
         float width = window.Width;
         float height = window.Height;
         var loose = new Constraints(0, width, 0, height);
+        // Each slot is measured once, at the size it is placed at: the bars as wide as the window, the content in the room
+        // between them, and the FAB and the snackbar at their own sizes.
+        var bar = new Constraints(width, width, 0, height);
 
-        float top = _topBar is { } topBar ? Measure(children, topBar, loose).Height : 0;
-        float bottom = _bottomBar is { } bottomBar ? Measure(children, bottomBar, loose).Height : 0;
+        float top = _topBar is { } topBar ? Measure(children, topBar, bar).Height : 0;
+        float bottom = _bottomBar is { } bottomBar ? Measure(children, bottomBar, bar).Height : 0;
         Size fabSize = _fab is { } fabNode ? Measure(children, fabNode, loose) : default;
         float snackbarCap = MathF.Min(MathF.Max(0, width - (2 * MaterialScaffold.SnackbarInset)), MaterialScaffold.SnackbarMaxWidth);
-        Size snackbar = _snackbar is { } bar
-            ? Measure(children, bar, new Constraints(0, snackbarCap, 0, height))
+        Size snackbar = _snackbar is { } snackbarNode
+            ? Measure(children, snackbarNode, new Constraints(0, snackbarCap, 0, height))
             : default;
-        Size content = Measure(children, _content, new Constraints(0, width, 0, MathF.Max(0, height - top - bottom)));
+        _ = Measure(children, _content, Constraints.Tight(new Size(width, MathF.Max(0, height - top - bottom))));
 
         BarsPadding = new Insets(0, top, 0, bottom);
 
-        // The FAB sits 16 dp from the window's edge and above the bottom bar; over it for EndOverlay.
+        // The FAB sits 16 dp from the window's edge and above the bottom bar; over it for EndOverlay. Positions are from the
+        // start edge: the layout mirrors them in right-to-left.
         float fabLeft = _fabPosition switch
         {
-            MaterialFabPosition.Start => IsRightToLeft ? width - MaterialScaffold.FabSpacing - fabSize.Width : MaterialScaffold.FabSpacing,
+            MaterialFabPosition.Start => MaterialScaffold.FabSpacing,
             MaterialFabPosition.Center => (width - fabSize.Width) / 2,
-            MaterialFabPosition.EndOverlay => IsRightToLeft ? MaterialScaffold.FabSpacing : width - MaterialScaffold.FabSpacing - fabSize.Width,
-            _ => IsRightToLeft ? MaterialScaffold.FabSpacing : width - MaterialScaffold.FabSpacing - fabSize.Width,
+            _ => width - MaterialScaffold.FabSpacing - fabSize.Width,
         };
         float fabBottomOffset = fabSize.Height > 0
             ? (_fabPosition == MaterialFabPosition.EndOverlay || _bottomBar is null
@@ -136,18 +139,17 @@ public sealed class MaterialScaffoldNode : Layout
             LayoutChild child = children[i];
             Node node = child.Node;
             if (ReferenceEquals(node, _topBar))
-                Place(child, 0, 0, width, top);
+                child.Place(0, 0);
             else if (ReferenceEquals(node, _bottomBar))
-                Place(child, 0, height - bottom, width, bottom);
+                child.Place(0, height - bottom);
             else if (ReferenceEquals(node, _fab))
-                Place(child, fabLeft, fabTop, fabSize.Width, fabSize.Height);
+                child.Place(fabLeft, fabTop);
             else if (ReferenceEquals(node, _snackbar))
-                Place(child, snackbarLeft, height - snackbarBottom, snackbar.Width, snackbar.Height);
+                child.Place(snackbarLeft, height - snackbarBottom);
             else
-                Place(child, 0, top, width, MathF.Max(0, height - top - bottom));
+                child.Place(0, top);
         }
 
-        _ = content;
         return window;
     }
 
@@ -157,11 +159,5 @@ public sealed class MaterialScaffoldNode : Layout
             if (ReferenceEquals(children[i].Node, node))
                 return children[i].Measure(constraints);
         return default;
-    }
-
-    private static void Place(LayoutChild child, float x, float y, float width, float height)
-    {
-        child.Measure(Constraints.Tight(new Size(MathF.Max(0, width), MathF.Max(0, height))));
-        child.Place(x, y);
     }
 }

@@ -76,7 +76,6 @@ internal sealed class OverflowLayout : Layout
         float cross = 0;
         for (int i = 0; i < _visible; i++)
         {
-            children[i].Measure(Constraints.Tight(sizes[i]));
             if (_vertical)
                 children[i].Place(0, extent);
             else

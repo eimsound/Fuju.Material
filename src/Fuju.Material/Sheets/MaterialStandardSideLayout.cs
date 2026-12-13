@@ -25,27 +25,26 @@ internal sealed class MaterialStandardSideLayout : Layout
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        Size naturalContent = children[0].Measure(constraints);
-        Size naturalPanel = children[1].Measure(constraints);
-        float width = constraints.HasBoundedWidth
-            ? constraints.MaxWidth
-            : naturalContent.Width + _maxPanelWidth;
-        float height = constraints.HasBoundedHeight
-            ? constraints.MaxHeight
-            : Math.Max(naturalContent.Height, naturalPanel.Height);
-        Size size = constraints.Constrain(new Size(width, height));
-
+        // Each side is measured once at its final width. A bounded layout gives both its height; an unbounded one is as
+        // tall as the taller of the two.
         // The reference has no side sheet, so this shape is ours: a standard side sheet may take at most half the
         // window, so the page it belongs to stays usable beside it.
-        float panelWidth = Math.Min(_maxPanelWidth, size.Width / 2);
-        float contentWidth = Math.Max(0, size.Width - panelWidth);
-
-        children[0].Measure(new Constraints(contentWidth, contentWidth, size.Height, size.Height));
-        children[0].Place(0, 0);
-
+        bool boundedWidth = constraints.HasBoundedWidth;
+        bool boundedHeight = constraints.HasBoundedHeight;
+        float panelWidth = boundedWidth ? Math.Min(_maxPanelWidth, constraints.MaxWidth / 2) : _maxPanelWidth;
+        float contentWidth = Math.Max(0, constraints.MaxWidth - panelWidth);
+        float minHeight = boundedHeight ? constraints.MaxHeight : 0;
+        float maxHeight = boundedHeight ? constraints.MaxHeight : float.PositiveInfinity;
+        Size content = children[0].Measure(boundedWidth
+            ? new Constraints(contentWidth, contentWidth, minHeight, maxHeight)
+            : new Constraints(0, float.PositiveInfinity, minHeight, maxHeight));
         // A side sheet spans the height it is given, as the spec anchors it to the edge; its content scrolls inside.
-        children[1].Measure(new Constraints(panelWidth, panelWidth, size.Height, size.Height));
-        children[1].Place(contentWidth, 0);
+        Size panel = children[1].Measure(new Constraints(panelWidth, panelWidth, minHeight, maxHeight));
+        Size size = constraints.Constrain(new Size(
+            boundedWidth ? constraints.MaxWidth : content.Width + panelWidth,
+            boundedHeight ? constraints.MaxHeight : Math.Max(content.Height, panel.Height)));
+        children[0].Place(0, 0);
+        children[1].Place(size.Width - panelWidth, 0);
         return size;
     }
 }

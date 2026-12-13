@@ -76,6 +76,12 @@ operations and IME are still the core editor's.
 A `MaterialRipple` draws its state layer and ripple over its content, and its layers take no pointer or key input:
 content with its own interactive controls keeps them, as a clickable card's nested button does.
 
+A Fuju layout measures each child once and has no intrinsic measurement, so where Compose asks a child its intrinsic size
+first the package works from what one measurement gives. A `SplitButton`'s two halves each keep their own height and are
+centred, where SplitButtonLayout evens them out. A `ButtonGroup` works out a pressed button's bump from the widths its
+buttons had before the press. A standard bottom sheet in a column that does not bound its height has no stops to move
+between: its panel keeps its own height under the content.
+
 `MaterialScrollFieldNode` turns as ScrollField's pager does, except as follows. A wheel notch moves one option, where
 the pager scrolls a notch's pixels and lets its fling land them. The landing spring starts at rest, because Fuju's
 `Animated` cannot be given the fling's velocity. A clicked option is the one under the pointer, where

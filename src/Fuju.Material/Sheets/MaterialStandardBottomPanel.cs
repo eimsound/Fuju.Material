@@ -81,9 +81,15 @@ internal sealed class MaterialStandardBottomPanel : Layout
         // The panel is content-sized when nothing bounds its height — a gallery column does not — and takes what it is
         // given when something does, up to its own maximum. Reading MaxHeight without that check made the panel
         // infinite in an unbounded column and pushed it out of the window.
-        Size body = children[BodyIndex].Measure(constraints);
         float rowHeight = Math.Min(MaterialSheetLayoutMetrics.HandleSize,
             constraints.HasBoundedHeight ? constraints.MaxHeight : MaterialSheetLayoutMetrics.HandleSize);
+        // The body is measured once, as wide as the panel and no taller than the room under the handle.
+        float heightCap = Math.Min(MaterialSheetLayoutMetrics.MaximumHeight,
+            constraints.HasBoundedHeight ? constraints.MaxHeight : float.PositiveInfinity);
+        float bodyCap = Math.Max(0, heightCap - rowHeight);
+        Size body = children[BodyIndex].Measure(constraints.HasBoundedWidth
+            ? new Constraints(constraints.MaxWidth, constraints.MaxWidth, 0, bodyCap)
+            : new Constraints(0, float.PositiveInfinity, 0, bodyCap));
         float naturalHeight = Math.Min(MaterialSheetLayoutMetrics.MaximumHeight, rowHeight + body.Height);
         float width = constraints.HasBoundedWidth ? constraints.MaxWidth : body.Width;
         float height = constraints.HasBoundedHeight
@@ -98,8 +104,6 @@ internal sealed class MaterialStandardBottomPanel : Layout
             new Size(Math.Min(MaterialSheetLayoutMetrics.HandleSize, width), rowHeight)));
         children[HandleIndex].Place((width - children[HandleIndex].Size.Width) / 2, 0);
 
-        float bodyHeight = Math.Max(0, height - rowHeight);
-        children[BodyIndex].Measure(new Constraints(width, width, 0, bodyHeight));
         children[BodyIndex].Place(0, rowHeight);
         return size;
     }

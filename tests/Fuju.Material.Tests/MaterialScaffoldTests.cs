@@ -89,14 +89,24 @@ public sealed class MaterialScaffoldTests
                 "Center centres it");
         }
 
-        MaterialScaffoldNode mirrored = MaterialUI.Scaffold(Stack().Direction(LayoutDirection.RightToLeft))
-            .WithFab(Fab());
+        // Source: Scaffold.kt places the FAB with the layout direction: End is the left edge in right-to-left.
+        MaterialScaffoldNode mirrored = MaterialUI.Scaffold(Stack()).WithFab(Fab());
+        mirrored.Direction(LayoutDirection.RightToLeft);
         using (UITest ui = Show(mirrored))
         {
             ui.RunUntilIdle();
+            Assert.AreEqual(MaterialScaffold.FabSpacing, UITest.BoundsOf(mirrored.FloatingActionButton!).X, 0.01f,
+                "a right-to-left scaffold puts the end position 16 px from the left");
+        }
+
+        MaterialScaffoldNode mirroredStart = MaterialUI.Scaffold(Stack()).WithFab(Fab(), MaterialFabPosition.Start);
+        mirroredStart.Direction(LayoutDirection.RightToLeft);
+        using (UITest ui = Show(mirroredStart))
+        {
+            ui.RunUntilIdle();
             Assert.AreEqual(Width - MaterialScaffold.FabSpacing - 56,
-                UITest.BoundsOf(mirrored.FloatingActionButton!).X, 0.01f,
-                "a right-to-left window mirrors the end position to the right");
+                UITest.BoundsOf(mirroredStart.FloatingActionButton!).X, 0.01f,
+                "and the start position 16 px from the right");
         }
     }
 

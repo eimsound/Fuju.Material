@@ -32,7 +32,8 @@ internal sealed class MaterialSearchPill : Layout
     /// <summary>Takes the field out, leaving the slot behind so the pill keeps its shape.</summary>
     internal void ReleaseField()
     {
-        Detach(Field);
+        if (Field.Parent == this)
+            Detach(Field);
         ReplaceChildren([Lead]);
     }
 

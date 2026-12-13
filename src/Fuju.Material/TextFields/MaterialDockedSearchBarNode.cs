@@ -203,8 +203,12 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
         float windowHeight = WindowHost?.Size.Height ?? MaterialSearchBarDefaults.ResultsMinHeight;
         float cap = windowHeight * MaterialSearchBarDefaults.DockedResultsMaxRatio;
         float floor = MathF.Min(MaterialSearchBarDefaults.ResultsMinHeight, cap);
-        Size natural = children[ResultsIndex].Measure(new Constraints(width, width, 0, MathF.Max(0, cap)));
-        float target = _expanded.Value ? Math.Clamp(natural.Height, floor, MathF.Max(floor, cap)) : 0;
+        // Measured once: from the floor to the cap while open, which is the table's natural height held between them.
+        float target = _expanded.Value
+            ? children[ResultsIndex].Measure(new Constraints(width, width, floor, MathF.Max(floor, cap))).Height
+            : 0;
+        if (!_expanded.Value)
+            children[ResultsIndex].Measure(Constraints.Tight(new Size(width, 1)));
         float shown = Math.Clamp(_shown, 0, 1);
 
         children[HeaderIndex].Measure(Constraints.Tight(new Size(width, field)));
@@ -214,7 +218,6 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
         children[DividerIndex].Measure(Constraints.Tight(new Size(width, divider)));
         children[DividerIndex].Place(0, height);
         height += divider;
-        children[ResultsIndex].Measure(Constraints.Tight(new Size(width, MathF.Max(1, target))));
         children[ResultsIndex].Place(0, height);
         height += target * shown;
 

@@ -131,7 +131,6 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
         Size size = constraints.Constrain(children[1].Measure(constraints));
         children[0].Measure(Constraints.Tight(size));
         children[0].Place(0, 0);
-        children[1].Measure(Constraints.Tight(size));
         children[1].Place(0, 0);
         return size;
     }

@@ -106,6 +106,8 @@ public static class MaterialButtonGroup
         private readonly ActionSlot[] _slots;
         private readonly Animated<float>[] _bump;
         private readonly float[] _widths;
+        private readonly Size[] _natural;
+        private bool _measuredNatural;
         private readonly bool _connected;
         private readonly float _gap;
         private readonly Node? _overflow;
@@ -123,6 +125,7 @@ public static class MaterialButtonGroup
             _connected = connected;
             _gap = connected ? MaterialButtonGroupTokens.ConnectedGap : MaterialButtonGroupTokens.StandardGap;
             _widths = new float[buttons.Length];
+            _natural = new Size[buttons.Length];
             _shown = Enumerable.Repeat(true, buttons.Length).ToArray();
             _wasFocusable = new bool[buttons.Length];
             _overflowActions = overflowActions;
@@ -208,9 +211,17 @@ public static class MaterialButtonGroup
             float[] widths = _widths;
             float total = 0;
             float height = 0;
+            // A child is measured once a pass. While a press bump plays, each action is measured at its bumped width, which
+            // is worked out from the natural widths of the last pass with no bump; otherwise each is measured at its natural
+            // width, which is then its width.
+            bool bumping = false;
+            if (!_connected && _measuredNatural)
+                for (int i = 0; i < count && !bumping; i++)
+                    bumping = _bump[i].Value > 0;
             for (int i = 0; i < count; i++)
             {
-                Size natural = children[i].Measure(new Constraints(0, float.PositiveInfinity, constraints.MinHeight, constraints.MaxHeight));
+                Size natural = bumping ? _natural[i]
+                    : _natural[i] = children[i].Measure(new Constraints(0, float.PositiveInfinity, constraints.MinHeight, constraints.MaxHeight));
                 widths[i] = natural.Width;
                 total += natural.Width;
                 height = MathF.Max(height, natural.Height);
@@ -344,9 +355,12 @@ public static class MaterialButtonGroup
             // actions that moved into the menu, and the trigger when the row needs none — past that width, where the
             // group's clip hides them. Nothing hidden is therefore drawn over the row.
             float x = 0;
+            _measuredNatural |= !bumping;
             for (int i = 0; i < count; i++)
             {
-                Size child = children[i].Measure(new Constraints(widths[i], widths[i], constraints.MinHeight, constraints.MaxHeight));
+                Size child = bumping
+                    ? children[i].Measure(new Constraints(widths[i], widths[i], constraints.MinHeight, constraints.MaxHeight))
+                    : children[i].Size;
                 height = MathF.Max(height, child.Height);
                 if (i >= visibleCount)
                     continue;
