@@ -198,7 +198,7 @@ public sealed class MaterialTimePickerNode : Layout
             BuildSeparator(MaterialTypography.DisplayMedium, MaterialTimePickerTokens.TimeInputFieldHeight)
                 .TestId("time-picker-input-separator"),
             Column(_minuteInputFrame, BuildSupportingText(MaterialTimePickerPart.Minute)),
-            _24 ? null : BuildPeriodToggle(input: true),
+            _24 ? null : BuildPeriodToggle(PeriodForm.Input),
             inputToggle);
         return inputRow.WithModeTransition();
     }
@@ -335,11 +335,12 @@ public sealed class MaterialTimePickerNode : Layout
     /// DisplaySeparator: a ":" in the readout's or the fields' text style and TimeFieldSeparatorColor, centred in a
     /// DisplaySeparatorWidth box as tall as the numbers and raised 4 pixels. It says nothing to assistive technology.
     /// </summary>
-    private static Node BuildSeparator(TextStyleToken style, float height) =>
+    private static Node BuildSeparator(TextStyleToken style, float height,
+        float width = MaterialTimePickerTokens.DisplaySeparatorWidth) =>
         Stack(Text(":").TextStyle(style).Foreground(MaterialColors.OnSurface).TextAlign(TextAlignment.Center)
                 .Translate(0, -4))
             .AlignItems(Align.Center)
-            .Width(MaterialTimePickerTokens.DisplaySeparatorWidth).Height(height)
+            .Width(width).Height(height)
             .AccessibilityHidden();
 
     private string FormatDigits(int value, int digits) =>
@@ -381,13 +382,28 @@ public sealed class MaterialTimePickerNode : Layout
             : valid ? MaterialColors.OnSurface : MaterialColors.OnErrorContainer;
         field.Foreground(foreground).Background(Color.Transparent).Border(0, Color.Transparent);
     }
-    private MaterialTimePickerPeriodLayout BuildPeriodToggle(bool input = false, bool scroll = false)
+    private enum PeriodForm
     {
-        string am = AmDesignator, pm = PmDesignator;
+        Clock,
+        Input,
+        Scroll,
+    }
+
+    private MaterialTimePickerPeriodLayout BuildPeriodToggle(PeriodForm form = PeriodForm.Clock)
+    {
         // Source: PeriodSelectorVerticalContainerHeight, 80, on the clock; TimeInputTokens.PeriodSelectorContainerHeight, 72,
-        // beside the text fields.
-        float visualHeight = input ? MaterialTimePickerTokens.PeriodInputVisualHeight : MaterialTimePickerTokens.PeriodVisualHeight;
-        float itemHeight = (visualHeight - MaterialTimePickerTokens.PeriodToggleGap) / 2;
+        // beside the text fields; VibrantPeriodToggleWidth by VibrantPeriodToggleHeight, 56 by 120, with
+        // VibrantPeriodTogglePadding, 8, between the items beside the wheels.
+        (float width, float visualHeight, float gap) = form switch
+        {
+            PeriodForm.Input => (MaterialTimePickerTokens.PeriodWidth, MaterialTimePickerTokens.PeriodInputVisualHeight,
+                MaterialTimePickerTokens.PeriodToggleGap),
+            PeriodForm.Scroll => (MaterialTimePickerTokens.ScrollPeriodWidth, MaterialTimePickerTokens.ScrollPeriodHeight,
+                MaterialTimePickerTokens.ScrollPeriodGap),
+            _ => (MaterialTimePickerTokens.PeriodWidth, MaterialTimePickerTokens.PeriodVisualHeight,
+                MaterialTimePickerTokens.PeriodToggleGap),
+        };
+        float itemHeight = (visualHeight - gap) / 2;
         // TimePicker.kt: each period is a ToggleButton — the picker's own roles on the shared toggle shell, so the pill
         // gets the package's press indication, focus ring and shape morph. Its container sits against the gap the pair
         // shares, which keeps the visible group at the token's 72 or 80 pixels.
@@ -397,26 +413,57 @@ public sealed class MaterialTimePickerNode : Layout
             uncheckedCorner: itemHeight / 2,
             checkedCorner: 12,     // Source: TimePicker.kt, the updated toggle's RoundedCornerShape(12.dp).
             pressedCorner: 12);
-        string suffix = input ? "input" : "clock";
+        string suffix = form switch { PeriodForm.Input => "input", PeriodForm.Scroll => "scroll", _ => "clock" };
+        Node Period(bool morning) => BuildPeriodItem(morning, suffix, look,
+            Stack(PeriodLabel(morning)).AlignItems(Align.Center).Height(itemHeight),
+            itemHeight, morning ? Align.End : Align.Start);
 
-        Node Period(bool morning, string label) => MaterialToggleButton.Create(
-                Stack(Text(label).TextStyle(() => (morning ? _get().Hour < 12 : _get().Hour >= 12)
-                        ? MaterialTypography.TitleMediumEmphasized : MaterialTypography.TitleMedium))
-                    .AlignItems(Align.Center).Height(itemHeight)
-                    .TestId($"time-picker-period-{suffix}-visual-{(morning ? "am" : "pm")}"),
-                () => morning ? _get().Hour < 12 : _get().Hour >= 12,
+        return new MaterialTimePickerPeriodLayout(Period(true), Period(false), width, visualHeight, gap);
+    }
+
+    /// <summary>
+    /// SideControlColumn: the period items and the form toggle in one column beside the wheels of a picker that shows its own
+    /// toggle. Each period is SideControlItem's ToggleButton, 40 tall and at least 40 wide with 4 pixels either side of its
+    /// label, a circle that becomes a 12-pixel rounded square when checked.
+    /// </summary>
+    private Node BuildSideControlColumn(Node toggle)
+    {
+        if (_24)
+            return new MaterialTimePickerSideControlLayout(null, null, toggle);
+        const float height = MaterialTimePickerSideControlLayout.ItemHeight;
+        var look = new MaterialToggleButtonLook(
+            MaterialTimePickerTokens.PeriodUnselected, MaterialTimePickerTokens.PeriodUnselectedText,
+            MaterialTimePickerTokens.PeriodSelected, MaterialTimePickerTokens.PeriodSelectedText,
+            uncheckedCorner: height / 2,
+            checkedCorner: 12,
+            pressedCorner: 12);
+        Node Item(bool morning) => BuildPeriodItem(morning, "side", look,
+            Stack(PeriodLabel(morning)).AlignItems(Align.Center).Height(height)
+                .Padding(new Insets(4, 0)).MinWidth(height),
+            height, Align.Center);
+        return new MaterialTimePickerSideControlLayout(Item(true), Item(false), toggle);
+    }
+
+    // Source: PeriodToggleImpl: PeriodSelectorLabelTextFont, in bold while its period is the current one.
+    private TextNode PeriodLabel(bool morning) =>
+        Text(morning ? AmDesignator : PmDesignator).TextStyle(() => IsPeriod(morning)
+            ? MaterialTypography.TitleMediumEmphasized : MaterialTypography.TitleMedium);
+
+    private bool IsPeriod(bool morning) => morning ? _get().Hour < 12 : _get().Hour >= 12;
+
+    private Node BuildPeriodItem(bool morning, string suffix, MaterialToggleButtonLook look, Node visual, float height,
+        Align alignment) =>
+        MaterialToggleButton.Create(
+                visual.TestId($"time-picker-period-{suffix}-visual-{(morning ? "am" : "pm")}"),
+                () => IsPeriod(morning),
                 _ => SetPeriod(!morning),
-                name: label,
-                height: itemHeight,
+                name: morning ? AmDesignator : PmDesignator,
+                height: height,
                 look: look,
                 role: SemanticRole.RadioButton,
-                visualAlignment: morning ? Align.End : Align.Start)
+                visualAlignment: alignment)
             .TestId($"time-picker-period-{suffix}-{(morning ? "am" : "pm")}")
             .OnControlKeyDown(OnPeriodKeyDown);
-
-        return new MaterialTimePickerPeriodLayout(Period(true, am), Period(false, pm), MaterialTimePickerTokens.PeriodWidth,
-            visualHeight);
-    }
 
     /// <summary>
     /// The scrolling form: two wheels, hours on the left and minutes on the right, with the period beside them on a 12-hour
@@ -438,31 +485,34 @@ public sealed class MaterialTimePickerNode : Layout
                 return;
             CommitWheelTime(_hourScroll!.SelectedIndex, index);
         };
+        // Source: TimeScrollImpl: beside a side control column the fields are UncontainedTimeFieldHeight, 136, with
+        // 60-pixel options; on their own, as in the dialog, VibrantTimeFieldHeight, 120, with ScrollFieldDefaults' 52.
+        float fieldHeight = _inlineToggles ? MaterialTimePickerTokens.ScrollFieldHeight
+            : MaterialTimePickerTokens.ScrollFieldContainedHeight;
+        float itemHeight = _inlineToggles ? MaterialTimePickerTokens.ScrollFieldItemHeight
+            : MaterialTimePickerTokens.ScrollFieldContainedItemHeight;
         MaterialScrollFieldNode hours = _hourScrollField = MaterialUI.ScrollField(_hourScroll, HourWheelLabel, "Hour",
-                MaterialTimePickerTokens.ScrollFieldItemHeight, MaterialTimePickerTokens.ScrollFieldHeight)
+                itemHeight, fieldHeight)
             .Width(MaterialTimePickerTokens.ScrollFieldWidth).TestId("time-picker-scroll-hour");
         MaterialScrollFieldNode minutes = _minuteScrollField =
-            MaterialUI.ScrollField(_minuteScroll, index => FormatDigits(index, 2), "Minute",
-                MaterialTimePickerTokens.ScrollFieldItemHeight, MaterialTimePickerTokens.ScrollFieldHeight)
+            MaterialUI.ScrollField(_minuteScroll, index => FormatDigits(index, 2), "Minute", itemHeight, fieldHeight)
             .Width(MaterialTimePickerTokens.ScrollFieldWidth).TestId("time-picker-scroll-minute");
-        Node side = (_24, _inlineToggles) switch
-        {
-            (true, true) => BuildScrollToggle(MaterialTimePickerDisplayMode.Input),
-            (false, true) => Column(
-                BuildPeriodToggle(scroll: true),
-                BuildScrollToggle(MaterialTimePickerDisplayMode.Input)).Gap(16),
-            (false, false) => BuildPeriodToggle(scroll: true),
-            _ => Spacer().Width(0).Height(0),
-        };
-        Node body = Row(hours,
-                Stack(Text(":").TextStyle(MaterialTypography.DisplayLarge).TextAlign(TextAlignment.Center))
-                    .Width(MaterialTimePickerTokens.ScrollSeparatorWidth)
-                    .Height(MaterialTimePickerTokens.ScrollFieldHeight)
-                    .AlignItems(Align.Center)
+        // Source: TimeScrollImpl pads a SideControlColumn by PeriodTogglePaddingSmall, 4, and the period pair by
+        // VibrantPeriodTogglePadding, 8.
+        Node? side = _inlineToggles
+            ? Stack(BuildSideControlColumn(BuildScrollToggle(MaterialTimePickerDisplayMode.Input)))
+                .Padding(new Insets(MaterialTimePickerTokens.PeriodToggleGap, 0, 0, 0))
+            : _24 ? null
+            : Stack(BuildPeriodToggle(PeriodForm.Scroll))
+                .Padding(new Insets(MaterialTimePickerTokens.ScrollPeriodGap, 0, 0, 0));
+        // The wheels always read hours then minutes from left to right, as TimeScrollImpl provides LayoutDirection.Ltr.
+        Node numbers = Row(hours,
+                BuildSeparator(MaterialTypography.DisplayLarge, fieldHeight, MaterialTimePickerTokens.ScrollSeparatorWidth)
                     .TestId("time-picker-scroll-separator"),
-                minutes,
-                side)
-            .AlignItems(Align.Start);
+                minutes)
+            .AlignItems(Align.Start)
+            .Direction(LayoutDirection.LeftToRight);
+        Node body = (side is null ? Row(numbers) : Row(numbers, side)).AlignItems(Align.Start);
         Node branch = body.WithModeTransition();
         SyncScrollFields();
         return branch;

@@ -35,6 +35,22 @@ public static class MaterialTimePickerTokens
     public const float ScrollFieldItemHeight = 60;
     /// <summary>A time scroll picker's separator width: VibrantSeparatorWidth in TimePicker.kt.</summary>
     public const float ScrollSeparatorWidth = 16;
+    /// <summary>
+    /// A time scroll picker's field height with no toggle column beside it, as in the dialog: VibrantTimeFieldHeight in
+    /// TimePicker.kt. Its options are ScrollFieldDefaults.ItemHeight, 52, tall.
+    /// </summary>
+    public const float ScrollFieldContainedHeight = 120;
+    /// <summary>A time scroll picker's option height with no toggle column beside it: ScrollFieldDefaults.ItemHeight.</summary>
+    public const float ScrollFieldContainedItemHeight = 52;
+    /// <summary>A time scroll picker's period pair width: VibrantPeriodToggleWidth in TimePicker.kt.</summary>
+    public const float ScrollPeriodWidth = 56;
+    /// <summary>A time scroll picker's period pair height: VibrantPeriodToggleHeight in TimePicker.kt.</summary>
+    public const float ScrollPeriodHeight = 120;
+    /// <summary>
+    /// The gap between a time scroll picker's period items, and between the wheels and the pair: VibrantPeriodTogglePadding
+    /// in TimePicker.kt.
+    /// </summary>
+    public const float ScrollPeriodGap = 8;
     /// <summary>Period choice interactive target height required by Time pickers accessibility.</summary>
     public const float PeriodHitTargetHeight = 48;
     /// <summary>Input period selector's outer interactive height for two disjoint minimum targets.</summary>

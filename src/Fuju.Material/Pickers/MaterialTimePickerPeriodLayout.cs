@@ -10,16 +10,20 @@ internal sealed class MaterialTimePickerPeriodLayout : Layout
 {
     private readonly float _verticalWidth;
     private readonly float _verticalHeight;
+    private readonly float _gap;
     private bool _horizontal;
 
     /// <param name="am">The morning item; its container keeps to the end of its target, next to the gap.</param>
     /// <param name="pm">The afternoon item; its container keeps to the start of its target, next to the gap.</param>
     /// <param name="verticalWidth">The stacked pair's width: PeriodSelectorVerticalContainerWidth.</param>
     /// <param name="verticalHeight">The stacked pair's height, 80 on the clock and 72 beside the text fields.</param>
-    public MaterialTimePickerPeriodLayout(Node am, Node pm, float verticalWidth, float verticalHeight)
+    /// <param name="gap">The gap between the items: PeriodTogglePaddingSmall, or VibrantPeriodTogglePadding beside wheels.</param>
+    public MaterialTimePickerPeriodLayout(Node am, Node pm, float verticalWidth, float verticalHeight,
+        float gap = MaterialTimePickerTokens.PeriodToggleGap)
     {
         _verticalWidth = verticalWidth;
         _verticalHeight = verticalHeight;
+        _gap = gap;
         AddChild(am);
         AddChild(pm);
     }
@@ -41,13 +45,13 @@ internal sealed class MaterialTimePickerPeriodLayout : Layout
     }
 
     /// <summary>The item's container height on either axis: the stacked height less the gap, halved.</summary>
-    internal float ItemHeight => (_verticalHeight - MaterialTimePickerTokens.PeriodToggleGap) / 2;
+    internal float ItemHeight => (_verticalHeight - _gap) / 2;
 
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         LayoutChild am = children[0], pm = children[1];
-        const float gap = MaterialTimePickerTokens.PeriodToggleGap;
+        float gap = _gap;
         Size size = Horizontal
             ? new Size(MaterialTimePickerTokens.PeriodHorizontalWidth, MaterialTimePickerTokens.PeriodHorizontalHeight)
             : new Size(_verticalWidth, _verticalHeight);

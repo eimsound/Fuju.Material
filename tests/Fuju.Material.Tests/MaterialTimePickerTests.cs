@@ -1453,6 +1453,89 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    public void TheInlineWheelsCarryTheirPeriodAndToggleInASideColumnAsTimeScrollImplDoes(bool use24Hour, bool rtl)
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: use24Hour)
+        {
+            Mode = MaterialTimePickerDisplayMode.Scroll,
+        };
+        using var ui = UITest.Mount(
+            () => Column(MaterialUI.TimePicker(state))
+                .Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight)
+                .Theme(MaterialTheme.Light),
+            new Size(420, 800));
+        ui.RunUntilIdle();
+
+        var hour = ui.FindByTestId<MaterialScrollFieldNode>("time-picker-scroll-hour");
+        var minute = ui.FindByTestId<MaterialScrollFieldNode>("time-picker-scroll-minute");
+        Rect hours = UITest.BoundsOf(hour), minutes = UITest.BoundsOf(minute);
+        Rect separator = UITest.BoundsOf(ui.FindByTestId("time-picker-scroll-separator"));
+        Rect toggle = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Switch to text input mode").Node!);
+        // Source: TimeScrollImpl: beside a SideControlColumn, 100-by-UncontainedTimeFieldHeight fields with
+        // UncontainedScrollFieldItemHeight options and a VibrantSeparatorWidth separator, hours left of minutes always.
+        Assert.AreEqual(136f, hours.Height, 0.01f);
+        Assert.AreEqual(60f, hour.ItemSize, 0.01f);
+        Assert.AreEqual(100f, hours.Width, 0.01f);
+        Assert.AreEqual(hours.Right, separator.Left, 0.5f, "the separator follows the hours");
+        Assert.AreEqual(16f, separator.Width, 0.01f);
+        Assert.AreEqual(separator.Right, minutes.Left, 0.5f, "and the minutes follow it, in either direction");
+        // Source: SideControlColumn, padded PeriodTogglePaddingSmall from the minutes and 48 wide (its tap targets).
+        float columnCentre = rtl ? hours.Left - 4 - 24 : minutes.Right + 4 + 24;
+        Assert.AreEqual(columnCentre, toggle.X + (toggle.Width / 2), 0.5f, "the toggle is centred in the side column");
+        if (use24Hour)
+        {
+            // Toggle only: its 24-pixel icon ends at 120, the bottom of the numbers frame.
+            Assert.AreEqual(hours.Top + 96 + 12, toggle.Y + (toggle.Height / 2), 0.5f, "the lone toggle sits low");
+            Assert.IsFalse(Has(ui, "time-picker-period-side-am"), "a 24-hour clock has no period");
+            return;
+        }
+
+        Rect am = UITest.BoundsOf(ui.FindByTestId("time-picker-period-side-visual-am"));
+        Rect pm = UITest.BoundsOf(ui.FindByTestId("time-picker-period-side-visual-pm"));
+        Assert.AreEqual(hours.Top, am.Top, 0.5f, "the AM item's top lines up with the wheels' top");
+        Assert.AreEqual(40f, am.Height, 0.5f, "SideControlItem's ToggleButton is 40 tall");
+        Assert.IsGreaterThanOrEqualTo(40f, am.Width, "and at least 40 wide");
+        Assert.AreEqual(hours.Top + 48, pm.Top, 0.5f, "PM sits 8 under AM");
+        Assert.AreEqual(columnCentre, am.X + (am.Width / 2), 0.5f);
+        Assert.AreEqual(columnCentre, pm.X + (pm.Width / 2), 0.5f);
+        Assert.AreEqual(hours.Top + 104 + 12, toggle.Y + (toggle.Height / 2), 0.5f, "the toggle's icon starts 16 under PM");
+    }
+
+    [TestMethod]
+    public void TheDialogsWheelsAreTheContainedOnesWithTheVibrantPeriodPair()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false)
+        {
+            Mode = MaterialTimePickerDisplayMode.Scroll,
+        };
+        using UITest ui = UITest.Mount(() => Column(Text("Open")), new Size(900, 700));
+        MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
+        ui.RunUntilIdle();
+
+        var hour = ui.FindByTestId<MaterialScrollFieldNode>("time-picker-scroll-hour");
+        Rect hours = UITest.BoundsOf(hour);
+        Rect minutes = UITest.BoundsOf(ui.FindByTestId("time-picker-scroll-minute"));
+        // Source: TimeScrollImpl with no toggle: VibrantTimeFieldHeight fields with ScrollFieldDefaults.ItemHeight options.
+        Assert.AreEqual(120f, hours.Height, 0.01f);
+        Assert.AreEqual(52f, hour.ItemSize, 0.01f);
+        // Source: VerticalPeriodToggle, VibrantPeriodToggleWidth by VibrantPeriodToggleHeight after VibrantPeriodTogglePadding,
+        // its two items split by that padding again.
+        Rect am = UITest.BoundsOf(ui.FindByTestId("time-picker-period-scroll-visual-am"));
+        Rect pm = UITest.BoundsOf(ui.FindByTestId("time-picker-period-scroll-visual-pm"));
+        Assert.AreEqual(minutes.Right + 8, am.Left, 0.5f);
+        Assert.AreEqual(56f, am.Width, 0.5f);
+        Assert.AreEqual(56f, am.Height, 0.5f);
+        Assert.AreEqual(hours.Top, am.Top, 0.5f);
+        Assert.AreEqual(hours.Top + 64, pm.Top, 0.5f);
+        Assert.AreEqual(56f, pm.Height, 0.5f);
+        session.Dispose();
+    }
+
+    [TestMethod]
     public void ThePickerIsAsTallAsTheFormItShows()
     {
         AppTheme.ReducesMotion = true;
