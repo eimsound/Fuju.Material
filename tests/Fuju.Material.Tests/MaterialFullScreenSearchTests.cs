@@ -228,7 +228,7 @@ public sealed class MaterialFullScreenSearchTests
 
         Node layer = ui.FindByTestId("material-contained-search");
         Assert.AreEqual(new Rect(0, 0, 600, 400), UITest.BoundsOf(layer.Children[1]), "the surface fills the window");
-        Assert.AreEqual(new Rect(MaterialFullScreenSearch.ContainedMargin, 4, 600 - (2 * MaterialFullScreenSearch.ContainedMargin), 56),
+        Assert.AreEqual(new Rect(8, 4, 600 - 16, 56),
             UITest.BoundsOf(session!.Field.Parent!), "the field row is 8 dp in from the sides and 4 dp down");
         Assert.AreEqual(new Rect(0, 68, 600, 332), UITest.BoundsOf(session.Results),
             "the content starts 8 dp under it, with no divider between, and spans the window");
