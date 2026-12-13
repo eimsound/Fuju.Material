@@ -51,21 +51,20 @@ public sealed class MaterialFullScreenSearchTests
         ui.Focus(trigger);
         ui.Click(trigger);
         Assert.AreEqual(0f, UITest.BoundsOf(session!.Results).Height, 1f, "the initial frame starts collapsed");
-        Pixel startPixel = ui.Capture()[20, 120];
+        Pixel startPixel = ui.Capture()[20, 200];
         ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
         float middle = UITest.BoundsOf(session.Results).Height;
-        Pixel middlePixel = ui.Capture()[20, 120];
-        Assert.IsTrue(middle > 0 && middle < 208, $"middle viewport height={middle}");
+        Assert.IsTrue(middle > 0 && middle < 167, $"middle viewport height={middle}");
         Assert.IsFalse(trigger.IsFocused, "focus stays inside the modal while entering");
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(2000));
         float end = UITest.BoundsOf(session.Results).Height;
-        Pixel endPixel = ui.Capture()[20, 120];
+        Pixel endPixel = ui.Capture()[20, 200];
         Assert.IsGreaterThan(middle, end);
-        // The search view's header is FullScreenHeaderContainerHeight (72 dp) tall.
-        Assert.AreEqual(240f - MaterialFullScreenSearch.HeaderHeight, end, 1f,
-            "the results fill the viewport below the header");
-        Assert.AreNotEqual(startPixel, middlePixel, "surface alpha changes during entry");
-        Assert.AreNotEqual(middlePixel, endPixel, "surface alpha reaches its opaque endpoint");
+        // Source: SearchBar.kt, FullScreenSearchBarLayout: the 56 dp field with SearchBarVerticalPadding above and below
+        // it (SearchViewTokens.FullScreenHeaderContainerHeight together), then the divider, then the content.
+        Assert.AreEqual(240f - MaterialFullScreenSearch.HeaderHeight - 1, end, 1f,
+            "the results fill the window below the field row and its divider");
+        Assert.AreNotEqual(startPixel, endPixel, "the surface has grown down over the page");
 
         session.Close();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(20));
@@ -75,7 +74,7 @@ public sealed class MaterialFullScreenSearchTests
         Rect backgroundBounds = UITest.BoundsOf(background);
         ui.Window.Click(new Point(backgroundBounds.X + backgroundBounds.Width / 2, backgroundBounds.Y + backgroundBounds.Height / 2));
         Assert.AreEqual(0, backgroundClicks, "the full-window modal overlay blocks pointer input during exit");
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(2000));
         Assert.IsTrue(trigger.IsFocused, "focus returns after exit completes");
         Assert.IsFalse(session!.IsOpen);
     }
@@ -96,9 +95,10 @@ public sealed class MaterialFullScreenSearchTests
         ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
         ui.Type("keep");
         session.Close();
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(40));
+        Assert.IsFalse(session.IsOpen, "a search on its way out is not open");
         session!.Reopen();
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(2000));
         Assert.IsTrue(session.IsOpen);
         Assert.AreSame(editor, session.Field);
         Assert.AreEqual("keep", query);
@@ -144,7 +144,7 @@ public sealed class MaterialFullScreenSearchTests
         using UITest ui = UITest.Mount(() => trigger.Theme(MaterialTheme.Light), new Size(360, 240));
         ui.Focus(trigger);
         ui.Click(trigger);
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(2000));
         ui.Type("saved");
         ui.RunUntilIdle();
         Assert.IsTrue(session!.Field.IsFocused, "query-driven result rebuild preserves editor focus");
@@ -199,8 +199,9 @@ public sealed class MaterialFullScreenSearchTests
         Assert.AreEqual(240f, overlay.Width, .5f);
         Assert.IsTrue(field.X >= overlay.X && field.Right <= overlay.Right);
         Assert.IsTrue(results.X >= overlay.X && results.Right <= overlay.Right);
-        Assert.IsTrue(ui.Press(Key.ArrowUp));
-        Assert.IsTrue(result.IsMounted);
+        for (int i = 0; i < 20; i++)
+            Assert.IsTrue(ui.Press(Key.ArrowDown), "Down walks from the field through the results");
+        Assert.IsTrue(result.IsFocused);
         ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
         Rect lastBounds = UITest.BoundsOf(result);
         Assert.IsTrue(lastBounds.X >= results.X && lastBounds.Right <= results.Right,
@@ -210,20 +211,41 @@ public sealed class MaterialFullScreenSearchTests
     }
 
     [TestMethod]
-    public void AContainedSearchKeepsTheWindowsMargins()
+    public void AContainedSearchFadesALowerSurfaceInBehindItsFieldsOwnContainer()
     {
+        // Source: SearchBar.kt, ExpandedFullScreenContainedSearchBar and FullScreenSearchBarLayout(isContained = true):
+        // the surface fills the window in fullScreenContainedSearchBarColor with alpha = progress; the field keeps its
+        // collapsed container and shape, FullScreenExpandedHorizontalPadding (8) from the sides and
+        // AppBarWithSearchVerticalPadding (4) from the top, SearchBarVerticalPadding (8) above the content; no divider.
+        AppTheme.ReducesMotion = true;
         MaterialFullScreenSearchSession? session = null;
         Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session = MaterialUI.FullScreenSearch(
             WindowHost.Current!, () => "", _ => { }, () => Column(Text("Result")), MaterialFullScreenSearch.Expansion.Contained));
-        using UITest ui = UITest.Mount(() => Column(trigger), new Size(600, 400));
+        using UITest ui = UITest.Mount(() => Column(trigger).Theme(MaterialTheme.Light), new Size(600, 400));
         ui.Click(trigger);
         ui.RunAnimations();
+        ui.RunUntilIdle();
 
-        Rect card = UITest.BoundsOf(ui.FindByTestId("material-contained-search"));
-        Assert.AreEqual(MaterialFullScreenSearch.ContainedMargin, card.X, 1f, "a contained search keeps the window's margin");
-        Assert.AreEqual(MaterialFullScreenSearch.ContainedMargin, card.Y, 1f);
-        Assert.AreEqual(600 - (2 * MaterialFullScreenSearch.ContainedMargin), card.Width, 1f);
-        session!.Close();
+        Node layer = ui.FindByTestId("material-contained-search");
+        Assert.AreEqual(new Rect(0, 0, 600, 400), UITest.BoundsOf(layer.Children[1]), "the surface fills the window");
+        Assert.AreEqual(new Rect(MaterialFullScreenSearch.ContainedMargin, 4, 600 - (2 * MaterialFullScreenSearch.ContainedMargin), 56),
+            UITest.BoundsOf(session!.Field.Parent!), "the field row is 8 dp in from the sides and 4 dp down");
+        Assert.AreEqual(new Rect(0, 68, 600, 332), UITest.BoundsOf(session.Results),
+            "the content starts 8 dp under it, with no divider between, and spans the window");
+
+        Image shot = ui.Capture();
+        Pixel low = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerLow));
+        Pixel high = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHigh));
+        Assert.IsGreaterThan(2, Pixel.Distance(low, high), "the two roles differ in this theme");
+        Assert.IsLessThanOrEqualTo(1, Pixel.Distance(low, shot[2, 398]), "the surface is SurfaceContainerLow to the corner");
+        Assert.IsLessThanOrEqualTo(1, Pixel.Distance(low, shot[2, 30]), "and shows beside the field");
+        Assert.IsLessThanOrEqualTo(1, Pixel.Distance(high, shot[300, 8]), "whose own container stays SurfaceContainerHigh");
+        Assert.IsLessThanOrEqualTo(1, Pixel.Distance(low, shot[9, 5]), "and rounded");
+
+        session.Close();
         ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.IsFalse(session.IsOpen);
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
     }
 }

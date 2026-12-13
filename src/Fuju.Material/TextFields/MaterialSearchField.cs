@@ -9,10 +9,14 @@ namespace Fuju.Material;
 internal static class MaterialSearchField
 {
     /// <summary>
-    /// The editable field of a search: the search input role, the input's text colour, the "Search" placeholder, a clear
-    /// button and the 56 dp height. It has no surface of its own — no pill, no outline — because every search in this
-    /// package puts it inside one: a bar's pill, a docked bar's container, or a search view's header.
+    /// The editable field of a search: the search input role, the input's text colour, a clear button and the 56 dp
+    /// height. It has no surface of its own (no pill, no outline) because every search in this package puts it inside
+    /// one: the collapsed bar, or the expanded surface's field row.
     /// </summary>
+    /// <remarks>
+    /// Ours: the "Search" placeholder and the clear button. The reference's <c>SearchBarDefaults.InputField</c> has neither
+    /// unless its caller passes a placeholder and a trailing icon; this package has no slots for them.
+    /// </remarks>
     internal static TextEditorNode CreateFlat(Func<string> query, Action<string> onChanged, string name)
     {
         TextEditorNode field = TextField(query, onChanged)
@@ -31,28 +35,7 @@ internal static class MaterialSearchField
         return field;
     }
 
-    /// <summary>Moves keyboard focus to a result, brings it into view, and wraps around the list.</summary>
-    internal static Node? Move(Node? active, int step, Node resultsRoot, Action<Node> bring)
-    {
-        var candidates = new List<Node>();
-        Collect(resultsRoot, candidates);
-        if (candidates.Count == 0)
-            return null;
-        int index = active is null ? -1 : candidates.IndexOf(active);
-        int next = index < 0
-            ? (step > 0 ? 0 : candidates.Count - 1)
-            : (index + step + candidates.Count) % candidates.Count;
-        Node result = candidates[next];
-        result.Focus();
-        bring(result);
-        return result;
-    }
-
-    /// <summary>Whether a node is still a mounted, usable result under the given root.</summary>
-    internal static bool Contains(Node? node, Node root) =>
-        node is { IsMounted: true, IsTabStop: true, IsEffectivelyEnabled: true } &&
-        (ReferenceEquals(node, root) || IsDescendantOf(node, root));
-
+    /// <summary>Gathers the mounted, enabled tab stops under a node, in tree order.</summary>
     internal static void Collect(Node node, List<Node> candidates)
     {
         if (node.IsMounted && node.IsEffectivelyEnabled && node.IsTabStop)

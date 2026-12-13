@@ -11,422 +11,6 @@ public sealed class MaterialSearchBarTests
 {
     [TestCleanup]
     public void Cleanup() => AppTheme.ReducesMotion = null;
-
-    [TestMethod]
-    public void DockedResultsFadeWhileLeavingTheOwnerFieldFocused()
-    {
-        AppTheme.ReducesMotion = false;
-        try
-        {
-            var search = MaterialUI.DockedSearchBarWithGap(static () => "", static _ => { }, "Search", static _ => { },
-                () => Text("Result").Padding(24));
-            using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 280));
-            Assert.IsTrue(ui.Focus(search.Field));
-            var popup = ui.Window.Popups[0];
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(180));
-            float enteringHeight = popup.Placement.Bounds.Height;
-            var entering = popup.TestRenderer.Capture()[8, 20];
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
-            float expandedHeight = popup.Placement.Bounds.Height;
-            var entered = popup.TestRenderer.Capture()[8, 20];
-            Assert.AreNotEqual(entered, entering);
-            Assert.IsTrue(entering.A > 0, "the popup is partway through its fade");
-            Assert.IsTrue(enteringHeight > 0 && enteringHeight < expandedHeight,
-                $"the docked surface expands vertically ({enteringHeight:0.##} to {expandedHeight:0.##} px)");
-            Assert.IsLessThanOrEqualTo(140f, expandedHeight,
-                $"the 280 px owner window applies the pinned one-half-height maximum (actual {expandedHeight:0.##} px)");
-
-            Assert.IsTrue(ui.Press(Key.Escape));
-            Assert.IsFalse(search.IsExpanded);
-            Assert.IsTrue(search.Field.IsFocused);
-            Assert.IsFalse(popup.IsClosed);
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(145));
-            float exitingHeight = popup.Placement.Bounds.Height;
-            Image exitingFrame = popup.TestRenderer.Capture();
-            Assert.IsTrue(exitingFrame.Width > 0 && exitingFrame.Height > 0,
-                $"the popup keeps a measurable exit viewport ({exitingFrame.Width}×{exitingFrame.Height})");
-            var exiting = exitingFrame[exitingFrame.Width / 2, exitingFrame.Height / 2];
-            Assert.AreNotEqual(entered, exiting);
-            Assert.IsTrue(exiting.A > 0, "the closing popup is still painting");
-            Assert.IsTrue(exitingHeight < expandedHeight, "the docked surface shrinks while its exit fade runs");
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(450));
-            Assert.IsTrue(popup.IsClosed);
-        }
-        finally
-        {
-            AppTheme.ReducesMotion = null;
-        }
-    }
-
-    [TestMethod]
-    public void FocusTypingEscapeAndEnterDriveTheExpandedSearchPresentation()
-    {
-        string query = string.Empty;
-        string? submitted = null;
-        MaterialSearchBarNode search = null!;
-        using UITest ui = UITest.Mount(() => Column(
-                search = MaterialUI.DockedSearchBarWithGap(() => query, value => query = value, "Gallery search", value => submitted = value,
-                    () => Text("Search results")))
-            .Padding(16)
-            .Theme(MaterialTheme.Light), new Size(480, 260));
-
-        Assert.IsNotNull(ui.FindAccessible(SemanticRole.SearchInput, "Gallery search"));
-        Assert.IsTrue(ui.Focus(search.Field));
-        Assert.IsTrue(search.IsExpanded, "focus expands the docked search surface");
-        ui.Type("palette");
-        Assert.AreEqual("palette", query, "the query is bound outward as it changes");
-        Node clearButton = ui.FindAccessible(SemanticRole.Button, "Delete").Node!;
-        Assert.IsTrue(ui.Press(Key.Escape));
-        Assert.IsFalse(search.IsExpanded);
-        ui.Click(clearButton);
-        Assert.AreEqual(string.Empty, search.Field.Text);
-        Assert.AreEqual(string.Empty, query, "the clear-button click notifies the query owner");
-        ui.Type("palette");
-
-        Assert.IsTrue(ui.Press(Key.Escape));
-        Assert.IsFalse(search.IsExpanded, "Escape dismisses the results while retaining the query");
-        Assert.IsTrue(search.Field.IsFocused, "field Escape leaves keyboard focus on the field");
-        Assert.AreEqual("palette", query);
-
-        search.Expand();
-        Assert.IsTrue(search.IsExpanded);
-        Assert.IsTrue(ui.Press(Key.Enter));
-        Assert.AreEqual("palette", submitted, "Enter submits the current query");
-        Assert.IsFalse(search.IsExpanded, "submission collapses the results surface");
-    }
-
-    [TestMethod]
-    public void DockedSearchMovesActiveResultAndActivatesItWithoutLosingEditableFieldFocus()
-    {
-        string query = string.Empty;
-        string? activated = null;
-        string? submitted = null;
-        Node first = null!, second = null!;
-        var showSecond = new Signal<bool>(true);
-        MaterialSearchBarNode search = null!;
-        using UITest ui = UITest.Mount(
-            () => Column(
-                    MaterialUI.FilledButton("Before search", static () => { }),
-                    search = MaterialUI.DockedSearchBarWithGap(() => query, value => query = value, "Search", value => submitted = value,
-                        () => Column(
-                            first = MaterialUI.FilledButton("First result", () => activated = "first"),
-                            Show(() => showSecond.Value,
-                                () => second = MaterialUI.FilledButton("Second result", () => activated = "second"),
-                                () => Text("No second result")))))
-                .Theme(MaterialTheme.Light),
-            new Size(360, 220));
-
-        Node beforeSearch = ui.FindAccessible(SemanticRole.Button, "Before search").Node!;
-        Assert.IsTrue(ui.Focus(beforeSearch));
-        Assert.IsTrue(ui.Press(Key.Tab), "keyboard Tab focuses the editable search field");
-        Assert.IsTrue(search.Field.IsFocused);
-        ui.Type("palette");
-        Assert.IsTrue(search.IsExpanded);
-        Assert.IsTrue(ui.Press(Key.ArrowDown));
-        Assert.IsTrue(search.Field.IsFocused, "the editable field keeps keyboard focus for text and IME input");
-        Assert.IsTrue(first.IsFocused, "ArrowDown gives the first eligible result a visible focus indication");
-        Assert.IsTrue(first.GetInteraction().IsFocusVisible, "selection uses the result control's keyboard focus style");
-        Assert.IsTrue(ui.Press(Key.ArrowDown));
-        Assert.IsTrue(second.IsFocused, "a second ArrowDown advances active selection");
-        Assert.IsTrue(ui.Press(Key.ArrowUp));
-        Assert.IsTrue(first.IsFocused, "ArrowUp returns to the previous result");
-        ui.Type("!");
-        Assert.AreEqual("palette!", query, "typing continues in the field after result navigation");
-        Assert.IsTrue(search.Field.IsFocused);
-
-        Assert.IsTrue(ui.Press(Key.Enter));
-        Assert.AreEqual("first", activated, "Enter invokes the selected result's normal click action");
-        Assert.IsNull(submitted, "the query submits only when no result is selected");
-        Assert.IsTrue(search.IsExpanded, "result activation preserves the pointer interaction's open-results behavior");
-
-        Assert.IsTrue(ui.Press(Key.ArrowDown));
-        Assert.IsTrue(second.IsFocused);
-        showSecond.Value = false;
-        ui.RunUntilIdle();
-        Assert.IsFalse(second.IsMounted, "reactive result replacement unmounts the old active control");
-        Assert.IsTrue(ui.Press(Key.Enter));
-        Assert.AreEqual("palette!", submitted, "Enter submits after the active result is removed");
-        Assert.AreEqual("first", activated, "a removed result is not activated through a stale reference");
-    }
-
-    [TestMethod]
-    public void KeyboardSelectionScrollsOverflowingResultsIntoView()
-    {
-        string? activated = null;
-        var search = MaterialUI.DockedSearchBarWithGap(static () => "", static _ => { }, "Search", static _ => { },
-            () => Column(Enumerable.Range(1, 24).Select(index =>
-                MaterialUI.TextButton($"Result {index}", () => activated = $"Result {index}")).ToArray()));
-        using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 280));
-        Assert.IsTrue(ui.Focus(search.Field));
-        var viewport = Descendant<ScrollViewNode>(search.Popup.Popup!.Root!);
-        Assert.AreEqual(0f, viewport.ScrollOffset.Y);
-        Assert.IsTrue(ui.Press(Key.ArrowUp), "up wraps from the field to the last result");
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
-        Assert.IsGreaterThan(0f, viewport.ScrollOffset.Y);
-        Assert.IsTrue(search.Field.IsFocused);
-        Assert.IsTrue(ui.Press(Key.Enter));
-        Assert.AreEqual("Result 24", activated);
-    }
-
-    [TestMethod]
-    public void DockedSearchAndResultsRespectRtlAndConstrainedDesktopWidth()
-    {
-        string query = string.Empty;
-        MaterialSearchBarNode search = null!;
-        bool activated = false;
-        using UITest ui = UITest.Mount(
-            () => Column(search = MaterialUI.DockedSearchBarWithGap(() => query, value => query = value, "Search", static _ => { },
-                    () => MaterialUI.FilledButton("Open result", () => activated = true)))
-                .Width(300)
-                .Direction(LayoutDirection.RightToLeft)
-                .Padding(12)
-                .Theme(MaterialTheme.Light),
-            new Size(340, 220));
-
-        Rect bounds = UITest.BoundsOf(search);
-        Assert.IsLessThanOrEqualTo(340f, bounds.Right, "the field stays within its constrained desktop window");
-        Assert.IsTrue(ui.Focus(search.Field));
-        Assert.IsTrue(search.IsExpanded);
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(700));
-        Assert.AreEqual(LayoutDirection.RightToLeft, search.Field.IsRightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
-        Rect fieldBounds = UITest.BoundsOf(search.Field);
-        Rect popupBounds = ui.Window.Popups[0].Placement.Bounds;
-        Assert.IsGreaterThanOrEqualTo(fieldBounds.Width, popupBounds.Width, "the results surface matches the docked field width");
-        Node result = ui.FindAccessible(SemanticRole.Button, "Open result").Node!;
-        TestWindow popupWindow = ui.Window.Popups[0];
-        popupWindow.Click(UITest.CenterOf(result));
-        Assert.IsTrue(activated);
-        Assert.IsTrue(search.IsExpanded, "activating a caller-owned result does not implicitly dismiss search");
-        ui.Window.Click(new Point(330, 210));
-        ui.RunUntilIdle();
-        Assert.IsFalse(search.IsExpanded);
-
-        search.Enabled(false);
-        search.Expand();
-        Assert.IsFalse(search.IsExpanded, "a disabled search control cannot expand programmatically");
-        Assert.IsTrue(ui.FindAccessible(SemanticRole.SearchInput, "Search").IsDisabled);
-    }
-
-    [TestMethod]
-    public void DockedResultsRetargetTheirScreenRatioAfterOwnerResizeWithReducedMotion()
-    {
-        AppTheme.ReducesMotion = true;
-        string query = string.Empty;
-        MaterialSearchBarNode search = null!;
-        using UITest ui = UITest.Mount(
-            () => Column(search = MaterialUI.DockedSearchBarWithGap(() => query, value => query = value, "Search", static _ => { },
-                    () => Column(Enumerable.Range(1, 36).Select(index => Text($"Result {index}").MinHeight(36)).ToArray())))
-                .Theme(MaterialTheme.Light),
-            new Size(420, 280));
-        TextEditorNode field = search.Field;
-        Assert.IsTrue(ui.Focus(field));
-        ui.Type("palette");
-        Assert.AreEqual("palette", query);
-        var popup = ui.Window.Popups[0];
-        Assert.AreEqual(140f, popup.Placement.Bounds.Height, 0.5f, "280 px owner height gives a 140 px maximum");
-
-        ui.Size = new Size(420, 800);
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-        Assert.IsTrue(popup.Placement.Bounds.Height > 140,
-            $"expanded owner retargets the existing results surface after resize (owner {search.WindowHost?.Size.Height:0.##}, actual {popup.Placement.Bounds.Height:0.##} px)");
-        Assert.IsLessThanOrEqualTo(400f, popup.Placement.Bounds.Height, "800 px owner height caps results at 400 px");
-        ui.Size = new Size(420, 280);
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-        Assert.AreEqual(140f, popup.Placement.Bounds.Height, 0.5f, "shrinking the owner restores the 140 px cap");
-        Assert.AreSame(field, search.Field, "resize preserves the caller-owned field node identity");
-        Assert.IsTrue(field.IsFocused, "resize preserves editing focus");
-        Assert.AreEqual("palette", field.Text, "resize preserves the query value");
-        Assert.IsFalse(ui.Window.FramePending, "reduced motion snaps resize retargets to a steady frame");
-        AppTheme.ReducesMotion = null;
-    }
-
-    [TestMethod]
-    public void DockedResultsRapidCollapseAndReopenKeepsFieldAndQueryStable()
-    {
-        AppTheme.ReducesMotion = false;
-        try
-        {
-            string query = string.Empty;
-            MaterialSearchBarNode search = null!;
-            using UITest ui = UITest.Mount(
-                () => Column(search = MaterialUI.DockedSearchBarWithGap(() => query, value => query = value, "Search", static _ => { },
-                        () => Column(Enumerable.Range(1, 24).Select(index => Text($"Result {index}").MinHeight(32)).ToArray())))
-                    .Theme(MaterialTheme.Light),
-                new Size(420, 280));
-            TextEditorNode field = search.Field;
-            Assert.IsTrue(ui.Focus(field));
-            ui.Type("keep me");
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(140));
-            Assert.IsTrue(ui.Press(Key.Escape));
-            Assert.IsFalse(search.IsExpanded);
-            search.Expand();
-            Assert.IsTrue(search.IsExpanded);
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
-            Assert.IsTrue(field.IsFocused, "a rapid close/reopen does not replace or blur the field");
-            Assert.AreSame(field, search.Field);
-            Assert.AreEqual("keep me", field.Text);
-            Assert.AreEqual("keep me", query);
-            Assert.AreEqual(140f, ui.Window.Popups[^1].Placement.Bounds.Height, 0.5f,
-                "the reopened results settle at the current 280 px screen-ratio cap");
-        }
-        finally
-        {
-            AppTheme.ReducesMotion = null;
-        }
-    }
-
-    private static T Descendant<T>(Node node) where T : Node
-    {
-        if (node is T match)
-            return match;
-        foreach (Node child in node.Children)
-            if (TryDescendant(child, out T? found))
-                return found!;
-        throw new AssertFailedException($"No {typeof(T).Name} descendant found below {node.GetType().Name}.");
-    }
-
-    private static bool TryDescendant<T>(Node node, out T? found) where T : Node
-    {
-        if (node is T match)
-        {
-            found = match;
-            return true;
-        }
-        foreach (Node child in node.Children)
-            if (TryDescendant(child, out found))
-                return true;
-        found = null;
-        return false;
-    }
-
-    [TestMethod]
-    public void AStateDrivesTheSearchBarsExpansion()
-    {
-        AppTheme.ReducesMotion = true;
-        try
-        {
-            var state = new MaterialSearchBarState();
-            var search = MaterialUI.DockedSearchBarWithGap(static () => "", static _ => { }, "Search", static _ => { },
-                () => Text("Result"), state);
-            using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 300));
-            ui.RunUntilIdle();
-            Assert.AreEqual(MaterialSearchBarValue.Collapsed, state.CurrentValue, "the bar starts where its state does");
-            Assert.IsFalse(search.IsExpanded);
-
-            state.Expand();
-            ui.RunAnimations();
-            Assert.AreEqual(MaterialSearchBarValue.Expanded, state.TargetValue);
-            Assert.AreEqual(MaterialSearchBarValue.Expanded, state.CurrentValue, "reduced motion settles at once");
-            Assert.IsTrue(search.IsExpanded, "and the bar follows its state rather than its field's focus");
-            Assert.AreEqual(1f, state.Progress, 0.01f);
-
-            state.Toggle();
-            ui.RunAnimations();
-            Assert.AreEqual(MaterialSearchBarValue.Collapsed, state.CurrentValue);
-            Assert.IsFalse(search.IsExpanded);
-            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => state.SnapTo((MaterialSearchBarValue)7));
-        }
-        finally
-        {
-            AppTheme.ReducesMotion = null;
-        }
-    }
-
-    [TestMethod]
-    public void ADockedSearchBarKeepsItsFieldAndTableInOneContainer()
-    {
-        AppTheme.ReducesMotion = true;
-        try
-        {
-            var state = new MaterialSearchBarState();
-            var bar = MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
-                () => Column(MaterialUI.TextButton("One", static () => { }), MaterialUI.TextButton("Two", static () => { })),
-                state);
-            using UITest ui = UITest.Mount(() => Column(bar).Padding(16).Theme(MaterialTheme.Light), new Size(900, 600));
-            ui.RunUntilIdle();
-
-            Rect collapsed = UITest.BoundsOf(bar);
-            Assert.AreEqual(MaterialSearchBar.DockedHeight, collapsed.Height, 0.5f, "a collapsed docked bar is its field");
-            Assert.IsLessThanOrEqualTo(720f, collapsed.Width, "SearchBarMaxWidth bounds it");
-            Assert.IsGreaterThanOrEqualTo(360f, collapsed.Width, "and SearchBarMinWidth holds it open");
-
-            state.Expand();
-            ui.RunAnimations();
-            Rect expanded = UITest.BoundsOf(bar);
-            Rect table = UITest.BoundsOf(bar.Results);
-            Assert.IsTrue(bar.IsExpanded, "the state expanded it");
-            Assert.AreEqual(MaterialSearchBar.ResultsMinHeight, table.Height, 0.5f,
-                "DockedExpandedTableMinHeight is the floor of the table");
-            Assert.AreEqual(MaterialSearchBar.HeaderHeight + 1 + table.Height, expanded.Height, 0.5f,
-                "the one container is the open header, the divider and the table");
-            Assert.AreEqual(collapsed.Width, expanded.Width, 0.5f, "and it keeps its width as it opens");
-        }
-        finally
-        {
-            AppTheme.ReducesMotion = null;
-        }
-    }
-
-    [TestMethod]
-    public void KeyboardFocusReachesADockedSearchBarsTable()
-    {
-        AppTheme.ReducesMotion = true;
-        try
-        {
-            string? activated = null;
-            var bar = MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
-                () => Column(
-                    MaterialUI.TextButton("First", () => activated = "first"),
-                    MaterialUI.TextButton("Second", () => activated = "second")));
-            using UITest ui = UITest.Mount(() => Column(bar).Padding(16).Theme(MaterialTheme.Light), new Size(900, 600));
-            ui.RunUntilIdle();
-            Assert.IsTrue(ui.Focus(bar.Field));
-            ui.RunAnimations();
-            Assert.IsTrue(bar.IsExpanded, "focusing the field opens the bar");
-
-            Assert.IsTrue(ui.Press(Key.ArrowDown));
-            Assert.IsTrue(ui.Press(Key.Enter));
-            Assert.AreEqual("first", activated, "the arrow keys reach the table and Enter activates the row");
-        }
-        finally
-        {
-            AppTheme.ReducesMotion = null;
-        }
-    }
-
-    [TestMethod]
-    public void ADockedSearchBarFadesAndGrowsOnTheReferencesTiming()
-    {
-        AppTheme.ReducesMotion = false;
-        try
-        {
-            var bar = MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
-                () => Column(MaterialUI.TextButton("One", static () => { })), new MaterialSearchBarState());
-            using UITest ui = UITest.Mount(() => Column(bar).Padding(16), new Size(900, 600));
-            ui.RunUntilIdle();
-            Assert.IsTrue(ui.Focus(bar.Field));
-
-            // Source: SearchBar.kt, AnimationEnterDurationMillis = MotionTokens.DurationLong4 (600) with
-            // AnimationDelayMillis = MotionTokens.DurationShort2 (100) and EasingEmphasizedDecelerate: nothing shows
-            // inside the delay, part of it midway, all of it after.
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(50));
-            Assert.AreEqual(MaterialSearchBar.DockedHeight, UITest.BoundsOf(bar).Height, 1f,
-                "the table waits out the 100 ms delay");
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
-            float midway = UITest.BoundsOf(bar).Height;
-            Assert.IsTrue(midway > MaterialSearchBar.DockedHeight, "it grows through the 600 ms tween");
-            Assert.IsLessThan(MaterialSearchBar.DockedHeight + MaterialSearchBar.ResultsMinHeight + 1, midway,
-                "and is not finished midway through it");
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
-            Assert.AreEqual(MaterialSearchBar.HeaderHeight + 1 + MaterialSearchBar.ResultsMinHeight,
-                UITest.BoundsOf(bar).Height, 1f, "and it settles on the open header, the divider and the table");
-        }
-        finally
-        {
-            AppTheme.ReducesMotion = null;
-        }
-    }
-
     [TestMethod]
     public void ASearchBarLeadsWithItsGlyphSixteenPixelsIn()
     {
@@ -517,251 +101,8 @@ public sealed class MaterialSearchBarTests
         }
     }
 
-    [TestMethod]
-    public void TheSearchStateAlsoSnapsToAFractionLikeTheReference()
-    {
-        var state = new MaterialSearchBarState();
-        state.SnapTo(0.75f);
-        Assert.AreEqual(MaterialSearchBarValue.Expanded, state.TargetValue, "a fraction above half heads for expanded");
-        state.SnapTo(0.25f);
-        Assert.AreEqual(MaterialSearchBarValue.Collapsed, state.TargetValue, "and one below half for collapsed");
-        state.SnapTo(0f);
-        Assert.AreEqual(MaterialSearchBarValue.Collapsed, state.TargetValue);
-        state.SnapTo(1f);
-        Assert.AreEqual(MaterialSearchBarValue.Expanded, state.TargetValue);
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => state.SnapTo(float.NaN));
-    }
-    [TestMethod]
-    public void TheMorphingSearchBarKeepsOneFieldForBothStates()
-    {
-        AppTheme.ReducesMotion = true;
-        string query = string.Empty;
-        var search = MaterialUI.SearchBar(() => query, value => query = value, "Search", static _ => { },
-            () => Column(Text("One")));
-        using var ui = UITest.Mount(() => Stack(search).Padding(16).Theme(MaterialTheme.Light), new Size(600, 400));
-        ui.RunUntilIdle();
-
-        Assert.AreSame(search, search.Field.Parent!.Parent, "closed, the field sits in the bar's own pill");
-        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
-
-        search.Expand();
-        ui.RunAnimations();
-        ui.RunUntilIdle();
-
-        Assert.IsTrue(search.IsExpanded);
-        Assert.AreEqual(1, ui.Host.OverlayRoots.Length, "opening shows one surface over the page");
-        Assert.AreNotSame(search, search.Field.Parent, "the same field node moves out of the bar into the grown surface");
-        Assert.AreEqual(52f, search.Field.Bounds.X, 0.5f,
-            "where it sits after the header's 48 dp slot and SearchBarIconOffsetX, as the full-screen search puts it");
-        Assert.AreEqual(0f, search.Field.ContentPadding.Start, 0.01f, "and its text starts right there, 4 dp after the icon");
-        Assert.IsTrue(search.Field.IsFocused, "and takes the focus, so typing goes on where it left off");
-        Assert.AreEqual(1f, search.Progress, 0.001f, "it grows all the way to the window");
-        Node surface = search.Field.Parent!.Parent!;
-        Assert.AreEqual(ui.Host.Size.Width, surface.Bounds.Width, 1f,
-            "the grown surface spans the window, and the field with it");
-
-        ui.Type("ab");
-        ui.RunUntilIdle();
-        Assert.AreEqual("ab", query, "one editor means no keystroke is dropped crossing the two states");
-        Assert.AreEqual("ab", search.Field.Text);
-
-        search.Collapse();
-        ui.RunAnimations();
-        ui.RunUntilIdle();
-
-        Assert.IsFalse(search.IsExpanded);
-        Assert.AreEqual(0, ui.Host.OverlayRoots.Length, "closing takes the surface away again");
-        Assert.AreSame(search, search.Field.Parent!.Parent, "and returns the field to the bar's pill");
-        Assert.AreEqual("ab", search.Field.Text, "keeping what was typed");
-        Assert.AreEqual("ab", query);
-    }
-
-    [TestMethod]
-    public void EscapeClosesTheMorphingSearchBar()
-    {
-        AppTheme.ReducesMotion = true;
-        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
-            () => Column(Text("One")));
-        using var ui = UITest.Mount(() => Stack(search).Padding(16).Theme(MaterialTheme.Light), new Size(600, 400));
-        ui.RunUntilIdle();
-        search.Expand();
-        ui.RunAnimations();
-        ui.RunUntilIdle();
-
-        ui.Press(NamedKey.Escape);
-        ui.RunAnimations();
-        ui.RunUntilIdle();
-
-        Assert.IsFalse(search.IsExpanded, "Escape closes the search");
-        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
-    }
-
-    [TestMethod]
-    public void TheGrownSearchPaintsOverTheWindow()
-    {
-        AppTheme.ReducesMotion = true;
-        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
-            () => Column(Text("One")));
-        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
-        ui.RunUntilIdle();
-        Image page = ui.Capture();
-
-        search.Expand();
-        ui.RunAnimations();
-        ui.RunUntilIdle();
-        Image open = ui.Capture();
-
-        Assert.AreNotEqual(page[300, 200], open[300, 200],
-            "the search view covers the page where it grew, rather than leaving it bare");
-        Assert.AreEqual(open[300, 200], open[560, 380],
-            "and it is one surface from edge to edge");
-
-        // The field's placeholder is drawn in the header band: without a painted surface there is nothing but page behind it.
-        int inked = 0;
-        for (int y = 20; y < 100; y++)
-        for (int x = 0; x < 600; x++)
-            if (open[x, y].R < 150)
-                inked++;
-        Assert.IsTrue(inked > 100, $"the search's own field is drawn over the surface, found {inked} inked pixels");
-
-        search.Collapse();
-        ui.RunAnimations();
-        ui.RunUntilIdle();
-        Image closed = ui.Capture();
-        Assert.AreEqual(page[300, 200], closed[300, 200], "closing puts the page back");
-        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
-    }
-
-    [TestMethod]
-    public void TheGrowthRunsToTheWindowOnItsOwnClock()
-    {
-        // Real motion: the growth is a delayed tween, so it has to be driven by elapsed time rather than by reduced motion.
-        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
-            () => Column(Text("One")));
-        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
-        ui.RunUntilIdle();
-
-        search.Expand();
-        Assert.AreEqual(0f, search.Progress, 0.01f, "it waits out the delay before it moves");
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(120));
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
-        float part = search.Progress;
-        Assert.IsTrue(part is > 0f and < 1f, $"it is on its way, at {part}");
-
-        ui.AdvanceTime(TimeSpan.FromSeconds(2));
-        ui.RunUntilIdle();
-        Assert.AreEqual(1f, search.Progress, 0.01f, "and arrives at the window");
-        Assert.AreEqual(MaterialSearchBarValue.Expanded, search.State.CurrentValue);
-    }
-
-    [TestMethod]
-    public void TheSurfaceGrowsWithTheProgressRatherThanStayingWhereItStarted()
-    {
-        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
-            () => Column(Text("One")));
-        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
-        ui.RunUntilIdle();
-        Image page = ui.Capture();
-
-        search.Expand();
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(120));
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(200));
-        ui.RunUntilIdle();
-        float midway = search.Progress;
-        Node surface = search.Field.Parent!.Parent!;
-        float expected = 56 + ((400 - 56) * midway);
-        Assert.IsTrue(midway is > 0.05f and < 0.99f, $"the growth is under way, at {midway}");
-        Assert.AreEqual(expected, surface.Bounds.Height, 2f,
-            "the surface is as tall as the growth says, so its own layout follows every frame of it");
-
-        ui.AdvanceTime(TimeSpan.FromSeconds(2));
-        ui.RunUntilIdle();
-        Image full = ui.Capture();
-        Assert.AreEqual(600f, surface.Bounds.Width, 1f, "and finishes covering the window");
-        Assert.AreEqual(400f, surface.Bounds.Height, 1f, "and finishes covering the window");
-        Assert.AreEqual(full[300, 200], full[560, 380], "edge to edge");
-        Assert.AreNotEqual(page[300, 200], full[300, 200], "over the page it replaced");
-    }
-
-    [TestMethod]
-    public void TheSearchOpensAndClosesMoreThanOnce()
-    {
-        AppTheme.ReducesMotion = true;
-        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
-            () => Column(Text("One")));
-        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
-        ui.RunUntilIdle();
-
-        for (int round = 1; round <= 3; round++)
-        {
-            search.Expand();
-            ui.RunAnimations();
-            ui.RunUntilIdle();
-            Assert.AreEqual(1, ui.Host.OverlayRoots.Length, $"the search view is shown, round {round}");
-            Assert.AreSame(search.Results, search.Field.Parent!.Parent!.Children[1],
-                $"the field's header and the results share the surface, round {round}");
-
-            search.Collapse();
-            ui.RunAnimations();
-            ui.RunUntilIdle();
-            Assert.AreEqual(0, ui.Host.OverlayRoots.Length, $"the search view is gone, round {round}");
-            Assert.AreSame(search, search.Field.Parent!.Parent, $"the field is back in the bar's pill, round {round}");
-        }
-    }
-
-    [TestMethod]
-    public void ClickingTheBarOpensAndClosesItRatherThanThrowing()
-    {
-        AppTheme.ReducesMotion = true;
-        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
-            () => Column(Text("One")));
-        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
-        ui.RunUntilIdle();
-
-        for (int round = 1; round <= 2; round++)
-        {
-            ui.Click(search.Field);
-            ui.RunAnimations();
-            ui.RunUntilIdle();
-            Assert.IsTrue(search.IsExpanded, $"a click opens the search, round {round}");
-            Assert.AreEqual(1, ui.Host.OverlayRoots.Length);
-
-            ui.Press(NamedKey.Escape);
-            ui.RunAnimations();
-            ui.RunUntilIdle();
-            Assert.IsFalse(search.IsExpanded, $"Escape closes it, round {round}");
-            Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
-        }
-    }
-
-    [TestMethod]
-    public void TheGrownSearchHasTheHeadersLeadingSlotAndItsInk()
-    {
-        AppTheme.ReducesMotion = true;
-        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
-            () => Column(Text("One")));
-        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
-        ui.RunUntilIdle();
-        Image page = ui.Capture();
-
-        search.Expand();
-        ui.RunAnimations();
-        ui.RunUntilIdle();
-        Image open = ui.Capture();
-
-        Assert.IsTrue(TryDescendant(search.Field.Parent!.Parent!, out Node? back, "material-search-back"),
-            "the grown search carries the header's Back affordance, as the full-screen search does");
-        Assert.IsNotNull(back);
-
-        // The leading slot is drawn: ink to the left of where the field's text starts, in a band the collapsed bar has nothing in.
-        int slotInk = 0;
-        for (int y = 0; y < 72; y++)
-        for (int x = 0; x < 48; x++)
-            if (open[x, y].R < 150)
-                slotInk++;
-        Assert.IsTrue(slotInk > 40, $"the leading slot holds the search's icon, found {slotInk} inked pixels");
-        Assert.AreNotEqual(page[10, 30], open[10, 30]);
-    }
+    /// <summary>The expanded surface of the search that is showing: the layer's second child, over its backdrop.</summary>
+    private static Node Surface(UITest ui) => ui.Host.OverlayRoots[^1].Children[1];
 
     private static bool TryDescendant(Node node, out Node? found, string testId)
     {
@@ -778,8 +119,465 @@ public sealed class MaterialSearchBarTests
         return false;
     }
 
+    // ---- What expands and collapses a bar (SearchBarDefaults.InputField) ----
+
     [TestMethod]
-    public void EverySearchFieldIsTheSameComponent()
+    public void KeyboardFocusLeavesABarCollapsedUntilDownOrTyping()
+    {
+        // Source: SearchBar.kt, SearchBarDefaults.InputField: focus expands in touch mode only; Down expands a collapsed
+        // bar; so does text growing in a focused field.
+        AppTheme.ReducesMotion = true;
+        string query = string.Empty;
+        MaterialSearchBarNode search = null!;
+        using UITest ui = UITest.Mount(
+            () => Column(
+                    MaterialUI.FilledButton("Before search", static () => { }),
+                    search = MaterialUI.DockedSearchBarWithGap(() => query, value => query = value, "Search",
+                        static _ => { }, () => Text("Result")))
+                .Theme(MaterialTheme.Light),
+            new Size(420, 320));
+        ui.RunUntilIdle();
+
+        Assert.IsTrue(ui.Focus(ui.FindAccessible(SemanticRole.Button, "Before search").Node!));
+        Assert.IsTrue(ui.Press(Key.Tab));
+        ui.RunUntilIdle();
+        Assert.IsTrue(search.Field.IsFocused, "Tab reaches the field");
+        Assert.IsFalse(search.IsExpanded, "and focus by keyboard does not expand the bar");
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+
+        Assert.IsTrue(ui.Press(Key.ArrowDown));
+        ui.RunUntilIdle();
+        Assert.IsTrue(search.IsExpanded, "Down expands a collapsed bar");
+        Assert.IsTrue(search.Field.IsFocused, "and the field, now in the expanded surface, has the focus");
+
+        Assert.IsTrue(ui.Press(Key.Escape));
+        ui.RunUntilIdle();
+        Assert.IsFalse(search.IsExpanded, "Escape collapses it");
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+        Assert.IsTrue(search.Field.IsFocused, "leaving the focus on the collapsed field");
+
+        ui.Type("p");
+        ui.RunUntilIdle();
+        Assert.IsTrue(search.IsExpanded, "typing expands it");
+        ui.Type("al");
+        ui.RunUntilIdle();
+        Assert.AreEqual("pal", query, "and no keystroke is lost as the field moves");
+    }
+
+    [TestMethod]
+    public void FocusThatDidNotComeFromTheKeyboardExpandsABar()
+    {
+        AppTheme.ReducesMotion = true;
+        var search = MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
+            () => Text("Result"));
+        using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 320));
+        ui.RunUntilIdle();
+        Assert.IsTrue(ui.Focus(search.Field));
+        ui.RunUntilIdle();
+        Assert.IsTrue(search.IsExpanded, "the reference expands on focus in touch mode");
+        Assert.IsTrue(search.Field.IsFocused);
+    }
+
+    [TestMethod]
+    public void APressExpandsABarOnItsReleaseAndEscapeCollapsesItMoreThanOnce()
+    {
+        AppTheme.ReducesMotion = true;
+        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+
+        for (int round = 1; round <= 2; round++)
+        {
+            ui.Click(search.Field);
+            ui.RunAnimations();
+            ui.RunUntilIdle();
+            Assert.IsTrue(search.IsExpanded, $"a click expands the search, round {round}");
+            Assert.AreEqual(1, ui.Host.OverlayRoots.Length);
+            Assert.IsTrue(search.Field.IsFocused, "and its field is focused in the expanded surface");
+
+            ui.Press(NamedKey.Escape);
+            ui.RunAnimations();
+            ui.RunUntilIdle();
+            Assert.IsFalse(search.IsExpanded, $"Escape collapses it, round {round}");
+            Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+            Assert.AreSame(search, search.Field.Parent!.Parent, $"the field is back in the bar, round {round}");
+        }
+    }
+
+    [TestMethod]
+    public void DownMovesFromTheFieldIntoTheResultsAndUpComesBack()
+    {
+        // Source: SearchBar.kt, SearchBarDefaults.InputField, onPreviewKeyEvent: focusManager.moveFocus(Down) when expanded.
+        AppTheme.ReducesMotion = true;
+        string? activated = null;
+        string? submitted = null;
+        Node first = null!, second = null!;
+        var search = MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", value => submitted = value,
+            () => Column(
+                first = MaterialUI.TextButton("First", () => activated = "first"),
+                second = MaterialUI.TextButton("Second", () => activated = "second")));
+        using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(900, 600));
+        ui.RunUntilIdle();
+        search.Expand();
+        ui.RunUntilIdle();
+        Assert.IsTrue(search.Field.IsFocused);
+
+        Assert.IsTrue(ui.Press(Key.ArrowDown));
+        Assert.IsTrue(first.IsFocused, "Down moves the focus to the first result");
+        Assert.IsTrue(ui.Press(Key.ArrowDown));
+        Assert.IsTrue(second.IsFocused, "and on to the next");
+        Assert.IsTrue(ui.Press(Key.ArrowUp));
+        Assert.IsTrue(first.IsFocused);
+        Assert.IsTrue(ui.Press(Key.ArrowUp));
+        Assert.IsTrue(search.Field.IsFocused, "Up from the first result returns to the field");
+        Assert.IsTrue(search.IsExpanded, "without collapsing the search");
+
+        Assert.IsTrue(ui.Press(Key.ArrowDown));
+        Assert.IsTrue(ui.Press(Key.Enter));
+        Assert.AreEqual("first", activated, "Enter on a result is that result's own click");
+        Assert.IsNull(submitted);
+    }
+
+    [TestMethod]
+    public void EnterSubmitsTheQueryAndLeavesTheExpansionToTheCaller()
+    {
+        // Source: SearchBar.kt, SearchBarDefaults.InputField: onKeyboardAction = { onSearch(text) }, and nothing more.
+        AppTheme.ReducesMotion = true;
+        string? submitted = null;
+        var search = MaterialUI.DockedSearchBarWithGap(static () => "palette", static _ => { }, "Search",
+            value => submitted = value, () => Text("Result"));
+        using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 320));
+        ui.RunUntilIdle();
+        search.Expand();
+        ui.RunUntilIdle();
+
+        Assert.IsTrue(ui.Press(Key.Enter));
+        Assert.AreEqual("palette", submitted, "Enter hands the query over");
+        Assert.IsTrue(search.IsExpanded, "and does not collapse the search by itself");
+    }
+
+    [TestMethod]
+    public void TheFieldAnnouncesItsSuggestionsWhileExpanded()
+    {
+        AppTheme.ReducesMotion = true;
+        var search = MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
+            () => Text("Result"));
+        using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 320));
+        ui.RunUntilIdle();
+        Assert.IsTrue(string.IsNullOrEmpty(ui.FindAccessible(SemanticRole.SearchInput, "Search").StateDescription),
+            "a collapsed bar has no state to describe");
+
+        search.Expand();
+        ui.RunUntilIdle();
+        Assert.AreEqual("Suggestions below", ui.FindAccessible(SemanticRole.SearchInput, "Search").StateDescription,
+            "expanded, the field says where its suggestions are");
+    }
+
+    [TestMethod]
+    public void TheQueryBindingAndTheClearButtonReachTheCaller()
+    {
+        AppTheme.ReducesMotion = true;
+        string query = string.Empty;
+        MaterialSearchBarNode search = null!;
+        using UITest ui = UITest.Mount(() => Column(
+                search = MaterialUI.DockedSearchBarWithGap(() => query, value => query = value, "Gallery search",
+                    static _ => { }, () => Text("Search results")))
+            .Padding(16)
+            .Theme(MaterialTheme.Light), new Size(480, 320));
+        ui.RunUntilIdle();
+
+        Assert.IsNotNull(ui.FindAccessible(SemanticRole.SearchInput, "Gallery search"));
+        search.Expand();
+        ui.RunUntilIdle();
+        ui.Type("palette");
+        Assert.AreEqual("palette", query, "the query is bound outward as it changes");
+        ui.Click(ui.FindAccessible(SemanticRole.Button, "Delete").Node!);
+        Assert.AreEqual(string.Empty, search.Field.Text);
+        Assert.AreEqual(string.Empty, query, "the clear button tells the query's owner");
+
+        ui.Type("again");
+        search.ClearQuery();
+        Assert.AreEqual(string.Empty, query, "and so does ClearQuery");
+        Assert.AreEqual(string.Empty, search.Field.Text);
+
+        search.Collapse();
+        ui.RunUntilIdle();
+        search.Enabled(false);
+        search.Expand();
+        Assert.IsFalse(search.IsExpanded, "a disabled search cannot be expanded");
+        Assert.IsTrue(ui.FindAccessible(SemanticRole.SearchInput, "Gallery search").IsDisabled);
+    }
+
+    // ---- The state (SearchBarState) ----
+
+    [TestMethod]
+    public void AStateDrivesTheSearchBarsExpansion()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialSearchBarState();
+        var search = MaterialUI.DockedSearchBarWithGap(static () => "", static _ => { }, "Search", static _ => { },
+            () => Text("Result"), state);
+        using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 300));
+        ui.RunUntilIdle();
+        Assert.AreSame(state, search.State);
+        Assert.AreEqual(MaterialSearchBarValue.Collapsed, state.CurrentValue, "the bar starts where its state does");
+        Assert.IsFalse(search.IsExpanded);
+
+        state.Expand();
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSearchBarValue.Expanded, state.TargetValue);
+        Assert.AreEqual(MaterialSearchBarValue.Expanded, state.CurrentValue, "reduced motion settles at once");
+        Assert.IsTrue(search.IsExpanded);
+        Assert.AreEqual(1f, state.Progress, 0.01f);
+        Assert.IsFalse(state.IsAnimating);
+
+        state.Toggle();
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSearchBarValue.Collapsed, state.CurrentValue);
+        Assert.IsFalse(search.IsExpanded);
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => state.SnapTo((MaterialSearchBarValue)7));
+    }
+
+    [TestMethod]
+    public void TheSearchStateSnapsToAFractionAndRestsThere()
+    {
+        // Source: SearchBar.kt, SearchBarState.snapTo(fraction), currentValue (expanded past 0.02) and targetValue.
+        var free = new MaterialSearchBarState();
+        free.SnapTo(0.25f);
+        Assert.AreEqual(0.25f, free.Progress, 0.0001f, "the progress is the fraction, not the nearer end");
+        Assert.AreEqual(MaterialSearchBarValue.Expanded, free.CurrentValue, "past the 0.02 tolerance it is expanded");
+        Assert.AreEqual(MaterialSearchBarValue.Collapsed, free.TargetValue, "and its target is expanded only at 1");
+        free.SnapTo(0.02f);
+        Assert.AreEqual(MaterialSearchBarValue.Collapsed, free.CurrentValue);
+        free.SnapTo(1f);
+        Assert.AreEqual(MaterialSearchBarValue.Expanded, free.TargetValue);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => free.SnapTo(float.NaN));
+
+        var state = new MaterialSearchBarState();
+        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")), state);
+        using var ui = UITest.Mount(() => Stack(search).Padding(48).AlignItems(Align.Start).Theme(MaterialTheme.Light),
+            new Size(600, 400));
+        ui.RunUntilIdle();
+        Rect bar = UITest.BoundsOf(search);
+
+        state.SnapTo(0.5f);
+        ui.RunUntilIdle();
+        Assert.IsFalse(state.IsAnimating, "a snap does not animate");
+        Assert.AreEqual(0.5f, state.Progress, 0.0001f);
+        Assert.AreEqual(1, ui.Host.OverlayRoots.Length, "the expanded surface is shown, half way");
+        Rect surface = UITest.BoundsOf(Surface(ui));
+        Assert.AreEqual((bar.Height + 400) / 2, surface.Height, 1f,
+            "its height is half way between the bar's and the window's");
+        Assert.AreEqual((bar.Width + 600) / 2, surface.Width, 1f);
+        Assert.AreEqual(bar.Y / 2, surface.Y, 1f);
+
+        state.SnapTo(MaterialSearchBarValue.Collapsed);
+        ui.RunUntilIdle();
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+        Assert.AreEqual(0f, state.Progress, 0.0001f);
+    }
+
+    [TestMethod]
+    public void ABarWhoseStateStartsExpandedShowsItsSurface()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialSearchBarState(MaterialSearchBarValue.Expanded);
+        var search = MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
+            () => Text("Result"), state);
+        using UITest ui = UITest.Mount(() => Column(search).Padding(16).Theme(MaterialTheme.Light), new Size(420, 320));
+        ui.RunUntilIdle();
+        Assert.IsTrue(search.IsExpanded);
+        Assert.AreEqual(1, ui.Host.OverlayRoots.Length, "the expanded surface is up from the start");
+        Assert.AreEqual(UITest.BoundsOf(search).X, UITest.BoundsOf(Surface(ui)).X, 0.5f, "where the bar stands");
+    }
+
+    [TestMethod]
+    public void TheExpansionRunsOnASpringFromTheFirstFrame()
+    {
+        // Source: SearchBar.kt, rememberSearchBarState: spring specs, where the deprecated transitions waited 100 ms and
+        // then ran a tween.
+        AppTheme.ReducesMotion = false;
+        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+
+        search.Expand();
+        Assert.IsTrue(search.State.IsAnimating);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(80));
+        float early = search.Progress;
+        Assert.IsTrue(early is > 0.02f and < 1f, $"it is already on its way inside the old delay, at {early}");
+        Assert.AreEqual(MaterialSearchBarValue.Expanded, search.State.CurrentValue, "and past the tolerance it is expanded");
+
+        ui.AdvanceTime(TimeSpan.FromSeconds(3));
+        ui.RunUntilIdle();
+        Assert.AreEqual(1f, search.Progress, 0.001f, "and arrives at the window");
+        Assert.IsFalse(search.State.IsAnimating);
+
+        search.Collapse();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(80));
+        Assert.IsTrue(search.Progress is > 0f and < 1f, "the collapse is a spring too");
+        Assert.AreEqual(1, ui.Host.OverlayRoots.Length, "the surface stays until it has collapsed");
+        ui.AdvanceTime(TimeSpan.FromSeconds(3));
+        ui.RunUntilIdle();
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+        Assert.IsTrue(search.Field.IsFocused, "the collapsed field keeps the focus the search held");
+    }
+
+    // ---- ExpandedFullScreenSearchBar ----
+
+    [TestMethod]
+    public void TheFullScreenSearchKeepsOneFieldForBothStates()
+    {
+        AppTheme.ReducesMotion = true;
+        string query = string.Empty;
+        var search = MaterialUI.SearchBar(() => query, value => query = value, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Stack(search).Padding(16).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+
+        Assert.AreSame(search, search.Field.Parent!.Parent, "collapsed, the field sits in the bar");
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+
+        search.Expand();
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+
+        Assert.IsTrue(search.IsExpanded);
+        Assert.AreEqual(1, ui.Host.OverlayRoots.Length, "expanding shows one surface over the page");
+        Assert.AreSame(ui.Host.OverlayRoots[0], search.Field.Parent!.Parent,
+            "the same field node moves out of the bar into the expanded surface's field row");
+        Assert.AreEqual(52f, search.Field.Bounds.X, 0.5f, "where it sits after the 48 dp slot and SearchBarIconOffsetX");
+        Assert.AreEqual(0f, search.Field.ContentPadding.Start, 0.01f, "and its text starts right there, 4 dp after the icon");
+        Assert.IsTrue(search.Field.IsFocused, "and takes the focus, so typing goes on where it left off");
+        Assert.AreEqual(1f, search.Progress, 0.001f, "it grows all the way to the window");
+
+        // Source: SearchBar.kt, FullScreenSearchBarLayout: the field keeps its height and gains SearchBarVerticalPadding.
+        Rect row = UITest.BoundsOf(search.Field.Parent!);
+        Assert.AreEqual(new Rect(0, 8, 600, 56), row, "the field row spans the window, 8 dp down");
+        Assert.AreEqual(new Rect(0, 0, 600, 400), UITest.BoundsOf(Surface(ui)), "on a surface that covers the window");
+        Assert.AreEqual(MaterialSearchBarDefaults.HeaderHeight + 1, UITest.BoundsOf(search.Results).Y, 0.5f,
+            "and the results start under the 72 dp row and its divider");
+        Assert.AreEqual(400f, UITest.BoundsOf(search.Results).Bottom, 0.5f, "filling the rest");
+
+        ui.Type("ab");
+        ui.RunUntilIdle();
+        Assert.AreEqual("ab", query, "one editor means no keystroke is dropped crossing the two states");
+
+        search.Collapse();
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+
+        Assert.IsFalse(search.IsExpanded);
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length, "collapsing takes the surface away again");
+        Assert.AreSame(search, search.Field.Parent!.Parent, "and returns the field to the bar");
+        Assert.AreEqual("ab", search.Field.Text, "keeping what was typed");
+    }
+
+    [TestMethod]
+    public void AFullScreenSearchDimsNothingAndDrawsADividerUnderItsField()
+    {
+        // Source: SearchBar.kt, ExpandedFullScreenSearchBar: no scrim anywhere, and HorizontalDivider(colors.dividerColor)
+        // above the content.
+        var state = new MaterialSearchBarState();
+        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")), state);
+        using var ui = UITest.Mount(
+            () => Stack(search).Padding(48).AlignItems(Align.Start).Background(MaterialColors.Surface)
+                .Theme(MaterialTheme.Light),
+            new Size(600, 400));
+        ui.RunUntilIdle();
+        Image page = ui.Capture();
+
+        state.SnapTo(0.5f);
+        ui.RunUntilIdle();
+        Image half = ui.Capture();
+        Rect surface = UITest.BoundsOf(Surface(ui));
+        Assert.IsTrue(surface.Right < 590 && surface.Bottom < 390, "half way, the surface has not reached the far corner");
+        Assert.AreEqual(page[595, 395], half[595, 395], "and the page beside it is not dimmed");
+        Assert.AreEqual(page[595, 5], half[595, 5]);
+
+        state.SnapTo(1f);
+        ui.RunUntilIdle();
+        Image open = ui.Capture();
+        Node divider = ui.FindByTestId("material-search-divider");
+        Assert.AreEqual(new Rect(0, MaterialSearchBarDefaults.HeaderHeight, 600, 1), UITest.BoundsOf(divider),
+            "the divider is a 1 dp line under the 72 dp field row");
+        Assert.IsLessThanOrEqualTo(2, Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Outline)),
+            open[300, (int)MaterialSearchBarDefaults.HeaderHeight]), "in the outline colour");
+        Assert.IsLessThanOrEqualTo(2, Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHigh)),
+            open[595, 395]), "and the surface, in its container colour, now covers the far corner");
+    }
+
+    [TestMethod]
+    public void TheFullScreenSurfaceGrowsWithTheProgress()
+    {
+        AppTheme.ReducesMotion = false;
+        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+        Image page = ui.Capture();
+        float barHeight = UITest.BoundsOf(search).Height;
+
+        search.Expand();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(150));
+        float midway = search.Progress;
+        Node surface = Surface(ui);
+        Assert.IsTrue(midway is > 0.05f and < 0.99f, $"the growth is under way, at {midway}");
+        Assert.AreEqual(barHeight + ((400 - barHeight) * midway), surface.Bounds.Height, 2f,
+            "the surface is as tall as the growth says, so its layout follows every frame of it");
+
+        ui.AdvanceTime(TimeSpan.FromSeconds(3));
+        ui.RunUntilIdle();
+        Image full = ui.Capture();
+        Assert.AreEqual(600f, surface.Bounds.Width, 1f, "and finishes covering the window");
+        Assert.AreEqual(400f, surface.Bounds.Height, 1f);
+        Assert.AreEqual(full[300, 200], full[560, 380], "edge to edge");
+        Assert.AreNotEqual(page[300, 200], full[300, 200], "over the page it replaced");
+    }
+
+    [TestMethod]
+    public void TheExpandedSearchLeadsWithBackAndTheCollapsedBarWithItsGlyphAgain()
+    {
+        AppTheme.ReducesMotion = true;
+        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+        float width = search.Field.Bounds.Width;
+
+        search.Expand();
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.IsTrue(TryDescendant(search.Field.Parent!, out Node? back, "material-search-back"),
+            "the expanded search carries a Back button in its leading slot");
+        ui.Click(back!);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.IsFalse(search.IsExpanded, "which collapses it");
+
+        Assert.AreEqual(52f, search.Field.Bounds.X, 0.5f, "the field is back after the bar's leading slot");
+        Assert.AreEqual(width, search.Field.Bounds.Width, 0.5f, "and back to its own width");
+        Assert.IsTrue(TryDescendant(search, out Node? glyph, "material-search-glyph"), "the bar keeps its leading slot");
+        Assert.IsTrue(glyph!.IsVisible);
+
+        // Source: SearchBar.kt, SearchBarDefaults.inputFieldColors: SearchBarTokens.LeadingIconColor is OnSurface.
+        Image shot = ui.Capture();
+        Pixel ink = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnSurface));
+        Pixel darkest = shot[48, 48];
+        for (int y = 48; y < 104; y++)
+        for (int x = 48; x < 100; x++)
+            if (shot[x, y].R < darkest.R)
+                darkest = shot[x, y];
+        Assert.IsLessThanOrEqualTo(12, Pixel.Distance(ink, darkest), "the glyph is drawn in the slot, in OnSurface");
+    }
+
+    [TestMethod]
+    public void EverySearchBarIsTheSameCollapsedComponent()
     {
         AppTheme.ReducesMotion = true;
         var morph = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
@@ -790,26 +588,30 @@ public sealed class MaterialSearchBarTests
             "Search", static _ => { }, () => Column(Text("One")));
         MaterialTopSearchBarNode top = MaterialUI.TopSearchBar(static () => string.Empty, static _ => { },
             "Search", () => Column(Text("One")));
-        using var ui = UITest.Mount(() => Column(top, morph, docked, gap).Gap(24).Padding(24).Theme(MaterialTheme.Light),
+        using var ui = UITest.Mount(
+            () => Column(top, morph, docked, gap).Gap(24).Padding(24).AlignItems(Align.Start).Theme(MaterialTheme.Light),
             new Size(600, 500));
         ui.RunUntilIdle();
 
-        (string Name, TextEditorNode Field)[] fields =
+        (string Name, Node Bar, TextEditorNode Field)[] bars =
         [
-            ("SearchBar", morph.Field),
-            ("DockedSearchBar", docked.Field),
-            ("DockedSearchBarWithGap", gap.Field),
-            ("TopSearchBar", top.Field),
+            ("SearchBar", morph, morph.Field),
+            ("DockedSearchBar", docked, docked.Field),
+            ("DockedSearchBarWithGap", gap, gap.Field),
         ];
 
-        foreach ((string name, TextEditorNode field) in fields)
+        foreach ((string name, Node bar, TextEditorNode field) in bars)
         {
+            // Source: SearchBar.kt, SearchBarDefaults.InputField: sizeIn(minWidth = SearchBarMinWidth, ...,
+            // minHeight = InputFieldHeight).
+            Assert.AreEqual(new Size(MaterialSearchBarDefaults.MinWidth, MaterialSearchBarDefaults.InputFieldHeight),
+                UITest.BoundsOf(bar).Size, $"{name}, sized by nobody, is 360 by 56");
             Assert.AreEqual(52f, field.Bounds.X, 0.5f, $"{name} starts its field after the same 48 dp slot and 4 dp offset");
-            Assert.AreEqual(MaterialSearchBarDefaults.InputFieldHeight, field.Bounds.Height, 0.5f,
-                $"{name} draws a {MaterialSearchBarDefaults.InputFieldHeight} dp field");
             Assert.AreEqual("Search", field.PlaceholderText, $"{name} shows the same placeholder");
-            Assert.AreEqual(52f, field.Bounds.X, 0.5f, $"{name} starts its field after the same slot");
         }
+
+        Assert.AreEqual(52f, top.Field.Bounds.X, 0.5f, "the app bar's search is the same bar");
+        Assert.AreEqual(MaterialSearchBarDefaults.InputFieldHeight, top.Field.Bounds.Height, 0.5f);
     }
 
     [TestMethod]
@@ -825,7 +627,7 @@ public sealed class MaterialSearchBarTests
         // Rows carrying ink between the bar's top and the field's height: their middle has to be the field's middle.
         int top = 24, field = 56, first = -1, last = -1;
         for (int y = top; y < top + field; y++)
-        for (int x = 60; x < 200; x++)
+        for (int x = 80; x < 200; x++)
             if (shot[x, y].R < 150)
             {
                 if (first < 0)
@@ -841,62 +643,282 @@ public sealed class MaterialSearchBarTests
     }
 
     [TestMethod]
-    public void TheTopSearchBarIsAnAppBarThatOpensTheSearchView()
+    public void TheTopSearchBarIsAnAppBarWhoseBarGrowsOverTheWindow()
     {
         AppTheme.ReducesMotion = true;
-        var top = MaterialUI.TopSearchBar(static () => string.Empty, static _ => { }, "Search",
+        string query = string.Empty;
+        var top = MaterialUI.TopSearchBar(() => query, value => query = value, "Search",
             () => Column(Text("One")), navigation: MaterialUI.TextButton("Back", static () => { }));
         using var ui = UITest.Mount(() => Column(top, Text("Body")).Gap(16).Padding(16).Theme(MaterialTheme.Light),
             new Size(600, 320));
         ui.RunUntilIdle();
 
         Assert.AreEqual(MaterialSearchBarDefaults.InputFieldHeight, top.Field.Bounds.Height, 0.5f,
-            "the field is a search pill in the row, not a table: the bar keeps its own height");
-        Assert.AreEqual(52f, top.Field.Bounds.X, 0.5f, "with the same leading slot as every other search field");
+            "the field is a search bar in the row: the app bar keeps its own height");
         Assert.IsFalse(top.IsExpanded);
+        TextEditorNode field = top.Field;
 
         ui.Click(top.Field);
         ui.RunAnimations();
         ui.RunUntilIdle();
-        Assert.IsTrue(top.IsExpanded, "pressing the field opens the search view");
+        Assert.IsTrue(top.IsExpanded, "pressing the bar expands it");
         Assert.AreEqual(1, ui.Host.OverlayRoots.Length);
+        Assert.AreEqual(new Rect(0, 0, 600, 320), UITest.BoundsOf(Surface(ui)), "over the whole window");
+        Assert.AreSame(field, top.Field, "with the same field");
+        Assert.IsTrue(field.IsFocused);
+        ui.Type("x");
+        Assert.AreEqual("x", query);
 
         ui.Press(NamedKey.Escape);
         ui.RunUntilIdle();
-        Assert.IsFalse(top.IsExpanded, "and Escape closes it");
+        Assert.IsFalse(top.IsExpanded, "and Escape collapses it");
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+    }
+
+    // ---- ExpandedDockedSearchBar ----
+
+    [TestMethod]
+    public void ADockedSearchExpandsOverThePageWhereItsBarStands()
+    {
+        // Source: SearchBar.kt, ExpandedDockedSearchBar and DockedSearchBarLayoutImpl.
+        AppTheme.ReducesMotion = true;
+        Node below = null!;
+        var bar = MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
+            () => Column(MaterialUI.TextButton("One", static () => { }), MaterialUI.TextButton("Two", static () => { })));
+        using UITest ui = UITest.Mount(
+            () => Column(bar, below = Text("Below")).Padding(16).AlignItems(Align.Start).Theme(MaterialTheme.Light),
+            new Size(900, 600));
+        ui.RunUntilIdle();
+
+        Rect collapsed = UITest.BoundsOf(bar);
+        Rect page = UITest.BoundsOf(below);
+        Assert.AreEqual(MaterialSearchBar.DockedHeight, collapsed.Height, 0.5f, "a collapsed docked bar is its field");
+        Assert.AreEqual(MaterialSearchBarDefaults.MinWidth, collapsed.Width, 0.5f);
+
+        bar.Expand();
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.IsTrue(bar.IsExpanded);
+        Assert.AreEqual(collapsed, UITest.BoundsOf(bar), "the bar in the page stays as it was");
+        Assert.AreEqual(page, UITest.BoundsOf(below), "and so does the page under it");
+
+        Rect surface = UITest.BoundsOf(Surface(ui));
+        Assert.AreEqual(collapsed.Origin, surface.Origin, "the expanded surface stands at the bar's top left corner");
+        Assert.AreEqual(collapsed.Width, surface.Width, 0.5f, "with the bar's width");
+        Assert.AreEqual(MaterialSearchBar.ResultsMinHeight, surface.Height, 0.5f,
+            "DockedExpandedTableMinHeight is the least the whole surface is, field included");
+        Assert.AreEqual(new Rect(collapsed.X, collapsed.Y, collapsed.Width, 56), UITest.BoundsOf(bar.Field.Parent!),
+            "its field row keeps the bar's 56 dp, not the full-screen search's 72");
+        Assert.AreEqual(new Rect(collapsed.X, collapsed.Bottom, collapsed.Width, 1), UITest.BoundsOf(bar.Divider),
+            "the divider is directly under it");
+        Assert.AreEqual(collapsed.Bottom + 1, UITest.BoundsOf(bar.Results).Y, 0.5f, "and the results under that");
+
+        ui.Window.Click(new Point(880, 580));
+        ui.RunUntilIdle();
+        Assert.IsFalse(bar.IsExpanded, "a press outside the surface collapses it");
         Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
     }
 
     [TestMethod]
-    public void ClosingTheSearchGivesTheFieldItsOwnWidthBack()
+    public void ADockedSearchTakesAtMostTwoThirdsOfTheWindowFieldIncluded()
     {
         AppTheme.ReducesMotion = true;
-        var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
-            () => Column(Text("One")));
-        using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
+        var bar = MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
+            () => Column(Enumerable.Range(1, 40).Select(index => Text($"Result {index}").MinHeight(36)).ToArray()));
+        using UITest ui = UITest.Mount(() => Column(bar).Padding(16).Theme(MaterialTheme.Light), new Size(900, 600));
         ui.RunUntilIdle();
-        float width = search.Field.Bounds.Width;
+        bar.Expand();
+        ui.RunUntilIdle();
+        Assert.AreEqual(400f, UITest.BoundsOf(Surface(ui)).Height, 0.5f,
+            "DockedExpandedTableMaxHeightScreenRatio bounds the surface, not the results alone");
+        Assert.AreEqual(400f - 56 - 1, UITest.BoundsOf(bar.Results).Height, 0.5f);
+
+        ui.Size = new Size(900, 300);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.RunUntilIdle();
+        Assert.AreEqual(200f, UITest.BoundsOf(Surface(ui)).Height, 0.5f, "and follows the window when it is resized");
+        Assert.IsTrue(bar.Field.IsFocused, "without disturbing the field");
+    }
+
+    [TestMethod]
+    public void ADockedSearchGrowsFromItsBarOnItsSpring()
+    {
+        AppTheme.ReducesMotion = false;
+        var bar = MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
+            () => Column(MaterialUI.TextButton("One", static () => { })), new MaterialSearchBarState());
+        using UITest ui = UITest.Mount(() => Column(bar).Padding(16), new Size(900, 600));
+        ui.RunUntilIdle();
+        bar.Expand();
+
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(60));
+        float midway = UITest.BoundsOf(Surface(ui)).Height;
+        Assert.IsTrue(midway > MaterialSearchBar.DockedHeight && midway < MaterialSearchBar.ResultsMinHeight,
+            $"the surface's height limit grows with the progress, at {midway}");
+        Assert.AreEqual(MaterialSearchBar.DockedHeight, UITest.BoundsOf(bar).Height, 0.5f, "while the bar stays 56 dp");
+        ui.AdvanceTime(TimeSpan.FromSeconds(3));
+        ui.RunUntilIdle();
+        Assert.AreEqual(MaterialSearchBar.ResultsMinHeight, UITest.BoundsOf(Surface(ui)).Height, 1f,
+            "and it settles on the surface's minimum height");
+    }
+
+    // ---- ExpandedDockedSearchBarWithGap ----
+
+    [TestMethod]
+    public void ADropdownSearchOpensUnderItsBarOverAScrim()
+    {
+        // Source: SearchBar.kt, ExpandedDockedSearchBarWithGap, ExpandedDockedSearchBarImpl and DockedSearchBarLayout.
+        AppTheme.ReducesMotion = true;
+        var search = MaterialUI.DockedSearchBarWithGap(static () => "", static _ => { }, "Search", static _ => { },
+            () => Column(Enumerable.Range(1, 30).Select(index => Text($"Result {index}").MinHeight(36)).ToArray()));
+        using UITest ui = UITest.Mount(
+            () => Column(search).Padding(16).AlignItems(Align.Start).Background(MaterialColors.Surface)
+                .Theme(MaterialTheme.Light),
+            new Size(600, 400));
+        ui.RunUntilIdle();
+        Rect bar = UITest.BoundsOf(search);
+        Image page = ui.Capture();
 
         search.Expand();
-        ui.RunAnimations();
         ui.RunUntilIdle();
+        Image open = ui.Capture();
+        Assert.AreEqual(bar, UITest.BoundsOf(search), "the bar stays where it is");
+        Assert.AreEqual(bar, UITest.BoundsOf(search.Field.Parent!), "and the field row stands exactly over it");
+
+        Rect dropdown = UITest.BoundsOf(search.Results);
+        Assert.AreEqual(bar.X, dropdown.X, 0.5f);
+        Assert.AreEqual(bar.Width, dropdown.Width, 0.5f, "the dropdown is as wide as the bar");
+        Assert.AreEqual(bar.Bottom + MaterialSearchBarDefaults.DropdownGap, dropdown.Y, 0.5f, "2 dp under it");
+        Assert.AreEqual(bar.Y + 200, dropdown.Bottom, 0.5f,
+            "and bar, gap and dropdown together take half the window (DockedExpandedWithGapTableMaxHeightScreenRatio)");
+
+        // The scrim: ScrimTokens.ContainerColor at ContainerOpacity (0.32) over the page, everywhere but the search.
+        Pixel scrim = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Scrim));
+        Pixel before = page[590, 390];
+        var expected = new Pixel(
+            (byte)MathF.Round(before.R + ((scrim.R - before.R) * 0.32f)),
+            (byte)MathF.Round(before.G + ((scrim.G - before.G) * 0.32f)),
+            (byte)MathF.Round(before.B + ((scrim.B - before.B) * 0.32f)), 255);
+        Assert.IsLessThanOrEqualTo(3, Pixel.Distance(expected, open[590, 390]), "the page is dimmed by the 32% scrim");
+        Assert.IsLessThanOrEqualTo(2, Pixel.Distance(
+            Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHigh)),
+            open[(int)dropdown.X + 4, (int)dropdown.Y + 40]), "the dropdown is the container colour");
+
+        ui.Window.Click(new Point(590, 390));
+        ui.RunUntilIdle();
+        Assert.IsFalse(search.IsExpanded, "a click on the scrim collapses the search");
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+        Assert.AreEqual(page[590, 390], ui.Capture()[590, 390], "and the scrim goes with it");
+    }
+
+    [TestMethod]
+    public void ADropdownIsAsTallAsItsContentAndFollowsARightToLeftBar()
+    {
+        AppTheme.ReducesMotion = true;
+        bool activated = false;
+        MaterialSearchBarNode search = null!;
+        using UITest ui = UITest.Mount(
+            () => Column(search = MaterialUI.DockedSearchBarWithGap(static () => "", static _ => { }, "Search",
+                    static _ => { }, () => MaterialUI.FilledButton("Open result", () => activated = true)))
+                .Width(300)
+                .Direction(LayoutDirection.RightToLeft)
+                .Padding(12)
+                .Theme(MaterialTheme.Light),
+            new Size(340, 420));
+        ui.RunUntilIdle();
+        Rect bar = UITest.BoundsOf(search);
+
+        search.Expand();
+        ui.RunUntilIdle();
+        Assert.IsTrue(search.Field.IsRightToLeft, "the expanded surface takes the bar's direction");
+        Assert.AreEqual(bar, UITest.BoundsOf(search.Field.Parent!), "and stands over the bar, which is on the right");
+        Rect dropdown = UITest.BoundsOf(search.Results);
+        Assert.AreEqual(bar.X, dropdown.X, 0.5f);
+        Assert.AreEqual(bar.Width, dropdown.Width, 0.5f);
+        Assert.IsTrue(dropdown.Height is > 40 and < 120, $"a short dropdown is as tall as its content ({dropdown.Height})");
+
+        ui.Click(ui.FindAccessible(SemanticRole.Button, "Open result").Node!);
+        Assert.IsTrue(activated);
+        Assert.IsTrue(search.IsExpanded, "activating a caller's result does not collapse the search by itself");
+    }
+
+    [TestMethod]
+    public void ADropdownFadesInAfterItsDelayAndSlidesFromHalfItsHeightAbove()
+    {
+        // Source: SearchBar.kt, AnimationForContentFadeInSpec (100 ms after a 50 ms delay) and DockedSearchBarLayout's
+        // slideIn from (0, -height / 2) once the progress passes 0.1.
+        AppTheme.ReducesMotion = false;
+        var search = MaterialUI.DockedSearchBarWithGap(static () => "", static _ => { }, "Search", static _ => { },
+            () => Column(Enumerable.Range(1, 30).Select(index => Text($"Result {index}").MinHeight(36)).ToArray()));
+        using UITest ui = UITest.Mount(
+            () => Column(search).Padding(16).AlignItems(Align.Start).Background(MaterialColors.PrimaryContainer)
+                .Theme(MaterialTheme.Light),
+            new Size(600, 400));
+        ui.RunUntilIdle();
+        Rect bar = UITest.BoundsOf(search);
+        search.Expand();
+
+        Pixel container = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHigh));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(40));
+        Node clip = search.Results.Parent!;
+        int x = (int)bar.X + 4, y = (int)(bar.Bottom + MaterialSearchBarDefaults.DropdownGap) + 6;
+        Pixel waiting = ui.Capture()[x, y];
+        Assert.IsGreaterThan(20, Pixel.Distance(container, waiting), "inside the 50 ms delay the dropdown has not faded in");
+
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(70));
+        float clipTop = UITest.BoundsOf(clip).Y;
+        Assert.AreEqual(bar.Bottom + MaterialSearchBarDefaults.DropdownGap, clipTop, 0.5f);
+        Assert.IsTrue(UITest.BoundsOf(search.Results).Y < clipTop - 1,
+            "part way in, the results are still above their place, sliding down");
+        Pixel fading = ui.Capture()[x, y];
+        Assert.IsTrue(Pixel.Distance(container, fading) > 2 && Pixel.Distance(waiting, fading) > 2,
+            "and the dropdown is part way through its fade");
+
+        ui.AdvanceTime(TimeSpan.FromSeconds(3));
+        ui.RunUntilIdle();
+        Assert.AreEqual(clipTop, UITest.BoundsOf(search.Results).Y, 0.5f, "they settle in place");
+        Assert.IsLessThanOrEqualTo(2, Pixel.Distance(container, ui.Capture()[x, y]), "fully shown");
+        Assert.AreEqual(1f, search.State.Progress, 0.001f);
+
         search.Collapse();
-        ui.RunAnimations();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(50));
+        Assert.IsGreaterThan(2, Pixel.Distance(container, ui.Capture()[x, y]),
+            "collapsing fades the dropdown out over 100 ms");
+        ui.AdvanceTime(TimeSpan.FromSeconds(3));
         ui.RunUntilIdle();
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+    }
 
-        Assert.AreEqual(52f, search.Field.Bounds.X, 0.5f, "the field is back after the pill's leading slot");
-        Assert.AreEqual(width, search.Field.Bounds.Width, 0.5f,
-            "and back to its own width, rather than squeezed into the slot it sits after");
-        Assert.IsTrue(TryDescendant(search, out Node? glyph, "material-search-glyph"), "the pill keeps its leading slot");
-        Assert.IsTrue(glyph!.IsVisible, "and the search glyph is shown in it again once the bar is closed");
-
-        Image shot = ui.Capture();
-        int slotInk = 0;
-        for (int y = 48; y < 104; y++)
-        for (int x = 48; x < 96; x++)
-            if (shot[x, y].R < 150)
-                slotInk++;
-        Assert.IsTrue(slotInk > 20, $"the glyph is drawn in the slot, found {slotInk} inked pixels");
+    [TestMethod]
+    public void ARapidCollapseAndExpandKeepsTheFieldAndItsQuery()
+    {
+        AppTheme.ReducesMotion = false;
+        string query = string.Empty;
+        MaterialSearchBarNode search = null!;
+        using UITest ui = UITest.Mount(
+            () => Column(search = MaterialUI.DockedSearchBarWithGap(() => query, value => query = value, "Search",
+                    static _ => { },
+                    () => Column(Enumerable.Range(1, 24).Select(index => Text($"Result {index}").MinHeight(32)).ToArray())))
+                .Theme(MaterialTheme.Light),
+            new Size(420, 280));
+        ui.RunUntilIdle();
+        TextEditorNode field = search.Field;
+        search.Expand();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(60));
+        ui.Type("keep me");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(140));
+        Assert.IsTrue(ui.Press(Key.Escape));
+        Assert.IsFalse(search.IsExpanded);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(30));
+        search.Expand();
+        Assert.IsTrue(search.IsExpanded);
+        ui.AdvanceTime(TimeSpan.FromSeconds(3));
+        ui.RunUntilIdle();
+        Assert.IsTrue(field.IsFocused, "a rapid collapse and expand does not replace or blur the field");
+        Assert.AreSame(field, search.Field);
+        Assert.AreEqual("keep me", field.Text);
+        Assert.AreEqual("keep me", query);
+        Assert.AreEqual(1, ui.Host.OverlayRoots.Length);
+        Assert.AreEqual(140f, UITest.BoundsOf(search.Results).Bottom - UITest.BoundsOf(search).Y, 0.5f,
+            "the dropdown settles at the 280 px window's half");
     }
 }
-

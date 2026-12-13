@@ -1,144 +1,66 @@
-using Fuju.Animation;
-using Fuju.Input;
-using Fuju.Platform;
-using Fuju.Styling;
 using static Fuju.UI;
 
 namespace Fuju.Material;
 
-
-/// <summary>A docked Material search field with a bounded, light-dismiss results popup.</summary>
+/// <summary>
+/// The reference's <c>SearchBar</c> with an <c>ExpandedDockedSearchBarWithGap</c>: a bar that stays where it is, with a
+/// dropdown of results opening a small gap under it, over a scrim.
+/// </summary>
 /// <remarks>
-/// Arrow keys keep editing focus in the field while moving an active focus indication through eligible results.
-/// When the results are open, the first press on the clear button dismisses the popup. A second press clears the query.
+/// Source: SearchBar.kt, ExpandedDockedSearchBarWithGap and DockedSearchBarLayout: a window-wide popup draws
+/// SearchBarDefaults.dockedDropdownScrimColor at the expansion's progress, and a press on it collapses the search; the
+/// field keeps its own container, and the dropdown, 2 dp under it and cornered 12 dp, fades on a short tween while its
+/// content slides in from half its height above. The bar and its dropdown together take at most half the window. It runs
+/// on the springs of <c>rememberSearchBarWithGapState</c>: the default spatial one out, the fast one back.
 /// </remarks>
 public sealed class MaterialSearchBarNode : Layout
 {
-    private static readonly Motion ResultsFadeIn = new(MaterialMotion.Long4, MaterialMotion.EmphasizedDecelerate);
-    private static readonly Motion ResultsFadeOut = new(MaterialMotion.Medium3, Easing.CubicBezier(0, 1, 0, 1)); // Source: SearchBar.kt, AnimationExitEasing.
-    private static readonly WindowExtensionSlot<SearchWindowResizeExtension> s_resizeExtension = new();
-
-    private readonly Action<string> _onQueryChanged;
-    private readonly Action<string> _onSubmit;
-    private readonly Func<Node> _results;
-    private readonly Signal<bool> _expanded = new(false);
-    private readonly MaterialSearchBarState? _state;
-    private readonly Signal<string> _boundQuery;
-    private MaterialSearchResultsViewport? _resultsViewport;
-    private Node? _activeResult;
-    private bool _pushing;
+    private readonly MaterialSearchExpansion _search;
 
     internal MaterialSearchBarNode(Func<string> query, Action<string> onQueryChanged, string name, Action<string> onSubmit,
         Func<Node> results, MaterialSearchBarState? state = null)
     {
-        _state = state;
-        _onQueryChanged = onQueryChanged;
-        _onSubmit = onSubmit;
-        _results = results;
-        // SearchBarDefaults.InputField leads with the search glyph inside its own surface: the bar draws the pill and the
-        // field lies flat in it, so the glyph and the text share one surface rather than the glyph floating beside a pill.
-        Field = MaterialSearchField.CreateFlat(query, OnFieldChanged, name);
-        Field.OnFocusChanged(OnFocusChanged);
-        Field.OnControlKeyDown(OnKeyDown, first: true);
-        Positional = new MaterialSearchPill(MaterialSearchPill.CreateLead(), Field).TestId("material-search-field");
+        ArgumentNullException.ThrowIfNull(onSubmit);
+        ArgumentNullException.ThrowIfNull(results);
+        _search = new MaterialSearchExpansion(MaterialSearchForm.DockedWithGap, query, onQueryChanged, name, onSubmit,
+            results(), state, hasBar: true, "material-search-dropdown-results");
+        Positional = _search.Pill!.TestId("material-search-field");
         AddChild(Positional);
-        _boundQuery = new Signal<string>(query() ?? string.Empty);
-        Binding<string>.Start(this, query, static (node, value) => ((MaterialSearchBarNode)node).SetBoundQuery(value));
-
-        Popup = ShowPopup(() => _expanded.Value, () =>
-        {
-            _resultsViewport = new MaterialSearchResultsViewport(this,
-                ScrollView(Column(_results())
-                    .Padding(MaterialSearchBarDefaults.ResultsInset)
-                    .AlignItems(Align.Stretch))
-                .ScrollBars(true)
-                .Focusable(false)
-                .Background(MaterialSearchBarDefaults.ContainerColor)
-                .Foreground(MaterialSearchBarDefaults.InputTextColor)
-                .CornerRadius(MaterialSearchBarDefaults.DropdownCorner));
-            return _resultsViewport
-            // Source: SearchBar.kt, DockedEnterTransition and DockedExitTransition. The viewport animates size;
-            // the popup's own style supplies the paired fade while preserving native placement/light-dismiss.
-            .Enter(static style => style.Opacity(0))
-            .EnterTiming(StyleProperties.Opacity, ResultsFadeIn, MaterialMotion.Short2)
-            .Exit(static style => style.Opacity(0))
-            .ExitTiming(StyleProperties.Opacity, ResultsFadeOut, MaterialMotion.Short2);
-        }, new PopupOptions
-        {
-            Anchor = Positional,
-            Direction = PopupDirection.Below,
-            Align = PopupAlign.Start,
-            Gap = MaterialSearchBarDefaults.DropdownGap,
-            MatchesAnchorWidth = true,
-            // The results viewport applies the pinned screen-height ratio against its owning window.
-            MaxSize = new Size(float.PositiveInfinity, float.PositiveInfinity),
-            Adjustments = PopupAdjustments.All,
-            LightDismiss = true,
-            TakesKeyboard = false,
-            Dismissed = Collapse,
-        });
-        AttachFragment(Popup);
     }
 
-    /// <summary>The Fuju single-line text editor used for query input.</summary>
-    public TextEditorNode Field { get; }
+    /// <summary>The search editor, the same node whether the search is collapsed or expanded.</summary>
+    public TextEditorNode Field => _search.Field;
 
-    /// <summary>The surface the field sits in: the pill a dropdown anchors to.</summary>
+    /// <summary>The collapsed bar, which the dropdown opens under.</summary>
     public Node Positional { get; }
 
-    /// <summary>The anchored expanded results popup.</summary>
-    public PopupNode Popup { get; }
+    /// <summary>The results the dropdown shows.</summary>
+    public ScrollViewNode Results => _search.Results;
 
-    /// <summary>Whether the results popup is expanded.</summary>
-    public bool IsExpanded => _expanded.Value;
+    /// <summary>The search's expansion, which the caller may drive.</summary>
+    public MaterialSearchBarState State => _search.State;
+
+    /// <summary>Whether the search is expanded, or expanding.</summary>
+    public bool IsExpanded => _search.IsExpanded;
+
+    /// <summary>Expands the search, if it is enabled and in a window.</summary>
+    public void Expand() => _search.Expand();
+
+    /// <summary>Collapses it to its bar.</summary>
+    public void Collapse() => _search.Collapse();
+
+    /// <summary>Empties the query, telling the caller.</summary>
+    public void ClearQuery() => _search.ClearQuery();
 
     /// <inheritdoc/>
     protected override void OnMount()
     {
-        WindowHost?.GetOrCreateExtension(s_resizeExtension, static () => new SearchWindowResizeExtension()).Add(this);
-        if (_state is { } driven)
-        {
-            driven.TargetChanged += OnTargetChanged;
-            _expanded.Value = driven.TargetValue == MaterialSearchBarValue.Expanded;
-            _resultsViewport?.SetExpanded(_expanded.Value);
-        }
+        if (WindowHost is { } host)
+            _search.Attach(host);
     }
 
-    /// <summary>Follows the state the caller drives the bar with.</summary>
-    private void OnTargetChanged(bool expanded)
-    {
-        _expanded.Value = expanded;
-        _resultsViewport?.SetExpanded(expanded);
-    }
-
-    /// <summary>Expands the results surface when the field is focused.</summary>
-    public void Expand()
-    {
-        if (IsEffectivelyEnabled && IsMounted)
-        {
-            _expanded.Value = true;
-            _resultsViewport?.SetExpanded(true);
-        }
-    }
-
-    /// <summary>Collapses the results surface without changing the query.</summary>
-    public void Collapse()
-    {
-        _activeResult = null;
-        _expanded.Value = false;
-        _resultsViewport?.SetExpanded(false);
-    }
-
-    /// <summary>Clears the query and notifies the caller that owns it.</summary>
-    public void ClearQuery()
-    {
-        _boundQuery.Value = string.Empty;
-        _onQueryChanged(string.Empty);
-        _pushing = true;
-        Field.Text = string.Empty;
-        _pushing = false;
-        _expanded.Value = IsEffectivelyEnabled && IsFieldFocused;
-    }
+    /// <inheritdoc/>
+    protected override void OnUnmount() => _search.Detach();
 
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
@@ -146,130 +68,5 @@ public sealed class MaterialSearchBarNode : Layout
         Size size = children[0].Measure(constraints);
         children[0].Place(0, 0);
         return constraints.Constrain(size);
-    }
-
-    /// <inheritdoc/>
-    protected override void OnUnmount()
-    {
-        if (_state is { } driven)
-            driven.TargetChanged -= OnTargetChanged;
-        Collapse();
-        WindowHost?.GetExtension(s_resizeExtension)?.Remove(this);
-    }
-
-    private void OwnerResized(Size size) => _resultsViewport?.RetargetOwnerHeight(size.Height);
-
-    /// <summary>Tells a caller-driven state how far the bar has drawn itself.</summary>
-    internal void ReportProgress(float progress) => _state?.Advance(progress);
-
-    private void OnFieldChanged(string value)
-    {
-        if (_pushing)
-            return;
-        _boundQuery.Value = value;
-        _onQueryChanged(value);
-        _expanded.Value = IsEffectivelyEnabled && IsFieldFocused;
-        _resultsViewport?.SetExpanded(_expanded.Value);
-    }
-
-    private bool IsFieldFocused => Field.IsFocused;
-
-    private void OnFocusChanged(bool focused)
-    {
-        if (focused)
-        {
-            if (_state is { } driven)
-            {
-                driven.Expand();
-                return;
-            }
-
-            Expand();
-        }
-        // Moving keyboard focus into a result control must leave the anchored surface open. The popup itself
-        // light-dismisses when focus leaves its owning window or the user presses Escape.
-    }
-
-    private void SetBoundQuery(string? value)
-    {
-        string next = value ?? string.Empty;
-        if (string.Equals(next, _boundQuery.Peek(), StringComparison.Ordinal) && string.Equals(next, Field.Text, StringComparison.Ordinal))
-            return;
-        _boundQuery.Value = next;
-        _pushing = true;
-        Field.Text = next;
-        _pushing = false;
-    }
-
-    private void OnKeyDown(KeyEventArgs e)
-    {
-        if (e.Kind != KeyEventKind.Down || e.Handled || Field.IsComposing)
-            return;
-        if (e.Key.Named == NamedKey.Escape && _expanded.Value)
-        {
-            if (_state is { } driven)
-                driven.Collapse();
-            else
-                Collapse();
-            e.Handled = true;
-        }
-        else if (_expanded.Value && e.Key.Named is NamedKey.ArrowDown or NamedKey.ArrowUp)
-        {
-            MoveActiveResult(e.Key.Named == NamedKey.ArrowDown ? 1 : -1);
-            e.Handled = true;
-        }
-        else if (e.Key.Named == NamedKey.Enter)
-        {
-            if (CurrentActiveResult()?.InvokeClick() != true)
-            {
-                _onSubmit(Field.Text);
-                Collapse();
-            }
-            e.Handled = true;
-        }
-    }
-
-    /// <summary>Moves the arrow keys through the popup's rows, wrapping at either end, as the siblings do.</summary>
-    private void MoveActiveResult(int step)
-    {
-        if (Popup.Popup?.Root is { } root)
-            _activeResult = MaterialSearchField.Move(_activeResult, step, root, node => Scroller.BringIntoView(node));
-    }
-
-    /// <summary>The row Enter would invoke: one still mounted under the popup, or nothing.</summary>
-    private Node? CurrentActiveResult()
-    {
-        if (!_expanded.Value || Popup.Popup?.Root is not { } root)
-        {
-            _activeResult = null;
-            return null;
-        }
-
-        if (!MaterialSearchField.Contains(_activeResult, root))
-        {
-            _activeResult = null;
-            return null;
-        }
-
-        return _activeResult;
-    }
-
-    private sealed class SearchWindowResizeExtension : WindowExtension
-    {
-        private readonly List<MaterialSearchBarNode> _searchBars = [];
-
-        internal void Add(MaterialSearchBarNode searchBar)
-        {
-            if (!_searchBars.Contains(searchBar))
-                _searchBars.Add(searchBar);
-        }
-
-        internal void Remove(MaterialSearchBarNode searchBar) => _searchBars.Remove(searchBar);
-
-        public override void OnResized(Size size)
-        {
-            foreach (MaterialSearchBarNode searchBar in _searchBars)
-                searchBar.OwnerResized(size);
-        }
     }
 }

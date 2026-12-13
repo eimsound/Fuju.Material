@@ -3,67 +3,56 @@ using static Fuju.UI;
 namespace Fuju.Material;
 
 /// <summary>
-/// The reference's <c>TopSearchBar</c>: a search field in an app bar row, with the bar's navigation and actions beside it.
-/// It is an app bar, not a dropdown — pressing the field opens the search view over the window and closing it returns the
-/// page, which is what <c>TopSearchBar</c> does in SearchBar.kt.
+/// A search bar in an app bar row, with the bar's navigation and actions beside it, which is the reference's
+/// <c>AppBarWithSearch</c> (its <c>TopSearchBar</c> is the same thing under a deprecated name) with an
+/// <c>ExpandedFullScreenSearchBar</c>: the bar's surface grows from where it stands in the row until it covers the window.
 /// </summary>
 /// <remarks>
-/// Ours: the pinned source's <c>TopSearchBar</c> is an app bar whose expanded state is the full-screen search view; this
-/// class keeps the row and opens that same view, so the field never carries a table of its own inside the bar.
+/// The bar in the row behaves as every collapsed search bar does: a press, Down, typing, or focus that did not arrive by
+/// keyboard expands it. Ours: the row is this package's search app bar, which has no scroll behaviour of its own.
 /// </remarks>
 public sealed class MaterialTopSearchBarNode : Layout
 {
-    private readonly Func<string> _query;
-    private readonly Action<string> _onQueryChanged;
-    private readonly Func<Node> _results;
-    private readonly Node _row;
-    private MaterialFullScreenSearchSession? _session;
+    private readonly MaterialSearchExpansion _search;
 
     internal MaterialTopSearchBarNode(Func<string> query, Action<string> onQueryChanged, string accessibleName,
         Func<Node> results, Node? navigation, Node? actions)
     {
-        ArgumentNullException.ThrowIfNull(query);
-        ArgumentNullException.ThrowIfNull(onQueryChanged);
-        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
         ArgumentNullException.ThrowIfNull(results);
-        _query = query;
-        _onQueryChanged = onQueryChanged;
-        _results = results;
-        Field = MaterialSearchField.CreateFlat(query, onQueryChanged, accessibleName);
-        // Opening on the release, not the press: the press is what focuses the field, and taking the focus into the search
-        // view while it is still being handed to the field would leave Escape reaching the page instead of the view.
-        Field.OnPointerReleased(_ => Open());
-        // The same pill a closed search bar draws, in the app bar's own search slot.
-        _row = MaterialAppBar.Search(new MaterialSearchPill(MaterialSearchPill.CreateLead(), Field),
-            navigation, actions, accessibleName + " app bar");
-        AddChild(_row);
+        _search = new MaterialSearchExpansion(MaterialSearchForm.FullScreen, query, onQueryChanged, accessibleName,
+            onSubmit: null, new MaterialSearchResults(query, results), state: null, hasBar: true,
+            "material-full-screen-search-results");
+        _search.Overlay.TestId("material-full-screen-search");
+        AddChild(MaterialAppBar.Search(_search.Pill!, navigation, actions, accessibleName + " app bar"));
     }
 
-    /// <summary>The search editor in the app bar's row.</summary>
-    public TextEditorNode Field { get; }
+    /// <summary>The search editor, the same node in the app bar's row and in the expanded search.</summary>
+    public TextEditorNode Field => _search.Field;
 
-    /// <summary>Whether the search view it opened is up.</summary>
-    public bool IsExpanded => _session is { IsOpen: true };
+    /// <summary>The results the expanded search shows.</summary>
+    public ScrollViewNode Results => _search.Results;
 
-    /// <summary>Opens the search view this bar shows its results in.</summary>
-    public void Expand() => Open();
+    /// <summary>The search's expansion, which the caller may drive.</summary>
+    public MaterialSearchBarState State => _search.State;
 
-    /// <summary>Closes it, returning the page.</summary>
-    public void Collapse() => _session?.Close();
+    /// <summary>Whether the search is expanded, or expanding.</summary>
+    public bool IsExpanded => _search.IsExpanded;
 
-    private void Open()
+    /// <summary>Expands the search over the window.</summary>
+    public void Expand() => _search.Expand();
+
+    /// <summary>Collapses it, returning the page.</summary>
+    public void Collapse() => _search.Collapse();
+
+    /// <inheritdoc/>
+    protected override void OnMount()
     {
-        if (_session is { IsOpen: true } || WindowHost is not { } host)
-            return;
-        _session = MaterialFullScreenSearch.Show(host, _query, _onQueryChanged, _results);
+        if (WindowHost is { } host)
+            _search.Attach(host);
     }
 
     /// <inheritdoc/>
-    protected override void OnUnmount()
-    {
-        _session?.Close();
-        _session = null;
-    }
+    protected override void OnUnmount() => _search.Detach();
 
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)

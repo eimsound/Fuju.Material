@@ -1,38 +1,43 @@
+using Fuju.Graphics;
 using static Fuju.UI;
 
 namespace Fuju.Material;
 
 /// <summary>
-/// The header a search shows above its results: SearchBar.kt's expanded search leads with Back — which dismisses it — and
-/// its height is <c>SearchViewTokens.FullScreenHeaderContainerHeight</c>, 72 dp, taller than the 56 dp field it holds.
+/// The field row of an expanded search: a 48 dp leading slot and the field beside it, laid out as the collapsed bar lays
+/// them out so nothing jumps as the field moves from one to the other.
 /// </summary>
 /// <remarks>
-/// The same header serves a search that fills the window and one docked on a surface: only where the results go differs.
-/// While a bar is closed its leading slot shows the search glyph instead, which is the icon SearchBarDefaults.InputField
-/// draws; the slot keeps its 48 dp width either way.
+/// Ours: the leading slot. The reference's <c>SearchBarDefaults.InputField</c> takes whatever leading icon its caller
+/// passes; this package has no slot for one, so it shows what the reference's samples pass: the search glyph while the bar
+/// is collapsing or collapsed, and a Back button, which collapses it, while it is expanded.
 /// </remarks>
-internal static class MaterialSearchHeader
+internal sealed class MaterialSearchHeader : Layout
 {
-    /// <summary>
-    /// Builds the header around a field: the search glyph while <paramref name="expanded"/> is false, Back while it is
-    /// true, and the field growing beside it.
-    /// </summary>
-    /// <param name="field">The search editor, which the header lays out after its leading slot.</param>
-    /// <param name="expanded">Whether the search is open; tracked.</param>
+    private readonly Node _lead;
+    private readonly bool _paintsContainer;
+    private Node? _field;
+
+    /// <summary>Creates the row.</summary>
+    /// <param name="expanded">Whether the search is heading for expanded; tracked.</param>
     /// <param name="onBack">What Back does.</param>
-    internal static Node Create(TextEditorNode field, Func<bool> expanded, Action onBack)
+    /// <param name="paintsContainer">
+    /// Whether the row draws the field's own container, as it does where the expanded surface is not the field's
+    /// background: over a contained search's lower surface, and above a dropdown.
+    /// </param>
+    internal MaterialSearchHeader(Func<bool> expanded, Action onBack, bool paintsContainer)
     {
-        ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(expanded);
         ArgumentNullException.ThrowIfNull(onBack);
+        _paintsContainer = paintsContainer;
 
-        // The slot and both of its occupants fill the header's height, so the glyph is centred in whatever height the
-        // header has — 56 closed, 72 open — instead of in a slot of its own smaller height.
         Node search = Stack(Icon(Glyphs.Search).Width(24).Height(24)).Width(MaterialSearchBarDefaults.IconSlot)
-            .AlignItems(Align.Center).AlignSelf(Align.Stretch).AccessibilityHidden();
+            .AlignItems(Align.Center).AlignSelf(Align.Stretch)
+            .Foreground(MaterialSearchBarDefaults.LeadingIconColor).AccessibilityHidden();
         Node back = MaterialIconButton.Standard("Back", Glyphs.Back, onBack).AlignSelf(Align.Center)
             .TestId("material-search-back");
-        StackLayout lead = Stack(search, back).Width(MaterialSearchBarDefaults.IconSlot).AlignItems(Align.Center).AlignSelf(Align.Stretch);
+        StackLayout lead = Stack(search, back).Width(MaterialSearchBarDefaults.IconSlot).AlignItems(Align.Center)
+            .AlignSelf(Align.Stretch);
         // The slot keeps its width as the icon swaps, so the field's text does not jump when the search opens.
         Binding<bool>.Start(lead, expanded, static (node, open) =>
         {
@@ -40,11 +45,50 @@ internal static class MaterialSearchHeader
             stack.Children[0].IsVisible = !open;
             stack.Children[1].IsVisible = open;
         });
+        _lead = lead;
+        AddChild(lead);
+    }
 
-        // No vertical padding: the field's own height is the header's while it is closed, and the caller's tight height is
-        // FullScreenHeaderContainerHeight once it is open.
-        // Source: SearchBar.kt, SearchBarLayout: the input field is measured at the collapsed height (56) and placed inside
-        // the surface with the vertical padding that grows with the expansion, the leading icon's slot beside it.
-        return new MaterialSearchHeaderLayout(lead, field);
+    /// <summary>Takes the field into the row.</summary>
+    internal void Take(Node field)
+    {
+        if (ReferenceEquals(_field, field))
+            return;
+        _field = field;
+        AddChild(field);
+        InvalidateLayout();
+    }
+
+    /// <summary>Lets the field go, so the collapsed bar can have it back.</summary>
+    internal void Release()
+    {
+        if (_field is not { } field)
+            return;
+        _field = null;
+        if (field.Parent == this)
+            Detach(field);
+        ReplaceChildren([_lead]);
+    }
+
+    /// <inheritdoc/>
+    protected override void PaintContent(PaintContext context)
+    {
+        if (!_paintsContainer || Bounds.Width <= 0 || Bounds.Height <= 0)
+            return;
+        // Source: SearchBar.kt, DockedSearchBarLayout (the input field's own background in searchBarShape when there is a
+        // dropdown) and SearchBarDefaults.containedColors (the input field keeps collapsedContainedSearchBarColor).
+        context.FillQuad(new Rect(0, 0, Bounds.Width, Bounds.Height),
+            context.Theme.Get(MaterialSearchBarDefaults.ContainerColor), default, default,
+            new CornerRadii(MaterialSearchBarDefaults.DockedCorner));
+    }
+
+    /// <inheritdoc/>
+    protected override Size Arrange(LayoutChildren children, Constraints constraints)
+    {
+        Size size = constraints.Constrain(new Size(
+            constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSearchBarDefaults.MinWidth,
+            MaterialSearchBarDefaults.InputFieldHeight));
+        MaterialSearchLayout.Place(children, size, _lead);
+        return size;
     }
 }

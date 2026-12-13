@@ -3,36 +3,36 @@ using static Fuju.UI;
 namespace Fuju.Material;
 
 /// <summary>
-/// Material 3's search, in the four forms the reference offers: a bar in the page that grows into a search view
-/// (<see cref="SearchBar"/>), one that stays put with its table in its own container (<see cref="DockedSearchBar"/>), one
-/// whose table hangs beneath it (<see cref="DockedSearchBarWithGap"/>), and a field in an app bar row
-/// (<see cref="TopSearchBar"/>).
+/// Material 3's search, in the forms of SearchBar.kt's state-driven API: a collapsed bar and one of its expanded
+/// surfaces. <see cref="SearchBar"/> grows over the window, <see cref="DockedSearchBar"/> grows downward where it stands,
+/// <see cref="DockedSearchBarWithGap"/> opens a dropdown under itself, and <see cref="TopSearchBar"/> is the bar in an
+/// app bar row.
 /// </summary>
 public static class MaterialSearchBar
 {
-    /// <summary>
-    /// The height of a docked bar while it is collapsed, from SearchBarTokens.ContainerHeight: only its field.
-    /// </summary>
+    /// <summary>The height of a collapsed bar, from SearchBarTokens.ContainerHeight; a docked search's field keeps it.</summary>
     public const float DockedHeight = MaterialSearchBarDefaults.InputFieldHeight;
 
     /// <summary>
-    /// The height of a search's header while it is open, from SearchViewTokens.FullScreenHeaderContainerHeight: a docked
-    /// bar's grows to it as it opens, and an expanded search keeps it.
+    /// The height of a full-screen search's field row once expanded, SearchViewTokens.FullScreenHeaderContainerHeight: the
+    /// field and SearchBarVerticalPadding above and below it.
     /// </summary>
     public const float HeaderHeight = MaterialSearchBarDefaults.HeaderHeight;
 
-    /// <summary>The shortest a search bar's results table gets, from SearchBar.kt's DockedExpandedTableMinHeight.</summary>
+    /// <summary>
+    /// The shortest an expanded docked search is, field included, from SearchBar.kt's DockedExpandedTableMinHeight.
+    /// </summary>
     public const float ResultsMinHeight = MaterialSearchBarDefaults.ResultsMinHeight;
 
     /// <summary>
-    /// Creates the reference's <c>SearchBar</c>: a field in the page that grows into a search view filling the window, one
-    /// field node throughout, and shrinks back to itself when it closes.
+    /// Creates the reference's <c>SearchBar</c> with an <c>ExpandedFullScreenSearchBar</c>: a bar in the page whose
+    /// surface grows until it covers the window, one field node throughout, and shrinks back when it collapses.
     /// </summary>
     /// <param name="query">The current query.</param>
     /// <param name="onQueryChanged">Receives each edited query.</param>
     /// <param name="accessibleName">The field's accessible name.</param>
-    /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
-    /// <param name="results">Builds the results the search view shows.</param>
+    /// <param name="onSubmit">Receives the query when Enter is pressed in the field; collapsing is the caller's to do.</param>
+    /// <param name="results">Builds the results the expanded search shows.</param>
     /// <param name="state">The search's expansion, if the caller drives it.</param>
     internal static MaterialSearchBarMorphNode SearchBar(
         Func<string> query,
@@ -44,13 +44,14 @@ public static class MaterialSearchBar
         new(query, onQueryChanged, accessibleName, onSubmit, results, state);
 
     /// <summary>
-    /// Creates the reference's <c>DockedSearchBar</c>: the field, a divider and a bounded results table in one container.
+    /// Creates the reference's <c>SearchBar</c> with an <c>ExpandedDockedSearchBar</c>: a bar that stays where it is and
+    /// whose surface grows downward over the page, with a divider and the results under the field.
     /// </summary>
     /// <param name="query">The current query.</param>
     /// <param name="onQueryChanged">Receives each edited query.</param>
     /// <param name="accessibleName">The field's accessible name.</param>
-    /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
-    /// <param name="results">Builds the table's rows; the arrow keys move through their tab stops.</param>
+    /// <param name="onSubmit">Receives the query when Enter is pressed in the field; collapsing is the caller's to do.</param>
+    /// <param name="results">Builds the results; Down moves from the field through their tab stops.</param>
     /// <param name="state">The bar's expansion, if the caller drives it.</param>
     internal static MaterialDockedSearchBarNode DockedSearchBar(
         Func<string> query,
@@ -62,14 +63,14 @@ public static class MaterialSearchBar
         Docked(query, onQueryChanged, accessibleName, onSubmit, results, state);
 
     /// <summary>
-    /// Creates the reference's docked dropdown, <c>ExpandedDockedSearchBarWithGap</c>: the field with its own surface and a
-    /// table hanging <see cref="MaterialSearchBarDefaults.DropdownGap"/> below it.
+    /// Creates the reference's <c>SearchBar</c> with an <c>ExpandedDockedSearchBarWithGap</c>: a bar that stays where it
+    /// is, with a dropdown of results <see cref="MaterialSearchBarDefaults.DropdownGap"/> under it, over a scrim.
     /// </summary>
     /// <param name="query">The current query.</param>
     /// <param name="onQueryChanged">Receives each edited query.</param>
     /// <param name="accessibleName">The field's accessible name.</param>
-    /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
-    /// <param name="results">Builds the dropdown's rows.</param>
+    /// <param name="onSubmit">Receives the query when Enter is pressed in the field; collapsing is the caller's to do.</param>
+    /// <param name="results">Builds the dropdown's results.</param>
     /// <param name="state">The bar's expansion, if the caller drives it.</param>
     internal static MaterialSearchBarNode DockedSearchBarWithGap(
         Func<string> query,
@@ -88,13 +89,14 @@ public static class MaterialSearchBar
     }
 
     /// <summary>
-    /// Creates the reference's <c>TopSearchBar</c>: a search field in an app bar row, with the bar's navigation and actions
-    /// beside it. Pressing the field opens the search view the results are shown in.
+    /// Creates the reference's <c>AppBarWithSearch</c> (<c>TopSearchBar</c> is its deprecated name) with an
+    /// <c>ExpandedFullScreenSearchBar</c>: a search bar in an app bar row, with the bar's navigation and actions beside
+    /// it, whose surface grows over the window when it expands.
     /// </summary>
     /// <param name="query">The current query.</param>
     /// <param name="onQueryChanged">Receives each edited query.</param>
     /// <param name="accessibleName">The field's accessible name.</param>
-    /// <param name="results">Builds the results the search view shows.</param>
+    /// <param name="results">Builds the results the expanded search shows.</param>
     /// <param name="navigation">The app bar's leading slot, or <see langword="null"/>.</param>
     /// <param name="actions">The app bar's trailing slot, or <see langword="null"/>.</param>
     internal static MaterialTopSearchBarNode TopSearchBar(
@@ -107,14 +109,13 @@ public static class MaterialSearchBar
         new(query, onQueryChanged, accessibleName, results, navigation, actions);
 
     /// <summary>
-    /// Creates the single-surface docked search bar: the field, a divider and a bounded results table in one container,
-    /// which is SearchBar.kt's <c>DockedSearchBar</c>.
+    /// Creates the docked search bar: <see cref="DockedSearchBar"/> under its earlier name.
     /// </summary>
     /// <param name="query">The current query.</param>
     /// <param name="onQueryChanged">Receives each edited query.</param>
     /// <param name="accessibleName">The field's accessible name.</param>
-    /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
-    /// <param name="results">Builds the table's rows; the arrow keys move through their tab stops.</param>
+    /// <param name="onSubmit">Receives the query when Enter is pressed in the field; collapsing is the caller's to do.</param>
+    /// <param name="results">Builds the results; Down moves from the field through their tab stops.</param>
     /// <param name="state">The bar's expansion, if the caller drives it.</param>
     internal static MaterialDockedSearchBarNode Docked(
         Func<string> query,

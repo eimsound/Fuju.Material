@@ -103,14 +103,14 @@ public static partial class MaterialUI
         MaterialExposedDropdownMenu.Create(variant, selectedIndex, onSelected, options, label, name, testId);
 
     /// <summary>
-    /// Creates the reference's <c>SearchBar</c>: a field in the page that grows into a search view filling the window, one
-    /// field node throughout, and shrinks back to itself when it closes.
+    /// Creates the reference's <c>SearchBar</c> with an <c>ExpandedFullScreenSearchBar</c>: a bar in the page whose
+    /// surface grows until it covers the window, one field node throughout, and shrinks back when it collapses.
     /// </summary>
     /// <param name="query">The current query.</param>
     /// <param name="onQueryChanged">Receives each edited query.</param>
     /// <param name="accessibleName">The field's accessible name.</param>
-    /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
-    /// <param name="results">Builds the results the search view shows.</param>
+    /// <param name="onSubmit">Receives the query when Enter is pressed in the field; collapsing is the caller's to do.</param>
+    /// <param name="results">Builds the results the expanded search shows.</param>
     /// <param name="state">The search's expansion, if the caller drives it.</param>
     public static MaterialSearchBarMorphNode SearchBar(
         Func<string> query,
@@ -122,13 +122,14 @@ public static partial class MaterialUI
         MaterialSearchBar.SearchBar(query, onQueryChanged, accessibleName, onSubmit, results, state);
 
     /// <summary>
-    /// Creates the reference's <c>DockedSearchBar</c>: the field, a divider and a bounded results table in one container.
+    /// Creates the reference's <c>SearchBar</c> with an <c>ExpandedDockedSearchBar</c>: a bar that stays where it is and
+    /// whose surface grows downward over the page, with a divider and the results under the field.
     /// </summary>
     /// <param name="query">The current query.</param>
     /// <param name="onQueryChanged">Receives each edited query.</param>
     /// <param name="accessibleName">The field's accessible name.</param>
-    /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
-    /// <param name="results">Builds the table's rows; the arrow keys move through their tab stops.</param>
+    /// <param name="onSubmit">Receives the query when Enter is pressed in the field; collapsing is the caller's to do.</param>
+    /// <param name="results">Builds the results; Down moves from the field through their tab stops.</param>
     /// <param name="state">The bar's expansion, if the caller drives it.</param>
     public static MaterialDockedSearchBarNode DockedSearchBar(
         Func<string> query,
@@ -140,14 +141,14 @@ public static partial class MaterialUI
         MaterialSearchBar.DockedSearchBar(query, onQueryChanged, accessibleName, onSubmit, results, state);
 
     /// <summary>
-    /// Creates the reference's docked dropdown, <c>ExpandedDockedSearchBarWithGap</c>: the field with its own surface and a
-    /// table hanging <see cref="MaterialSearchBarDefaults.DropdownGap"/> below it.
+    /// Creates the reference's <c>SearchBar</c> with an <c>ExpandedDockedSearchBarWithGap</c>: a bar that stays where it
+    /// is, with a dropdown of results <see cref="MaterialSearchBarDefaults.DropdownGap"/> under it, over a scrim.
     /// </summary>
     /// <param name="query">The current query.</param>
     /// <param name="onQueryChanged">Receives each edited query.</param>
     /// <param name="accessibleName">The field's accessible name.</param>
-    /// <param name="onSubmit">Receives the query when Enter is pressed.</param>
-    /// <param name="results">Builds the dropdown's rows.</param>
+    /// <param name="onSubmit">Receives the query when Enter is pressed in the field; collapsing is the caller's to do.</param>
+    /// <param name="results">Builds the dropdown's results.</param>
     /// <param name="state">The bar's expansion, if the caller drives it.</param>
     public static MaterialSearchBarNode DockedSearchBarWithGap(
         Func<string> query,
@@ -159,13 +160,14 @@ public static partial class MaterialUI
         MaterialSearchBar.DockedSearchBarWithGap(query, onQueryChanged, accessibleName, onSubmit, results, state);
 
     /// <summary>
-    /// Creates the reference's <c>TopSearchBar</c>: a search field in an app bar row, with the bar's navigation and actions
-    /// beside it. Pressing the field opens the search view the results are shown in.
+    /// Creates the reference's <c>AppBarWithSearch</c> (<c>TopSearchBar</c> is its deprecated name) with an
+    /// <c>ExpandedFullScreenSearchBar</c>: a search bar in an app bar row, with the bar's navigation and actions beside
+    /// it, whose surface grows over the window when it expands.
     /// </summary>
     /// <param name="query">The current query.</param>
     /// <param name="onQueryChanged">Receives each edited query.</param>
     /// <param name="accessibleName">The field's accessible name.</param>
-    /// <param name="results">Builds the results the search view shows.</param>
+    /// <param name="results">Builds the results the expanded search shows.</param>
     /// <param name="navigation">The app bar's leading slot, or <see langword="null"/>.</param>
     /// <param name="actions">The app bar's trailing slot, or <see langword="null"/>.</param>
     public static MaterialTopSearchBarNode TopSearchBar(
@@ -177,12 +179,15 @@ public static partial class MaterialUI
         Node? actions = null) =>
         MaterialSearchBar.TopSearchBar(query, onQueryChanged, accessibleName, results, navigation, actions);
 
-    /// <summary>Shows a full-window search editor and scrollable results. Escape closes and restores prior focus.</summary>
+    /// <summary>
+    /// Shows a search over the window on its own, without a bar in the page, laid out as the reference's expanded
+    /// full-screen search bars are. Escape and Back close it and restore the focus.
+    /// </summary>
     /// <param name="host">The window to show it in.</param>
     /// <param name="query">The current query.</param>
     /// <param name="onQueryChanged">Receives each edited query.</param>
     /// <param name="results">Builds the results, in the search's own scrolling viewport.</param>
-    /// <param name="expansion">Whether the search covers the window or keeps its margins.</param>
+    /// <param name="expansion">Which of the reference's two full-screen surfaces it takes.</param>
     public static MaterialFullScreenSearchSession FullScreenSearch(
         WindowHost host,
         Func<string> query,
