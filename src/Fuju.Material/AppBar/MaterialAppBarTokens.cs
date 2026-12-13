@@ -9,6 +9,6 @@ public static class MaterialAppBarTokens
     public const float MediumFlexibleHeight = 112;
     /// <summary>Large flexible expanded height without subtitle (AppBarLargeFlexibleTokens.ContainerHeight).</summary>
     public const float LargeFlexibleHeight = 120;
-    /// <summary>Large title inset.</summary>
+    /// <summary>How far a title with no navigation icon before it sits from the bar's start: AppBar.kt's TopAppBarHorizontalPadding (4) and TopAppBarTitleInset (12).</summary>
     public const float LargeTitleInset = 16;
 }

@@ -106,6 +106,13 @@ public static partial class MaterialUI
         string accessibleName = "Search app bar") =>
         MaterialAppBar.Search(searchField, navigation, actions, accessibleName);
 
+    /// <summary>
+    /// Creates the bottom app bar, AppBar.kt's <c>BottomAppBar</c>: a full-width bar 80 high with its actions at the start
+    /// and, when given, a FAB 16 from its end and 12 from its top.
+    /// </summary>
+    public static Node BottomAppBar(Node? floatingActionButton, params Node[] actions) =>
+        MaterialBottomAppBar.Create(floatingActionButton, actions);
+
     /// <summary>Builds a row of app bar actions that overflows at its end.</summary>
     /// <param name="items">The actions, in reading order.</param>
     /// <param name="maxItems">

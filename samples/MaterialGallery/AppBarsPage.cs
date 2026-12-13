@@ -81,6 +81,12 @@ sealed partial class AppBarsPage : Component
                         subtitle: Text("Browse your collections"), scrollBehavior: large),
                     large.Bind(ScrollView(Rows("Topic"))).Height(180))
                     .AlignItems(Align.Stretch)),
+            Example("Bottom app bar with a FAB",
+                MaterialUI.BottomAppBar(
+                    MaterialUI.Fab("Create", Icons.Add, () => { }, MaterialFab.ColorPreset.Secondary),
+                    MaterialUI.IconButton("Edit", Icons.Edit, () => { }),
+                    MaterialUI.IconButton("Archive", Icons.Archive, () => { }),
+                    MaterialUI.IconButton("Delete", Icons.Delete, () => { })).Width(360).AlignSelf(Align.Start)),
             Example("Search app bar",
                 MaterialUI.SearchAppBar(TextField("").Placeholder("Search messages").AccessibleName("Search messages"))));
     }

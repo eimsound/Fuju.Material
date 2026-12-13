@@ -140,4 +140,29 @@ public sealed class MaterialDockedToolbarTests
         Assert.AreEqual(32f, c.X - b.Right, .01f);
         Assert.AreEqual(a.X - all.X, all.Right - c.Right, .01f, "the group is centred");
     }
+
+    [TestMethod]
+    public void ABottomAppBarIsEightyHighWithItsActionsAtTheStartAndItsFabSixteenFromTheEnd()
+    {
+        Node first = MaterialUI.IconButton("First", Glyphs.Add, static () => { });
+        Node second = MaterialUI.IconButton("Second", Glyphs.Add, static () => { });
+        Node fab = MaterialUI.Fab("Create", Glyphs.Add, static () => { });
+        Node bar = MaterialUI.BottomAppBar(fab, first, second).AccessibleName("Bar with a FAB");
+        Node plain = MaterialUI.BottomAppBar(null, MaterialUI.IconButton("Only", Glyphs.Add, static () => { }));
+        using var ui = UITest.Mount(() => Column(bar, plain).Theme(MaterialTheme.Light), new Size(360, 200));
+
+        Rect all = UITest.BoundsOf(bar), a = UITest.BoundsOf(first), b = UITest.BoundsOf(second), f = UITest.BoundsOf(fab);
+        Assert.AreEqual(360f, all.Width, .01f);
+        Assert.AreEqual(80f, all.Height, .01f);
+        Assert.AreEqual(4f, a.X - all.X, .01f);
+        Assert.AreEqual(a.Right, b.X, .01f);
+        Assert.AreEqual(all.Y + 4 + ((76 - a.Height) / 2), a.Y, .01f, "the actions are centred below the top padding");
+        Assert.AreEqual(16f, all.Right - f.Right, .01f);
+        Assert.AreEqual(12f, f.Y - all.Y, .01f);
+        Assert.AreEqual(80f, UITest.BoundsOf(plain).Height, .01f);
+        Pixel actual = ui.Capture()[200, 40];
+        Pixel expected = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainer));
+        Assert.IsTrue(Pixel.Distance(actual, expected) <= 2, $"expected={expected}, actual={actual}");
+        Assert.AreSame(bar, ui.FindAccessible(SemanticRole.Toolbar, "Bar with a FAB").Node);
+    }
 }
