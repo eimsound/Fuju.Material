@@ -228,11 +228,24 @@ public static partial class MaterialUI
         float bottomInset = 0) =>
         MaterialDivider.Vertical(thickness, topInset, bottomInset);
 
-    /// <summary>Creates a full-width, 64-pixel docked toolbar. Actions retain 48-pixel targets and scroll horizontally when needed.</summary>
-    public static Node DockedToolbar(params Node[] actions) => MaterialDockedToolbar.Standard(actions);
+    /// <summary>
+    /// A docked toolbar: a full-width bar 64 high with its actions spaced between its padded ends. Actions that do not
+    /// fit scroll sideways.
+    /// </summary>
+    public static Node DockedToolbar(params Node[] actions) =>
+        MaterialDockedToolbar.Standard(MaterialDockedToolbarArrangement.SpaceBetween, actions);
 
-    /// <summary>Creates a vibrant primary-container docked toolbar.</summary>
-    public static Node VibrantDockedToolbar(params Node[] actions) => MaterialDockedToolbar.Vibrant(actions);
+    /// <summary>A docked toolbar with its actions arranged as <paramref name="arrangement"/> says.</summary>
+    public static Node DockedToolbar(MaterialDockedToolbarArrangement arrangement, params Node[] actions) =>
+        MaterialDockedToolbar.Standard(arrangement, actions);
+
+    /// <summary>A docked toolbar in the vibrant colours: a primary container.</summary>
+    public static Node VibrantDockedToolbar(params Node[] actions) =>
+        MaterialDockedToolbar.Vibrant(MaterialDockedToolbarArrangement.SpaceBetween, actions);
+
+    /// <summary>A vibrant docked toolbar with its actions arranged as <paramref name="arrangement"/> says.</summary>
+    public static Node VibrantDockedToolbar(MaterialDockedToolbarArrangement arrangement, params Node[] actions) =>
+        MaterialDockedToolbar.Vibrant(arrangement, actions);
 
     /// <summary>A horizontal floating toolbar: a pill at least 64 high with 8 of padding around its actions.</summary>
     public static Node HorizontalFloatingToolbar(params Node[] actions) => MaterialFloatingToolbar.Horizontal(actions);

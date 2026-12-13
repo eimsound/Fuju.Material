@@ -18,8 +18,9 @@ public sealed class MaterialDockedToolbarTests
         Node first = MaterialUI.FilledButton("First", () => { invoked++; firstInvoked++; });
         Node middle = MaterialUI.FilledButton("Second", () => invoked++);
         Node third = MaterialUI.FilledButton("Third", () => { invoked++; lastInvoked++; });
-        ScrollViewNode toolbar = (ScrollViewNode)MaterialUI.DockedToolbar(first, middle, third);
-        using var ui = UITest.Mount(() => Column(Spacer().Grow(), toolbar), new Size(180, 100));
+        Node bar = MaterialUI.DockedToolbar(first, middle, third);
+        var toolbar = (ScrollViewNode)bar.Children[0];
+        using var ui = UITest.Mount(() => Column(Spacer().Grow(), bar), new Size(180, 100));
 
         var semantics = ui.FindAccessible(SemanticRole.Toolbar, "Toolbar");
         Assert.AreEqual(64, semantics.Bounds.Height, .1f);
@@ -35,10 +36,9 @@ public sealed class MaterialDockedToolbarTests
         Assert.AreSame(middle, ui.Host.FocusedNode);
         ui.Press(Key.Tab);
         Assert.AreSame(third, ui.Host.FocusedNode);
-        Rect visible = new(third.Bounds.X - toolbar.ScrollOffset.X, third.Bounds.Y,
-            third.Bounds.Width, third.Bounds.Height);
-        Assert.IsTrue(visible.Left >= toolbar.Bounds.Left && visible.Right <= toolbar.Bounds.Right,
-            $"Tab reveals the final action: action={visible}, viewport={toolbar.Bounds}, offset={toolbar.ScrollOffset.X}");
+        Rect visible = UITest.BoundsOf(third), viewport = UITest.BoundsOf(toolbar);
+        Assert.IsTrue(visible.Left >= viewport.Left - .5f && visible.Right <= viewport.Right + .5f,
+            $"Tab reveals the final action: action={visible}, viewport={viewport}, offset={toolbar.ScrollOffset.X}");
         ui.Press(Key.Enter);
         Assert.AreEqual(1, lastInvoked, "Enter invokes the revealed final action callback");
     }
@@ -50,8 +50,9 @@ public sealed class MaterialDockedToolbarTests
         Node first = MaterialUI.FilledButton("First", static () => { });
         Node disabled = MaterialUI.FilledButton("Disabled", static () => { }).Enabled(false);
         Node last = MaterialUI.FilledButton("Last", () => lastCalls++);
-        ScrollViewNode toolbar = (ScrollViewNode)MaterialUI.DockedToolbar(first, disabled, last);
-        using var ui = UITest.Mount(() => Column(toolbar).Direction(LayoutDirection.RightToLeft), new Size(180, 80));
+        Node bar = MaterialUI.DockedToolbar(first, disabled, last);
+        var toolbar = (ScrollViewNode)bar.Children[0];
+        using var ui = UITest.Mount(() => Column(bar).Direction(LayoutDirection.RightToLeft), new Size(180, 80));
         ui.Press(Key.Tab);
         Assert.AreSame(first, ui.Host.FocusedNode);
         ui.Press(Key.FromNamed(NamedKey.ArrowLeft));
@@ -99,5 +100,44 @@ public sealed class MaterialDockedToolbarTests
         Assert.IsGreaterThan(0, ImageComparison.Compare(resting, pressed, 0).DifferentPixels);
         ui.Window.Up(point);
         AppTheme.ReducesMotion = null;
+    }
+
+    [TestMethod]
+    public void ActionsAreSpacedBetweenThePaddedEndsAndFollowTheBarsWidth()
+    {
+        var width = new Signal<float>(400);
+        Node[] actions = Enumerable.Range(1, 3)
+            .Select(i => MaterialUI.IconButton($"Action {i}", Glyphs.Add, static () => { })).ToArray();
+        Node bar = MaterialUI.DockedToolbar(actions);
+        using var ui = UITest.Mount(() => Column(Column(bar).Width(() => width.Value)).AlignItems(Align.Start), new Size(600, 120));
+
+        Rect all = UITest.BoundsOf(bar), a = UITest.BoundsOf(actions[0]), b = UITest.BoundsOf(actions[1]), c = UITest.BoundsOf(actions[2]);
+        Assert.AreEqual(400f, all.Width, .01f);
+        Assert.AreEqual(64f, all.Height, .01f);
+        Assert.AreEqual(16f, a.X - all.X, .01f, "the first action sits the leading space from the start");
+        Assert.AreEqual(16f, all.Right - c.Right, .01f, "the last action sits the trailing space from the end");
+        Assert.AreEqual(b.X - a.Right, c.X - b.Right, .01f, "the space between is equal");
+        Assert.IsGreaterThan(32f, b.X - a.Right);
+        Assert.AreEqual(all.Y + ((64 - a.Height) / 2), a.Y, .01f);
+
+        width.Value = 520;
+        ui.RunUntilIdle();
+        all = UITest.BoundsOf(bar);
+        c = UITest.BoundsOf(actions[2]);
+        Assert.AreEqual(520f, all.Width, .01f);
+        Assert.AreEqual(16f, all.Right - c.Right, .01f, "the actions follow the bar's new width");
+    }
+
+    [TestMethod]
+    public void AFixedArrangementCentresTheActionsThirtyTwoApart()
+    {
+        Node[] actions = Enumerable.Range(1, 3)
+            .Select(i => MaterialUI.IconButton($"Action {i}", Glyphs.Add, static () => { })).ToArray();
+        Node bar = MaterialUI.DockedToolbar(MaterialDockedToolbarArrangement.Fixed, actions);
+        using var ui = UITest.Mount(() => Column(bar), new Size(400, 120));
+        Rect all = UITest.BoundsOf(bar), a = UITest.BoundsOf(actions[0]), b = UITest.BoundsOf(actions[1]), c = UITest.BoundsOf(actions[2]);
+        Assert.AreEqual(32f, b.X - a.Right, .01f);
+        Assert.AreEqual(32f, c.X - b.Right, .01f);
+        Assert.AreEqual(a.X - all.X, all.Right - c.Right, .01f, "the group is centred");
     }
 }
