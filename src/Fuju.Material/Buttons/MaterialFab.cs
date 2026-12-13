@@ -103,8 +103,7 @@ public static class MaterialFab
     /// <param name="preset">The container and content roles.</param>
     /// <remarks>
     /// Ours: FloatingActionButton.kt shapes a FAB with a corner radius, so a FAB takes a polygon here only through this
-    /// factory. Its press shows as the state layer inside the polygon, since Fuju clips to a rounded rectangle rather than to a
-    /// path — waiting on eimsound/Fuju#2, which adds clipping to an arbitrary path.
+    /// factory. Its ripple, state layer and focus ring are drawn inside the polygon.
     /// </remarks>
     internal static Node Shaped(string name, VectorPath icon, Action onClick, MaterialPolygon shape, float side = 56,
         float iconSide = 24, ColorPreset preset = ColorPreset.Primary)

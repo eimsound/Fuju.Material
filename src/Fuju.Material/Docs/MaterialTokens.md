@@ -171,8 +171,9 @@ alpha and composited over the pixels underneath; it is never an opaque blend.
 - Alpha fades in linearly over 75 ms. If released before expansion completes, the ripple finishes growing at full
   alpha. It then fades out linearly over 150 ms. The ripple uses the content colour at
   `contentAlpha * 0.10 * animatedAlpha`.
-- The feedback is clipped to the current rounded shape. A hit-test-transparent canvas draws the ripple, state layer
-  and focus ring above the content. The disabled container fill is drawn below the content.
+- The feedback is clipped to the current shape, its rounded rectangle or its polygon, as `Surface.kt` clips the
+  clickable to `shape`. A hit-test-transparent canvas draws the ripple, state layer and focus ring above the content.
+  The disabled container fill is drawn below the content.
 
 ## Focus
 

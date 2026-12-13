@@ -9,6 +9,9 @@ namespace Fuju.Material.Tests;
 [TestClass]
 public sealed class MaterialShapesTests
 {
+    [TestCleanup]
+    public void Cleanup() => AppTheme.ReducesMotion = null;
+
     private static IEnumerable<(string Name, MaterialPolygon Shape)> All() =>
     [
         (nameof(MaterialShapes.Circle), MaterialShapes.Circle),
@@ -472,12 +475,15 @@ public sealed class MaterialShapesTests
         Assert.AreEqual(rest[(int)bounds.X + 10, (int)bounds.Y + 10], hovered[(int)bounds.X + 10, (int)bounds.Y + 10],
             "and not over the box's corner, which is outside the shape");
 
-        // Pressing shows the same layer: nothing is drawn outside the shape to be clipped, so the corner stays clear.
-        ui.Click(clickable);
+        // A held press grows its ripple over the layer, inside the shape only.
+        ui.Window.Down(new Point(bounds.X + 50, bounds.Y + 50));
         ui.RunUntilIdle();
         Image pressed = ui.Capture();
+        Assert.AreNotEqual(hovered[(int)bounds.X + 50, (int)bounds.Y + 50], pressed[(int)bounds.X + 50, (int)bounds.Y + 50],
+            "the ripple shows inside the shape");
         Assert.AreEqual(rest[(int)bounds.X + 10, (int)bounds.Y + 10], pressed[(int)bounds.X + 10, (int)bounds.Y + 10],
-            "a press paints nothing outside the shape");
+            "and not in the box's corner, outside it");
+        ui.Window.Up(new Point(bounds.X + 50, bounds.Y + 50));
     }
 
     [TestMethod]

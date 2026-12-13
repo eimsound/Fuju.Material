@@ -41,7 +41,7 @@ namespace Fuju.Material;
 /// <c>FastOutSlowInEasing</c>; its alpha fades in over 75 ms and out over 150 ms, both linear. A release or cancellation
 /// keeps its full alpha until that 225 ms growth finishes, then fades it out over 150 ms; a tap therefore shows its
 /// ripple at full strength while it grows. Each press has its own ripple, so a rapid second press does not cancel the
-/// first one's exit. Both are clipped to the live rounded shape.
+/// first one's exit. Both are clipped to the live shape: its rounded rectangle, or its polygon (<see cref="Polygon"/>).
 /// </para>
 /// <para>
 /// <b>The state layer and focus ring.</b> The state layer is the resolved content role at its animated alpha
@@ -233,10 +233,8 @@ public sealed class MaterialRipple
     /// shape exactly and the focus ring follows its outline.
     /// </summary>
     /// <remarks>
-    /// Ours: a press's growing circle is not drawn on a shaped surface at all. It would have to be clipped to the shape, and
-    /// Fuju clips to a rounded rectangle rather than to a path, so drawing it clipped to the box would paint outside the
-    /// shape; the state layer carries the press instead, and it is the part that stays visible.
-    /// Waiting on Fuju: eimsound/Fuju#2 (clip to an arbitrary path) lets the circle be drawn inside the shape again.
+    /// The press ripple and the focus ring are clipped to the polygon, and the disabled fill is drawn as it, so nothing of the
+    /// indication shows in the corners of the box the shape does not cover.
     /// </remarks>
     public Func<MaterialPolygon?>? Polygon { get; init; }
 
@@ -544,10 +542,16 @@ public sealed class MaterialRipple
         if (!DisabledFill.IsDefined || !(DisabledFillOpacity > 0))
             return;
         var bounds = new Rect(0, 0, size.Width, size.Height);
-        canvas.FillRoundedRect(
-            bounds,
-            ResolveRadii(canvas, size),
-            MaterialStateLayer.Over(canvas.Resolve(DisabledFill), DisabledFillOpacity));
+        Color fill = MaterialStateLayer.Over(canvas.Resolve(DisabledFill), DisabledFillOpacity);
+        if (Polygon?.Invoke() is { } polygon)
+        {
+            PathBuilder path = canvas.NewPath();
+            polygon.AddTo(path, bounds);
+            canvas.FillPath(path, fill);
+            return;
+        }
+
+        canvas.FillRoundedRect(bounds, ResolveRadii(canvas, size), fill);
     }
 
     private void PaintFeedback(CanvasContext canvas)
@@ -562,18 +566,39 @@ public sealed class MaterialRipple
         CornerRadii radii = ResolveRadii(canvas, size);
         MaterialPolygon? polygon = Polygon?.Invoke();
         Color color = canvas.Resolve(ContentColorSource is { } source ? source() : _color);
-        // A shaped surface shows its press as the state layer alone: the growing circle would have to be clipped to the shape,
-        // and nothing may be drawn outside it, so what cannot be clipped is not drawn. Everything painted here is inside the
-        // shape, and the layer is what stays visible in any case.
-        // Waiting on Fuju: eimsound/Fuju#2 adds clipping to an arbitrary path; the circle comes back by deleting this guard.
-        if (polygon is null)
+        if (_ripples.Count > 0)
+        {
+            // A path clip is a layer of its own, so a shaped surface opens one only while it has ripples to clip.
+            PushShapeClip(canvas, bounds, radii, polygon);
             for (int i = 0; i < _ripples.Count; i++)
-                DrawRipple(canvas, bounds, radii, color, size, _ripples[i]);
+                DrawRipple(canvas, color, size, _ripples[i]);
+            canvas.PopClip();
+        }
+
         DrawStateLayer(canvas, bounds, radii, color, size, polygon);
-        DrawFocusRing(canvas, bounds, radii, _focusRing.Value, polygon);
+        float focus = _focusRing.Value;
+        if (focus > 0)
+        {
+            PushShapeClip(canvas, bounds, radii, polygon);
+            DrawFocusRing(canvas, bounds, radii, focus, polygon);
+            canvas.PopClip();
+        }
     }
 
-    private static void DrawRipple(CanvasContext canvas, Rect bounds, CornerRadii radii, Color color, Size size, PressState press)
+    private static void PushShapeClip(CanvasContext canvas, Rect bounds, CornerRadii radii, MaterialPolygon? polygon)
+    {
+        if (polygon is null)
+        {
+            canvas.PushClip(bounds, radii);
+            return;
+        }
+
+        PathBuilder path = canvas.NewPath();
+        polygon.AddTo(path, bounds);
+        canvas.PushClip(path);
+    }
+
+    private static void DrawRipple(CanvasContext canvas, Color color, Size size, PressState press)
     {
         float alpha = press.Alpha.Value;
         // RippleAnimation.kt: the radius grows from 30% of the surface's largest dimension to half its diagonal plus the
@@ -586,9 +611,7 @@ public sealed class MaterialRipple
         var center = new Point(
             press.Origin.X + ((size.Width / 2) - press.Origin.X) * t,
             press.Origin.Y + ((size.Height / 2) - press.Origin.Y) * t);
-        canvas.PushClip(bounds, radii);
         canvas.FillCircle(center, radius, MaterialStateLayer.Over(color, MaterialStateLayer.Pressed * alpha));
-        canvas.PopClip();
     }
 
     private void DrawStateLayer(CanvasContext canvas, Rect bounds, CornerRadii radii, Color color, Size size,
@@ -613,26 +636,29 @@ public sealed class MaterialRipple
         canvas.PopClip();
     }
 
+    /// <summary>Draws the focus ring inside the clip <see cref="PushShapeClip"/> opened for the same shape.</summary>
     private static void DrawFocusRing(CanvasContext canvas, Rect bounds, CornerRadii radii, float progress,
         MaterialPolygon? polygon)
     {
-        if (!(progress > 0))
-            return;
         Color outer = canvas.Resolve(MaterialColors.Secondary);
         Color inner = canvas.Resolve(MaterialColors.OnSecondary);
         if (polygon is not null)
         {
+            // A stroke is centred on the outline and the clip keeps its inner half, so each stroke is twice as wide as the
+            // band it leaves. Ripple.kt's drawInsetBorder draws the inner band from its inset to its far edge and then the
+            // outer band over it; here the inner band also covers its inset, which the outer band (inset 0, wider than
+            // the inner inset) paints over, so the two agree wherever the outer colour is opaque, as Secondary is.
             PathBuilder path = canvas.NewPath();
             polygon.AddTo(path, bounds);
-            canvas.StrokePath(path, outer, FocusOuterWidth * progress);
-            canvas.StrokePath(path, inner, FocusInnerWidth * progress);
+            if (inner.A > 0)
+                canvas.StrokePath(path, inner, (FocusInnerInset + FocusInnerWidth) * 2 * progress);
+            if (outer.A > 0)
+                canvas.StrokePath(path, outer, (FocusOuterInset + FocusOuterWidth) * 2 * progress);
             return;
         }
 
-        canvas.PushClip(bounds, radii);
         DrawRing(canvas, bounds, radii, FocusInnerInset * progress, FocusInnerWidth * progress, inner);
         DrawRing(canvas, bounds, radii, FocusOuterInset * progress, FocusOuterWidth * progress, outer);
-        canvas.PopClip();
     }
 
     private static void DrawRing(CanvasContext canvas, Rect bounds, CornerRadii radii, float inset, float width, Color color)
