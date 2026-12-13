@@ -163,9 +163,10 @@ jobs:
         with:
           user: ${{ vars.NUGET_USER }}
 
-      # The version was checked to be new on nuget.org before packing; dotnet nuget push sends each .snupkg beside its
-      # package to the symbol server.
+      # The version was checked to be new on nuget.org before packing. --skip-duplicate lets a re-run of this job push the
+      # package a failed run left behind after pushing the other. dotnet nuget push sends each .snupkg beside its package
+      # to the symbol server.
       - name: Push
         env:
           NUGET_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-        run: dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_KEY" --source https://api.nuget.org/v3/index.json
+        run: dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
