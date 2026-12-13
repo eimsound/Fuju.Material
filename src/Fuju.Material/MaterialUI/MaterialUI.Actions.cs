@@ -763,7 +763,10 @@ public static partial class MaterialUI
         MaterialPolygon? shape = null) =>
         MaterialCard.Outlined(content, onClick, accessibleName, enabled, shape);
 
-    /// <summary>Creates an equal-card horizontal carousel with keyboard and scroll snapping.</summary>
+    /// <summary>Creates an equal-card horizontal list that settles on a card after it is scrolled.</summary>
+    /// <remarks>This list has no counterpart among the reference's carousels, which mask their items; see
+    /// <see cref="MultiBrowseCarousel"/>, <see cref="HeroCarousel"/> and
+    /// <see cref="UncontainedCarousel(Node[], float, string, float, Insets, float, MaterialCarouselFling)"/>.</remarks>
     /// <param name="items">Carousel item nodes, in reading order.</param>
     /// <param name="itemWidth">Stable width shared by every card in logical pixels.</param>
     /// <param name="accessibleName">Accessible name for the carousel region.</param>
@@ -775,31 +778,47 @@ public static partial class MaterialUI
         float itemSpacing = 8) =>
         MaterialCarousel.Horizontal(items, itemWidth, accessibleName, itemSpacing);
 
-    /// <summary>Horizontal carousel with free scrolling, no settling, and the reference's parallax at the edges.</summary>
+    /// <summary>Creates an uncontained carousel: as many whole items of one width as fit, then one that is cut
+    /// off, scrolling freely.</summary>
+    /// <remarks>Items are measured once at <paramref name="itemWidth"/> plus the spacing and masked as they reach
+    /// the edges.</remarks>
     /// <param name="items">Carousel item nodes, in reading order.</param>
-    /// <param name="itemWidth">Stable width shared by every card in logical pixels.</param>
+    /// <param name="itemWidth">The width of a whole item.</param>
     /// <param name="accessibleName">Accessible name for the carousel region.</param>
     /// <param name="itemSpacing">Gap between items.</param>
+    /// <param name="contentPadding">Space before the first item, after the last and across the
+    /// carousel.</param>
+    /// <param name="itemCornerRadius">The corner radius of each item's mask; zero masks to a rectangle.</param>
+    /// <param name="fling">How the carousel comes to rest.</param>
     public static Node UncontainedCarousel(
         Node[] items,
-        float itemWidth = 180,
+        float itemWidth,
         string accessibleName = "Carousel",
-        float itemSpacing = 8) =>
-        MaterialCarousel.HorizontalUncontained(items, itemWidth, accessibleName, itemSpacing);
+        float itemSpacing = 0,
+        Insets contentPadding = default,
+        float itemCornerRadius = 0,
+        MaterialCarouselFling fling = MaterialCarouselFling.None) =>
+        MaterialCarousel.HorizontalUncontained(
+            items, itemWidth, accessibleName, itemSpacing, contentPadding, itemCornerRadius, fling);
 
-    /// <summary>Free-scrolling carousel whose items keep their own widths, for a mixed-aspect row.</summary>
+    /// <summary>Free-scrolling list whose items keep their own widths, for a mixed-aspect row.</summary>
+    /// <remarks>The reference's carousels give every item one width; this is a list whose items take the
+    /// reference's parallax scroll effect as they cross the edges.</remarks>
     /// <param name="items">Carousel item nodes, in reading order.</param>
     /// <param name="itemWidths">The width of each item, in the same order and count as <paramref name="items"/>.</param>
     /// <param name="accessibleName">Accessible name for the carousel region.</param>
     /// <param name="itemSpacing">Gap between items.</param>
+    /// <param name="itemCornerRadius">The corner radius of each item's mask; zero masks to a rectangle.</param>
     public static Node UncontainedCarousel(
         Node[] items,
         float[] itemWidths,
         string accessibleName = "Carousel",
-        float itemSpacing = 8) =>
-        MaterialCarousel.HorizontalMixed(items, itemWidths, accessibleName, itemSpacing);
+        float itemSpacing = 8,
+        float itemCornerRadius = 0) =>
+        MaterialCarousel.HorizontalMixed(items, itemWidths, accessibleName, itemSpacing, itemCornerRadius);
 
-    /// <summary>Edge-to-edge carousel whose items fill its width and snap one at a time.</summary>
+    /// <summary>Edge-to-edge list whose items fill its width and settle one at a time.</summary>
+    /// <remarks>The reference has no full-screen carousel; this follows the Material 3 guidelines.</remarks>
     /// <param name="items">Carousel item nodes, in reading order.</param>
     /// <param name="accessibleName">Accessible name for the carousel region.</param>
     /// <param name="itemSpacing">Gap between items.</param>
@@ -809,23 +828,61 @@ public static partial class MaterialUI
         float itemSpacing = 16) =>
         MaterialCarousel.HorizontalFullScreen(items, accessibleName, itemSpacing);
 
-    /// <summary>Horizontal carousel with interpolated focal and compact card widths.</summary>
+    /// <summary>Creates a multi-browse carousel: large items, then a medium and a small one.</summary>
+    /// <remarks>Items are measured once at the large size and masked to the medium and small sizes as they move.
+    /// The large size is the nearest to <paramref name="preferredItemWidth"/> that lets whole items fill the
+    /// carousel.</remarks>
+    /// <param name="items">Carousel item nodes, in reading order.</param>
+    /// <param name="preferredItemWidth">The width large items aim for.</param>
+    /// <param name="accessibleName">Accessible name for the carousel region.</param>
+    /// <param name="itemSpacing">Gap between items.</param>
+    /// <param name="minSmallItemWidth">The least width of a small item.</param>
+    /// <param name="maxSmallItemWidth">The greatest width of a small item.</param>
+    /// <param name="contentPadding">Space before the first item, after the last and across the
+    /// carousel.</param>
+    /// <param name="itemCornerRadius">The corner radius of each item's mask; zero masks to a rectangle.</param>
+    /// <param name="fling">How the carousel comes to rest.</param>
     public static Node MultiBrowseCarousel(
         Node[] items,
-        float itemWidth = 180,
-        float compactWidth = 96,
+        float preferredItemWidth,
         string accessibleName = "Carousel",
-        float itemSpacing = 8) =>
-        MaterialCarousel.HorizontalMultiBrowse(items, itemWidth, compactWidth, accessibleName, itemSpacing);
+        float itemSpacing = 0,
+        float minSmallItemWidth = 40,
+        float maxSmallItemWidth = 56,
+        Insets contentPadding = default,
+        float itemCornerRadius = 0,
+        MaterialCarouselFling fling = MaterialCarouselFling.SingleAdvance) =>
+        MaterialCarousel.HorizontalMultiBrowse(
+            items, preferredItemWidth, accessibleName, itemSpacing, minSmallItemWidth, maxSmallItemWidth,
+            contentPadding, itemCornerRadius, fling);
 
-    /// <summary>Horizontal carousel whose focal card is centered at each stable snap anchor.</summary>
+    /// <summary>Creates a centred hero carousel: one large item with a small item on each side.</summary>
+    /// <remarks>The first and the last items rest against the carousel's edges. With fewer than three items the
+    /// large item starts at the leading edge.</remarks>
+    /// <param name="items">Carousel item nodes, in reading order.</param>
+    /// <param name="preferredItemWidth">The width large items aim for, or <see langword="null"/> for one large item
+    /// that fills what the small items leave.</param>
+    /// <param name="accessibleName">Accessible name for the carousel region.</param>
+    /// <param name="itemSpacing">Gap between items.</param>
+    /// <param name="minSmallItemWidth">The least width of a small item.</param>
+    /// <param name="maxSmallItemWidth">The greatest width of a small item.</param>
+    /// <param name="contentPadding">Space before the first item, after the last and across the
+    /// carousel.</param>
+    /// <param name="itemCornerRadius">The corner radius of each item's mask; zero masks to a rectangle.</param>
+    /// <param name="fling">How the carousel comes to rest.</param>
     public static Node HeroCarousel(
         Node[] items,
-        float itemWidth = 260,
-        float compactWidth = 120,
+        float? preferredItemWidth = null,
         string accessibleName = "Carousel",
-        float itemSpacing = 8) =>
-        MaterialCarousel.HorizontalHero(items, itemWidth, compactWidth, accessibleName, itemSpacing);
+        float itemSpacing = 0,
+        float minSmallItemWidth = 40,
+        float maxSmallItemWidth = 56,
+        Insets contentPadding = default,
+        float itemCornerRadius = 0,
+        MaterialCarouselFling fling = MaterialCarouselFling.SingleAdvance) =>
+        MaterialCarousel.HorizontalCenteredHero(
+            items, preferredItemWidth, accessibleName, itemSpacing, minSmallItemWidth, maxSmallItemWidth,
+            contentPadding, itemCornerRadius, fling);
 
     /// <summary>Creates an Assist chip for a contextual action.</summary>
     public static Node AssistChip(

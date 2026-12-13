@@ -99,15 +99,15 @@ public sealed class MaterialCarouselParallaxTests
     }
 
     [TestMethod]
-    public void UncontainedCarouselMovesAnItemsContentAsItLeavesTheViewport()
+    public void MixedWidthCarouselMovesAnItemsContentAsItLeavesTheViewport()
     {
         Color cardColor = MaterialTheme.Light.Get(MaterialColors.Primary);
         Color markerColor = MaterialTheme.Light.Get(MaterialColors.OnPrimary);
         Node[] cards = Enumerable.Range(0, 4).Select(i => Stack(
                 Row(Stack().Width(80).Height(80), Stack().Width(20).Height(80).Background(markerColor)))
             .Height(80).Background(cardColor).AlignItems(Align.Start)).ToArray();
-        Node carousel = MaterialUI.UncontainedCarousel(cards, itemWidth: 200, accessibleName: "Parallax",
-            itemSpacing: 8).Width(300);
+        Node carousel = MaterialUI.UncontainedCarousel(cards, [200f, 200f, 200f, 200f],
+            accessibleName: "Parallax", itemSpacing: 8).Width(300);
         using var ui = UITest.Mount(() => Column(carousel).Padding(10), new Size(350, 120));
         var scroll = (Fuju.ScrollViewNode)ui.Find<Node>(node => node is Fuju.ScrollViewNode)!;
         scroll.ScrollTo(60, 0);

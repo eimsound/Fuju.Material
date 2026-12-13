@@ -10,8 +10,13 @@ internal sealed class MaterialCarouselParallaxPane : Node
     private float _maskStart;
     private float _maskEnd;
     private float _parallax;
+    private readonly float _cornerRadius;
 
-    internal MaterialCarouselParallaxPane(Node content) => AddChild(content);
+    internal MaterialCarouselParallaxPane(Node content, float cornerRadius = 0)
+    {
+        _cornerRadius = cornerRadius;
+        AddChild(content);
+    }
 
     internal void SetParallax(in MaterialCarouselParallaxInfo info)
     {
@@ -40,8 +45,11 @@ internal sealed class MaterialCarouselParallaxPane : Node
         float start = IsRightToLeft ? width - _maskEnd : _maskStart;
         float end = IsRightToLeft ? width - _maskStart : _maskEnd;
         float shift = IsRightToLeft ? -_parallax : _parallax;
-        bool masked = start > 0 || end < width;
-        if (masked && !context.PushClip(new Rect(start, 0, end - start, Bounds.Height), default))
+        // Source: carousel/CarouselParallaxScrollEffect.kt, MaskShape.createOutline: the item's shape is made for the
+        // mask's size, so a cut edge keeps its corners; a corner is at most half the shorter side.
+        bool masked = start > 0 || end < width || _cornerRadius > 0;
+        float radius = MathF.Min(_cornerRadius, MathF.Min(end - start, Bounds.Height) / 2f);
+        if (masked && !context.PushClip(new Rect(start, 0, end - start, Bounds.Height), new CornerRadii(radius)))
         {
             return;
         }

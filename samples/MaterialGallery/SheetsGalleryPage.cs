@@ -21,27 +21,42 @@ sealed class CarouselPage : Component
                 Text($"Distinct item {index} of {count}").MaxLines(1)).Gap(8).Padding(16)).MinHeight(160);
             return sized ? card.Width(width) : card;
         }
+        // A keyline carousel sizes its items itself: a tile fills what it is given.
+        Node[] Tiles(string prefix, int count) => Enumerable.Range(1, count).Select(i => (Node)Stack(
+                Column(Text($"{prefix} {i}").TextStyle(MaterialTypography.TitleMedium).MaxLines(1),
+                    Text($"Item {i} of {count}").MaxLines(1)).Gap(4).Padding(16))
+            .AlignItems(Align.Start).Height(200)
+            .Background(new[] { MaterialColors.PrimaryContainer, MaterialColors.SecondaryContainer, MaterialColors.TertiaryContainer }[(i - 1) % 3])).ToArray();
         Node[] Cards(string prefix, int count, float width) =>
             Enumerable.Range(1, count).Select(i => Card(prefix, i, count, width)).ToArray();
         return Column(
-            Example("Horizontal snap carousel", Column(
-                Text("Equal-width cards snap to each item. Use the horizontal scroll area or arrow keys to reach the last card; the next card peeks into view when space allows.").Wrap(),
+            Example("Equal-width list", Column(
+                Text("Not one of the reference's carousels: equal-width cards that settle on a card. Use the horizontal scroll area or arrow keys to reach the last card; the next card peeks into view when space allows.").Wrap(),
                 MaterialUI.HorizontalCarousel(Cards("Collection", 6, 210), 210, "Gallery cards", 12).TestId("gallery-carousel")).Gap(12)),
-            Example("Uncontained free scroll", Column(
-                Text("Items keep their own offsets instead of snapping to a grid; each card's content shifts as the card crosses the viewport edge, and keyboard reveal still brings a clipped card into view.").Wrap(),
-                MaterialUI.UncontainedCarousel(Cards("Free", 6, 180), 180, "Free cards", 8)
-                    .TestId("gallery-carousel-uncontained")).Gap(12)),
             Example("Multi-browse", Column(
-                Text("One focal card with compact neighbours; the strip interpolates as it scrolls.").Wrap(),
-                MaterialUI.MultiBrowseCarousel(Cards("Browse", 6, 240), 240, 88, "Browse cards", 8)
+                Text("Large items, then a medium and a small one. Every item is laid out once at the large size and shown through a mask, so its content does not reflow as it scrolls; a fling moves one item.").Wrap(),
+                MaterialUI.MultiBrowseCarousel(Tiles("Browse", 8), 186, "Browse cards", itemSpacing: 8,
+                        itemCornerRadius: 28)
                     .TestId("gallery-carousel-browse")).Gap(12)),
+            Example("Multi-browse with content padding and a free fling", Column(
+                Text("16 of padding before the first item and after the last; a fling runs on and then settles on an item.").Wrap(),
+                MaterialUI.MultiBrowseCarousel(Tiles("Padded", 8), 150, "Padded cards", itemSpacing: 8,
+                        contentPadding: new Insets(16, 0), itemCornerRadius: 28,
+                        fling: MaterialCarouselFling.MultiBrowse)
+                    .TestId("gallery-carousel-padded")).Gap(12)),
             Example("Centered hero", Column(
-                Text("Each snapped card is centered with symmetric edge space, so the focal item is never clipped.").Wrap(),
-                MaterialUI.HeroCarousel(Cards("Hero", 5, 260), 260, 96, "Hero cards", 8)
+                Text("One large item with a small item on each side. The first and the last items rest against the edges.").Wrap(),
+                MaterialUI.HeroCarousel(Tiles("Hero", 5), accessibleName: "Hero cards", itemSpacing: 8,
+                        itemCornerRadius: 28)
                     .TestId("gallery-carousel-hero")).Gap(12)),
+            Example("Uncontained", Column(
+                Text("Whole items of one width, then one that is cut off; it scrolls freely and masks the items at the edges.").Wrap(),
+                MaterialUI.UncontainedCarousel(Tiles("Free", 8), 180, "Free cards", itemSpacing: 8,
+                        itemCornerRadius: 28)
+                    .TestId("gallery-carousel-uncontained")).Gap(12)),
             Example("Narrow viewport", MaterialUI.HorizontalCarousel(Cards("Narrow", 4, 190), 190, "Narrow cards").Width(336).MinHeight(190)),
             Example("Mixed-aspect uncontained", Column(
-                Text("Each item keeps the width its content gives it; the mixed row scrolls freely and every card still rides the parallax effect.").Wrap(),
+                Text("Not one of the reference's carousels: a list whose items keep their own widths and take the reference's parallax scroll effect at the edges.").Wrap(),
                 MaterialUI.UncontainedCarousel(
                     new[]
                     {
@@ -50,7 +65,7 @@ sealed class CarouselPage : Component
                     },
                     new[] { 260f, 110f, 300f, 150f }, "Mixed cards", 8).TestId("gallery-carousel-mixed")).Gap(12)),
             Example("Full-screen", Column(
-                Text("Edge-to-edge items fill the carousel and snap one at a time, with the reference's 16 dp gap.").Wrap(),
+                Text("Not one of the reference's carousels: edge-to-edge items that settle one at a time, with the guidelines' 16 dp gap.").Wrap(),
                 MaterialUI.FullScreenCarousel(Enumerable.Range(1, 4)
                     .Select(i => Card("Full", i, 4, 0, sized: false)).ToArray(),
                     "Full cards", 16).TestId("gallery-carousel-full")).Gap(12)))

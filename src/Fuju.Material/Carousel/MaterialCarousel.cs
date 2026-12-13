@@ -1,283 +1,81 @@
 using Fuju;
 using Fuju.Accessibility;
 using Fuju.Animation;
-using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Platform;
-using Fuju.Styling;
 using static Fuju.UI;
 
 namespace Fuju.Material;
 
-/// <summary>A horizontal carousel with equal-width cards and snap scrolling.</summary>
-/// <remarks>HorizontalUncontained uses equal-width cards with a fixed leading peek reserve; it is not a full
-/// Compose keyline strategy. Horizontal and HorizontalMultiBrowse provide their own snapping behavior.</remarks>
+/// <summary>How a carousel comes to rest after it is scrolled.</summary>
+/// <remarks>Source: carousel/Carousel.kt, <c>CarouselDefaults.singleAdvanceFlingBehavior</c>,
+/// <c>multiBrowseFlingBehavior</c> and <c>noSnapFlingBehavior</c>.</remarks>
+public enum MaterialCarouselFling
+{
+    /// <summary>A fling moves to the next or the previous item and no further.</summary>
+    SingleAdvance,
+
+    /// <summary>A fling runs its course, and the carousel then settles on an item.</summary>
+    MultiBrowse,
+
+    /// <summary>The carousel stays where the scroll leaves it.</summary>
+    None,
+}
+
+/// <summary>The Material carousels: keyline carousels that mask their items, and plain lists of cards.</summary>
+/// <remarks>
+/// <para>
+/// Source: carousel/Carousel.kt, <c>HorizontalMultiBrowseCarousel</c>, <c>HorizontalUncontainedCarousel</c> and
+/// <c>HorizontalCenteredHeroCarousel</c>. Every item is measured once at the large size and shown through a mask
+/// whose size and position follow the keylines; the mask is the item's node, so its bounds, its hit area and its
+/// focus are what is seen.
+/// </para>
+/// <para>
+/// Ours: the equal-width snapping list, the mixed-width list and the full-screen form have no counterpart in the
+/// source; they are lists of cards that share the carousel's settling.
+/// </para>
+/// </remarks>
 public static class MaterialCarousel
 {
-    /// <summary>Creates an equal-card horizontal carousel with keyboard and scroll snapping.</summary>
+    private enum KeylineForm
+    {
+        MultiBrowse,
+        Uncontained,
+        CenteredHero,
+    }
+
+    /// <summary>Creates an equal-card horizontal list that settles on a card.</summary>
     /// <param name="items">Carousel item nodes, in reading order.</param>
     /// <param name="itemWidth">Stable width shared by every card in logical pixels.</param>
     /// <param name="accessibleName">Accessible name for the carousel region.</param>
     /// <param name="itemSpacing">Gap between items.</param>
-    /// <param name="parallax">Whether each item is masked and moved as it enters and leaves the viewport.</param>
     internal static Node Horizontal(Node[] items, float itemWidth = 140,
-        string accessibleName = "Carousel", float itemSpacing = 8, bool parallax = false)
-    {
-        ArgumentNullException.ThrowIfNull(items);
-        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
-        if (items.Length == 0)
-        {
-            throw new ArgumentException("At least one item is required.", nameof(items));
-        }
-        if (!float.IsFinite(itemWidth) || itemWidth <= 0 || !float.IsFinite(itemSpacing) || itemSpacing < 0)
-            throw new ArgumentOutOfRangeException(nameof(itemWidth), "Card width and spacing must be finite and non-negative.");
-
-        CarouselSites sites = new();
-        MaterialCarouselParallaxPane[]? panes = parallax ? new MaterialCarouselParallaxPane[items.Length] : null;
-        Node[] cells = CreateCells(items, accessibleName, sites, panes);
-        CarouselStrip strip = new(cells, itemWidth, itemSpacing, panes: panes);
-        CarouselViewport viewport = new(strip);
-        sites.Viewport = viewport;
-        return viewport
-            .Role(SemanticRole.Group).AccessibleName(accessibleName).TestId("material-carousel");
-    }
-
-    /// <summary>The viewport the cells scroll, shared with the key handlers that the cells create.</summary>
-    private sealed class CarouselSites
-    {
-        internal CarouselViewport? Viewport;
-    }
-
-    /// <summary>Builds one focusable, named cell per item, wrapping the content in a parallax pane when asked.</summary>
-    private static Node[] CreateCells(Node[] items, string accessibleName, CarouselSites sites,
-        MaterialCarouselParallaxPane[]? panes)
-    {
-        Node[] cells = new Node[items.Length];
-        for (int i = 0; i < items.Length; i++)
-        {
-            int index = i;
-            Node content = items[i];
-            if (panes is not null)
-            {
-                MaterialCarouselParallaxPane pane = new(content);
-                panes[i] = pane;
-                content = pane;
-            }
-            cells[i] = Stack(content)
-                .AlignItems(Align.Stretch).Role(SemanticRole.Group)
-                .AccessibleName($"{accessibleName} item {i + 1} of {items.Length}")
-                .OnControlKeyDown(e =>
-                {
-                    if (e.Kind != KeyEventKind.Down || e.Handled ||
-                        e.Key.Named is not (NamedKey.ArrowLeft or NamedKey.ArrowRight))
-                    {
-                        return;
-                    }
-                    int direction = e.Key.Named == NamedKey.ArrowRight ? 1 : -1;
-                    if (cells[index].IsRightToLeft)
-                    {
-                        direction = -direction;
-                    }
-                    int target = Math.Clamp(index + direction, 0, cells.Length - 1);
-                    cells[target].Focus();
-                    sites.Viewport?.ScrollToItem(target);
-                    e.Handled = true;
-                })
-                .Focusable(true);
-        }
-        return cells;
-    }
-
-    private sealed class CarouselViewport : Layout, IAnimator
-    {
-        private readonly Node[] _items;
-        private readonly ScrollViewNode _scroll;
-        private readonly CarouselStrip _strip;
-        private AnimationClock? _clock;
-        private long _quietUntil;
-        private bool _pending;
-        private bool _snapping;
-        private bool _horizontalGesture;
-        private Effect? _offsetEffect;
-        private bool _snapEnabled = true;
-
-        internal CarouselViewport(CarouselStrip strip)
-        {
-            _items = strip.Items;
-            _strip = strip;
-            _scroll = ScrollView(strip, ScrollAxes.Horizontal).ScrollBars(false).Clip();
-            // Runs after the scroll view's own handler, which has by then moved the content or ended the snap's glide.
-            _scroll.OnScroll(OnScroll);
-            AddChild(_scroll);
-        }
-
-        internal void ScrollToItem(int index)
-        {
-            if (_snapEnabled)
-            {
-                ScrollToAnchor(_strip.AnchorAt(index));
-            }
-            else
-            {
-                Rect item = _items[index].Bounds;
-                Rect viewport = _scroll.Bounds;
-                if (item.X < viewport.X || item.Right > viewport.Right)
-                    Scroller.BringIntoView(_items[index]);
-            }
-        }
-        internal void SetSnapping(bool enabled) => _snapEnabled = enabled;
-
-        private void ScrollToAnchor(float anchor) => _scroll.ScrollTo(anchor, 0,
-            animate: _clock is { ReducesMotion: false });
-
-        protected override void OnMount()
-        {
-            _clock = WindowHost?.Clock;
-            _offsetEffect = Effect.Start(() => _strip.SetDisplayOffset(_scroll.ScrollOffset.X));
-        }
-
-        protected override void OnUnmount()
-        {
-            _clock?.Remove(this);
-            _offsetEffect?.Dispose();
-            _offsetEffect = null;
-            _clock = null;
-            _pending = _snapping = false;
-            _horizontalGesture = false;
-        }
-
-        private void OnScroll(ScrollEventArgs e)
-        {
-            if (!_snapEnabled)
-            {
-                return;
-            }
-            bool shift = (e.Modifiers & KeyModifiers.Shift) != 0;
-            bool horizontal = MathF.Abs(e.DeltaX) >= .001f || shift && MathF.Abs(e.DeltaY) >= .001f;
-            bool phaseEnd = e.Phase is ScrollPhase.Ended or ScrollPhase.Cancelled;
-            if (!horizontal && !(phaseEnd && _horizontalGesture))
-            {
-                return;
-            }
-            // The scroll view replaced the snap's glide with this movement, so stopping it here would lose the movement.
-            _snapping = false;
-            if (e.Phase is ScrollPhase.Began or ScrollPhase.Changed)
-            {
-                _horizontalGesture = true;
-            }
-            if (phaseEnd)
-            {
-                _horizontalGesture = false;
-                Schedule();
-            }
-            else if (e.Phase == ScrollPhase.None) Schedule();
-        }
-
-        private void Schedule()
-        {
-            if (_clock is null || _snapping)
-            {
-                return;
-            }
-            // Ours: debounce native wheel glide completion; Fuju exposes phase-less wheel events.
-            _quietUntil = _clock.Now.Ticks + TimeSpan.FromMilliseconds(120).Ticks;
-            _pending = true;
-            _clock.Add(this);
-        }
-
-        bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
-        {
-            if (!_snapEnabled)
-            {
-                return false;
-            }
-            if (!_pending && !_snapping)
-            {
-                return false;
-            }
-            if (_pending)
-            {
-                if (now.Ticks < _quietUntil || _scroll.IsScrollAnimating)
-                {
-                    return true;
-                }
-                _pending = false;
-                float current = _scroll.ScrollOffset.X;
-                float max = _scroll.MaxScrollOffset.X;
-                float best = 0;
-                float distance = float.MaxValue;
-                for (int i = 0; i < _items.Length; i++)
-                {
-                    float anchor = Math.Clamp(_strip.AnchorAt(i), 0, max);
-                    if (MathF.Abs(current - anchor) < distance) { distance = MathF.Abs(current - anchor); best = anchor; }
-                }
-                if (MathF.Abs(current - best) < .5f)
-                {
-                    return false;
-                }
-                _snapping = true;
-                _scroll.ScrollTo(best, 0, animate: !reduceMotion && !_clock!.ReducesMotion);
-                if (!_scroll.IsScrollAnimating) { _snapping = false; return false; }
-                return true;
-            }
-            if (_scroll.IsScrollAnimating)
-            {
-                return true;
-            }
-            _snapping = false;
-            return false;
-        }
-
-        protected override Size Arrange(LayoutChildren children, Constraints constraints)
-        {
-            LayoutChild child = children[0];
-            bool resized = _strip.SetViewportWidth(constraints.MaxWidth);
-            child.Measure(constraints);
-            if (resized && (_strip.IsHero || _strip.IsFullScreen))
-            {
-                int focused = Array.FindIndex(_items, static item => item.IsFocused);
-                if (focused >= 0)
-                {
-                    _scroll.ScrollTo(_strip.AnchorAt(focused), 0);
-                }
-            }
-            child.Place(0, 0);
-            return constraints.Constrain(child.Size);
-        }
-    }
-
-    private const float PeekWidth = 32;
-    private const float MinimumCardWidth = 64;
-
-    /// <summary>Horizontal carousel with free scrolling and no settling between scroll positions.</summary>
-    /// <remarks>Free scrolling is the mixed-aspect row: its items get the reference's parallax scroll effect as they
-    /// enter and leave the viewport.</remarks>
-    internal static Node HorizontalUncontained(Node[] items, float itemWidth = 180,
         string accessibleName = "Carousel", float itemSpacing = 8)
     {
-        Node snapped = Horizontal(items, itemWidth, accessibleName, itemSpacing, parallax: true);
-        CarouselViewport viewport = (CarouselViewport)snapped;
-        viewport.SetSnapping(false);
-        return viewport;
+        Validate(items, accessibleName, itemSpacing);
+        if (!float.IsFinite(itemWidth) || itemWidth <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(itemWidth), "Card width must be finite and positive.");
+        }
+
+        return Create(items, accessibleName, MaterialCarouselFling.MultiBrowse, default,
+            cells => new ListStrip(cells, itemWidth, itemSpacing, panes: null, itemWidths: null, fullScreen: false),
+            parallaxCornerRadius: null);
     }
 
-    /// <summary>Free-scrolling carousel whose items keep their own widths, for a mixed-aspect row.</summary>
-    /// <remarks>Official Material 3 uncontained carousel with items of different aspects; the pinned source's
-    /// dedicated carousel gives every item one width and leaves mixed aspects to the parallax effect on a list.</remarks>
+    /// <summary>Free-scrolling list whose items keep their own widths, for a mixed-aspect row.</summary>
+    /// <remarks>Ours: the source's carousels give every item one width; a row of mixed aspects is a list whose items
+    /// take the source's parallax scroll effect (carousel/CarouselParallaxScrollEffect.kt).</remarks>
     internal static Node HorizontalMixed(Node[] items, float[] itemWidths, string accessibleName = "Carousel",
-        float itemSpacing = 8)
+        float itemSpacing = 8, float itemCornerRadius = 0)
     {
-        ArgumentNullException.ThrowIfNull(items);
+        Validate(items, accessibleName, itemSpacing);
         ArgumentNullException.ThrowIfNull(itemWidths);
-        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
-        if (items.Length == 0)
-        {
-            throw new ArgumentException("At least one item is required.", nameof(items));
-        }
         if (itemWidths.Length != items.Length)
         {
             throw new ArgumentException("Every item needs its own width.", nameof(itemWidths));
         }
+
         for (int i = 0; i < itemWidths.Length; i++)
         {
             if (!float.IsFinite(itemWidths[i]) || itemWidths[i] <= 0)
@@ -286,271 +84,889 @@ public static class MaterialCarousel
                     "Item widths must be finite and positive.");
             }
         }
-        if (!float.IsFinite(itemSpacing) || itemSpacing < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(itemSpacing), "Spacing must be finite and non-negative.");
-        }
 
-        CarouselSites sites = new();
+        ValidateCornerRadius(itemCornerRadius);
         MaterialCarouselParallaxPane[] panes = new MaterialCarouselParallaxPane[items.Length];
-        Node[] cells = CreateCells(items, accessibleName, sites, panes);
-        CarouselStrip strip = new(cells, 0, itemSpacing, panes: panes, itemWidths: itemWidths);
-        CarouselViewport viewport = new(strip);
-        sites.Viewport = viewport;
-        viewport.SetSnapping(false);
-        return viewport.Role(SemanticRole.Group).AccessibleName(accessibleName).TestId("material-carousel");
+        return Create(items, accessibleName, MaterialCarouselFling.None, default,
+            cells => new ListStrip(cells, 0, itemSpacing, panes, itemWidths, fullScreen: false),
+            itemCornerRadius, panes);
     }
 
-    /// <summary>Edge-to-edge carousel whose items fill its width and snap one at a time.</summary>
-    /// <remarks>Official Material 3 full-screen carousel layout: no side inset, a 16 dp gap and a page per item;
-    /// absent from the pinned source, which has no full-screen form.</remarks>
+    /// <summary>Edge-to-edge list whose items fill its width and settle one at a time.</summary>
+    /// <remarks>Ours: the Material 3 guidelines' full-screen carousel, a 16 dp gap and a page per item; the source
+    /// has no full-screen form.</remarks>
     internal static Node HorizontalFullScreen(Node[] items, string accessibleName = "Carousel", float itemSpacing = 16)
     {
+        Validate(items, accessibleName, itemSpacing);
+        return Create(items, accessibleName, MaterialCarouselFling.SingleAdvance, default,
+            cells => new ListStrip(cells, 0, itemSpacing, panes: null, itemWidths: null, fullScreen: true),
+            parallaxCornerRadius: null);
+    }
+
+    /// <summary>Carousel of large items followed by a medium and a small one.</summary>
+    internal static Node HorizontalMultiBrowse(Node[] items, float preferredItemWidth, string accessibleName,
+        float itemSpacing, float minSmallItemWidth, float maxSmallItemWidth, Insets contentPadding,
+        float itemCornerRadius, MaterialCarouselFling fling) =>
+        CreateKeyline(items, KeylineForm.MultiBrowse, preferredItemWidth, accessibleName, itemSpacing,
+            minSmallItemWidth, maxSmallItemWidth, contentPadding, itemCornerRadius, fling);
+
+    /// <summary>Carousel of whole items of one width with the last one cut off.</summary>
+    internal static Node HorizontalUncontained(Node[] items, float itemWidth, string accessibleName,
+        float itemSpacing, Insets contentPadding, float itemCornerRadius, MaterialCarouselFling fling) =>
+        CreateKeyline(items, KeylineForm.Uncontained, itemWidth, accessibleName, itemSpacing,
+            MaterialCarouselKeylines.MinSmallItemSize, MaterialCarouselKeylines.MaxSmallItemSize, contentPadding,
+            itemCornerRadius, fling);
+
+    /// <summary>Carousel of one large item with a small item on each side.</summary>
+    internal static Node HorizontalCenteredHero(Node[] items, float? preferredItemWidth, string accessibleName,
+        float itemSpacing, float minSmallItemWidth, float maxSmallItemWidth, Insets contentPadding,
+        float itemCornerRadius, MaterialCarouselFling fling) =>
+        CreateKeyline(items, KeylineForm.CenteredHero, preferredItemWidth, accessibleName, itemSpacing,
+            minSmallItemWidth, maxSmallItemWidth, contentPadding, itemCornerRadius, fling);
+
+    private static Node CreateKeyline(Node[] items, KeylineForm form, float? preferredItemWidth,
+        string accessibleName, float itemSpacing, float minSmallItemWidth, float maxSmallItemWidth,
+        Insets contentPadding, float itemCornerRadius, MaterialCarouselFling fling)
+    {
+        Validate(items, accessibleName, itemSpacing);
+        if (preferredItemWidth is { } width && (!float.IsFinite(width) || width <= 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(preferredItemWidth),
+                "The item width must be finite and positive.");
+        }
+
+        if (!float.IsFinite(minSmallItemWidth) || minSmallItemWidth < 0 || !float.IsFinite(maxSmallItemWidth) ||
+            maxSmallItemWidth < minSmallItemWidth)
+        {
+            throw new ArgumentOutOfRangeException(nameof(minSmallItemWidth),
+                "The small item widths must be finite, non-negative and in order.");
+        }
+
+        if (!IsPadding(contentPadding.Start) || !IsPadding(contentPadding.Top) || !IsPadding(contentPadding.End) ||
+            !IsPadding(contentPadding.Bottom))
+        {
+            throw new ArgumentOutOfRangeException(nameof(contentPadding),
+                "The content padding must be finite and non-negative.");
+        }
+
+        ValidateCornerRadius(itemCornerRadius);
+        return Create(items, accessibleName, fling, contentPadding,
+            cells => new KeylineStrip(cells, form, preferredItemWidth, itemSpacing, minSmallItemWidth,
+                maxSmallItemWidth, contentPadding.Start, contentPadding.End),
+            parallaxCornerRadius: null, panes: null, maskCornerRadius: itemCornerRadius);
+    }
+
+    private static bool IsPadding(float value) => float.IsFinite(value) && value >= 0;
+
+    private static void Validate(Node[] items, string accessibleName, float itemSpacing)
+    {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
         if (items.Length == 0)
         {
             throw new ArgumentException("At least one item is required.", nameof(items));
         }
+
         if (!float.IsFinite(itemSpacing) || itemSpacing < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(itemSpacing), "Spacing must be finite and non-negative.");
         }
-
-        CarouselSites sites = new();
-        Node[] cells = CreateCells(items, accessibleName, sites, panes: null);
-        CarouselStrip strip = new(cells, 0, itemSpacing, fullScreen: true);
-        CarouselViewport viewport = new(strip);
-        sites.Viewport = viewport;
-        return viewport.Role(SemanticRole.Group).AccessibleName(accessibleName).TestId("material-carousel");
     }
 
-    /// <summary>Horizontal carousel with interpolated focal and compact card widths.</summary>
-    internal static Node HorizontalMultiBrowse(Node[] items, float itemWidth = 180, float compactWidth = 96,
-        string accessibleName = "Carousel", float itemSpacing = 8)
-        => CreateMultiBrowse(items, itemWidth, compactWidth, accessibleName, itemSpacing, hero: false);
-
-    /// <summary>Horizontal carousel whose focal card is centered at each stable snap anchor.</summary>
-    internal static Node HorizontalHero(Node[] items, float itemWidth = 260, float compactWidth = 120,
-        string accessibleName = "Carousel", float itemSpacing = 8)
-        => CreateMultiBrowse(items, itemWidth, compactWidth, accessibleName, itemSpacing, hero: true);
-
-    private static Node CreateMultiBrowse(Node[] items, float itemWidth, float compactWidth,
-        string accessibleName, float itemSpacing, bool hero)
+    private static void ValidateCornerRadius(float itemCornerRadius)
     {
-        ArgumentNullException.ThrowIfNull(items);
-        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
-        if (items.Length == 0)
+        if (!float.IsFinite(itemCornerRadius) || itemCornerRadius < 0)
         {
-            throw new ArgumentException("At least one item is required.", nameof(items));
+            throw new ArgumentOutOfRangeException(nameof(itemCornerRadius),
+                "The corner radius must be finite and non-negative.");
         }
-        if (!float.IsFinite(itemWidth) || itemWidth <= 0 || !float.IsFinite(compactWidth) || compactWidth <= 0 ||
-            compactWidth > itemWidth || !float.IsFinite(itemSpacing) || itemSpacing < 0)
-            throw new ArgumentOutOfRangeException(nameof(itemWidth));
-        CarouselSites sites = new();
-        Node[] cells = CreateCells(items, accessibleName, sites, panes: null);
-        CarouselStrip strip = new(cells, itemWidth, itemSpacing, compactWidth, hero);
-        CarouselViewport viewport = new(strip);
-        sites.Viewport = viewport;
-        return viewport.Role(SemanticRole.Group).AccessibleName(accessibleName).TestId("material-carousel");
     }
 
-    /// <summary>Measures focal and compact keylines. Hero pins a centered focal card with symmetric edge space;
-    /// its keyline interpolation is a focused approximation and does not model every Compose keyline strategy.</summary>
-    private sealed class CarouselStrip : Layout
+    private static Node Create(Node[] items, string accessibleName, MaterialCarouselFling fling,
+        Insets contentPadding, Func<MaterialCarouselCell[], CarouselStrip> createStrip, float? parallaxCornerRadius,
+        MaterialCarouselParallaxPane[]? panes = null, float? maskCornerRadius = null)
     {
-        private readonly float _requestedWidth;
-        private readonly float _spacing;
-        private float _viewportWidth = float.NaN;
-        private float _cardWidth;
-        private readonly float _requestedCompactWidth;
-        private readonly MaterialCarouselParallaxPane[]? _panes;
-        private readonly float[]? _itemWidths;
-        private readonly bool _fullScreen;
-        private float _compactWidth;
-        private float _displayOffset;
-        private float _itemHeight;
-        private readonly bool _hero;
+        CarouselViewport? viewport = null;
+        MaterialCarouselCell[] cells = new MaterialCarouselCell[items.Length];
+        for (int i = 0; i < items.Length; i++)
+        {
+            int index = i;
+            Node content = items[i];
+            if (panes is not null)
+            {
+                MaterialCarouselParallaxPane pane = new(content, parallaxCornerRadius ?? 0);
+                panes[i] = pane;
+                content = pane;
+            }
 
-        internal CarouselStrip(Node[] items, float requestedWidth, float spacing, float compactWidth = 0, bool hero = false,
-            MaterialCarouselParallaxPane[]? panes = null, float[]? itemWidths = null, bool fullScreen = false)
+            MaterialCarouselCell cell = new(content, maskCornerRadius ?? 0, masks: maskCornerRadius is not null);
+            cells[i] = cell;
+            cell.Role(SemanticRole.Group)
+                .AccessibleName($"{accessibleName} item {i + 1} of {items.Length}")
+                .OnControlKeyDown(e =>
+                {
+                    if (e.Kind != KeyEventKind.Down || e.Handled ||
+                        e.Key.Named is not (NamedKey.ArrowLeft or NamedKey.ArrowRight))
+                    {
+                        return;
+                    }
+
+                    int direction = e.Key.Named == NamedKey.ArrowRight ? 1 : -1;
+                    if (cells[index].IsRightToLeft)
+                    {
+                        direction = -direction;
+                    }
+
+                    int target = Math.Clamp(index + direction, 0, cells.Length - 1);
+                    cells[target].Focus();
+                    viewport?.ScrollToItem(target);
+                    e.Handled = true;
+                })
+                .Focusable(true);
+        }
+
+        viewport = new CarouselViewport(createStrip(cells), fling);
+        // Source: carousel/Carousel.kt, Carousel: the pager takes the cross-axis padding, the strategy the rest.
+        // Ours: the role is a group described as a carousel, because Fuju has no carousel role
+        // (the source sets Role.Carousel).
+        return viewport
+            .Padding(0, contentPadding.Top, 0, contentPadding.Bottom)
+            .Role(SemanticRole.Group).AccessibleName(accessibleName)
+            .Semantics(s => s.RoleDescription("carousel"))
+            .TestId("material-carousel");
+    }
+
+    /// <summary>The scroll view around a strip, and the settling after a scroll.</summary>
+    private sealed class CarouselViewport : Layout, IAnimator
+    {
+        // Source: carousel/Carousel.kt, CarouselDefaults.singleAdvanceFlingBehavior:
+        // spring(stiffness = Spring.StiffnessMediumLow) with the default damping ratio of 1 and Float's default
+        // visibility threshold of 0.01.
+        private static readonly Spring SettleSpring = new(400, 1, .01f);
+
+        // Source: foundation pager/PagerState.kt, DefaultPositionThreshold.
+        private const float PositionThreshold = 56;
+
+        // Source: foundation gestures/snapping/PagerSnapLayoutInfoProvider.kt, snapPositionalThreshold.
+        private const float SnapPositionalThreshold = .5f;
+
+        // Ours: Fuju reports no end of scrolling, so a scroll that has not moved for this long has ended.
+        private static readonly long QuietTicks = TimeSpan.FromMilliseconds(120).Ticks;
+
+        private readonly ScrollViewNode _scroll;
+        private readonly CarouselStrip _strip;
+        private readonly MaterialCarouselFling _fling;
+        private AnimationClock? _clock;
+        private Animated<float>? _settle;
+        private Effect? _offsetEffect;
+        private Effect? _settleEffect;
+        private int _generation;
+        private bool _settling;
+        private float _lastSet = float.NaN;
+        private float _lastOffset;
+        private float _restOffset;
+        private float _direction;
+        private bool _moving;
+        private bool _gesture;
+        private bool _wheel;
+        private bool _swallowMomentum;
+        private long _quietUntil;
+        private int _currentItem;
+
+        internal CarouselViewport(CarouselStrip strip, MaterialCarouselFling fling)
+        {
+            _strip = strip;
+            _fling = fling;
+            _scroll = ScrollView(strip, ScrollAxes.Horizontal).ScrollBars(false).Clip();
+            _scroll.OnScroll(BeforeScroll, first: true);
+            // Runs after the scroll view's own handler, which has by then moved the content.
+            _scroll.OnScroll(AfterScroll);
+            AddChild(_scroll);
+        }
+
+        private bool Snaps => _fling != MaterialCarouselFling.None;
+
+        internal void ScrollToItem(int index)
+        {
+            if (!Snaps && _strip.IsWhollyShown(index, CurrentOffset(), _scroll.Bounds.Width))
+            {
+                return;
+            }
+
+            StartSettle(_strip.SnapOffset(index));
+        }
+
+        private float CurrentOffset() => Reactive.Untracked(() => _scroll.ScrollOffset.X);
+
+        private float MaxOffset() => Reactive.Untracked(() => _scroll.MaxScrollOffset.X);
+
+        protected override void OnMount()
+        {
+            _clock = WindowHost?.Clock;
+            _lastOffset = _restOffset = CurrentOffset();
+            _settle = Animated.Create(_lastOffset, _clock);
+            _offsetEffect = Effect.Start(() => OnOffset(_scroll.ScrollOffset.X));
+            _settleEffect = Effect.Start(() =>
+            {
+                float value = _settle.Value;
+                if (_settling)
+                {
+                    MoveTo(value);
+                }
+            });
+        }
+
+        protected override void OnUnmount()
+        {
+            _clock?.Remove(this);
+            _generation++;
+            _settle?.Stop();
+            _offsetEffect?.Dispose();
+            _settleEffect?.Dispose();
+            _offsetEffect = _settleEffect = null;
+            _settle = null;
+            _clock = null;
+            _settling = _moving = _gesture = _wheel = _swallowMomentum = false;
+        }
+
+        /// <summary>Scrolls as the settling's own move, which <see cref="OnOffset"/> then does not take for the
+        /// user's.</summary>
+        private void MoveTo(float offset)
+        {
+            _scroll.ScrollTo(offset, 0);
+            _lastSet = _lastOffset = CurrentOffset();
+        }
+
+        private void OnOffset(float offset)
+        {
+            _strip.SetDisplayOffset(offset);
+            if (!Snaps || !float.IsNaN(_lastSet) && MathF.Abs(offset - _lastSet) < .01f ||
+                MathF.Abs(offset - _lastOffset) < .01f)
+            {
+                return;
+            }
+
+            // Something else moved the content: a wheel, a trackpad, a finger, a key or the application.
+            float previous = _lastOffset;
+            _direction = MathF.Sign(offset - previous);
+            _lastOffset = offset;
+            _lastSet = float.NaN;
+            if (_settling)
+            {
+                StopSettle();
+            }
+
+            if (!_moving)
+            {
+                _moving = true;
+                _restOffset = previous;
+            }
+
+            Schedule();
+        }
+
+        private void Schedule()
+        {
+            if (_clock is null)
+            {
+                return;
+            }
+
+            _quietUntil = _clock.Now.Ticks + QuietTicks;
+            _clock.Add(this);
+        }
+
+        /// <summary>Takes a trackpad's momentum away from the scroll view when one fling may advance one item.</summary>
+        // Ours: Fuju reports no fling velocity. The system's momentum after the fingers lift stands for a fling
+        // faster than the source's minimum, and its direction for the fling's; the momentum itself is not applied,
+        // as the source's single advance has no decay to run (PagerSnapLayoutInfoProvider.calculateApproachOffset
+        // is zero within one page).
+        private void BeforeScroll(ScrollEventArgs e)
+        {
+            if (_fling != MaterialCarouselFling.SingleAdvance)
+            {
+                return;
+            }
+
+            if (!e.IsMomentum)
+            {
+                if (e.Phase is ScrollPhase.MayBegin or ScrollPhase.Began or ScrollPhase.None)
+                {
+                    _swallowMomentum = false;
+                }
+
+                return;
+            }
+
+            float dx = IsRightToLeft ? -e.DeltaX : e.DeltaX;
+            if (_swallowMomentum)
+            {
+                e.Handled = true;
+                return;
+            }
+
+            if (MathF.Abs(dx) < .001f || !_moving)
+            {
+                return;
+            }
+
+            _swallowMomentum = true;
+            e.Handled = true;
+            Release(MathF.Sign(dx));
+        }
+
+        private void AfterScroll(ScrollEventArgs e)
+        {
+            if (!Snaps || e.IsMomentum)
+            {
+                return;
+            }
+
+            bool shift = (e.Modifiers & KeyModifiers.Shift) != 0;
+            bool horizontal = MathF.Abs(e.DeltaX) >= .001f || shift && MathF.Abs(e.DeltaY) >= .001f;
+            switch (e.Phase)
+            {
+                case ScrollPhase.Began or ScrollPhase.Changed when horizontal:
+                    _gesture = true;
+                    break;
+                case ScrollPhase.Ended or ScrollPhase.Cancelled when _gesture:
+                    _gesture = false;
+                    if (!_moving)
+                    {
+                        // The fingers lifted where they landed, on a settling they had stopped.
+                        _moving = true;
+                        _restOffset = _lastOffset;
+                    }
+
+                    Schedule();
+                    break;
+                case ScrollPhase.None when horizontal && !e.IsPrecise:
+                    _wheel = true;
+                    break;
+            }
+        }
+
+        bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
+        {
+            if (!Snaps || !_moving)
+            {
+                return false;
+            }
+
+            if (_scroll.IsScrollAnimating)
+            {
+                if (!_wheel && _fling == MaterialCarouselFling.SingleAdvance)
+                {
+                    // Ours: the scroll view began a fling of its own, which only a finger's release does. It
+                    // stands for the fling velocity Fuju does not report: one item on in its direction.
+                    Release(_direction);
+                    return false;
+                }
+
+                _quietUntil = now.Ticks + QuietTicks;
+                return true;
+            }
+
+            if (_gesture || now.Ticks < _quietUntil)
+            {
+                return true;
+            }
+
+            Release(0);
+            return false;
+        }
+
+        /// <summary>The scroll has ended: settles on an item.</summary>
+        /// <param name="flingDirection">The direction of a fling, or zero when the content was let go at rest.</param>
+        private void Release(float flingDirection)
+        {
+            _moving = _wheel = false;
+            float offset = CurrentOffset();
+            float max = MaxOffset();
+            // Source: PagerSnapLayoutInfoProvider.searchForSnappingBounds: the nearest rest positions at and on
+            // either side of where the content is.
+            float lower = float.NegativeInfinity;
+            float upper = float.PositiveInfinity;
+            for (int i = 0; i < _strip.Items.Length; i++)
+            {
+                float snap = Math.Clamp(_strip.SnapOffset(i), 0, max);
+                if (snap <= offset && snap > lower)
+                {
+                    lower = snap;
+                }
+
+                if (snap >= offset && snap < upper)
+                {
+                    upper = snap;
+                }
+            }
+
+            lower = float.IsNegativeInfinity(lower) ? upper : lower;
+            upper = float.IsPositiveInfinity(upper) ? lower : upper;
+            float target;
+            if (flingDirection != 0)
+            {
+                // Source: PagerSnapLayoutInfoProvider.calculateFinalSnappingBound, FinalSnappingItem.NextItem and
+                // PreviousItem.
+                target = flingDirection > 0 ? upper : lower;
+            }
+            else
+            {
+                // Source: calculateFinalSnappingBound, FinalSnappingItem.ClosestItem. The source measures the
+                // finger's travel; here it is how far the content has moved since it last rested.
+                float page = _strip.PageSize;
+                float travel = offset - _restOffset;
+                bool forward = travel > 0;
+                float fromSnapped = page > 0 ? travel / page : 0;
+                float overflow = fromSnapped - MathF.Truncate(fromSnapped);
+                float thresholdFraction = page > 0 ? MathF.Min(PositionThreshold, page / 2f) / page : 0;
+                if (MathF.Abs(overflow) > SnapPositionalThreshold)
+                {
+                    target = forward ? upper : lower;
+                }
+                else if (MathF.Abs(fromSnapped) >= thresholdFraction)
+                {
+                    target = forward ? lower : upper;
+                }
+                else
+                {
+                    target = MathF.Abs(lower - offset) < MathF.Abs(upper - offset) ? lower : upper;
+                }
+            }
+
+            StartSettle(target);
+        }
+
+        private void StartSettle(float target)
+        {
+            _moving = false;
+            target = Math.Clamp(target, 0, MaxOffset());
+            float from = CurrentOffset();
+            if (_settle is null || _clock is null || _clock.ReducesMotion || MathF.Abs(target - from) < .01f)
+            {
+                StopSettle();
+                MoveTo(target);
+                Rest();
+                return;
+            }
+
+            if (_scroll.IsScrollAnimating)
+            {
+                // A glide or a fling of the scroll view's own ends here.
+                MoveTo(from);
+            }
+
+            if (!_settling)
+            {
+                // A settling that is retargeted keeps its velocity; a new one starts from rest.
+                _settle.SnapTo(from);
+            }
+
+            _settling = true;
+            _lastSet = _lastOffset = from;
+            _ = Settle(++_generation, target);
+        }
+
+        private async Task Settle(int generation, float target)
+        {
+            await _settle!.AnimateTo(target, SettleSpring);
+            if (generation != _generation || !_settling)
+            {
+                return;
+            }
+
+            _settling = false;
+            MoveTo(target);
+            Rest();
+        }
+
+        private void StopSettle()
+        {
+            if (!_settling)
+            {
+                return;
+            }
+
+            _settling = false;
+            _generation++;
+            _settle?.Stop();
+        }
+
+        private void Rest()
+        {
+            _restOffset = _lastOffset;
+            _currentItem = _strip.ItemAt(_lastOffset, MaxOffset());
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            LayoutChild child = children[0];
+            bool resized = _strip.SetViewportWidth(constraints.MaxWidth);
+            child.Measure(constraints);
+            if (resized && Snaps && !_moving && !_settling && IsMounted)
+            {
+                // The item the carousel rested on stays the one it rests on at the new size.
+                MoveTo(_strip.SnapOffset(_currentItem));
+                _restOffset = _lastOffset;
+            }
+
+            child.Place(0, 0);
+            return constraints.Constrain(child.Size);
+        }
+    }
+
+    /// <summary>The scrolled content of a carousel: it sizes and places the items' cells.</summary>
+    private abstract class CarouselStrip : Layout
+    {
+        protected CarouselStrip(MaterialCarouselCell[] items)
         {
             Items = items;
-            _requestedWidth = requestedWidth;
-            _spacing = spacing;
-            _requestedCompactWidth = compactWidth;
-            _compactWidth = compactWidth;
-            _panes = panes;
-            _itemWidths = itemWidths;
-            _fullScreen = fullScreen;
-            _hero = hero;
-            foreach (Node item in items)
+            foreach (MaterialCarouselCell item in items)
             {
                 AddChild(item);
             }
         }
 
-        internal Node[] Items { get; }
-        internal bool IsHero => _hero;
-        internal bool IsFullScreen => _fullScreen;
-        internal void SetDisplayOffset(float offset)
+        internal MaterialCarouselCell[] Items { get; }
+
+        /// <summary>The size of a page: the distance the travel of a scroll is measured against.</summary>
+        internal abstract float PageSize { get; }
+
+        /// <summary>Takes the width the carousel is given; true when it changed what the strip lays out.</summary>
+        internal abstract bool SetViewportWidth(float width);
+
+        internal abstract void SetDisplayOffset(float offset);
+
+        /// <summary>The scroll offset at which an item rests.</summary>
+        internal abstract float SnapOffset(int index);
+
+        /// <summary>Whether an item is wholly shown at a scroll offset.</summary>
+        internal abstract bool IsWhollyShown(int index, float offset, float viewport);
+
+        /// <summary>The item whose rest position is nearest a scroll offset.</summary>
+        internal int ItemAt(float offset, float max)
+        {
+            int best = 0;
+            float distance = float.MaxValue;
+            for (int i = 0; i < Items.Length; i++)
+            {
+                float d = MathF.Abs(Math.Clamp(SnapOffset(i), 0, max) - offset);
+                if (d < distance)
+                {
+                    distance = d;
+                    best = i;
+                }
+            }
+
+            return best;
+        }
+    }
+
+    /// <summary>Lays items out by a keyline strategy: each is measured at the large size inside a cell that is as
+    /// wide as the item's mask and sits where the keylines put it.</summary>
+    /// <remarks>Source: carousel/Carousel.kt, <c>CarouselPageSize</c> and <c>Modifier.carouselItem</c>.</remarks>
+    private sealed class KeylineStrip : CarouselStrip
+    {
+        private readonly KeylineForm _form;
+        private readonly float? _preferredItemWidth;
+        private readonly float _spacing;
+        private readonly float _minSmall;
+        private readonly float _maxSmall;
+        private readonly float _beforePadding;
+        private readonly float _afterPadding;
+        private MaterialCarouselStrategy? _strategy;
+        private float _strategyWidth = float.NaN;
+        private float _viewportWidth = float.NaN;
+        private float _displayOffset;
+
+        internal KeylineStrip(MaterialCarouselCell[] items, KeylineForm form, float? preferredItemWidth,
+            float spacing, float minSmall, float maxSmall, float beforePadding, float afterPadding)
+            : base(items)
+        {
+            _form = form;
+            _preferredItemWidth = preferredItemWidth;
+            _spacing = spacing;
+            _minSmall = minSmall;
+            _maxSmall = maxSmall;
+            _beforePadding = beforePadding;
+            _afterPadding = afterPadding;
+        }
+
+        internal override float PageSize => Strategy().ItemMainAxisSize;
+
+        internal override bool SetViewportWidth(float width)
+        {
+            if (!float.IsFinite(width) || float.IsFinite(_viewportWidth) && MathF.Abs(_viewportWidth - width) < .01f)
+            {
+                return false;
+            }
+
+            _viewportWidth = width;
+            InvalidateLayout();
+            return true;
+        }
+
+        internal override void SetDisplayOffset(float offset)
+        {
+            if (offset == _displayOffset)
+            {
+                return;
+            }
+
+            _displayOffset = offset;
+            // The masks change size with the scroll, so the cells are laid out again; every item is still
+            // measured at the one large size.
+            InvalidateLayout();
+        }
+
+        internal override float SnapOffset(int index) => Strategy().SnapScrollOffset(index, Items.Length);
+
+        internal override bool IsWhollyShown(int index, float offset, float viewport)
+        {
+            MaterialCarouselStrategy strategy = Strategy();
+            if (!strategy.IsValid)
+            {
+                return true;
+            }
+
+            Mask(strategy, index, offset, strategy.MaxScrollOffset(Items.Length), out float start, out float size);
+            return size >= strategy.ItemMainAxisSize - .01f && start >= -.01f &&
+                start + size <= strategy.AvailableSpace + .01f;
+        }
+
+        private MaterialCarouselStrategy Strategy()
+        {
+            // Ours: without a bounded width there is no container to arrange in; the preferred width stands for it.
+            float available = float.IsFinite(_viewportWidth)
+                ? MathF.Max(0, _viewportWidth)
+                : _preferredItemWidth ?? 0;
+            if (_strategy is not null && available == _strategyWidth)
+            {
+                return _strategy;
+            }
+
+            MaterialCarouselKeylineList keylines = _form switch
+            {
+                KeylineForm.MultiBrowse => MaterialCarouselKeylines.MultiBrowse(
+                    available, _preferredItemWidth!.Value, _spacing, Items.Length, _minSmall, _maxSmall),
+                KeylineForm.Uncontained => MaterialCarouselKeylines.Uncontained(
+                    available, _preferredItemWidth!.Value, _spacing),
+                _ => MaterialCarouselKeylines.Hero(
+                    available, _preferredItemWidth, _spacing, Items.Length, isCentered: true, _minSmall, _maxSmall),
+            };
+            _strategyWidth = available;
+            return _strategy = new MaterialCarouselStrategy(keylines, available, _spacing, _beforePadding, _afterPadding);
+        }
+
+        /// <summary>Where an item's mask starts in the container, and how wide it is.</summary>
+        // Source: carousel/Carousel.kt, Modifier.carouselItem: the mask is centred on the item, and the item is
+        // moved so that its centre is on the keyline interpolated for it.
+        private void Mask(MaterialCarouselStrategy strategy, int index, float scrollOffset, float maxScrollOffset,
+            out float start, out float size)
+        {
+            MaterialCarouselKeylineList keylines = strategy.KeylinesAt(scrollOffset, maxScrollOffset);
+            float itemSizeWithSpacing = strategy.ItemMainAxisSize + strategy.ItemSpacing;
+            float unadjustedCenter = (index * itemSizeWithSpacing) + (strategy.ItemMainAxisSize / 2f) - scrollOffset;
+            MaterialCarouselKeyline before = keylines.KeylineBefore(unadjustedCenter);
+            MaterialCarouselKeyline after = keylines.KeylineAfter(unadjustedCenter);
+            bool isOutOfKeylineBounds = before == after;
+            float progress = isOutOfKeylineBounds
+                ? 1f
+                : (unadjustedCenter - before.UnadjustedOffset) / (after.UnadjustedOffset - before.UnadjustedOffset);
+            MaterialCarouselKeyline keyline = MaterialCarouselKeyline.Lerp(before, after, progress);
+            float translation = keyline.Offset - unadjustedCenter;
+            if (isOutOfKeylineBounds)
+            {
+                translation += (unadjustedCenter - keyline.UnadjustedOffset) / keyline.Size;
+            }
+
+            size = keyline.Size;
+            start = unadjustedCenter + translation - (size / 2f);
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            MaterialCarouselStrategy strategy = Strategy();
+            if (!strategy.IsValid)
+            {
+                // Source: carousel/Carousel.kt, Modifier.carouselItem: without a strategy an item takes no room.
+                for (int i = 0; i < children.Count; i++)
+                {
+                    Items[i].SetItemSize(0);
+                    children[i].Measure(new Constraints(0, 0, constraints.MinHeight, constraints.MaxHeight));
+                    children[i].Place(0, 0);
+                }
+
+                return constraints.Constrain(default);
+            }
+
+            // Ours: the source rounds the item size to a whole pixel for its pager; logical sizes here are not
+            // rounded.
+            float itemSize = strategy.ItemMainAxisSize;
+            float maxScrollOffset = strategy.MaxScrollOffset(children.Count);
+            float scrollOffset = Math.Clamp(_displayOffset, 0, maxScrollOffset);
+            float height = 0;
+            for (int i = 0; i < children.Count; i++)
+            {
+                Mask(strategy, i, scrollOffset, maxScrollOffset, out float start, out float size);
+                size = MathF.Max(0, size);
+                Items[i].SetItemSize(itemSize);
+                LayoutChild child = children[i];
+                child.Measure(new Constraints(size, size, constraints.MinHeight, constraints.MaxHeight));
+                // The scroll view moves the strip by the scroll offset; the mask's place is in the container.
+                child.Place(scrollOffset + start, 0);
+                height = MathF.Max(height, child.Size.Height);
+            }
+
+            // Source: carousel/Carousel.kt, calculateMaxScrollOffset: the items scroll as if each kept the large
+            // size.
+            float extent = (itemSize * children.Count) + (strategy.ItemSpacing * (children.Count - 1));
+            return constraints.Constrain(new Size(extent, height));
+        }
+    }
+
+    /// <summary>Lays cards out side by side at their own widths.</summary>
+    /// <remarks>Ours: the lists of cards the source has no carousel for.</remarks>
+    private sealed class ListStrip : CarouselStrip
+    {
+        // Ours: an equal-width list leaves this much of the next card in view, and drops it below a narrow card.
+        private const float PeekWidth = 32;
+        private const float MinimumCardWidth = 64;
+
+        private readonly float _requestedWidth;
+        private readonly float _spacing;
+        private readonly MaterialCarouselParallaxPane[]? _panes;
+        private readonly float[]? _itemWidths;
+        private readonly bool _fullScreen;
+        private float _viewportWidth = float.NaN;
+        private float _cardWidth;
+        private float _displayOffset;
+        private float _itemHeight;
+
+        internal ListStrip(MaterialCarouselCell[] items, float requestedWidth, float spacing,
+            MaterialCarouselParallaxPane[]? panes, float[]? itemWidths, bool fullScreen)
+            : base(items)
+        {
+            _requestedWidth = requestedWidth;
+            _spacing = spacing;
+            _panes = panes;
+            _itemWidths = itemWidths;
+            _fullScreen = fullScreen;
+        }
+
+        internal override float PageSize => _cardWidth;
+
+        internal override float SnapOffset(int index) => index * (_cardWidth + _spacing);
+
+        internal override bool IsWhollyShown(int index, float offset, float viewport)
+        {
+            float start = 0;
+            float width = _cardWidth;
+            if (_itemWidths is { } widths)
+            {
+                for (int i = 0; i < index; i++)
+                {
+                    start += MathF.Max(1, widths[i]) + _spacing;
+                }
+
+                width = MathF.Max(1, widths[index]);
+            }
+            else
+            {
+                start = index * (_cardWidth + _spacing);
+            }
+
+            return start >= offset - .01f && start + width <= offset + viewport + .01f;
+        }
+
+        internal override void SetDisplayOffset(float offset)
         {
             if (MathF.Abs(offset - _displayOffset) < .01f)
             {
                 return;
             }
+
             _displayOffset = offset;
-            if (HasDynamicKeylines)
-            {
-                InvalidateLayout();
-            }
-            else if (_panes is not null)
-            {
-                UpdateParallax();
-            }
+            UpdateParallax();
         }
+
         private void UpdateParallax()
         {
-            if (_panes is null || !(_itemHeight > 0) || !(_cardWidth > 0 || _itemWidths is not null))
+            if (_panes is null || !(_itemHeight > 0) || _itemWidths is not { } widths)
             {
                 return;
             }
-            float viewport = float.IsFinite(_viewportWidth) ? MathF.Max(0, _viewportWidth) : _cardWidth;
+
+            float viewport = float.IsFinite(_viewportWidth) ? MathF.Max(0, _viewportWidth) : 0;
             float x = 0;
             for (int i = 0; i < _panes.Length; i++)
             {
-                float width = _itemWidths is { } widths ? MathF.Max(1, widths[i]) : _cardWidth;
-                MaterialCarouselParallaxInfo info = MaterialCarouselParallax.Calculate(
-                    x - _displayOffset, width, _itemHeight, 0, viewport);
-                _panes[i].SetParallax(info);
+                float width = MathF.Max(1, widths[i]);
+                _panes[i].SetParallax(MaterialCarouselParallax.Calculate(
+                    x - _displayOffset, width, _itemHeight, 0, viewport));
                 x += width + _spacing;
             }
         }
-        internal bool SetViewportWidth(float width)
+
+        internal override bool SetViewportWidth(float width)
         {
             if (!float.IsFinite(width) || float.IsFinite(_viewportWidth) && MathF.Abs(_viewportWidth - width) < .1f)
             {
                 return false;
             }
+
             _viewportWidth = width;
-            if (_fullScreen)
-            {
-                _cardWidth = MathF.Max(0, width);
-                InvalidateLayout();
-                return true;
-            }
             if (_itemWidths is not null)
             {
                 UpdateParallax();
                 return false;
             }
-            if (_requestedCompactWidth > 0)
-            {
-                float withPeek = width - PeekWidth - _spacing;
-                if (_hero)
-                {
-                    float preview = MathF.Min(_requestedCompactWidth, MathF.Max(0, (width - 2 * _spacing) / 4));
-                    _compactWidth = preview;
-                    float withPreviews = width - 2 * (preview + _spacing);
-                    _cardWidth = withPreviews >= MinimumCardWidth
-                        ? MathF.Min(_requestedWidth, withPreviews)
-                        : MathF.Min(_requestedWidth, MathF.Max(1, width));
-                }
-                else
-                {
-                    _cardWidth = withPeek >= MinimumCardWidth
-                        ? MathF.Min(_requestedWidth, withPeek)
-                        : MathF.Min(_requestedWidth, MathF.Max(1, width));
-                    _compactWidth = MathF.Min(_requestedCompactWidth, _cardWidth);
-                }
-            }
+
             InvalidateLayout();
             return true;
         }
-        internal float AnchorAt(int index) => index * (_hero ? _compactWidth + _spacing : _cardWidth + _spacing);
-        private bool HasDynamicKeylines => _requestedCompactWidth > 0;
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
-            if (HasDynamicKeylines)
-            {
-                if (_cardWidth <= 0)
-                {
-                    _cardWidth = _requestedWidth;
-                }
-                float step = _cardWidth + _spacing;
-                float previewWidth = _hero && _compactWidth <= 0 ? _cardWidth : _compactWidth;
-                float anchorStep = _hero ? previewWidth + _spacing : step;
-                float offset = Math.Clamp(_displayOffset, 0, MathF.Max(0, (children.Count - 1) * anchorStep));
-                int left = Math.Min((int)(offset / anchorStep), children.Count - 1);
-                int right = Math.Min(left + 1, children.Count - 1);
-                float t = right == left ? 0 : (offset - left * anchorStep) / anchorStep;
-                float compactStep = previewWidth + _spacing;
-                float viewport = float.IsFinite(_viewportWidth) ? MathF.Max(0, _viewportWidth) : _requestedWidth;
-                float edge = _hero ? MathF.Max(0, (viewport - _cardWidth) / 2) : 0;
-                float origin = _hero
-                    ? edge + (left + (right - left) * t) * (anchorStep - compactStep)
-                    : left * (step - compactStep) + (right - left) * (step - compactStep) * t;
-                float position = origin;
-                for (int i = 0; i < children.Count; i++)
-                {
-                    LayoutChild child = children[i];
-                    float a = i == left ? _cardWidth : previewWidth;
-                    float b = i == right ? _cardWidth : previewWidth;
-                    float cardWidth = a + (b - a) * t;
-                    child.Measure(new Constraints(cardWidth, cardWidth, constraints.MinHeight, constraints.MaxHeight));
-                    child.Place(position, 0);
-                    position += cardWidth + _spacing;
-                }
-                float extent = (children.Count - 1) * anchorStep + viewport;
-                return constraints.Constrain(new Size(extent, children.Count == 0 ? 0 : children[0].Size.Height));
-            }
             // The first pass can be unbounded; keep a useful preferred card until a finite viewport arrives.
-            float available = float.IsFinite(_viewportWidth) ? MathF.Max(0, _viewportWidth) : _requestedWidth + PeekWidth + _spacing;
-            float x = 0;
+            float available = float.IsFinite(_viewportWidth)
+                ? MathF.Max(0, _viewportWidth)
+                : _requestedWidth + PeekWidth + _spacing;
             if (_fullScreen)
             {
                 _cardWidth = available > 0 ? available : MathF.Max(1, constraints.MaxWidth);
-                for (int i = 0; i < children.Count; i++)
-                {
-                    LayoutChild child = children[i];
-                    child.Measure(new Constraints(_cardWidth, _cardWidth, constraints.MinHeight, constraints.MaxHeight));
-                    child.Place(x, 0);
-                    x += _cardWidth + _spacing;
-                }
             }
-            else if (_itemWidths is { } widths)
-            {
-                _cardWidth = MathF.Max(1, widths.Length > 0 ? widths[0] : _requestedWidth);
-                for (int i = 0; i < children.Count; i++)
-                {
-                    LayoutChild child = children[i];
-                    float width = MathF.Max(1, widths[i]);
-                    child.Measure(new Constraints(width, width, constraints.MinHeight, constraints.MaxHeight));
-                    child.Place(x, 0);
-                    x += width + _spacing;
-                }
-            }
-            else
+            else if (_itemWidths is null)
             {
                 float withPeek = available - PeekWidth - _spacing;
                 _cardWidth = withPeek >= MinimumCardWidth
                     ? MathF.Min(_requestedWidth, withPeek)
                     : MathF.Min(_requestedWidth, available); // At very narrow widths keep a complete card; omit peek.
-                for (int i = 0; i < children.Count; i++)
+            }
+
+            float x = 0;
+            _itemHeight = 0;
+            for (int i = 0; i < children.Count; i++)
+            {
+                float width = _itemWidths is { } widths ? MathF.Max(1, widths[i]) : _cardWidth;
+                Items[i].SetItemSize(width);
+                LayoutChild child = children[i];
+                child.Measure(new Constraints(width, width, constraints.MinHeight, constraints.MaxHeight));
+                child.Place(x, 0);
+                x += width + _spacing;
+                if (i == 0)
                 {
-                    LayoutChild child = children[i];
-                    child.Measure(new Constraints(_cardWidth, _cardWidth, constraints.MinHeight, constraints.MaxHeight));
-                    child.Place(x, 0);
-                    x += _cardWidth + _spacing;
+                    _itemHeight = child.Size.Height;
                 }
             }
+
             if (children.Count > 0)
             {
                 x -= _spacing;
             }
-            _itemHeight = children.Count == 0 ? 0 : children[0].Size.Height;
+
             UpdateParallax();
+            // An equal-width list can rest on its last card at the start of the viewport.
             float reserve = _fullScreen || _itemWidths is not null ? 0 : MathF.Max(0, available - _cardWidth);
             return constraints.Constrain(new Size(x + reserve, _itemHeight));
         }
