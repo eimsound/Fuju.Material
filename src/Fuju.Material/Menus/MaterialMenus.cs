@@ -6,9 +6,16 @@ using static Fuju.UI;
 namespace Fuju.Material;
 
 /// <summary>Material 3 factories for the core's anchored menu flyout and its MaterialMenuPresenter rendering.</summary>
+/// <remarks>
+/// A menu attached without a variant is Menu.kt's <c>DropdownMenu</c> of <c>DropdownMenuItem(text, onClick, …)</c>, as
+/// every menu the core opens is while <see cref="MaterialDesign"/> is installed. A menu attached with a
+/// <see cref="Variant"/> is the expressive <c>DropdownMenuPopup</c> holding one <c>DropdownMenuGroup</c>: its items take
+/// the shapes of <c>MenuDefaults.itemShape(index, count)</c>, a toggle or radio entry is a
+/// <c>CheckableDropdownMenuItem</c> or <c>SelectableDropdownMenuItem</c>, and a separator is the group's divider.
+/// </remarks>
 public static class MaterialMenus
 {
-    /// <summary>The container treatment for an expressive menu.</summary>
+    /// <summary>The colours of an expressive menu: MenuDefaults' standard or vibrant group and item colours.</summary>
     public enum Variant
     {
         /// <summary>Surface-container-low with on-surface content.</summary>
@@ -27,7 +34,7 @@ public static class MaterialMenus
     /// <summary>Alias for <see cref="Attach{T}(T,Func{MenuEntry[]})"/>.</summary>
     public static T Create<T>(T anchor, Func<MenuEntry[]> entries) where T : Node => Attach(anchor, entries);
 
-    /// <summary>Attaches a single-level expressive menu. The default keeps Attach's standard core behavior.</summary>
+    /// <summary>Attaches an expressive menu in the colours named; its submenus are expressive menus of the same colours.</summary>
     public static T Attach<T>(T anchor, Func<MenuEntry[]> entries, Variant variant) where T : Node
     {
         ArgumentNullException.ThrowIfNull(anchor);
@@ -35,10 +42,8 @@ public static class MaterialMenus
         // Not Enum.IsDefined: it boxes the enum, which a Native AOT binary pays for (FUJU0204).
         if (variant is not (Variant.Standard or Variant.Vibrant))
             throw new ArgumentOutOfRangeException(nameof(variant), "Unknown Material menu variant.");
-        anchor.MenuFlyout(entries);
-        if (MenuBehaviour.Of(anchor)?.Popup is { } popup)
-            MaterialMenuStyles.Register(popup, variant);
-        return anchor;
+        MaterialMenuKind kind = variant == Variant.Vibrant ? MaterialMenuKind.Vibrant : MaterialMenuKind.Standard;
+        return anchor.MenuFlyout(() => MaterialMenuItemText.Tag(entries(), kind));
     }
 
     /// <summary>Creates an action item with an optional leading icon and a tracked enabled state.</summary>
@@ -47,8 +52,8 @@ public static class MaterialMenus
     /// <param name="icon">A leading icon, or <see langword="null"/>.</param>
     /// <param name="isEnabled">Whether it is enabled; tracked. <see langword="null"/> for always.</param>
     /// <param name="supporting">
-    /// A second line under the label, from Menu.kt's <c>supportingText</c>: bodyMedium under a labelLarge label, which
-    /// makes the row taller than an item without one.
+    /// A second line under the label, from Menu.kt's <c>supportingText</c>: bodyMedium under a labelLarge label, in the
+    /// label's colour, which makes the row taller than an item without one.
     /// </param>
     /// <param name="trailing">
     /// Text at the item's end, from Menu.kt's <c>trailingContent</c> — a shortcut hint or a count that continues the row.

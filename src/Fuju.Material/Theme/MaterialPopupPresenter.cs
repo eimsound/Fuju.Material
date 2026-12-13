@@ -4,7 +4,11 @@ using Fuju.Theming;
 
 namespace Fuju.Material;
 
-/// <summary>Material's minimal surface treatment for core popups.</summary>
+/// <summary>Material's surface for the core's flyouts and tooltips, and the motion and placement of its menus.</summary>
+/// <remarks>
+/// A menu's own surface is <see cref="MaterialMenuPresenter.Surface"/>. <see cref="Surface"/> is what a core flyout and
+/// a text edit bar take; Compose has neither, so its outline and corner are this package's.
+/// </remarks>
 public class MaterialPopupPresenter : PopupPresenter
 {
     private Style? _surface;
@@ -18,18 +22,28 @@ public class MaterialPopupPresenter : PopupPresenter
         .CornerRadius(MaterialCorners.Small)
         .Elevation(ThemeElevation.Popup));
 
+    /// <summary>The gap between a menu and the node it opens from: none.</summary>
+    // Source: internal/MenuPosition.kt, DropdownMenuPositionProvider and ExposedDropdownMenuPositionProvider: a menu's top
+    // is at its anchor's bottom (topToAnchorBottom) with DropdownMenu's default offset of 0. The core gives one gap to
+    // menus and flyouts alike, so a core flyout opens against its target as well.
+    public override float TargetGap => 0;
+
     /// <inheritdoc/>
     public override Node AnimateMenu(Node surface, PopupNode popup)
     {
-        // Every menu this design draws, including the core's .MenuFlyout, takes the Material surface and motion;
-        // MaterialMenus.Attach(..., variant) only picks the vibrant treatment over the standard one.
-        // Source: Menu.kt DropdownMenu: scale 0.8 -> 1 on FastSpatial and alpha 0 -> 1 on FastEffects as it opens, and
-        // the reverse as it closes. Ours: Fuju's Enter/Exit take a timed motion and scale about the node's centre, so the
-        // same two targets run on 250 ms in and 167 ms out rather than the reference's springs about the anchor corner.
-        MaterialMenus.Variant variant = MaterialMenuStyles.TryGet(popup, out var registered)
-            ? registered
-            : MaterialMenus.Variant.Standard;
-        return surface.Style(variant == MaterialMenus.Variant.Vibrant ? MaterialMenuStyles.Vibrant : MaterialMenuStyles.Standard)
+        ArgumentNullException.ThrowIfNull(surface);
+        ArgumentNullException.ThrowIfNull(popup);
+        // Source: ExposedDropdownMenu.kt, exposedDropdownSize(matchAnchorWidth = true): the menu is as wide as its anchor.
+        if (MaterialMenuStyles.MatchesAnchorWidth(popup) && popup.AnchorBounds().Width is > 0 and var width)
+            surface.Width(width);
+
+        // Source: Menu.kt DropdownMenuContent and DropdownMenuPopupContent: scale 0.8 -> 1 on FastSpatial and alpha 0 -> 1
+        // on FastEffects as the menu opens, and the reverse as it closes, about the transform origin
+        // calculateTransformOrigin gives: the menu's corner or edge nearest its anchor.
+        // Ours: Fuju 0.1.0-preview.16's Enter and Exit take a timed motion, not a spring, and its Scale is about the
+        // node's centre (TransformOrigin is not in that release; PopupNode.Side already gives the side the origin needs).
+        // So the same two targets run over ThemeMotion.Enter (250 ms) and ThemeMotion.Exit (167 ms) about the centre.
+        return surface
             .Enter(static s => s.Opacity(0).Scale(0.8f))
             .Exit(static s => s.Opacity(0).Scale(0.8f));
     }

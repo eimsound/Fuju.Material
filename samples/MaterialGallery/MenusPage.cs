@@ -10,7 +10,7 @@ using static MaterialGallery.Examples;
 
 namespace MaterialGallery;
 
-/// <summary>Baseline and expressive menu examples.</summary>
+/// <summary>The classic dropdown menu and the expressive menu group, in its standard and vibrant colours.</summary>
 sealed partial class MenusPage : Component
 {
     [State] private partial string Selection { get; set; } = "No action selected";
@@ -18,7 +18,7 @@ sealed partial class MenusPage : Component
     [State] private partial int Density { get; set; }
 
     protected override Node Build() => Sections(
-        Example("Baseline dropdown menu",
+        Example("Dropdown menu",
             Column(
                 MaterialMenus.Attach(
                     MaterialUI.OutlinedButton("More actions", static () => { }, Icons.MoreVert),
@@ -57,7 +57,20 @@ sealed partial class MenusPage : Component
                         MaterialUI.MenuItem("Print", () => Selection = "Printed", Icons.Edit, trailing: "Ctrl+P"),
                     ]),
                 Text(() => Selection)).Gap(12).AlignItems(Align.Start)),
-        Example("Checkable rows",
+        Example("Expressive menu with a toggle and a choice",
+            Column(
+                MaterialMenus.Attach(
+                    MaterialUI.FilledTonalButton("View", static () => { }, Icons.MoreVert),
+                    () =>
+                    [
+                        MaterialUI.ToggleMenuItem("Show grid", () => Grid, value => Grid = value, Icons.ViewColumn),
+                        MaterialUI.MenuSeparator(),
+                        MaterialUI.RadioMenuItem("Comfortable", () => Density == 0, () => Density = 0),
+                        MaterialUI.RadioMenuItem("Compact", () => Density == 1, () => Density = 1),
+                        MaterialUI.MenuItem("Reset", () => { Grid = true; Density = 0; }, isEnabled: () => !Grid || Density != 0),
+                    ], MaterialMenus.Variant.Standard),
+                Text(() => $"Grid {Grid}, density {Density}")).Gap(12).AlignItems(Align.Start)),
+        Example("Checkable rows in a dropdown menu",
             Column(
                 MaterialMenus.Attach(
                     MaterialUI.OutlinedButton("View options", static () => { }, Icons.MoreVert),

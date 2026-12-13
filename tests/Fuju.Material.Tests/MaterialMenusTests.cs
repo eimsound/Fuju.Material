@@ -11,7 +11,7 @@ namespace Fuju.Material.Tests;
 public sealed class MaterialMenusTests
 {
     [TestMethod]
-    public void ReducedMotionPopupPaintsMaterialSurfaceOnItsFirstFrameAndDefaultAttachRemainsUnregistered()
+    public void ReducedMotionPopupPaintsMaterialSurfaceOnItsFirstFrame()
     {
         Design previousDesign = AppTheme.Design;
         bool? previousReducedMotion = AppTheme.ReducesMotion;
@@ -36,22 +36,6 @@ public sealed class MaterialMenusTests
                 Image firstFrame = ui.Window.Popups[0].TestRenderer.Capture();
                 Pixel expected = Pixel.Of(MaterialTheme.Light.Get(token));
                 Assert.IsGreaterThan(0, Count(firstFrame, expected), $"{variant} reduced-motion first frame paints {token} without advancing time");
-            }
-
-            Node? defaultAnchor = null;
-            using (var ui = UITest.Mount(() =>
-            {
-                defaultAnchor = Stack(Text("Default")).MinHeight(40).Clickable(static () => { });
-                MaterialMenus.Attach(defaultAnchor, () => [MaterialUI.MenuItem("Item", static () => { })]);
-                return Column(defaultAnchor).Theme(MaterialTheme.Light);
-            }, new Size(280, 180)))
-            {
-                ui.Click(defaultAnchor!);
-                PopupNode popup = MenuBehaviour.Of(defaultAnchor!)!.Popup;
-                var tryGet = typeof(MaterialDesign).Assembly.GetType("Fuju.Material.MaterialMenuStyles")!
-                    .GetMethod("TryGet", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
-                object?[] args = [popup, null];
-                Assert.IsFalse((bool)tryGet.Invoke(null, args)!, "the legacy overload has no variant registration");
             }
 
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
@@ -118,11 +102,8 @@ public sealed class MaterialMenusTests
                         if (pixel == expected) matchingPixels++;
                         if (samples.Count < 8 && !samples.Contains(pixel.ToString())) samples.Add(pixel.ToString());
                     }
-                bool registryHit = (bool)typeof(MaterialDesign).Assembly.GetType("Fuju.Material.MaterialMenuStyles")!
-                    .GetMethod("TryGet", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!
-                    .Invoke(null, [MenuBehaviour.Of(anchor!)!.Popup, null])!;
                 Assert.IsGreaterThan(4, matchingPixels,
-                    $"{variant} popup should paint multiple {expectedToken} pixels; expected={expected}, actual samples=[{string.Join(", ", samples)}], registryHit={registryHit}");
+                    $"{variant} popup should paint multiple {expectedToken} pixels; expected={expected}, actual samples=[{string.Join(", ", samples)}]");
             }
         }
         finally
@@ -158,8 +139,11 @@ public sealed class MaterialMenusTests
 
             ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
             Image settled = ui.Window.Popups[0].TestRenderer.Capture();
-            Pixel expected = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerLow));
-            Assert.IsGreaterThan(4, Count(settled, expected), "the settled menu uses the Material menu surface");
+            // Source: MenuDefaults.containerColor, MenuTokens.ContainerColor.
+            Pixel expected = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainer));
+            Assert.IsGreaterThan(4, Count(settled, expected), "the settled menu uses DropdownMenu's container");
+            Assert.AreEqual(0, Count(settled, Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OutlineVariant))),
+                "DropdownMenu's border is null, so the menu has no outline");
         }
         finally
         {
@@ -424,6 +408,154 @@ public sealed class MaterialMenusTests
                 Assert.IsLessThan(label.X, trailing.X, "in right-to-left layout the trailing text comes before the label");
             else
                 Assert.IsGreaterThan(label.X, trailing.X, "in left-to-right layout the trailing text comes after the label");
+        }
+    }
+
+    private static UITest Open(Func<MenuEntry[]> entries, MaterialMenus.Variant? variant, out Node anchor)
+    {
+        InstallMaterialDesign();
+        Node? target = null;
+        UITest ui = UITest.Mount(() =>
+        {
+            target = Stack(Text("Menu")).Width(64).MinHeight(40).Clickable(static () => { });
+            if (variant is { } v)
+                MaterialMenus.Attach(target, entries, v);
+            else
+                MaterialMenus.Attach(target, entries);
+            return Column(target).AlignItems(Align.Start).Theme(MaterialTheme.Light);
+        }, new Size(480, 400));
+        ui.Click(target!);
+        ui.RunAnimations();
+        anchor = target!;
+        return ui;
+    }
+
+    /// <summary>A point of a popup's capture, given relative to a node of the popup.</summary>
+    private static Point PopupPoint(UITest ui, Node node, float x, float y)
+    {
+        Rect bounds = UITest.BoundsOf(node);
+        return new Point(bounds.X + x, bounds.Y + y);
+    }
+
+    private static Node Surface(Node item)
+    {
+        Node node = item;
+        while (node.Parent is { } parent && parent is not PopupNode)
+            node = parent;
+        return node;
+    }
+
+    [TestMethod]
+    public void AClassicMenuTakesDropdownMenusMeasures()
+    {
+        using UITest ui = Open(() =>
+        [
+            MaterialUI.MenuItem("Cut", static () => { }),
+            MaterialUI.MenuItem("A label that is long enough to pass the widest a menu item may be, so it wraps", static () => { }),
+        ], null, out _);
+        Node cut = ui.FindAccessible(SemanticRole.MenuItem, "Cut").Node!;
+        Rect item = UITest.BoundsOf(cut);
+        Rect label = UITest.BoundsOf(ui.FindByText("Cut"));
+        Rect surface = UITest.BoundsOf(Surface(cut));
+        // Source: Menu.kt MenuListItemContainerHeight, DropdownMenuVerticalPadding, DropdownMenuItemHorizontalPadding,
+        // DropdownMenuItemDefaultMaxWidth.
+        Assert.AreEqual(48, item.Height, "an item is MenuListItemContainerHeight high");
+        Assert.AreEqual(8, item.Y - surface.Y, "the items start DropdownMenuVerticalPadding under the menu's top");
+        Assert.AreEqual(12, label.X - item.X, "the label starts DropdownMenuItemHorizontalPadding in");
+        Rect longItem = UITest.BoundsOf(ui.FindAllByRole(SemanticRole.MenuItem)[1]);
+        Assert.IsLessThanOrEqualTo(280, surface.Width, "a menu is no wider than DropdownMenuItemDefaultMaxWidth");
+        Assert.IsGreaterThan(200, surface.Width, "a long label takes the width the menu may have");
+        Assert.IsGreaterThan(48, longItem.Height, "and wraps inside it");
+        Assert.AreEqual(surface.X, item.X, "a classic item spans the menu, with no margin for a rounded highlight");
+    }
+
+    [TestMethod]
+    public void AClassicMenuIsAtLeastTheDefaultMinimumWidthAndOpensAgainstItsAnchor()
+    {
+        using UITest ui = Open(() => [MaterialUI.MenuItem("A", static () => { })], null, out Node anchor);
+        Node item = ui.FindAccessible(SemanticRole.MenuItem, "A").Node!;
+        Assert.AreEqual(112, UITest.BoundsOf(Surface(item)).Width, "DropdownMenuItemDefaultMinWidth");
+        Assert.AreEqual(0f, AppTheme.Design.Popups.TargetGap, "a menu's top is at its anchor's bottom (MenuPosition.topToAnchorBottom)");
+    }
+
+    [TestMethod]
+    public void AClassicItemGivesOnlyAnItemWithAnIconItsBox()
+    {
+        using UITest ui = Open(() =>
+        [
+            MaterialUI.MenuItem("Plain", static () => { }),
+            MaterialUI.MenuItem("Iconic", static () => { }, Glyphs.More, trailing: "Ctrl+I"),
+        ], null, out _);
+        Rect plainItem = UITest.BoundsOf(ui.FindAccessible(SemanticRole.MenuItem, "Plain").Node!);
+        Rect plain = UITest.BoundsOf(ui.FindByText("Plain"));
+        Rect iconic = UITest.BoundsOf(ui.FindByText("Iconic"));
+        Rect hint = UITest.BoundsOf(ui.FindByText("Ctrl+I"));
+        Assert.AreEqual(12, plain.X - plainItem.X, "an item without a leading icon keeps no room for one");
+        // Source: ListTokens.ItemLeadingIconSize (24) and DropdownMenuItemHorizontalPadding (12) after the icon.
+        Assert.AreEqual(12 + 24 + 12, iconic.X - plainItem.X, "the label follows the 24 dp icon box by 12 dp");
+        Assert.AreEqual(plainItem.Right - 12, hint.Right, 0.5, "the trailing text ends at the item's padding");
+    }
+
+    [TestMethod]
+    public void AnExpressiveMenuIsOneGroupOfShapedItems()
+    {
+        bool on = false;
+        foreach (MaterialMenus.Variant variant in new[] { MaterialMenus.Variant.Standard, MaterialMenus.Variant.Vibrant })
+        {
+            using UITest ui = Open(() =>
+            [
+                MaterialUI.MenuItem("First", static () => { }),
+                MaterialUI.ToggleMenuItem("Middle", () => on, v => on = v),
+                MaterialUI.MenuItem("Last", static () => { }),
+            ], variant, out Node anchor);
+            Node first = ui.FindAccessible(SemanticRole.MenuItem, "First").Node!;
+            Node middle = ui.FindAccessible(SemanticRole.MenuItemCheckBox, "Middle").Node!;
+            Node last = ui.FindAccessible(SemanticRole.MenuItem, "Last").Node!;
+            Rect a = UITest.BoundsOf(first), b = UITest.BoundsOf(middle);
+            Rect surface = UITest.BoundsOf(Surface(first));
+            // Source: SegmentedMenuTokens.Item (44), minimumInteractiveComponentSize (48), DropdownMenuSelectableItemPadding
+            // (4) and DropdownMenuGroupVerticalPadding (2).
+            Assert.AreEqual(44, a.Height, $"{variant}: an item's container is SegmentedMenuTokens.Item high");
+            Assert.AreEqual(48, b.Y - a.Y, $"{variant}: each item is laid out in the minimum interactive size");
+            Assert.AreEqual(4, a.X - surface.X, $"{variant}: an item keeps 4 dp from the group's side");
+            Assert.AreEqual(2 + 2, a.Y - surface.Y, $"{variant}: the group pads 2 dp above its first item's 48 dp slot");
+            // Source: MenuDefaults.groupShapes: CornerLarge (16), and CornerSmall (8) once the pointer has been over the
+            // group and left it. A point 3 px in from the corner is outside a 16 px arc and inside an 8 px one.
+            Pixel container = Pixel.Of(MaterialTheme.Light.Get(
+                variant == MaterialMenus.Variant.Vibrant ? MaterialColors.TertiaryContainer : MaterialColors.SurfaceContainerLow));
+            Point corner = PopupPoint(ui, Surface(first), 3, 3);
+            Image rest = ui.Window.Popups[0].TestRenderer.Capture();
+            Assert.AreNotEqual(container, rest[(int)corner.X, (int)corner.Y], $"{variant}: a lone group is CornerLarge");
+            Assert.AreEqual(container, rest[(int)corner.X + 13, (int)corner.Y + 13], $"{variant}: the group's container colour");
+            ui.Window.Popups[0].Move(new Point(a.X + 20, a.Y + 20));
+            ui.RunAnimations();
+            // Source: MenuDefaults.itemShape(index, count): the first item is leadingItemShape, 12 dp at its top corners
+            // and 4 dp at its bottom ones, which its hover layer is clipped to.
+            Image hovered = ui.Window.Popups[0].TestRenderer.Capture();
+            Assert.AreEqual(container, hovered[(int)a.X + 2, (int)a.Y + 2], $"{variant}: the first item's top corners are 12 dp");
+            Assert.AreNotEqual(container, hovered[(int)a.X + 2, (int)a.Bottom - 3], $"{variant}: its bottom corners are 4 dp");
+            Assert.AreNotEqual(container, hovered[(int)a.X + 20, (int)a.Y + 2], $"{variant}: the hover layer covers the item");
+            ui.Window.Popups[0].Leave();
+            ui.RunAnimations();
+            Image left = ui.Window.Popups[0].TestRenderer.Capture();
+            Assert.AreEqual(container, left[(int)corner.X, (int)corner.Y], $"{variant}: a group the pointer left is CornerSmall");
+
+            // Source: MenuDefaults.selectableItemColors / selectableItemVibrantColors and selectedItemShape.
+            ui.Click(middle);
+            ui.RunAnimations();
+            ui.Click(anchor);
+            ui.RunAnimations();
+            Assert.IsTrue(on, $"{variant}: the toggle item toggles");
+            Rect m = UITest.BoundsOf(ui.FindAccessible(SemanticRole.MenuItemCheckBox, "Middle").Node!);
+            Pixel selected = Pixel.Of(MaterialTheme.Light.Get(
+                variant == MaterialMenus.Variant.Vibrant ? MaterialColors.Tertiary : MaterialColors.TertiaryContainer));
+            Image open = ui.Window.Popups[0].TestRenderer.Capture();
+            Assert.AreEqual(selected, open[(int)m.X + 6, (int)(m.Y + (m.Height / 2))], $"{variant}: the selected container");
+            if (variant == MaterialMenus.Variant.Standard)
+                Assert.AreNotEqual(selected, open[(int)m.X + 2, (int)m.Y + 2], $"{variant}: selectedItemShape is 12 dp");
+            on = false;
+            ui.Press(Key.Escape);
+            ui.RunAnimations();
         }
     }
 }

@@ -1,13 +1,10 @@
 using System.Runtime.CompilerServices;
-using Fuju.Styling;
-using Fuju.Theming;
-using static Fuju.UI;
 
 namespace Fuju.Material;
 
 /// <summary>
-/// The second line and the trailing text a Material menu item carries. The core entry holds a label, an icon and an
-/// accelerator, so the extra lines are kept beside the entry the factory made.
+/// What a Material menu item carries beyond the core's entry: its second line and trailing text, and the menu it is drawn
+/// for. The core entry holds a label, an icon and an accelerator, so the rest is kept beside the entry.
 /// </summary>
 internal static class MaterialMenuItemText
 {
@@ -17,10 +14,43 @@ internal static class MaterialMenuItemText
     {
         if (supporting is null && trailing is null)
             return;
-        s_content.Remove(entry);
-        s_content.Add(entry, new MaterialMenuItemContent(supporting, trailing));
+        MaterialMenuItemContent content = s_content.GetOrCreateValue(entry);
+        content.Supporting = supporting;
+        content.Trailing = trailing;
+    }
+
+    /// <summary>
+    /// Marks the entries of one menu, and of its submenus, with the menu they are drawn for and each item's place in it,
+    /// as <c>MenuDefaults.itemShape(index, count)</c> takes them.
+    /// </summary>
+    internal static MenuEntry[] Tag(MenuEntry[] entries, MaterialMenuKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        int count = 0;
+        foreach (MenuEntry entry in entries)
+        {
+            if (IsItem(entry))
+                count++;
+        }
+
+        int index = 0;
+        foreach (MenuEntry entry in entries)
+        {
+            if (!IsItem(entry))
+                continue;
+            MaterialMenuItemContent content = s_content.GetOrCreateValue(entry);
+            content.Kind = kind;
+            content.Index = index++;
+            content.Count = count;
+            if (entry is MenuFlyoutSubItemEntry sub)
+                Tag(sub.Items, kind);
+        }
+
+        return entries;
     }
 
     internal static MaterialMenuItemContent? TryGet(MenuEntry entry) =>
         s_content.TryGetValue(entry, out MaterialMenuItemContent? content) ? content : null;
+
+    private static bool IsItem(MenuEntry entry) => entry is not (MenuFlyoutSeparatorEntry or MenuFlyoutHeaderEntry);
 }

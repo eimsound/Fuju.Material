@@ -14,9 +14,11 @@ namespace Fuju.Material;
 /// </summary>
 /// <remarks>
 /// The field is the anchor, so the menu keeps the field's focus, arrow-key movement, type-ahead, Escape and outside
-/// dismissal — all of it the core flyout's. The options are radio rows, which is what the reference's menu shows for a
-/// single-choice list. The trailing chevron turns over while the menu is open, on the spatial motion the reference uses
-/// for it.
+/// dismissal — all of it the core flyout's. The menu is ExposedDropdownMenu.kt's: the classic menu container at the
+/// field's width (<c>exposedDropdownSize(matchAnchorWidth = true)</c>), directly under the field, with items padded by
+/// <c>ExposedDropdownMenuDefaults.ItemContentPadding</c> and no mark on the chosen one, which the field shows. The
+/// options are radio items to assistive technology. Ours: the trailing chevron turns over on a spring; the reference's
+/// <c>TrailingIcon</c> rotates by 180 degrees at once.
 /// </remarks>
 /// <example>
 /// <code>
@@ -84,7 +86,10 @@ public static class MaterialExposedDropdownMenu
         field.SetSlot(leading: false, chevron, accessibleName: null, onClick: null);
 
         Node? anchor = null;
-        anchor = field.MenuFlyout(() => Entries(selectedIndex, onSelected, options, anchor!));
+        anchor = field.MenuFlyout(() => MaterialMenuItemText.Tag(
+            Entries(selectedIndex, onSelected, options, anchor!), MaterialMenuKind.ExposedDropdown));
+        if (MenuBehaviour.Of(anchor)?.Popup is { } popup)
+            MaterialMenuStyles.MatchAnchorWidth(popup);
         // The read-only editor inside the field is the control assistive technology uses: it already carries the selected
         // option as its value, so the combo-box role and the name go there and the field stays its shell.
         // One control to assistive technology: the field is the combo box, and its value is the selected option. A

@@ -155,6 +155,35 @@ public sealed class MaterialExposedDropdownMenuTests
             "the chevron sits at the trailing edge, which mirrors to the left in a right-to-left field");
     }
 
+    [TestMethod]
+    public void TheMenuIsAsWideAsTheFieldAndItsItemsArePaddedAsTheFieldIs()
+    {
+        Design previous = AppTheme.Design;
+        try
+        {
+            MaterialDesign.Install();
+            Node field = Field();
+            using UITest ui = UITest.Mount(
+                () => Column(field.Width(300)).AlignItems(Align.Start).Padding(20).Theme(MaterialTheme.Light), new Size(400, 360));
+            ui.RunUntilIdle();
+            ui.Click(field);
+            ui.RunAnimations();
+
+            Node item = ui.FindAccessible(SemanticRole.MenuItemRadio, "Weekly").Node!;
+            Rect row = UITest.BoundsOf(item);
+            Rect label = UITest.BoundsOf(ui.FindAllContainingText("Weekly")[^1]);
+            // Source: ExposedDropdownMenu.kt, exposedDropdownSize(matchAnchorWidth = true) and
+            // ExposedDropdownMenuDefaults.ItemContentPadding (16 dp); its items carry no mark.
+            Assert.AreEqual(300, row.Width, "the menu, and so each item, takes the field's width");
+            Assert.AreEqual(16, label.X - row.X, "an option starts ItemContentPadding in, with no room kept for a mark");
+            Assert.AreEqual(48, row.Height, "an option is a classic item, MenuListItemContainerHeight high");
+        }
+        finally
+        {
+            AppTheme.Design = previous;
+        }
+    }
+
     private static Image Crop(UITest ui, Rect bounds) =>
         ui.Capture().Crop((int)bounds.X, (int)bounds.Y, (int)bounds.Width, (int)bounds.Height);
 }
