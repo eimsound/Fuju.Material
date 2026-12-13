@@ -207,7 +207,9 @@ public sealed class MaterialRipple
     /// <summary>
     /// A content colour read when the overlays paint, for a toggle whose content colour changes with its checked
     /// state; <see langword="null"/> keeps <see cref="ContentColor"/>. The overlay tracks what the function reads, so a
-    /// control that returns a state-dependent token repaints the indication when that state changes.
+    /// control that returns a state-dependent token repaints the indication when that state changes. A function that
+    /// returns no token draws the indication in the foreground the surface inherits, as a component whose content colour
+    /// is <c>LocalContentColor</c> does.
     /// </summary>
     public Func<ColorToken>? ContentColorSource { get; init; }
 
@@ -650,7 +652,8 @@ public sealed class MaterialRipple
         var bounds = new Rect(0, 0, size.Width, size.Height);
         CornerRadii radii = ResolveRadii(canvas, size);
         MaterialPolygon? polygon = Polygon?.Invoke();
-        Color color = canvas.Resolve(ContentColorSource is { } source ? source() : _color);
+        ColorToken role = ContentColorSource is { } source ? source() : _color;
+        Color color = role.IsDefined ? canvas.Resolve(role) : canvas.Foreground;
         float target = TargetRadius(size);
         if (_ripples.Count > 0)
         {

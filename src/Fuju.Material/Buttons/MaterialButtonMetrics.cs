@@ -49,7 +49,10 @@ internal readonly struct MaterialButtonMetrics
     /// <summary>The corner radius of every shape while pressed.</summary>
     public float PressedCorner { get; }
 
-    /// <summary>The outlined treatment's border width.</summary>
+    /// <summary>
+    /// The outlined treatment's border width: 1 for every size, because ButtonDefaults.outlinedButtonBorder reads
+    /// ButtonSmallTokens.OutlinedOutlineWidth whatever the button's size, not the Large and XLarge token files' 2 and 3.
+    /// </summary>
     public float OutlineWidth { get; }
 
     /// <summary>The label's type role.</summary>
@@ -72,9 +75,9 @@ internal readonly struct MaterialButtonMetrics
         MaterialButtonSize.Medium => new MaterialButtonMetrics(56, 24, 16, 24, 8, 16, 12, 1, MaterialTypography.TitleMedium),
 
         // Source: ButtonLargeTokens.kt, getLargeContentPadding (48, 32) and textStyleFor (headlineSmall).
-        MaterialButtonSize.Large => new MaterialButtonMetrics(96, 48, 32, 32, 12, 28, 16, 2, MaterialTypography.HeadlineSmall),
+        MaterialButtonSize.Large => new MaterialButtonMetrics(96, 48, 32, 32, 12, 28, 16, 1, MaterialTypography.HeadlineSmall),
 
         // Source: ButtonXLargeTokens.kt, ExtraLargeContentPadding (64, 48) and textStyleFor (headlineLarge).
-        _ => new MaterialButtonMetrics(136, 64, 48, 40, 16, 28, 16, 3, MaterialTypography.HeadlineLarge),
+        _ => new MaterialButtonMetrics(136, 64, 48, 40, 16, 28, 16, 1, MaterialTypography.HeadlineLarge),
     };
 }

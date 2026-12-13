@@ -244,10 +244,11 @@ public sealed class MaterialButtonTests
             (MaterialButtonSize.XSmall, 32, 12, 6, 20, 4, 12, 8, 1, 14, 20),
             (MaterialButtonSize.Small, 40, 16, 10, 20, 8, 12, 8, 1, 14, 20),
             (MaterialButtonSize.Medium, 56, 24, 16, 24, 8, 16, 12, 1, 16, 24),
-            (MaterialButtonSize.Large, 96, 48, 32, 32, 12, 28, 16, 2, 24, 32),
-            (MaterialButtonSize.XLarge, 136, 64, 48, 40, 16, 28, 16, 3, 32, 40),
+            (MaterialButtonSize.Large, 96, 48, 32, 32, 12, 28, 16, 1, 24, 32),
+            (MaterialButtonSize.XLarge, 136, 64, 48, 40, 16, 28, 16, 1, 32, 40),
         ];
 
+        // Source: Button.kt, ButtonDefaults.outlinedButtonBorder: ButtonSmallTokens.OutlinedOutlineWidth (1) for every size.
         foreach ((MaterialButtonSize size, float height, float inset, float vertical, float iconSize, float gap, float squareCorner, float pressed, float outline, float font, float line) in sizes)
         {
             Node round = MaterialUI.OutlinedButton("Common button", Noop, Glyphs.Checkmark, size: size);

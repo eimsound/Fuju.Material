@@ -108,6 +108,153 @@ public sealed class MaterialSplitButtonTests
         Assert.AreEqual(Pixel.Of(background), ui.Capture()[x, y], "the open menu's circle leaves no state-layer patch at the inner corner");
     }
 
+    [TestMethod]
+    public void TrailingPartKeepsItsTreatmentsMomentaryColoursAndShowsCheckedAsAContentLayer()
+    {
+        // Source: SplitButton.kt, TrailingButton(checked, ...): colors = ButtonDefaults.buttonColors() whether checked or
+        // not, a contentColor layer at StateTokens.PressedStateLayerOpacity while checked, and role = Role.Button.
+        (MaterialButtonVariant Variant, ColorToken Container, ColorToken Content)[] treatments =
+        [
+            (MaterialButtonVariant.Filled, MaterialColors.Primary, MaterialColors.OnPrimary),
+            (MaterialButtonVariant.FilledTonal, MaterialColors.SecondaryContainer, MaterialColors.OnSecondaryContainer),
+            (MaterialButtonVariant.Elevated, MaterialColors.SurfaceContainerLow, MaterialColors.Primary),
+            (MaterialButtonVariant.Outlined, MaterialColors.SurfaceContainerLowest, MaterialColors.OnSurfaceVariant),
+        ];
+        foreach ((MaterialButtonVariant variant, ColorToken containerRole, ColorToken contentRole) in treatments)
+        {
+            var expanded = new Signal<bool>(false);
+            Node split = MaterialUI.SplitButton(variant, "Save", static () => { }, "Options", Glyphs.More,
+                () => expanded.Value, value => expanded.Value = value);
+            using var ui = UITest.Mount(
+                () => Column(split).Padding(20).Background(MaterialColors.SurfaceContainerLowest).Theme(MaterialTheme.Light),
+                new Size(360, 120));
+            Node visual = split.Children[1].Children[0];
+            Rect bounds = UITest.BoundsOf(visual);
+            // Above the icon, inside every shape the trailing part takes.
+            int x = (int)(bounds.X + (bounds.Width / 2));
+            int y = (int)(bounds.Y + 5);
+            Color container = MaterialTheme.Light.Get(containerRole);
+            Assert.IsLessThanOrEqualTo(2, Pixel.Distance(ui.Capture()[x, y], Pixel.Of(container)),
+                $"{variant}: the collapsed trailing part has the momentary button's container");
+            AccessibleElement collapsed = ui.FindAccessible(SemanticRole.Button, "Options");
+            Assert.AreEqual(false, collapsed.Toggled, $"{variant}: a button that reports its checked state");
+
+            ui.Click(split.Children[1]);
+            Assert.IsTrue(expanded.Value);
+            ui.Window.Move(new Point(2, 2));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(1500));
+            Color layer = MaterialStateLayer.Over(MaterialTheme.Light.Get(contentRole), MaterialStateLayer.Pressed);
+            Assert.IsLessThanOrEqualTo(2, Pixel.Distance(ui.Capture()[x, y], Pixel.Of(Over(layer, container))),
+                $"{variant}: the expanded trailing part keeps its container under a 10 % layer of its content colour");
+            Assert.AreEqual(true, ui.FindAccessible(SemanticRole.Button, "Options").Toggled);
+            if (variant == MaterialButtonVariant.Outlined)
+            {
+                bool border = false;
+                foreach (Quad quad in ui.Scene.Quads)
+                    border |= quad.BorderColor == MaterialTheme.Light.Get(MaterialColors.OutlineVariant) &&
+                        quad.BorderWidths.Left > 0 && MathF.Abs(quad.Bounds.X - bounds.X) < 0.5f;
+                Assert.IsTrue(border, "the expanded outlined trailing part keeps its outline");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void MenuTrailingPartShowsTheCheckedLayerWhileItsMenuIsOpen()
+    {
+        Node split = MaterialUI.MenuSplitButton(MaterialButtonVariant.Filled, "Save", static () => { },
+            "Options", Glyphs.More, [MenuFlyoutItem("Option", static () => { })]);
+        using var ui = UITest.Mount(
+            () => Column(split).Padding(20).Background(MaterialColors.SurfaceContainerLowest).Theme(MaterialTheme.Light),
+            new Size(360, 240));
+        Rect bounds = UITest.BoundsOf(split.Children[1].Children[0]);
+        int x = (int)(bounds.X + (bounds.Width / 2));
+        int y = (int)(bounds.Y + 5);
+        Color container = MaterialTheme.Light.Get(MaterialColors.Primary);
+        Assert.IsLessThanOrEqualTo(2, Pixel.Distance(ui.Capture()[x, y], Pixel.Of(container)));
+
+        ui.Click(split.Children[1]);
+        ui.Window.Move(new Point(2, 2));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1500));
+        Color layer = MaterialStateLayer.Over(MaterialTheme.Light.Get(MaterialColors.OnPrimary), MaterialStateLayer.Pressed);
+        Assert.IsLessThanOrEqualTo(2, Pixel.Distance(ui.Capture()[x, y], Pixel.Of(Over(layer, container))),
+            "the open menu is the trailing part's checked state");
+    }
+
+    [TestMethod]
+    public void TrailingPartCastsItsTreatmentsElevationAsTheLeadingPartDoes()
+    {
+        // Source: SplitButton.kt: TrailingButton takes ButtonDefaults.buttonElevation() (hovered level 1) and
+        // ElevatedTrailingButton elevatedButtonElevation() (level 1, hovered 2, pressed 1).
+        Node filled = MaterialUI.SplitButton(MaterialButtonVariant.Filled, "Save", static () => { }, "Options", Glyphs.More,
+            static () => false, static _ => { });
+        using (var ui = UITest.Mount(() => Column(filled).Padding(20), new Size(360, 120)))
+        {
+            Assert.AreEqual(0, ShadowSigma(ui), 0.001f, "a filled split button rests flat");
+            ui.Hover(filled.Children[1]);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(200));
+            Assert.IsGreaterThan(0, ShadowSigma(ui), "the hovered filled trailing part rises to level 1");
+        }
+
+        Node elevated = MaterialUI.SplitButton(MaterialButtonVariant.Elevated, "Save", static () => { }, "Options",
+            Glyphs.More, static () => false, static _ => { });
+        using (var ui = UITest.Mount(() => Column(elevated).Padding(20), new Size(360, 120)))
+        {
+            float rest = ShadowSigma(ui);
+            Point point = UITest.CenterOf(elevated.Children[1]);
+            ui.Window.Move(point);
+            ui.Window.Down(point);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+            Assert.AreEqual(rest, ShadowSigma(ui), 0.001f, "the pressed elevated trailing part stays at level 1");
+            ui.Window.Up(point);
+        }
+    }
+
+    private static float ShadowSigma(UITest ui)
+    {
+        float sigma = 0;
+        foreach (ShadowPrimitive shadow in ui.Scene.Shadows)
+            sigma += shadow.Sigma;
+        return sigma;
+    }
+
+    [TestMethod]
+    public void TrailingIconIsCentredOpticallyTowardsItsInnerCorners()
+    {
+        // Source: HorizontalCenterOptically.kt: 0.11 * (average start corner - average end corner), placed relative to
+        // the layout direction. Small: inner 4, outer 20 at rest; a circle while checked.
+        foreach (bool rtl in new[] { false, true })
+        {
+            var expanded = new Signal<bool>(false);
+            Node split = MaterialUI.SplitButton(MaterialButtonVariant.Filled, "Save", static () => { }, "Options",
+                Glyphs.More, () => expanded.Value, value => expanded.Value = value);
+            using var ui = UITest.Mount(
+                () => Column(split).Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight),
+                new Size(360, 120));
+            Node visual = split.Children[1].Children[0];
+            Node icon = FindIcon(visual)!;
+            float Offset() =>
+                (UITest.BoundsOf(icon).X + (UITest.BoundsOf(icon).Width / 2)) -
+                (UITest.BoundsOf(visual).X + (UITest.BoundsOf(visual).Width / 2));
+            float expected = 0.11f * (4 - 20);
+            Assert.AreEqual(rtl ? -expected : expected, Offset(), 0.51f, $"RTL={rtl}: the icon sits towards the inner edge");
+            Assert.AreNotEqual(0, Offset(), $"RTL={rtl}");
+
+            expanded.Value = true;
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(1500));
+            Assert.AreEqual(0, Offset(), 0.01f, $"RTL={rtl}: a checked circle is symmetric");
+        }
+    }
+
+    private static Node? FindIcon(Node node)
+    {
+        if (node is IconNode)
+            return node;
+        foreach (Node child in node.Children)
+            if (FindIcon(child) is { } found)
+                return found;
+        return null;
+    }
+
     private static Color Over(Color top, Color bottom) => new(
         (top.R * top.A) + (bottom.R * (1 - top.A)),
         (top.G * top.A) + (bottom.G * (1 - top.A)),

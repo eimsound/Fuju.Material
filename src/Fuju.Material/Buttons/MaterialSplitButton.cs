@@ -58,9 +58,8 @@ public static class MaterialSplitButton
 
         MaterialSplitButtonMetrics tokens = MaterialSplitButtonMetrics.For(size);
         Node primary = MaterialButton.CreateSplitLeading(variant, label, onPrimary, leadingIcon, size, tokens);
-        var iconSize = (MaterialIconButtonSize)size;
-        Node trailing = MaterialIconButton.CreateSplitToggle(variant, trailingName, trailingIcon, isExpanded,
-            onExpandedChange, iconSize, tokens.Height, tokens.TrailingIcon, tokens.TrailingWidth);
+        Node trailing = MaterialIconButton.CreateSplitTrailing(variant, trailingName, trailingIcon,
+            () => onExpandedChange(!isExpanded()), isExpanded, exposesToggleState: true, size, tokens);
         return new SplitRow(primary, trailing, MaterialButtonMetrics.For(size), size, isExpanded);
     }
 
@@ -85,9 +84,8 @@ public static class MaterialSplitButton
         }
         MaterialSplitButtonMetrics tokens = MaterialSplitButtonMetrics.For(size);
         Node primary = MaterialButton.CreateSplitLeading(variant, label, onPrimary, leadingIcon, size, tokens);
-        Node trailing = MaterialIconButton.CreateSplit(variant, trailingName, trailingIcon,
-            () => onExpandedChange(!isExpanded()), (MaterialIconButtonSize)size, tokens.Height,
-            tokens.TrailingIcon, tokens.TrailingWidth);
+        Node trailing = MaterialIconButton.CreateSplitTrailing(variant, trailingName, trailingIcon,
+            () => onExpandedChange(!isExpanded()), isExpanded, exposesToggleState: true, size, tokens);
         return new SplitRow(primary, trailing, MaterialButtonMetrics.For(size), size, isExpanded);
     }
 
@@ -107,14 +105,15 @@ public static class MaterialSplitButton
         }
         MaterialSplitButtonMetrics tokens = MaterialSplitButtonMetrics.For(size);
         Node primary = MaterialButton.CreateSplitLeading(variant, label, onPrimary, leadingIcon, size, tokens);
-        Node trailing = MaterialIconButton.CreateSplit(variant, trailingName, trailingIcon, static () => { },
-            (MaterialIconButtonSize)size, tokens.Height, tokens.TrailingIcon, tokens.TrailingWidth)
-            .MenuFlyout(menuItems);
         // Source: SplitButton.kt `TrailingCheckedShape = CircleShape` and `shapeByInteraction`, which use the checked
-        // shape while the trailing action's menu is open; every split corner and the ripple follow that shape.
-        MenuBehaviour? menu = MenuBehaviour.Of(trailing);
-        return new SplitRow(primary, trailing, MaterialButtonMetrics.For(size), size,
-            menu is null ? null : () => menu.IsOpen);
+        // shape while the trailing action's menu is open; every split corner and the ripple follow that shape, and the
+        // checked layer is drawn while it is open. The menu host owns the trigger's expanded semantics.
+        MenuBehaviour? menu = null;
+        Func<bool> isOpen = () => menu?.IsOpen ?? false;
+        Node trailing = MaterialIconButton.CreateSplitTrailing(variant, trailingName, trailingIcon, static () => { },
+            isOpen, exposesToggleState: false, size, tokens).MenuFlyout(menuItems);
+        menu = MenuBehaviour.Of(trailing);
+        return new SplitRow(primary, trailing, MaterialButtonMetrics.For(size), size, menu is null ? null : isOpen);
     }
 
     /// <summary>Combines existing action controls with split-button shape geometry at the specified size.</summary>

@@ -182,6 +182,93 @@ public sealed class MaterialIconButtonTests
     }
 
     [TestMethod]
+    public void MomentaryStandardAndOutlinedButtonsTakeTheContentColourTheyInherit()
+    {
+        // Source: IconButtonDefaults.kt, iconButtonColors() and outlinedIconButtonColors(): contentColor =
+        // LocalContentColor.current; outlinedIconButtonBorder(enabled): LocalContentColor, at 0.38 while disabled.
+        Theme theme = MaterialTheme.Light;
+        Color surface = theme.Get(MaterialColors.SurfaceContainerLowest);
+        foreach (ColorToken role in new[] { MaterialColors.OnPrimaryContainer, MaterialColors.Tertiary })
+        {
+            Color content = theme.Get(role);
+            Node standard = MaterialUI.IconButton("Search", Glyphs.Search, static () => { });
+            Node outlined = MaterialUI.OutlinedIconButton("Share", Glyphs.Search, static () => { });
+            Node disabled = MaterialUI.OutlinedIconButton("Off", Glyphs.Search, static () => { }).Enabled(false);
+            using var ui = UITest.Mount(
+                () => Row(standard, outlined, disabled).Padding(20).Foreground(role).Background(MaterialColors.SurfaceContainerLowest).Theme(theme),
+                new Size(260, 100));
+
+            Assert.IsTrue(HasPixel(ui, standard.Children[0], content, inset: 8), "the icon is drawn in the inherited content colour");
+            Rect bounds = UITest.BoundsOf(outlined.Children[0]);
+            int middle = (int)(bounds.Y + (bounds.Height / 2));
+            Assert.IsLessThanOrEqualTo(2, Pixel.Distance(ui.Capture()[(int)bounds.X, middle], Pixel.Of(content)),
+                "the outlined button's border is the inherited content colour");
+            Assert.IsLessThanOrEqualTo(2, Pixel.Distance(ui.Capture()[(int)bounds.X + 3, middle], Pixel.Of(surface)),
+                "and it is one pixel wide over a transparent container");
+            Rect off = UITest.BoundsOf(disabled.Children[0]);
+            Color faded = Over(MaterialStateLayer.Over(content, MaterialStateLayer.Disabled), surface);
+            Assert.IsLessThanOrEqualTo(2, Pixel.Distance(ui.Capture()[(int)off.X, (int)(off.Y + (off.Height / 2))], Pixel.Of(faded)),
+                "the disabled border is the content colour at 0.38");
+
+            ui.Window.Move(UITest.CenterOf(standard));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+            Rect hovered = UITest.BoundsOf(standard.Children[0]);
+            Color layer = Over(MaterialStateLayer.Over(content, MaterialStateLayer.Hover), surface);
+            Assert.IsLessThanOrEqualTo(2, Pixel.Distance(
+                    ui.Capture()[(int)(hovered.X + (hovered.Width / 2)), (int)(hovered.Y + 3)], Pixel.Of(layer)),
+                "the hover layer is the inherited content colour too");
+        }
+    }
+
+    [TestMethod]
+    public void OutlinedButtonsDrawAOnePixelOutlineAtEverySize()
+    {
+        // Source: IconButtonDefaults.kt, outlinedIconButtonVibrantBorder: SmallIconButtonTokens.OutlinedOutlineWidth.
+        foreach (MaterialIconButtonSize size in Enum.GetValues<MaterialIconButtonSize>())
+        {
+            Node toggle = MaterialUI.OutlinedToggleIconButton("Pin", Glyphs.Search, static () => false, static _ => { }, size);
+            using var ui = UITest.Mount(() => Column(toggle).Padding(20).Theme(MaterialTheme.Light), new Size(240, 220));
+            float width = -1;
+            foreach (Quad quad in ui.Scene.Quads)
+                if (quad.BorderColor == MaterialTheme.Light.Get(MaterialColors.OutlineVariant))
+                    width = quad.BorderWidths.Left;
+            Assert.AreEqual(1, width, 0.01f, $"{size}");
+        }
+    }
+
+    [TestMethod]
+    public void DisabledOutlinedToggleFadesItsOutlineAndHasNoContainer()
+    {
+        // Source: IconButtonDefaults.kt, outlinedIconButtonVibrantBorder(enabled = false): OutlineColor at
+        // OutlinedIconButtonTokens.DisabledOpacity; defaultOutlinedIconToggleButtonVibrantColors: disabledContainerColor =
+        // Color.Transparent.
+        Theme theme = MaterialTheme.Light;
+        Node toggle = MaterialUI.OutlinedToggleIconButton("Pin", Glyphs.Search, static () => false, static _ => { }).Enabled(false);
+        using var ui = UITest.Mount(
+            () => Column(toggle).Padding(20).Background(MaterialColors.SurfaceContainerLowest).Theme(theme), new Size(160, 100));
+        Rect bounds = UITest.BoundsOf(toggle.Children[0]);
+        Color surface = theme.Get(MaterialColors.SurfaceContainerLowest);
+        int middle = (int)(bounds.Y + (bounds.Height / 2));
+        Color outline = Over(MaterialStateLayer.Over(theme.Get(MaterialColors.OutlineVariant), 0.38f), surface);
+        Assert.IsLessThanOrEqualTo(2, Pixel.Distance(ui.Capture()[(int)bounds.X, middle], Pixel.Of(outline)),
+            "the disabled outline is outline-variant at 0.38");
+        Assert.IsLessThanOrEqualTo(1, Pixel.Distance(ui.Capture()[(int)bounds.X + 4, middle], Pixel.Of(surface)),
+            "a disabled outlined toggle has no container fill");
+    }
+
+    private static bool HasPixel(UITest ui, Node node, Color color, int inset)
+    {
+        Rect bounds = UITest.BoundsOf(node);
+        var capture = ui.Capture();
+        Pixel wanted = Pixel.Of(color);
+        for (int y = (int)bounds.Y + inset; y < bounds.Y + bounds.Height - inset; y++)
+            for (int x = (int)bounds.X + inset; x < bounds.X + bounds.Width - inset; x++)
+                if (Pixel.Distance(capture[x, y], wanted) <= 2)
+                    return true;
+        return false;
+    }
+
+    [TestMethod]
     public void EmptyAccessibleNamesAreRejected()
     {
         Assert.Throws<ArgumentException>(() => MaterialUI.IconButton(" ", Glyphs.Search, static () => { }));

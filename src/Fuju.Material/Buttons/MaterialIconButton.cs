@@ -26,27 +26,124 @@ public static class MaterialIconButton
             node.CornerRadius(shape);
     }
 
-    internal static Node CreateSplitToggle(MaterialButtonVariant variant, string name, VectorPath icon,
-        Func<bool> isChecked, Action<bool> onCheckedChange, MaterialIconButtonSize size,
-        float height, float iconSize, float visualWidth)
-    {
-        ArgumentNullException.ThrowIfNull(icon);
-        ArgumentNullException.ThrowIfNull(isChecked);
-        ArgumentNullException.ThrowIfNull(onCheckedChange);
-        Validate(variant, size, MaterialIconButtonShape.Round, MaterialIconButtonWidth.Uniform, allowElevated: true);
-        return Build(variant, name, icon, size, MaterialIconButtonShape.Round, MaterialIconButtonWidth.Uniform,
-            true, isChecked(), null, isChecked, onCheckedChange, height, iconSize, visualWidth);
-    }
-
-    internal static Node CreateSplit(MaterialButtonVariant variant, string name, VectorPath icon, Action onClick,
-        MaterialIconButtonSize size, float height, float iconSize, float visualWidth)
+    /// <summary>
+    /// Builds a split button's trailing part: a momentary button in its treatment's colours that shows its checked
+    /// (expanded) state as a layer of its content colour, not as a toggle's colour set.
+    /// </summary>
+    /// <remarks>
+    /// Source: SplitButton.kt, SplitButtonDefaults.TrailingButton(checked, ...) and its Tonal, Outlined and Elevated
+    /// counterparts: <c>colors</c>, <c>elevation</c> and <c>border</c> are the momentary button's
+    /// (<c>ButtonDefaults.buttonColors()</c>, <c>buttonElevation()</c>, <c>outlinedButtonBorder(enabled)</c>, ...) whether
+    /// checked or not, and its semantics are <c>role = Role.Button</c> over the toggleable state.
+    /// </remarks>
+    internal static Node CreateSplitTrailing(MaterialButtonVariant variant, string name, VectorPath icon, Action onClick,
+        Func<bool>? isChecked, bool exposesToggleState, MaterialButtonSize size, MaterialSplitButtonMetrics tokens)
     {
         ArgumentNullException.ThrowIfNull(icon);
         ArgumentNullException.ThrowIfNull(onClick);
-        Validate(variant, size, MaterialIconButtonShape.Round, MaterialIconButtonWidth.Uniform, allowElevated: true);
-        return Build(variant, name, icon, size, MaterialIconButtonShape.Round, MaterialIconButtonWidth.Uniform,
-            false, false, onClick, null, null, height, iconSize, visualWidth);
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("An accessible name is required for a split button's trailing action.", nameof(name));
+        var iconButtonSize = (MaterialIconButtonSize)size;
+        Validate(variant, iconButtonSize, MaterialIconButtonShape.Round, MaterialIconButtonWidth.Uniform, allowElevated: true);
+        MaterialIconButtonMetrics metrics = MaterialIconButtonMetrics.For(iconButtonSize);
+        var radii = Animated.Create(new CornerRadii(tokens.Height / 2));
+        var morph = new IconButtonMorph(radii, metrics, MaterialIconButtonShape.Round, false, false);
+        var shapeProvider = new Signal<Func<CornerRadii>?>(null);
+        Func<CornerRadii> shape = () => shapeProvider.Value is { } external ? external() : radii.Value;
+        var target = new IconButtonTarget(shapeProvider);
+        var ripple = new MaterialRipple(MaterialButtonStyles.Content(variant, false, false))
+        {
+            Shape = shape,
+            DisabledFill = MaterialButtonStyles.DisabledFill(variant, false),
+            DisabledFillOpacity = MaterialButtonStyles.DisabledFillOpacity(variant, false),
+        };
+        Node content = new SplitTrailingContent(UI.Icon(icon), tokens, shape, isChecked)
+            .Disabled(static s => s.Opacity(MaterialStateLayer.Disabled));
+        // The momentary button's style: its colour pair, its outlined border and its elevation per state, as the
+        // leading part has them, so the two halves of one split button agree.
+        Node visual = ripple.Wrap(content, target).Style(MaterialButtonStyles.For(variant, size, false, false));
+        visual.InteractionStateFrom(target);
+        visual.CornerRadius(shape);
+        target.SetVisual(visual);
+        var behaviour = new IconButtonBehaviour(target, visual, ripple, morph, false, null, null);
+        behaviour.Attach(name, onClick);
+        if (exposesToggleState && isChecked is not null)
+        {
+            // Source: SplitButton.kt, TrailingButton: a toggleable Surface with `semantics { role = Role.Button }`.
+            target.Semantics(s => s.Role(SemanticRole.Button).Toggled(isChecked()).Actions(SemanticActions.Click));
+        }
+        return target;
     }
+
+    /// <summary>
+    /// The trailing part's content: its icon, moved towards the side whose corners are smaller, under the checked layer.
+    /// </summary>
+    private sealed class SplitTrailingContent : Layout
+    {
+        // Source: HorizontalCenterOptically.kt, CenterOpticallyCoefficient.
+        private const float CenterOpticallyCoefficient = 0.11f;
+        private readonly MaterialSplitButtonMetrics _tokens;
+        private readonly Func<CornerRadii> _shape;
+
+        internal SplitTrailingContent(Node icon, MaterialSplitButtonMetrics tokens, Func<CornerRadii> shape, Func<bool>? isChecked)
+        {
+            _tokens = tokens;
+            _shape = shape;
+            AddChild(icon);
+            if (isChecked is not null)
+            {
+                // Source: SplitButton.kt, TrailingButton: while checked, `drawOutline(shape, color = contentColor,
+                // alpha = TrailingButtonStateLayerAlpha)` over the content; that alpha is
+                // StateTokens.PressedStateLayerOpacity. The canvas reads the content colour it inherits, which is the
+                // disabled one while disabled, as `colors.contentColor(enabled)` is.
+                AddChild(UI.Canvas(canvas =>
+                {
+                    Size size = canvas.Size;
+                    if (!isChecked() || !(size.Width > 0) || !(size.Height > 0))
+                        return;
+                    CornerRadii radii = _shape();
+                    float limit = MathF.Min(size.Width, size.Height) / 2;
+                    canvas.FillRoundedRect(new Rect(0, 0, size.Width, size.Height),
+                        new CornerRadii(MathF.Min(radii.TopLeft, limit), MathF.Min(radii.TopRight, limit),
+                            MathF.Min(radii.BottomRight, limit), MathF.Min(radii.BottomLeft, limit)),
+                        MaterialStateLayer.Over(canvas.Foreground, MaterialStateLayer.Pressed));
+                }).AccessibilityHidden());
+            }
+            // The correction follows the shape as it morphs between its rest, pressed and checked corners.
+            Binding<float>.Start(this, Correction, static (node, _) => ((SplitTrailingContent)node).InvalidateLayout());
+        }
+
+        // Source: HorizontalCenterOptically.kt, Modifier.horizontalCenterOptically(CornerBasedShape, ...):
+        // CenterOpticallyCoefficient * (avgStart - avgEnd), kept within the content padding, as TrailingButton passes
+        // its start and end padding for maxStartOffset and maxEndOffset.
+        private float Correction()
+        {
+            CornerRadii radii = _shape();
+            float limit = MathF.Min(_tokens.TrailingWidth, _tokens.Height) / 2;
+            float left = (MathF.Min(radii.TopLeft, limit) + MathF.Min(radii.BottomLeft, limit)) / 2;
+            float right = (MathF.Min(radii.TopRight, limit) + MathF.Min(radii.BottomRight, limit)) / 2;
+            bool rtl = IsRightToLeft;
+            float correction = CenterOpticallyCoefficient * ((rtl ? right : left) - (rtl ? left : right));
+            return Math.Clamp(correction, -_tokens.TrailingStart, _tokens.TrailingEnd);
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            // Each child is measured once: the icon at its token size, the checked layer at the content's size.
+            Size size = constraints.Constrain(new Size(_tokens.TrailingWidth, _tokens.Height));
+            Size icon = children[0].Measure(Constraints.Tight(new Size(_tokens.TrailingIcon, _tokens.TrailingIcon)));
+            // LayoutChild.Place takes start-relative coordinates, as placeRelative does.
+            children[0].Place(((size.Width - icon.Width) / 2) + Correction(), (size.Height - icon.Height) / 2);
+            if (children.Count > 1)
+            {
+                children[1].Measure(Constraints.Tight(size));
+                children[1].Place(0, 0);
+            }
+
+            return size;
+        }
+    }
+
     /// <summary>A standard, transparent icon button.</summary>
     internal static Node Standard(
         string name, VectorPath icon, Action onClick,
@@ -150,8 +247,7 @@ public static class MaterialIconButton
     private static Node Build(
         MaterialButtonVariant variant, string name, VectorPath icon,
         MaterialIconButtonSize size, MaterialIconButtonShape shape, MaterialIconButtonWidth width,
-        bool toggle, bool initial, Action? onClick, Func<bool>? read, Action<bool>? write,
-        float? heightOverride = null, float? iconSizeOverride = null, float? visualWidthOverride = null)
+        bool toggle, bool initial, Action? onClick, Func<bool>? read, Action<bool>? write)
     {
         MaterialIconButtonMetrics metrics = MaterialIconButtonMetrics.For(size);
         float inset = width switch
@@ -160,35 +256,81 @@ public static class MaterialIconButton
             MaterialIconButtonWidth.Wide => metrics.WideInset,
             _ => metrics.StandardInset,
         };
-        float visualWidth = visualWidthOverride ?? metrics.Icon + inset * 2;
+        float visualWidth = metrics.Icon + inset * 2;
         var radii = Animated.Create(new CornerRadii(metrics.Height / 2));
         var morph = new IconButtonMorph(radii, metrics, shape, toggle, initial);
         ColorToken contentColor = MaterialIconButtonStyles.Content(variant, toggle, initial);
         var shapeProvider = new Signal<Func<CornerRadii>?>(null);
+        Func<CornerRadii> liveShape = () => shapeProvider.Value is { } external ? external() : radii.Value;
         var target = new IconButtonTarget(shapeProvider);
-        var ripple = new MaterialRipple(contentColor)
+        // A momentary standard or outlined button has no role of its own: the ripple then draws in the foreground the
+        // surface inherits (the constructor's role is not read).
+        var ripple = new MaterialRipple(contentColor.IsDefined ? contentColor : MaterialColors.OnSurface)
         {
-            Shape = () => shapeProvider.Value is { } external ? external() : radii.Value,
-            ContentColorSource = toggle ? () => MaterialIconButtonStyles.Content(variant, true, read!()) : null,
+            Shape = liveShape,
+            ContentColorSource = toggle
+                ? () => MaterialIconButtonStyles.Content(variant, true, read!())
+                : contentColor.IsDefined ? null : static () => default,
             DisabledFill = MaterialIconButtonStyles.DisabledFill(variant, toggle),
             DisabledFillOpacity = 0.10f, // Source: FilledIconButtonTokens and FilledTonalIconButtonTokens.
         };
-        float height = heightOverride ?? metrics.Height;
-        float iconSize = iconSizeOverride ?? metrics.Icon;
-        Node content = UI.Stack(UI.Icon(icon).Width(iconSize).Height(iconSize))
-            .Width(visualWidth).Height(height)
-            .AlignItems(Align.Center)
+        float height = metrics.Height;
+        float iconSize = metrics.Icon;
+        Node glyph = UI.Icon(icon).Width(iconSize).Height(iconSize);
+        Node content = variant == MaterialButtonVariant.Outlined && !toggle
+            ? new ContentColorBorder(glyph, metrics.OutlineWidth, liveShape)
+            : UI.Stack(glyph).AlignItems(Align.Center);
+        content.Width(visualWidth).Height(height)
             .Disabled(static s => s.Opacity(MaterialStateLayer.Disabled));
         // The style belongs to the ripple surface, as MaterialButton's does: a split button or a connected group sets
         // that surface's corner radii, so the container and the state layer are clipped to the same shape.
         Node visual = ripple.Wrap(content, target)
             .Style(() => MaterialIconButtonStyles.For(variant, size, shape, toggle, toggle && read!()));
         visual.InteractionStateFrom(target);
-        visual.CornerRadius(() => shapeProvider.Value is { } external ? external() : radii.Value);
+        visual.CornerRadius(liveShape);
         target.SetVisual(visual);
         var behaviour = new IconButtonBehaviour(target, visual, ripple, morph, toggle, read, write);
         behaviour.Attach(name, onClick);
         return target;
+    }
+
+    /// <summary>
+    /// A momentary outlined icon button's content: the icon centred under a border of the content colour.
+    /// </summary>
+    /// <remarks>
+    /// Source: IconButtonDefaults.kt, outlinedIconButtonBorder(enabled): <c>LocalContentColor.current</c>, at
+    /// OutlinedIconButtonTokens.DisabledOpacity while disabled, SmallIconButtonTokens.OutlinedOutlineWidth wide. A style's
+    /// border takes a role or a colour, not the inherited foreground, so the border is drawn here, inside the content's
+    /// disabled opacity, which gives the disabled border the same 0.38.
+    /// </remarks>
+    private sealed class ContentColorBorder : Layout
+    {
+        internal ContentColorBorder(Node icon, float width, Func<CornerRadii> shape)
+        {
+            AddChild(icon);
+            AddChild(UI.Canvas(canvas =>
+            {
+                Size size = canvas.Size;
+                if (!(size.Width > 0) || !(size.Height > 0))
+                    return;
+                CornerRadii radii = shape();
+                float limit = MathF.Min(size.Width, size.Height) / 2;
+                canvas.DrawRect(new Rect(0, 0, size.Width, size.Height), Color.Transparent, canvas.Foreground, width,
+                    new CornerRadii(MathF.Min(radii.TopLeft, limit), MathF.Min(radii.TopRight, limit),
+                        MathF.Min(radii.BottomRight, limit), MathF.Min(radii.BottomLeft, limit)));
+            }).AccessibilityHidden());
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            // Each child is measured once: the icon at its own size, the border at the content's.
+            Size icon = children[0].Measure(constraints.Loosen());
+            Size size = constraints.Constrain(icon);
+            children[0].Place((size.Width - icon.Width) / 2, (size.Height - icon.Height) / 2);
+            children[1].Measure(Constraints.Tight(size));
+            children[1].Place(0, 0);
+            return size;
+        }
     }
 
     private static void Validate(
