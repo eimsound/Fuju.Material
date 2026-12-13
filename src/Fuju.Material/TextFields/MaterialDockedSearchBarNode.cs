@@ -76,7 +76,6 @@ public sealed class MaterialDockedSearchBarNode : Layout, IAnimator
         // expansion has uncovered.
         this.Background(MaterialSearchBarDefaults.ContainerColor)
             .CornerRadius(new RelativeCornerRadii(MaterialSearchBarDefaults.DockedCorner))
-            .Elevation(MaterialSearchBarDefaults.ContainerElevation)
             .Clip();
 
         _boundQuery = new Signal<string>(query() ?? string.Empty);

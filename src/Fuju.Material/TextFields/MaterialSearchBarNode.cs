@@ -55,8 +55,7 @@ public sealed class MaterialSearchBarNode : Layout
                 .Focusable(false)
                 .Background(MaterialSearchBarDefaults.ContainerColor)
                 .Foreground(MaterialSearchBarDefaults.InputTextColor)
-                .CornerRadius(MaterialSearchBarDefaults.DropdownCorner)
-                .Elevation(MaterialSearchBarDefaults.ContainerElevation));
+                .CornerRadius(MaterialSearchBarDefaults.DropdownCorner));
             return _resultsViewport
             // Source: SearchBar.kt, DockedEnterTransition and DockedExitTransition. The viewport animates size;
             // the popup's own style supplies the paired fade while preserving native placement/light-dismiss.

@@ -11,6 +11,10 @@ namespace Fuju.Material;
 /// <see cref="HeaderHeight"/> once open and <see cref="InputFieldHeight"/> while it is closed, and the table that hangs
 /// below a docked bar, <see cref="DropdownGap"/> away from it. Ours: the results' content inset and the field's trailing
 /// inset, which the reference leaves to the adornment's own padding.
+/// <para>
+/// No search surface casts a shadow or takes a tonal overlay. Source: SearchBar.kt, SearchBarDefaults.ShadowElevation and
+/// TonalElevation, both ElevationTokens.Level0.
+/// </para>
 /// </remarks>
 public static class MaterialSearchBarDefaults
 {
@@ -70,15 +74,22 @@ public static class MaterialSearchBarDefaults
     /// </summary>
     public const float FieldTrailingInset = 8;
 
-    /// <summary>The distance between a search field's content and its surface, from the reference's 16 dp content padding.</summary>
+    /// <summary>
+    /// The content padding the reference's search field has, from TextFieldDefaults.contentPaddingWithoutLabel: 16 dp. It
+    /// is where the leading glyph's edge sits; the text itself starts after the leading slot, see <see cref="FlatPadding"/>.
+    /// </summary>
     public const float ContentPadding = 16;
 
     /// <summary>
-    /// The insets a flat search field sits with: <see cref="ContentPadding"/> in at the start, where its text begins after
-    /// the leading slot, and <see cref="FieldTrailingInset"/> at the end. One value, so a field is inset alike in a bar, in
-    /// an app bar and grown over the window.
+    /// The insets a flat search field sits with: none at the start and <see cref="FieldTrailingInset"/> at the end. One
+    /// value, so a field is inset alike in a bar, in an app bar and grown over the window.
     /// </summary>
-    public static readonly Insets FlatPadding = new(ContentPadding, 0, FieldTrailingInset, 0);
+    /// <remarks>
+    /// Source: TextFieldImpl.kt, the decoration box's padding beside a leading icon: the 16 dp content padding less
+    /// HorizontalIconPadding (12), so the text starts 4 dp after the 48 dp icon, 52 dp from the field's edge. The slot is
+    /// placed <see cref="IconOffset"/> in (SearchBar.kt, SearchBarIconOffsetX), which is those 4 dp, so the field adds none.
+    /// </remarks>
+    public static readonly Insets FlatPadding = new(0, 0, FieldTrailingInset, 0);
 
     /// <summary>The search surface's role, from SearchBarTokens.ContainerColor.</summary>
     public static readonly ColorToken ContainerColor = MaterialColors.SurfaceContainerHigh;
@@ -88,11 +99,4 @@ public static class MaterialSearchBarDefaults
 
     /// <summary>The text a search shows, from SearchBarTokens.InputTextColor.</summary>
     public static readonly ColorToken InputTextColor = MaterialColors.OnSurface;
-
-    /// <summary>
-    /// The surface's elevation, from SearchViewTokens.ContainerElevation, Level3. Fuju draws its own shadow at that depth
-    /// rather than Material's tonal overlay.
-    /// </summary>
-    public static readonly ElevationToken ContainerElevation = ElevationToken.Define(
-        Elevation.ForDepth(6, dark: false), Elevation.ForDepth(6, dark: true), default);
 }

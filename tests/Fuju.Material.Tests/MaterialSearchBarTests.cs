@@ -467,6 +467,57 @@ public sealed class MaterialSearchBarTests
     }
 
     [TestMethod]
+    public void ASearchFieldsTextStartsFiftyTwoPixelsIn()
+    {
+        // Source: TextFieldImpl.kt, the padding beside a leading icon (16 - HorizontalIconPadding = 4) after the 48 dp icon.
+        AppTheme.ReducesMotion = true;
+        Node bar = MaterialUI.DockedSearchBarWithGap(static () => string.Empty, static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using var ui = UITest.Mount(() => Column(bar).Padding(24).Theme(MaterialTheme.Light), new Size(600, 200));
+        ui.RunUntilIdle();
+        Image shot = ui.Capture();
+        Rect bounds = UITest.BoundsOf(bar);
+
+        // The first column carrying the placeholder's ink after the glyph, which ends 40 dp in.
+        int first = -1;
+        for (int x = (int)bounds.X + 44; x < (int)bounds.X + 120 && first < 0; x++)
+        for (int y = (int)bounds.Y + 8; y < (int)bounds.Y + 48; y++)
+            if (shot[x, y].R < 150)
+            {
+                first = x;
+                break;
+            }
+
+        Assert.IsTrue(first >= 0, "the placeholder is drawn");
+        Assert.AreEqual(bounds.X + 52, first, 3f, $"the text starts 52 dp in, not a further 16 (first ink at {first})");
+    }
+
+    [TestMethod]
+    public void NoSearchSurfaceCastsAShadow()
+    {
+        // Source: SearchBar.kt, SearchBarDefaults.ShadowElevation, Level0.
+        AppTheme.ReducesMotion = true;
+        foreach (bool docked in new[] { true, false })
+        {
+            Node bar = docked
+                ? MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
+                    () => Column(Text("One")))
+                : MaterialUI.DockedSearchBarWithGap(static () => "", static _ => { }, "Search", static _ => { },
+                    () => Column(Text("One")));
+            using UITest ui = UITest.Mount(
+                () => Column(bar).Padding(24).Background(MaterialColors.Surface).Theme(MaterialTheme.Light),
+                new Size(600, 200));
+            ui.RunUntilIdle();
+            Image shot = ui.Capture();
+            Rect bounds = UITest.BoundsOf(bar);
+            var page = shot[4, 4];
+            for (int offset = 1; offset <= 6; offset++)
+                Assert.AreEqual(page, shot[(int)(bounds.X + (bounds.Width / 2)), (int)bounds.Bottom + offset],
+                    $"the page shows untouched {offset} px below the {(docked ? "docked" : "dropdown")} bar");
+        }
+    }
+
+    [TestMethod]
     public void TheSearchStateAlsoSnapsToAFractionLikeTheReference()
     {
         var state = new MaterialSearchBarState();
@@ -502,7 +553,7 @@ public sealed class MaterialSearchBarTests
         Assert.AreNotSame(search, search.Field.Parent, "the same field node moves out of the bar into the grown surface");
         Assert.AreEqual(52f, search.Field.Bounds.X, 0.5f,
             "where it sits after the header's 48 dp slot and SearchBarIconOffsetX, as the full-screen search puts it");
-        Assert.AreEqual(68f, search.Field.Bounds.X + 16, 0.5f, "so its text starts 16 dp in, aligned with that header");
+        Assert.AreEqual(0f, search.Field.ContentPadding.Start, 0.01f, "and its text starts right there, 4 dp after the icon");
         Assert.IsTrue(search.Field.IsFocused, "and takes the focus, so typing goes on where it left off");
         Assert.AreEqual(1f, search.Progress, 0.001f, "it grows all the way to the window");
         Node surface = search.Field.Parent!.Parent!;

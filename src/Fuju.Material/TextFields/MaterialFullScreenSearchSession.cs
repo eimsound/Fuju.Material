@@ -46,7 +46,6 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
         Node header = MaterialSearchHeader.Create(Field, static () => true, Close).Height(MaterialFullScreenSearch.HeaderHeight);
         Node content = Column(header, Results.Grow())
             .Background(MaterialSearchBarDefaults.ContainerColor).Foreground(MaterialSearchBarDefaults.InputTextColor)
-            .Elevation(MaterialSearchBarDefaults.ContainerElevation)
             .Role(SemanticRole.Dialog).Semantics(s => s.Name("Search").Modal(true));
         // A contained search keeps the window's margins and grows into a rounded container over the dimmed page, where the
         // full-screen one reaches every edge and stands on its own surface.
