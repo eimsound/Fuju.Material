@@ -34,6 +34,13 @@ public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
     private float _lastScrollOffset, _contentOffset, _threshold;
 
     internal MaterialFloatingToolbarNode(Func<bool> expanded, Action<bool> changed, Node strip, Node fab, bool vertical, bool vibrant)
+        : this(expanded, changed, strip, (_, _) => fab, vertical, vibrant)
+    {
+    }
+
+    /// <summary>Creates the node around a FAB built from the node's own tracked state and its request for a change.</summary>
+    internal MaterialFloatingToolbarNode(Func<bool> expanded, Action<bool> changed, Node strip,
+        Func<Func<bool>, Action<bool>, Node> fab, bool vertical, bool vibrant)
     {
         _readExpanded = expanded;
         _changed = changed;
@@ -45,11 +52,11 @@ public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
         _surface = MaterialFloatingToolbar.Colours(new ToolbarSurface(strip, vertical), vibrant);
         _surface.Progress = initial ? 1 : 0;
         _surface.Style(() => _expanded.Value ? MaterialFloatingToolbar.ExpandedWithFab : MaterialFloatingToolbar.CollapsedWithFab);
-        Toggle = fab;
+        Toggle = fab(() => _expanded.Value, SetExpanded);
         // Source: FloatingToolbar.kt, HorizontalFloatingToolbarWithFabLayout: the toolbar is the first measurable and the
         // FAB the second, so the FAB is drawn over the toolbar's end while it is larger than 56.
         AddChild(_surface);
-        AddChild(fab);
+        AddChild(Toggle);
         // Source: FloatingToolbar.kt, customToolbarActions: a custom accessibility action expands a collapsed toolbar
         // and collapses an expanded one.
         // Ours: Compose's actions override the caller's state inside the toolbar, which also stays expanded while touch

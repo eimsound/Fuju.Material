@@ -561,7 +561,7 @@ public sealed class MaterialAppBarAndTabTests
         Assert.IsTrue(overflow.IsAncestorOrSelf(ui.Host.FocusedNode!) || ReferenceEquals(overflow, ui.Host.FocusedNode),
             "Tab goes from the last item shown to the indicator");
 
-        ui.Click(overflow);
+        ui.Press(Key.Enter);
         ui.RunAnimations();
         Node entry = ui.FindAccessible(SemanticRole.MenuItem, "Mute").Node!;
         Assert.IsNull(ui.Within(ui.FindAccessible(SemanticRole.MenuItem, "Two").Node!).TryFind(static node => node is IconNode),

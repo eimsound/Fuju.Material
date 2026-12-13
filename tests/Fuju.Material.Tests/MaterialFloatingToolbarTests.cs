@@ -567,12 +567,16 @@ public sealed class MaterialFloatingToolbarTests
         Assert.AreEqual(1, asked, "Escape asks for nothing");
 
         accept = true;
+        var icon = (IconNode)ui.Within(toolbar.Toggle).Find(static node => node is IconNode);
+        Assert.AreSame(Glyphs.Close, icon.IconPath);
         ui.Click(toolbar.Toggle);
         Assert.IsFalse(toolbar.IsExpanded);
+        ui.RunUntilIdle();
+        Assert.AreSame(Glyphs.Add, icon.IconPath, "a caller's plain field still changes the FAB's icon");
         ui.AdvanceTime(TimeSpan.FromSeconds(2));
         toolbar.Toggle.Focus();
-        ui.Press(Key.Tab);
-        Assert.AreSame(outside, ui.Host.FocusedNode, "Tab passes a collapsed toolbar's actions");
+        ui.Tab(backward: true);
+        Assert.IsFalse(toolbar.Toolbar.IsAncestorOrSelf(ui.Host.FocusedNode!), "Tab passes a collapsed toolbar's actions");
     }
 
     [TestMethod]

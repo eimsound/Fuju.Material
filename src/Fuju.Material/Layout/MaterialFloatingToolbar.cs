@@ -43,10 +43,11 @@ public static class MaterialFloatingToolbar
         new Shadow(1, 3, new Color(0, 0, 0, 0.15f))); // Ours: the directional shadow of the two-layer approximation.
     private static readonly Elevation Level2 = new(
         new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), // Ours: the ambient shadow of the two-layer approximation.
-        new Shadow(2, 6, new Color(0, 0, 0, 0.15f))); // Ours: the directional shadow of the two-layer approximation.
-    private static readonly Elevation Level3 = new(
-        new Shadow(0, 3, new Color(0, 0, 0, 0.30f)), // Ours: the ambient shadow of the two-layer approximation.
-        new Shadow(4, 8, new Color(0, 0, 0, 0.15f))); // Ours: the directional shadow of the two-layer approximation.
+        new Shadow(2, 5, new Color(0, 0, 0, 0.15f))); // Ours: the directional shadow of the two-layer approximation.
+
+    // Ours: level 3 is the shadow the package's FABs rest at (MaterialFabStyles.Level3), so that a hovered toolbar FAB
+    // and a resting FAB, both at 6 dp in Compose, look the same.
+    private static readonly Elevation Level3 = MaterialFabStyles.Level3;
 
     // Source: FloatingToolbar.kt, HorizontalFloatingToolbar with a FAB: `expandedShadowElevation =
     // ContainerExpandedElevationWithFab` (ElevationTokens.Level1) and `collapsedShadowElevation =
@@ -117,9 +118,12 @@ public static class MaterialFloatingToolbar
         // Ours: Compose's toolbar takes whatever FAB the caller gives it and leaves `expanded` to the caller. This form
         // makes the FAB the toolbar's own toggle, with one icon for each state, because that is the control a desktop
         // application asks for most; the state is still the caller's.
-        Node fab = Fab(toggleName, () => expanded() ? closeIcon : openIcon, () => node?.SetExpanded(!node.IsExpanded), vibrant);
-        node = new MaterialFloatingToolbarNode(expanded, onExpandedChange, Strip(nodes, vertical), fab, vertical, vibrant);
-        fab.Semantics(s => s.Expanded(node.IsExpanded));
+        // The icon follows the node's state, which is tracked whatever the caller's function reads.
+        node = new MaterialFloatingToolbarNode(expanded, onExpandedChange, Strip(nodes, vertical),
+            (isExpanded, setExpanded) => Fab(toggleName, () => isExpanded() ? closeIcon : openIcon, () => setExpanded(!isExpanded()), vibrant),
+            vertical, vibrant);
+        MaterialFloatingToolbarNode created = node;
+        created.Toggle.Semantics(s => s.Expanded(created.IsExpanded));
         return node;
     }
 
