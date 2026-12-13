@@ -14,7 +14,8 @@ namespace Fuju.Material;
 public static class MaterialDatePickerDialog
 {
     private static readonly ConditionalWeakTable<WindowHost, DialogExit> PendingExits = new();
-    /// <summary>Shows a single-date modal picker. Cancelling restores the original selected date and month.</summary>
+
+    /// <summary>Shows a single-date modal picker. Cancelling restores the original selected date, month and form.</summary>
     internal static MaterialDatePickerDialogSession Show(WindowHost host, MaterialDatePickerState state,
         Action<DateOnly?> onConfirm, Action? onDismiss = null, bool dismissOnClickOutside = true)
     {
@@ -23,11 +24,13 @@ public static class MaterialDatePickerDialog
         ArgumentNullException.ThrowIfNull(onConfirm);
         DateOnly? original = state.SelectedDate;
         DateOnly originalMonth = state.DisplayedMonth;
+        MaterialDatePickerDisplayMode originalMode = state.DisplayMode;
         return ShowCore(host, MaterialDatePicker.Create(state), () => { onConfirm(state.SelectedDate); return true; },
-            () => { state.SelectedDate = original; state.DisplayedMonth = originalMonth; }, onDismiss, MaterialDatePickerStrings.DatePickerTitle, dismissOnClickOutside);
+            () => { state.SelectedDate = original; state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; },
+            onDismiss, MaterialDatePickerStrings.DatePickerTitle, dismissOnClickOutside);
     }
 
-    /// <summary>Shows a date-range modal. Confirmation requires both endpoints; cancellation restores range and month.</summary>
+    /// <summary>Shows a date-range modal. Confirmation requires both endpoints; cancellation restores the range, the month and the form.</summary>
     internal static MaterialDatePickerDialogSession ShowRange(WindowHost host, MaterialDateRangePickerState state,
         Action<DateOnly, DateOnly> onConfirm, Action? onDismiss = null, bool dismissOnClickOutside = true)
     {
@@ -36,6 +39,7 @@ public static class MaterialDatePickerDialog
         ArgumentNullException.ThrowIfNull(onConfirm);
         DateOnly? originalStart = state.SelectedStartDate, originalEnd = state.SelectedEndDate;
         DateOnly originalMonth = state.DisplayedMonth;
+        MaterialDatePickerDisplayMode originalMode = state.DisplayMode;
         return ShowCore(host, MaterialDateRangePicker.Create(state), () =>
         {
             if (state.SelectedStartDate is not { } start || state.SelectedEndDate is not { } end)
@@ -44,7 +48,8 @@ public static class MaterialDatePickerDialog
             }
             onConfirm(start, end);
             return true;
-        }, () => { state.SetSelection(originalStart, originalEnd); state.DisplayedMonth = originalMonth; }, onDismiss, MaterialDatePickerStrings.DateRangePickerTitle, dismissOnClickOutside);
+        }, () => { state.SetSelection(originalStart, originalEnd); state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; },
+            onDismiss, MaterialDatePickerStrings.DateRangePickerTitle, dismissOnClickOutside);
     }
 
     private static MaterialDatePickerDialogSession ShowCore(WindowHost host, Node picker, Func<bool> onConfirm,
