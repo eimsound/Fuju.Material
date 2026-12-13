@@ -217,6 +217,15 @@ public sealed class MaterialRipple
     public MaterialFocusIndicator FocusIndicator { get; init; } = MaterialFocusIndicator.InsetRing;
 
     /// <summary>
+    /// Whether the state layer shows the source's hover. A ripple given only a focusable's interactions, as ScrollField's
+    /// <c>indication(interactionSource, ripple(focusRingShape))</c> is, sees no hover.
+    /// </summary>
+    internal bool FollowsHover { get; init; } = true;
+
+    /// <summary>Whether the state layer and the focus ring show the source's focus.</summary>
+    internal bool FollowsFocus { get; init; } = true;
+
+    /// <summary>
     /// A shape read when the overlays paint, for a component whose corners move: the ripple, state layer, disabled fill
     /// and focus ring are clipped to the current corners rather than to one fixed shape. The values are physical, as a
     /// <see cref="Node.CornerRadii"/> is. <see langword="null"/> keeps the shape given to the constructor.
@@ -298,8 +307,8 @@ public sealed class MaterialRipple
             surface.OnKeyUp(OnKeyUp);
         }
 
-        _hover = _source.IsHovered;
-        _focus = _source.IsFocusVisible;
+        _hover = FollowsHover && _source.IsHovered;
+        _focus = FollowsFocus && _source.IsFocusVisible;
         _state = SelectState(_hover, _focus);
         _stateAlpha.SnapTo(StateTarget(_state));
         _focusShown = _focus && FocusIndicator == MaterialFocusIndicator.InsetRing;
@@ -375,8 +384,9 @@ public sealed class MaterialRipple
         if (_managesPress)
             UpdatePress(enabled && source.IsPressed);
         InteractionChanged?.Invoke();
-        UpdateLayers(enabled && source.IsHovered, enabled && source.IsFocusVisible);
-        UpdateFocusRing(enabled && source.IsFocusVisible);
+        bool focus = enabled && FollowsFocus && source.IsFocusVisible;
+        UpdateLayers(enabled && FollowsHover && source.IsHovered, focus);
+        UpdateFocusRing(focus);
     }
 
     /// <summary>Starts the press ripple when the control is pressed and fades the last one out when it is released.</summary>

@@ -36,6 +36,116 @@ public sealed class MaterialScrollFieldTests
     }
 
     [TestMethod]
+    public void ADisabledFieldTakesTheDisabledColoursAndIgnoresInput()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialScrollFieldState(60, 7);
+        var enabled = new Signal<bool>(false);
+        MaterialScrollFieldNode field = null!;
+        using var ui = UITest.Mount(
+            () => Stack(field = MaterialUI.ScrollField(state, i => $"{i:00}", "Option")).Width(120).Padding(10)
+                .Enabled(() => enabled.Value).Background(MaterialColors.Surface).Theme(MaterialTheme.Light),
+            new Size(160, 200));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(field);
+        Theme theme = MaterialTheme.Light;
+        // Source: ScrollFieldDefaults.colors: the disabled container is surfaceContainerLowest at DisabledAlpha.
+        Color expected = Composite(MaterialStateLayer.Over(theme.Get(MaterialColors.SurfaceContainerLowest), 0.38f),
+            theme.Get(MaterialColors.Surface));
+        Image shot = ui.Capture();
+        Assert.IsLessThanOrEqualTo(4, Pixel.Distance(Pixel.Of(expected), shot[(int)bounds.X + 4, (int)(bounds.Y + bounds.Height / 2)]),
+            "the disabled container is surfaceContainerLowest at 0.38");
+
+        ui.Drag(field, new Point(80, UITest.CenterOf(field).Y - MaterialScrollFieldNode.ItemHeight), steps: 10);
+        ui.Window.Scroll(new ScrollEvent(UITest.CenterOf(field), 0, 120));
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(7, state.SelectedIndex, "neither a drag nor the wheel turns a disabled field");
+
+        enabled.Value = true;
+        ui.RunUntilIdle();
+        ui.Drag(field, new Point(80, UITest.CenterOf(field).Y - MaterialScrollFieldNode.ItemHeight), steps: 10);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(8, state.SelectedIndex, "enabled again, it turns");
+    }
+
+    [TestMethod]
+    public void TheOptionUnderThePointerTakesTheHoverLayerAndTheFieldTheFocusRing()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialScrollFieldState(60, 7);
+        MaterialScrollFieldNode field = null!;
+        using var ui = UITest.Mount(
+            () => Column(Text("Before").Clickable(() => { }).Role(Fuju.Accessibility.SemanticRole.Button).AccessibleName("Before"), Stack(field = MaterialUI.ScrollField(state, i => $"{i:00}", "Option"))
+                .Width(120).Padding(10)).Theme(MaterialTheme.Light),
+            new Size(160, 260));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(field);
+        Theme theme = MaterialTheme.Light;
+        float centreY = bounds.Y + bounds.Height / 2;
+        // A point beside the text: inside the selected option's slot and inside the one above it.
+        var inSelected = new Point(bounds.X + 6, centreY);
+        var inAbove = new Point(bounds.X + 6, centreY - MaterialScrollFieldNode.ItemHeight);
+        Pixel container = Pixel.Of(theme.Get(MaterialColors.SurfaceContainerLowest));
+        Image before = ui.Capture();
+        Assert.IsLessThanOrEqualTo(2, Pixel.Distance(container, before[(int)inSelected.X, (int)inSelected.Y]));
+
+        ui.Window.Move(inAbove);
+        ui.RunAnimations();
+        Image hovered = ui.Capture();
+        // Source: ScrollFieldImpl's pages are clickable: the hovered page takes the content colour at 0.08.
+        Pixel layer = Pixel.Of(Composite(MaterialStateLayer.Over(theme.Get(MaterialColors.OnSurface), MaterialStateLayer.Hover),
+            theme.Get(MaterialColors.SurfaceContainerLowest)));
+        Assert.IsLessThanOrEqualTo(3, Pixel.Distance(layer, hovered[(int)inAbove.X, (int)inAbove.Y]), "the hovered option is layered");
+        Assert.IsLessThanOrEqualTo(2, Pixel.Distance(container, hovered[(int)inSelected.X, (int)inSelected.Y]),
+            "the option next to it is not");
+
+        // Source: ripple(focusRingShape = ScrollFieldDefaults.shape): keyboard focus draws the inset ring, in secondary at the edge.
+        ui.Window.Move(new Point(1, 1));
+        ui.Focus(ui.FindAccessible(Fuju.Accessibility.SemanticRole.Button, "Before").Node!);
+        ui.Window.Press(Key.FromNamed(NamedKey.Tab));
+        ui.RunAnimations();
+        Assert.IsTrue(field.IsFocusVisible);
+        Image focused = ui.Capture();
+        Assert.IsLessThanOrEqualTo(24, Pixel.Distance(Pixel.Of(theme.Get(MaterialColors.Secondary)),
+            focused[(int)(bounds.X + bounds.Width / 2), (int)bounds.Y]), "the ring's outer stroke lies on the field's edge");
+    }
+
+    [TestMethod]
+    public void AFieldMadeTallerThanItWasBuiltShowsOptionsAllTheWayUp()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialScrollFieldState(60, 30);
+        MaterialScrollFieldNode field = null!;
+        using var ui = UITest.Mount(
+            () => Stack(field = MaterialUI.ScrollField(state, i => $"{i:00}", "Option").Height(400)).Width(120).Padding(10)
+                .Theme(MaterialTheme.Light),
+            new Size(160, 460));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(field);
+        Assert.AreEqual(400f, bounds.Height);
+        // The options 3 above and below the centre lie 156 from it, inside the 200 either side the field shows.
+        foreach (string option in new[] { "27", "33" })
+        {
+            Rect label = UITest.BoundsOf(ui.FindByText(option));
+            Assert.IsGreaterThan(0f, label.Height, $"option {option} is shown");
+            Assert.IsTrue(label.Y >= bounds.Y && label.Bottom <= bounds.Bottom, $"option {option} lies inside the field");
+        }
+    }
+
+    private static Color Composite(Color top, Color bottom)
+    {
+        float alpha = top.A + bottom.A * (1 - top.A);
+        float bottomWeight = bottom.A * (1 - top.A);
+        return new Color(
+            ((top.R * top.A) + (bottom.R * bottomWeight)) / alpha,
+            ((top.G * top.A) + (bottom.G * bottomWeight)) / alpha,
+            ((top.B * top.A) + (bottom.B * bottomWeight)) / alpha,
+            alpha);
+    }
+
+    [TestMethod]
     public void TheWheelWrapsPastItsLastOption()
     {
         AppTheme.ReducesMotion = true;
@@ -275,6 +385,10 @@ public sealed class MaterialScrollFieldTests
                         Spacer().Height(600))
                     .Gap(12).Padding(12), ScrollAxes.Vertical).ScrollBars(false).Theme(MaterialTheme.Light),
             new Size(300, 300));
+        ui.RunUntilIdle();
+        // The pointer rests over the field before a gesture starts, so the option's hover layer has faded in and the
+        // gesture's samples are timed by the gesture alone.
+        ui.Window.Move(UITest.CenterOf(f));
         ui.RunUntilIdle();
         field = f;
         page = p;

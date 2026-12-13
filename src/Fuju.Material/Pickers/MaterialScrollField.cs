@@ -50,15 +50,19 @@ public sealed class MaterialScrollFieldNode : Layout
     private static readonly TextStyle Selected = new(FontFamily.System, 57, 64, 500);
 
     // Source: ScrollFieldDefaults.colors: outline for the options that are not selected, onSurface for the selected one, both
-    // animated with MotionScheme.fastSpatialSpec.
+    // animated with MotionScheme.fastSpatialSpec; disabled, both are onSurface at DisabledAlpha.
     private static readonly Style UnselectedLabel = MaterialStyle.Freeze(new Style().Foreground(MaterialColors.Outline)
-        .Transition(StyleProperties.Foreground, MaterialMotion.SpatialFast));
+        .Transition(StyleProperties.Foreground, MaterialMotion.SpatialFast)
+        .Disabled(static s => s.Foreground(MaterialColors.OnSurface).Opacity(MaterialStateLayer.Disabled)));
     private static readonly Style SelectedLabel = MaterialStyle.Freeze(new Style().Foreground(MaterialColors.OnSurface)
-        .Transition(StyleProperties.Foreground, MaterialMotion.SpatialFast));
+        .Transition(StyleProperties.Foreground, MaterialMotion.SpatialFast)
+        .Disabled(static s => s.Foreground(MaterialColors.OnSurface).Opacity(MaterialStateLayer.Disabled)));
 
-    // Source: ScrollFieldDefaults.colors and shape: a surfaceContainerLowest container with ShapeDefaults.Large corners.
+    // Source: ScrollFieldDefaults.colors and shape: a surfaceContainerLowest container with ShapeDefaults.Large corners. The
+    // disabled container, surfaceContainerLowest at DisabledAlpha, is the focus ripple's disabled fill.
     private static readonly Style Container = MaterialStyle.Freeze(new Style().Background(MaterialColors.SurfaceContainerLowest)
-        .CornerRadius(MaterialCorners.Large));
+        .CornerRadius(MaterialCorners.Large)
+        .Disabled(static s => s.Background(Color.Transparent)));
 
     // Source: SnapFlingBehavior.kt, MinFlingVelocityDp: 400 dp/s; slower, the pager lands on the closest page.
     private const float MinFlingVelocity = 400;
@@ -76,11 +80,16 @@ public sealed class MaterialScrollFieldNode : Layout
     private const float MouseSlop = 0.125f;
 
     private readonly Func<int, string> _label;
-    private readonly TextNode[] _labels;
-    private readonly int[] _labelOptions;
-    private readonly bool[] _labelSelected;
-    private readonly Animated<float>?[] _selection;
-    private readonly float[] _laidFractions;
+    private TextNode[] _labels;
+    private int[] _labelOptions;
+    private bool[] _labelSelected;
+    private Animated<float>?[] _selection;
+    private float[] _laidFractions;
+    private readonly MaterialRipple _itemRipple;
+    private readonly MaterialRipple _focusRipple;
+    private float _pointerY = float.NaN;
+    private int? _pressedOption;
+    private float _itemTop;
     private readonly Spring _flingSnap;
     private readonly Spring _pageSnap;
     private readonly long[] _sampleTicks = new long[SampleCapacity];
@@ -125,18 +134,30 @@ public sealed class MaterialScrollFieldNode : Layout
         _shown = MathF.Round(state.TargetPosition);
         // One label per option that can show at once, the selected one's taller text included, each kept by its option for as
         // long as the option shows, so that its selection animates with it as the wheel turns.
-        int count = (2 * Reach) + 1;
-        _labels = new TextNode[count];
-        _labelOptions = new int[count];
-        _labelSelected = new bool[count];
-        _selection = new Animated<float>?[count];
-        _laidFractions = new float[count];
-        for (int i = 0; i < count; i++)
+        _labels = [];
+        _labelOptions = [];
+        _labelSelected = [];
+        _selection = [];
+        _laidFractions = [];
+        EnsureReach(ReachFor(height));
+
+        // Source: ScrollFieldImpl. Each page is clickable, so the option under the pointer takes the hover and press state
+        // layer and ripple, drawn over its text in the content colour; the pager itself is only focusable, and its
+        // ripple(focusRingShape = ScrollFieldDefaults.shape) shows that focus as the inset ring.
+        _itemRipple = new MaterialRipple(MaterialColors.OnSurface, new CornerRadii(0)) { FollowsFocus = false };
+        _focusRipple = new MaterialRipple(MaterialColors.OnSurface, MaterialCorners.Large)
         {
-            _labels[i] = Text(string.Empty).TextStyle(MaterialTypography.DisplayMedium).MaxLines(1).Style(UnselectedLabel);
-            _labelOptions[i] = int.MinValue;
-            AddChild(_labels[i]);
-        }
+            FollowsHover = false,
+            DisabledFill = MaterialColors.SurfaceContainerLowest,
+            DisabledFillOpacity = MaterialStateLayer.Disabled,
+        };
+        AddChild(_itemRipple.Wrap(Spacer(), this));
+        AddChild(_focusRipple.Wrap(Spacer(), this));
+        this.OnPointerMoved(e =>
+        {
+            _pointerY = e.Position.Y;
+            InvalidateLayout();
+        });
 
         this.Style(Container);
 
@@ -160,8 +181,57 @@ public sealed class MaterialScrollFieldNode : Layout
     /// <summary>How tall the field is.</summary>
     public float Height { get; }
 
-    /// <summary>How many options either side of the centre can show, the selected one's taller text spilling into them.</summary>
-    private int Reach => (int)MathF.Ceiling(((Height / 2) + (Selected.LineHeight / 2)) / ItemSize);
+    /// <summary>
+    /// How many options either side of the centre a field this tall can show, the selected one's taller text spilling into
+    /// them.
+    /// </summary>
+    private int ReachFor(float height) => (int)MathF.Ceiling(((height / 2) + (Selected.LineHeight / 2)) / ItemSize);
+
+    /// <summary>How many options either side of the centre the labels there are can show.</summary>
+    private int LabelReach => (_labels.Length - 1) / 2;
+
+    /// <summary>
+    /// Adds labels until there are enough for a field that shows options this far either side of the centre: a field sized
+    /// taller than it was made shows more of them, rather than empty bands above and below the ones it has labels for.
+    /// </summary>
+    private void EnsureReach(int reach)
+    {
+        int count = (2 * reach) + 1;
+        int had = _labels.Length;
+        if (count <= had)
+            return;
+        Array.Resize(ref _labels, count);
+        Array.Resize(ref _labelOptions, count);
+        Array.Resize(ref _labelSelected, count);
+        Array.Resize(ref _selection, count);
+        Array.Resize(ref _laidFractions, count);
+        for (int i = 0; i < count; i++)
+        {
+            // Every option takes a new slot now that there are more of them.
+            _labelOptions[i] = int.MinValue;
+            if (i < had)
+                continue;
+            _labels[i] = Text(string.Empty).TextStyle(MaterialTypography.DisplayMedium).MaxLines(1).Style(UnselectedLabel);
+            InsertChild(i, _labels[i]);
+            if (_clock is not null)
+                _selection[i] = Animated.Create(0f, _clock);
+        }
+    }
+
+    /// <summary>Adds the labels a field laid out taller than it was made needs, once the layout that found it out is over.</summary>
+    private sealed class GrowLabels(MaterialScrollFieldNode owner, int reach) : IAnimator
+    {
+        bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
+        {
+            if (owner.IsMounted && reach > owner.LabelReach)
+            {
+                owner.EnsureReach(reach);
+                owner.InvalidateLayout();
+            }
+
+            return false;
+        }
+    }
     /// <summary>Lays the wheel out again, so the numbers it shows are the ones it holds.</summary>
     internal void Relayout() => InvalidateLayout();
 
@@ -172,6 +242,9 @@ public sealed class MaterialScrollFieldNode : Layout
         // back, so a subscription made once in the constructor would be gone after the first round trip.
         State.TargetChanged += OnTargetChanged;
         _clock = WindowHost?.Clock;
+        // A field given a height of its own shows as many options as that height holds from its first frame.
+        if (float.IsFinite(FixedHeight))
+            EnsureReach(ReachFor(FixedHeight));
         _position = Animated.Create(MathF.Round(State.TargetPosition), _clock);
         _shown = MathF.Round(State.TargetPosition);
         for (int i = 0; i < _labels.Length; i++)
@@ -341,14 +414,26 @@ public sealed class MaterialScrollFieldNode : Layout
     {
         if (_position is null)
             return;
+        // Source: ScrollFieldImpl turns off userScrollEnabled and the pages' clicks when the field is disabled.
+        if (e.Phase == DragPhase.Started && !IsEffectivelyEnabled)
+            return;
         if (e.Phase == DragPhase.Started)
         {
             _dragging = true;
             _pastSlop = false;
             _dragBase = _position.Value;
             ClearSamples();
+            // The press lands on the option under it, which takes the press ripple and keeps it as the wheel moves.
+            float centre = Bounds.Height / 2;
+            _pressedOption = (int)MathF.Round(_shown + ((e.StartPosition.Y - centre) / ItemSize));
+            InvalidateLayout();
+            float slotTop = centre + ((_pressedOption.Value - _shown) * ItemSize) - (ItemSize / 2);
+            _itemRipple.Press(new Point(e.StartPosition.X, e.StartPosition.Y - slotTop));
             return;
         }
+
+        if (!_dragging)
+            return;
 
         if (e.Phase == DragPhase.Moved)
         {
@@ -359,6 +444,8 @@ public sealed class MaterialScrollFieldNode : Layout
                 if (MathF.Abs(e.Total.Y) <= MouseSlop && MathF.Abs(e.Total.X) <= MouseSlop)
                     return;
                 _pastSlop = true;
+                // A press that turns into a drag is no longer a click on the option: its ripple is cancelled.
+                EndPress(cancel: true);
                 // Source: TouchSlopDetector.getPostSlopOffset: the drag hands on the movement past the slop, so the wheel
                 // starts from where the slop ran out.
                 _dragOrigin = MathF.Sign(e.Total.Y) * MathF.Min(MouseSlop, MathF.Abs(e.Total.Y));
@@ -378,6 +465,8 @@ public sealed class MaterialScrollFieldNode : Layout
             return;
         }
 
+        EndPress(cancel: e.Phase != DragPhase.Ended);
+
         // A press that did not move is a click, and it selects the option it lands on if it is released over the field, as a
         // clickable item's is. Ours: the option clicked is the one under the pointer, where ScrollFieldImpl's
         // animateScrollToOption counts from the selected option within the list and so may turn the wheel the long way round
@@ -389,9 +478,22 @@ public sealed class MaterialScrollFieldNode : Layout
         Select(MathF.Round(_shown + offset), fling: false);
     }
 
+    /// <summary>Lets the pressed option go, fading its ripple out.</summary>
+    private void EndPress(bool cancel)
+    {
+        if (_pressedOption is null)
+            return;
+        _pressedOption = null;
+        if (cancel)
+            _itemRipple.Cancel();
+        else
+            _itemRipple.Release();
+        InvalidateLayout();
+    }
+
     private void OnWheel(ScrollEventArgs e)
     {
-        if (_position is null)
+        if (_position is null || !IsEffectivelyEnabled)
             return;
         // Source: OneDimensionalScrollValueAdapter.toScrollValue: a vertical scrollable takes a delta only when it is at least
         // as much down as across; a sideways one is for whoever scrolls sideways.
@@ -433,9 +535,11 @@ public sealed class MaterialScrollFieldNode : Layout
                 _ownsGesture = true;
                 _momentumClaimUntil = TimeSpan.Zero;
                 _ownsMomentum = false;
+                // The fingers hold the wheel from the moment they touch, as a pointer down stops a pager, and the gesture's
+                // speed is measured from there rather than from its first movement.
+                Hold();
                 if (deltaY != 0)
                 {
-                    Hold();
                     Move(deltaY);
                     e.Handled = true;
                 }
@@ -538,7 +642,7 @@ public sealed class MaterialScrollFieldNode : Layout
 
     private void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Kind != KeyEventKind.Down || e.Handled || _position is null)
+        if (e.Kind != KeyEventKind.Down || e.Handled || _position is null || !IsEffectivelyEnabled)
             return;
         switch (e.Key.Named)
         {
@@ -591,7 +695,13 @@ public sealed class MaterialScrollFieldNode : Layout
 
         // Source: ScrollFieldImpl: the selected page is the pager's currentPage, the one nearest the centre line.
         int selected = (int)MathF.Round(_shown);
-        int reach = Reach;
+        int reach = ReachFor(size.Height);
+        if (reach > LabelReach)
+        {
+            // A layout cannot add children; the labels this height needs come before the next frame.
+            _clock?.Add(new GrowLabels(this, reach));
+            reach = LabelReach;
+        }
         for (int option = selected - reach; option <= selected + reach; option++)
         {
             int slot = ((option % _labels.Length) + _labels.Length) % _labels.Length;
@@ -633,6 +743,28 @@ public sealed class MaterialScrollFieldNode : Layout
             child.Place((size.Width - measured.Width) / 2, y);
         }
 
+        // Labels a wider reach left behind show nothing.
+        for (int slot = 0; slot < _labels.Length; slot++)
+        {
+            int option = _labelOptions[slot];
+            if (option >= selected - reach && option <= selected + reach)
+                continue;
+            _labelOptions[slot] = int.MinValue;
+            children[slot].Measure(Constraints.Tight(default));
+            children[slot].Place(0, 0);
+        }
+
+        // The page under the pointer, or the one pressed, carries the item's state layer; it moves with the wheel.
+        float? pointed = _pressedOption is { } pressed ? pressed
+            : float.IsFinite(_pointerY) ? MathF.Round(_shown + ((_pointerY - centre) / ItemSize)) : null;
+        if (pointed is { } item)
+            _itemTop = centre + ((item - _shown) * ItemSize) - (ItemSize / 2);
+        LayoutChild itemSurface = children[_labels.Length];
+        itemSurface.Measure(Constraints.Tight(new Size(size.Width, ItemSize)));
+        itemSurface.Place(0, _itemTop);
+        LayoutChild focusSurface = children[_labels.Length + 1];
+        focusSurface.Measure(Constraints.Tight(size));
+        focusSurface.Place(0, 0);
         return size;
     }
 

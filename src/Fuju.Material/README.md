@@ -80,8 +80,8 @@ content with its own interactive controls keeps them, as a clickable card's nest
 the pager scrolls a notch's pixels and lets its fling land them. The landing spring starts at rest, because Fuju's
 `Animated` cannot be given the fling's velocity. A clicked option is the one under the pointer, where
 `animateScrollToOption` may turn the long way round to it. A drag starts past the mouse's slop whatever the pointer,
-where a finger's slop is larger. The options draw no hover or press layer of their own, and the field's focus indicator
-is Fuju's.
+where a finger's slop is larger. A field stretched by its parent past the height it was built with learns its height
+only in layout, so the options past that height draw one frame later.
 
 Every modal surface dims what is behind it with the `Scrim` role at 0.32, ScrimDefaults.color, which Compose's modal
 drawer, sheet, rail and search view use. Compose's dialogs, the date and time picker dialogs among them, leave dimming to
