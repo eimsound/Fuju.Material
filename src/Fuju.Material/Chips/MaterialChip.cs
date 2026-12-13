@@ -313,7 +313,7 @@ public static class MaterialChip
         // Source: Chip.kt, Chip and SelectableChip: the label and the icons take their disabled colours, the scheme's
         // on-surface role at 38%.
         Node text = UI.Text(label).TextStyle(MaterialTypography.LabelLarge)
-            .Disabled(static s => s.Foreground(MaterialColors.OnSurface).Opacity(MaterialChipStyles.DisabledContentOpacity));
+            .Disabled(static s => s.Foreground(MaterialChipStyles.DisabledContent).Opacity(MaterialChipStyles.DisabledContentOpacity));
         Style LeadingStyle() => MaterialChipStyles.Leading(kind, elevated, isSelected?.Invoke() ?? false);
         Style TrailingStyle() => MaterialChipStyles.Trailing(kind, elevated, isSelected?.Invoke() ?? false);
 

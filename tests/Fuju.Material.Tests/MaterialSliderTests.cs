@@ -1439,6 +1439,26 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
+    public void AShortValueLabelKeepsAPlainTooltipsLeastSize()
+    {
+        var value = new Signal<double>(0.5);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v, name: "Volume")
+            .ValueLabel(() => "5");
+        using UITest ui = UITest.Mount(
+            () => Column(slider).Padding(60).Background(MaterialTheme.Light.Get(MaterialColors.Surface)),
+            new Size(320, 200));
+        ui.RunUntilIdle();
+        Rect resting = UITest.BoundsOf(slider);
+        ui.Window.Down(new Point(resting.X + 80, resting.Y + (resting.Height / 2)));
+        ui.RunAnimations();
+
+        // Source: Tooltip.kt, PlainTooltip, sizeIn(minWidth = TooltipMinWidth, minHeight = TooltipMinHeight).
+        Rect popup = ui.Window.Popups[0].Placement.Bounds;
+        Assert.AreEqual(40, popup.Width, 0.01f, "a one-character label is the tooltip's least width");
+        Assert.AreEqual(24, popup.Height, 0.01f);
+    }
+
+    [TestMethod]
     public void AVerticalSliderShowsItsValueLabelToo()
     {
         var value = new Signal<double>(0.5);

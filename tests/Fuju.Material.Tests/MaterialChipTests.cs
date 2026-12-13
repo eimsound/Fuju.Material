@@ -725,6 +725,104 @@ public sealed class MaterialChipTests
         ui.Window.Move(UITest.CenterOf(filter));
         ui.RunAnimations();
         Assert.IsGreaterThan(1, Pixel.Distance(Below(filter), bare), "and rises to Level1 under a hover");
+
+        // Source: Chip.kt, filterChipElevation: pressedElevation = FlatSelectedPressedContainerElevation, Level0.
+        ui.Window.Down(UITest.CenterOf(filter));
+        ui.RunAnimations();
+        Assert.IsLessThan(1, Pixel.Distance(Below(filter), bare), "and goes back to Level0 while it is pressed");
+        ui.Window.Up(UITest.CenterOf(filter));
+    }
+
+    [TestMethod]
+    public void AChipRipplesWhereItIsPressedAndFromItsCentreForAKey()
+    {
+        Node assist = MaterialUI.AssistChip("A chip to press", static () => { });
+        Node input = MaterialUI.InputChip("An input chip to press", static () => false, static _ => { },
+            static () => { }, Glyphs.Checkmark);
+        Color surface = MaterialTheme.Light.Get(MaterialColors.Surface);
+        using var ui = UITest.Mount(
+            () => Column(assist, input).AlignItems(Align.Start).Padding(8).Background(surface).Theme(MaterialTheme.Light),
+            new Size(320, 160));
+        ui.RunUntilIdle();
+
+        foreach ((Node target, Rect shell) in new[]
+        {
+            (assist, UITest.BoundsOf(Visual(assist))),
+            (input.Children[2], UITest.BoundsOf(input.Children[0])),
+        })
+        {
+            int y = (int)shell.Y + 4;
+            int centre = (int)(shell.X + (shell.Width / 2));
+            var press = new Point(shell.X + 12, shell.Y + 16);
+            ui.Window.Move(press);
+            ui.RunAnimations();
+            Pixel hovered = ui.Capture()[(int)shell.X + 12, y];
+
+            // The ripple starts where the pointer went down: one frame in it covers that end and not the far one.
+            ui.Window.Down(press);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            Image early = ui.Capture();
+            Assert.IsGreaterThan(2, Pixel.Distance(early[(int)shell.X + 12, y], hovered),
+                "a pointer press draws a ripple at the point of the press");
+            Assert.IsLessThan(2, Pixel.Distance(early[(int)shell.Right - 6, y], hovered),
+                "which has not yet reached the far end");
+            ui.Window.Up(press);
+            ui.Window.Leave();
+            ui.RunAnimations();
+
+            Assert.IsTrue(target.Focus());
+            ui.RunAnimations();
+            Pixel focused = ui.Capture()[centre, y];
+            ui.Window.KeyDown(Key.Space);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            Assert.IsGreaterThan(2, Pixel.Distance(ui.Capture()[centre, y], focused),
+                "a key press draws the ripple from the centre");
+            ui.Window.KeyUp(Key.Space);
+            ui.RunAnimations();
+        }
+    }
+
+    [TestMethod]
+    public void TheStateLayerIsTheContainersContentColourAndDisabledContentIsTheSchemesOnSurface()
+    {
+        Node filter = MaterialUI.FilterChip("Filter", static () => false, static _ => { });
+        Node disabled = MaterialUI.AssistChip("MMMM", static () => { }).Enabled(false);
+        // A scheme whose on-surface is like no baseline role, so a colour taken from it shows.
+        Theme theme = MaterialTheme.Light.With(builder => builder.Set(MaterialColors.OnSurface, Color.Hex(0xC00000)));
+        Color surface = theme.Get(MaterialColors.Surface);
+        Color onSurface = theme.Get(MaterialColors.OnSurface);
+        using var ui = UITest.Mount(
+            () => Column(filter, disabled).AlignItems(Align.Start).Padding(8).Background(surface).Theme(theme),
+            new Size(240, 160));
+        ui.RunUntilIdle();
+        static Pixel Over(Color top, float opacity, Color bottom) => Pixel.Of(new Color(
+            (top.R * opacity) + (bottom.R * (1 - opacity)), (top.G * opacity) + (bottom.G * (1 - opacity)),
+            (top.B * opacity) + (bottom.B * (1 - opacity)), 1));
+
+        // Source: Surface.kt, Surface(onClick): the ripple takes the content colour, which over a transparent
+        // container is the on-surface of where the chip stands, not the label's on-surface-variant.
+        Rect shell = UITest.BoundsOf(Visual(filter));
+        ui.Window.Move(UITest.CenterOf(filter));
+        ui.RunAnimations();
+        Assert.IsLessThan(2, Pixel.Distance(ui.Capture()[(int)shell.X + 5, (int)shell.Y + 5], Over(onSurface, 0.08f, surface)),
+            "the hover layer of an unselected chip is on-surface at 8%");
+        ui.Window.Leave();
+        ui.RunAnimations();
+
+        // Source: AssistChipTokens.kt, DisabledLabelTextColor and DisabledLabelTextOpacity: the scheme's on-surface at
+        // 38%. The most covered pixel of the label is that colour over the surface.
+        Rect label = UITest.BoundsOf(ui.FindByText("MMMM"));
+        Image shot = ui.Capture();
+        Pixel bare = Pixel.Of(surface);
+        Pixel darkest = bare;
+        for (int x = (int)label.X; x < (int)label.Right; x++)
+            for (int y = (int)label.Y; y < (int)label.Bottom; y++)
+                if (Pixel.Distance(shot[x, y], bare) > Pixel.Distance(darkest, bare))
+                    darkest = shot[x, y];
+        Assert.IsLessThan(8, Pixel.Distance(darkest, Over(onSurface, 0.38f, surface)),
+            "a disabled label is the scheme's on-surface at 38%");
     }
 
     [TestMethod]

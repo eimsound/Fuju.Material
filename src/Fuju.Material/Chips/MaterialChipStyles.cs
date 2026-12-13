@@ -14,6 +14,11 @@ internal static class MaterialChipStyles
     // Source: each chip token file's DisabledLabelTextOpacity and Disabled*IconOpacity.
     internal const float DisabledContentOpacity = 0.38f;
 
+    // Source: each chip token file's DisabledLabelTextColor and Disabled*IconColor, the scheme's on-surface role, drawn
+    // at DisabledContentOpacity.
+    internal static readonly ColorToken DisabledContent =
+        ColorToken.DefineAlias(MaterialColors.OnSurface, HighContrastRole.GrayText);
+
     // Source: AssistChipTokens, SuggestionChipTokens and FilterChipTokens ElevatedDisabledContainerOpacity,
     // FilterChipTokens.FlatDisabledSelectedContainerOpacity and InputChipTokens.DisabledSelectedContainerOpacity.
     internal const float DisabledContainerOpacity = 0.12f;
@@ -111,10 +116,11 @@ internal static class MaterialChipStyles
         // Source: Chip.kt, elevatedAssistChipElevation, elevatedSuggestionChipElevation and
         // elevatedFilterChipElevation: Level1, Level2 under a hover. filterChipElevation gives a flat filter chip
         // FlatSelectedHoverContainerElevation, Level1, under a hover whether it is selected or not.
+        // A press takes the chip back to its pressedElevation: Level1 elevated, Level0 flat.
         if (elevated)
-            style.Shadow(Level1).Hover(static s => s.Shadow(Level2));
+            style.Shadow(Level1).Hover(static s => s.Shadow(Level2)).Pressed(static s => s.Shadow(Level1));
         else if (kind == MaterialChip.Kind.Filter)
-            style.Hover(static s => s.Shadow(Level1));
+            style.Hover(static s => s.Shadow(Level1)).Pressed(static s => s.Shadow(Level0));
 
         // Source: Chip.kt, ChipElevation.animateElevation and SelectableChipElevation.animateElevation: a disabled
         // chip is at its disabledElevation, Level0. The disabled container is the ripple's fill, drawn from the scheme.
@@ -130,7 +136,7 @@ internal static class MaterialChipStyles
     private static Style IconStyle(ColorToken color)
     {
         var style = new Style().Foreground(color)
-            .Disabled(static s => s.Foreground(MaterialColors.OnSurface).Opacity(DisabledContentOpacity));
+            .Disabled(static s => s.Foreground(DisabledContent).Opacity(DisabledContentOpacity));
         style.Freeze();
         return style;
     }
