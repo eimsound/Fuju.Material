@@ -296,11 +296,12 @@ public sealed class MaterialScrollFieldTests
         using UITest ui = MountInPage(state, out MaterialScrollFieldNode field, out ScrollViewNode page);
 
         // Ten small, slow movements, as a trackpad sends: one option's worth in all, not one option each.
+        float step = field.ItemSize / 10;
         Gesture(ui, field, 0, ScrollPhase.Began);
         for (int i = 0; i < 5; i++)
         {
             ui.AdvanceTime(TimeSpan.FromMilliseconds(60));
-            Gesture(ui, field, 4, ScrollPhase.Changed);
+            Gesture(ui, field, step, ScrollPhase.Changed);
         }
 
         ui.AdvanceTime(TimeSpan.FromMilliseconds(200));
@@ -308,23 +309,20 @@ public sealed class MaterialScrollFieldTests
         for (int i = 0; i < 5; i++)
         {
             ui.AdvanceTime(TimeSpan.FromMilliseconds(60));
-            Gesture(ui, field, 4, ScrollPhase.Changed);
+            Gesture(ui, field, step, ScrollPhase.Changed);
         }
 
         ui.AdvanceTime(TimeSpan.FromMilliseconds(200));
-        Gesture(ui, field, 0, ScrollPhase.Ended);
-        ui.RunAnimations();
-        ui.RunUntilIdle();
-        Assert.AreEqual(31, state.SelectedIndex, "forty pixels of trackpad turn the wheel one option");
-        Assert.AreEqual(31f, state.Position, 0.01f);
-
-        // The system's momentum after it neither turns the wheel nor scrolls the page behind it.
-        Gesture(ui, field, 0, ScrollPhase.Began, momentum: true);
+        // The system's momentum, which follows straight after, neither turns the wheel nor scrolls the page behind it.
+        Point point = UITest.CenterOf(field);
+        ui.Window.Scroll(new ScrollEvent(point, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
+        ui.Window.Scroll(new ScrollEvent(point, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Began, IsMomentum = true });
         Gesture(ui, field, 30, ScrollPhase.Changed, momentum: true);
         Gesture(ui, field, 0, ScrollPhase.Ended, momentum: true);
         ui.RunAnimations();
         ui.RunUntilIdle();
-        Assert.AreEqual(31f, state.Position, 0.01f, "momentum leaves the landed wheel alone");
+        Assert.AreEqual(31, state.SelectedIndex, "an option's height of trackpad turns the wheel one option");
+        Assert.AreEqual(31f, state.Position, 0.01f, "and momentum leaves the landed wheel alone");
         Assert.AreEqual(0f, page.ScrollOffset.Y, 0.5f, "and does not scroll the page either");
     }
 
@@ -334,10 +332,11 @@ public sealed class MaterialScrollFieldTests
         var state = new MaterialScrollFieldState(60, 30);
         using UITest ui = MountInPage(state, out MaterialScrollFieldNode field, out _);
 
-        // A fifth of an option, quickly (800 px/s): too short to be nearer the next option, fast enough to be a fling to it.
+        // A fifth of an option in 10 ms, twenty options a second: too short to be nearer the next option, fast enough to be a
+        // fling to it.
         Gesture(ui, field, 0, ScrollPhase.Began);
         ui.AdvanceTime(TimeSpan.FromMilliseconds(10));
-        Gesture(ui, field, 8, ScrollPhase.Changed);
+        Gesture(ui, field, field.ItemSize / 5, ScrollPhase.Changed);
         Gesture(ui, field, 0, ScrollPhase.Ended);
         ui.RunAnimations();
         ui.RunUntilIdle();
@@ -346,7 +345,7 @@ public sealed class MaterialScrollFieldTests
         // Three options' worth in one fast stroke still lands one past where it let go, not further on.
         Gesture(ui, field, 0, ScrollPhase.Began);
         ui.AdvanceTime(TimeSpan.FromMilliseconds(10));
-        Gesture(ui, field, 100, ScrollPhase.Changed);
+        Gesture(ui, field, field.ItemSize * 2.5f, ScrollPhase.Changed);
         Gesture(ui, field, 0, ScrollPhase.Ended);
         ui.RunAnimations();
         ui.RunUntilIdle();
@@ -378,7 +377,7 @@ public sealed class MaterialScrollFieldTests
 
         for (int i = 0; i < 3; i++)
         {
-            ui.Scroll(field, 0, 10);
+            ui.Scroll(field, 0, field.ItemSize / 4);
             ui.AdvanceTime(TimeSpan.FromMilliseconds(20));
         }
 
@@ -410,6 +409,64 @@ public sealed class MaterialScrollFieldTests
         ui.RunAnimations();
         ui.RunUntilIdle();
         Assert.AreEqual(35f, state.Position, 0.01f, "two quick presses move two options, from where the first was going");
+    }
+
+    [TestMethod]
+    public void AFinishedGestureLeavesTheNextOneThatBeganElsewhereToThePage()
+    {
+        var state = new MaterialScrollFieldState(60, 30);
+        using UITest ui = MountInPage(state, out MaterialScrollFieldNode field, out ScrollViewNode page);
+
+        // The field's own gesture, ended without momentum, and fingers that rested on it and lifted without moving.
+        Gesture(ui, field, 0, ScrollPhase.Began);
+        Gesture(ui, field, field.ItemSize, ScrollPhase.Changed);
+        Gesture(ui, field, 0, ScrollPhase.Ended);
+        Gesture(ui, field, 0, ScrollPhase.MayBegin);
+        Gesture(ui, field, 0, ScrollPhase.Cancelled);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
+        ui.RunAnimations();
+        Assert.AreEqual(31f, state.Position, 0.01f);
+
+        // Then a scroll begun below the field slides under the pointer, and its momentum with it.
+        Point below = new(UITest.CenterOf(field).X, field.Bounds.Bottom + 60);
+        ui.Window.Move(below);
+        ui.Window.Scroll(new ScrollEvent(below, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
+        ui.RunUntilIdle();
+        Gesture(ui, field, 20, ScrollPhase.Changed);
+        float scrolled = page.ScrollOffset.Y;
+        Assert.IsTrue(scrolled > 0, "the page goes on scrolling under a gesture the field did not begin");
+        Gesture(ui, field, 0, ScrollPhase.Ended);
+        Gesture(ui, field, 0, ScrollPhase.Began, momentum: true);
+        Gesture(ui, field, 20, ScrollPhase.Changed, momentum: true);
+        Gesture(ui, field, 0, ScrollPhase.Ended, momentum: true);
+        Assert.IsTrue(page.ScrollOffset.Y > scrolled, "and with its momentum");
+        Assert.AreEqual(31f, state.Position, 0.01f, "while the field stays where it was");
+    }
+
+    [TestMethod]
+    public void ASidewaysGestureOverTheFieldScrollsWhateverScrollsSideways()
+    {
+        var state = new MaterialScrollFieldState(60, 30);
+        MaterialScrollFieldNode field = null!;
+        ScrollViewNode strip = null!;
+        AppTheme.ReducesMotion = false;
+        using var ui = UITest.Mount(
+            () => strip = ScrollView(Row(
+                        field = MaterialUI.ScrollField(state, i => $"{i:00}", "Minute").Width(120),
+                        Spacer().Width(600))
+                    .Padding(12), ScrollAxes.Horizontal).ScrollBars(false).Theme(MaterialTheme.Light),
+            new Size(300, 300));
+        ui.RunUntilIdle();
+
+        Point point = UITest.CenterOf(field);
+        ui.Window.Move(point);
+        ui.Window.Scroll(new ScrollEvent(point, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
+        ui.Window.Scroll(new ScrollEvent(point, 30, 2) { IsPrecise = true, Phase = ScrollPhase.Changed });
+        ui.Window.Scroll(new ScrollEvent(point, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.IsTrue(strip.ScrollOffset.X > 0, "a mostly sideways gesture scrolls the strip");
+        Assert.AreEqual(30f, state.Position, 0.01f, "and leaves the wheel alone");
     }
 }
 

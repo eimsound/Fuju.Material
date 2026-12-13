@@ -44,6 +44,9 @@ public sealed class MaterialScrollFieldNode : Layout
     // Source: MouseWheelScrollingLogic.kt, ScrollProgressTimeout: 50 ms without a scroll event ends a scroll that has no phases.
     private static readonly TimeSpan ScrollProgressTimeout = TimeSpan.FromMilliseconds(50);
 
+    // Ours: how soon after the fingers lift the system's momentum has to begin to be theirs. macOS starts it on the next event.
+    private static readonly TimeSpan MomentumClaim = TimeSpan.FromMilliseconds(100);
+
     // Ours: the change over the last 100 ms, as Fuju's own touch fling estimates it.
     private const long VelocityHorizonTicks = 100 * TimeSpan.TicksPerMillisecond;
     private const int SampleCapacity = 8;
@@ -63,6 +66,8 @@ public sealed class MaterialScrollFieldNode : Layout
     private bool _dragging;
     private bool _scrolling;
     private bool _ownsGesture;
+    private bool _ownsMomentum;
+    private TimeSpan _momentumClaimUntil;
     private bool _flung;
     private int _sampleHead;
     private int _sampleCount;
@@ -138,7 +143,8 @@ public sealed class MaterialScrollFieldNode : Layout
         _position = null;
         _clock?.Remove(_quiet);
         _clock = null;
-        _dragging = _scrolling = _ownsGesture = false;
+        _dragging = _scrolling = _ownsGesture = _ownsMomentum = false;
+        _momentumClaimUntil = TimeSpan.Zero;
     }
 
     /// <summary>Whether a finger or a scroll gesture holds the wheel, which then goes where it is moved and nowhere else.</summary>
@@ -238,12 +244,13 @@ public sealed class MaterialScrollFieldNode : Layout
     }
 
     /// <summary>How fast the wheel has been turning, in options per second, from where it was over the last 100 ms.</summary>
-    private float Velocity()
+    /// <param name="atEvent">Whether now is a sample: a finger that stopped before it lifted has slowed the wheel to a rest.</param>
+    private float Velocity(bool atEvent)
     {
         if (_clock is null || _sampleCount == 0)
             return 0;
-        // The release itself is a sample: a finger that stopped before it lifted has slowed the wheel to a rest.
-        Sample();
+        if (atEvent)
+            Sample();
         int newest = (_sampleHead + SampleCapacity - 1) % SampleCapacity;
         long now = _sampleTicks[newest];
         for (int i = _sampleCount - 1; i > 0; i--)
@@ -279,69 +286,79 @@ public sealed class MaterialScrollFieldNode : Layout
         }
 
         _dragging = false;
-        Release(Velocity());
+        Release(Velocity(atEvent: true));
     }
 
     private void OnWheel(ScrollEventArgs e)
     {
-        // A wheel turned with Control or Meta asks for a zoom, which is for whoever is above this field.
-        bool zoom = (e.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 && (e.Modifiers & KeyModifiers.Alt) == 0;
-        if (_position is null || zoom || _dragging)
+        if (_position is null)
             return;
+        // Source: OneDimensionalScrollValueAdapter.toScrollValue: a vertical scrollable takes a delta only when it is at least
+        // as much down as across; a sideways one is for whoever scrolls sideways.
+        float deltaY = MathF.Abs(e.DeltaY) >= MathF.Abs(e.DeltaX) ? e.DeltaY : 0;
 
-        // The system's momentum after a gesture this field took: the field has landed already, as the pager's own fling does in
-        // place of it, and the page behind must not scroll on with it.
         if (e.IsMomentum)
+        {
+            OnMomentum(e);
+            return;
+        }
+
+        // A gesture ends whatever else is going on, so that a wheel held by it is always let go.
+        if (e.Phase is ScrollPhase.Ended or ScrollPhase.Cancelled)
         {
             if (!_ownsGesture)
                 return;
+            _ownsGesture = false;
+            if (!_scrolling)
+                return;
             e.Handled = true;
-            if (e.Phase is ScrollPhase.Ended or ScrollPhase.Cancelled)
-                _ownsGesture = false;
+            LetGo(atEvent: true);
+            // The system's momentum follows straight after the fingers lift, and it is this gesture's.
+            if (_clock is not null)
+                _momentumClaimUntil = _clock.Now + MomentumClaim;
             return;
         }
+
+        // A wheel turned with Control or Meta asks for a zoom, which is for whoever is above this field.
+        bool zoom = (e.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 && (e.Modifiers & KeyModifiers.Alt) == 0;
+        if (zoom || _dragging)
+            return;
 
         switch (e.Phase)
         {
             case ScrollPhase.MayBegin:
             case ScrollPhase.Began:
                 // A gesture is the field's only when it begins here: one that began over the page and slid under the pointer is
-                // the page's to finish.
+                // the page's to finish. A new gesture also ends any claim on the last one's momentum.
                 _ownsGesture = true;
-                if (e.Phase == ScrollPhase.Began)
+                _momentumClaimUntil = TimeSpan.Zero;
+                _ownsMomentum = false;
+                if (deltaY != 0)
                 {
                     Hold();
-                    Move(e.DeltaY);
+                    Move(deltaY);
+                    e.Handled = true;
                 }
 
-                e.Handled = true;
                 return;
             case ScrollPhase.Changed:
-                if (!_ownsGesture)
+                if (!_ownsGesture || deltaY == 0)
                     return;
                 if (!_scrolling)
                     Hold();
-                Move(e.DeltaY);
+                Move(deltaY);
                 e.Handled = true;
-                return;
-            case ScrollPhase.Ended:
-            case ScrollPhase.Cancelled:
-                if (!_ownsGesture)
-                    return;
-                e.Handled = true;
-                if (_scrolling)
-                    LetGo();
                 return;
         }
 
-        if (e.DeltaY == 0)
+        if (deltaY == 0)
             return;
         e.Handled = true;
         if (!e.IsPrecise)
         {
             // Ours: a notch moves one option. The pager scrolls a notch's pixels and flings, which lands on a platform's line
             // height rather than on an option: a short notch springs back to where it was, a long one skips options.
-            Select(StepBase + MathF.Sign(e.DeltaY), fling: true);
+            Select(StepBase + MathF.Sign(deltaY), fling: true);
             return;
         }
 
@@ -349,12 +366,31 @@ public sealed class MaterialScrollFieldNode : Layout
         // it once the events stop.
         if (!_scrolling)
             Hold();
-        Move(e.DeltaY);
+        Move(deltaY);
         if (_clock is not null)
         {
             _quiet.Due = _clock.Now + ScrollProgressTimeout;
             _clock.Add(_quiet);
         }
+    }
+
+    /// <summary>
+    /// Takes the system's momentum after a gesture this field landed: the pager's own fling stands in for it, so it moves nothing,
+    /// and the page behind must not scroll on with it. Momentum after anyone else's gesture is theirs.
+    /// </summary>
+    private void OnMomentum(ScrollEventArgs e)
+    {
+        if (e.Phase is ScrollPhase.Began or ScrollPhase.MayBegin)
+        {
+            _ownsMomentum = _clock is not null && _clock.Now <= _momentumClaimUntil;
+            _momentumClaimUntil = TimeSpan.Zero;
+        }
+
+        if (!_ownsMomentum)
+            return;
+        e.Handled = true;
+        if (e.Phase is ScrollPhase.Ended or ScrollPhase.Cancelled)
+            _ownsMomentum = false;
     }
 
     private void Hold()
@@ -373,11 +409,15 @@ public sealed class MaterialScrollFieldNode : Layout
         Sample();
     }
 
-    private void LetGo()
+    /// <summary>Lands a wheel a scroll held.</summary>
+    /// <param name="atEvent">
+    /// Whether an event let go of it, so that now is a sample; a scroll that stopped coming was last sampled at its last event.
+    /// </param>
+    private void LetGo(bool atEvent)
     {
         _clock?.Remove(_quiet);
         _scrolling = false;
-        Release(Velocity());
+        Release(Velocity(atEvent));
     }
 
     /// <summary>Lands a phase-less precise scroll once its events have stopped coming.</summary>
@@ -391,7 +431,7 @@ public sealed class MaterialScrollFieldNode : Layout
                 return false;
             if (now < Due)
                 return true;
-            owner.LetGo();
+            owner.LetGo(atEvent: false);
             return false;
         }
     }
