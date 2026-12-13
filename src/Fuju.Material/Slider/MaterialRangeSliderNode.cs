@@ -29,8 +29,6 @@ public sealed class MaterialRangeSliderNode : Layout
     private bool _dragStart;
     private bool _dragging;
     private double _dragFraction;
-    private float _paintedLow = float.NaN;
-    private float _paintedHigh = float.NaN;
     private double _pressFraction;
     private bool _dragged;
     private bool _undecided;
@@ -133,10 +131,7 @@ public sealed class MaterialRangeSliderNode : Layout
         e.Handled = true;
     }
 
-    /// <summary>
-    /// Lays the handles out again, repaints the track, and moves a handle over when its value changed from somewhere
-    /// else; a drag of this slider is drawn where it is so that the handle follows the pointer.
-    /// </summary>
+    /// <summary>Lays the handles out again and repaints the track when a value changed.</summary>
     private void Changed()
     {
         if (!IsMounted)
@@ -144,21 +139,6 @@ public sealed class MaterialRangeSliderNode : Layout
 
         InvalidateOwnLayout();
         _track.InvalidatePaint();
-
-        float low = (float)LowFraction;
-        float high = (float)HighFraction;
-        if (!_dragging)
-        {
-            float fromLow = _track.Painted(first: true, _paintedLow);
-            float fromHigh = _track.Painted(first: false, _paintedHigh);
-            if (float.IsFinite(fromLow) && MathF.Abs(low - fromLow) > 0.0005f)
-                _track.Glide(first: true, fromLow, low);
-            if (float.IsFinite(fromHigh) && MathF.Abs(high - fromHigh) > 0.0005f)
-                _track.Glide(first: false, fromHigh, high);
-        }
-
-        _paintedLow = low;
-        _paintedHigh = high;
     }
 
     private float Axis(double fraction) =>
@@ -171,12 +151,6 @@ public sealed class MaterialRangeSliderNode : Layout
             constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderMetrics.DefaultLength,
             _metrics.TargetHeight));
         _travel = MathF.Max(0, own.Width - MaterialSliderMetrics.HandleWidth);
-
-        // The first layout fixes where the handles are, so that a later change of a value has somewhere to glide from.
-        if (!float.IsFinite(_paintedLow))
-            _paintedLow = (float)LowFraction;
-        if (!float.IsFinite(_paintedHigh))
-            _paintedHigh = (float)HighFraction;
 
         float low = (MaterialSliderMetrics.HandleWidth / 2) + Axis(LowFraction);
         float high = (MaterialSliderMetrics.HandleWidth / 2) + Axis(HighFraction);
@@ -256,10 +230,7 @@ public sealed class MaterialRangeSliderNode : Layout
         return IsRightToLeft ? 1 - fraction : fraction;
     }
 
-    /// <summary>
-    /// A click takes the nearest handle to the value at once, and that handle moves over to it rather than appearing
-    /// there.
-    /// </summary>
+    // Source: Slider.kt, rangeSliderPressDragModifier: a tap takes the nearer handle to the value under it at once.
     private void Click(bool start)
     {
         double fraction = Math.Clamp(_pressFraction, 0, 1);

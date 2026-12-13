@@ -42,7 +42,6 @@ public sealed class MaterialSliderNode : Layout
     private Func<string>? _valueFormat;
 
     private float _travel;
-    private float _painted = float.NaN;
     private double _dragFraction;
     private double _pressFraction;
     private bool _dragged;
@@ -225,11 +224,7 @@ public sealed class MaterialSliderNode : Layout
 
     private double CurrentFraction => (_maximum > _minimum) ? (CurrentValue - _minimum) / (_maximum - _minimum) : 0;
 
-    /// <summary>
-    /// Lays the handle out again and repaints the track, and moves the handle over when the value changed from
-    /// somewhere else: another control sharing the value, the keyboard, or the application. A drag of this slider is
-    /// the one change that is drawn where it is, since the handle has to follow the pointer.
-    /// </summary>
+    /// <summary>Lays the handle out again and repaints the track when the value changed.</summary>
     private void Changed()
     {
         if (!IsMounted)
@@ -237,16 +232,6 @@ public sealed class MaterialSliderNode : Layout
 
         InvalidateOwnLayout();
         _track.InvalidatePaint();
-
-        float fraction = (float)CurrentFraction;
-        if (!_dragged)
-        {
-            float from = _track.Painted(first: true, _painted);
-            if (float.IsFinite(from) && MathF.Abs(fraction - from) > 0.0005f)
-                _track.Glide(first: true, from, fraction);
-        }
-
-        _painted = fraction;
     }
 
     /// <summary>
@@ -284,10 +269,6 @@ public sealed class MaterialSliderNode : Layout
             : new Size(extent, _metrics.TargetHeight + labelRow));
         float span = vertical ? MathF.Max(0, own.Height - labelRow) : own.Width;
         _travel = MathF.Max(0, span - MaterialSliderMetrics.HandleWidth);
-
-        // The first layout fixes where the handle is, so that a later change of the value has somewhere to glide from.
-        if (!float.IsFinite(_painted))
-            _painted = (float)CurrentFraction;
 
         float along = (MaterialSliderMetrics.HandleWidth / 2) + Axis(CurrentFraction);
         for (int i = 0; i < children.Count; i++)
@@ -363,10 +344,8 @@ public sealed class MaterialSliderNode : Layout
         InvalidateOwnLayout();
     }
 
-    /// <summary>
-    /// A click takes the value at once, as Compose's sliding state does, and the handle moves over to it rather than
-    /// appearing there.
-    /// </summary>
+    // Source: Slider.kt, sliderTapModifier: a tap sets the value where the press landed, and the handle is drawn there
+    // with no animation.
     private void Click()
     {
         double fraction = Math.Clamp(_pressFraction, 0, 1);

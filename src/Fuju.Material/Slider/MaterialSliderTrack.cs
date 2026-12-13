@@ -16,7 +16,7 @@ namespace Fuju.Material;
 /// breaks off 6 dp from the centre on the side the handle is not on. The handles are painted here too, so one picture
 /// cannot show a handle and a track taken from different values.
 /// </summary>
-internal sealed class MaterialSliderTrack : Node, IAnimator
+internal sealed class MaterialSliderTrack : Node
 {
     private readonly Func<(double Low, double High)> _fractions;
     private readonly Func<int> _steps;
@@ -27,9 +27,6 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
     private readonly Func<MaterialSliderMetrics> _metrics;
     private readonly Func<MaterialSliderIconStyle> _iconStyle;
     private readonly Func<VectorPath?> _insetIconForCurrentValue;
-    private Track _glideFirst;
-    private Track _glideSecond;
-    private AnimationClock? _clock;
 
     public MaterialSliderTrack(Func<(double Low, double High)> fractions, Func<int> steps, Func<bool> range,
         Func<bool> vertical, Func<bool> topToBottom, Func<bool>? centered, Func<MaterialSliderMetrics> metrics,
@@ -57,50 +54,6 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
 
     /// <summary>Whether the second handle is drawn in its narrow pressed or focused form.</summary>
     public Func<bool> SecondNarrowed { get; set; } = static () => false;
-
-    /// <summary>
-    /// Moves a handle over to a fraction instead of putting it there: a clicked slider glides, a dragged one follows the
-    /// pointer, so the painted handle is the value's own fraction unless a glide is running.
-    /// </summary>
-    public void Glide(bool first, float from, float to)
-    {
-        if (first)
-            Glide(ref _glideFirst, from, to);
-        else
-            Glide(ref _glideSecond, from, to);
-        InvalidatePaint();
-    }
-
-    private void Glide(ref Track glide, float from, float to)
-    {
-        glide.StartSpring(new Vector4(from, 0, 0, 0), new Vector4(to, 0, 0, 0), MaterialMotion.SpatialDefault);
-        if (WindowHost is { } host)
-        {
-            _clock ??= host.Clock;
-            if (!_clock.IsAnimating(this))
-                _clock.Add(this);
-        }
-    }
-
-    /// <summary>A frame of the click glide: the handles are drawn again where the springs put them.</summary>
-    bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
-    {
-        bool first = _glideFirst.Advance(now, reduceMotion);
-        bool second = _glideSecond.Advance(now, reduceMotion);
-        InvalidatePaint();
-        if (first || second)
-            return true;
-
-        _clock?.Remove(this);
-        return false;
-    }
-
-    /// <summary>The fraction a handle is painted at: a glide under way, else the value's own.</summary>
-    private static float Shown(ref Track glide, float value) => glide.IsActive ? glide.Value.X : value;
-
-    /// <summary>The fraction a handle is painted at now, for a change that has to glide from where it shows.</summary>
-    public float Painted(bool first, float fraction) =>
-        first ? Shown(ref _glideFirst, fraction) : Shown(ref _glideSecond, fraction);
 
     /// <summary>Runs when the slider's interaction state changes, for the parts the slider lays out from it.</summary>
     public Action? InteractionChanged { get; set; }
@@ -140,9 +93,10 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         // right-to-left layout, and in a vertical slider that grows upwards (Slider.kt flips that one's canvas).
         bool centered = _centered();
         bool flipped = mirrored || (vertical && !topToBottom);
-        // A glide animates a fraction, so it is applied before the axis mapping.
-        float lowFraction = Math.Clamp(Shown(ref _glideFirst, (float)low), 0, 1);
-        float highFraction = range ? Math.Clamp(Shown(ref _glideSecond, (float)high), 0, 1) : lowFraction;
+        // Source: Slider.kt, SliderImpl: the handle is placed at the value's own fraction, with no animation, whatever
+        // changed the value: a drag, a click, a key or the application.
+        float lowFraction = (float)Math.Clamp(low, 0, 1);
+        float highFraction = range ? (float)Math.Clamp(high, 0, 1) : lowFraction;
         float valueStart = MaterialSliderGeometry.Along(lowFraction, steps, length, corner);
         float valueEnd = MaterialSliderGeometry.Along(highFraction, steps, length, corner);
         float lowAlong = flipped ? length - valueStart : valueStart;
@@ -235,8 +189,7 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
         }
 
         Color handle = context.Theme.Get(context.IsDisabled ? MaterialSliderTokens.DisabledHandle : MaterialSliderTokens.Active);
-        // Each handle follows its own value, whichever side of the track right-to-left layout puts it on; a glide under
-        // way moves the handle over to the value a click asked for.
+        // Each handle follows its own value, whichever side of the track right-to-left layout puts it on.
         if (PaintsFirst)
             PaintHandle(context, lowAlong, FirstNarrowed(), handle, region, metrics);
         if (PaintsSecond)

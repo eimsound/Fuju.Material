@@ -455,7 +455,7 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
-    public void AClickTakesTheValueAtOnceAndTheHandleMovesOverToIt()
+    public void AClickTakesTheValueAtOnceAndTheHandleIsDrawnThereOnTheNextFrame()
     {
         Signal<double> value = new(0.2);
         MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
@@ -471,18 +471,9 @@ public sealed class MaterialSliderTests
         ui.Window.Move(click); ui.Window.Down(click); ui.Window.Up(click);
         Assert.AreEqual(0.8, value.Value, 0.01, "a click takes the value at once");
 
-        float oldX = bounds.X + (MaterialSliderMetrics.HandleWidth / 2) + (0.2f * travel);
-        var painted = new List<float>();
-        for (int frame = 0; frame < 6; frame++)
-        {
-            ui.Window.Frame(TimeSpan.FromMilliseconds(24));
-            painted.Add(PaintedHandleX(ui, row, bounds));
-        }
-
-        string seen = string.Join(", ", painted.Select(x => x.ToString("0.0")));
-        Assert.IsTrue(painted.Any(x => x > oldX + 3 && x < clickX - 4),
-            $"the handle is seen between where it was and the click: {seen}");
-        Assert.IsGreaterThan(oldX, painted[^1], $"and it moved: {seen}");
+        // Slider.kt places the handle at the value's fraction with no animation.
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(clickX, PaintedHandleX(ui, row, bounds), 1f, "the first frame after the click draws the handle there");
 
         ui.RunAnimations();
         ui.RunUntilIdle();
@@ -490,7 +481,7 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
-    public void AReducedMotionClickPutsTheHandleThereWithoutTheGlide()
+    public void AReducedMotionClickPutsTheHandleThereToo()
     {
         AppTheme.ReducesMotion = true;
         try
@@ -508,7 +499,7 @@ public sealed class MaterialSliderTests
             ui.RunAnimations();
         ui.RunUntilIdle();
             Assert.AreEqual(0.8, value.Value, 0.01);
-            Assert.AreEqual(clickX, PaintHandle(ui, bounds), 1f, "reduced motion skips the glide");
+            Assert.AreEqual(clickX, PaintHandle(ui, bounds), 1f, "reduced motion draws the handle where the click landed");
         }
         finally
         {
@@ -971,7 +962,7 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
-    public void ASliderSharingItsValueMovesOverWhenAnotherChangedIt()
+    public void ASliderSharingItsValueIsDrawnAtTheValueAnotherSet()
     {
         Signal<double> shared = new(0.2);
         MaterialSliderNode first = MaterialUI.Slider(() => shared.Value, v => shared.Value = v);
@@ -990,16 +981,10 @@ public sealed class MaterialSliderTests
 
         Point click = new(clickX, bounds.Y + bounds.Height - 4);
         ui.Window.Move(click); ui.Window.Down(click); ui.Window.Up(click);
-        var painted = new List<float>();
-        for (int frame = 0; frame < 6; frame++)
-        {
-            ui.Window.Frame(TimeSpan.FromMilliseconds(24));
-            painted.Add(PaintedHandleX(ui, row, secondBounds));
-        }
-
-        string seen = string.Join(", ", painted.Select(x => x.ToString("0.0")));
-        Assert.IsTrue(painted.Any(x => x > oldX + 3 && x < targetX - 4),
-            $"the second slider's handle is seen between the two values: {seen}");
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        Assert.AreNotEqual(oldX, targetX);
+        Assert.AreEqual(targetX, PaintedHandleX(ui, row, secondBounds), 1f,
+            "the second slider's handle is drawn at the new value on the next frame, with no animation");
         ui.RunAnimations();
         ui.RunUntilIdle();
         Assert.AreEqual(targetX, PaintedHandleX(ui, row, secondBounds), 1f, "and it arrives at the shared value");
