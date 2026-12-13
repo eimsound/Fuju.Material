@@ -41,10 +41,8 @@ public sealed class MaterialRichTooltipTests
             return Column(anchor, background).Theme(MaterialTheme.Light);
         }, new Size(360, 240));
 
-        Assert.IsTrue(ui.Window.Tab());
         ui.RunUntilIdle();
         Assert.HasCount(1, ui.Window.Popups);
-        Assert.IsTrue(ui.Window.Tab());
         Assert.AreSame(apply, popup.Popup?.FocusedNode, "Explicit keyboard open focuses the first popup action.");
         Assert.IsTrue(ui.Press(Key.Enter));
         Assert.IsTrue(actionInvoked);
@@ -325,5 +323,79 @@ public sealed class MaterialRichTooltipTests
         Assert.AreEqual(255, inside.A);
         Assert.AreEqual(inside, corner, "the container reaches 4 px from its corner");
         Assert.AreNotEqual(inside, image[(int)bounds.X + 1, (int)bounds.Y + 1], "and is rounded");
+    }
+
+    [TestMethod]
+    public void TabLeavesAFocusOpenedRichTooltip()
+    {
+        Node anchor = null!, other = null!, action = null!;
+        var plain = new MaterialRichTooltipState();
+        using (UITest ui = UITest.Mount(() =>
+        {
+            anchor = Stack(Text("Details")).MinWidth(100).MinHeight(40).Focusable().TabStop(true);
+            MaterialUI.RichTooltip(anchor, plain, () => MaterialUI.RichTooltipSurface(Text("Detail")));
+            other = Stack(Text("Other control")).Focusable().TabStop(true);
+            return Column(anchor, other).Theme(MaterialTheme.Light);
+        }, new Size(360, 240)))
+        {
+            Assert.IsTrue(ui.Window.Tab());
+            Assert.IsTrue(plain.IsOpen);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+            Assert.HasCount(1, ui.Window.Popups);
+            ui.Press(Key.Tab);
+            Assert.AreSame(other, ui.Host.FocusedNode, "Tab moves on from the anchor of a tooltip that has nothing to focus");
+            Assert.IsFalse(plain.IsOpen);
+        }
+
+        var state = new MaterialRichTooltipState();
+        PopupNode popup = null!;
+        using (UITest ui = UITest.Mount(() =>
+        {
+            anchor = Stack(Text("Details")).MinWidth(100).MinHeight(40).Focusable().TabStop(true);
+            popup = MaterialUI.RichTooltip(anchor, state, () => MaterialUI.RichTooltipSurface(Text("Detail"), null,
+                action = Stack(Text("Action")).Focusable().TabStop(true)));
+            other = Stack(Text("Other control")).Focusable().TabStop(true);
+            return Column(anchor, other).Theme(MaterialTheme.Light);
+        }, new Size(360, 240)))
+        {
+            Assert.IsTrue(ui.Window.Tab());
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+            ui.Press(Key.Tab);
+            Assert.AreSame(action, popup.Popup?.FocusedNode);
+            ui.Press(Key.Tab);
+            Assert.AreSame(other, ui.Host.FocusedNode, "Tab moves on from the tooltip's last control");
+            Assert.IsFalse(state.IsOpen);
+        }
+    }
+
+    [TestMethod]
+    public void HoverStillOpensTheRichTooltipAfterAFocusOpenedOneWasDismissed()
+    {
+        Node anchor = null!, other = null!;
+        int pressed = 0;
+        var state = new MaterialRichTooltipState();
+        using UITest ui = UITest.Mount(() =>
+        {
+            anchor = Stack(Text("Details")).MinWidth(100).MinHeight(40).Focusable().TabStop(true).Clickable(() => pressed++);
+            MaterialUI.RichTooltip(anchor, state, () => MaterialUI.RichTooltipSurface(Text("Detail")));
+            other = Stack(Text("Other control")).Focusable().TabStop(true);
+            return Column(anchor, other).Theme(MaterialTheme.Light);
+        }, new Size(360, 240));
+
+        Assert.IsTrue(ui.Window.Tab());
+        Assert.IsTrue(state.IsOpen);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+        Assert.HasCount(1, ui.Window.Popups);
+        ui.Press(Key.Escape);
+        Assert.IsFalse(state.IsOpen);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+        Assert.IsEmpty(ui.Window.Popups);
+        ui.Focus(other);
+
+        ui.Window.Move(UITest.CenterOf(anchor));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+        Assert.IsTrue(state.IsOpen, "the pointer opens the tooltip again");
+        ui.Press(Key.Enter);
+        Assert.AreEqual(0, pressed, "Enter presses the anchor only while the anchor has the focus");
     }
 }

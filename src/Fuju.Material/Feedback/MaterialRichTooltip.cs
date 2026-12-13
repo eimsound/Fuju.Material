@@ -51,13 +51,40 @@ public static class MaterialRichTooltip
             Node host = surface;
             void PressAnchor()
             {
-                if (host.WindowHost?.FocusedNode is null)
+                if (host.WindowHost?.FocusedNode is null && anchor.IsFocused)
                 {
                     anchor.InvokeClick();
                 }
             }
             surface.Shortcut(new KeyChord(Key.Enter, KeyModifiers.None), PressAnchor);
             surface.Shortcut(new KeyChord(Key.Space, KeyModifiers.None), PressAnchor);
+            // Source: BasicTooltip.kt, keyboardBehavior: Tab moves from the anchor into a tooltip that has an action.
+            // Ours: the reference's tooltip is one more stop in the window's focus order, so Tab leaves it for the
+            // control after the anchor; here the popup has the keys, so a Tab past its last control (or a Shift+Tab
+            // before its first, or either where it has none) is passed to the window, and dismisses the tooltip.
+            void Tab(bool forward)
+            {
+                WindowHost? popupHost = host.WindowHost;
+                if (popupHost is null)
+                {
+                    return;
+                }
+                Node? focused = popupHost.FocusedNode;
+                Node? edge = EdgeFocusable(host, last: forward);
+                bool leaves = edge is null || (forward ? ReferenceEquals(focused, edge) : focused is null || ReferenceEquals(focused, edge));
+                if (!leaves)
+                {
+                    popupHost.MoveFocus(forward);
+                    return;
+                }
+                state.Close();
+                if (anchor.IsFocused)
+                {
+                    anchor.WindowHost?.MoveFocus(forward);
+                }
+            }
+            surface.Shortcut(new KeyChord(Key.Tab, KeyModifiers.None), () => Tab(forward: true));
+            surface.Shortcut(new KeyChord(Key.Tab, KeyModifiers.Shift), () => Tab(forward: false));
             return surface;
         }, new PopupOptions
         {
@@ -180,6 +207,24 @@ public static class MaterialRichTooltip
         }
     }
 
+    /// <summary>The first or the last focusable node of a subtree, in tree order.</summary>
+    private static Node? EdgeFocusable(Node node, bool last)
+    {
+        if (!last && node.IsFocusable)
+        {
+            return node;
+        }
+        int count = node.Children.Length;
+        for (int i = 0; i < count; i++)
+        {
+            if (EdgeFocusable(node.Children[last ? count - 1 - i : i], last) is { } found)
+            {
+                return found;
+            }
+        }
+        return last && node.IsFocusable ? node : null;
+    }
+
     private static bool FocusFirstFocusable(Node node)
     {
         if (node.IsFocusable && node.Focus())
@@ -236,6 +281,10 @@ public static class MaterialRichTooltip
             // reference tooltip that is not persistent leaves after BasicTooltipDefaults.TooltipDuration, since a rich
             // tooltip here is meant to hold an action, for which the reference asks for a persistent state.
             bool focusVisible = anchor.IsFocusVisible;
+            if (!state.Requested.Value)
+            {
+                _openedByFocus = false;
+            }
             if (focusVisible && !_wasFocusVisible && !state.Requested.Value)
             {
                 _openedByFocus = true;
