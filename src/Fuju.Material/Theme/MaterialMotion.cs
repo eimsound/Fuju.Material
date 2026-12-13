@@ -31,8 +31,10 @@ public static class MaterialMotion
     private static TimeSpan Ms(double milliseconds) => TimeSpan.FromMilliseconds(milliseconds);
     private static Easing Bezier(float x1, float y1, float x2, float y2) => Easing.CubicBezier(x1, y1, x2, y2);
 
-    // Source: androidx.compose.material3 1.5.0, tokens/ExpressiveMotionTokens.kt, tokens/StandardMotionTokens.kt and
-    // tokens/MotionTokens.kt (MaterialTokens.md, "Motion").
+    // Source: androidx.compose.material3 1.5.0, tokens/ExpressiveMotionTokens.kt, which is what MotionScheme.expressive()
+    // returns and MaterialExpressiveTheme defaults to, and tokens/MotionTokens.kt (MaterialTokens.md, "Motion"). None of
+    // these is a tokens/StandardMotionTokens.kt value: MotionScheme.standard(), MaterialTheme's default, is not defined
+    // here.
 
     /// <summary>The default spatial spring: stiffness 380, damping ratio 0.8. It may overshoot slightly.</summary>
     public static readonly Spring SpatialDefault = new(380, 0.8f);

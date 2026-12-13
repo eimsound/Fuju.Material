@@ -192,9 +192,15 @@ public sealed partial class MaterialColorScheme
     public Color SurfaceContainerHighest => Role(MaterialColorRole.SurfaceContainerHighest);
 
     /// <summary>
-    /// A scheme whose roles are the baseline light ones, with any role replaced, from Compose's <c>lightColorScheme</c>.
+    /// A scheme whose roles are <see cref="MaterialTheme.Light"/>'s, with any role replaced, as Compose's
+    /// <c>lightColorScheme</c> takes its roles.
     /// </summary>
-    /// <remarks>Each parameter replaces the role of the same name; <see langword="null"/> keeps the baseline role.</remarks>
+    /// <remarks>
+    /// Each parameter replaces the role of the same name; <see langword="null"/> keeps the default role, except that the
+    /// surface tint follows <paramref name="primary"/> as <c>lightColorScheme</c>'s <c>surfaceTint = primary</c> does.
+    /// The defaults are <c>expressiveLightColorScheme</c>'s, whose four on-container roles are tone 30 where
+    /// <c>lightColorScheme</c>'s own are tone 10.
+    /// </remarks>
     public static MaterialColorScheme Light(
         Color? primary = null,
         Color? onPrimary = null,
@@ -254,14 +260,18 @@ public sealed partial class MaterialColorScheme
             tertiaryFixed, tertiaryFixedDim, onTertiaryFixed, onTertiaryFixedVariant,
             error, onError, errorContainer, onErrorContainer,
             background, onBackground, surface, onSurface,
-            surfaceVariant, onSurfaceVariant, surfaceTint, inverseSurface,
+            // Source: ColorScheme.kt, lightColorScheme and darkColorScheme: `surfaceTint: Color = primary`.
+            surfaceVariant, onSurfaceVariant, surfaceTint ?? primary, inverseSurface,
             inverseOnSurface, inversePrimary, outline, outlineVariant,
             scrim, surfaceBright, surfaceDim, surfaceContainerLowest,
             surfaceContainerLow, surfaceContainer, surfaceContainerHigh, surfaceContainerHighest,
         ]);
 
     /// <summary>The baseline dark scheme, with any role replaced, from Compose's <c>darkColorScheme</c>.</summary>
-    /// <remarks>Each parameter replaces the role of the same name; <see langword="null"/> keeps the baseline role.</remarks>
+    /// <remarks>
+    /// Each parameter replaces the role of the same name; <see langword="null"/> keeps the baseline role, except that
+    /// the surface tint follows <paramref name="primary"/> as <c>darkColorScheme</c>'s <c>surfaceTint = primary</c> does.
+    /// </remarks>
     public static MaterialColorScheme Dark(
         Color? primary = null,
         Color? onPrimary = null,
@@ -321,7 +331,8 @@ public sealed partial class MaterialColorScheme
             tertiaryFixed, tertiaryFixedDim, onTertiaryFixed, onTertiaryFixedVariant,
             error, onError, errorContainer, onErrorContainer,
             background, onBackground, surface, onSurface,
-            surfaceVariant, onSurfaceVariant, surfaceTint, inverseSurface,
+            // Source: ColorScheme.kt, lightColorScheme and darkColorScheme: `surfaceTint: Color = primary`.
+            surfaceVariant, onSurfaceVariant, surfaceTint ?? primary, inverseSurface,
             inverseOnSurface, inversePrimary, outline, outlineVariant,
             scrim, surfaceBright, surfaceDim, surfaceContainerLowest,
             surfaceContainerLow, surfaceContainer, surfaceContainerHigh, surfaceContainerHighest,

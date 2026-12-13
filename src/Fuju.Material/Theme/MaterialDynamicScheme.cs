@@ -78,6 +78,8 @@ internal sealed class MaterialDynamicScheme
             MaterialDynamicVariant.Expressive,
             source,
             isDark,
+            // Ours: the contrast level is clamped to the range the contrast curves are defined on; the Java
+            // DynamicScheme takes it as given.
             MaterialColorMath.Clamp(-1, 1, contrastLevel),
             MaterialTonalPalette.FromHueAndChroma(source.Hue, primaryChroma),
             MaterialTonalPalette.FromHueAndChroma(secondaryHue, secondaryChroma),
@@ -104,6 +106,8 @@ internal sealed class MaterialDynamicScheme
             MaterialDynamicVariant.TonalSpot,
             source,
             isDark,
+            // Ours: the contrast level is clamped to the range the contrast curves are defined on; the Java
+            // DynamicScheme takes it as given.
             MaterialColorMath.Clamp(-1, 1, contrastLevel),
             MaterialTonalPalette.FromHueAndChroma(source.Hue, isDark ? 26.0 : 32.0),
             MaterialTonalPalette.FromHueAndChroma(source.Hue, 16.0),

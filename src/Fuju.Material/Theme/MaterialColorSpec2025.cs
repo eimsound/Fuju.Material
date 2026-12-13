@@ -6,7 +6,7 @@
 
 namespace Fuju.Material;
 
-/// <summary>The SPEC_2025 Expressive role definitions for the phone platform.</summary>
+/// <summary>The SPEC_2025 role definitions for the phone platform, as the Expressive and TonalSpot variants take them.</summary>
 internal sealed class MaterialColorSpec2025
 {
     private static readonly MaterialColorSpec2025 Spec = new();

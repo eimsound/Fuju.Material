@@ -14,7 +14,8 @@ namespace Fuju.Material;
 /// and small). <c>MaterialTokens.md</c> records the size, line height and weight values.
 /// </para>
 /// <para>
-/// Fuju main has no public letter-spacing property on text styles, so the upstream tracking values are not applied.
+/// The Fuju release this package builds against has no letter-spacing property on text styles, so the upstream
+/// tracking values are not applied.
 /// </para>
 /// <para>
 /// The family is <see cref="FontFamily.System"/>, as Compose's <c>FontFamily.SansSerif</c> is the platform's sans.

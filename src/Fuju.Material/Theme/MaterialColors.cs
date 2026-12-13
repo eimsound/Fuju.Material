@@ -20,7 +20,9 @@ namespace Fuju.Material;
 /// <para>
 /// The light values are androidx.compose.material3 1.5.0's <c>expressiveLightColorScheme</c>: the baseline light
 /// palette with its four on-container roles at tone 30 (primary, secondary, tertiary and error). The dark values are
-/// the baseline <c>darkColorScheme</c>, because that is what the stable Expressive theme uses in dark mode. The dynamic
+/// the baseline <c>darkColorScheme</c>: <c>MaterialExpressiveTheme</c> defaults only to
+/// <c>expressiveLightColorScheme()</c> and has no dark scheme of its own, and that function's documentation says to use
+/// <c>darkColorScheme</c> for dark mode. The dynamic
 /// alternative generated from a seed colour is <see cref="MaterialColorScheme.Expressive(Color, bool, double)"/>;
 /// <see cref="MaterialTheme.Expressive(Color, ThemeVariant, double)"/> applies it to a window or subtree.
 /// </para>
