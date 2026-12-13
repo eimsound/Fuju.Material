@@ -615,7 +615,7 @@ public static partial class MaterialUI
     /// <remarks>
     /// Use this when an application hosts the popup elsewhere. The trailing region remains a button and calls
     /// <paramref name="onExpandedChange"/> with the next value; <paramref name="isExpanded"/> drives its selected
-    /// shape. Fuju's current semantic builder has no expanded-state property for that external host to forward.
+    /// shape and checked layer, and is reported as the button's toggled state.
     /// </remarks>
     public static Node ControlledSplitButton(
         MaterialButtonVariant variant,

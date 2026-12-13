@@ -6,11 +6,13 @@ namespace Fuju.Material;
 
 /// <summary>Material 3 split button layout and themed action factories.</summary>
 /// <remarks>
-/// The leading action and trailing expanded-state toggle are separate accessible controls. Each split size uses its
+/// The leading action and the trailing button are separate accessible controls; the trailing one keeps its treatment's
+/// momentary colours, is a button to assistive technologies as SplitButtonDefaults.TrailingButton is, and shows its
+/// checked state as a layer of its content colour at 10% and in its shape. Each split size uses its
 /// SplitButton token file's 2 px spacing, size-specific inner and hovered/pressed corners, leading/trailing padding,
 /// trailing icon size and container height. The inner corners mirror in RTL. A popup surface is deliberately supplied
-/// by the host application, or use <see cref="CreateMenu"/> for Fuju's menu host. The trailing toggle factory exposes
-/// controlled expanded state. Source: androidx.compose.material3 1.5.0 SplitButton.kt and SplitButton*Tokens.kt.
+/// by the host application, or use <see cref="CreateMenu"/> for Fuju's menu host. The controlled factories report the
+/// caller's state as the trailing button's toggled state. Source: androidx.compose.material3 1.5.0 SplitButton.kt and SplitButton*Tokens.kt.
 /// </remarks>
 public static class MaterialSplitButton
 {
@@ -67,7 +69,7 @@ public static class MaterialSplitButton
     /// <remarks>
     /// Use this when an application hosts the popup elsewhere. The trailing region remains a button and calls
     /// <paramref name="onExpandedChange"/> with the next value; <paramref name="isExpanded"/> drives its selected
-    /// shape. Fuju's current semantic builder has no expanded-state property for that external host to forward.
+    /// shape and checked layer, and is reported as the button's toggled state.
     /// </remarks>
     internal static Node CreateControlledTrigger(MaterialButtonVariant variant, string label, Action onPrimary,
         string trailingName, VectorPath trailingIcon, Func<bool> isExpanded, Action<bool> onExpandedChange,

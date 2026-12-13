@@ -31,7 +31,8 @@ namespace Fuju.Material;
 /// <para>
 /// The momentary buttons follow the ambient <see cref="MaterialTheme"/>: their roles, disabled colours and label type
 /// style come from the theme in effect at the node. The four toggle treatments use the checked/unchecked colour sets
-/// from <c>ToggleButtonDefaults</c> and its <c>Elevated</c>, <c>FilledTonal</c> and <c>Outlined</c> counterparts, and a
+/// from <c>ToggleButtonDefaults</c> and its <c>Elevated</c>, <c>FilledTonal</c> and <c>Outlined</c> counterparts (the
+/// tonal toggle's disabled colours are <c>TonalButtonTokens</c>', not the momentary tonal button's), and a
 /// toggle is a check box to assistive technologies with its checked state and Click action. Material has no text toggle,
 /// so <see cref="Toggle"/> rejects <see cref="MaterialButtonVariant.Text"/>.
 /// </para>

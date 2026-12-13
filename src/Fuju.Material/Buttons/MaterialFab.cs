@@ -8,7 +8,7 @@ using Fuju.Styling;
 namespace Fuju.Material;
 
 /// <summary>Material 3 standard, small, large, and extended floating action buttons.</summary>
-/// <remarks>Sizes, shapes, roles and elevation follow AndroidX Compose Material 3 1.5.0 FloatingActionButton.kt and FabBaselineTokens, FabSmallTokens, FabLargeTokens, and ExtendedFabPrimaryTokens at revision 919e948eaa351c590e7e6fc89d4014fad7a6e78c.</remarks>
+/// <remarks>Sizes, shapes, roles and elevation follow AndroidX Compose Material 3 1.5.0 FloatingActionButton.kt and FabBaselineTokens, FabSmallTokens, FabLargeTokens, and ExtendedFabPrimaryTokens at revision 919e948eaa351c590e7e6fc89d4014fad7a6e78c. Where FloatingActionButton.kt reads a value of its own instead of a token (the medium corner, the large icon size, the medium and large extended icon gaps), its value is used.</remarks>
 public static class MaterialFab
 {
     /// <summary>Container/content color roles for an icon FAB.</summary>

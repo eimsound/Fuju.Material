@@ -23,6 +23,12 @@ sealed partial class IconButtonsPage : Component
                     MaterialUI.FilledTonalIconButton("Add item (tonal)", Icons.Add, () => Count++),
                     MaterialUI.OutlinedIconButton("Add item (outlined)", Icons.Add, () => Count++)).Gap(8),
                 Text(() => $"Items added: {Count}")).Gap(12)),
+        Example("Content colour from the container",
+            Row(MaterialUI.IconButton("Edit", Icons.Edit, () => Count++),
+                MaterialUI.OutlinedIconButton("Share", Icons.Share, () => Count++))
+                .Gap(8).Padding(8).CornerRadius(MaterialCorners.Large)
+                .Background(MaterialColors.PrimaryContainer).Foreground(MaterialColors.OnPrimaryContainer),
+            "A standard or outlined icon button draws its icon, outline and ripple in the content colour it inherits."),
         Example("Sizes",
             Wrap(MaterialUI.FilledIconButton("XS", Icons.Add, () => Count++, MaterialIconButtonSize.XSmall),
                 MaterialUI.FilledIconButton("Small", Icons.Add, () => Count++, MaterialIconButtonSize.Small),

@@ -14,7 +14,10 @@ namespace Fuju.Material;
 /// IconButton.kt and IconButtonDefaults.kt at revision 919e948eaa351c590e7e6fc89d4014fad7a6e78c. The size and
 /// inset values are transcribed from the five IconButton size token files. The desktop target is at least 48 logical
 /// pixels square for every input modality; visual size is the selected Expressive size. Use the accessible name to
-/// describe the icon's action.
+/// describe the icon's action. A momentary standard or outlined button takes the content colour it inherits (the
+/// <c>Foreground</c> of the nearest ancestor that sets one), for its icon, outline and ripple, as
+/// IconButtonDefaults.iconButtonColors and outlinedIconButtonBorder take LocalContentColor; the toggles use the
+/// Vibrant sets, which are the defaults of the toggle overloads that take shapes.
 /// </remarks>
 public static class MaterialIconButton
 {
