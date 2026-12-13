@@ -74,7 +74,8 @@ public sealed class MaterialButtonGroupTests
             _ = ui.Capture();
             Assert.AreEqual(0, FocusBorderQuads(ui).Count,
                 "pointer press switches modality and removes the keyboard focus ring");
-            AssertCorners(20, initiallySelected ? 20 : 4, "pressed");
+            // Source: ToggleButton.kt, shapeByInteraction: the pressed shape is taken before the checked one.
+            AssertCorners(20, 4, "pressed");
 
             ui.Window.Up(center);
             ui.RunUntilIdle();
@@ -269,6 +270,57 @@ public sealed class MaterialButtonGroupTests
         Assert.IsLessThan(initialB, intermediateB, "the adjacent item contracts in the same frame");
         ui.Window.Up(center);
         ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+    }
+
+    [TestMethod]
+    public void QuickClickStillShowsMostOfTheBumpBeforeItCollapses()
+    {
+        // Source: ButtonGroup.kt, EnlargeOnPressNode: on release, `waitUntil { pressedAnimatable.value > 0.75f }` and only
+        // then animate back to 0.
+        Node a = MaterialUI.FilledButton("Save the document", static () => { });
+        Node b = MaterialUI.OutlinedButton("More options", static () => { });
+        using var ui = UITest.Mount(() => MaterialUI.ButtonGroup(a, b), new Size(500, 120));
+        float initial = UITest.BoundsOf(a).Width;
+        float full = MathF.Min(MaterialButtonGroupTokens.ExpandedRatio * initial, MaterialButtonGroupTokens.CompressionLimit);
+        Point center = UITest.CenterOf(a);
+        ui.Window.Move(center);
+        ui.Window.Down(center);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        float atRelease = UITest.BoundsOf(a).Width - initial;
+        Assert.IsLessThan(0.75f * full, atRelease, "the click is released before the bump is three quarters grown");
+        ui.Window.Up(center);
+        float peak = atRelease;
+        for (int frame = 0; frame < 40; frame++)
+        {
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(8));
+            peak = MathF.Max(peak, UITest.BoundsOf(a).Width - initial);
+        }
+        Assert.IsGreaterThan(0.75f * full - 1, peak, "the bump goes on past three quarters after the release");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+        Assert.AreEqual(initial, UITest.BoundsOf(a).Width, 0.5f, "and then collapses");
+    }
+
+    [TestMethod]
+    public void BumpTakesUpToTheContentPaddingFromANeighbourWhateverItsWidth()
+    {
+        // Source: ButtonGroup.kt: targetGrowth = progress * min(expandedRatio * width, compressionLimit), the limit being
+        // ButtonDefaults.ContentPadding's end padding (24), and the neighbour gives up to its whole width.
+        AppTheme.ReducesMotion = true;
+        Node wide = MaterialUI.FilledButton("A label long enough for the limit to bind", static () => { });
+        Node small = MaterialUI.FilledIconButton("More", Glyphs.More, static () => { });
+        using var ui = UITest.Mount(() => MaterialUI.ButtonGroup(wide, small), new Size(700, 120));
+        float initialWide = UITest.BoundsOf(wide).Width;
+        float initialSmall = UITest.BoundsOf(small).Width;
+        Assert.IsGreaterThan(24 / MaterialButtonGroupTokens.ExpandedRatio, initialWide);
+        Assert.AreEqual(48, initialSmall, 0.01f);
+        Point center = UITest.CenterOf(wide);
+        ui.Window.Move(center);
+        ui.Window.Down(center);
+        ui.RunUntilIdle();
+        Assert.AreEqual(initialWide + 24, UITest.BoundsOf(wide).Width, 0.5f, "the pressed button grows by the 24 px limit");
+        Assert.AreEqual(initialSmall - 24, UITest.BoundsOf(small).Width, 0.5f, "which its 48 px neighbour gives up");
+        ui.Window.Up(center);
+        ui.RunUntilIdle();
     }
 
     [TestMethod]

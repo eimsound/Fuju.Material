@@ -7,7 +7,7 @@ namespace Fuju.Material;
 /// <summary>The standard or connected horizontal Material 3 button group.</summary>
 /// <remarks>
 /// Standard groups use the pinned 12 px gap and animate the pressed item's width by 15%, compressing its neighbours
-/// by the same growth amount up to the 16 px content-padding limit. Connected groups use their 2 px gap and
+/// by the same growth amount up to the 24 px compression limit. Connected groups use their 2 px gap and
 /// asymmetric outer/inner corners; their interior corners morph from 8 px to 4 px while pressed. Standard bump uses
 /// FastSpatial and snaps when the window reduces motion. Use <see cref="StandardWithOverflow(MaterialButtonGroupAction[])"/> when the caller
 /// can provide an explicit menu action for each button that may move out of the visible row.
@@ -105,6 +105,8 @@ public static class MaterialButtonGroup
         private readonly Node[] _buttons;
         private readonly ActionSlot[] _slots;
         private readonly Animated<float>[] _bump;
+        private readonly bool[] _held;
+        private readonly bool[] _releasePending;
         private readonly float[] _widths;
         private readonly Size[] _natural;
         private bool _measuredNatural;
@@ -131,13 +133,15 @@ public static class MaterialButtonGroup
             _overflowActions = overflowActions;
             MaterialButtonMetrics metrics = MaterialButtonMetrics.For(size);
             _bump = new Animated<float>[buttons.Length];
+            _held = new bool[buttons.Length];
+            _releasePending = new bool[buttons.Length];
             for (int i = 0; i < buttons.Length; i++)
             {
                 _slots[i] = new ActionSlot(buttons[i]);
                 AddChild(_slots[i]);
                 _bump[i] = Animated.Create(0f);
                 int index = i;
-                Binding<float>.Start(this, () => _bump[index].Value, static (node, _) => ((GroupLayout)node).InvalidateLayout());
+                Binding<float>.Start(this, () => _bump[index].Value, (node, _) => ((GroupLayout)node).BumpMoved(index));
                 if (connected)
                 {
                     Action<bool>? selectionChanged = InstallConnectedCorners(buttons[i], i, buttons.Length, metrics.Height,
@@ -186,22 +190,54 @@ public static class MaterialButtonGroup
 
         private bool _overflowShown;
 
+        // Source: ButtonGroup.kt, EnlargeOnPressNode: a press animates the item's progress to 1; a release first waits
+        // `waitUntil { pressedAnimatable.value > 0.75f }` and only then animates it back to 0, so a quick click still
+        // shows most of the bump. waitUntil also gives up after MAX_WAIT_TIME_MILLIS (1 s), which a spring that settles
+        // in a fraction of that never reaches; here a progress that stops short of the threshold is released too.
+        private const float ReleaseThreshold = 0.75f;
+
         private void Pressed(int index, bool pressed)
         {
             if (_connected)
             {
                 return;
             }
-            float target = pressed ? 1 : 0;
-            if (_bump[index].Target.Equals(target))
+            if (pressed == _held[index])
             {
                 return;
             }
+            _held[index] = pressed;
             if (WindowHost?.Clock.ReducesMotion == true)
             {
-                _bump[index].SnapTo(target);
+                _releasePending[index] = false;
+                _bump[index].SnapTo(pressed ? 1 : 0);
+                InvalidateLayout();
+                return;
             }
-            else _ = _bump[index].AnimateTo(pressed ? 1 : 0, MaterialMotion.SpatialFast);
+            if (pressed)
+            {
+                _releasePending[index] = false;
+                _ = _bump[index].AnimateTo(1, MaterialMotion.SpatialFast);
+            }
+            else if (_bump[index].Value > ReleaseThreshold || !_bump[index].IsRunning)
+            {
+                _ = _bump[index].AnimateTo(0, MaterialMotion.SpatialFast);
+            }
+            else
+            {
+                _releasePending[index] = true;
+            }
+            InvalidateLayout();
+        }
+
+        /// <summary>Runs as an item's progress moves: lays the row out again and lets a waiting release go.</summary>
+        private void BumpMoved(int index)
+        {
+            if (_releasePending[index] && (_bump[index].Value > ReleaseThreshold || !_bump[index].IsRunning))
+            {
+                _releasePending[index] = false;
+                _ = _bump[index].AnimateTo(0, MaterialMotion.SpatialFast);
+            }
             InvalidateLayout();
         }
 
@@ -322,16 +358,18 @@ public static class MaterialButtonGroup
                     {
                         continue;
                     }
-                    float growth;
+                    // Source: ButtonGroup.kt, the measure policy's "expand and compress logic": a middle item grows by
+                    // up to half its expanded ratio on each side and an end item by its whole ratio on one, each side
+                    // limited by the neighbour's compression limit and by the neighbour's width.
                     if (i > 0 && i < bumpCount - 1)
                     {
-                        growth = progress * MathF.Min(MaterialButtonGroupTokens.ExpandedRatio * widths[i] / 2,
-                            MathF.Min(MaterialButtonGroupTokens.CompressionLimit,
-                                MathF.Min(MathF.Max(0, widths[i - 1] - MaterialButton.TouchTargetSize),
-                                    MathF.Max(0, widths[i + 1] - MaterialButton.TouchTargetSize))));
-                        widths[i - 1] -= growth;
-                        widths[i + 1] -= growth;
-                        widths[i] += 2 * growth;
+                        float target = progress * MathF.Min(MaterialButtonGroupTokens.ExpandedRatio * widths[i] / 2,
+                            MaterialButtonGroupTokens.CompressionLimit);
+                        float before = MathF.Min(target, widths[i - 1]);
+                        float after = MathF.Min(target, widths[i + 1]);
+                        widths[i - 1] -= before;
+                        widths[i + 1] -= after;
+                        widths[i] += before + after;
                     }
                     else
                     {
@@ -340,11 +378,9 @@ public static class MaterialButtonGroup
                             continue;
                         }
                         int neighbor = i == 0 ? 1 : i - 1;
-                        float neighbourRoom = MathF.Max(0, widths[neighbor] - MaterialButton.TouchTargetSize);
-                        float share = MathF.Min(
-                            MaterialButtonGroupTokens.ExpandedRatio * widths[i],
-                            MathF.Min(MaterialButtonGroupTokens.CompressionLimit, neighbourRoom));
-                        growth = progress * share;
+                        float growth = MathF.Min(
+                            progress * MathF.Min(MaterialButtonGroupTokens.ExpandedRatio * widths[i], MaterialButtonGroupTokens.CompressionLimit),
+                            widths[neighbor]);
                         widths[neighbor] -= growth;
                         widths[i] += growth;
                     }
@@ -436,7 +472,9 @@ public static class MaterialButtonGroup
             CornerRadii Shape(bool isPressed, bool rtl, bool selected)
             {
                 float outer = Outer();
-                if (selected)
+                // Source: ToggleButton.kt, shapeByInteraction: the pressed shape first, then the checked one, so a
+                // selected segment squares its inner corners while it is pressed.
+                if (selected && !isPressed)
                 {
                     return new CornerRadii(outer);
                 }
