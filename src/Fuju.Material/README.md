@@ -95,8 +95,7 @@ the platform window instead, which a Fuju window does not do.
 
 `TimePicker` in a page chooses its horizontal form when it is offered the readout and the smallest dial side by side and
 no more height than width, where Compose follows the screen's orientation; the dialog's picker follows the window's, as
-Compose's does; a page too narrow for the readout's row puts the
-period under the numbers. A picker shown on its own keeps a form toggle under the form, where Compose's pickers have none.
+Compose's does. A page too narrow for the readout's row puts the period under the numbers. A picker shown on its own keeps a form toggle under the form, where Compose's pickers have none.
 `TimePickerDialog` lays out as TimePickerCustomLayout does, in its portrait and landscape forms, with the form toggle at
 the start of its actions. The picker is offered the room the portrait form leaves after the dialog's padding, title and
 actions, where Compose offers it the window's, and the landscape surface is as tall as landMaxDialogHeight rather than the
