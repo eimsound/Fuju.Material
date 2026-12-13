@@ -43,7 +43,17 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
         _fill.SnapTo(new Vector4(_fillTarget, 0, 0, 0));
         _container = UI.Canvas(PaintContainer);
         AddChild(_container);
-        AddChild(content);
+        if (look.Shape is { } shape)
+        {
+            // ToggleButton.kt's Surface clips its content to its shape.
+            var clip = new MaterialShapeClip(content);
+            clip.SetShape(shape);
+            AddChild(clip);
+        }
+        else
+        {
+            AddChild(content);
+        }
         this.Foreground(Content());
     }
 

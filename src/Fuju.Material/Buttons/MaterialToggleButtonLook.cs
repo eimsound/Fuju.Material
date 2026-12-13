@@ -66,9 +66,10 @@ public readonly struct MaterialToggleButtonLook : IEquatable<MaterialToggleButto
     /// The polygon the container is drawn as, or <see langword="null"/> for the corner morph.
     /// </summary>
     /// <remarks>
-    /// Ours: ToggleButton.kt morphs between <c>Shape</c>s, which this package's look writes as corners. A polygon replaces the
-    /// morph — its corners cannot spring — and its indication follows the outline; nothing is drawn outside the shape, since
-    /// clipping to a path waits on eimsound/Fuju#2.
+    /// ToggleButton.kt morphs between its <c>ToggleButtonShapes</c> only while all three are <c>CornerBasedShape</c>s, which
+    /// this package's look writes as corners; any other shape is drawn as it is, without a morph. A polygon is such a
+    /// shape: the container is drawn as it in every state, and the content and the indication are clipped to it, as the
+    /// button's Surface clips them.
     /// </remarks>
     public MaterialPolygon? Shape { get; }
 
@@ -80,14 +81,17 @@ public readonly struct MaterialToggleButtonLook : IEquatable<MaterialToggleButto
         CheckedContent.Equals(other.CheckedContent) &&
         UncheckedCorner.Equals(other.UncheckedCorner) &&
         CheckedCorner.Equals(other.CheckedCorner) &&
-        PressedCorner.Equals(other.PressedCorner);
+        PressedCorner.Equals(other.PressedCorner) &&
+        Equals(Shape, other.Shape);
 
     /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is MaterialToggleButtonLook other && Equals(other);
 
     /// <inheritdoc/>
     public override int GetHashCode() =>
-        HashCode.Combine(UncheckedContainer, UncheckedContent, CheckedContainer, CheckedContent, UncheckedCorner, CheckedCorner, PressedCorner);
+        HashCode.Combine(
+            HashCode.Combine(UncheckedContainer, UncheckedContent, CheckedContainer, CheckedContent),
+            HashCode.Combine(UncheckedCorner, CheckedCorner, PressedCorner, Shape));
 
     /// <summary>Whether two looks are equal.</summary>
     public static bool operator ==(MaterialToggleButtonLook left, MaterialToggleButtonLook right) => left.Equals(right);

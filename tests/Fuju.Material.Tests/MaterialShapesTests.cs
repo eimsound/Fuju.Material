@@ -595,6 +595,32 @@ public sealed class MaterialShapesTests
     }
 
     [TestMethod]
+    public void AShapedToggleButtonClipsItsContentToItsShapeAndItsLookTellsShapesApart()
+    {
+        AppTheme.ReducesMotion = true;
+        var look = new MaterialToggleButtonLook(MaterialColors.SurfaceContainer, MaterialColors.OnSurfaceVariant,
+            MaterialColors.Primary, MaterialColors.OnPrimary, 28, 8, 4, MaterialShapes.Heart);
+        Node content = null!;
+        using var ui = UITest.Mount(
+            () => Stack(MaterialUI.ToggleButton(
+                    content = Stack().Width(80).Height(80).Background(MaterialColors.Tertiary).Clip(MaterialShapes.Square.ToShape()),
+                    static () => false, static _ => { }, look: look, name: "Shape"))
+                .Padding(10).Theme(MaterialTheme.Light),
+            new Size(140, 140));
+        ui.RunUntilIdle();
+        Image shot = ui.Capture();
+        Rect bounds = content.Bounds;
+
+        Assert.IsTrue(IsPainted(shot, bounds.X + 40, bounds.Y + 40), "the content shows inside the heart");
+        Assert.IsFalse(IsPainted(shot, bounds.X + 40, bounds.Bottom - 2), "and not below its point, outside it");
+        Assert.IsNotNull(content.ClipShape, "the clip the caller set on the content stays theirs");
+
+        var circle = new MaterialToggleButtonLook(MaterialColors.SurfaceContainer, MaterialColors.OnSurfaceVariant,
+            MaterialColors.Primary, MaterialColors.OnPrimary, 28, 8, 4, MaterialShapes.Circle);
+        Assert.AreNotEqual(look, circle, "two looks that differ only in their shape differ");
+    }
+
+    [TestMethod]
     public void AToggleButtonCanBeDrawnAsAShape()
     {
         AppTheme.ReducesMotion = true;
