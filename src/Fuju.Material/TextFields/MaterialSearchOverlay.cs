@@ -236,7 +236,8 @@ internal sealed class MaterialSearchOverlay : Layout
         }
 
         // A press on the surface is the surface's, not the backdrop's behind it. A dropdown's transparent surface takes
-        // none, so a press beside the dropdown reaches the scrim, as it does in the reference.
+        // none, so a press beside the dropdown reaches the scrim. Source: SearchBar.kt, ExpandedDockedSearchBarImpl: the
+        // content is inside the scrim's clickable Box, and Surface.kt's Surface consumes no pointer input.
         protected override bool HitsContent(float x, float y) => paints;
 
         protected override void PaintContent(PaintContext context)

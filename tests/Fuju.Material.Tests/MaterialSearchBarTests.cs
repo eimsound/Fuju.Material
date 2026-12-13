@@ -187,6 +187,19 @@ public sealed class MaterialSearchBarTests
         using var ui = UITest.Mount(() => Stack(search).Padding(48).Theme(MaterialTheme.Light), new Size(600, 400));
         ui.RunUntilIdle();
 
+        // Source: SearchBar.kt, DetectClickFromInteractionSource: PressInteraction.Release, not the press.
+        Point centre = UITest.CenterOf(search.Field);
+        ui.Window.Down(centre);
+        ui.RunUntilIdle();
+        Assert.IsTrue(search.Field.IsFocused, "the press focuses the field");
+        Assert.IsFalse(search.IsExpanded, "but the bar waits for the release");
+        ui.Window.Up(centre);
+        ui.RunUntilIdle();
+        Assert.IsTrue(search.IsExpanded, "which expands it");
+        ui.Press(NamedKey.Escape);
+        ui.RunUntilIdle();
+        Assert.IsFalse(search.IsExpanded);
+
         for (int round = 1; round <= 2; round++)
         {
             ui.Click(search.Field);
@@ -203,6 +216,31 @@ public sealed class MaterialSearchBarTests
             Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
             Assert.AreSame(search, search.Field.Parent!.Parent, $"the field is back in the bar, round {round}");
         }
+    }
+
+    [TestMethod]
+    public void TheClearButtonOfACollapsedBarClearsWithoutExpandingIt()
+    {
+        // Source: SearchBar.kt, DetectClickFromInteractionSource: only the text field's own press expands the bar; a
+        // trailing icon's click is not one.
+        AppTheme.ReducesMotion = true;
+        string query = "palette";
+        var search = MaterialUI.DockedSearchBar(() => query, value => query = value, "Search", static _ => { },
+            () => Text("Result"));
+        using UITest ui = UITest.Mount(
+            () => Column(MaterialUI.FilledButton("Before search", static () => { }), search).Padding(16)
+                .Theme(MaterialTheme.Light),
+            new Size(420, 320));
+        ui.RunUntilIdle();
+        Assert.IsTrue(ui.Focus(ui.FindAccessible(SemanticRole.Button, "Before search").Node!));
+        Assert.IsTrue(ui.Press(Key.Tab));
+        ui.RunUntilIdle();
+        Assert.IsFalse(search.IsExpanded);
+
+        ui.Click(ui.FindAccessible(SemanticRole.Button, "Delete").Node!);
+        ui.RunUntilIdle();
+        Assert.AreEqual(string.Empty, query, "the clear button clears the query");
+        Assert.IsFalse(search.IsExpanded, "and the bar stays collapsed");
     }
 
     [TestMethod]

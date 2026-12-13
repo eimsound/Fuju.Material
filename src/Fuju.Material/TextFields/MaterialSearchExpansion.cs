@@ -52,6 +52,8 @@ internal sealed class MaterialSearchExpansion : IAnimator
     private bool _focusPending;
     private bool _showPending;
     private bool _typedPending;
+    private bool _releasePending;
+    private int _lengthAtPress;
     private bool _anchorPending;
 
     /// <summary>Creates a search.</summary>
@@ -82,8 +84,8 @@ internal sealed class MaterialSearchExpansion : IAnimator
         Field.OnControlKeyDown(OnFieldKey, first: true);
         Field.OnFocusChanged(OnFieldFocusChanged);
         // Source: SearchBar.kt, SearchBarDefaults.InputField, semantics: stateDescription is
-        // Strings.SuggestionsAvailable while the search bar is expanded. Its English text is not among the pinned sources;
-        // this is the string androidx ships for m3c_suggestions_available.
+        // Strings.SuggestionsAvailable while the search bar is expanded; its English text is m3c_suggestions_available in
+        // material3's res/values/strings.xml.
         Field.Semantics(semantics =>
         {
             if (_open.Value)
@@ -108,13 +110,22 @@ internal sealed class MaterialSearchExpansion : IAnimator
         if (hasBar)
         {
             Pill = new MaterialSearchPill(MaterialSearchPill.CreateLead(), Field) { Arranged = OnBarArranged };
-            // Source: SearchBar.kt, DetectClickFromInteractionSource: the bar expands on PressInteraction.Release.
-            Pill.OnPointerPressed(_ => _pressed = true);
+            // Source: SearchBar.kt, DetectClickFromInteractionSource: the bar expands on PressInteraction.Release, the
+            // text field's own press; a trailing icon's click is not one. Ours: Fuju does not say whether a press landed
+            // on the field's built-in clear button, so the release is acted on a tick later, once a click has done what
+            // it does, and one that emptied the query is taken to be that button's and expands nothing.
+            Pill.OnPointerPressed(_ =>
+            {
+                _pressed = true;
+                _lengthAtPress = _length;
+            });
             Pill.OnPointerReleased(_ =>
             {
+                if (!_pressed || _host is not { } host)
+                    return;
                 _pressed = false;
-                if (!_shown)
-                    Expand();
+                _releasePending = true;
+                Wake(host);
             });
         }
 
@@ -207,7 +218,7 @@ internal sealed class MaterialSearchExpansion : IAnimator
         {
             // A bar that starts expanded has no place in the window before its first layout; the surface is shown after it.
             _showPending = true;
-            host.WakeAt(this, host.Clock.Now);
+            Wake(host);
         }
     }
 
@@ -227,7 +238,7 @@ internal sealed class MaterialSearchExpansion : IAnimator
         State.Animate = null;
         State.Snap = null;
         _host = null;
-        _showPending = _focusPending = _anchorPending = _typedPending = false;
+        _showPending = _focusPending = _anchorPending = _typedPending = _releasePending = false;
     }
 
     /// <summary>Expands the search, if it is enabled and in a window.</summary>
@@ -401,6 +412,12 @@ internal sealed class MaterialSearchExpansion : IAnimator
         Hidden?.Invoke();
     }
 
+    /// <summary>
+    /// Asks for one tick on the next frame. Added to the clock rather than woken at a time, so a frame is asked for even
+    /// when nothing else on screen is changing.
+    /// </summary>
+    private void Wake(WindowHost host) => host.Clock.Add(this);
+
     private void FocusField()
     {
         // The selection is put back: focus that the code moves selects the whole text, which would have the next key
@@ -419,7 +436,7 @@ internal sealed class MaterialSearchExpansion : IAnimator
         if (!_shown || _anchorPending || _host is not { } host)
             return;
         _anchorPending = true;
-        host.WakeAt(this, host.Clock.Now);
+        Wake(host);
     }
 
     bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
@@ -439,6 +456,12 @@ internal sealed class MaterialSearchExpansion : IAnimator
                 Show();
                 Sync();
             }
+        }
+        if (_releasePending)
+        {
+            _releasePending = false;
+            if (!_shown && _length >= _lengthAtPress)
+                Expand();
         }
 
         if (_typedPending)
@@ -466,7 +489,7 @@ internal sealed class MaterialSearchExpansion : IAnimator
         if (!focused || _focusing || _shown || Pill is null || _host is not { } host)
             return;
         _focusPending = true;
-        host.WakeAt(this, host.Clock.Now);
+        Wake(host);
     }
 
     private void OnFieldChanged(string value)
@@ -484,7 +507,7 @@ internal sealed class MaterialSearchExpansion : IAnimator
         {
             // On the next tick: the editor is in the middle of this very edit, and is not moved until it has finished it.
             _typedPending = true;
-            host.WakeAt(this, host.Clock.Now);
+            Wake(host);
         }
     }
 
