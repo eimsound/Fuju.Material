@@ -30,34 +30,42 @@ public sealed class MaterialWideNavigationRailState
     /// <summary>Whether the rail is still on its way to <see cref="TargetValue"/>.</summary>
     public bool IsAnimating => _target != _current;
 
-    /// <summary>Runs whenever the target changes, with whether it is now expanded.</summary>
-    internal event Action<bool>? TargetChanged;
+    /// <summary>Runs whenever the target changes, with whether it is now expanded and whether the rail animates to it.</summary>
+    internal event Action<bool, bool>? TargetChanged;
 
     /// <summary>Runs when the rail reports the value it has reached.</summary>
     internal event Action? Settled;
 
-    /// <summary>Asks the rail to show its labels.</summary>
-    public void Expand() => SnapTo(MaterialWideNavigationRailValue.Expanded);
+    // Source: WideNavigationRailState.kt, WideNavigationRailStateImpl: expand, collapse and toggle animate to the value
+    // on the default spatial spring; snapTo sets it with no animation.
+    /// <summary>Asks the rail to show its labels; it animates there.</summary>
+    public void Expand() => MoveTo(MaterialWideNavigationRailValue.Expanded, animate: true);
 
-    /// <summary>Asks the rail to show its icons alone.</summary>
-    public void Collapse() => SnapTo(MaterialWideNavigationRailValue.Collapsed);
+    /// <summary>Asks the rail to show its icons alone; it animates there.</summary>
+    public void Collapse() => MoveTo(MaterialWideNavigationRailValue.Collapsed, animate: true);
 
-    /// <summary>Asks the rail for the other value.</summary>
-    public void Toggle() => SnapTo(_target == MaterialWideNavigationRailValue.Expanded
+    /// <summary>Asks the rail for the other value; it animates there.</summary>
+    public void Toggle() => MoveTo(_target == MaterialWideNavigationRailValue.Expanded
         ? MaterialWideNavigationRailValue.Collapsed
-        : MaterialWideNavigationRailValue.Expanded);
+        : MaterialWideNavigationRailValue.Expanded, animate: true);
 
-    /// <summary>Asks the rail for a value.</summary>
-    /// <param name="value">The value to head for; the rail animates to it unless motion is reduced.</param>
-    public void SnapTo(MaterialWideNavigationRailValue value)
+    /// <summary>Sets the rail to a value at once, with no animation.</summary>
+    /// <param name="value">The value the rail takes.</param>
+    public void SnapTo(MaterialWideNavigationRailValue value) => MoveTo(value, animate: false);
+
+    private void MoveTo(MaterialWideNavigationRailValue value, bool animate)
     {
         // A pattern, not Enum.IsDefined: that boxes the enum, which a Native AOT binary pays for (FUJU0204).
         if (value is not (MaterialWideNavigationRailValue.Collapsed or MaterialWideNavigationRailValue.Expanded))
             throw new ArgumentOutOfRangeException(nameof(value), "Unknown wide navigation rail value.");
-        if (_target == value)
+        if (_target == value && (animate || _current == value))
             return;
         _target = value;
-        TargetChanged?.Invoke(value == MaterialWideNavigationRailValue.Expanded);
+        if (TargetChanged is { } changed)
+            changed(value == MaterialWideNavigationRailValue.Expanded, animate);
+        else
+            // No rail is listening: there is nothing to wait for.
+            Reach(value);
     }
 
     /// <summary>Records the value the rail has reached.</summary>

@@ -218,7 +218,7 @@ public sealed class MaterialNavigationRailTests
             Node library = ui.FindAccessible(SemanticRole.Tab, "Library").Node!;
             Node libraryLabel = ui.FindByText("Library");
             Rect labelBounds = UITest.BoundsOf(libraryLabel);
-            Rect pillBounds = UITest.BoundsOf(library.Children[1]);
+            Rect pillBounds = UITest.BoundsOf(library.Children[3]);
             Point center = UITest.CenterOf(library);
             var resting = ui.Capture();
             ui.Window.Move(center);
@@ -338,8 +338,9 @@ public sealed class MaterialNavigationRailTests
                 [MaterialNavigationRailEntry.Destination("Home"), MaterialNavigationRailEntry.Destination("Library")]);
             using UITest ui = UITest.Mount(() => Row(rail).Theme(MaterialTheme.Light), new Size(280, 260));
             Node item = ui.FindAccessible(SemanticRole.Tab, "Library").Node!;
-            Node pill = item.Children[0].Children[0];
-            Node indicator = pill.Children[0];
+            // The destination's children are its indicator, icon, label and ripple layer, as NavigationItem.kt places them.
+            Node indicator = item.Children[0];
+            Node pill = item.Children[3];
             Point press = UITest.CenterOf(pill);
             ui.Window.Move(press);
             ui.AdvanceTime(TimeSpan.FromMilliseconds(150));
@@ -372,16 +373,13 @@ public sealed class MaterialNavigationRailTests
     public void RailActiveLabelIsSecondaryAndItsIconOnSecondaryContainer()
     {
         // NavigationRailColorTokens: ItemActiveLabelText is secondary in the collapsed and the expanded form, and
-        // ItemActiveIcon is onSecondaryContainer; both hover and press layers are onSecondaryContainer.
+        // ItemActiveIcon is onSecondaryContainer.
         Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.Secondary), MaterialTheme.Light.Get(MaterialNavigationRailStyles.ActiveContent));
         Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.OnSecondaryContainer), MaterialTheme.Light.Get(MaterialNavigationRailStyles.ExpandedActiveContent));
         Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.OnSurfaceVariant), MaterialTheme.Light.Get(MaterialNavigationRailStyles.InactiveContent));
 
-        Color hover = MaterialTheme.Light.Get(MaterialNavigationRailStyles.HoverLayer);
-        Assert.AreEqual(Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Hover), hover,
-            "the inactive hover layer is onSecondaryContainer, as the rail's colour tokens say");
-        Color pressed = MaterialTheme.Light.Get(MaterialNavigationRailStyles.PressedLayer);
-        Assert.AreEqual(Color.Hex(0x4A4458).WithAlpha(MaterialStateLayer.Pressed), pressed);
+        // Source: NavigationItem.kt, IndicatorRipple: ripple() with no colour, so the rail's content colour.
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.OnSurface), MaterialTheme.Light.Get(MaterialNavigationRailStyles.Content));
     }
 
     [TestMethod]
@@ -408,11 +406,13 @@ public sealed class MaterialNavigationRailTests
 
         ui.Window.Press(Key.Tab);
         ui.Window.Press(Key.FromNamed(NamedKey.ArrowDown));
-        Assert.AreEqual(2, selected.Value, "Arrow navigation skips the disabled destination.");
-        Assert.IsFalse(ui.FindAccessible(SemanticRole.Tab, "Overview").Selected);
-        Assert.IsTrue(ui.FindAccessible(SemanticRole.Tab, "Patterns").Selected);
+        // Source: WideNavigationRailItem is Modifier.selectable in a selectableGroup: moving focus does not select.
+        Assert.AreEqual(0, selected.Value, "an arrow key moves focus and leaves the selection alone");
+        Assert.IsTrue(ui.FindAccessible(SemanticRole.Tab, "Patterns").Node!.IsFocused, "and it skips the disabled destination");
         ui.Window.Press(Key.Enter);
         Assert.AreEqual(2, selected.Value, "Enter activates the focused destination and keeps selection reactive.");
+        Assert.IsFalse(ui.FindAccessible(SemanticRole.Tab, "Overview").Selected);
+        Assert.IsTrue(ui.FindAccessible(SemanticRole.Tab, "Patterns").Selected);
 
         Assert.AreEqual(MaterialNavigationRail.ExpandedWidth, UITest.BoundsOf(rail).Width);
     }
@@ -499,7 +499,7 @@ public sealed class MaterialNavigationRailTests
     private static bool Near(Image shot, int x, int y, Pixel colour) => Pixel.Distance(shot[x, y], colour) <= 3;
 
     [TestMethod]
-    public void TheAnimatedRailsIconStaysCentredOnItsIndicatorThroughoutTheMove()
+    public void TheAnimatedRailsIconStaysOnItsIndicatorThroughoutTheMove()
     {
         bool? priorMotion = AppTheme.ReducesMotion;
         AppTheme.ReducesMotion = false;
@@ -521,14 +521,328 @@ public sealed class MaterialNavigationRailTests
                 Rect icon = Icon(item);
                 float pillCentre = pill.Y + (pill.Height / 2);
                 float iconCentre = icon.Y + (icon.Height / 2);
-                Assert.AreEqual(pillCentre, iconCentre, 2f,
-                    $"frame {frame}: the icon is centred on its indicator, not left above or below it");
+                // Source: NavigationItem.kt, placeAnimatedLabelAndIcon: the icon heads for the centre of the item, whose
+                // height is still shrinking to the indicator's, so half way it sits p(1-p)(4 + label)/2 below the
+                // indicator's centre: 2.5 at most for a 16-pixel label.
+                Assert.AreEqual(pillCentre, iconCentre, 3f,
+                    $"frame {frame}: the icon stays on its indicator, not left above or below it");
             }
         }
         finally
         {
             AppTheme.ReducesMotion = priorMotion;
         }
+    }
+
+    [TestMethod]
+    public void SnapToMovesTheWideRailAtOnceAndExpandAnimatesIt()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            var state = new MaterialWideNavigationRailState();
+            Node rail = MaterialUI.WideNavigationRail(state, () => 0, _ => { },
+                [MaterialNavigationRailEntry.Destination("Inbox", Glyphs.Checkmark)]).Height(240);
+            using UITest ui = UITest.Mount(() => Row(rail), new Size(480, 300));
+            ui.Host.Clock.ReducesMotion = false;
+            ui.RunUntilIdle();
+
+            // Source: WideNavigationRailState.kt, snapTo: anchoredDraggableState.snapTo, with no animation.
+            state.SnapTo(MaterialWideNavigationRailValue.Expanded);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(1));
+            Assert.AreEqual(MaterialNavigationRail.ExpandedWidth, UITest.BoundsOf(rail).Width, 0.5f, "a snap is there at once");
+            Assert.AreEqual(MaterialWideNavigationRailValue.Expanded, state.CurrentValue);
+
+            // Source: collapse: animateTo on the state's animationSpec.
+            state.Collapse();
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(70));
+            float middle = UITest.BoundsOf(rail).Width;
+            Assert.IsTrue(middle > MaterialNavigationRail.CollapsedWidth && middle < MaterialNavigationRail.ExpandedWidth,
+                $"a collapse is on its way after 70 ms, at {middle}");
+            Assert.IsTrue(state.IsAnimating);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+            Assert.AreEqual(MaterialNavigationRail.CollapsedWidth, UITest.BoundsOf(rail).Width, 0.5f);
+            Assert.IsFalse(state.IsAnimating);
+        }
+        finally { AppTheme.ReducesMotion = null; }
+    }
+
+    [TestMethod]
+    public void AnExpandedRailsIndicatorHugsItsContentAndTheRailTakesItsWidestDestinationsWidth()
+    {
+        var selected = new Signal<int>(0);
+        Node header = Stack().Width(56).Height(30).TestId("rail-header");
+        Node rail = MaterialUI.NavigationRail(() => selected.Value, i => selected.Value = i,
+            [MaterialNavigationRailEntry.Destination("Home", Glyphs.Checkmark),
+             MaterialNavigationRailEntry.Destination("A destination with a long name", Glyphs.Checkmark)],
+            MaterialNavigationRailMode.Expanded, header: header).Height(400);
+        using UITest ui = UITest.Mount(() => Row(rail), new Size(600, 420));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(rail);
+        Node home = ui.FindAccessible(SemanticRole.Tab, "Home").Node!;
+        Node longer = ui.FindAccessible(SemanticRole.Tab, "A destination with a long name").Node!;
+        Rect indicator = UITest.BoundsOf(home.Children[0]);
+        Rect icon = UITest.BoundsOf(home.Children[1]);
+        Rect label = UITest.BoundsOf(ui.FindByText("Home"));
+
+        // Source: NavigationItem.kt, AnimatedMeasurePolicy and placeAnimatedLabelAndIcon at progress 1.
+        Assert.AreEqual(bounds.X + 20, indicator.X, 0.5f, "the indicator starts WNRItemHorizontalPadding in");
+        Assert.AreEqual(16 + 24 + 8 + label.Width + 16, indicator.Width, 1f, "and hugs the icon, the 8 gap and the label inside 16");
+        Assert.AreEqual(56, indicator.Height, 0.5f);
+        Assert.AreEqual(indicator.X + 16, icon.X, 0.5f);
+        Assert.AreEqual(icon.Right + 8, label.X, 1f);
+        Assert.AreEqual(20, label.Height, 0.5f, "beside its icon the label is LabelLarge");
+
+        // Source: WideNavigationRail.kt, WideNavigationRailLayout: header at the top of the padded area, then
+        // WNRHeaderPadding; expanded items are 0 apart and as high as their 56 indicator.
+        Assert.AreEqual(bounds.Y + 44, UITest.BoundsOf(header).Y, 0.5f);
+        Assert.AreEqual(bounds.Y + 44 + 30 + 40, UITest.BoundsOf(home).Y, 0.5f, "40 below the header");
+        Assert.AreEqual(56, UITest.BoundsOf(home).Height, 0.5f);
+        Assert.AreEqual(UITest.BoundsOf(home).Bottom, UITest.BoundsOf(longer).Y, 0.5f, "expanded destinations touch");
+
+        // The rail is as wide as its widest destination and the padding at both ends: item width + 20, where the item is
+        // its indicator + 20.
+        Rect longIndicator = UITest.BoundsOf(longer.Children[3]);
+        Assert.IsGreaterThan(MaterialNavigationRail.ExpandedWidth, bounds.Width);
+        Assert.AreEqual(longIndicator.Width + 40, bounds.Width, 1f, "the rail grows to its widest destination");
+    }
+
+    [TestMethod]
+    public void ACollapsedRailsDestinationsAreFourApartUnderATopIconAndAMediumLabel()
+    {
+        var selected = new Signal<int>(0);
+        Node rail = MaterialUI.NavigationRail(() => selected.Value, i => selected.Value = i,
+            [MaterialNavigationRailEntry.Destination("Home", Glyphs.Checkmark, badge: MaterialNavigationBadge.Count(3)),
+             MaterialNavigationRailEntry.Destination("Library", Glyphs.Checkmark)]).Height(400);
+        using UITest ui = UITest.Mount(() => Row(rail), new Size(300, 420));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(rail);
+        Node home = ui.FindAccessible(SemanticRole.Tab, "Home").Node!;
+        Node library = ui.FindAccessible(SemanticRole.Tab, "Library").Node!;
+        Rect item = UITest.BoundsOf(home);
+        Rect indicator = UITest.BoundsOf(home.Children[0]);
+        Rect label = UITest.BoundsOf(ui.FindByText("Home"));
+        Assert.AreEqual(bounds.Y + 44, item.Y, 0.5f, "with no header the destinations start at the top padding");
+        Assert.AreEqual(64, item.Height, 0.5f);
+        Assert.AreEqual(96, item.Width, 0.5f);
+        Assert.AreEqual(56, indicator.Width, 0.5f);
+        Assert.AreEqual(32, indicator.Height, 0.5f);
+        Assert.AreEqual(bounds.X + 20, indicator.X, 0.5f);
+        // Source: the item's Box centres a 52-high layout (32 + 4 + 16) in its 64 minimum.
+        Assert.AreEqual(item.Y + 6, indicator.Y, 0.5f);
+        Assert.AreEqual(indicator.Bottom + 4, label.Y, 0.5f);
+        Assert.AreEqual(16, label.Height, 0.5f, "under its icon the label is LabelMedium");
+        // Source: NavigationRailCollapsedTokens.ItemVerticalSpace.
+        Assert.AreEqual(item.Bottom + 4, UITest.BoundsOf(library).Y, 0.5f);
+
+        Rect badge = UITest.BoundsOf(ui.FindByText("3"));
+        float iconRight = indicator.X + 16 + 24;
+        Assert.IsTrue(badge.X < iconRight && badge.Right > iconRight - 1, "the badge sits on the icon's top-end corner");
+    }
+
+    [TestMethod]
+    public void AFocusedRailDestinationShowsOneFocusIndicationInsideItsIndicator()
+    {
+        foreach (bool ring in new[] { false, true })
+        {
+            using InsetFocusRing? inset = ring ? InsetFocusRing.Use() : null;
+            var selected = new Signal<int>(0);
+            Node rail = MaterialUI.NavigationRail(() => selected.Value, i => selected.Value = i,
+                [MaterialNavigationRailEntry.Destination("Home", Glyphs.Checkmark),
+                 MaterialNavigationRailEntry.Destination("Library", Glyphs.Checkmark)]).Height(300);
+            using UITest ui = UITest.Mount(() => Row(rail).Theme(MaterialTheme.Light), new Size(300, 320));
+            ui.RunUntilIdle();
+            Node library = ui.FindAccessible(SemanticRole.Tab, "Library").Node!;
+            Rect pill = UITest.BoundsOf(library.Children[3]);
+            Image resting = ui.Capture();
+            ui.Press(Key.Tab);
+            ui.Press(Key.FromNamed(NamedKey.ArrowDown));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(200));
+            Assert.IsTrue(library.IsFocused);
+            Image focused = ui.Capture();
+            int all = ImageComparison.Compare(resting, focused, 0).DifferentPixels;
+            Assert.IsGreaterThan(0, all, $"ring {ring}: keyboard focus is shown");
+            // Source: NavigationItem.kt, IndicatorRipple: the indication is on a box of the indicator's size, clipped to
+            // its shape; nothing is drawn around the destination itself.
+            Assert.AreEqual(all, DifferentPixelsWithin(resting, focused, pill),
+                $"ring {ring}: and only inside the indicator, with no second ring around the destination");
+            if (!ring)
+            {
+                Color expected = Blend(MaterialTheme.Light.Get(MaterialColors.Surface),
+                    MaterialTheme.Light.Get(MaterialColors.OnSurface), MaterialStateLayer.Focus);
+                Pixel at = focused[(int)(pill.X + 8), (int)(pill.Y + (pill.Height / 2))];
+                Assert.IsLessThan(3, Pixel.Distance(at, Pixel.Of(expected)), "the 0.10 focus layer in the rail's content colour");
+            }
+        }
+    }
+
+    private static Color Blend(Color under, Color over, float opacity) => new(
+        under.R + ((over.R - under.R) * opacity), under.G + ((over.G - under.G) * opacity),
+        under.B + ((over.B - under.B) * opacity), 1);
+
+    [TestMethod]
+    public void TheModalRailIsOneSurfaceContainerSheetWithLargeCornersUnderANamedScrim()
+    {
+        AppTheme.ReducesMotion = true;
+        try
+        {
+            MaterialModalNavigationRailSession? session = null;
+            Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session = MaterialUI.ModalNavigationRail(
+                WindowHost.Current!, () => 0, _ => { },
+                [MaterialNavigationRailEntry.Destination("Home", Glyphs.Checkmark)]));
+            using UITest ui = UITest.Mount(() => Row(trigger, Spacer().Grow()).Theme(MaterialTheme.Light), new Size(500, 360));
+            ui.RunUntilIdle();
+            ui.Click(trigger);
+            ui.RunUntilIdle();
+            Rect panel = UITest.BoundsOf(ui.FindByTestId("material-modal-navigation-rail-panel"));
+            Assert.AreEqual(220, panel.Width, 0.5f);
+            Assert.AreEqual(360, panel.Height, 0.5f);
+            // Source: ModalWideNavigationRailContent: the rail's destinations start at its top padding; there is no row
+            // with a close button above them.
+            Assert.AreEqual(44, UITest.BoundsOf(ui.FindAccessible(SemanticRole.Tab, "Home").Node!).Y, 0.5f);
+            Image shot = ui.Capture();
+            Pixel container = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainer));
+            Assert.IsTrue(Near(shot, 110, 300, container), "colors.modalContainerColor is the surface container");
+            Assert.IsFalse(Near(shot, 218, 1, container), "and modalExpandedShape rounds its corners by 16");
+            Assert.IsTrue(Near(shot, 214, 6, container));
+            // Source: Scrim(contentDescription = getString(Strings.CloseRail)).
+            Assert.AreEqual(SemanticRole.Button, ui.FindAccessible(SemanticRole.Button, "Close rail").Role);
+            session!.Dispose();
+        }
+        finally { AppTheme.ReducesMotion = null; }
+    }
+
+    [TestMethod]
+    public void DraggingTheModalRailSettlesItOnTheNearerAnchor()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            MaterialModalNavigationRailSession? session = null;
+            Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session = MaterialUI.ModalNavigationRail(
+                WindowHost.Current!, () => 0, _ => { }, [MaterialNavigationRailEntry.Destination("Home")]));
+            using UITest ui = UITest.Mount(() => Row(trigger, Spacer().Grow()), new Size(500, 360));
+            ui.Host.Clock.ReducesMotion = false;
+            ui.RunUntilIdle();
+            ui.Click(trigger);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+            Node panel = ui.FindByTestId("material-modal-navigation-rail-panel");
+            Assert.AreEqual(0, UITest.BoundsOf(panel).X, 0.5f);
+
+            var start = new Point(150, 250);
+            ui.Window.Move(start); ui.Window.Down(start);
+            ui.Window.Move(new Point(140, 250));
+            ui.Window.Move(new Point(80, 250));
+            ui.RunUntilIdle();
+            Assert.AreEqual(-60, UITest.BoundsOf(panel).X, 1f, "the rail follows the pointer");
+            ui.Window.Up(new Point(80, 250));
+            Assert.IsTrue(session!.IsOpen, "60 of 220 is short of the 0.5 positional threshold");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+            Assert.AreEqual(0, UITest.BoundsOf(panel).X, 0.5f, "so it goes back");
+
+            ui.Window.Move(start); ui.Window.Down(start);
+            ui.Window.Move(new Point(140, 250));
+            ui.Window.Move(new Point(20, 250));
+            ui.Window.Up(new Point(20, 250));
+            Assert.IsFalse(session.IsOpen, "120 of 220 is past it, so the rail closes");
+        }
+        finally { AppTheme.ReducesMotion = null; }
+    }
+
+    [TestMethod]
+    public void TheModalWideRailKeepsItsCollapsedRailAndGrowsAModalOneOverAScrim()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            var state = new MaterialWideNavigationRailState();
+            var selected = new Signal<int>(0);
+            Node rail = MaterialUI.ModalWideNavigationRail(state, () => selected.Value, i => selected.Value = i,
+                [MaterialNavigationRailEntry.Destination("Home", Glyphs.Checkmark),
+                 MaterialNavigationRailEntry.Destination("Library", Glyphs.Checkmark)],
+                header: () => Stack().Width(56).Height(30));
+            Node page = Stack(Text("Page")).Grow();
+            using UITest ui = UITest.Mount(() => Row(rail, page).Theme(MaterialTheme.Light), new Size(600, 360));
+            ui.Host.Clock.ReducesMotion = false;
+            ui.RunUntilIdle();
+            Assert.AreEqual(96, UITest.BoundsOf(rail).Width, 0.5f);
+            Assert.AreEqual(1, ui.FindAll<ScrollViewNode>().Count(), "only the collapsed rail is there");
+
+            state.Expand();
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            Node panel = ui.FindByTestId("material-modal-wide-navigation-rail-panel");
+            // Source: ModalWideNavigationRail: the modal rail is expanded once positionProgress reaches 0.3, and its
+            // width then moves on the modal spring; it starts as wide as the collapsed rail it covers.
+            Assert.IsLessThan(150, UITest.BoundsOf(panel).Width, "the modal rail starts from the collapsed rail's width");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+            Assert.AreEqual(0, UITest.BoundsOf(panel).X, 0.5f);
+            Assert.AreEqual(220, UITest.BoundsOf(panel).Width, 0.5f);
+            Assert.AreEqual(96, UITest.BoundsOf(rail).Width, 0.5f, "the collapsed rail keeps its place, so the page does not move");
+            Assert.AreEqual(96, UITest.BoundsOf(page).X, 0.5f);
+            Assert.AreEqual(MaterialWideNavigationRailValue.Expanded, state.CurrentValue);
+            Image shot = ui.Capture();
+            Assert.IsTrue(Near(shot, 110, 300, Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainer))),
+                "the modal rail is on the modal container colour");
+            Assert.IsFalse(Near(shot, 500, 300, Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Surface))), "over a scrim");
+            Assert.IsTrue(panel.IsAncestorOrSelf(ui.FocusedNode), "focus is inside the modal rail");
+
+            // The scrim collapses the state, and the modal rail leaves once the position is back at 0.
+            ui.Click(ui.FindAccessible(SemanticRole.Button, "Close rail").Node!);
+            Assert.AreEqual(MaterialWideNavigationRailValue.Collapsed, state.TargetValue);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+            Assert.IsFalse(panel.IsMounted);
+            Assert.AreEqual(MaterialWideNavigationRailValue.Collapsed, state.CurrentValue);
+
+            state.Expand();
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+            Assert.IsTrue(ui.Press(Key.Escape));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+            Assert.AreEqual(1, ui.FindAll<ScrollViewNode>().Count(), "Escape collapses it too");
+        }
+        finally { AppTheme.ReducesMotion = null; }
+    }
+
+    [TestMethod]
+    public void TheBaselineRailIsEightyWideWithItsHeaderAndFiftySixHighDestinations()
+    {
+        var selected = new Signal<int>(0);
+        Node header = Stack().Width(56).Height(56).TestId("rail-header");
+        Node rail = MaterialUI.BaselineNavigationRail(() => selected.Value, i => selected.Value = i,
+            [MaterialNavigationRailEntry.Destination("Home", Glyphs.Checkmark),
+             MaterialNavigationRailEntry.Destination("Library", Glyphs.Checkmark, badge: MaterialNavigationBadge.Dot)],
+            header: header);
+        using UITest ui = UITest.Mount(() => Row(rail).Theme(MaterialTheme.Light), new Size(300, 360));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(rail);
+        Node home = ui.FindAccessible(SemanticRole.Tab, "Home").Node!;
+        Node library = ui.FindAccessible(SemanticRole.Tab, "Library").Node!;
+        Rect item = UITest.BoundsOf(home);
+        // Source: NavigationRail.kt, NavigationRail: widthIn(min = 80), fillMaxHeight, padding(vertical = 4), spacedBy(4),
+        // and an 8 spacer after the header.
+        Assert.AreEqual(80, bounds.Width, 0.5f);
+        Assert.AreEqual(360, bounds.Height, 0.5f);
+        Assert.AreEqual(4, UITest.BoundsOf(header).Y, 0.5f);
+        Assert.AreEqual(12, UITest.BoundsOf(header).X, 0.5f, "the header is centred");
+        Assert.AreEqual(4 + 56 + 4 + 8 + 4, item.Y, 0.5f);
+        // Source: NavigationRailItem: at least 80 by 56, the 56 by 32 indicator at its top and the label 4 below it.
+        Assert.AreEqual(80, item.Width, 0.5f);
+        Assert.AreEqual(56, item.Height, 0.5f);
+        Rect indicator = UITest.BoundsOf(home.Children[0]);
+        Assert.AreEqual(56, indicator.Width, 0.5f);
+        Assert.AreEqual(32, indicator.Height, 0.5f);
+        Assert.AreEqual(item.Y, indicator.Y, 0.5f);
+        Assert.AreEqual(12, indicator.X, 0.5f);
+        Assert.AreEqual(indicator.Bottom + 4, UITest.BoundsOf(ui.FindByText("Home")).Y, 0.5f);
+        Assert.AreEqual(item.Bottom + 4, UITest.BoundsOf(library).Y, 0.5f);
+        Assert.AreEqual(0, UITest.BoundsOf(library.Children[0]).Width, 0.5f, "an unselected destination has no indicator");
+
+        ui.Click(library);
+        ui.RunAnimations();
+        Assert.AreEqual(1, selected.Value);
+        Assert.AreEqual(56, UITest.BoundsOf(library.Children[0]).Width, 0.5f);
+        ui.Press(Key.FromNamed(NamedKey.ArrowUp));
+        Assert.IsTrue(home.IsFocused, "an arrow key moves focus");
+        Assert.AreEqual(1, selected.Value, "and selects nothing");
     }
 
     /// <summary>The 24 dp icon inside an item, wherever the item keeps it.</summary>

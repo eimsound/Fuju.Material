@@ -4,9 +4,9 @@ namespace Fuju.Material;
 /// <remarks>The names are the reference's <c>WideNavigationRailValue</c>.</remarks>
 public enum MaterialWideNavigationRailValue
 {
-    /// <summary>The rail is 96 pixels wide and stands on the surface role.</summary>
+    /// <summary>The rail is 96 pixels wide.</summary>
     Collapsed,
 
-    /// <summary>The rail spans 220 to 360 pixels, on the surface-container role with a large corner.</summary>
+    /// <summary>The rail spans 220 to 360 pixels, on the same container; only a modal rail's is the surface-container role with a large corner.</summary>
     Expanded,
 }

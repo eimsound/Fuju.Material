@@ -1,24 +1,20 @@
-using Fuju.Accessibility;
 using Fuju.Animation;
 using Fuju.Graphics;
-using Fuju.Input;
 using Fuju.Platform;
-using Fuju.Styling;
 using static Fuju.UI;
 
 namespace Fuju.Material;
 
+/// <summary>The full-window layer of a modal rail that hides when collapsed: the scrim, and the rail sliding in from the start edge.</summary>
 internal sealed class ModalRailOverlay : Layout
 {
     private readonly WindowHost _host;
-    private readonly float _desiredWidth;
-    private Effect? _effect;
-    private float _progress;
-    public ModalRailOverlay(Node scrim, Node panel, WindowHost host, float desiredWidth, bool? rightToLeft)
+    public ModalRailOverlay(Node scrim, Node panel, WindowHost host, bool? rightToLeft)
     {
-        _host = host; _desiredWidth = desiredWidth;
+        _host = host;
         Progress = Animated.Create(0, host.Clock);
-        scrim.Opacity(() => Progress.Value * MaterialColors.ScrimOpacity);
+        ScrimAlpha = Animated.Create(0, host.Clock);
+        scrim.Opacity(() => Math.Clamp(ScrimAlpha.Value, 0, 1) * MaterialColors.ScrimOpacity);
         if (rightToLeft is { } rtl)
         {
             this.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
@@ -26,18 +22,31 @@ internal sealed class ModalRailOverlay : Layout
         AddChild(scrim); AddChild(panel);
         Binding<float>.Start(this, () => Progress.Value, static (node, _) => ((ModalRailOverlay)node).InvalidateLayout());
     }
+
+    /// <summary>How far the rail has come in, from 0 (off the start edge) to 1; a spring carries it a little past.</summary>
     internal Animated<float> Progress { get; }
-    protected override void OnMount() => _effect = Effect.Start(() => { _progress = Progress.Value; InvalidateLayout(); InvalidatePaint(); });
-    protected override void OnUnmount() { _effect?.Dispose(); _effect = null; Progress.Stop(); }
+
+    /// <summary>The scrim's own fade, which the reference animates apart from the rail's position.</summary>
+    internal Animated<float> ScrimAlpha { get; }
+
+    /// <summary>Whether the window asks for no motion.</summary>
+    internal bool ReducesMotion => _host.Clock.ReducesMotion;
+
+    /// <summary>The rail's width as last laid out: the distance between its two anchors.</summary>
+    internal float PanelWidth { get; private set; }
+
+    protected override void OnUnmount() { Progress.Stop(); ScrimAlpha.Stop(); }
+
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         float width = constraints.HasBoundedWidth ? Math.Min(constraints.MaxWidth, _host.Size.Width) : _host.Size.Width;
         float height = constraints.HasBoundedHeight ? Math.Min(constraints.MaxHeight, _host.Size.Height) : _host.Size.Height;
         Size size = constraints.Constrain(new Size(width, height));
         children[0].Measure(Constraints.Tight(size)); children[0].Place(0, 0);
-        float panelWidth = Math.Min(size.Width, _desiredWidth);
-        children[1].Measure(Constraints.Tight(new Size(panelWidth, size.Height)));
-        children[1].Place((Math.Clamp(_progress, 0, 1) - 1) * panelWidth, 0);
+        // The rail takes its own width, as ModalWideNavigationRailContent's Surface does within widthIn(max = 360).
+        Size panel = children[1].Measure(new Constraints(0, size.Width, size.Height, size.Height));
+        PanelWidth = panel.Width;
+        children[1].Place((Math.Max(0, Progress.Value) - 1) * panel.Width, 0);
         return size;
     }
 }

@@ -60,7 +60,7 @@ sealed partial class Gallery : Component
         new("slider", "Sliders", "Selection", "Choose a continuous value, discrete value or range.", () => Icons.Tune, () => new SlidersPage()),
         new("fields", "Text fields", "Text and search", "Filled and outlined editors with floating labels, supporting text and an exposed dropdown select.", () => Icons.TextFields, () => new FieldsPage()),
         new("search", "Search bar", "Text and search", "A docked search field with keyboard-navigable suggestions.", () => Icons.Search, () => new SearchPage()),
-        new("rail", "Navigation rail", "Navigation", "Collapsed, animated and expanded rails, plus a modal expanded rail.", () => Icons.Menu, () => new RailPage(), "modal expanded rail escape focus"),
+        new("rail", "Navigation rail", "Navigation", "Collapsed, animated, expanded and baseline rails, plus both modal rails.", () => Icons.Menu, () => new RailPage(), "modal expanded rail escape focus"),
         new("navigation-bar", "Navigation bar", "Navigation", "Standard and short bars with keyboard selection, external state, and responsive arrangements.", () => Icons.Tab, () => new NavigationBarPage(), "bottom navigation equal weight centered top start rtl selection indicator"),
         new("navigation-drawer", "Navigation drawer", "Navigation", "Permanent, dismissible and modal drawers with selection and dismissal.", () => Icons.Menu, () => new NavigationDrawerPage(), "modal permanent dismissible scrim escape focus overlay"),
         new("scaffold", "Scaffold", "Navigation", "An app bar, content, a bottom bar, a floating action button and a snackbar placed over them.", () => Icons.Dashboard, () => new ScaffoldPage(), "scaffold app bar bottom bar fab snackbar layout"),

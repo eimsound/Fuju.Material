@@ -43,8 +43,9 @@ public static partial class MaterialUI
         MaterialNavigationRailEntry[] entries,
         float expandedWidth = MaterialNavigationRail.ExpandedWidth,
         string accessibleName = "Primary navigation",
-        bool? rightToLeft = null) =>
-        MaterialNavigationRail.ShowModal(host, selectedIndex, onSelected, entries, expandedWidth, accessibleName, rightToLeft);
+        bool? rightToLeft = null,
+        Node? header = null) =>
+        MaterialNavigationRail.ShowModal(host, selectedIndex, onSelected, entries, expandedWidth, accessibleName, rightToLeft, header);
 
     /// <summary>
     /// Builds the reference's wide navigation rail: its container and its children follow
@@ -71,6 +72,49 @@ public static partial class MaterialUI
         string accessibleName = "Primary navigation",
         ColorToken? containerColor = null) =>
         MaterialNavigationRail.Wide(state, selectedIndex, onSelected, entries, expandedWidth, header, footer, accessibleName, containerColor);
+
+    /// <summary>
+    /// Builds the reference's <c>ModalWideNavigationRail</c> as it is by default (<c>hideOnCollapse = false</c>): a
+    /// collapsed rail that keeps its place in the layout, and, while <paramref name="state"/> is expanded, a modal
+    /// expanded rail over a scrim that grows out of it. <see cref="ModalNavigationRail"/> is the form that hides when
+    /// collapsed.
+    /// </summary>
+    /// <param name="state">The rail's expand and collapse; the scrim and <c>Escape</c> collapse it.</param>
+    /// <param name="selectedIndex">The selected destination; tracked.</param>
+    /// <param name="onSelected">Runs with the index of a destination the reader chose.</param>
+    /// <param name="entries">The destinations; group headings are not shown.</param>
+    /// <param name="expandedWidth">The expanded rail's minimum width, from 220 to 360 logical pixels.</param>
+    /// <param name="header">
+    /// Builds the content above the destinations, such as a menu button; it is called once for the collapsed rail and
+    /// once for each modal one, as the reference composes its header in both.
+    /// </param>
+    /// <param name="accessibleName">The navigation's name.</param>
+    public static Node ModalWideNavigationRail(
+        MaterialWideNavigationRailState state,
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        MaterialNavigationRailEntry[] entries,
+        float expandedWidth = MaterialNavigationRail.ExpandedWidth,
+        Func<Node>? header = null,
+        string accessibleName = "Primary navigation") =>
+        MaterialModalWideNavigationRail.Create(state, selectedIndex, onSelected, entries, expandedWidth, header, accessibleName);
+
+    /// <summary>
+    /// Builds the reference's baseline <c>NavigationRail</c>: 80 logical pixels wide, each destination a top icon over
+    /// its label, under an optional header such as a floating action button or a logo.
+    /// </summary>
+    /// <param name="selectedIndex">The selected destination; tracked.</param>
+    /// <param name="onSelected">Runs with the index of a destination the reader chose.</param>
+    /// <param name="entries">The destinations, typically three to seven; group headings are not shown.</param>
+    /// <param name="header">Optional content above the destinations.</param>
+    /// <param name="accessibleName">The navigation's name.</param>
+    public static Node BaselineNavigationRail(
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        MaterialNavigationRailEntry[] entries,
+        Node? header = null,
+        string accessibleName = "Primary navigation") =>
+        MaterialBaselineNavigationRail.Create(selectedIndex, onSelected, entries, header, accessibleName);
 
     /// <summary>Builds a rail whose width follows the supplied expanded state without rebuilding its destinations.</summary>
     public static Node AnimatedNavigationRail(

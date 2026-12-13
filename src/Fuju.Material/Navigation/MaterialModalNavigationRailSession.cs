@@ -8,7 +8,14 @@ using static Fuju.UI;
 
 namespace Fuju.Material;
 
-/// <summary>Controls a modal expanded navigation rail.</summary>
+/// <summary>Controls a modal expanded navigation rail: the reference's ModalWideNavigationRail with hideOnCollapse.</summary>
+/// <remarks>
+/// Source: WideNavigationRail.kt, ModalWideNavigationRail and ModalWideNavigationRailContent: one Surface in the modal
+/// container colour and shape slides in from the start edge over a scrim described as "Close rail"; a drag on the rail
+/// moves it and a release sends it to the nearer anchor (positionalThreshold, half the distance) on the state's
+/// DefaultSpatial spec; the scrim fades on DefaultEffects. Ours: the reference also settles by release velocity, which
+/// Fuju's drag does not report.
+/// </remarks>
 public sealed class MaterialModalNavigationRailSession : IDisposable
 {
     private readonly WindowHost _host;
@@ -16,6 +23,8 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
     private readonly Node? _returnFocus;
     private bool _closed, _closing;
     private int _generation;
+    private float _dragBase, _dragOrigin;
+    private bool _dragging;
     private MaterialModalNavigationRailSession(WindowHost host, ModalRailOverlay overlay)
     { _host = host; _overlay = overlay; _returnFocus = host.FocusedNode ?? host.LastFocused; }
     /// <summary>Whether the modal rail accepts interaction. Returns false as soon as dismissal starts and remains false after dismissal completes.</summary>
@@ -34,6 +43,9 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
     }
     private async Task FinishClose(int generation)
     {
+        // Source: ModalWideNavigationRail: modalState.collapse() on modalStateAnimationSpec (DefaultSpatial), and the
+        // scrim's alpha to 0 on DefaultEffects.
+        _ = _overlay.ScrimAlpha.AnimateTo(0, MaterialMotion.EffectsDefault);
         bool finished = await _overlay.Progress.AnimateTo(0, MaterialMotion.SpatialDefault);
         if (finished)
         {
@@ -65,11 +77,20 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
             return;
         }
         _generation++; _closing = false;
+        Open();
+    }
+    private void Open()
+    {
         if (_host.Clock.ReducesMotion)
         {
             _overlay.Progress.SnapTo(1);
+            _overlay.ScrimAlpha.SnapTo(1);
+            return;
         }
-        else _ = _overlay.Progress.AnimateTo(1, MaterialMotion.SpatialDefault);
+        // Source: ModalWideNavigationRail: modalState.expand() on modalStateAnimationSpec (DefaultSpatial), and the
+        // scrim's alpha to 1 on DefaultEffects.
+        _ = _overlay.Progress.AnimateTo(1, MaterialMotion.SpatialDefault);
+        _ = _overlay.ScrimAlpha.AnimateTo(1, MaterialMotion.EffectsDefault);
     }
     /// <inheritdoc/>
     public void Dispose()
@@ -85,34 +106,90 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
             _returnFocus.Focus();
         }
     }
+
+    /// <summary>One step of a drag on the rail: it follows the pointer between its anchors.</summary>
+    private void OnDrag(DragEventArgs e)
+    {
+        if (_closed)
+            return;
+        if (e.Phase == DragPhase.Started)
+        {
+            if (_closing)
+                return;
+            _dragging = true;
+            _overlay.Progress.Stop();
+            _dragBase = Math.Clamp(_overlay.Progress.Value, 0, 1);
+            _dragOrigin = e.Total.X;
+            return;
+        }
+
+        if (!_dragging)
+            return;
+        if (e.Phase == DragPhase.Moved)
+        {
+            // x is physical: it grows towards the end only in left-to-right layout.
+            float moved = e.Total.X - _dragOrigin;
+            float towardsEnd = _overlay.IsRightToLeft ? -moved : moved;
+            _overlay.Progress.SnapTo(Math.Clamp(_dragBase + (towardsEnd / Math.Max(1, _overlay.PanelWidth)), 0, 1));
+            return;
+        }
+
+        _dragging = false;
+        // Source: ModalWideNavigationRailContent, AnchoredDraggableDefaults.flingBehavior(positionalThreshold =
+        // { distance -> distance * 0.5f }): the nearer anchor; a cancelled drag stays open.
+        if (e.Phase == DragPhase.Ended && _overlay.Progress.Value < 0.5f)
+            Close();
+        else
+            Open();
+    }
+
     internal static MaterialModalNavigationRailSession Show(WindowHost host, Func<int> selected, Action<int> select,
-        MaterialNavigationRailEntry[] entries, float width, string name, bool? rightToLeft)
+        MaterialNavigationRailEntry[] entries, float width, string name, bool? rightToLeft, Node? header = null)
     {
         ArgumentNullException.ThrowIfNull(host);
-        Node rail = MaterialNavigationRail.Create(selected, select, entries, MaterialNavigationRailMode.Expanded, width, accessibleName: name);
-        MaterialModalNavigationRailSession? session = null;
-        Node scrim = Stack().Background(MaterialColors.Scrim).Opacity(MaterialColors.ScrimOpacity).Clickable(() => session?.Close())
-            .Focusable(false).TabStop(false).AccessibilityHidden()
-            .TestId("material-modal-navigation-rail-scrim");
-        Node close = Stack(Text("Close").TextStyle(MaterialTypography.LabelLarge)).MinHeight(48).Padding(new Insets(16, 8))
-            .Clickable(() => session?.Close()).Focusable().Role(SemanticRole.Button).AccessibleName("Close navigation");
-        ColumnLayout panel = Column(close, rail.Grow()).AlignItems(Align.Stretch).Background(MaterialColors.SurfaceContainerLow)
-            .Width(Math.Clamp(width, MaterialNavigationRail.ExpandedWidth, MaterialNavigationRail.ExpandedMaximumWidth))
+        var destinations = new List<Node>();
+        // Source: ModalWideNavigationRailContent: the rail is the one Surface, colors.modalContainerColor in
+        // modalExpandedShape; there is no row above its destinations.
+        Node rail = MaterialNavigationRail.CreateModalPanel(selected, select, entries, width, header, name, destinations)
             .TestId("material-modal-navigation-rail-panel");
-        var overlay = new ModalRailOverlay(scrim, panel, host, Math.Clamp(width, MaterialNavigationRail.ExpandedWidth,
-            MaterialNavigationRail.ExpandedMaximumWidth), rightToLeft);
+        MaterialModalNavigationRailSession? session = null;
+        // Source: Scrim(contentDescription = getString(Strings.CloseRail), onClick = animateToDismiss): a pointer and
+        // assistive-technology action, not a focus stop.
+        Node scrim = Stack().Background(MaterialColors.Scrim).Clickable(() => session?.Close())
+            .Focusable(false).TabStop(false).Role(SemanticRole.Button).AccessibleName("Close rail")
+            .TestId("material-modal-navigation-rail-scrim");
+        var overlay = new ModalRailOverlay(scrim, rail, host, rightToLeft);
         overlay.FocusScope(contain: true).Role(SemanticRole.Dialog).Semantics(s => s.Name(name).Modal(true));
+        // Ours: the reference collapses on Escape's release (KeyEventType.KeyUp); a desktop window acts on the press.
         void KeyDown(KeyEventArgs e) { if (e.Kind == KeyEventKind.Down && e.Key.Named == NamedKey.Escape) { session?.Close(); e.Handled = true; } }
         overlay.OnControlKeyDown(KeyDown, first: true);
+        // Ours: with no destination to hold focus, the overlay itself does, so Escape still reaches it.
+        if (!entries.Any(static entry => entry is { IsHeading: false, IsEnabled: true }))
+            overlay.Focusable();
         session = new MaterialModalNavigationRailSession(host, overlay);
+        // Source: anchoredDraggable(enabled = gesturesEnabled) on the rail's Surface; gestures are enabled for the form
+        // that hides when collapsed.
+        rail.Draggable(session.OnDrag, MaterialNavigationDrawerStyles.DragSlop);
         host.ShowOverlay(overlay, modal: true);
-        if (host.Clock.ReducesMotion)
+        session.Open();
+        // Ours: focus goes to the selected destination, as an opened drawer's does.
+        int at = Reactive.Untracked(selected);
+        int enabledIndex = 0;
+        Node? target = null, first = null;
+        foreach (MaterialNavigationRailEntry entry in entries)
         {
-            overlay.Progress.SnapTo(1);
+            if (entry.IsHeading)
+                continue;
+            Node node = destinations[enabledIndex];
+            if (entry.IsEnabled)
+            {
+                first ??= node;
+                if (enabledIndex == at)
+                    target = node;
+            }
+            enabledIndex++;
         }
-        else _ = overlay.Progress.AnimateTo(1, MaterialMotion.SpatialDefault);
-        close.Focus();
+        ((target ?? first) ?? overlay).Focus();
         return session;
     }
 }
-
