@@ -29,6 +29,7 @@ public sealed class MaterialProgressNode : Node, IAnimator
     private readonly bool _wavy;
     private readonly MaterialProgressPainter _painter = new();
     private readonly Animated<float>? _waveAmplitude;
+    private float _amplitudeShown;
     private AnimationClock? _clock;
     private long _start = -1;
     private long _now;
@@ -52,7 +53,12 @@ public sealed class MaterialProgressNode : Node, IAnimator
         {
             _waveAmplitude = Animated.Create(WaveAmplitudeTarget(0));
             Binding<float>.Start(this, () => _waveAmplitude.Value,
-                static (node, _) => ((MaterialProgressNode)node).InvalidatePaint());
+                static (node, value) =>
+                {
+                    MaterialProgressNode self = (MaterialProgressNode)node;
+                    self._amplitudeShown = value;
+                    self.InvalidatePaint();
+                });
         }
 
         if (progress is not null)
@@ -335,7 +341,10 @@ public sealed class MaterialProgressNode : Node, IAnimator
         InvalidateSemantics();
     }
 
-    private bool ShouldAnimate => IsIndeterminate || (_wavy && _shown > 0.1 && _shown < 0.95);
+    // Source: internal/LinearWavyProgressModifiers.kt, updateOffsetAnimation: the wave's offset always runs, and is
+    // drawn while the amplitude is above zero, so the wave keeps moving while its amplitude falls.
+    private bool ShouldAnimate => IsIndeterminate || (_wavy && (WaveAmplitudeTarget(_shown) > 0 ||
+        _amplitudeShown > 0));
 
     private static float WaveAmplitudeTarget(double progress) => progress > 0.1 && progress < 0.95 ? 1 : 0;
 

@@ -552,4 +552,167 @@ public sealed class MaterialProgressTests
 
         Assert.AreEqual(8, painted, "and it paints those 8 pixels across, not the default 4");
     }
+
+    private static bool Is(Pixel pixel, Color color) => Pixel.Distance(pixel, Pixel.Of(color)) <= 12;
+
+    private static bool InColumn(Image image, Rect bounds, int x, Color color)
+    {
+        for (int y = (int)bounds.Y; y < (int)MathF.Ceiling(bounds.Bottom); y++)
+        {
+            if (Is(image[x, y], color))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    [TestMethod]
+    public void AnIndeterminateLinesTrackLeavesAGapAroundTheActiveLine()
+    {
+        // Source: ProgressIndicator.kt, the indeterminate LinearProgressIndicator's canvas: the track starts a gap
+        // after the first line's head. 600 ms in, only the first line is out.
+        foreach (bool wavy in new[] { false, true })
+        {
+            MaterialProgressNode node = null!;
+            using var ui = UITest.Mount(
+                () => Column(node = wavy ? MaterialUI.WavyLinearProgress() : MaterialUI.LinearProgress())
+                    .Theme(MaterialTheme.Light),
+                new Size(300, 40));
+            ui.RunUntilIdle();
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+            Rect bounds = UITest.BoundsOf(node);
+            Image image = ui.Capture();
+            Color primary = MaterialTheme.Light.Get(MaterialColors.Primary);
+            Color track = MaterialTheme.Light.Get(MaterialColors.SecondaryContainer);
+            int head = -1;
+            for (int x = (int)bounds.X; x < (int)bounds.Right; x++)
+            {
+                if (InColumn(image, bounds, x, primary))
+                {
+                    head = x;
+                }
+            }
+
+            Assert.IsGreaterThan((int)bounds.X + 10, head, $"the first line is out (wavy {wavy})");
+            Assert.IsLessThan((int)bounds.Right - 30, head);
+            Assert.IsFalse(InColumn(image, bounds, head + 3, track), $"the gap after the head is empty (wavy {wavy})");
+            Assert.IsTrue(InColumn(image, bounds, head + 12, track), $"the track goes on after the gap (wavy {wavy})");
+            Assert.IsTrue(InColumn(image, bounds, (int)bounds.Right - 6, track), $"to the end (wavy {wavy})");
+        }
+    }
+
+    [TestMethod]
+    public void ALinearIndicatorsRoundCapsStayInsideItsWidth()
+    {
+        // Source: ProgressIndicator.kt, drawLinearIndicator: the ends are coerced into half a stroke from each side.
+        MaterialProgressNode half = null!, speck = null!;
+        using var ui = UITest.Mount(
+            () => Column(
+                half = MaterialUI.LinearProgress(static () => 0.5),
+                speck = MaterialUI.LinearProgress(static () => 0.004)).Gap(8).Theme(MaterialTheme.Light),
+            new Size(300, 60));
+        ui.RunUntilIdle();
+        Image image = ui.Capture();
+        Color primary = MaterialTheme.Light.Get(MaterialColors.Primary);
+        Rect bounds = UITest.BoundsOf(half);
+        Assert.IsTrue(Is(image[(int)bounds.X + 2, (int)bounds.Y + 2], primary), "the line starts at the edge");
+        Assert.IsFalse(Is(image[(int)bounds.X, (int)bounds.Y], primary), "with a whole round cap, not a cut one");
+        Rect dot = UITest.BoundsOf(speck);
+        Assert.IsTrue(Is(image[(int)dot.X + 1, (int)dot.Y + 1], primary) ||
+            Is(image[(int)dot.X + 2, (int)dot.Y + 2], primary), "the smallest progress is a dot");
+    }
+
+    [TestMethod]
+    public void TheIndeterminateCircleRunsTheKeyframesAsComposeDoes()
+    {
+        // Source: ProgressIndicator.kt, circularIndeterminateProgressAnimationSpec and
+        // circularIndeterminateRotationAnimationSpec, with animation-core's rule that `using` eases the interval
+        // that starts at its keyframe: the sweep grows linearly and shrinks on the standard curve, and the
+        // quarter turns are linear.
+        MaterialProgressNode node = null!;
+        using var ui = UITest.Mount(
+            () => Column(node = MaterialUI.CircularProgress()).Theme(MaterialTheme.Light), new Size(100, 100));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(134));
+        // 150 ms: 1080 * 150 / 6000 = 27 of global rotation and half of a linear quarter turn.
+        Assert.AreEqual(72, StartAngle(node), 2.5f);
+
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1350));
+        float Fraction() => Diagnostic<float>(node, "LastCircularProgressLength") /
+            Diagnostic<float>(node, "LastCircularProgressContourLength");
+        Assert.AreEqual(.1f + (.77f * .5f), Fraction(), .01f, "half of the way up at 1500 ms");
+
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(3000));
+        float standard = Easing.CubicBezier(.2f, 0, 0, 1).Evaluate(.5f);
+        Assert.AreEqual(.87f - (.77f * standard), Fraction(), .01f, "most of the way down at 4500 ms");
+        Assert.IsLessThan(.3f, Fraction());
+    }
+
+    [TestMethod]
+    public void TheCircularGapIsMeasuredOnTheIndicatorsFullSize()
+    {
+        // Source: ProgressIndicator.kt, CircularProgressIndicator: (gap + stroke) / (PI * size.width) * 360.
+        MaterialProgressNode node = null!;
+        using var ui = UITest.Mount(
+            () => Column(node = MaterialUI.CircularProgress(static () => 0.5)).Theme(MaterialTheme.Light),
+            new Size(100, 100));
+        ui.RunUntilIdle();
+        _ = ui.Capture();
+        Assert.AreEqual(8 / (MathF.PI * 40) * 360, Diagnostic<float>(node, "LastCircularGapSweep"), .05f);
+        Assert.AreEqual(270 + 180 + 22.92f - 360, Diagnostic<float>(node, "LastCircularTrackStartAngle"), .1f);
+    }
+
+    [TestMethod]
+    public void AWavyLinesStopSitsAtTheEndAndItsGapOpensWithTheProgress()
+    {
+        MaterialProgressNode node = null!, start = null!;
+        using var ui = UITest.Mount(
+            () => Column(
+                node = MaterialUI.WavyLinearProgress(static () => 0.4),
+                start = MaterialUI.WavyLinearProgress(static () => 0.01)).Gap(8).Theme(MaterialTheme.Light),
+            new Size(300, 60));
+        ui.RunUntilIdle();
+        Image image = ui.Capture();
+        Color primary = MaterialTheme.Light.Get(MaterialColors.Primary);
+        Color track = MaterialTheme.Light.Get(MaterialColors.SecondaryContainer);
+        Rect bounds = UITest.BoundsOf(node);
+        int y = (int)(bounds.Y + (bounds.Height / 2));
+        // Source: internal/LinearWavyProgressModifiers.kt, drawStopIndicator: a stop as wide as the stroke has no
+        // offset from the end.
+        Assert.IsTrue(Is(image[(int)bounds.Right - 2, y], primary), "the stop reaches the end of the track");
+
+        // Source: LinearProgressDrawingCache.updateDrawPaths: at 2.4 of progress the gap is 0.4, not the whole 4,
+        // so the track's line starts 6.8 in and its cap 4.8 in.
+        Rect small = UITest.BoundsOf(start);
+        int smallY = (int)(small.Y + (small.Height / 2));
+        Assert.IsTrue(Is(image[(int)small.X + 7, smallY], track), "the gap is still opening");
+    }
+
+    [TestMethod]
+    public void TheWaveKeepsMovingWhileItsAmplitudeFalls()
+    {
+        // Source: internal/LinearWavyProgressModifiers.kt and CircularWavyProgressModifiers.kt, updateOffsetAnimation:
+        // the wave's offset runs on while the amplitude animates to zero.
+        var model = new Model { Progress = 0.5 };
+        MaterialProgressNode node = null!;
+        using var ui = UITest.Mount(
+            () => Column(node = MaterialUI.WavyCircularProgress(() => model.Progress)).Theme(MaterialTheme.Light),
+            new Size(100, 100));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+        model.Progress = 0.97;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        _ = ui.Capture();
+        float first = Diagnostic<float>(node, "LastCircularWaveShiftDegrees");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(120));
+        _ = ui.Capture();
+        float second = Diagnostic<float>(node, "LastCircularWaveShiftDegrees");
+        Assert.IsGreaterThan(0f, CurrentAmplitude(node), "the amplitude is on its way down");
+        Assert.AreNotEqual(first, second, .5f, "the wave has moved on");
+    }
 }

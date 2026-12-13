@@ -77,9 +77,8 @@ internal sealed class MaterialProgressPainter
     private const int SecondDuration = 850; // Source: ProgressIndicator.kt, SecondLineHeadDuration and SecondLineTailDuration.
     // Source: androidx.compose.material3 1.5.0 MotionTokens.EasingEmphasizedAccelerateCubicBezier.
     private static readonly Easing IndeterminateEasing = Easing.CubicBezier(0.3f, 0, 0.8f, 0.15f);
-    // Source: MotionTokens.EasingEmphasizedDecelerateCubicBezier and EasingStandardCubicBezier.
-    private static readonly Easing CircularRotationEasing = Easing.CubicBezier(0.05f, 0.7f, 0.1f, 1);
-    private static readonly Easing CircularProgressEasing = Easing.CubicBezier(0.2f, 0, 0, 1); // Source: MotionTokens.EasingStandardCubicBezier.
+    // Source: ProgressIndicator.kt, CircularProgressEasing = MotionTokens.EasingStandardCubicBezier.
+    private static readonly Easing CircularProgressEasing = Easing.CubicBezier(0.2f, 0, 0, 1);
 
     // A bounded 128-segment PathMeasure approximation, as the reference's own contour cache.
     private const int CircularSampleCapacity = 2048;
@@ -111,7 +110,6 @@ internal sealed class MaterialProgressPainter
     private float StopSize => _state.StopSize;
     private float AmplitudeScale => _state.AmplitudeScale;
     private bool TrackVisible => _state.TrackVisible;
-    private float CapGap => Gap + (Cap == StrokeCap.Butt ? 0 : Thickness);
 
     /// <summary>The contour points the last wavy circle measured, for tests and diagnostics.</summary>
     internal Point[] CircularSamples => _circularSamples.AsSpan(0, _circularSampleCount).ToArray();
@@ -155,38 +153,87 @@ internal sealed class MaterialProgressPainter
     private void PaintFlatLine(PaintContext context, Color active, Color track, Color stop, float width, float height)
     {
         float y = height / 2;
+        // Source: ProgressIndicator.kt, LinearProgressIndicator: adjustedGapSize. The source's stroke is the height
+        // of its canvas; a stroke taller than the line is long draws with butt caps and takes no room for them.
+        bool caps = Cap != StrokeCap.Butt && Thickness <= width;
+        float gapFraction = (caps ? Gap + Thickness : Gap) / width;
         if (!Indeterminate)
         {
-            float end = (float)(Shown * width);
-            float gap = MathF.Min(end, CapGap) / width;
-            if (TrackVisible)
+            float progress = (float)Shown;
+            float trackStart = progress + MathF.Min(progress, gapFraction);
+            if (TrackVisible && trackStart <= 1)
             {
-                DrawSegment(context, track, MathF.Min(1, (float)Shown + gap), 1, y, width);
+                DrawLinear(context, track, trackStart, 1, y, width, caps);
             }
-            if (end > 0)
-            {
-                float start = RightToLeft ? width - end : 0;
-                StrokePath(context, start, start + end, y, active, Thickness);
-            }
+
+            DrawLinear(context, active, 0, progress, y, width, caps);
             DrawStop(context, stop, width, height);
             return;
         }
 
+        // Source: ProgressIndicator.kt, the indeterminate LinearProgressIndicator's canvas: the track runs from the
+        // first line's head to the end, between the second line's head and the first line's tail, and from the
+        // start to the second line's tail. The second line trails the first.
         (float firstTail, float firstHead, float secondTail, float secondHead) = IndeterminateLineKeyframes();
-        if (TrackVisible)
+        if (TrackVisible && firstHead < 1 - gapFraction)
         {
-            float gapFraction = CapGap / width;
-            DrawSegment(context, track, 0, MathF.Max(0, firstTail - gapFraction), y, width);
-            DrawSegment(context, track, MathF.Min(1, firstHead + gapFraction), MathF.Max(0, secondTail - gapFraction), y, width);
-            DrawSegment(context, track, MathF.Min(1, secondHead + gapFraction), 1, y, width);
+            DrawLinear(context, track, firstHead > 0 ? firstHead + gapFraction : 0, 1, y, width, caps);
         }
-        DrawSegment(context, active, firstTail, firstHead, y, width);
-        DrawSegment(context, active, secondTail, secondHead, y, width);
+
+        if (firstHead - firstTail > 0)
+        {
+            DrawLinear(context, active, firstHead, firstTail, y, width, caps);
+        }
+
+        if (TrackVisible && firstTail > gapFraction)
+        {
+            DrawLinear(context, track, secondHead > 0 ? secondHead + gapFraction : 0,
+                firstTail < 1 ? firstTail - gapFraction : 1, y, width, caps);
+        }
+
+        if (secondHead - secondTail > 0)
+        {
+            DrawLinear(context, active, secondHead, secondTail, y, width, caps);
+        }
+
+        if (TrackVisible && secondTail > gapFraction)
+        {
+            DrawLinear(context, track, 0, secondTail < 1 ? secondTail - gapFraction : 1, y, width, caps);
+        }
+    }
+
+    /// <summary>Draws one piece of a flat line between two fractions of the width.</summary>
+    // Source: ProgressIndicator.kt, drawLinearIndicator: with caps the ends are kept half a stroke inside the
+    // width, so a cap is never cut and the smallest progress is a dot; a piece of no length is not drawn.
+    private void DrawLinear(PaintContext context, Color color, float startFraction, float endFraction, float y,
+        float width, bool caps)
+    {
+        float barStart = (RightToLeft ? 1 - endFraction : startFraction) * width;
+        float barEnd = (RightToLeft ? 1 - startFraction : endFraction) * width;
+        if (!caps)
+        {
+            if (barStart != barEnd)
+            {
+                _path.Clear();
+                _path.MoveTo(barStart, y).LineTo(barEnd, y);
+                context.StrokePath(_path, default, 1, color, Thickness, StrokeJoin.Round, StrokeCap.Butt);
+            }
+
+            return;
+        }
+
+        if (MathF.Abs(endFraction - startFraction) > 0)
+        {
+            float capOffset = Thickness / 2;
+            StrokePath(context, Math.Clamp(barStart, capOffset, width - capOffset),
+                Math.Clamp(barEnd, capOffset, width - capOffset), y, color, Thickness);
+        }
     }
 
     /// <summary>The two active pieces of an indeterminate line, at their head and tail.</summary>
     private (float FirstTail, float FirstHead, float SecondTail, float SecondHead) IndeterminateLineKeyframes()
     {
+        // Ours: with reduced motion the line is one still piece over the middle half; the source keeps animating.
         if (ReduceMotion)
             return (0.25f, 0.75f, 0, 0);
 
@@ -205,60 +252,118 @@ internal sealed class MaterialProgressPainter
         float wavelength = float.IsNaN(_state.WaveLength)
             ? (Indeterminate ? LinearIndeterminateWaveLength : LinearDeterminateWaveLength)
             : _state.WaveLength;
-        float phase = Phase(wavelength);
+        float phase = Indeterminate && ReduceMotion ? 0 : Phase(wavelength);
         float amplitude = LinearWaveAmplitude * (Indeterminate ? 1 : WaveAmplitude) * AmplitudeScale;
         float progress = (float)Shown;
-        float firstTail = 0, firstHead = 0, secondTail = 0, secondHead = 0;
-        // The reference's wavy linear track is a straight stroke; only the active indicator waves.
-        if (Indeterminate)
+        (float firstTail, float firstHead, float secondTail, float secondHead) =
+            Indeterminate ? IndeterminateLineKeyframes() : (0, progress, 0, 0);
+        int pieces = Indeterminate ? 2 : 1;
+
+        // Source: internal/LinearWavyProgressModifiers.kt, LinearProgressDrawingCache.updateFullPaths: the room a
+        // cap takes at each end. The indicator and its track share one stroke width here.
+        float cap = Cap == StrokeCap.Butt || height > width ? 0 : Thickness / 2;
+
+        // Source: LinearProgressDrawingCache.updateDrawPaths. The active pieces go from the start to the end and
+        // the track is drawn between them from the end to the start; only the active indicator waves.
+        float adjustedGap = Gap;
+        bool activeVisible = false;
+        float nextEndTrackOffset = width - cap;
+        Span<float> tails = [0, 0];
+        Span<float> heads = [0, 0];
+        // Each stretch of the source's one track path is stroked as a line of its own.
+        float cursor = nextEndTrackOffset;
+        for (int i = 0; i < pieces; i++)
         {
-            (firstTail, firstHead, secondTail, secondHead) = IndeterminateLineKeyframes();
-            float gap = CapGap / width;
-            if (TrackVisible)
+            float tailFraction = i == 0 ? firstTail : secondTail;
+            float headFraction = i == 0 ? firstHead : secondHead;
+            float barTail = tailFraction * width;
+            float barHead = headFraction * width;
+            if (i == 0)
             {
-                DrawSegment(context, track, 0, MathF.Max(0, firstTail - gap), y, width);
-                DrawSegment(context, track, MathF.Min(1, firstHead + gap), MathF.Max(0, secondTail - gap), y, width);
-                DrawSegment(context, track, MathF.Min(1, secondHead + gap), 1, y, width);
+                // The gap opens as the progress enters the track, once there is room for the caps.
+                adjustedGap = barHead < cap ? 0 : MathF.Min(barHead - cap, Gap);
+                activeVisible = barHead >= cap;
+            }
+
+            float adjustedHead = Math.Clamp(barHead, cap, width - cap);
+            float adjustedTail = Math.Clamp(barTail, cap, width - cap);
+            bool drawn = MathF.Abs(headFraction - tailFraction) > 0;
+            tails[i] = drawn ? adjustedTail : 0;
+            heads[i] = drawn ? adjustedHead : 0;
+            float spacing = activeVisible ? adjustedGap + (cap * 2) : adjustedGap;
+            if (nextEndTrackOffset > adjustedHead + spacing)
+            {
+                float to = MathF.Max(cap, adjustedHead + spacing);
+                TrackLine(context, track, cursor, to, width, y);
+                cursor = to;
+            }
+
+            if (barHead > barTail)
+            {
+                nextEndTrackOffset = MathF.Max(cap, adjustedTail - spacing);
+                cursor = nextEndTrackOffset;
             }
         }
-        else if (TrackVisible)
+
+        if (nextEndTrackOffset > cap)
         {
-            DrawSegment(context, track, progress + (CapGap / width), 1, y, width);
+            TrackLine(context, track, cursor, cap, width, y);
+        }
+
+        for (int i = 0; i < pieces; i++)
+        {
+            if (heads[i] > tails[i])
+            {
+                WavePath(tails[i], heads[i], width, y, amplitude, phase, wavelength, RightToLeft);
+                context.StrokePath(_path, default, 1, active, Thickness, StrokeJoin.Round, Cap);
+            }
         }
 
         if (!Indeterminate)
-        {
-            DrawWavySegment(context, active, 0, progress, width, y, amplitude, phase, wavelength);
-        }
-        else if (ReduceMotion)
-        {
-            DrawWavySegment(context, active, 0.25f, 0.75f, width, y, amplitude, 0, wavelength);
-        }
-        else
-        {
-            DrawWavySegment(context, active, firstTail, firstHead, width, y, amplitude, phase, wavelength);
-            DrawWavySegment(context, active, secondTail, secondHead, width, y, amplitude, phase, wavelength);
-        }
-
-        if (!Indeterminate)
-            DrawWavyStop(context, stop, width, height, progress);
+            DrawWavyStop(context, stop, width, height, progress, cap);
     }
 
-    private void DrawWavySegment(PaintContext context, Color active, float tail, float head, float width, float y,
-        float amplitude, float phase, float wavelength)
+    private void TrackLine(PaintContext context, Color track, float from, float to, float width, float y)
     {
-        if (head <= tail)
-            return;
-        WavePath(width * tail, width * head, width, y, amplitude, phase, wavelength, RightToLeft);
-        context.StrokePath(_path, default, 1, active, Thickness, StrokeJoin.Round, Cap);
+        if (TrackVisible)
+        {
+            StrokePath(context, TrackX(from, width), TrackX(to, width), y, track, Thickness);
+        }
     }
 
-    private void DrawWavyStop(PaintContext context, Color stop, float width, float height, float progress)
+    /// <summary>A distance along a wavy line as an x, from the reading direction's start.</summary>
+    private float TrackX(float distance, float width) => RightToLeft ? width - distance : distance;
+
+    // Source: internal/LinearWavyProgressModifiers.kt, drawStopIndicator: the stop sits at the end of the track,
+    // a quarter of the stroke in when it is smaller than the stroke, and shrinks as the progress reaches it.
+    private void DrawWavyStop(PaintContext context, Color stop, float width, float height, float progress, float cap)
     {
-        float stopSize = MathF.Min(MathF.Min(StopSize, Thickness), width * (1 - progress));
+        float stopSize = MathF.Min(Thickness, StopSize);
+        float xOffset = stopSize == Thickness ? 0 : Thickness / 4;
+        float x = width - stopSize - xOffset;
+        float progressX = (width * progress) + cap;
+        if (x <= progressX)
+        {
+            stopSize = MathF.Max(0, stopSize - (progressX - x));
+            x = progressX;
+        }
+
         if (stopSize <= 0)
             return;
-        DrawStopShape(context, stop, width, height, stopSize);
+        if (RightToLeft)
+        {
+            x = width - x - stopSize;
+        }
+
+        if (Cap == StrokeCap.Round)
+        {
+            _path.Clear();
+            _path.AddCircle(new Point(x + (stopSize / 2), height / 2), stopSize / 2);
+            context.FillPath(_path, default, 1, stop);
+            return;
+        }
+
+        context.FillQuad(new Rect(x, (height - stopSize) / 2, stopSize, stopSize), stop, default, default, default);
     }
 
     /// <summary>Draws the linear stop mark: a dot for a round cap, a square for the other caps.</summary>
@@ -340,6 +445,19 @@ internal sealed class MaterialProgressPainter
         float trackStartAngle = (activeEndAngle + endGapAngle) % 360;
         float trackEndAngle = (activeStartAngle - startGapAngle + 360) % 360;
         float trackSweep = (trackEndAngle - trackStartAngle + 360) % 360;
+        if (!Wavy)
+        {
+            // Source: ProgressIndicator.kt, CircularProgressIndicator: the gap is an angle measured on the circle
+            // of the indicator's full size, `(gap + stroke) / (PI * size.width) * 360`, and never more than the
+            // sweep itself.
+            float adjustedGap = Cap == StrokeCap.Butt || height > width ? Gap : Gap + stroke;
+            float gapSizeSweep = adjustedGap / (MathF.PI * width) * 360;
+            gapSweep = MathF.Min(sweep, gapSizeSweep);
+            trackStartAngle = Wrap(start + sweep + gapSweep);
+            trackSweep = MathF.Max(0, 360 - sweep - (gapSweep * 2));
+            trackEndAngle = Wrap(trackStartAngle + trackSweep);
+        }
+
         LastCircularTrackGapLength = trackSpacing;
         LastCircularTrackStartDistance = trackStartDistance;
         LastCircularTrackEndDistance = trackEndDistance;
@@ -585,11 +703,18 @@ internal sealed class MaterialProgressPainter
         // The reference's indeterminate arc starts at 3 o'clock (its drawArc startAngle is 0); only the
         // determinate indicator starts at 12 o'clock.
         start = ReduceMotion ? 0 : (phase * 1080) + CircularAdditionalRotation(time);
+        // Source: ProgressIndicator.kt, circularIndeterminateProgressAnimationSpec:
+        // `CircularIndeterminateMaxProgress at 3000 using CircularProgressEasing`. A keyframe's easing is "for the
+        // interval started with the just provided timestamp" (animation-core AnimationSpec.kt, KeyframesSpecBaseConfig
+        // .using; VectorizedKeyframesSpec.getEasedTimeFromIndex reads `keyframes[timeMin]?.easing ?: defaultEasing`,
+        // and the default is LinearEasing). So the sweep grows linearly and shrinks on the standard curve.
+        // Ours: with reduced motion the arc is a still 0.35 of the circle; the source keeps animating.
         float progress = ReduceMotion
             ? 0.35f
             : time < CircularCycle / 2
-                ? 0.1f + (0.77f * CircularProgressEasing.Evaluate(time / (float)(CircularCycle / 2)))
-                : 0.87f - (0.77f * ((time - (CircularCycle / 2)) / (float)(CircularCycle / 2)));
+                ? 0.1f + (0.77f * (time / (float)(CircularCycle / 2)))
+                : 0.87f - (0.77f * CircularProgressEasing.Evaluate(
+                    (time - (CircularCycle / 2)) / (float)(CircularCycle / 2)));
         return progress * 360;
     }
 
@@ -615,17 +740,13 @@ internal sealed class MaterialProgressPainter
         const long rotationDelay = 1500 * TimeSpan.TicksPerMillisecond; // Source: ProgressIndicator.kt, CircularAnimationAdditionalRotationDelay.
         long within = time % rotationDelay;
         int turn = (int)(time / rotationDelay);
-        float part = within < rotationDuration ? CircularRotationEasing.Evaluate(within / (float)rotationDuration) : 1;
+        // Source: ProgressIndicator.kt, circularIndeterminateRotationAnimationSpec: `90f at 300 using
+        // EasingEmphasizedDecelerateCubicBezier` puts that curve on the interval that starts at 300 ms, which holds
+        // at 90, and names no curve for the others. Every quarter turn therefore runs on the keyframes' default,
+        // LinearEasing (animation-core VectorizedKeyframesSpec.getEasedTimeFromIndex), and the emphasized curve
+        // has no effect on what is drawn.
+        float part = within < rotationDuration ? within / (float)rotationDuration : 1;
         return (turn * 90) + (part * 90);
-    }
-
-    private void DrawSegment(PaintContext context, Color color, float tail, float head, float y, float width)
-    {
-        if (head <= tail)
-            return;
-        float left = RightToLeft ? 1 - head : tail;
-        float right = RightToLeft ? 1 - tail : head;
-        StrokePath(context, left * width, right * width, y, color, Thickness);
     }
 
     private void WavePath(float start, float end, float width, float centerY, float amplitude, float phase,
