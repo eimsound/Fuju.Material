@@ -30,8 +30,12 @@ internal static class MaterialCardStyles
     private static readonly Elevation NoElevation = default;
 
     // Source: androidx.compose.material3 1.5.0, internal/Elevation.kt: 120 ms incoming FastOutSlowIn, 150 ms outgoing.
+    // Ours: leaving hover runs on the 150 ms too, where HoveredOutgoingSpec is 120 ms: a Fuju style picks its transition
+    // by the state entered, and the resting state is entered from hover and from press alike.
     private static readonly Motion ElevationIn = Motion.Milliseconds(120, MaterialMotion.Legacy); // Source: internal/Elevation.kt, DefaultIncomingSpec.
     private static readonly Motion ElevationOut = Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0, 0.60f, 1)); // Source: internal/Elevation.kt, DefaultOutgoingSpec.
+
+    private static readonly Motion ElevationSnap = Motion.Milliseconds(0, Easing.Linear); // Source: Card.kt, animatable.snapTo(target) for a disabled card.
 
     /// <summary>Applies the disabled content alpha within the card while leaving its container fully opaque.</summary>
     internal static Style Content => s_content ??= Freeze(new Style()
@@ -86,7 +90,8 @@ internal static class MaterialCardStyles
 
         if (clickable)
         {
-            style.Disabled(s => s.Shadow(levels.Disabled))
+            // Source: Card.kt CardElevation.animateElevation: "No transition when moving to a disabled state", snapTo.
+            style.Disabled(s => s.Shadow(levels.Disabled).Transition(StyleProperties.Shadow, ElevationSnap))
                 .Transition(StyleProperties.Shadow, ElevationOut)
                 .Hover(s => s.Shadow(levels.Hovered).Transition(StyleProperties.Shadow, ElevationIn))
                 .Pressed(s => s.Shadow(levels.Pressed).Transition(StyleProperties.Shadow, ElevationIn));

@@ -227,6 +227,25 @@ public sealed class MaterialCardTests
     }
 
     [TestMethod]
+    public void AHoveredCardThatIsDisabledDropsToItsDisabledLevelAtOnce()
+    {
+        // Source: Card.kt CardElevation.animateElevation: "No transition when moving to a disabled state".
+        var enabled = new Signal<bool>(true);
+        Node card = MaterialUI.ElevatedCard(Stack().Width(100).Height(60), Noop, "Open");
+        using var ui = UITest.Mount(
+            () => Column(Stack(card).Enabled(() => enabled.Value)).Padding(20).Theme(MaterialTheme.Light),
+            new Size(180, 120));
+        float resting = ShadowSigma(ui);
+        ui.Hover(card);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(200));
+        Assert.IsGreaterThan(resting, ShadowSigma(ui), "hover raises the card");
+
+        enabled.Value = false;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(resting, ShadowSigma(ui), 0.001f, "the disabled level, which is the resting one, with no transition");
+    }
+
+    [TestMethod]
     public void AnOutlinedCardKeepsItsLevelOnHoverAndADisabledElevatedCardKeepsLevelOne()
     {
         // CardDefaults.outlinedCardElevation defaults its hovered level to the resting Level0, and
