@@ -138,6 +138,98 @@ public sealed class MaterialSwipeToDismissBoxTests
         Assert.IsTrue(dismissed.Last);
     }
 
+    [TestMethod]
+    public void ARowMovedBackBeforeItIsReleasedSettlesAsComputeTargetHasIt()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialSwipeToDismissBoxState();
+        var dismissed = new Counter();
+        MaterialSwipeToDismissBoxNode box = null!;
+        using var ui = UITest.Mount(
+            () => box = MaterialUI.SwipeToDismissBox(state, Row(Text("Swipe me")).Padding(16),
+                Stack().Background(MaterialColors.PrimaryContainer), towardsEnd => dismissed.Record(towardsEnd)),
+            new Size(300, 120));
+        ui.RunUntilIdle();
+
+        // Out 220 px and back to 80 px: the last movement is against the reading direction, 220 px from the anchor it
+        // left, so the row goes on that way to the anchor in place although it is still more than 56 px out.
+        ui.Window.Down(new Point(20, 40));
+        for (int x = 40; x <= 240; x += 20)
+            ui.Window.Move(new Point(x, 40));
+        Assert.AreEqual(MaterialSwipeToDismissBoxValue.StartToEnd, state.CurrentValue, "past half way the nearest value is the dismissed one");
+        Assert.AreEqual(MaterialSwipeToDismissBoxValue.StartToEnd, state.TargetValue);
+        Assert.AreEqual(state.Offset / 300f, state.Progress, 0.001f, "the fraction of the way from settled to the target");
+        for (int x = 220; x >= 100; x -= 20)
+            ui.Window.Move(new Point(x, 40));
+        Assert.IsGreaterThan(56f, state.Offset);
+        Assert.AreEqual(MaterialSwipeToDismissBoxValue.Settled, state.CurrentValue, "short of half way the nearest value is the one in place");
+        Assert.AreEqual(1f, state.Progress, 0.001f, "AnchoredDraggableState.progress is 1 while the target is the settled value");
+        ui.Window.Up(new Point(100, 40));
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+
+        Assert.AreEqual(MaterialSwipeToDismissBoxValue.Settled, state.SettledValue);
+        Assert.AreEqual(0f, state.Offset, 1f);
+        Assert.AreEqual(0, dismissed.Count);
+    }
+
+    [TestMethod]
+    public void ADismissedRowIsNotDraggedUntilItIsReset()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialSwipeToDismissBoxState();
+        var dismissed = new Counter();
+        MaterialSwipeToDismissBoxNode box = null!;
+        using var ui = UITest.Mount(
+            () => box = MaterialUI.SwipeToDismissBox(state, Row(Text("Swipe me")).Padding(16).Width(300),
+                Stack().Background(MaterialColors.PrimaryContainer), towardsEnd => dismissed.Record(towardsEnd)),
+            new Size(300, 120));
+        ui.RunUntilIdle();
+        state.Dismiss(MaterialSwipeToDismissBoxValue.EndToStart);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(MaterialSwipeToDismissBoxValue.EndToStart, state.SettledValue);
+
+        // SwipeToDismissBox.kt: anchoredDraggable(enabled = gesturesEnabled && state.settledValue == Settled).
+        ui.Window.Down(new Point(20, 40));
+        for (int x = 40; x <= 280; x += 20)
+            ui.Window.Move(new Point(x, 40));
+        Assert.AreEqual(-300f, state.Offset, 1f, "the dismissed row does not follow the pointer");
+        ui.Window.Up(new Point(280, 40));
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(MaterialSwipeToDismissBoxValue.EndToStart, state.SettledValue);
+        Assert.AreEqual(1, dismissed.Count);
+    }
+
+    [TestMethod]
+    public void SnapToPutsTheRowThereAtOnceWhereDismissAnimates()
+    {
+        var state = new MaterialSwipeToDismissBoxState();
+        var dismissed = new Counter();
+        MaterialSwipeToDismissBoxNode box = null!;
+        using var ui = UITest.Mount(
+            () => box = MaterialUI.SwipeToDismissBox(state, Row(Text("Swipe me")).Padding(16),
+                Stack().Background(MaterialColors.PrimaryContainer), towardsEnd => dismissed.Record(towardsEnd)),
+            new Size(300, 120));
+        ui.RunUntilIdle();
+
+        state.Dismiss(MaterialSwipeToDismissBoxValue.StartToEnd);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Assert.AreEqual(MaterialSwipeToDismissBoxValue.Settled, state.SettledValue, "dismiss animates over the 300 ms tween");
+        Assert.IsTrue(state.Offset is > 0 and < 300, $"and is part of the way after 100 ms, at {state.Offset}");
+        Assert.AreEqual(0, dismissed.Count);
+
+        state.SnapTo(MaterialSwipeToDismissBoxValue.EndToStart);
+        Assert.AreEqual(MaterialSwipeToDismissBoxValue.EndToStart, state.SettledValue, "snapTo sets the state without any animation");
+        Assert.AreEqual(-300f, state.Offset, 0.01f);
+        Assert.AreEqual(1, dismissed.Count, "and the row has come to rest dismissed");
+        Assert.IsFalse(dismissed.Last);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+        Assert.AreEqual(1, dismissed.Count, "the animation it interrupted reports nothing");
+        Assert.AreEqual(-300f, state.Offset, 0.01f);
+    }
+
     /// <summary>Counts dismissals and remembers the last direction a callback carried.</summary>
     private sealed class Counter
     {

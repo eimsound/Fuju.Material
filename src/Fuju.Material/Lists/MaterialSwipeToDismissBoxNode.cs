@@ -11,11 +11,17 @@ namespace Fuju.Material;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The row settles in place, or dismisses in the direction it was swiped: past
-/// <see cref="MaterialSwipeToDismissBoxState.PositionalThreshold"/>, or faster than
-/// <see cref="MaterialSwipeToDismissBoxDefaults.DismissVelocityThreshold"/> whatever the distance. The settle is the
-/// reference's own — AnchoredDraggableDefaults.SnapAnimationSpec's 300 ms tween on the legacy curve — and
-/// <c>onDismiss</c> runs once, when the row has come to rest dismissed.
+/// A released row goes where AnchoredDraggable.kt's <c>computeTarget</c> sends it: on in the direction it was moving
+/// once it is <see cref="MaterialSwipeToDismissBoxState.PositionalThreshold"/> from where that movement started, or
+/// whatever the distance when it moved faster than <see cref="MaterialSwipeToDismissBoxDefaults.DismissVelocityThreshold"/>;
+/// otherwise back. The settle is the reference's own, AnchoredDraggableDefaults.SnapAnimationSpec's 300 ms tween, and
+/// <c>onDismiss</c> runs once, when the row has come to rest dismissed. A dismissed row is not dragged again until it
+/// is reset.
+/// </para>
+/// <para>
+/// Ours: Fuju's drag does not report the speed of a release, so the direction is the drag's last movement and the
+/// speed its average over the whole drag; and the row is animated to where it goes on the tween, without the
+/// reference's decay for a fling that would carry it there.
 /// </para>
 /// <para>
 /// Ours: the reference has no keyboard gesture, and neither has this box; its state is scriptable (<see cref="Reset"/>,
@@ -30,6 +36,8 @@ public sealed class MaterialSwipeToDismissBoxNode : Layout
     private Effect? _effect;
     private float _dragBase;
     private long _dragStartTicks;
+    private bool _dragging;
+    private int _dragDirection; // The drag's last movement, in the reading direction: 1 towards its end, -1 against it.
     private MaterialSwipeToDismissBoxValue _settled;
 
     internal MaterialSwipeToDismissBoxNode(MaterialSwipeToDismissBoxState state, Node content, Node? background,
@@ -49,7 +57,6 @@ public sealed class MaterialSwipeToDismissBoxNode : Layout
         AddChild(content);
         if (gesturesEnabled && (enableStartToEnd || enableEndToStart))
             this.Draggable(OnDrag);
-        State.TargetChanged += OnTargetChanged;
     }
 
     /// <summary>The box's state: where it is, and where it is heading.</summary>
@@ -68,7 +75,23 @@ public sealed class MaterialSwipeToDismissBoxNode : Layout
     /// <param name="direction">The direction to dismiss in.</param>
     public void Dismiss(MaterialSwipeToDismissBoxValue direction) => State.Dismiss(direction);
 
-    private void OnTargetChanged(bool dismissed) => Animate(State.TargetValue);
+    private void OnTargetChanged(bool animate)
+    {
+        if (animate)
+        {
+            Animate(State.TargetValue);
+            return;
+        }
+
+        if (_offset is null || !IsMounted)
+        {
+            InvalidateLayout();
+            return;
+        }
+
+        _offset.SnapTo(PixelsOf(State.TargetValue));
+        Settle(State.TargetValue);
+    }
 
     /// <summary>Moves the row to a value's anchor, and records what it came to rest on when it arrives.</summary>
     private void Animate(MaterialSwipeToDismissBoxValue value)
@@ -86,11 +109,18 @@ public sealed class MaterialSwipeToDismissBoxNode : Layout
 
     private async Task Finish(Task<bool> settle, MaterialSwipeToDismissBoxValue value)
     {
-        if (!await settle)
-            return;
+        if (await settle)
+            Settle(value);
+    }
+
+    // Source: SwipeToDismissBox.kt, SwipeToDismissBox: LaunchedEffect(state.settledValue) calls onDismiss when the value
+    // the state has settled on changes to a dismissed one.
+    private void Settle(MaterialSwipeToDismissBoxValue value)
+    {
+        bool changed = _settled != value;
         _settled = value;
         Report(_offset?.Value ?? 0);
-        if (value != MaterialSwipeToDismissBoxValue.Settled)
+        if (changed && value != MaterialSwipeToDismissBoxValue.Settled)
             _onDismiss?.Invoke(value == MaterialSwipeToDismissBoxValue.StartToEnd);
     }
 
@@ -114,13 +144,22 @@ public sealed class MaterialSwipeToDismissBoxNode : Layout
 
         if (e.Phase == DragPhase.Started)
         {
+            // Source: SwipeToDismissBox.kt, SwipeToDismissBox: anchoredDraggable(enabled = gesturesEnabled &&
+            // state.settledValue == SwipeToDismissBoxValue.Settled).
+            _dragging = _settled == MaterialSwipeToDismissBoxValue.Settled;
             _dragBase = _offset.Value;
             _dragStartTicks = WindowHost?.Clock.Now.Ticks ?? 0;
+            _dragDirection = 0;
             return;
         }
 
+        if (!_dragging)
+            return;
+
         if (e.Phase == DragPhase.Cancelled)
         {
+            _dragging = false;
+            State.SetTarget(MaterialSwipeToDismissBoxValue.Settled);
             Animate(MaterialSwipeToDismissBoxValue.Settled);
             return;
         }
@@ -129,55 +168,91 @@ public sealed class MaterialSwipeToDismissBoxNode : Layout
         {
             float width = MathF.Max(1, Bounds.Width);
             float offset = _dragBase + e.Total.X;
-            // A direction that cannot dismiss keeps its row in place.
-            if ((offset > 0 && !_startToEnd) || (offset < 0 && !_endToStart))
+            // A direction that cannot dismiss has no anchor, and the row stops at the last one it has.
+            if ((Logical(offset) > 0 && !_startToEnd) || (Logical(offset) < 0 && !_endToStart))
                 offset = 0;
+            if (e.Delta.X != 0)
+                _dragDirection = Logical(e.Delta.X) > 0 ? 1 : -1;
             _offset.SnapTo(Math.Clamp(offset, -width, width));
+            State.SetTarget(Closest(Logical(_offset.Value)));
             Report(_offset.Value);
             return;
         }
 
-        // Released: a fast enough drag dismisses whatever the distance, otherwise the distance decides. The speed is the
-        // whole drag's, so a slow long drag is judged by its distance and a quick flick by its speed; a drag with no
-        // measurable time — a scripted one — has no speed at all.
+        // Released. Ours: a drag with no measurable time, a scripted one, counts as moving slower than the threshold.
+        _dragging = false;
         long now = WindowHost?.Clock.Now.Ticks ?? _dragStartTicks;
         float seconds = (now - _dragStartTicks) / (float)TimeSpan.TicksPerSecond;
-        float velocity = seconds > 0.01f ? e.Total.X / seconds : 0;
-        float physical = _offset.Value;
-        float towardsEnd = (IsRightToLeft ? -1 : 1) * physical;
-        MaterialSwipeToDismissBoxValue target = MaterialSwipeToDismissBoxValue.Settled;
-        if (MathF.Abs(velocity) >= MaterialSwipeToDismissBoxDefaults.DismissVelocityThreshold)
-            target = velocity * (IsRightToLeft ? -1 : 1) > 0
-                ? MaterialSwipeToDismissBoxValue.StartToEnd
-                : MaterialSwipeToDismissBoxValue.EndToStart;
-        else if (MathF.Abs(physical) >= State.PositionalThreshold)
-            target = towardsEnd > 0 ? MaterialSwipeToDismissBoxValue.StartToEnd : MaterialSwipeToDismissBoxValue.EndToStart;
-        if (target == MaterialSwipeToDismissBoxValue.StartToEnd && !_startToEnd)
-            target = MaterialSwipeToDismissBoxValue.Settled;
-        if (target == MaterialSwipeToDismissBoxValue.EndToStart && !_endToStart)
-            target = MaterialSwipeToDismissBoxValue.Settled;
-
-        State.SnapTo(target);
+        float speed = seconds > 0.01f ? MathF.Abs(e.Total.X) / seconds : 0;
+        MaterialSwipeToDismissBoxValue target = ComputeTarget(Logical(_offset.Value), _dragDirection, speed);
+        State.SetTarget(target);
         Animate(target);
+    }
+
+    private float Logical(float physical) => IsRightToLeft ? -physical : physical;
+
+    // The anchors, in the reading direction: Settled at 0, and a width out each way a dismissal is allowed.
+    private float Lowest => _endToStart ? -MathF.Max(1, Bounds.Width) : 0;
+
+    private float Highest => _startToEnd ? MathF.Max(1, Bounds.Width) : 0;
+
+    private MaterialSwipeToDismissBoxValue ValueAt(float anchor) => anchor > 0
+        ? MaterialSwipeToDismissBoxValue.StartToEnd
+        : anchor < 0 ? MaterialSwipeToDismissBoxValue.EndToStart : MaterialSwipeToDismissBoxValue.Settled;
+
+    /// <summary>The nearest anchor at or past an offset in a direction, or the last one that way.</summary>
+    private float AnchorToward(float offset, bool upwards) => upwards
+        ? (offset <= Lowest ? Lowest : offset <= 0 ? 0 : Highest)
+        : (offset >= Highest ? Highest : offset >= 0 ? 0 : Lowest);
+
+    /// <summary>The value whose anchor is nearest an offset.</summary>
+    private MaterialSwipeToDismissBoxValue Closest(float offset)
+    {
+        float below = AnchorToward(offset, upwards: false), above = AnchorToward(offset, upwards: true);
+        return ValueAt(offset - below < above - offset ? below : above);
+    }
+
+    // Source: AnchoredDraggable.kt, DraggableAnchors.computeTarget, with SwipeToDismissBoxState's positionalThreshold and
+    // SwipeToDismissBox.kt's DismissVelocityThreshold.
+    private MaterialSwipeToDismissBoxValue ComputeTarget(float offset, int direction, float speed)
+    {
+        if (direction == 0)
+            return Closest(offset);
+        bool forward = direction > 0;
+        if (speed >= MaterialSwipeToDismissBoxDefaults.DismissVelocityThreshold)
+            return ValueAt(AnchorToward(offset, forward));
+        float left = AnchorToward(offset, upwards: false), right = AnchorToward(offset, upwards: true);
+        float relative = MathF.Abs((forward ? left : right) - offset);
+        bool passed = relative >= State.PositionalThreshold;
+        return ValueAt(passed == forward ? right : left);
     }
 
     /// <summary>Records where the row is, which is what the caller reads and what paints the background's action.</summary>
     private void Report(float offset)
     {
-        float width = MathF.Max(1, Bounds.Width);
-        float logical = IsRightToLeft ? -offset : offset;
-        var current = logical == 0
-            ? MaterialSwipeToDismissBoxValue.Settled
-            : logical > 0
-                ? MaterialSwipeToDismissBoxValue.StartToEnd
-                : MaterialSwipeToDismissBoxValue.EndToStart;
-        State.Advance(logical, MathF.Abs(logical) / width, current, _settled);
+        float logical = Logical(offset);
+        // Source: AnchoredDraggable.kt, AnchoredDraggableState.progress: the fraction of the way from the settled
+        // value's anchor to the target's, or 1 where they are the same.
+        float from = AnchorOf(_settled), to = AnchorOf(State.TargetValue);
+        float progress = MathF.Abs(to - from) > 1e-6f ? (logical - from) / (to - from) : 1;
+        State.Advance(logical, progress, Closest(logical), _settled);
     }
+
+    private float AnchorOf(MaterialSwipeToDismissBoxValue value) => value switch
+    {
+        MaterialSwipeToDismissBoxValue.StartToEnd => Highest,
+        MaterialSwipeToDismissBoxValue.EndToStart => Lowest,
+        _ => 0,
+    };
 
     /// <inheritdoc/>
     protected override void OnMount()
     {
-        _offset = Animated.Create(State.TargetValue == MaterialSwipeToDismissBoxValue.Settled ? 0 : float.NaN);
+        // The row is put where the state is heading, and listens to it for as long as it shows it.
+        _settled = State.TargetValue;
+        State.TargetChanged += OnTargetChanged;
+        float initial = State.TargetValue == MaterialSwipeToDismissBoxValue.Settled ? 0 : float.NaN;
+        _offset = WindowHost?.Clock is { } clock ? Animated.Create(initial, clock) : Animated.Create(initial);
         _effect = Effect.Start(() =>
         {
             if (_offset is null || !IsMounted)
@@ -227,5 +302,5 @@ public sealed class MaterialSwipeToDismissBoxNode : Layout
     }
 
     private static readonly Motion SettleMotion = Motion.Milliseconds(
-        MaterialSwipeToDismissBoxDefaults.SettleMilliseconds, MaterialMotion.Legacy); // Source: AnchoredDraggableDefaults.SnapAnimationSpec, tween().
+        MaterialSwipeToDismissBoxDefaults.SettleMilliseconds, MaterialMotion.Legacy); // Source: AnchoredDraggable.kt, AnchoredDraggableDefaults.SnapAnimationSpec: tween(), 300 ms on FastOutSlowInEasing.
 }
