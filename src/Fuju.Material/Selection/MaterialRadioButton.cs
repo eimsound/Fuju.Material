@@ -14,7 +14,10 @@ public static class MaterialRadioButton
     // and declare no constants of their own.
     /// <summary>The visible radio circle side.</summary>
     public const float CircleSize = 20;
-    /// <summary>The selected dot's diameter.</summary>
+    /// <summary>
+    /// Half the selected dot's size. The dot is drawn half a stroke smaller, so its drawn radius is 5.
+    /// </summary>
+    // Source: RadioButton.kt, RadioButtonDotSize / 2 and RadioButtonImpl's "animatedDotRadius.toPx() - strokeWidth / 2".
     public const float DotRadius = 6;
     /// <summary>The circle outline width.</summary>
     public const float StrokeWidth = 2;
@@ -23,6 +26,8 @@ public static class MaterialRadioButton
     /// <summary>The minimum interactive target side.</summary>
     public const float TouchTargetSize = 48;
 
+    private const float RippleExtent = CircleSize + (2 * 2);
+
     /// <summary>Creates a standalone radio button.</summary>
     internal static RowLayout Create(Func<bool> isSelected, Action select, string? label = null)
     {
@@ -30,17 +35,18 @@ public static class MaterialRadioButton
         ArgumentNullException.ThrowIfNull(select);
         RowLayout target = Row().MinWidth(MaterialRadioButton.TouchTargetSize)
             .MinHeight(MaterialRadioButton.TouchTargetSize).AlignItems(Align.Center)
-            .Style(MaterialRadioButtonStyles.Root).Selectable(isSelected, select);
+            // Source: Clickable.kt, KeyEvent.isEnter: Enter selects as Space does.
+            .Style(MaterialRadioButtonStyles.Root).Selectable(isSelected, select, enterSelects: true);
         if (label is not null)
             target.AccessibleName(label);
 
         var icon = new MaterialRadioIndicator(isSelected)
             .Width(MaterialRadioButton.StateLayerSize).Height(MaterialRadioButton.StateLayerSize);
-        var ripple = new MaterialRipple(MaterialColors.OnSurfaceVariant, MaterialCorners.Full)
-        {
-            ContentColorSource = () => isSelected() ? MaterialColors.Primary : MaterialColors.OnSurface,
-        };
+        // Source: RadioButton.kt, RadioButtonImpl: ripple(bounded = false, radius = StateLayerSize / 2,
+        // focusRingShape = CircleShape) on a node that is the circle and its RadioButtonPadding.
+        MaterialRipple ripple = SelectionIndication.Create(MaterialRadioButton.StateLayerSize, RippleExtent);
         Node indication = ripple.Wrap(icon, target);
+        SelectionIndication.FollowPress(ripple, target);
         target.Add(Stack(indication).Width(MaterialRadioButton.TouchTargetSize).Height(MaterialRadioButton.TouchTargetSize).AlignItems(Align.Center));
         if (label is not null)
             target.Add(Text(label).Padding(start: 8));
@@ -57,15 +63,10 @@ public static class MaterialRadioButton
         return group.Add(row, isSelected, select, isEnabled);
     }
 
-    internal static void Paint(CanvasContext context, Func<bool> isSelected, float dotRadius)
+    internal static void Paint(CanvasContext context, Color color, float dotRadius)
     {
-        bool selected = isSelected();
         float left = (context.Size.Width - MaterialRadioButton.CircleSize) / 2;
         float top = (context.Size.Height - MaterialRadioButton.CircleSize) / 2;
-        bool disabled = context.IsDisabled;
-        Color color = context.Resolve(disabled ? MaterialColors.OnSurface : selected ? MaterialColors.Primary : MaterialColors.OnSurfaceVariant);
-        if (disabled)
-            color = color.WithAlpha(color.A * 0.38f);
         var bounds = new Rect(left, top, MaterialRadioButton.CircleSize, MaterialRadioButton.CircleSize);
         context.DrawRect(bounds, Color.Transparent, color, MaterialRadioButton.StrokeWidth, new CornerRadii(MaterialRadioButton.CircleSize / 2));
         if (dotRadius > 0)
@@ -77,4 +78,3 @@ public static class MaterialRadioButton
         }
     }
 }
-
