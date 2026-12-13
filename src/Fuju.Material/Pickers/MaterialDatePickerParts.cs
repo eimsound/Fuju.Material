@@ -335,12 +335,16 @@ internal sealed class MaterialDatePickerInput
             if (selected is { } chosen && MaterialDatePickerFormat.InputDigits(chosen, _format) is var digits && digits != _digits)
             {
                 _digits = digits;
-                SetText(MaterialDatePickerFormat.WithDelimiters(digits, _format), int.MaxValue);
+                _text.Value = MaterialDatePickerFormat.WithDelimiters(digits, _format);
                 _error.Value = string.Empty;
             }
         });
     }
 
+    /// <remarks>
+    /// The handler only decides what the text is: when that differs from what the edit produced, the editor shows it and
+    /// keeps the caret as far from the end as the edit left it.
+    /// </remarks>
     private void OnChanged(string value)
     {
         string previous = _text.Value;
@@ -348,14 +352,10 @@ internal sealed class MaterialDatePickerInput
         {
             return;
         }
-        string delimiter = _format.Delimiter.ToString();
-        string raw = value.Replace(delimiter, "");
-        int caret = Math.Clamp(Field.Editor.Selection.Caret, 0, value.Length);
-        int digitsBeforeCaret = caret - Count(value.AsSpan(0, caret), _format.Delimiter);
+        string raw = value.Replace(_format.Delimiter.ToString(), "");
         // Source: DateInputTransformation reverts a change that is too long or holds anything but digits.
         if (raw.Length > _format.PatternWithoutDelimiters.Length || !IsDigits(raw))
         {
-            SetText(previous, int.MaxValue);
             return;
         }
         if (raw == _digits && value.Length < previous.Length)
@@ -370,37 +370,11 @@ internal sealed class MaterialDatePickerInput
             if (digit > 0)
             {
                 raw = raw.Remove(digit - 1, 1);
-                digitsBeforeCaret = digit - 1;
             }
         }
         _digits = raw;
-        string display = raw.Length == 0 ? string.Empty : MaterialDatePickerFormat.WithDelimiters(raw, _format);
-        SetText(display, digitsBeforeCaret);
+        _text.Value = raw.Length == 0 ? string.Empty : MaterialDatePickerFormat.WithDelimiters(raw, _format);
         Check(raw);
-    }
-
-    private void SetText(string display, int digitsBeforeCaret)
-    {
-        _text.Value = display;
-        if (Field.Editor.Text == display)
-        {
-            return;
-        }
-        Field.Editor.Text = display;
-        int caret = 0;
-        for (int digits = 0; caret < display.Length && digits < digitsBeforeCaret; caret++)
-        {
-            if (display[caret] != _format.Delimiter)
-            {
-                digits++;
-            }
-        }
-        // The caret goes past a delimiter that follows it, so the next digit is typed after the delimiter.
-        while (caret < display.Length && display[caret] == _format.Delimiter)
-        {
-            caret++;
-        }
-        Field.Editor.Select(caret, caret);
     }
 
     /// <summary>Source: DateInputTransformation.transformInput and DateInputTextField's errorText.</summary>
