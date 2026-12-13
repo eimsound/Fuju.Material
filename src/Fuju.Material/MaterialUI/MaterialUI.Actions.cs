@@ -537,14 +537,14 @@ public static partial class MaterialUI
         MaterialIconButton.Toggle(variant, name, icon, isChecked, onCheckedChange, size, shape, width);
 
     /// <summary>Creates a single-choice row. Activating the selected item keeps it selected.</summary>
-    public static RowLayout SingleChoiceSegmentedButton(
+    public static Layout SingleChoiceSegmentedButton(
         Func<int> selectedIndex,
         Action<int> onSelected,
         params MaterialSegmentedButtonItem[] items) =>
         MaterialSegmentedButton.SingleChoice(selectedIndex, onSelected, items);
 
     /// <summary>Creates a multi-choice row. Each item toggles independently.</summary>
-    public static RowLayout MultiChoiceSegmentedButton(
+    public static Layout MultiChoiceSegmentedButton(
         Func<IReadOnlySet<int>> selectedIndices,
         Action<int, bool> onSelectionChanged,
         params MaterialSegmentedButtonItem[] items) =>

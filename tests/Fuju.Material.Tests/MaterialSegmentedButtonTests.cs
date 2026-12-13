@@ -242,9 +242,10 @@ public sealed class MaterialSegmentedButtonTests
         Assert.AreEqual(MaterialSegmentedButton.TouchTargetHeight, selectedTarget.Bounds.Height, 0.01f);
         Assert.AreEqual(MaterialSegmentedButton.Height, selectedSurface.Bounds.Height, 0.01f);
         Assert.IsTrue(HasQuad(ui, selectedSurface, MaterialTheme.Light.Get(MaterialColors.SecondaryContainer),
-            MaterialTheme.Light.Get(MaterialColors.OnSurface).WithAlpha(0.12f)));
+            MaterialTheme.Light.Get(MaterialColors.Outline).WithAlpha(0.12f)),
+            "SegmentedButtonDefaults.colors fades OutlineColor, not the token file's DisabledOutlineColor.");
         Assert.IsTrue(HasQuad(ui, unselectedSurface, Color.Transparent,
-            MaterialTheme.Light.Get(MaterialColors.OnSurface).WithAlpha(0.12f)));
+            MaterialTheme.Light.Get(MaterialColors.Outline).WithAlpha(0.12f)));
         Assert.IsTrue(HasTextColor(ui, Find<TextNode>(selectedTarget, "Selected"),
             MaterialTheme.Light.Get(MaterialColors.OnSurface).WithAlpha(0.38f)));
         Assert.IsTrue(HasTextColor(ui, Find<TextNode>(unselectedTarget, "Unselected"),
@@ -268,6 +269,44 @@ public sealed class MaterialSegmentedButtonTests
         ui.RunUntilIdle();
         Assert.IsGreaterThan(0, DifferentPixels(hovered, pressed),
             "The held press paints additional pixels from the ripple and pressed state layer.");
+    }
+
+    [TestMethod]
+    public void SegmentsShareTheRowEquallyAtTheWidthOfTheWidestOne()
+    {
+        Node group = MaterialUI.SingleChoiceSegmentedButton(() => 0, _ => { },
+            new("Day"), new("Week"), new("Every other month"));
+        using var ui = UITest.Mount(() => Row(group).Padding(8), new Size(700, 100));
+        Node day = group.Children[0], week = group.Children[1], month = group.Children[2];
+        TextNode label = Find<TextNode>(month, "Every other month");
+        float expected = 2 * MaterialSegmentedButton.HorizontalInset + MaterialSegmentedButton.IconSize +
+            MaterialSegmentedButton.IconGap + label.Bounds.Width;
+        Assert.IsGreaterThan(MaterialSegmentedButton.MinimumWidth, expected);
+        Assert.AreEqual(expected, month.Bounds.Width, 0.01f, "The widest segment is as wide as its content and insets.");
+        Assert.AreEqual(expected, day.Bounds.Width, 0.01f, "Every segment takes the widest one's width.");
+        Assert.AreEqual(expected, week.Bounds.Width, 0.01f);
+        Assert.AreEqual(expected, day.Children[0].Bounds.Width, 0.01f, "The drawn surface fills its segment.");
+        Assert.AreEqual(3 * expected - 2 * MaterialSegmentedButton.BorderWidth, group.Bounds.Width, 0.01f);
+        Rect surface = UITest.BoundsOf(week.Children[0]), text = UITest.BoundsOf(Find<TextNode>(week, "Week"));
+        Assert.AreEqual(surface.X + surface.Width / 2, text.X + text.Width / 2, 0.51f, "A short unselected label is centred in its wider segment.");
+        ui.Click(week);
+    }
+
+    [TestMethod]
+    public void SegmentsShareAGivenWidthEqually()
+    {
+        Node group = MaterialUI.SingleChoiceSegmentedButton(() => 0, _ => { },
+            new("Day"), new("Week"), new("Every other month")).Width(500);
+        using var ui = UITest.Mount(() => Row(group).Padding(8), new Size(700, 100));
+        // 502 px with the two overlaps: 167 each, and the remaining pixel to the first, as Compose's Row shares it.
+        float[] expected = [168, 167, 167];
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.AreEqual(expected[i], group.Children[i].Bounds.Width, 0.01f);
+            Assert.AreEqual(expected[i], group.Children[i].Children[0].Bounds.Width, 0.01f);
+        }
+        Assert.AreEqual(500, group.Bounds.Width, 0.01f);
+        Assert.AreEqual(group.Bounds.Width, group.Children[2].Bounds.X + group.Children[2].Bounds.Width - group.Children[0].Bounds.X, 0.01f);
     }
 
     private static T Find<T>(Node root, string label) where T : Node

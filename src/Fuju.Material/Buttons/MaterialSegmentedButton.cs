@@ -29,24 +29,25 @@ public static class MaterialSegmentedButton
     public const float HorizontalInset = 12;
 
     /// <summary>Creates a single-choice row. Activating the selected item keeps it selected.</summary>
-    internal static RowLayout SingleChoice(Func<int> selectedIndex, Action<int> onSelected, params MaterialSegmentedButtonItem[] items) =>
+    internal static Layout SingleChoice(Func<int> selectedIndex, Action<int> onSelected, params MaterialSegmentedButtonItem[] items) =>
         Build(selectedIndex, onSelected, items, multiChoice: false);
 
     /// <summary>Creates a multi-choice row. Each item toggles independently.</summary>
-    internal static RowLayout MultiChoice(Func<IReadOnlySet<int>> selectedIndices, Action<int, bool> onSelectionChanged, params MaterialSegmentedButtonItem[] items)
+    internal static Layout MultiChoice(Func<IReadOnlySet<int>> selectedIndices, Action<int, bool> onSelectionChanged, params MaterialSegmentedButtonItem[] items)
     {
         ArgumentNullException.ThrowIfNull(selectedIndices);
         ArgumentNullException.ThrowIfNull(onSelectionChanged);
         return Build(() => 0, _ => { }, items, true, selectedIndices, onSelectionChanged);
     }
 
-    private static RowLayout Build(Func<int> selectedIndex, Action<int> onSelected, MaterialSegmentedButtonItem[] items,
+    private static Layout Build(Func<int> selectedIndex, Action<int> onSelected, MaterialSegmentedButtonItem[] items,
         bool multiChoice, Func<IReadOnlySet<int>>? selectedIndices = null, Action<int, bool>? onSelectionChanged = null)
     {
         ArgumentNullException.ThrowIfNull(selectedIndex);
         ArgumentNullException.ThrowIfNull(onSelected);
         ArgumentNullException.ThrowIfNull(items);
         Node[] segments = new Node[items.Length];
+        Node[] probes = new Node[items.Length];
         RadioGroup? radioGroup = multiChoice ? null : new RadioGroup();
         for (int i = 0; i < items.Length; i++)
         {
@@ -85,13 +86,94 @@ public static class MaterialSegmentedButton
             }
             new SegmentRippleBehavior(target, surface, ripple).Attach();
             segments[i] = target;
+            // Ours: a second, unpainted copy of the label, which the row measures to learn the segment's width
+            // before it measures the segment itself; Fuju has no intrinsic measurement and a child is measured once.
+            probes[i] = Text(item.Label).TextStyle(MaterialTypography.LabelLarge).Opacity(0).AccessibilityHidden();
         }
 
-        RowLayout row = Row(segments).AlignItems(Align.Center).MinHeight(TouchTargetHeight);
-        row.Spacing = -BorderWidth;
+        var row = new SegmentRow(segments, probes);
         if (!multiChoice)
             row.Role(SemanticRole.RadioGroup);
         return row;
+    }
+
+    /// <summary>Lays the segments out at one width each, their outlines overlapping by the border.</summary>
+    /// <remarks>
+    /// Source: SegmentedButton.kt, SingleChoiceSegmentedButtonRow and MultiChoiceSegmentedButtonRow: a Row with
+    /// width(IntrinsicSize.Min) and Arrangement.spacedBy(-OutlineWidth) whose buttons each carry weight(1f), so the
+    /// row is as wide as its widest button times the count, or as wide as its parent makes it, and the buttons
+    /// share that width equally.
+    /// Ours: the widest button is found from each label measured on one line. Compose's minimum intrinsic width
+    /// is that of the label's longest word, so a label of several words wraps there and stays on one line here;
+    /// Fuju does not report a text's minimum intrinsic width.
+    /// </remarks>
+    private sealed class SegmentRow : Layout
+    {
+        private readonly int _count;
+
+        internal SegmentRow(Node[] segments, Node[] probes)
+        {
+            _count = segments.Length;
+            foreach (Node segment in segments)
+                AddChild(segment);
+            // The probes follow the segments so that a segment's index among the children is its index in the row.
+            foreach (Node probe in probes)
+                AddChild(probe);
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            int count = _count;
+            if (count == 0)
+                return constraints.Constrain(new Size(0, TouchTargetHeight));
+
+            // Each probe is measured once, unbounded, and placed out of the way.
+            float widest = 0;
+            for (int i = 0; i < count; i++)
+            {
+                Size label = children[count + i].Measure(new Constraints(0, float.PositiveInfinity, 0, float.PositiveInfinity));
+                children[count + i].Place(0, 0);
+                // Source: SegmentedButton.kt, SegmentedButtonContentMeasurePolicy (max(IconSize, icon) + IconSpacing
+                // + label), SegmentedButtonDefaults.ContentPadding (12 each side) and SegmentedButton's
+                // defaultMinSize(minWidth = ButtonDefaults.MinWidth).
+                widest = MathF.Max(widest, MathF.Max(MinimumWidth, 2 * HorizontalInset + IconSize + IconGap + label.Width));
+            }
+
+            // Source: RowColumnMeasurePolicy's intrinsic width with weights: the widest weighted child times the
+            // count, plus the (negative) spacing; then the incoming constraints.
+            float overlap = BorderWidth * (count - 1);
+            float natural = widest * count - overlap;
+            float rowWidth = float.IsFinite(constraints.MaxWidth)
+                ? Math.Clamp(natural, constraints.MinWidth, constraints.MaxWidth)
+                : MathF.Max(natural, constraints.MinWidth);
+            // Source: RowColumnMeasurePolicy.kt, measure: each weighted child takes the rounded share and the
+            // remainder goes, one pixel each, to the first children.
+            // Ours: the shares are rounded only when the parent decides the width; the row's own width divides
+            // exactly.
+            float total = rowWidth + overlap;
+            float share = rowWidth == natural ? widest : MathF.Round(total / count);
+            float remainder = rowWidth == natural ? 0 : total - share * count;
+
+            Span<float> heights = count <= 16 ? stackalloc float[count] : new float[count];
+            Span<float> starts = count <= 16 ? stackalloc float[count] : new float[count];
+            float height = MathF.Max(TouchTargetHeight, constraints.MinHeight);
+            float x = 0;
+            for (int i = 0; i < count; i++)
+            {
+                float step = MathF.Abs(remainder) >= 1 ? MathF.Sign(remainder) : remainder;
+                remainder -= step;
+                float segmentWidth = MathF.Max(0, share + step);
+                Size size = children[i].Measure(new Constraints(segmentWidth, segmentWidth, 0, constraints.MaxHeight));
+                starts[i] = x;
+                x += segmentWidth - BorderWidth;
+                heights[i] = size.Height;
+                height = MathF.Max(height, size.Height);
+            }
+            height = MathF.Min(height, constraints.MaxHeight);
+            for (int i = 0; i < count; i++)
+                children[i].Place(starts[i], (height - heights[i]) / 2);
+            return constraints.Constrain(new Size(rowWidth, height));
+        }
     }
 
     private sealed class SegmentContent : Layout
@@ -190,15 +272,19 @@ public static class MaterialSegmentedButton
             float maxContentWidth = Math.Max(0, constraints.MaxWidth - Slot);
             Size label = children[labelIndex].Measure(new Constraints(0, maxContentWidth, 0, constraints.MaxHeight));
             float width = Math.Min(constraints.MaxWidth, Slot + label.Width);
-            float labelX = _inactive is null ? Slot / 2 * (1 + _glyphScale.Value) : Slot;
-            float height = Math.Max(glyph.Height, label.Height);
-            children[0].Place(0, (height - glyph.Height) / 2);
+            Size size = constraints.Constrain(new Size(width, Math.Max(glyph.Height, label.Height)));
+            // Source: SegmentedButton.kt, SegmentedButtonContent: the content sits in a Box with
+            // contentAlignment = Alignment.Center, so it is centred in a segment wider than it needs.
+            float start = Math.Max(0, (size.Width - width) / 2);
+            float labelX = start + (_inactive is null ? Slot / 2 * (1 + _glyphScale.Value) : Slot);
+            float height = size.Height;
+            children[0].Place(start, (height - glyph.Height) / 2);
             if (_inactive is not null)
             {
-                children[1].Place(0, (height - glyph.Height) / 2);
+                children[1].Place(start, (height - glyph.Height) / 2);
             }
             children[labelIndex].Place(labelX, (height - label.Height) / 2);
-            return constraints.Constrain(new Size(width, height));
+            return size;
         }
     }
 

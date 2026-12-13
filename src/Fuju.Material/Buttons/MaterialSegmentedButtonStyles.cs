@@ -7,18 +7,21 @@ namespace Fuju.Material;
 /// <summary>The shared styles and corner geometry of a segmented button's row.</summary>
 public static class MaterialSegmentedButtonStyles
 {
-    // OutlinedSegmentedButtonTokens disabled text is OnSurface at 38%; disabled outline is OnSurface at 12%.
-    // ColorToken cannot express alpha from a theme role, so these source-matched values retain the system WindowText role.
-    // Source: MaterialColors.OnSurface light and dark values, alpha from
-    // OutlinedSegmentedButtonTokens.DisabledLabelTextOpacity.
+    // Source: SegmentedButton.kt, SegmentedButtonDefaults.colors (defaultSegmentedButtonColors):
+    // disabledActiveContentColor and disabledInactiveContentColor are DisabledLabelTextColor (OnSurface) at
+    // DisabledLabelTextOpacity (0.38).
+    // Ours: a colour token cannot take its alpha from a theme role, so the baseline light and dark values of the
+    // role are written out here.
     private static readonly ColorToken DisabledContent = ColorToken.Define(
         Color.Hex(0x1D1B20).WithAlpha(0.38f),
         Color.Hex(0xE6E0E9).WithAlpha(0.38f), HighContrastRole.WindowText);
-    // Source: MaterialColors.OnSurface light and dark values, alpha from
-    // OutlinedSegmentedButtonTokens.DisabledOutlineOpacity.
+    // Source: SegmentedButton.kt, SegmentedButtonDefaults.colors: disabledActiveBorderColor and
+    // disabledInactiveBorderColor are OutlineColor (Outline) at DisabledOutlineOpacity (0.12). The code does not
+    // read OutlinedSegmentedButtonTokens.DisabledOutlineColor (OnSurface).
+    // Ours: the baseline light and dark values of MaterialColors.Outline, for the reason above.
     private static readonly ColorToken DisabledOutline = ColorToken.Define(
-        Color.Hex(0x1D1B20).WithAlpha(0.12f),
-        Color.Hex(0xE6E0E9).WithAlpha(0.12f), HighContrastRole.WindowText);
+        Color.Hex(0x79747E).WithAlpha(0.12f),
+        Color.Hex(0x938F99).WithAlpha(0.12f), HighContrastRole.ButtonText);
     private static readonly Style?[] s_styles = new Style?[16];
 
     /// <summary>The corner radii of one segment in the row, mirrored for right-to-left.</summary>

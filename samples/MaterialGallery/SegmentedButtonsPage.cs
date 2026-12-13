@@ -17,12 +17,17 @@ sealed partial class SegmentedButtonsPage : Component
 
     protected override Node Build() => Sections(
         Example("Single choice",
-            MaterialUI.SingleChoiceSegmentedButton(() => Period, value => Period = value,
+            Row(MaterialUI.SingleChoiceSegmentedButton(() => Period, value => Period = value,
                 new("Day"), new("Week"), new("Month")).AccessibleName("Time period")),
+            "Left to its own width, the row is as wide as its widest segment times their number."),
         Example("Multiple choices",
-            MaterialUI.MultiChoiceSegmentedButton(() => _formats.Value, SetFormat,
+            Row(MaterialUI.MultiChoiceSegmentedButton(() => _formats.Value, SetFormat,
                 new("Bold", icon: Icons.FormatBold), new("Italic", icon: Icons.FormatItalic),
-                new("Line", enabled: false)).AccessibleName("Text formatting")));
+                new("Line", enabled: false)).AccessibleName("Text formatting"))),
+        Example("Filling a given width",
+            MaterialUI.SingleChoiceSegmentedButton(() => Period, value => Period = value,
+                new("Day"), new("Week"), new("Month")).AccessibleName("Time period, full width"),
+            "Given a width, the segments share it equally."));
 
     private void SetFormat(int index, bool selected)
     {
