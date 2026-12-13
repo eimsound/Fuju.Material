@@ -93,8 +93,9 @@ Every modal surface dims what is behind it with the `Scrim` role at 0.32, ScrimD
 drawer, sheet, rail and search view use. Compose's dialogs, the date and time picker dialogs among them, leave dimming to
 the platform window instead, which a Fuju window does not do.
 
-`TimePicker` chooses its horizontal form when it is offered the readout and the smallest dial side by side and no more
-height than width, where Compose follows the screen's orientation; a page too narrow for the readout's row puts the
+`TimePicker` in a page chooses its horizontal form when it is offered the readout and the smallest dial side by side and
+no more height than width, where Compose follows the screen's orientation; the dialog's picker follows the window's, as
+Compose's does; a page too narrow for the readout's row puts the
 period under the numbers. A picker shown on its own keeps a form toggle under the form, where Compose's pickers have none.
 `TimePickerDialog` lays out as TimePickerCustomLayout does, in its portrait and landscape forms, with the form toggle at
 the start of its actions. The picker is offered the room the portrait form leaves after the dialog's padding, title and

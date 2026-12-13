@@ -1107,6 +1107,22 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    [DataRow(1160f, 780f, true)]
+    [DataRow(700f, 900f, false)]
+    public void TheClockDialogTakesItsFormFromTheWindowsOrientation(float width, float height, bool landscape)
+    {
+        // Source: TimePickerDefaults.layoutType is Horizontal when the screen's height is less than its width. A window
+        // as tall as this leaves the picker more height than the width it may take, which must not matter.
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false);
+        using UITest ui = UITest.Mount(() => Column(Text("Open")), new Size(width, height));
+        MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
+        ui.RunUntilIdle();
+        Rect picker = UITest.BoundsOf(session.Picker);
+        Assert.AreEqual(landscape, picker.Width > picker.Height, $"{width}x{height}: picker {picker.Width}x{picker.Height}");
+        session.Dispose();
+    }
+
+    [TestMethod]
     public void AWideWindowGivesTheClockDialogItsLandscapeForm()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false);

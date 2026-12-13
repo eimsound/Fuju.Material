@@ -82,8 +82,12 @@ public sealed class MaterialTimePickerNode : Layout
                 _minute)
             .Direction(LayoutDirection.LeftToRight);
         _header = new MaterialTimePickerClockHeaderLayout(numbers, _24 ? null : BuildPeriodToggle());
+        // A dialog's picker, which shows no toggle of its own, takes its form from the window as TimePickerDialog's does.
         _clock = new MaterialTimePickerAdaptiveLayout(
-            _header, _face, inlineToggles ? BuildModeToggle(MaterialTimePickerDisplayMode.Input) : null);
+            _header, _face, inlineToggles ? BuildModeToggle(MaterialTimePickerDisplayMode.Input) : null)
+        {
+            FollowsWindowOrientation = !inlineToggles,
+        };
         var clock = _clock;
         Node clockBranch = clock.WithModeTransition();
         Node input = CreateInputBranch();

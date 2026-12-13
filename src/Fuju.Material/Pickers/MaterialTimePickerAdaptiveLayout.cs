@@ -30,6 +30,12 @@ internal sealed class MaterialTimePickerAdaptiveLayout : Layout
             AddChild(toggle);
     }
 
+    /// <summary>
+    /// Whether the form follows the window's orientation, as TimePickerDefaults.layoutType follows the screen's: a dialog's
+    /// picker is horizontal in a window wider than it is tall. Otherwise it follows the room it is offered.
+    /// </summary>
+    internal bool FollowsWindowOrientation { get; init; }
+
     /// <summary>Whether the last layout chose the horizontal picker.</summary>
     internal bool IsHorizontal { get; private set; }
 
@@ -45,15 +51,19 @@ internal sealed class MaterialTimePickerAdaptiveLayout : Layout
         // its dialog puts the toggle in its actions.
         float toggleBlock = _hasToggle ? DialBottomMargin + toggle.Height : 0;
 
-        // Ours: TimePickerDefaults.layoutType follows the screen's orientation. Here the picker is horizontal when it is
-        // offered the horizontal form's width and no more height than width, as a landscape window or a page that scrolls
-        // offers it. The readout's widths are the tokens', so the form is chosen before the readout is measured once.
+        // Source: TimePickerDefaults.layoutType is horizontal when the screen is wider than tall; a dialog's picker follows
+        // the window that way. Ours: a picker in a page is horizontal when it is offered the horizontal form's width and no
+        // more height than width, as a landscape window or a page that scrolls offers it. Either needs the room for the
+        // readout beside the smallest dial. The readout's widths are the tokens', so the form is chosen before the readout
+        // is measured once.
         float numbersWidth = 2 * MaterialTimePickerTokens.TimeSegmentWidth + MaterialTimePickerTokens.DisplaySeparatorWidth;
         float rowWidth = _header.HasPeriod
             ? numbersWidth + MaterialTimePickerClockHeaderLayout.VerticalPeriodPadding + MaterialTimePickerTokens.PeriodWidth
             : numbersWidth;
-        bool horizontal = maxWidth >= numbersWidth + DisplayDialGap + MinDialSize
-            && (float.IsPositiveInfinity(maxHeight) || maxWidth > maxHeight);
+        bool landscape = FollowsWindowOrientation && WindowHost is { } host
+            ? host.Size.Height < host.Size.Width
+            : float.IsPositiveInfinity(maxHeight) || maxWidth > maxHeight;
+        bool horizontal = maxWidth >= numbersWidth + DisplayDialGap + MinDialSize && landscape;
         IsHorizontal = horizontal;
         // Ours: a page too narrow for VerticalClockDisplay's row takes HorizontalClockDisplay's column, which is as wide as
         // the numbers alone, rather than drawing the period past the page's edge.
