@@ -24,6 +24,24 @@ public static class DialogsPage
             basic = MaterialUI.Dialog(WindowHost.Current!, "Delete draft?", Text("This action removes the saved draft."), confirm, cancel,
                 onDismiss: () => status.Value = "Basic dialog dismissed.");
         });
+        MaterialDialogSession? withIcon = null, stacked = null;
+        Node iconTrigger = MaterialUI.OutlinedButton("Open dialog with an icon", () =>
+        {
+            Node confirm = MaterialUI.TextButton("Delete", () => { status.Value = "Deleted."; withIcon?.Close(); });
+            Node cancel = MaterialUI.TextButton("Cancel", () => { status.Value = "Kept."; withIcon?.Close(); });
+            withIcon = MaterialUI.Dialog(WindowHost.Current!, "Delete draft?",
+                Text("The icon is centred above a centred title, in the Secondary role; the text is BodyMedium in OnSurfaceVariant.").Wrap(),
+                confirm, cancel, icon: Icon(Icons.Delete).Width(24).Height(24),
+                onDismiss: () => status.Value = "Icon dialog dismissed.");
+        });
+        Node stackedTrigger = MaterialUI.OutlinedButton("Open dialog with long actions", () =>
+        {
+            Node confirm = MaterialUI.TextButton("Turn on location accuracy for this device", () => { status.Value = "Turned on."; stacked?.Close(); });
+            Node cancel = MaterialUI.TextButton("No thanks, keep the current location setting", () => { status.Value = "Declined."; stacked?.Close(); });
+            stacked = MaterialUI.Dialog(WindowHost.Current!, "Use location accuracy?",
+                Text("Buttons that do not fit side by side stack at the end, the confirming one first.").Wrap(),
+                confirm, cancel, onDismiss: () => status.Value = "Stacked dialog dismissed.");
+        });
         Node fullTrigger = MaterialUI.FilledTonalButton("Open full-screen dialog", () =>
         {
             Node confirm = MaterialUI.TextButton("Save", () => { status.Value = "Full-screen dialog saved."; full?.Close(); });
@@ -36,7 +54,7 @@ public static class DialogsPage
         });
         return Column(Text("Dialogs").TextStyle(MaterialTypography.HeadlineSmall),
             Text("Basic and full-screen modal examples. Confirm and Cancel are caller-built actions."),
-            Row(basicTrigger, fullTrigger).Gap(12), Text(() => status.Value).TestId("dialogs-page-status"))
+            Wrap(basicTrigger, iconTrigger, stackedTrigger, fullTrigger).Gap(12, 12), Text(() => status.Value).TestId("dialogs-page-status"))
             .Gap(16).Padding(24).Background(MaterialColors.Surface);
     }
 }

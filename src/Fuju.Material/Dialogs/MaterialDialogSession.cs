@@ -50,6 +50,10 @@ public sealed class MaterialDialogSession : IDisposable
         _focusInitial = focusInitial;
         _dismissRequest = dismissRequest;
         _progress = Animated.Create(0, host.Clock);
+        // Source: AlertDialog.kt, AlertDialogDefaults.containerColor: DialogTokens.ContainerColor (SurfaceContainerHigh).
+        // Ours: the reference shows a dialog in a platform window, which brings its own entrance, exit and dimming. Here
+        // the surface fades and grows from 96 % (a full-screen dialog rises from the bottom edge instead) on the default
+        // spatial spring, over the scrim the package's other modal surfaces use.
         Node surface = body
             .Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
             .Opacity(() => Math.Clamp(_motion.Value, 0, 1))
@@ -84,23 +88,112 @@ public sealed class MaterialDialogSession : IDisposable
 
     private static Node Body(string title, Node content, Node confirm, Node? dismiss, Node? icon, bool fullScreen)
     {
-        TextStyleToken titleStyle = fullScreen ? MaterialTypography.TitleLarge : MaterialTypography.HeadlineSmall;
-        Node header = icon is null
-            ? Text(title).TextStyle(titleStyle)
-            : Row(icon, Text(title).TextStyle(MaterialTypography.HeadlineSmall)).Gap(16);
+        if (fullScreen)
+            return FullScreenBody(title, content, confirm, dismiss);
+
+        // Source: AlertDialog.kt, AlertDialogContent: a Column inside AlertDialogDefaults.dialogPadding (24 dp with touch
+        // sizing) of the icon, the title, the text and the buttons.
+        var parts = new List<Node>(4);
+        if (icon is not null)
+        {
+            // Source: AlertDialog.kt, AlertDialogContent: the icon is centred with IconPadding (16 dp) below it, in
+            // DialogTokens.IconColor (Secondary).
+            parts.Add(Stack(icon).Foreground(MaterialColors.Secondary).Padding(new Insets(0, 0, 0, 16))
+                .AlignSelf(Align.Center).TestId("material-dialog-icon"));
+        }
+
+        // Source: AlertDialog.kt, AlertDialogContent: DialogTokens.HeadlineFont (HeadlineSmall) in HeadlineColor
+        // (OnSurface), TitlePadding (16 dp) below, at the start, or centred when there is an icon.
+        parts.Add(Text(title).TextStyle(MaterialTypography.HeadlineSmall).Foreground(MaterialColors.OnSurface).Wrap()
+            .Padding(new Insets(0, 0, 0, 16))
+            .AlignSelf(icon is null ? Align.Start : Align.Center).TestId("material-dialog-title"));
+        // Source: AlertDialog.kt, AlertDialogContent: DialogTokens.SupportingTextFont (BodyMedium) in SupportingTextColor
+        // (OnSurfaceVariant), AlertDialogDefaults.textPadding (24 dp with touch sizing) below, at the start.
+        parts.Add(Stack(content).TextStyle(MaterialTypography.BodyMedium).Foreground(MaterialColors.OnSurfaceVariant)
+            .Padding(new Insets(0, 0, 0, 24))
+            .AlignSelf(Align.Start).TestId("material-dialog-text"));
+        // Source: AlertDialog.kt, AlertDialogContent: the buttons at the end.
+        parts.Add(new MaterialDialogButtons(confirm, dismiss).AlignSelf(Align.End).TestId("material-dialog-buttons"));
+        // Source: AlertDialog.kt, DialogMinWidth (280 dp) and DialogMaxWidth (560 dp); DialogTokens.ContainerShape
+        // (CornerExtraLarge, 28 dp).
+        return Column(parts.ToArray()).Padding(24)
+            .MinWidth(280).MaxWidth(560).CornerRadius(28)
+            .Elevation(MaterialDialog.ContainerElevation);
+    }
+
+    /// <summary>The full-screen dialog's surface: its title, its content in a scrolling column, and its actions.</summary>
+    // Ours: androidx.compose.material3 has no full-screen dialog, so nothing here is taken from it. The title bar and the
+    // action bar are 56 dp rows pinned above and below a content column that scrolls between them; the column and both
+    // bars are at most 560 dp wide and centred, so a wide window does not stretch a form across itself. The title is
+    // TitleLarge, the style the reference gives a top app bar's title, and the actions are the caller's, dismiss before
+    // confirm, at the end.
+    private static Node FullScreenBody(string title, Node content, Node confirm, Node? dismiss)
+    {
+        Node header = Text(title).TextStyle(MaterialTypography.TitleLarge);
         Node actions = dismiss is null
             ? Row(Spacer(), confirm).AlignItems(Align.Center)
             : Row(Spacer(), dismiss, confirm).Gap(8).AlignItems(Align.Center);
-        return fullScreen
-            ? Column(
-                header.MaxWidth(560).Height(56).Padding(new Insets(24, 0, 24, 0)).AlignSelf(Align.Center),
-                ScrollView(content, ScrollAxes.Vertical).Grow().MaxWidth(560).MaxHeight(560)
-                    .AlignSelf(Align.Center).TestId("material-dialog-scroll"),
-                actions.MaxWidth(560).Height(56).Padding(new Insets(24, 0, 24, 0)).AlignSelf(Align.Center))
-                .Gap(8).Padding(24).AlignItems(Align.Stretch)
-            : Column(header, content, actions).Gap(16).Padding(24)
-                .MinWidth(280).MaxWidth(560).CornerRadius(28)
-                .Elevation(MaterialDialog.ContainerElevation);
+        return Column(
+            header.MaxWidth(560).Height(56).Padding(new Insets(24, 0, 24, 0)).AlignSelf(Align.Center),
+            ScrollView(content, ScrollAxes.Vertical).Grow().MaxWidth(560).MaxHeight(560)
+                .AlignSelf(Align.Center).TestId("material-dialog-scroll"),
+            actions.MaxWidth(560).Height(56).Padding(new Insets(24, 0, 24, 0)).AlignSelf(Align.Center))
+            .Gap(8).Padding(24).AlignItems(Align.Stretch);
+    }
+
+    /// <summary>
+    /// A basic dialog's buttons, from AlertDialog.kt's <c>AlertDialogFlowRow</c>: side by side with the confirm button
+    /// last, or, when they do not fit, one under the other with the confirm button first, at the end either way.
+    /// </summary>
+    private sealed class MaterialDialogButtons : Layout
+    {
+        // Source: AlertDialog.kt, ButtonsMainAxisSpacing: 8.dp.
+        private const float MainAxisSpacing = 8;
+
+        // Source: AlertDialog.kt, AlertDialogImpl: crossAxisSpacing = (ButtonsCrossAxisSpacing - buttonPaddingFromMICS)
+        // .coerceIn(0.dp, ButtonsCrossAxisSpacing), where ButtonsCrossAxisSpacing is 8 dp and buttonPaddingFromMICS is
+        // the 48 dp minimum interactive size less ButtonDefaults.MinHeight (40 dp): nothing is added between stacked
+        // buttons, because their 48 dp targets already leave 8 dp between their 40 dp containers. A Material button
+        // here is laid out as its 48 dp target too.
+        private const float CrossAxisSpacing = 0;
+
+        public MaterialDialogButtons(Node confirm, Node? dismiss)
+        {
+            // The confirm button is the first child, as in the reference, so focus reaches it first.
+            AddChild(confirm);
+            if (dismiss is not null)
+                AddChild(dismiss);
+        }
+
+        /// <inheritdoc/>
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            // Each button is measured once, at its own width up to the row's.
+            var loose = new Constraints(0, constraints.MaxWidth, 0, float.PositiveInfinity);
+            Size confirm = children[0].Measure(loose);
+            if (children.Count == 1)
+            {
+                children[0].Place(0, 0);
+                return constraints.Constrain(confirm);
+            }
+
+            Size dismiss = children[1].Measure(loose);
+            if (confirm.Width + MainAxisSpacing + dismiss.Width <= constraints.MaxWidth)
+            {
+                // Source: AlertDialogFlowRow: the row runs against the layout direction, so the first child, confirm,
+                // is at the end and dismiss before it. FlowRow aligns a line's children to its top.
+                children[1].Place(0, 0);
+                children[0].Place(dismiss.Width + MainAxisSpacing, 0);
+                return constraints.Constrain(new Size(confirm.Width + MainAxisSpacing + dismiss.Width,
+                    Math.Max(confirm.Height, dismiss.Height)));
+            }
+
+            // Stacked: confirm above dismiss, each line starting at the end edge.
+            float width = Math.Max(confirm.Width, dismiss.Width);
+            children[0].Place(width - confirm.Width, 0);
+            children[1].Place(width - dismiss.Width, confirm.Height + CrossAxisSpacing);
+            return constraints.Constrain(new Size(width, confirm.Height + CrossAxisSpacing + dismiss.Height));
+        }
     }
 
     /// <summary>True until closing begins. The dialog remains modal until its exit finishes.</summary>

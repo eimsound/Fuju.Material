@@ -201,14 +201,15 @@ public sealed class MaterialDialogTests
         Assert.IsTrue(ui.Tab());
         Assert.IsTrue(input!.IsFocused, "Tab traverses the second caller content control");
         ui.Tab();
-        Assert.IsTrue(dismiss!.IsFocused, "disabled and hidden nodes are skipped; traversal reaches dismiss action");
+        // AlertDialogFlowRow's first child is the confirm button, shown last: focus follows the children's order.
+        Assert.IsTrue(confirm!.IsFocused, "disabled and hidden nodes are skipped; traversal reaches the confirm action, the buttons' first child");
         ui.Tab();
-        Assert.IsTrue(confirm!.IsFocused, "traversal reaches confirm action");
+        Assert.IsTrue(dismiss!.IsFocused, "traversal reaches the dismiss action");
         ui.Tab();
         Assert.IsTrue(custom.IsFocused, "Tab wraps at the last action to first content control");
         Assert.IsFalse(disabled!.IsFocused || hidden!.IsFocused);
         Assert.IsTrue(ui.Tab(backward: true));
-        Assert.IsTrue(confirm.IsFocused, "Shift+Tab wraps backward to the last action");
+        Assert.IsTrue(dismiss.IsFocused, "Shift+Tab wraps backward to the last action");
         ui.Press(Key.Escape);
         Assert.IsFalse(session!.IsOpen);
         Assert.AreEqual(1, dismissals);
@@ -247,4 +248,77 @@ public sealed class MaterialDialogTests
     }
 
 
+
+    [TestMethod]
+    public void BasicDialogLaysOutItsIconTitleTextAndButtonsAsAlertDialogContentDoes()
+    {
+        MaterialDialogSession? session = null;
+        Node icon = Icon(Glyphs.Close).Width(24).Height(24);
+        Node body = Text("Supporting text").TestId("body-text");
+        Node confirm = MaterialUI.TextButton("Confirm", () => { });
+        Node dismiss = MaterialUI.TextButton("Dismiss", () => { });
+        var opener = Stack(Text("Open")).MinHeight(48).Clickable(() => session = MaterialUI.Dialog(WindowHost.Current!,
+            "Title", body, confirm, dismiss, icon: icon));
+        using var ui = UITest.Mount(() => Column(opener).Theme(MaterialTheme.Light), new Size(640, 480));
+        ui.Click(opener);
+        ui.RunAnimations();
+        Rect surface = UITest.BoundsOf(ui.FindByTestId("material-dialog-surface"));
+        Rect glyph = UITest.BoundsOf(icon);
+        Rect title = UITest.BoundsOf(ui.FindByTestId("material-dialog-title"));
+        Rect text = UITest.BoundsOf(body);
+        Rect c = UITest.BoundsOf(confirm), d = UITest.BoundsOf(dismiss);
+        float centre = surface.X + surface.Width / 2;
+        Assert.AreEqual(surface.Y + 24, glyph.Y, .6f, "the icon is at the top, inside the 24 dp padding");
+        Assert.AreEqual(centre, glyph.X + glyph.Width / 2, .6f, "centred above the title");
+        Assert.AreEqual(glyph.Bottom + 16, title.Y, .6f, "with 16 dp below it");
+        Assert.AreEqual(centre, title.X + title.Width / 2, .6f, "a title under an icon is centred");
+        Assert.AreEqual(title.Bottom, text.Y, .6f, "the text follows the title's 16 dp padding");
+        Assert.AreEqual(surface.X + 24, text.X, .6f, "at the start");
+        Assert.AreEqual(text.Bottom + 24, c.Y, .6f, "with 24 dp between the text and the buttons");
+        Assert.AreEqual(surface.Right - 24, c.Right, .6f, "the confirm button is at the end");
+        Assert.AreEqual(c.X - 8, d.Right, .6f, "the dismiss button is 8 dp before it");
+        Assert.AreEqual(surface.Bottom - 24, Math.Max(c.Bottom, d.Bottom), .6f);
+        Image shot = ui.Capture();
+        Assert.IsLessThan(3, Nearest(shot, glyph, MaterialTheme.Light.Get(MaterialColors.Secondary)), "the icon takes the Secondary role");
+        Assert.IsLessThan(3, Nearest(shot, text, MaterialTheme.Light.Get(MaterialColors.OnSurfaceVariant)), "the text takes OnSurfaceVariant");
+        Assert.IsGreaterThan(3, Nearest(shot, text, MaterialTheme.Light.Get(MaterialColors.OnSurface)), "not OnSurface");
+        session!.Close();
+    }
+
+    [TestMethod]
+    public void BasicDialogWithoutAnIconStartsItsTitleAndStacksButtonsThatDoNotFit()
+    {
+        MaterialDialogSession? session = null;
+        Node confirm = MaterialUI.TextButton("Confirm this rather long action now", () => { });
+        Node dismiss = MaterialUI.TextButton("Dismiss and keep editing instead", () => { });
+        var opener = Stack(Text("Open")).MinHeight(48).Clickable(() => session = MaterialUI.Dialog(WindowHost.Current!,
+            "Title", Text("Text"), confirm, dismiss));
+        // A 340 px window leaves the dialog less room than the two buttons need side by side.
+        using var ui = UITest.Mount(() => Column(opener), new Size(340, 480));
+        ui.Click(opener);
+        ui.RunAnimations();
+        Rect surface = UITest.BoundsOf(ui.FindByTestId("material-dialog-surface"));
+        Rect title = UITest.BoundsOf(ui.FindByTestId("material-dialog-title"));
+        Rect c = UITest.BoundsOf(confirm), d = UITest.BoundsOf(dismiss);
+        Assert.AreEqual(surface.X + 24, title.X, .6f, "a title without an icon is at the start");
+        // Source: AlertDialog.kt, AlertDialogFlowRow: stacked, the confirm button comes first, and each is at the end.
+        Assert.IsTrue(c.Bottom <= d.Y, $"the buttons stack, confirm above dismiss: confirm={c}, dismiss={d}");
+        Assert.AreEqual(0f, d.Y - c.Bottom, .6f, "their 48 dp targets touching, which leaves 8 dp between their 40 dp containers");
+        Assert.AreEqual(48f, c.Height, .6f);
+        Assert.AreEqual(surface.Right - 24, c.Right, .6f, "confirm at the end");
+        Assert.AreEqual(surface.Right - 24, d.Right, .6f, "dismiss at the end");
+        Assert.IsTrue(c.X >= surface.X + 24 - .6f && d.X >= surface.X + 24 - .6f, "neither overflows the dialog");
+        session!.Close();
+    }
+
+    /// <summary>How near the nearest pixel inside a rectangle comes to a colour.</summary>
+    private static int Nearest(Image shot, Rect bounds, Color color)
+    {
+        Pixel wanted = Pixel.Of(color);
+        int nearest = int.MaxValue;
+        for (int y = (int)bounds.Y; y < (int)bounds.Bottom; y++)
+            for (int x = (int)bounds.X; x < (int)bounds.Right; x++)
+                nearest = Math.Min(nearest, Pixel.Distance(shot[x, y], wanted));
+        return nearest;
+    }
 }
