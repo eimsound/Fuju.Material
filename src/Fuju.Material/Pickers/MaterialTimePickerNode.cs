@@ -357,7 +357,7 @@ public sealed class MaterialTimePickerNode : Layout
     }
     private bool IsHourInputValid() =>
         MaterialTimePickerState.TryParseHourField(_hourDraft.Value, _24, out int hour)
-        && hour >= (_24 ? 0 : 1)
+        && hour >= 0 // Source: TimePicker.kt, isValidHour: a 12-hour clock's typed 0 is its twelve.
         && hour <= (_24 ? 23 : 12);
 
     private bool IsMinuteInputValid() =>
@@ -646,7 +646,12 @@ public sealed class MaterialTimePickerNode : Layout
     }
     private void OnHourInput(string value)
     {
-        _hourDraft.Value = FilterDigits(value);
+        // A time set by the dial, the wheels or the caller writes the draft first and the field then reports that same text:
+        // that is not an edit, so nothing is validated or advanced for it.
+        string digits = FilterDigits(value);
+        if (string.Equals(digits, _hourDraft.Value, StringComparison.Ordinal))
+            return;
+        _hourDraft.Value = digits;
         ValidateInput();
         int displayedHour = ParseInput(_hourDraft.Value);
         bool completeHour = _hourDraft.Value.Length == 2 && IsValidDisplayedHour(displayedHour);
@@ -662,7 +667,10 @@ public sealed class MaterialTimePickerNode : Layout
     }
     private void OnMinuteInput(string value)
     {
-        _minuteDraft.Value = FilterDigits(value);
+        string digits = FilterDigits(value);
+        if (string.Equals(digits, _minuteDraft.Value, StringComparison.Ordinal))
+            return;
+        _minuteDraft.Value = digits;
         ValidateInput();
     }
     private static string FilterDigits(string value)
@@ -676,7 +684,7 @@ public sealed class MaterialTimePickerNode : Layout
         return result.ToString();
     }
     private static int ParseInput(string text) => MaterialTimePickerState.TryParseDigits(text, out int value) ? value : -1;
-    private bool IsValidDisplayedHour(int hour) => _24 ? hour is >= 0 and <= 23 : hour is >= 1 and <= 12;
+    private bool IsValidDisplayedHour(int hour) => hour >= 0 && hour <= (_24 ? 23 : 12);
     private string AmDesignator => string.IsNullOrWhiteSpace(_timeFormat.AMDesignator) ? "AM" : _timeFormat.AMDesignator;
     private string PmDesignator => string.IsNullOrWhiteSpace(_timeFormat.PMDesignator) ? "PM" : _timeFormat.PMDesignator;
     // Source: TimePicker.kt, ClockText: text = value.toLocalString(), whose minDigits is 1, so the dial reads 0, 5, 10 for
@@ -691,7 +699,9 @@ public sealed class MaterialTimePickerNode : Layout
     /// </summary>
     private bool IsDialLabelSelected(int value) => Segment == MaterialTimePickerPart.Hour
         ? value % 12 == _get().Hour % 12 && (!_24 || (value >= 12) == (_get().Hour >= 12))
-        // Source: TimePicker.kt, ClockText.isTheSelectedValue: closestMinute = round(minute / 5f) * 5 % 60.
+        // Ours: the number nearest the hand takes the selected role whole (closestMinute = round(minute / 5f) * 5 % 60, as
+        // ClockText.isTheSelectedValue reckons it for focus). drawSelector instead recolours the pixels of a number the
+        // handle covers, by blend mode, so a number half under the handle is half in each colour there.
         : value % 12 == (int)MathF.Round(_get().Minute / 5f, MidpointRounding.AwayFromZero) % 12;
     private void Select(MaterialTimePickerPart value) => Segment = value;
 
@@ -750,7 +760,7 @@ public sealed class MaterialTimePickerNode : Layout
         {
             bool hourParsed = MaterialTimePickerState.TryParseHourField(_hourDraft.Value, _24, out int hour);
             bool minuteParsed = MaterialTimePickerState.TryParseMinuteField(_minuteDraft.Value, out int minute);
-            int minimumHour = _24 ? 0 : 1;
+            int minimumHour = 0; // Source: TimePicker.kt, isValidHour: a 12-hour clock's typed 0 is its twelve.
             int maximumHour = _24 ? 23 : 12;
             _inputValid.Value = hourParsed && minuteParsed && hour >= minimumHour && hour <= maximumHour
                 && minute is >= 0 and <= 59;

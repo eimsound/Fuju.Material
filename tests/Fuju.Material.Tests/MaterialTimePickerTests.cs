@@ -1763,4 +1763,38 @@ public sealed class MaterialTimePickerTests
         twentyFour.SetInput(string.Empty, "05");
         Assert.AreEqual(new TimeOnly(0, 5), twentyFour.Time);
     }
+
+    [TestMethod]
+    public void ATimeSetFromOutsideReachesTheCallerWholeAndOnce()
+    {
+        var time = new TimeOnly(9, 30);
+        var seen = new List<TimeOnly>();
+        MaterialTimePickerNode? picker = null;
+        using UITest ui = UITest.Mount(
+            () => picker = MaterialUI.TimePicker(() => time, value => { time = value; seen.Add(value); }, false),
+            new Size(520, 480));
+        ui.RunUntilIdle();
+
+        picker!.SetTime(new TimeOnly(10, 45));
+        ui.RunUntilIdle();
+        Assert.AreEqual(new TimeOnly(10, 45), time);
+        foreach (TimeOnly value in seen)
+            Assert.AreEqual(new TimeOnly(10, 45), value, "the new hour is never paired with the old minute");
+    }
+
+    [TestMethod]
+    public void ATypedZeroOnATwelveHourClockIsThePeriodsTwelve()
+    {
+        // Source: TimePicker.kt, TimeInputTransformation.transformInput and isValidHour.
+        var morning = new MaterialTimePickerState(new TimeOnly(9, 30), false);
+        morning.SetInput("0", "30");
+        Assert.IsTrue(morning.IsInputValid);
+        Assert.AreEqual(new TimeOnly(0, 30), morning.Time);
+        var afternoon = new MaterialTimePickerState(new TimeOnly(15, 30), false);
+        afternoon.SetInput("00", "30");
+        Assert.IsTrue(afternoon.IsInputValid);
+        Assert.AreEqual(new TimeOnly(12, 30), afternoon.Time);
+        afternoon.SetInput("13", "30");
+        Assert.IsFalse(afternoon.IsInputValid);
+    }
 }

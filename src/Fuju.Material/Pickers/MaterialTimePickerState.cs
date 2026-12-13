@@ -73,7 +73,9 @@ public sealed class MaterialTimePickerState
         _hourText.Value = hour; _minuteText.Value = minute;
         bool hOk = TryParseHourField(hour, Use24HourClock, out int h);
         bool mOk = TryParseMinuteField(minute, out int m);
-        int max = Use24HourClock ? 23 : 12, min = Use24HourClock ? 0 : 1;
+        // Source: TimePicker.kt, TimeInputTransformation.transformInput and isValidHour: on a 12-hour clock a typed 0 is the
+        // period's own twelve (midnight, or noon in the afternoon), as a typed 12 is, so 0 to 12 are valid.
+        int max = Use24HourClock ? 23 : 12, min = 0;
         _valid.Value = hOk && mOk && h >= min && h <= max && m is >= 0 and <= 59;
         if (_valid.Value)
         {
