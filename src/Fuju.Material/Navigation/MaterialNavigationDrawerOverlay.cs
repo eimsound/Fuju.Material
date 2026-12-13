@@ -26,13 +26,19 @@ internal sealed class MaterialNavigationDrawerOverlay : Layout
         _selected = selected;
         _destinations = destinations;
         Progress = Animated.Create(0, clock);
-        _scrim = Stack().Background(MaterialNavigationDrawerStyles.Scrim).Opacity(() => Progress.Value * MaterialColors.ScrimOpacity)
-            .Clickable(() => owner.SetOpen(false)).Role(SemanticRole.Button).AccessibleName("Dismiss navigation drawer");
+        // Source: NavigationDrawer.kt, ModalNavigationDrawer: the Scrim's alpha is the fraction of the way open, its
+        // description Strings.CloseDrawer, and it dismisses only while gestures are enabled.
+        _scrim = Stack().Background(MaterialNavigationDrawerStyles.Scrim)
+            .Opacity(() => Math.Clamp(Progress.Value, 0, 1) * MaterialColors.ScrimOpacity)
+            .Clickable(() => { if (owner.GesturesEnabled) owner.SetOpen(false); })
+            .Role(SemanticRole.Button).AccessibleName("Close navigation drawer");
         _sheet = MaterialNavigationDrawer.Sheet(selected, select, entries, header, true, name, destinations);
         AddChild(_scrim); AddChild(_sheet);
         if (!entries.Any(static entry => entry.IsEnabled))
             this.Focusable();
         this.OnControlKeyDown(OnKeyDown, first: true);
+        if (owner.GesturesEnabled)
+            this.Draggable(owner.OnDrag, MaterialNavigationDrawerStyles.DragSlop);
         Binding<float>.Start(this, () => Progress.Value,
             static (node, _) => ((MaterialNavigationDrawerOverlay)node).InvalidateLayout());
         this.Direction(owner.ResolvedDirection).FocusScope(contain: true).TestId("modal-navigation-overlay")
@@ -41,6 +47,9 @@ internal sealed class MaterialNavigationDrawerOverlay : Layout
 
     public Node Scrim => _scrim;
     public Node Sheet => _sheet;
+
+    /// <summary>The sheet's width as last laid out: the distance between the closed and the open anchor.</summary>
+    public float DrawerWidth => _sheet.Bounds.Width;
 
     public void FocusSelectedDestination()
     {
@@ -67,13 +76,17 @@ internal sealed class MaterialNavigationDrawerOverlay : Layout
         children[0].Place(0, 0);
         float drawerWidth = Math.Min(MaterialNavigationDrawer.ContainerWidth, size.Width);
         children[1].Measure(new Constraints(drawerWidth, drawerWidth, size.Height, size.Height));
-        float progress = Math.Clamp(Progress.Value, 0, 1);
+        // Source: NavigationDrawer.kt, DrawerState.animateTo: "an animation may overshoot ... We respect the user's
+        // intention and allow the overshoot", so the open spring may carry the sheet past its anchor.
+        float progress = Math.Max(0, Progress.Value);
         // LayoutChild.Place takes a logical start offset and mirrors the placement for RTL layouts.
         float x = (progress - 1) * drawerWidth;
         children[1].Place(x, 0);
         return size;
     }
 
+    // Ours: the reference closes on Escape's release (onKeyEvent, KeyEventType.KeyUp); a desktop window dismisses on the
+    // press, as Fuju's dialogs and menus do.
     private void OnKeyDown(KeyEventArgs e)
     {
         if (_owner.IsOpen && e.Key == Key.Escape)

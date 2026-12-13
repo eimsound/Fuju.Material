@@ -126,8 +126,9 @@ public static partial class MaterialUI
         MaterialNavigationEntry[] entries,
         Node content,
         Node? header = null,
-        string accessibleName = "Primary navigation") =>
-        MaterialNavigationDrawer.CreateModal(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName);
+        string accessibleName = "Primary navigation",
+        bool gesturesEnabled = true) =>
+        MaterialNavigationDrawer.CreateModal(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName, gesturesEnabled);
 
     /// <summary>Creates a non-modal drawer that shares the page viewport and pushes its content as it opens.</summary>
     public static MaterialDismissibleNavigationDrawerNode DismissibleNavigationDrawer(
@@ -138,8 +139,9 @@ public static partial class MaterialUI
         MaterialNavigationEntry[] entries,
         Node content,
         Node? header = null,
-        string accessibleName = "Primary navigation") =>
-        MaterialNavigationDrawer.CreateDismissible(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName);
+        string accessibleName = "Primary navigation",
+        bool gesturesEnabled = true) =>
+        MaterialNavigationDrawer.CreateDismissible(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName, gesturesEnabled);
 
     /// <summary>Builds a labeled tab row. Selection is externally owned and updates through <paramref name="onSelected"/>.</summary>
     public static Node TabRow(

@@ -224,7 +224,10 @@ public sealed class MaterialNavigationTests
         Assert.AreEqual(SemanticRole.Navigation, ui.FindAccessible(SemanticRole.Navigation, "Primary navigation").Role);
         ui.Press(Key.Tab);
         ui.Press(Key.FromNamed(NamedKey.ArrowDown));
-        Assert.AreEqual(1, selected.Value, "arrow navigation selects the next permanent destination");
+        Assert.AreEqual(0, selected.Value, "an arrow key moves focus and selects nothing, as a Compose selectable does");
+        Assert.AreSame(ui.FindByTestId("navigation-drawer-entry-1"), ui.FocusedNode);
+        ui.Press(Key.Enter);
+        Assert.AreEqual(1, selected.Value, "Enter selects the focused destination");
         Assert.IsTrue(ui.FindAccessible(SemanticRole.Tab, "Search").Selected);
         Assert.AreEqual(MaterialNavigationDrawer.ContainerWidth, UITest.BoundsOf(drawer).Width - UITest.BoundsOf(ui.FindByText("Page")).Width);
     }
@@ -248,25 +251,223 @@ public sealed class MaterialNavigationTests
     }
 
     [TestMethod]
-    public void DrawerRoundsItsEndCornersOnly()
+    public void OnlyTheModalDrawerRoundsItsEndCornersAndNoDrawerCastsAShadow()
+    {
+        // Source: NavigationDrawer.kt: PermanentDrawerSheet and DismissibleDrawerSheet are RectangleShape; ModalDrawerSheet
+        // is DrawerDefaults.shape (CornerLargeEnd) at ModalDrawerElevation Level0, passed as tonal elevation.
+        var selected = new Signal<int>(0);
+        Node drawer = MaterialUI.PermanentNavigationDrawer(() => selected.Value, i => selected.Value = i,
+            Entries(), Text("Page"));
+        using (UITest ui = UITest.Mount(() => Row(drawer).Theme(MaterialTheme.Light), new Size(900, 500)))
+        {
+            Image shot = ui.Capture();
+            Rect sheet = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Navigation, "Primary navigation").Node!);
+            Pixel drawerSurface = shot[(int)sheet.X + 20, (int)sheet.Bottom - 6];
+            Assert.IsLessThan(6, Pixel.Distance(shot[(int)sheet.Right - 1, (int)sheet.Y + 1], drawerSurface),
+                "a permanent drawer's end corners are square");
+        }
+
+        var open = new Signal<bool>(true);
+        MaterialModalNavigationDrawerNode modal = MaterialUI.ModalNavigationDrawer(() => open.Value, v => open.Value = v,
+            () => selected.Value, i => selected.Value = i, Entries(), Text("Page"));
+        using UITest modalUi = UITest.Mount(() => modal.Theme(MaterialTheme.Light), new Size(900, 500));
+        modalUi.Host.Clock.ReducesMotion = true;
+        modalUi.RunUntilIdle();
+        modalUi.AdvanceTime(TimeSpan.FromMilliseconds(800));
+        Image modalShot = modalUi.Capture();
+        Rect surface = UITest.BoundsOf(modal.DrawerSurface!);
+        Pixel scrimmed = modalShot[(int)surface.Right + 40, (int)surface.Y + 200];
+        Pixel container = modalShot[(int)surface.X + 20, (int)surface.Bottom - 6];
+        Assert.IsGreaterThan(6, Pixel.Distance(container, scrimmed));
+        Assert.IsLessThan(6, Pixel.Distance(modalShot[(int)surface.Right - 1, (int)surface.Y + 1], scrimmed),
+            "the modal drawer's end corners are rounded by 16");
+        Assert.IsLessThan(6, Pixel.Distance(modalShot[(int)surface.X + 1, (int)surface.Y + 1], container),
+            "and its start corners stay square");
+        Assert.AreEqual(scrimmed, modalShot[(int)surface.Right + 1, (int)surface.Y + 200],
+            "the modal sheet casts no shadow on the scrim beside it");
+    }
+
+    [TestMethod]
+    public void ASelectedDrawerDestinationKeepsItsPillUnderTheHoverLayerInASeededScheme()
+    {
+        // Source: NavigationDrawer.kt, NavigationDrawerItem: the ripple is drawn over the Surface's container, in the
+        // scheme's own roles.
+        Theme seeded = MaterialTheme.Expressive(Color.Hex(0x1B6E3C), ThemeVariant.Light);
+        var selected = new Signal<int>(0);
+        Node drawer = MaterialUI.PermanentNavigationDrawer(() => selected.Value, i => selected.Value = i,
+            Entries(), Text("Page"));
+        using UITest ui = UITest.Mount(() => Row(drawer).Theme(seeded), new Size(900, 500));
+        ui.RunUntilIdle();
+        Node first = ui.FindByTestId("navigation-drawer-entry-0");
+        Node second = ui.FindByTestId("navigation-drawer-entry-1");
+        Rect pill = UITest.BoundsOf(first);
+        (int x, int y) = ((int)pill.Right - 60, (int)(pill.Y + 8));
+        Color container = seeded.Get(MaterialColors.SecondaryContainer);
+        Assert.AreEqual(Pixel.Of(container), ui.Capture()[x, y], "the selected destination is the seeded pill");
+
+        ui.Hover(first);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Color layer = seeded.Get(MaterialColors.OnSecondaryContainer);
+        Assert.IsLessThan(3, Pixel.Distance(ui.Capture()[x, y], Pixel.Of(Blend(container, layer, MaterialStateLayer.Hover))),
+            "hovering it draws 8% of its content role over the pill, not in place of it");
+
+        Rect other = UITest.BoundsOf(second);
+        (int ox, int oy) = ((int)other.Right - 60, (int)(other.Y + 8));
+        Color sheet = seeded.Get(MaterialColors.Surface);
+        ui.Hover(second);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Assert.IsLessThan(3, Pixel.Distance(ui.Capture()[ox, oy],
+                Pixel.Of(Blend(sheet, seeded.Get(MaterialColors.OnSurface), MaterialStateLayer.Hover))),
+            "an unselected destination's layer is the sheet's content role, onSurface");
+    }
+
+    [TestMethod]
+    public void AFocusedDrawerDestinationShowsTheFocusLayerOnItsPill()
     {
         var selected = new Signal<int>(0);
         Node drawer = MaterialUI.PermanentNavigationDrawer(() => selected.Value, i => selected.Value = i,
             Entries(), Text("Page"));
         using UITest ui = UITest.Mount(() => Row(drawer).Theme(MaterialTheme.Light), new Size(900, 500));
-        Image shot = ui.Capture();
-        Rect sheet = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Navigation, "Primary navigation").Node!);
-        Pixel page = shot[(int)sheet.Right + 12, (int)sheet.Y + 12];
-        Pixel drawerSurface = shot[(int)sheet.X + 20, (int)sheet.Bottom - 6];
-
-        Assert.IsGreaterThan(6, Pixel.Distance(drawerSurface, page), "the drawer is not the page");
-        Assert.IsLessThan(6, Pixel.Distance(shot[(int)sheet.X + 1, (int)sheet.Y + 1], drawerSurface),
-            "the drawer's start corners stay square");
-        Assert.IsLessThan(6, Pixel.Distance(shot[(int)sheet.Right - 1, (int)sheet.Y + 1], page),
-            "the drawer's end corners are rounded by 16");
-        Assert.IsLessThan(6, Pixel.Distance(shot[(int)sheet.Right - 1, (int)sheet.Y + 30], drawerSurface),
-            "and the rest of the end edge is the drawer's surface");
+        ui.RunUntilIdle();
+        Rect pill = UITest.BoundsOf(ui.FindByTestId("navigation-drawer-entry-1"));
+        (int x, int y) = ((int)pill.Right - 60, (int)(pill.Y + 8));
+        Pixel resting = ui.Capture()[x, y];
+        ui.Press(Key.Tab);
+        ui.Press(Key.FromNamed(NamedKey.ArrowDown));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Color expected = Blend(MaterialTheme.Light.Get(MaterialColors.Surface),
+            MaterialTheme.Light.Get(MaterialColors.OnSurface), MaterialStateLayer.Focus);
+        Pixel focused = ui.Capture()[x, y];
+        Assert.AreNotEqual(resting, focused, "keyboard focus is shown");
+        Assert.IsLessThan(3, Pixel.Distance(focused, Pixel.Of(expected)), "as the 0.10 focus layer over the destination");
     }
+
+    [TestMethod]
+    public void ADisabledDrawerDestinationDimsItsContentAndADestinationShowsItsBadgeAfterItsLabel()
+    {
+        var selected = new Signal<int>(0);
+        var count = new Signal<int>(24);
+        Node drawer = MaterialUI.PermanentNavigationDrawer(() => selected.Value, i => selected.Value = i,
+            [MaterialNavigationEntry.Destination("Inbox", badge: MaterialNavigationBadge.Count(() => count.Value)),
+             MaterialNavigationEntry.Destination("Archive")], Text("Page"));
+        using UITest ui = UITest.Mount(() => Row(drawer), new Size(900, 500));
+        Rect item = UITest.BoundsOf(ui.FindByTestId("navigation-drawer-entry-0"));
+        Rect label = UITest.BoundsOf(ui.FindByText("Inbox"));
+        Rect badge = UITest.BoundsOf(ui.FindByText("24"));
+        Assert.AreEqual(item.X + 16, label.X, 0.5f, "a destination without an icon starts its label 16 in");
+        Assert.AreEqual(item.Right - 24, badge.Right, 0.5f, "the badge ends 24 before the destination's end");
+        Assert.IsGreaterThanOrEqualTo(label.Right + 12 - 0.5f, badge.X, "12 after the label");
+        count.Value = 7;
+        ui.RunUntilIdle();
+        Assert.IsNotNull(ui.FindByText("7"), "the badge follows its count");
+    }
+
+    [TestMethod]
+    public void DraggingAModalDrawerOpensAndClosesItByPositionInBothDirections()
+    {
+        foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
+        {
+            var open = new Signal<bool>(false);
+            var selected = new Signal<int>(0);
+            int sign = direction == LayoutDirection.LeftToRight ? 1 : -1;
+            MaterialModalNavigationDrawerNode drawer = MaterialUI.ModalNavigationDrawer(() => open.Value,
+                v => open.Value = v, () => selected.Value, i => selected.Value = i, Entries(),
+                Stack(Text("Page")).Width(900).Height(500));
+            using UITest ui = UITest.Mount(() => drawer.Direction(direction), new Size(900, 500));
+            ui.RunUntilIdle();
+            var start = new Point(450, 250);
+
+            // Released short of half way, the drawer goes back.
+            ui.Window.Move(start); ui.Window.Down(start);
+            ui.Window.Move(new Point(450 + (sign * 10), 250));
+            ui.Window.Move(new Point(450 + (sign * 110), 250));
+            ui.RunUntilIdle();
+            Assert.IsNotNull(drawer.DrawerSurface, "the sheet follows the drag before the drawer is open");
+            Rect dragged = UITest.BoundsOf(drawer.DrawerSurface!);
+            float visible = direction == LayoutDirection.LeftToRight ? dragged.Right : 900 - dragged.X;
+            Assert.AreEqual(100, visible, 1f, $"{direction}: the sheet has come out as far as the pointer moved");
+            ui.Window.Up(new Point(450 + (sign * 110), 250));
+            Assert.IsFalse(open.Value, "100 of 360 is short of the 0.5 positional threshold");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+            Assert.IsNull(drawer.DrawerSurface, "and the sheet has settled closed and left");
+
+            // Released past half way, it opens.
+            ui.Window.Move(start); ui.Window.Down(start);
+            ui.Window.Move(new Point(450 + (sign * 10), 250));
+            ui.Window.Move(new Point(450 + (sign * 210), 250));
+            ui.Window.Up(new Point(450 + (sign * 210), 250));
+            Assert.IsTrue(open.Value, "200 of 360 is past the threshold");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+            Rect opened = UITest.BoundsOf(drawer.DrawerSurface!);
+            Assert.AreEqual(direction == LayoutDirection.LeftToRight ? 0 : 540, opened.X, 0.5f);
+            Assert.IsTrue(drawer.DrawerSurface!.IsAncestorOrSelf(ui.FocusedNode), "an opened drawer takes focus");
+
+            // Dragged back past half way from the scrim, it closes.
+            var scrim = new Point(direction == LayoutDirection.LeftToRight ? 700 : 200, 250);
+            ui.Window.Move(scrim); ui.Window.Down(scrim);
+            ui.Window.Move(new Point(scrim.X - (sign * 10), 250));
+            ui.Window.Move(new Point(scrim.X - (sign * 210), 250));
+            ui.Window.Up(new Point(scrim.X - (sign * 210), 250));
+            Assert.IsFalse(open.Value, "dragged back past the threshold, it closes");
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+            Assert.IsNull(drawer.DrawerSurface);
+        }
+    }
+
+    [TestMethod]
+    public void AModalDrawerWithGesturesDisabledIgnoresDragsAndItsScrim()
+    {
+        var open = new Signal<bool>(false);
+        var selected = new Signal<int>(0);
+        MaterialModalNavigationDrawerNode drawer = MaterialUI.ModalNavigationDrawer(() => open.Value,
+            v => open.Value = v, () => selected.Value, i => selected.Value = i, Entries(),
+            Stack(Text("Page")).Width(900).Height(500), gesturesEnabled: false);
+        using UITest ui = UITest.Mount(() => drawer, new Size(900, 500));
+        var start = new Point(450, 250);
+        ui.Window.Move(start); ui.Window.Down(start);
+        ui.Window.Move(new Point(700, 250)); ui.Window.Up(new Point(700, 250));
+        Assert.IsFalse(open.Value);
+        open.Value = true;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+        ui.Click(drawer.DismissLayer!);
+        Assert.IsTrue(open.Value, "the scrim dismisses only while gestures are enabled");
+    }
+
+    [TestMethod]
+    public void DraggingADismissibleDrawerMovesThePageAndSettlesOnTheNearerAnchor()
+    {
+        var open = new Signal<bool>(false);
+        var selected = new Signal<int>(0);
+        Node page = Stack(Text("Page")).Width(900).Height(500);
+        Node drawer = MaterialUI.DismissibleNavigationDrawer(() => open.Value, v => open.Value = v,
+            () => selected.Value, i => selected.Value = i, Entries(), page);
+        using UITest ui = UITest.Mount(() => drawer, new Size(900, 500));
+        ui.RunUntilIdle();
+        var start = new Point(450, 250);
+        ui.Window.Move(start); ui.Window.Down(start);
+        ui.Window.Move(new Point(460, 250));
+        ui.Window.Move(new Point(560, 250));
+        ui.RunUntilIdle();
+        Assert.AreEqual(100, UITest.BoundsOf(page).X, 1f, "the page follows the drag");
+        ui.Window.Up(new Point(560, 250));
+        Assert.IsFalse(open.Value);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+        Assert.AreEqual(0, UITest.BoundsOf(page).X, 0.5f, "short of half way, it settles closed");
+
+        ui.Window.Move(start); ui.Window.Down(start);
+        ui.Window.Move(new Point(460, 250));
+        ui.Window.Move(new Point(660, 250));
+        ui.Window.Up(new Point(660, 250));
+        Assert.IsTrue(open.Value, "past half way, it opens");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+        Assert.AreEqual(360, UITest.BoundsOf(page).X, 0.5f);
+    }
+
+    private static Color Blend(Color under, Color over, float opacity) => new(
+        under.R + ((over.R - under.R) * opacity),
+        under.G + ((over.G - under.G) * opacity),
+        under.B + ((over.B - under.B) * opacity), 1);
 
     [TestMethod]
     public void BarIndicationStaysInsideTheIndicatorRatherThanTheWholeItem()
@@ -394,7 +595,9 @@ public sealed class MaterialNavigationTests
         Assert.AreEqual(360, UITest.BoundsOf(drawer.DrawerSurface!).Width);
 
         ui.Press(Key.FromNamed(NamedKey.ArrowDown));
-        Assert.AreEqual(1, selected.Value, "drawer arrow navigation changes destination selection");
+        Assert.AreEqual(0, selected.Value, "an arrow key moves focus without selecting");
+        ui.Press(Key.Enter);
+        Assert.AreEqual(1, selected.Value, "Enter selects the focused destination");
         Assert.IsTrue(ui.FindAccessible(SemanticRole.Tab, "Search").Selected);
         Assert.IsTrue(drawer.DrawerSurface!.IsAncestorOrSelf(ui.FocusedNode), "arrow traversal keeps focus inside the drawer");
         Node lateBackgroundAction = Text("Late background action").Clickable(() => backgroundActivations++)

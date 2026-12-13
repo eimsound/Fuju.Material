@@ -11,13 +11,13 @@ public static class MaterialNavigationDrawer
 {
     // The reference's measurements for this control: fixed values, so they sit here rather than in the styles,
     // which draw with them. Each names the token it comes from.
-    /// <summary>Modal and permanent drawer preferred width, bounded by available width.</summary>
+    /// <summary>The drawer's preferred and maximum width, NavigationDrawerTokens.ContainerWidth, bounded by the available width.</summary>
     public const float ContainerWidth = 360;
-    /// <summary>Destination active indicator width, bounded by the drawer width.</summary>
+    /// <summary>NavigationDrawerTokens.ActiveIndicatorWidth: what a destination spans in a full-width drawer, 12 from each edge.</summary>
     public const float IndicatorWidth = 336;
-    /// <summary>Destination active indicator height.</summary>
+    /// <summary>A destination's minimum height, NavigationDrawerTokens.ActiveIndicatorHeight.</summary>
     public const float IndicatorHeight = 56;
-    /// <summary>Drawer destination icon size.</summary>
+    /// <summary>Drawer destination icon size, NavigationDrawerTokens.IconSize.</summary>
     public const float IconSize = 24;
 
     /// <summary>Creates a permanent drawer and its content in a responsive horizontal layout.</summary>
@@ -33,14 +33,14 @@ public static class MaterialNavigationDrawer
     /// <remarks>The window's modal overlay owns pointer and keyboard input while open, moves focus into the drawer, and restores the previous focus when dismissed.</remarks>
     internal static MaterialModalNavigationDrawerNode CreateModal(Func<bool> isOpen, Action<bool> onOpenChanged,
         Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries, Node content,
-        Node? header = null, string accessibleName = "Primary navigation") =>
-        new(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName);
+        Node? header = null, string accessibleName = "Primary navigation", bool gesturesEnabled = true) =>
+        new(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName, gesturesEnabled);
 
     /// <summary>Creates a non-modal drawer that shares the page viewport and pushes its content as it opens.</summary>
     internal static MaterialDismissibleNavigationDrawerNode CreateDismissible(Func<bool> isOpen, Action<bool> onOpenChanged,
         Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries, Node content,
-        Node? header = null, string accessibleName = "Primary navigation") =>
-        new(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName);
+        Node? header = null, string accessibleName = "Primary navigation", bool gesturesEnabled = true) =>
+        new(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName, gesturesEnabled);
 
     internal static Node Sheet(Func<int> selected, Action<int> select, MaterialNavigationEntry[] entries,
         Node? header, bool modal, string name, List<Node>? destinations = null)
@@ -49,46 +49,73 @@ public static class MaterialNavigationDrawer
         ArgumentNullException.ThrowIfNull(select);
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        RadioGroup group = RadioGroup.Vertical();
+        var group = new MaterialNavigationGroup(horizontal: false);
+        // Source: NavigationDrawer.kt, NavigationDrawerItemDefaults.ItemPadding: 12 either side of a destination.
         ColumnLayout body = Column().AlignItems(Align.Stretch).Padding(new Insets(12, 0));
         if (header is not null)
         {
+            // Ours: the reference's sheet is a bare column; a header is inset to the destinations' own content start.
             body.Add(header.Padding(new Insets(16, 12)));
         }
         for (int i = 0; i < entries.Length; i++)
         {
             MaterialNavigationEntry entry = entries[i] ?? throw new ArgumentException("Destinations cannot be null.", nameof(entries));
             int index = i;
-            Node icon = entry.Icon is { } path
-                ? Icon(path).Width(MaterialNavigationDrawer.IconSize).Height(MaterialNavigationDrawer.IconSize)
-                : Stack().Width(MaterialNavigationDrawer.IconSize).Height(MaterialNavigationDrawer.IconSize);
-            // NavigationDrawer.kt: the item is the indicator — a full-width pill at least 56 tall, 16 from the icon and
-            // 24 after the label — rather than a fixed-width pill beside the label.
-            Node row = MaterialNavigationItem.Destination(
-                Row(icon, Text(entry.Label).TextStyle(MaterialTypography.LabelLarge).Grow())
-                    .AlignItems(Align.Center).Gap(12).Padding(new Insets(16, 0, 24, 0))
-                    .MinHeight(MaterialNavigationDrawer.IndicatorHeight)
-                    // Tracked, so the row's icon and label follow the selection rather than the frame it was built in.
-                    .Foreground(() => selected() == index
-                        ? MaterialNavigationDrawerStyles.ActiveContent
-                        : MaterialNavigationDrawerStyles.InactiveContent),
-                new MaterialNavigationItemLook
-                {
-                    Item = () => MaterialNavigationDrawerStyles.Item(selected() == index),
-                    Disabled = MaterialNavigationDrawerStyles.Disabled,
-                },
-                () => selected() == index, () => select(index), () => entry.IsEnabled, entry.Label);
-            Node member = group.Add(row, () => selected() == index, () => select(index), isEnabled: () => entry.IsEnabled);
+            Node member = group.Add(Destination(entry, () => selected() == index, () => select(index)),
+                () => selected() == index, () => entry.IsEnabled);
             member.TestId($"navigation-drawer-entry-{index}");
             destinations?.Add(member);
             body.Add(member);
         }
         ScrollViewNode scroll = ScrollView(body, ScrollAxes.Vertical).ScrollBars(false);
         scroll.Focusable(false);
-        return Column(scroll).AlignItems(Align.Stretch).Width(MaterialNavigationDrawer.ContainerWidth)
-            .Style(modal ? MaterialNavigationDrawerStyles.ModalContainerElevation : MaterialNavigationDrawerStyles.Container)
+        Node sheet = Column(scroll).AlignItems(Align.Stretch).Width(MaterialNavigationDrawer.ContainerWidth)
             .Background(modal ? MaterialNavigationDrawerStyles.ModalContainer : MaterialNavigationDrawerStyles.PermanentContainer)
-
+            .Foreground(MaterialNavigationDrawerStyles.Content)
             .Role(SemanticRole.Navigation).Semantics(s => s.Name(name));
+        // Source: NavigationDrawer.kt: only ModalDrawerSheet takes DrawerDefaults.shape; PermanentDrawerSheet and
+        // DismissibleDrawerSheet are RectangleShape.
+        return modal ? sheet.Style(MaterialNavigationDrawerStyles.Container) : sheet;
+    }
+
+    /// <summary>One destination, as NavigationDrawerItem lays it out.</summary>
+    private static Node Destination(MaterialNavigationEntry entry, Func<bool> selected, Action select)
+    {
+        ColorToken ContentColor() => selected()
+            ? MaterialNavigationDrawerStyles.ActiveContent
+            : MaterialNavigationDrawerStyles.InactiveContent;
+        // Source: NavigationDrawer.kt, NavigationDrawerItem: Row(padding(start = 16, end = 24)) of the icon, a 12 spacer,
+        // the label taking the rest, then a 12 spacer and the badge; an item without an icon has no spacer either.
+        RowLayout row = Row().AlignItems(Align.Center).Gap(12).Padding(new Insets(16, 0, 24, 0))
+            .MinHeight(MaterialNavigationDrawer.IndicatorHeight);
+        if (entry.Icon is { } path)
+        {
+            Node icon = Icon(path).Width(MaterialNavigationDrawer.IconSize).Height(MaterialNavigationDrawer.IconSize)
+                .Foreground(ContentColor);
+            // Ours: the badge slot holds text; the dot, which has none, is worn on the icon as on a bar destination.
+            row.Add(entry.Badge is { IsDot: true } dot ? MaterialNavigationBadge.Attach(icon, dot) : icon);
+        }
+        row.Add(Text(entry.Label).TextStyle(MaterialTypography.LabelLarge).Foreground(ContentColor).Grow());
+        if (entry.Badge is { IsDot: false } badge)
+        {
+            // Source: NavigationDrawerItemDefaults.colors: the badge takes the label's colour. Ours: its text style,
+            // the label's own, since the slot is the caller's composable in the reference.
+            row.Add(Text(badge.Text).TextStyle(MaterialTypography.LabelLarge).Foreground(ContentColor).MaxLines(1));
+        }
+        if (!entry.IsEnabled)
+            row.Opacity(MaterialNavigationDrawerStyles.DisabledContentOpacity);
+
+        // Source: NavigationDrawer.kt, NavigationDrawerItem is a selectable Surface: its container is drawn first and
+        // its ripple, in the Surface's content colour, over it. That colour is contentColorFor(SecondaryContainer) once
+        // selected and the sheet's own for the transparent unselected container.
+        var ripple = new MaterialRipple(MaterialNavigationDrawerStyles.Content, MaterialCorners.Full)
+        {
+            ContentColorSource = () => selected()
+                ? MaterialNavigationDrawerStyles.ActiveContent
+                : MaterialNavigationDrawerStyles.Content,
+        };
+        return MaterialNavigationItem.Destination(ripple.Wrap(row),
+            new MaterialNavigationItemLook { Item = () => MaterialNavigationDrawerStyles.Item(selected()) },
+            selected, select, () => entry.IsEnabled, entry.Label);
     }
 }
