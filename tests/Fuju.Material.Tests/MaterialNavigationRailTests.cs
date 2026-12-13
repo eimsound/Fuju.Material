@@ -668,7 +668,7 @@ public sealed class MaterialNavigationRailTests
         // Source: NavigationRailCollapsedTokens.ItemVerticalSpace.
         Assert.AreEqual(item.Bottom + 4, UITest.BoundsOf(library).Y, 0.5f);
 
-        Rect badge = UITest.BoundsOf(ui.FindByText("3"));
+        Rect badge = UITest.BoundsOf(ui.FindByText("3").Parent!); // The badge is the container around its centred text.
         float iconRight = indicator.X + 16 + 24;
         Assert.IsTrue(badge.X < iconRight && badge.Right > iconRight - 1, "the badge sits on the icon's top-end corner");
     }

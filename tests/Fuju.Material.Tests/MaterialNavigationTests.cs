@@ -654,7 +654,7 @@ public sealed class MaterialNavigationTests
         using UITest ui = UITest.Mount(() => Column(bar).AlignItems(Align.Start), new Size(480, 160));
         ui.RunUntilIdle();
         Rect item = UITest.BoundsOf(ui.FindByTestId("navigation-item-0"));
-        Rect badge = UITest.BoundsOf(ui.FindByText("3"));
+        Rect badge = UITest.BoundsOf(ui.FindByText("3").Parent!); // The badge is the container around its centred text.
         float iconRight = item.X + (item.Width / 2) + 12;
         Assert.IsTrue(badge.X < iconRight && badge.Right > iconRight - 1, "the badge sits on the icon's top-end corner");
         Assert.IsLessThan(item.Y + 28, badge.Y, "above the icon's middle");
