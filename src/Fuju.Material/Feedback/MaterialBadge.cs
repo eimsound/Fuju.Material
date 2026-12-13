@@ -70,13 +70,16 @@ public static class MaterialBadge
         return new BadgedLayout(anchor, badge);
     }
 
+    // Source: Badge.kt, Badge: a Row at least LargeSize each way, its content centred along both axes
+    // (verticalAlignment = CenterVertically, horizontalArrangement = Center) inside BadgeWithContentHorizontalPadding,
+    // set in BadgeTokens.LargeLabelTextFont (LabelSmall). A single digit is narrower than the 8 px the padding leaves it.
     private static Node BuildContent(string value, ColorToken? container, ColorToken? content) =>
-        Text(Shorten(value)).TextStyle(MaterialTypography.LabelSmall)
-            .Foreground(content ?? MaterialBadgeTokens.Content)
+        Stack(Text(Shorten(value)).TextStyle(MaterialTypography.LabelSmall).Foreground(content ?? MaterialBadgeTokens.Content)
+                .AccessibleName(value))
+            .AlignItems(Align.Center)
             .Padding(new Insets(MaterialBadgeTokens.HorizontalPadding, 0))
             .MinWidth(MaterialBadgeTokens.LargeSize).MinHeight(MaterialBadgeTokens.LargeSize)
-            .Background(container ?? MaterialBadgeTokens.Container).CornerRadius(MaterialCorners.Full)
-            .AccessibleName(value);
+            .Background(container ?? MaterialBadgeTokens.Container).CornerRadius(MaterialCorners.Full);
 
     private sealed class BadgedLayout : Layout
     {

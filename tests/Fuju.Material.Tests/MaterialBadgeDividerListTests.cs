@@ -179,6 +179,20 @@ public sealed class MaterialBadgeDividerListTests
     }
 
     [TestMethod]
+    public void ASingleDigitIsCentredInItsBadge()
+    {
+        Node badge = MaterialUI.ValueBadge("1");
+        using var ui = UITest.Mount(() => Column(badge).AlignItems(Align.Start), new Size(80, 60));
+        Rect bounds = UITest.BoundsOf(badge);
+        Rect digit = UITest.BoundsOf(ui.FindByText("1"));
+        Assert.AreEqual(16f, bounds.Width, 0.01f, "BadgeTokens.LargeSize");
+        Assert.AreEqual(16f, bounds.Height, 0.01f);
+        Assert.IsLessThan(8f, digit.Width, "one digit is narrower than the room the padding leaves");
+        Assert.AreEqual(bounds.X + 8, digit.X + digit.Width / 2, 0.5f, "Badge.kt: horizontalArrangement = Arrangement.Center");
+        Assert.AreEqual(bounds.Y + 8, digit.Y + digit.Height / 2, 0.5f, "Badge.kt: verticalAlignment = CenterVertically");
+    }
+
+    [TestMethod]
     public void ABadgeShowsFourCharactersAtMost()
     {
         Node small = MaterialUI.ValueBadge("12");
