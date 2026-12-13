@@ -89,8 +89,10 @@ public static partial class MaterialUI
     public static string TimePickerDialogTitle(MaterialTimePickerDisplayMode mode) => MaterialTimePickerDialog.TitleFor(mode);
 
     /// <summary>
-    /// Builds Material surface content with an isolated draft; Confirm commits and Cancel leaves caller state untouched. The
-    /// title is the one the form calls for unless the caller names its own, and the draft's form follows the state's.
+    /// Builds the time picker dialog's surface, with an isolated draft; Confirm commits and Cancel leaves caller state
+    /// untouched. The title follows the form the draft shows unless the caller names its own, and the draft's form starts
+    /// as the state's. The surface is as large as its content, for a host that centres it over its own scrim;
+    /// <see cref="TimePickerDialog"/> shows it modally with one.
     /// </summary>
     public static Node TimePickerDialogBody(
         MaterialTimePickerState state,

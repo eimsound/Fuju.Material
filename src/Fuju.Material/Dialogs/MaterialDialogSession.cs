@@ -17,7 +17,8 @@ public sealed class MaterialDialogSession : IDisposable
     private readonly Animated<float> _progress;
     private readonly Signal<float> _motion = new(0);
     private readonly Effect _effect;
-    private readonly Node _initialFocus;
+    private readonly Func<bool> _focusInitial;
+    private readonly Action? _dismissRequest;
     private readonly Node? _previousFocus;
     private readonly Action? _onDismiss;
     private readonly bool _dismissOnClickOutside;
@@ -28,43 +29,43 @@ public sealed class MaterialDialogSession : IDisposable
 
     internal MaterialDialogSession(WindowHost host, string title, Node content, Node confirm, Node? dismiss, Node? icon,
         Node? initialFocus, Action? onDismiss, bool dismissOnClickOutside, bool fullScreen)
+        : this(host, Body(title, content, confirm, dismiss, icon, fullScreen), () => title,
+            () => (initialFocus ?? confirm).Focus(), onDismiss, dismissOnClickOutside, fullScreen, dismissRequest: null)
+    {
+    }
+
+    /// <summary>
+    /// Shows a surface built elsewhere, with its own title, padding, shape and elevation, on the dialog's scrim, motion and
+    /// focus handling. <paramref name="dismissRequest"/>, when given, is what the scrim and Escape ask for in place of
+    /// <see cref="Dismiss"/>.
+    /// </summary>
+    internal MaterialDialogSession(WindowHost host, Node body, Func<string> title, Func<bool> focusInitial,
+        Action? onDismiss, bool dismissOnClickOutside, bool fullScreen, Action? dismissRequest,
+        string surfaceTestId = "material-dialog-surface")
     {
         _host = host;
         _previousFocus = host.FocusedNode ?? host.LastFocused;
         _onDismiss = onDismiss;
         _dismissOnClickOutside = dismissOnClickOutside;
-        _initialFocus = initialFocus ?? confirm;
-        TextStyleToken titleStyle = fullScreen ? MaterialTypography.TitleLarge : MaterialTypography.HeadlineSmall;
-        Node header = icon is null
-            ? Text(title).TextStyle(titleStyle)
-            : Row(icon, Text(title).TextStyle(MaterialTypography.HeadlineSmall)).Gap(16);
-        Node actions = dismiss is null
-            ? Row(Spacer(), confirm).AlignItems(Align.Center)
-            : Row(Spacer(), dismiss, confirm).Gap(8).AlignItems(Align.Center);
+        _focusInitial = focusInitial;
+        _dismissRequest = dismissRequest;
         _progress = Animated.Create(0, host.Clock);
-        Node body = fullScreen
-            ? Column(
-                header.MaxWidth(560).Height(56).Padding(new Insets(24, 0, 24, 0)).AlignSelf(Align.Center),
-                ScrollView(content, ScrollAxes.Vertical).Grow().MaxWidth(560).MaxHeight(560)
-                    .AlignSelf(Align.Center).TestId("material-dialog-scroll"),
-                actions.MaxWidth(560).Height(56).Padding(new Insets(24, 0, 24, 0)).AlignSelf(Align.Center))
-                .Gap(8).Padding(24).AlignItems(Align.Stretch)
-            : Column(header, content, actions).Gap(16).Padding(24)
-                .MinWidth(280).MaxWidth(560).CornerRadius(28)
-                .Elevation(MaterialDialog.ContainerElevation);
         Node surface = body
             .Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
             .Opacity(() => Math.Clamp(_motion.Value, 0, 1))
             .Scale(() => fullScreen ? 1 : .96f + .04f * Math.Clamp(_motion.Value, 0, 1))
             .Translate(() => new Point(0, fullScreen ? (1 - Math.Clamp(_motion.Value, 0, 1)) * host.Size.Height : 0))
-            .Role(SemanticRole.Dialog).Semantics(s => s.Name(title).Modal(true))
-            .TestId("material-dialog-surface");
+            .Role(SemanticRole.Dialog).Semantics(s => s.Name(title()).Modal(true))
+            .TestId(surfaceTestId);
         Node backdrop = Stack().Cell(0, 0).AlignSelf(Align.Stretch)
             .Background(MaterialDialog.Scrim).Opacity(() => Math.Clamp(_motion.Value, 0, 1))
             .Focusable(false).TabStop(false).AccessibilityHidden()
             .TestId("material-dialog-backdrop");
         _overlay = Grid([Star], [Star], backdrop, (fullScreen ? surface.Cell(0, 0).AlignSelf(Align.Stretch) : surface.Cell(0, 0).AlignSelf(Align.Center)))
             .FocusScope(contain: true).TestId("material-dialog");
+        // An overlay has no parent, so it would take the window's direction rather than the one the content sets.
+        if (host.Root is { } content)
+            _overlay.Direction(content.ResolvedDirection);
         backdrop.Clickable(DismissFromBackdrop);
         _overlay.OnControlKeyDown(e =>
         {
@@ -74,11 +75,32 @@ public sealed class MaterialDialogSession : IDisposable
             }
             if (e.Key.Named == NamedKey.Escape)
             {
-                Dismiss();
+                RequestDismiss();
                 e.Handled = true;
             }
         }, first: true);
         _effect = Effect.Start(() => _motion.Value = _progress.Value);
+    }
+
+    private static Node Body(string title, Node content, Node confirm, Node? dismiss, Node? icon, bool fullScreen)
+    {
+        TextStyleToken titleStyle = fullScreen ? MaterialTypography.TitleLarge : MaterialTypography.HeadlineSmall;
+        Node header = icon is null
+            ? Text(title).TextStyle(titleStyle)
+            : Row(icon, Text(title).TextStyle(MaterialTypography.HeadlineSmall)).Gap(16);
+        Node actions = dismiss is null
+            ? Row(Spacer(), confirm).AlignItems(Align.Center)
+            : Row(Spacer(), dismiss, confirm).Gap(8).AlignItems(Align.Center);
+        return fullScreen
+            ? Column(
+                header.MaxWidth(560).Height(56).Padding(new Insets(24, 0, 24, 0)).AlignSelf(Align.Center),
+                ScrollView(content, ScrollAxes.Vertical).Grow().MaxWidth(560).MaxHeight(560)
+                    .AlignSelf(Align.Center).TestId("material-dialog-scroll"),
+                actions.MaxWidth(560).Height(56).Padding(new Insets(24, 0, 24, 0)).AlignSelf(Align.Center))
+                .Gap(8).Padding(24).AlignItems(Align.Stretch)
+            : Column(header, content, actions).Gap(16).Padding(24)
+                .MinWidth(280).MaxWidth(560).CornerRadius(28)
+                .Elevation(MaterialDialog.ContainerElevation);
     }
 
     /// <summary>True until closing begins. The dialog remains modal until its exit finishes.</summary>
@@ -89,7 +111,7 @@ public sealed class MaterialDialogSession : IDisposable
         if (_host.Clock.ReducesMotion)
             _progress.SnapTo(1);
         _host.ShowOverlay(_overlay, modal: true);
-        _initialFocus.Focus();
+        _focusInitial();
         if (!_host.Clock.ReducesMotion)
             _ = _progress.AnimateTo(1, MaterialMotion.SpatialDefault);
     }
@@ -103,8 +125,16 @@ public sealed class MaterialDialogSession : IDisposable
     private void DismissFromBackdrop()
     {
         if (_dismissOnClickOutside)
+            RequestDismiss();
+    }
+    private void RequestDismiss()
+    {
+        if (_dismissRequest is { } request)
+            request();
+        else
             Dismiss();
     }
+
     /// <summary>Reverses an in-progress dismissal while retaining the modal overlay.</summary>
     public void Reopen()
     {
@@ -120,7 +150,7 @@ public sealed class MaterialDialogSession : IDisposable
         _notifyOnFinish = false;
         _generation++;
         _ = _progress.AnimateTo(1, MaterialMotion.SpatialDefault);
-        _initialFocus.Focus();
+        _focusInitial();
     }
 
     private void BeginClose(bool notify)

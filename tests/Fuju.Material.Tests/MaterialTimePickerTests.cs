@@ -898,7 +898,9 @@ public sealed class MaterialTimePickerTests
         Assert.AreEqual(new TimeOnly(8, 15), target.Time, "cancel discards the local draft");
         Assert.AreEqual(1, cancelled);
         Assert.AreEqual(0, confirmed);
-        Assert.AreEqual(0, dialogUi.Host.OverlayRoots.Length);
+        Assert.IsTrue(cancelSession.IsClosed);
+        dialogUi.RunUntilIdle();
+        Assert.AreEqual(0, dialogUi.Host.OverlayRoots.Length, "the dialog leaves once its exit has played");
         Assert.AreSame(trigger, dialogUi.FocusedNode, "closing the modal restores the invoking control's focus");
 
         MaterialTimePickerDialogSession confirmSession = MaterialUI.TimePickerDialog(dialogUi.Host, target, _ => confirmed++, () => cancelled++);
@@ -911,6 +913,7 @@ public sealed class MaterialTimePickerTests
         Assert.AreEqual(new TimeOnly(17, 15), target.Time, "confirm commits the isolated draft");
         Assert.AreEqual(1, confirmed);
         Assert.AreEqual(1, cancelled);
+        dialogUi.RunUntilIdle();
         Assert.AreEqual(0, dialogUi.Host.OverlayRoots.Length);
         Assert.AreSame(trigger, dialogUi.FocusedNode);
     }
@@ -933,6 +936,71 @@ public sealed class MaterialTimePickerTests
     {
         Assert.AreEqual("Select Time", MaterialUI.TimePickerDialogTitle(MaterialTimePickerDisplayMode.Picker));
         Assert.AreEqual("Enter Time", MaterialUI.TimePickerDialogTitle(MaterialTimePickerDisplayMode.Input));
+    }
+
+    [TestMethod]
+    public void TheDialogIsAsLargeAsItsFormAndCentredOverTheWindow()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false)
+        {
+            Mode = MaterialTimePickerDisplayMode.Input,
+        };
+        using UITest ui = UITest.Mount(() => Column(Text("Open")), new Size(900, 700));
+        MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
+        ui.RunUntilIdle();
+        Rect surface = UITest.BoundsOf(ui.FindByTestId("material-time-picker-dialog"));
+        Rect picker = UITest.BoundsOf(session.Picker);
+        // TimePickerCustomLayout: the picker and 24 on each side, and the title and actions above and below it.
+        Assert.AreEqual(picker.Width + 48, surface.Width, 0.5f);
+        Assert.IsTrue(surface.Height < 400, $"the input form's dialog is {surface.Height} tall");
+        Assert.AreEqual(450, surface.X + surface.Width / 2, 1f, "the dialog is centred across the window");
+        Assert.AreEqual(350, surface.Y + surface.Height / 2, 1f, "the dialog is centred down the window");
+        session.Dispose();
+    }
+
+    [TestMethod]
+    public void TheDialogsTitleFollowsTheFormItShows()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false);
+        using UITest ui = UITest.Mount(() => Column(Text("Open")), new Size(900, 700));
+        MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
+        ui.RunUntilIdle();
+        Assert.IsNotNull(ui.FindAccessible(SemanticRole.Dialog, "Select Time").Node);
+        session.Picker.Mode = MaterialTimePickerDisplayMode.Input;
+        ui.RunUntilIdle();
+        Assert.IsNotNull(ui.FindAccessible(SemanticRole.Dialog, "Enter Time").Node, "the dialog is named for the form");
+        Assert.IsTrue(ui.FindAllContainingText("Enter Time").Any(n => n is TextNode { Content: "Enter Time" }),
+            "the title reads the form's name");
+        session.Dispose();
+    }
+
+    [TestMethod]
+    public void EscapeOrAClickOnTheScrimCancelsTheDialogWithoutCommitting()
+    {
+        var target = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: true);
+        int cancelled = 0, confirmed = 0;
+        using UITest ui = UITest.Mount(() => Column(Text("Open")), new Size(900, 700));
+
+        MaterialTimePickerDialogSession escaped = MaterialUI.TimePickerDialog(ui.Host, target, _ => confirmed++, () => cancelled++);
+        ui.RunUntilIdle();
+        escaped.Draft.SetTime(new TimeOnly(14, 5));
+        ui.Press(Key.Escape);
+        ui.RunUntilIdle();
+        Assert.IsTrue(escaped.IsClosed);
+        Assert.AreEqual(1, cancelled);
+        Assert.AreEqual(new TimeOnly(9, 30), target.Time, "Escape discards the draft");
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+
+        MaterialTimePickerDialogSession clicked = MaterialUI.TimePickerDialog(ui.Host, target, _ => confirmed++, () => cancelled++);
+        ui.RunUntilIdle();
+        clicked.Draft.SetTime(new TimeOnly(14, 5));
+        ui.Window.Click(new Point(10, 10));
+        ui.RunUntilIdle();
+        Assert.IsTrue(clicked.IsClosed);
+        Assert.AreEqual(2, cancelled);
+        Assert.AreEqual(0, confirmed);
+        Assert.AreEqual(new TimeOnly(9, 30), target.Time, "a click outside the dialog discards the draft");
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
     }
 
     [TestMethod]
