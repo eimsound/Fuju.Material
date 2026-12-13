@@ -264,6 +264,34 @@ public sealed class MaterialFoundationTests
     }
 
     [TestMethod]
+    public void TheCoresTextFieldTakesTheOutlinedTextFieldsOutlineRolesAndPadding()
+    {
+        // Source: OutlinedTextFieldTokens.OutlineColor and HoverOutlineColor; TextFieldDefaults.contentPaddingWithoutLabel.
+        Design previous = AppTheme.Design;
+        try
+        {
+            MaterialDesign.Install();
+            TextEditorNode field = TextField("Core").Width(200);
+            using var ui = UITest.Mount(() => Column(field).Padding(20).AlignItems(Align.Start).Theme(MaterialTheme.Light),
+                new Size(260, 120));
+            Rect bounds = UITest.BoundsOf(field);
+            int x = (int)(bounds.Left + (bounds.Width / 2)), y = (int)bounds.Top;
+            AssertPixel(MaterialTheme.Light.Get(MaterialColors.Outline), ui.Capture()[x, y], "the outline at rest");
+            float glyph = float.MaxValue;
+            foreach (var sprite in ui.Scene.MonoSprites)
+                glyph = MathF.Min(glyph, sprite.Bounds.Left);
+            Assert.IsTrue(glyph >= bounds.Left + 16 && glyph < bounds.Left + 19, $"the input is 16 in, its first glyph at {glyph - bounds.Left}");
+            ui.Hover(field);
+            ui.RunAnimations();
+            AssertPixel(MaterialTheme.Light.Get(MaterialColors.OnSurface), ui.Capture()[x, y], "the outline under the pointer");
+        }
+        finally
+        {
+            AppTheme.Design = previous;
+        }
+    }
+
+    [TestMethod]
     public void APointerClickAndSpaceActivateTheWrappedControl()
     {
         int clicks = 0;
