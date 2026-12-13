@@ -362,5 +362,26 @@ public sealed class MaterialCardTests
         return Math.Abs(pixel.R - background.R) > 4 || Math.Abs(pixel.G - background.G) > 4 ||
             Math.Abs(pixel.B - background.B) > 4;
     }
-}
 
+    [TestMethod]
+    public void AShapedClickableCardTakesClicksInsideItsShapeOnly()
+    {
+        // Source: Card is a Surface, which clips to its shape before it is made clickable; a clipped layer takes a pointer
+        // only inside its outline (OwnedLayer.isInLayer).
+        int clicks = 0;
+        Node card = MaterialUI.ElevatedCard(Stack().Width(80).Height(80), () => clicks++, "Open", shape: MaterialShapes.Circle);
+        using var ui = UITest.Mount(() => Column(card).Padding(10).Theme(MaterialTheme.Light), new Size(120, 120));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(card);
+        foreach ((float x, float y) in new[] { (3f, 3f), (40f, 40f) })
+        {
+            var point = new Point(bounds.X + x, bounds.Y + y);
+            ui.Window.Move(point);
+            ui.Window.Down(point);
+            ui.Window.Up(point);
+            ui.RunUntilIdle();
+        }
+
+        Assert.AreEqual(1, clicks, "the circle's middle is the card's and its box's corner is not");
+    }
+}

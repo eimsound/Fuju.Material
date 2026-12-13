@@ -118,7 +118,7 @@ public static class MaterialFab
             DisabledFillOpacity = 0.10f,
             Polygon = () => shape,
         };
-        var target = new FabTarget();
+        var target = new FabTarget { HitPolygon = shape };
         Node visual = ripple.Wrap(surface, target);
         target.SetVisual(visual);
         surface.FollowState(target);
@@ -237,6 +237,22 @@ public static class MaterialFab
         public Point PressOrigin { get; set; }
         public bool HasPressOrigin { get; set; }
         public void SetVisual(Node visual) { _visual = visual; AddChild(visual); }
+
+        /// <summary>
+        /// A shaped FAB's polygon: a point inside the drawn FAB's box but past the polygon is not the FAB's, as a clipped
+        /// Surface's is not. A target larger than the FAB keeps the rest of its area, as minimumInteractiveComponentSize does.
+        /// </summary>
+        internal MaterialPolygon? HitPolygon { get; init; }
+
+        protected override bool HitsContent(float x, float y)
+        {
+            if (HitPolygon is not { } polygon || _visual is null)
+                return true;
+            Rect visual = _visual.Bounds;
+            if (!visual.Contains(new Point(x, y)))
+                return true;
+            return polygon.Contains(new Point(x - visual.X, y - visual.Y), visual.Size);
+        }
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
             Size drawn = default;

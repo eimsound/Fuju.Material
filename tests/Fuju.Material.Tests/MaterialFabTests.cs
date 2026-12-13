@@ -420,6 +420,36 @@ public sealed class MaterialFabTests
     }
 
     [TestMethod]
+    public void AShapedFabTakesClicksInsideItsPolygonOnly()
+    {
+        // Source: Surface clips to its shape before it is made clickable, and a clipped layer takes a pointer only inside
+        // its outline (OwnedLayer.isInLayer), so a click in the square's corner past the polygon does not reach it.
+        AppTheme.ReducesMotion = true;
+        int clicks = 0;
+        Node heart = null!;
+        using var ui = UITest.Mount(
+            () => Column(heart = MaterialUI.ShapedFab("Add", Glyphs.Search, () => clicks++, MaterialShapes.Heart))
+                .Padding(16).Theme(MaterialTheme.Light),
+            new Size(120, 120));
+        ui.RunUntilIdle();
+        Rect bounds = UITest.BoundsOf(heart);
+
+        void ClickAt(float x, float y)
+        {
+            var point = new Point(bounds.X + x, bounds.Y + y);
+            ui.Window.Move(point);
+            ui.Window.Down(point);
+            ui.Window.Up(point);
+            ui.RunUntilIdle();
+        }
+
+        ClickAt(3, 3);
+        Assert.AreEqual(0, clicks, "the corner outside the heart is not the FAB's");
+        ClickAt(28, 28);
+        Assert.AreEqual(1, clicks, "its middle is");
+    }
+
+    [TestMethod]
     public void AShapedFabCastsItsShapesShadowAndRaisesItOnHover()
     {
         AppTheme.ReducesMotion = false;

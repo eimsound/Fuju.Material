@@ -28,6 +28,7 @@ public sealed class MaterialPolygon
 {
     private readonly MaterialPolygonFeature[] _features;
     private MaterialPolygon? _unit;
+    private Point[]? _unitOutline;
     private IShape? _shape;
 
     /// <summary>
@@ -346,6 +347,47 @@ public sealed class MaterialPolygon
         foreach (MaterialPolygonCubic cubic in Cubics)
             path.CubicTo(cubic.Control0.X, cubic.Control0.Y, cubic.Control1.X, cubic.Control1.Y, cubic.Anchor1.X, cubic.Anchor1.Y);
         path.Close();
+    }
+
+    /// <summary>
+    /// Whether a point lies inside the outline as <see cref="AddTo(PathBuilder, Rect)"/> fits it to a box of the given size,
+    /// by the non-zero rule a path fills with. Each curve is followed in 16 straight steps, well under a pixel at a
+    /// control's size.
+    /// </summary>
+    internal bool Contains(Point point, Size size)
+    {
+        if (!(size.Width > 0) || !(size.Height > 0))
+            return false;
+        Point[] outline = _unitOutline ??= Flatten(_unit ??= Normalized());
+        float x = point.X / size.Width, y = point.Y / size.Height;
+        int winding = 0;
+        for (int i = 0; i < outline.Length; i++)
+        {
+            Point a = outline[i], b = outline[(i + 1) % outline.Length];
+            if (a.Y <= y)
+            {
+                if (b.Y > y && Cross(a, b, x, y) > 0)
+                    winding++;
+            }
+            else if (b.Y <= y && Cross(a, b, x, y) < 0)
+            {
+                winding--;
+            }
+        }
+
+        return winding != 0;
+
+        static float Cross(Point a, Point b, float x, float y) => ((b.X - a.X) * (y - a.Y)) - ((x - a.X) * (b.Y - a.Y));
+    }
+
+    private static Point[] Flatten(MaterialPolygon unit)
+    {
+        const int steps = 16;
+        var points = new Point[unit.Cubics.Count * steps];
+        for (int i = 0; i < unit.Cubics.Count; i++)
+            for (int j = 0; j < steps; j++)
+                points[(i * steps) + j] = unit.Cubics[i].PointOnCurve(j / (float)steps);
+        return points;
     }
 
     /// <summary>Adds the outline to a path, normalised into the given box as the reference's <c>toShape</c> draws it.</summary>

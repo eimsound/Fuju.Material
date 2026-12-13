@@ -299,7 +299,10 @@ public sealed class MaterialRipple
         ArgumentNullException.ThrowIfNull(content);
         if (_control is not null)
             throw new InvalidOperationException("A MaterialRipple wraps one control; create another for a second one.");
-        var surface = new MaterialRippleSurface(content, _fill, _feedback, OnSourceInteractionChanged);
+        var surface = new MaterialRippleSurface(content, _fill, _feedback, OnSourceInteractionChanged)
+        {
+            HitPolygon = Polygon,
+        };
         _control = surface;
         _source = interactionSource ?? surface;
         _managesPress = interactionSource is null;
@@ -800,6 +803,18 @@ public sealed class MaterialRipple
             AddChild(content);
             AddChild(feedback);
         }
+
+        /// <summary>The polygon the wrapped surface is drawn as: a point past it in the box's corners does not hit it.</summary>
+        internal Func<MaterialPolygon?>? HitPolygon { get; init; }
+
+        // Source: Surface clips to its shape before it is made clickable, and a clipped layer takes a pointer only inside its
+        // outline (OwnedLayer.isInLayer).
+        private bool InPolygon(float x, float y) =>
+            HitPolygon?.Invoke() is not { } polygon || polygon.Contains(new Point(x, y), Bounds.Size);
+
+        protected override Node? HitTestChildren(float x, float y) => InPolygon(x, y) ? base.HitTestChildren(x, y) : null;
+
+        protected override bool HitsContent(float x, float y) => InPolygon(x, y);
 
         protected override void OnStateSourceChanged() => _stateChanged();
 
