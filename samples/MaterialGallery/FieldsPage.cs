@@ -33,12 +33,17 @@ sealed partial class FieldsPage : Component
             MaterialUI.OutlinedTextField(() => Notes, value => Notes = value, multiline: true)
                 .Label("Notes").MaxWidth(480).MinHeight(120),
             MaterialUI.FilledTextField("Read-only value").Label("Identifier").ReadOnly(true).MaxWidth(480),
-            MaterialUI.OutlinedTextField(() => Handle, value => Handle = value).Label("Handle").MaxLength(12).MaxWidth(480))
+            // Compose has no counter slot: its samples write "length / limit" in the supporting text.
+            MaterialUI.OutlinedTextField(() => Handle, value => Handle = value).Label("Handle").MaxLength(12)
+                .Supporting(() => $"{Handle.Length} / 12").MaxWidth(480))
             .Gap(12).AlignItems(Align.Start)),
         Example("Label above the container", Column(
             MaterialUI.OutlinedTextField(() => Above, value => Above = value)
-                .Label("Label above", MaterialTextFieldLabelPosition.Above).MaxWidth(480),
-            MaterialUI.FilledTextField(() => Above, value => Above = value).LabelAbove().MaxWidth(480))
+                .Label("Label above", MaterialTextFieldLabelPosition.Above).Placeholder("Placeholder").MaxWidth(480),
+            MaterialUI.FilledTextField(() => Above, value => Above = value).Label("Amount").LabelAbove()
+                .Placeholder("0.00").Prefix("$").Suffix("USD").MaxWidth(480),
+            MaterialUI.FilledTextField("").Label("Always minimized").LabelAlwaysMinimized()
+                .Placeholder("Placeholder beside the label").MaxWidth(480))
             .Gap(16).AlignItems(Align.Start)),
         Example("Secure field", Column(
             MaterialUI.OutlinedPasswordTextField(() => Password, value => Password = value)

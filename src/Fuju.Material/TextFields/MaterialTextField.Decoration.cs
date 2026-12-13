@@ -18,10 +18,13 @@ public sealed partial class MaterialTextFieldNode
 
         var bounds = new Rect(0, 0, size.Width, size.Height);
         bool disabled = canvas.IsDisabled;
-        bool focused = _editor.IsFocused && !disabled;
-        bool hovered = _editor.IsHovered && !disabled;
-        bool error = _errorText.Value.Length > 0;
         bool tonal = _tonal.Value;
+        // Source: TextFieldDefaults.kt, TextFieldColors.indicatorColor and containerColor: disabled first, then error, then
+        // focus. They take no hover state, so a hovered field keeps its colours. A disabled field has the unfocused
+        // thickness (IndicatorLineNode, animateBorderStrokeAsState).
+        float focus = disabled ? 0 : Math.Clamp(FocusProgress, 0, 1);
+        float error = disabled ? 0 : Math.Clamp(ErrorProgress, 0, 1);
+        float stroke = disabled ? MaterialTextFieldTokens.RestingStroke : MathF.Max(0, StrokeWidth);
         CornerRadii corners = ResolveCorners(canvas);
 
         if (Variant == MaterialTextFieldVariant.Filled)
@@ -32,13 +35,12 @@ public sealed partial class MaterialTextFieldNode
             // SurfaceContainer at 0.38 disabled, with a transparent indicator in every state.
             Color fill = FilledFill(canvas, tonal, disabled, error);
             DrawFilledSurface(canvas, bounds, corners, fill);
-            if (!tonal)
+            if (!tonal && stroke > 0)
             {
-                float thickness = focused ? MaterialTextFieldTokens.FocusedStroke : MaterialTextFieldTokens.RestingStroke;
                 canvas.PushClip(bounds, corners);
                 canvas.FillRect(
-                    new Rect(0, size.Height - thickness, size.Width, thickness),
-                    FilledIndicatorColor(canvas, disabled, error, focused, hovered));
+                    new Rect(0, size.Height - stroke, size.Width, stroke),
+                    FilledIndicatorColor(canvas, disabled, error, focus));
                 canvas.PopClip();
             }
 
@@ -49,11 +51,12 @@ public sealed partial class MaterialTextFieldNode
         if (surface is { } outlinedFill)
             canvas.FillRoundedRect(bounds, corners, outlinedFill);
 
-        float width = focused ? MaterialTextFieldTokens.FocusedStroke : MaterialTextFieldTokens.RestingStroke;
-        Color color = OutlinedStrokeColor(canvas, tonal, disabled, error, focused, hovered);
+        float width = stroke;
+        Color color = OutlinedStrokeColor(canvas, tonal, disabled, error, focus);
         float progress = Math.Clamp(LabelProgress, 0, 1);
         float cutoutWidth = _labelWidth * progress;
-        if (!_hasLabel || !(cutoutWidth > 0))
+        // A label above the container never cuts the outline: only one that floats into it does.
+        if (!_hasLabel || !LabelIsInside || !(cutoutWidth > 0))
         {
             canvas.DrawRect(bounds, default, color, width, corners);
             return;
@@ -111,67 +114,73 @@ public sealed partial class MaterialTextFieldNode
     /// <summary>
     /// Source: androidx.compose.material3 1.5.0, TextFieldDefaults.kt defaultTextFieldColors and tonalTextFieldColors.
     /// </summary>
-    private static Color FilledFill(CanvasContext canvas, bool tonal, bool disabled, bool error)
+    private static Color FilledFill(CanvasContext canvas, bool tonal, bool disabled, float error)
     {
         if (!tonal)
             return canvas.Resolve(MaterialColors.SurfaceContainerHighest);
         if (disabled)
             return MaterialStateLayer.Over(canvas.Resolve(MaterialColors.SurfaceContainer), MaterialStateLayer.Disabled);
-        return canvas.Resolve(error ? MaterialColors.ErrorContainer : MaterialColors.SurfaceContainer);
+        return Blend(canvas.Resolve(MaterialColors.SurfaceContainer), canvas.Resolve(MaterialColors.ErrorContainer), error);
     }
 
     /// <summary>
     /// Source: androidx.compose.material3 1.5.0, OutlinedTextFieldDefaults.tonalColors: OnPrimary normally, ErrorContainer
     /// in error, OnPrimary at 0.38 disabled. The standard outlined field has no fill.
     /// </summary>
-    private static Color? OutlinedFill(CanvasContext canvas, bool tonal, bool disabled, bool error)
+    private static Color? OutlinedFill(CanvasContext canvas, bool tonal, bool disabled, float error)
     {
         if (!tonal)
             return null;
         if (disabled)
             return MaterialStateLayer.Over(canvas.Resolve(MaterialColors.OnPrimary), MaterialStateLayer.Disabled);
-        return canvas.Resolve(error ? MaterialColors.ErrorContainer : MaterialColors.OnPrimary);
+        return Blend(canvas.Resolve(MaterialColors.OnPrimary), canvas.Resolve(MaterialColors.ErrorContainer), error);
     }
 
     /// <summary>
-    /// Source: androidx.compose.material3 1.5.0, tokens/FilledTextFieldTokens.kt: ActiveIndicatorColor OnSurfaceVariant,
-    /// FocusActiveIndicatorColor Primary, HoverActiveIndicatorColor OnSurface, ErrorActiveIndicatorColor Error,
-    /// ErrorHoverActiveIndicatorColor OnErrorContainer, disabled OnSurface at 0.38.
+    /// Source: androidx.compose.material3 1.5.0, TextFieldDefaults.kt defaultTextFieldColors, from
+    /// tokens/FilledTextFieldTokens.kt: ActiveIndicatorColor OnSurfaceVariant, FocusActiveIndicatorColor Primary,
+    /// ErrorActiveIndicatorColor Error, disabled OnSurface at 0.38. The tokens' Hover colours are not read:
+    /// TextFieldColors.indicatorColor takes enabled, isError and focused only.
     /// </summary>
-    private static Color FilledIndicatorColor(CanvasContext canvas, bool disabled, bool error, bool focused, bool hovered)
+    private static Color FilledIndicatorColor(CanvasContext canvas, bool disabled, float error, float focus)
     {
         if (disabled)
             return MaterialStateLayer.Over(canvas.Resolve(MaterialColors.OnSurface), MaterialStateLayer.Disabled);
-        if (error)
-            return canvas.Resolve(!focused && hovered ? MaterialColors.OnErrorContainer : MaterialColors.Error);
-        if (focused)
-            return canvas.Resolve(MaterialColors.Primary);
-        if (hovered)
-            return canvas.Resolve(MaterialColors.OnSurface);
-        return canvas.Resolve(MaterialColors.OnSurfaceVariant);
+        Color state = Blend(canvas.Resolve(MaterialColors.OnSurfaceVariant), canvas.Resolve(MaterialColors.Primary), focus);
+        return Blend(state, canvas.Resolve(MaterialColors.Error), error);
     }
 
     /// <summary>
-    /// Source: androidx.compose.material3 1.5.0, tokens/OutlinedTextFieldTokens.kt: OutlineColor Outline,
-    /// FocusOutlineColor Primary, HoverOutlineColor OnSurface, ErrorOutlineColor Error,
-    /// ErrorHoverOutlineColor OnErrorContainer, disabled OnSurface at 0.12. tonalOutlinedTextFieldColors uses
+    /// Source: androidx.compose.material3 1.5.0, TextFieldDefaults.kt defaultOutlinedTextFieldColors, from
+    /// tokens/OutlinedTextFieldTokens.kt: OutlineColor Outline, FocusOutlineColor Primary, ErrorOutlineColor Error,
+    /// disabled OnSurface at 0.12; the tokens' Hover colours are not read. tonalOutlinedTextFieldColors uses
     /// OutlineVariant in every non-error state (including focus and disabled) and Error in error.
     /// </summary>
-    private static Color OutlinedStrokeColor(CanvasContext canvas, bool tonal, bool disabled, bool error, bool focused, bool hovered)
+    private static Color OutlinedStrokeColor(CanvasContext canvas, bool tonal, bool disabled, float error, float focus)
     {
         if (tonal)
         {
-            return canvas.Resolve(error ? MaterialColors.Error : MaterialColors.OutlineVariant);
+            return disabled
+                ? canvas.Resolve(MaterialColors.OutlineVariant)
+                : Blend(canvas.Resolve(MaterialColors.OutlineVariant), canvas.Resolve(MaterialColors.Error), error);
         }
 
         if (disabled)
             return MaterialStateLayer.Over(canvas.Resolve(MaterialColors.OnSurface), 0.12f);
-        if (error)
-            return canvas.Resolve(!focused && hovered ? MaterialColors.OnErrorContainer : MaterialColors.Error);
-        if (focused)
-            return canvas.Resolve(MaterialColors.Primary);
-        if (hovered)
-            return canvas.Resolve(MaterialColors.OnSurface);
-        return canvas.Resolve(MaterialColors.Outline);
+        Color state = Blend(canvas.Resolve(MaterialColors.Outline), canvas.Resolve(MaterialColors.Primary), focus);
+        return Blend(state, canvas.Resolve(MaterialColors.Error), error);
+    }
+
+    private static Color Blend(Color from, Color to, float amount)
+    {
+        if (amount <= 0)
+            return from;
+        if (amount >= 1)
+            return to;
+        return new Color(
+            MaterialMath.Lerp(from.R, to.R, amount),
+            MaterialMath.Lerp(from.G, to.G, amount),
+            MaterialMath.Lerp(from.B, to.B, amount),
+            MaterialMath.Lerp(from.A, to.A, amount));
     }
 }

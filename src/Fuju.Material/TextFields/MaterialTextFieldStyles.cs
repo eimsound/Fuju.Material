@@ -13,7 +13,8 @@ namespace Fuju.Material;
 /// <remarks>
 /// Every colour is a <see cref="MaterialColors"/> role resolved when the node paints, so the baseline palette and a
 /// generated <see cref="MaterialColorScheme"/> both follow. Disabled content is the role at Compose's 0.38 opacity; the
-/// label's foreground changes on <see cref="MaterialMotion.EffectsFast"/>, as Compose's labelContentColor does.
+/// label's foreground changes on <see cref="MaterialMotion.EffectsFast"/>, as Compose's labelContentColor does. No role
+/// changes on hover: Compose's <c>TextFieldColors</c> takes none.
 /// </remarks>
 internal static class MaterialTextFieldStyles
 {
@@ -38,18 +39,20 @@ internal static class MaterialTextFieldStyles
             .Foreground(MaterialColors.OnSurface)
             .Opacity(0.38f));
 
-    // Source: androidx.compose.material3 1.5.0, tokens/FilledTextFieldTokens.kt and tokens/OutlinedTextFieldTokens.kt:
-    // label LabelColor OnSurfaceVariant, FocusLabelColor Primary, ErrorLabelColor Error, HoverLabelColor OnSurfaceVariant
-    // (filled) and OnSurface (outlined), ErrorHoverLabelColor OnErrorContainer, disabled OnSurface at 0.38. Compose
-    // animates the label foreground on MotionSchemeKeyTokens.FastEffects.
-    internal static readonly Style FilledLabelResting = LabelStyle(floated: false, error: false, filled: true);
-    internal static readonly Style FilledLabelFloating = LabelStyle(floated: true, error: false, filled: true);
-    internal static readonly Style FilledLabelRestingError = LabelStyle(floated: false, error: true, filled: true);
-    internal static readonly Style FilledLabelFloatingError = LabelStyle(floated: true, error: true, filled: true);
-    internal static readonly Style OutlinedLabelResting = LabelStyle(floated: false, error: false, filled: false);
-    internal static readonly Style OutlinedLabelFloating = LabelStyle(floated: true, error: false, filled: false);
-    internal static readonly Style OutlinedLabelRestingError = LabelStyle(floated: false, error: true, filled: false);
-    internal static readonly Style OutlinedLabelFloatingError = LabelStyle(floated: true, error: true, filled: false);
+    // Source: androidx.compose.material3 1.5.0, TextFieldDefaults.kt defaultTextFieldColors and
+    // defaultOutlinedTextFieldColors, from tokens/FilledTextFieldTokens.kt and tokens/OutlinedTextFieldTokens.kt: label
+    // LabelColor OnSurfaceVariant, FocusLabelColor Primary, ErrorLabelColor Error, disabled OnSurface at 0.38; the filled
+    // and the outlined field share them. The tokens' Hover colours are not read: TextFieldColors.labelColor takes enabled,
+    // isError and focused only, so the styles have no hover layer. Compose animates the label foreground on
+    // MotionSchemeKeyTokens.FastEffects (internal/TextFieldImpl.kt, labelContentColor).
+    internal static readonly Style FilledLabelResting = LabelStyle(floated: false, error: false);
+    internal static readonly Style FilledLabelFloating = LabelStyle(floated: true, error: false);
+    internal static readonly Style FilledLabelRestingError = LabelStyle(floated: false, error: true);
+    internal static readonly Style FilledLabelFloatingError = LabelStyle(floated: true, error: true);
+    internal static readonly Style OutlinedLabelResting = FilledLabelResting;
+    internal static readonly Style OutlinedLabelFloating = FilledLabelFloating;
+    internal static readonly Style OutlinedLabelRestingError = FilledLabelRestingError;
+    internal static readonly Style OutlinedLabelFloatingError = FilledLabelFloatingError;
 
     // Source: androidx.compose.material3 1.5.0, TextFieldDefaults.kt tonalTextFieldColors and
     // tonalOutlinedTextFieldColors: LabelColor, FocusLabelColor and ErrorLabelColor are OnSurfaceVariant, OnSurfaceVariant
@@ -76,19 +79,19 @@ internal static class MaterialTextFieldStyles
 
     // Source: androidx.compose.material3 1.5.0, TextFieldDefaults.kt default and tonal prefix/suffix colours: standard
     // OnSurfaceVariant in every state, disabled at 0.38; tonal OnSurfaceVariant, focused OnBackground, error
-    // OnSurfaceVariant, disabled at 0.38. Both use bodyLarge.
-    internal static readonly Style StandardAffix = AffixStyle(tonal: false);
-    internal static readonly Style TonalAffix = AffixStyle(tonal: true);
+    // OnSurfaceVariant, disabled at 0.38. Both use bodyLarge. TextFieldColors.prefixColor and suffixColor test isError
+    // before focused, so a focused tonal field in error keeps OnSurfaceVariant.
+    internal static readonly Style StandardAffix = AffixStyle(MaterialColors.OnSurfaceVariant);
+    internal static readonly Style TonalAffix = AffixStyle(MaterialColors.OnBackground);
+    internal static readonly Style TonalAffixError = AffixStyle(MaterialColors.OnSurfaceVariant);
 
-    private static Style LabelStyle(bool floated, bool error, bool filled)
+    private static Style LabelStyle(bool floated, bool error)
     {
         ColorToken resting = error ? MaterialColors.Error : MaterialColors.OnSurfaceVariant;
-        ColorToken hover = error ? MaterialColors.OnErrorContainer : filled ? MaterialColors.OnSurfaceVariant : MaterialColors.OnSurface;
         ColorToken focus = error ? MaterialColors.Error : MaterialColors.Primary;
         return new Style()
             .TextStyle(floated ? MaterialTypography.BodySmall : MaterialTypography.BodyLarge)
             .Foreground(resting)
-            .Hover(s => s.Foreground(hover))
             .Focused(s => s.Foreground(focus))
             .Disabled(static s => s.Foreground(MaterialColors.OnSurface).Opacity(0.38f))
             .Transition(StyleProperties.Foreground, MaterialMotion.EffectsFast);
@@ -136,12 +139,12 @@ internal static class MaterialTextFieldStyles
             .Disabled(s => s.Foreground(disabled).Opacity(0.38f));
     }
 
-    private static Style AffixStyle(bool tonal)
+    private static Style AffixStyle(ColorToken focused)
     {
         return new Style()
             .TextStyle(MaterialTypography.BodyLarge)
             .Foreground(MaterialColors.OnSurfaceVariant)
-            .Focused(s => s.Foreground(tonal ? MaterialColors.OnBackground : MaterialColors.OnSurfaceVariant))
+            .Focused(s => s.Foreground(focused))
             .Disabled(static s => s.Foreground(MaterialColors.OnSurfaceVariant).Opacity(0.38f));
     }
 }

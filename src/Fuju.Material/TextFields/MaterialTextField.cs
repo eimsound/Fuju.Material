@@ -12,8 +12,8 @@ namespace Fuju.Material;
 
 /// <summary>
 /// Material 3's filled and outlined text fields over Fuju's <see cref="TextEditorNode"/>: the floating label, placeholder,
-/// supporting text and error, optional leading and trailing icons, and the field's focus, hover, disabled and read-only
-/// colours and caret and selection.
+/// supporting text and error, optional leading and trailing icons, and the field's focus, error, disabled and read-only
+/// colours. The caret, the selection and the placeholder are drawn by the editor.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -49,10 +49,10 @@ namespace Fuju.Material;
 /// <para>
 /// <b>Transition.</b> The label leaves the input row and returns on Compose's fast spatial spring. Its text role switches
 /// between body large and body small when the float state changes, while the outline cutout follows its animated position;
-/// the placeholder appears when
-/// the label floats, and the label foreground follows focus, error and rest. An
-/// interrupted transition keeps its velocity and turns back from where it was, and reduced motion puts everything straight
-/// into its state.
+/// the placeholder appears when the label is minimized, and the label foreground follows focus, error and rest. The
+/// indicator's or outline's colour and the container's colour change on the fast effects spring and its thickness on the
+/// fast spatial spring. An interrupted transition keeps its velocity and turns back from where it was, and reduced motion
+/// puts everything straight into its state.
 /// </para>
 /// </remarks>
 public sealed partial class MaterialTextFieldNode : Layout
@@ -72,9 +72,14 @@ public sealed partial class MaterialTextFieldNode : Layout
     private readonly TextNode _suffix;
     private Animated<float>? _labelAnimation;
     private Animated<float>? _affixAnimation;
+    private Animated<float>? _focusAnimation;
+    private Animated<float>? _strokeAnimation;
+    private Animated<float>? _errorAnimation;
     private Effect? _fieldEffect;
+    private Effect? _decorationEffect;
     private float _labelProgressTarget;
     private float _affixTarget;
+    private bool _alwaysMinimized;
     private string _labelText = "";
     private string _placeholder = "";
     private bool _rounded;
@@ -157,6 +162,23 @@ public sealed partial class MaterialTextFieldNode : Layout
     }
 
     /// <summary>
+    /// Whether an inside label stays minimized while the field is empty and unfocused, so the placeholder, prefix and
+    /// suffix show beside it: <c>isAlwaysMinimized</c> of Compose's <c>TextFieldLabelPosition.Inside</c> and
+    /// <c>Cutout</c>. Off by default. A label above the container is always minimized.
+    /// </summary>
+    public bool IsLabelAlwaysMinimized
+    {
+        get => _alwaysMinimized;
+        set
+        {
+            if (_alwaysMinimized == value)
+                return;
+            _alwaysMinimized = value;
+            UpdateFloatState();
+        }
+    }
+
+    /// <summary>
     /// Whether the field uses Material's tonal colours: a SurfaceContainer fill with no indicator, or an OnPrimary fill
     /// with an OutlineVariant outline, from <c>TextFieldDefaults.tonalColors()</c> and
     /// <c>OutlinedTextFieldDefaults.tonalColors()</c>. Off by default; set with <c>.Tonal()</c>.
@@ -199,8 +221,9 @@ public sealed partial class MaterialTextFieldNode : Layout
     public TextEditorNode Editor => _editor;
 
     /// <summary>
-    /// The label, shown in the input row while the field is empty and unfocused and floated to the top when it is focused
-    /// or holds text. Empty for none. It is also the field's accessible name.
+    /// The label, shown in the input row while the field is empty and unfocused and minimized to the top when it is
+    /// focused or holds text; a label above the container is always minimized. Empty for none. It is also the field's
+    /// accessible name.
     /// </summary>
     public string LabelText
     {
@@ -247,7 +270,7 @@ public sealed partial class MaterialTextFieldNode : Layout
 
     /// <summary>
     /// The error message below the field, which replaces the supporting text and makes the field invalid: the outline or
-    /// indicator turns to <c>Error</c>, the label and the message turn red, and the caret becomes <c>Error</c>.
+    /// indicator, the label, the message and a trailing icon turn to <c>Error</c>. The caret keeps the editor's colour.
     /// Empty for no error. It is announced when it appears and is part of the field's accessible description.
     /// </summary>
     public string ErrorText
@@ -263,6 +286,7 @@ public sealed partial class MaterialTextFieldNode : Layout
             _error.IsVisible = value.Length > 0;
             _supporting.IsVisible = _supportingText.Value.Length > 0 && value.Length == 0;
             UpdateEditorTextColor();
+            UpdateDecorationState(animate: true);
             _decoration.Invalidate();
             InvalidateLayout();
         }
@@ -272,8 +296,8 @@ public sealed partial class MaterialTextFieldNode : Layout
     public bool IsError => _errorText.Value.Length > 0;
 
     /// <summary>
-    /// The hint shown while the field is empty, once the label has left the input row. It is the field's accessible
-    /// placeholder too, even while the resting label hides it.
+    /// The hint shown while the field is empty, once the label is minimized: at once under a label above the container.
+    /// It is the field's accessible placeholder while it shows.
     /// </summary>
     public string PlaceholderText
     {
@@ -289,7 +313,7 @@ public sealed partial class MaterialTextFieldNode : Layout
     }
 
     /// <summary>
-    /// Auxiliary text shown before the input once the label floats, as Compose's <c>prefix</c>: a currency symbol or an
+    /// Auxiliary text shown before the input while the label is minimized, as Compose's <c>prefix</c>: a currency symbol or an
     /// address scheme. Empty for none. It is body-large text in the field's prefix role and part of the accessible value.
     /// </summary>
     public string PrefixText
@@ -309,7 +333,7 @@ public sealed partial class MaterialTextFieldNode : Layout
     }
 
     /// <summary>
-    /// Auxiliary text shown after the input once the label floats, as Compose's <c>suffix</c>: a unit or a domain. Empty
+    /// Auxiliary text shown after the input while the label is minimized, as Compose's <c>suffix</c>: a unit or a domain. Empty
     /// for none. It is body-large text in the field's suffix role and part of the accessible value.
     /// </summary>
     public string SuffixText
@@ -330,6 +354,53 @@ public sealed partial class MaterialTextFieldNode : Layout
 
     /// <summary>The label's progress from resting (0) to floated (1), or the value the node is about to animate from.</summary>
     private float LabelProgress => _labelAnimation?.Value ?? _labelProgressTarget;
+
+    /// <summary>Whether the label is in the container, where it rests in the input row and floats: not above it.</summary>
+    private bool LabelIsInside => LabelPosition == MaterialTextFieldLabelPosition.Inside;
+
+    /// <summary>How far the indicator and the container are from the unfocused colour (0) to the focused one (1).</summary>
+    private float FocusProgress => _focusAnimation?.Value ?? (_editor.IsFocused ? 1 : 0);
+
+    /// <summary>How far the indicator and the container are from the state's colour (0) to the error colour (1).</summary>
+    private float ErrorProgress => _errorAnimation?.Value ?? (IsError ? 1 : 0);
+
+    /// <summary>The indicator's or outline's thickness: 1 px unfocused, 2 px focused, or between them.</summary>
+    private float StrokeWidth => _strokeAnimation?.Value ?? TargetStroke;
+
+    private float TargetStroke => _editor.IsFocused ? MaterialTextFieldTokens.FocusedStroke : MaterialTextFieldTokens.RestingStroke;
+
+    /// <summary>
+    /// Moves the indicator, outline and container to the field's focus and error state.
+    /// Source: TextField.kt, IndicatorLineNode.invalidateIndicator, and internal/TextFieldImpl.kt,
+    /// animateBorderStrokeAsState: the colour on MotionSchemeKeyTokens.FastEffects and the thickness on FastSpatial;
+    /// TextFieldDefaults.kt, Container: the container colour on FastEffects. A disabled field snaps, and paints its
+    /// disabled roles whatever these values are.
+    /// Ours: the colours are blended by two animated fractions, focus and error, because a colour role is resolved only
+    /// when the decoration paints; Compose animates one colour to the state's.
+    /// </summary>
+    private void UpdateDecorationState(bool animate)
+    {
+        float focus = _editor.IsFocused ? 1 : 0;
+        float error = IsError ? 1 : 0;
+        float stroke = TargetStroke;
+        if (_focusAnimation is null || _errorAnimation is null || _strokeAnimation is null)
+            return;
+        if (!animate || !IsEffectivelyEnabled)
+        {
+            _focusAnimation.SnapTo(focus);
+            _errorAnimation.SnapTo(error);
+            _strokeAnimation.SnapTo(stroke);
+            _decoration.Invalidate();
+            return;
+        }
+
+        if (_focusAnimation.Target != focus)
+            _ = _focusAnimation.AnimateTo(focus, MaterialMotion.EffectsFast);
+        if (_errorAnimation.Target != error)
+            _ = _errorAnimation.AnimateTo(error, MaterialMotion.EffectsFast);
+        if (_strokeAnimation.Target != stroke)
+            _ = _strokeAnimation.AnimateTo(stroke, MaterialMotion.SpatialFast);
+    }
 
     private float AffixProgress => _affixAnimation?.Value ?? _affixTarget;
 
@@ -375,7 +446,11 @@ public sealed partial class MaterialTextFieldNode : Layout
     {
         _labelAnimation = Animated.Create(_labelProgressTarget, WindowHost?.Clock);
         _affixAnimation = Animated.Create(_affixTarget, WindowHost?.Clock);
+        _focusAnimation = Animated.Create(_editor.IsFocused ? 1 : 0, WindowHost?.Clock);
+        _errorAnimation = Animated.Create(IsError ? 1 : 0, WindowHost?.Clock);
+        _strokeAnimation = Animated.Create(TargetStroke, WindowHost?.Clock);
         _fieldEffect = Effect.Start(OnFieldProgressChanged);
+        _decorationEffect = Effect.Start(OnDecorationProgressChanged);
     }
 
     /// <inheritdoc/>
@@ -391,6 +466,23 @@ public sealed partial class MaterialTextFieldNode : Layout
         _affixAnimation?.Stop();
         _affixAnimation = null;
         _affixTarget = affix;
+        _decorationEffect?.Dispose();
+        _decorationEffect = null;
+        _focusAnimation?.Stop();
+        _focusAnimation = null;
+        _errorAnimation?.Stop();
+        _errorAnimation = null;
+        _strokeAnimation?.Stop();
+        _strokeAnimation = null;
+    }
+
+    private void OnDecorationProgressChanged()
+    {
+        // The decoration's own tick: only its paint follows these, so the layout is left alone.
+        _ = _focusAnimation?.Value;
+        _ = _errorAnimation?.Value;
+        _ = _strokeAnimation?.Value;
+        _decoration.Invalidate();
     }
 
     private void OnFieldProgressChanged()
@@ -423,18 +515,23 @@ public sealed partial class MaterialTextFieldNode : Layout
     {
         UpdateFloatState();
         UpdateEditorTextColor();
+        UpdateDecorationState(animate: true);
         _decoration.Invalidate();
     }
 
     /// <summary>
-    /// Floats the label, and shows the placeholder with it, when the field is focused, holds text or is composing, or has
-    /// no label. The editor's bounds are not touched: only the label's row, its size and the outline's cutout change.
+    /// Minimizes the label, and shows the placeholder, prefix and suffix with it, when the field is focused, holds text or
+    /// is composing, has no label, or has a label that never expands: one above the container or one always minimized.
+    /// The editor's bounds are not touched: only the label's row, its size and the outline's cutout change.
     /// </summary>
     private void UpdateFloatState()
     {
-        // A label above the container never enters it, so nothing floats: no cutout, no placeholder shift.
-        bool floats = LabelPosition == MaterialTextFieldLabelPosition.Inside
-            && (_labelText.Length == 0 || _editor.IsFocused || _editor.Text.Length > 0 || _editor.IsComposing);
+        // Source: internal/TextFieldImpl.kt, TextFieldLabelPosition.showExpandedLabel: false for Above, and
+        // !isAlwaysMinimized for Inside and Cutout. Where it is false labelProgress, placeholderOpacity and affixOpacity
+        // are 1 in every InputPhase, so the label is body small and the placeholder and affixes show in an empty,
+        // unfocused field.
+        bool showsExpandedLabel = _labelText.Length > 0 && LabelIsInside && !_alwaysMinimized;
+        bool floats = !showsExpandedLabel || _editor.IsFocused || _editor.Text.Length > 0 || _editor.IsComposing;
         _editor.PlaceholderText = floats ? _placeholder : "";
         if (_floats.Value == floats)
             return;
@@ -478,7 +575,9 @@ public sealed partial class MaterialTextFieldNode : Layout
 
     private Style PickErrorStyle() => _tonal.Value ? MaterialTextFieldStyles.TonalError : MaterialTextFieldStyles.StandardError;
 
-    private Style PickAffixStyle() => _tonal.Value ? MaterialTextFieldStyles.TonalAffix : MaterialTextFieldStyles.StandardAffix;
+    private Style PickAffixStyle() => !_tonal.Value
+        ? MaterialTextFieldStyles.StandardAffix
+        : _errorText.Value.Length > 0 ? MaterialTextFieldStyles.TonalAffixError : MaterialTextFieldStyles.TonalAffix;
 
     /// <summary>The help first, then the error, as the field's accessible description; an error also makes it invalid.</summary>
     private void DescribeFieldSemantics(SemanticsBuilder semantics)

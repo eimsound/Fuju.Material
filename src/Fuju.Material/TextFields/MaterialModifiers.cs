@@ -19,11 +19,26 @@ public static partial class MaterialModifiers
         return node;
     }
 
-    /// <summary>Puts the label in its own row above the container, where it stays while the field is focused or filled.</summary>
+    /// <summary>
+    /// Puts the label in its own row above the container, where it stays, minimized, while the field is focused or filled;
+    /// the placeholder, prefix and suffix then show in an empty field.
+    /// </summary>
     public static MaterialTextFieldNode LabelAbove(this MaterialTextFieldNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
         node.LabelPosition = MaterialTextFieldLabelPosition.Above;
+        return node;
+    }
+
+    /// <summary>
+    /// Keeps an inside label minimized while the field is empty and unfocused, so the placeholder, prefix and suffix show
+    /// beside it, as <c>isAlwaysMinimized</c> of Compose's <c>TextFieldLabelPosition.Inside</c> and <c>Cutout</c> does.
+    /// </summary>
+    [Modifier]
+    public static MaterialTextFieldNode LabelAlwaysMinimized(this MaterialTextFieldNode node, bool minimized = true)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        node.IsLabelAlwaysMinimized = minimized;
         return node;
     }
 
@@ -100,7 +115,7 @@ public static partial class MaterialModifiers
         return node;
     }
 
-    /// <summary>Sets the hint shown while the field is empty, once the label has left the input row.</summary>
+    /// <summary>Sets the hint shown while the field is empty and its label is minimized.</summary>
     [Modifier]
     public static MaterialTextFieldNode Placeholder(this MaterialTextFieldNode node, string text)
     {

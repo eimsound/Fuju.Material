@@ -8,14 +8,14 @@ namespace Fuju.Material;
 /// </summary>
 /// <remarks>
 /// Colours are Material roles resolved at paint time, so a generated scheme set on the theme follows. The core editor
-/// keeps its own caret and selection colours because main exposes no per-editor decoration hooks.
+/// keeps its own caret, selection and placeholder colours because it has no per-editor setting for them.
 /// </remarks>
 internal static class MaterialTextFieldTokens
 {
-    // Source: androidx.compose.material3 1.5.0, TextFieldDefaults.kt: MinHeight 56.dp and MinWidth 280.dp; the filled
-    // and outlined field layouts in internal/TextFieldImpl.kt use TextFieldPadding 16.dp, the filled field's label top
-    // padding 8.dp (TextFieldWithLabelVerticalPadding), SupportingTopPadding 4.dp and the outlined cutout's
-    // OutlinedTextFieldInnerPadding 4.dp.
+    // Source: androidx.compose.material3 1.5.0, TextFieldDefaults.kt: MinHeight 56.dp and MinWidth 280.dp;
+    // internal/TextFieldImpl.kt: TextFieldPadding 16.dp and SupportingTopPadding 4.dp; TextField.kt:
+    // TextFieldWithLabelVerticalPadding 8.dp, the padding above an inside label and below the input;
+    // OutlinedTextField.kt: OutlinedTextFieldInnerPadding 4.dp beside the label in the outline's cutout.
     internal const float MinHeight = 56;
     internal const float MinWidth = 280;
     internal const float HorizontalPadding = 16;
@@ -28,9 +28,10 @@ internal static class MaterialTextFieldTokens
     internal const float AboveLabelInset = 4;
     internal const float AboveLabelGap = 4;
 
-    // Source: androidx.compose.material3 1.5.0, tokens/OutlinedTextFieldTokens.kt and internal/TextFieldImpl.kt: the
-    // leading and trailing icons are 24.dp in the platform's minimum interactive component size of 48.dp. Filled and
-    // outlined field tokens give the focused indicator and outline 2.dp, both resting at 1.dp.
+    // Source: androidx.compose.material3 1.5.0, internal/TextFieldImpl.kt: the leading and trailing icons are 24.dp
+    // (textFieldHorizontalIconPadding) in the minimum interactive component size of 48.dp. TextFieldDefaults.kt:
+    // FocusedIndicatorThickness and FocusedBorderThickness 2.dp, UnfocusedIndicatorThickness and
+    // UnfocusedBorderThickness 1.dp.
     internal const float IconSlot = 48;
     internal const float IconSize = 24;
     internal const float RestingStroke = 1;

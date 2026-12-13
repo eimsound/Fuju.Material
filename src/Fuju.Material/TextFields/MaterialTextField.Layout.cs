@@ -52,6 +52,10 @@ public sealed partial class MaterialTextFieldNode
             floatedHeight = _floats.Value ? labelSize.Height : labelSize.Height * (16f / 24f);
         }
 
+        // Source: internal/TextFieldImpl.kt, topPaddingForLabelCutout and minimizedLabelHalfHeight: a field whose label
+        // floats into its outline keeps half the minimized label's line above the container, so the label overhangs
+        // into the field's own bounds rather than over whatever is above it.
+        float cutoutTop = _hasLabel && !labelAbove && Variant == MaterialTextFieldVariant.Outlined ? floatedHeight / 2 : 0;
         float editorTop = _hasLabel && !labelAbove
             ? Variant == MaterialTextFieldVariant.Filled
                 ? MaterialTextFieldTokens.FilledLabelTop + floatedHeight
@@ -89,11 +93,12 @@ public sealed partial class MaterialTextFieldNode
 
         float supportingBlock = supportingSize.Height > 0 ? MaterialTextFieldTokens.SupportingGap + supportingSize.Height : 0;
         float availableHeight = constraints.MaxHeight;
-        float editorMaxHeight = float.IsFinite(availableHeight) ? MathF.Max(0, availableHeight - supportingBlock) : float.PositiveInfinity;
+        float outside = labelRow + cutoutTop + supportingBlock;
+        float editorMaxHeight = float.IsFinite(availableHeight) ? MathF.Max(0, availableHeight - outside) : float.PositiveInfinity;
         Size editorSize = Measure(children, _editor, new Constraints(width, width, 0, editorMaxHeight));
         float fieldHeight = MathF.Max(MaterialTextFieldTokens.MinHeight, editorSize.Height);
-        if (float.IsFinite(availableHeight) && fieldHeight + supportingBlock > availableHeight)
-            fieldHeight = MathF.Max(0, availableHeight - supportingBlock);
+        if (float.IsFinite(availableHeight) && fieldHeight + outside > availableHeight)
+            fieldHeight = MathF.Max(0, availableHeight - outside);
 
         Measure(children, _decoration, Constraints.Tight(new Size(width, fieldHeight)));
         if (!_labelWidth.Equals(labelSize.Width))
@@ -104,18 +109,20 @@ public sealed partial class MaterialTextFieldNode
 
         _labelHeight = labelSize.Height;
 
-        Place(children, _decoration, 0, labelRow);
+        // Everything in the container is placed below the label's row or the cutout's reserve; at most one is non-zero.
+        float top = labelRow + cutoutTop;
+        Place(children, _decoration, 0, top);
         if (_leading is { } leading)
         {
             Measure(children, leading, Constraints.Tight(new Size(MaterialTextFieldTokens.IconSlot, MaterialTextFieldTokens.IconSlot)));
-            Place(children, leading, 0, labelRow + ((fieldHeight - MaterialTextFieldTokens.IconSlot) / 2));
+            Place(children, leading, 0, top + ((fieldHeight - MaterialTextFieldTokens.IconSlot) / 2));
         }
 
         if (_trailing is { } trailing)
         {
             Measure(children, trailing, Constraints.Tight(new Size(MaterialTextFieldTokens.IconSlot, MaterialTextFieldTokens.IconSlot)));
             Place(children, trailing, width - MaterialTextFieldTokens.IconSlot,
-                labelRow + ((fieldHeight - MaterialTextFieldTokens.IconSlot) / 2));
+                top + ((fieldHeight - MaterialTextFieldTokens.IconSlot) / 2));
         }
 
         if (labelAbove)
@@ -132,7 +139,8 @@ public sealed partial class MaterialTextFieldNode
                 : -labelSize.Height / 2;
             float restingX = labelRestX;
             float floatedX = Variant == MaterialTextFieldVariant.Outlined ? MaterialTextFieldTokens.HorizontalPadding : labelRestX;
-            Place(children, _label, restingX + ((floatedX - restingX) * progress), restingY + ((floatedY - restingY) * progress));
+            Place(children, _label, restingX + ((floatedX - restingX) * progress),
+                top + restingY + ((floatedY - restingY) * progress));
         }
         else
         {
@@ -142,12 +150,12 @@ public sealed partial class MaterialTextFieldNode
         float editorY = _editor.IsMultiline
             ? 0
             : MathF.Max(0, (fieldHeight - editorSize.Height) / 2);
-        Place(children, _editor, 0, labelRow + editorY);
+        Place(children, _editor, 0, top + editorY);
         if (prefixSize.Width > 0)
-            Place(children, _prefix, baseStart, labelRow + editorTop);
+            Place(children, _prefix, baseStart, top + editorTop);
         if (suffixSize.Width > 0)
-            Place(children, _suffix, width - baseEnd - suffixSize.Width, labelRow + editorTop);
-        float supportingY = labelRow + fieldHeight + MaterialTextFieldTokens.SupportingGap;
+            Place(children, _suffix, width - baseEnd - suffixSize.Width, top + editorTop);
+        float supportingY = top + fieldHeight + MaterialTextFieldTokens.SupportingGap;
         if (_error.IsVisible)
         {
             Place(children, _error, MaterialTextFieldTokens.HorizontalPadding, supportingY);
@@ -164,7 +172,7 @@ public sealed partial class MaterialTextFieldNode
             Place(children, _error, 0, 0);
         }
 
-        return constraints.Constrain(new Size(width, labelRow + fieldHeight + supportingBlock));
+        return constraints.Constrain(new Size(width, top + fieldHeight + supportingBlock));
     }
 
     /// <summary>The inset beside a 48 px icon slot: 16 px less the slot's own 12 px padding.</summary>

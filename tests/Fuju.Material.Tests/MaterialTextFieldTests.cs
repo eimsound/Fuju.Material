@@ -141,15 +141,16 @@ public sealed class MaterialTextFieldTests
         MaterialTextFieldNode field = null!;
         using UITest ui = Show(field = MaterialUI.OutlinedTextField().Label("Email"));
         Rect bounds = UITest.BoundsOf(field);
+        float top = bounds.Y + 8; // The container starts under the half label line the field keeps above it.
         Color outline = MaterialTheme.Light.Get(MaterialColors.Outline);
         Color primary = MaterialTheme.Light.Get(MaterialColors.Primary);
 
         Image resting = ui.Capture();
-        AssertPixel(outline, resting[(int)bounds.X, (int)(bounds.Y + 28)], "the resting left stroke");
-        AssertPixel(outline, resting[(int)(bounds.Right - 1), (int)(bounds.Y + 28)], "the resting right stroke");
+        AssertPixel(outline, resting[(int)bounds.X, (int)(top + 28)], "the resting left stroke");
+        AssertPixel(outline, resting[(int)(bounds.Right - 1), (int)(top + 28)], "the resting right stroke");
         TextNode restingLabel = ui.FindByText("Email");
         Rect restingLabelBounds = UITest.BoundsOf(restingLabel);
-        AssertPixel(outline, resting[(int)(restingLabelBounds.Right + 2), (int)bounds.Y], "an empty unfocused field has no cutout");
+        AssertPixel(outline, resting[(int)(restingLabelBounds.Right + 2), (int)top], "an empty unfocused field has no cutout");
 
         ui.Click(field);
         ui.RunAnimations();
@@ -158,12 +159,39 @@ public sealed class MaterialTextFieldTests
         float gapX = labelBounds.Right + 2; // Inside the 4 px gap, right of the glyphs.
         float strokeX = labelBounds.X - 6;  // Left of the 4 px gap.
         Image focused = ui.Capture();
-        AssertPixel(primary, focused[(int)strokeX, (int)bounds.Y], "the stroke left of the gap is primary");
-        AssertPixel(primary, focused[(int)strokeX, (int)(bounds.Y + 1)], "the focused stroke is 2 px");
-        AssertPixel(Background, focused[(int)gapX, (int)bounds.Y], "the top stroke is cut out around the label");
-        AssertPixel(primary, focused[(int)(labelBounds.Right + 6), (int)bounds.Y], "the stroke resumes after the 4 px cutout padding");
-        Assert.AreEqual(0f, labelBounds.Y - bounds.Y + (labelBounds.Height / 2), 0.01f, "the label is centred on the top stroke");
+        AssertPixel(primary, focused[(int)strokeX, (int)top], "the stroke left of the gap is primary");
+        AssertPixel(primary, focused[(int)strokeX, (int)(top + 1)], "the focused stroke is 2 px");
+        AssertPixel(Background, focused[(int)gapX, (int)top], "the top stroke is cut out around the label");
+        AssertPixel(primary, focused[(int)(labelBounds.Right + 6), (int)top], "the stroke resumes after the 4 px cutout padding");
+        Assert.AreEqual(0f, labelBounds.Y - top + (labelBounds.Height / 2), 0.01f, "the label is centred on the top stroke");
         Assert.IsTrue(HasGlyph(ui, labelBounds, primary), "the floated label paints over the top stroke");
+    }
+
+    [TestMethod]
+    public void AnOutlinedFieldKeepsHalfTheMinimizedLabelsLineAboveItsContainer()
+    {
+        // Source: internal/TextFieldImpl.kt, topPaddingForLabelCutout: padding(top = minimizedLabelHalfHeight()), half of
+        // body small's 16 px line, for a field whose label cuts into the outline; none without a label, for a filled
+        // field or for a label above the container.
+        MaterialTextFieldNode labelled = null!, plain = null!, filled = null!, above = null!;
+        using UITest ui = Show(Column(
+            labelled = MaterialUI.OutlinedTextField("x").Label("Email"),
+            plain = MaterialUI.OutlinedTextField("x"),
+            filled = MaterialUI.FilledTextField("x").Label("Other"),
+            above = MaterialUI.OutlinedTextField("x").Label("Name", MaterialTextFieldLabelPosition.Above))
+            .AlignItems(Align.Start), new Size(400, 400));
+        Rect bounds = UITest.BoundsOf(labelled);
+        Assert.AreEqual(64f, bounds.Height, 0.01f, "the 56 px container and the 8 px above it");
+        Rect label = UITest.BoundsOf(ui.FindByText("Email"));
+        Assert.AreEqual(bounds.Y, label.Y, 0.01f, "the minimized label stays inside the field's own bounds");
+        Assert.AreEqual(bounds.Y + 8f, UITest.BoundsOf(labelled.Editor).Y, 0.01f, "the editor starts with the container");
+        Color outline = MaterialTheme.Light.Get(MaterialColors.Outline);
+        Image image = ui.Capture();
+        AssertPixel(outline, image[(int)(bounds.X + 200), (int)(bounds.Y + 8)], "the top stroke is 8 px down");
+        AssertPixel(outline, image[(int)(bounds.X + 200), (int)(bounds.Bottom - 1)], "the bottom stroke ends the field");
+        Assert.AreEqual(56f, UITest.BoundsOf(plain).Height, 0.01f, "a field without a label reserves nothing");
+        Assert.AreEqual(56f, UITest.BoundsOf(filled).Height, 0.01f, "nor does a filled field");
+        Assert.AreEqual(16f + 4f + 56f, UITest.BoundsOf(above).Height, 0.01f, "nor a label above the container");
     }
 
     [TestMethod]
@@ -186,9 +214,9 @@ public sealed class MaterialTextFieldTests
         Rect message = UITest.BoundsOf(ui.FindByText("Enter an email address"));
         Assert.AreEqual(help.Y, message.Y, 0.01f, "the error takes the supporting text's place");
         Assert.AreEqual(editor, UITest.BoundsOf(field.Editor), "the error does not move the editor");
+        ui.RunAnimations();
         Image image = ui.Capture();
         AssertPixel(error, image[(int)(bounds.X + 220), (int)(editor.Bottom - 1)], "the indicator turns to error");
-        ui.RunAnimations();
         Assert.IsTrue(HasGlyph(ui, UITest.BoundsOf(ui.FindByText("Email")), error), "the error label is drawn in error");
 
         field.ErrorText = "";
@@ -224,23 +252,86 @@ public sealed class MaterialTextFieldTests
     }
 
     [TestMethod]
-    public void HoverStrengthensTheRestingBoundaryAndTheFocusOutlineGivesWayToThePointer()
+    public void HoverChangesNoColourOfTheField()
     {
-        MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialUI.OutlinedTextField().Label("Email"));
-        Rect bounds = UITest.BoundsOf(field);
+        // Source: TextFieldDefaults.kt, TextFieldColors.indicatorColor and labelColor take enabled, isError and focused:
+        // the tokens' Hover colours are read nowhere.
+        MaterialTextFieldNode outlined = null!, filled = null!;
+        using UITest ui = Show(Column(
+            outlined = MaterialUI.OutlinedTextField().Label("Email"),
+            filled = MaterialUI.FilledTextField().Label("Name")).AlignItems(Align.Start));
+        Rect bounds = UITest.BoundsOf(outlined);
+        Rect fill = UITest.BoundsOf(filled);
         Color outline = MaterialTheme.Light.Get(MaterialColors.Outline);
-        Color hover = MaterialTheme.Light.Get(MaterialColors.OnSurface);
+        Color indicator = MaterialTheme.Light.Get(MaterialColors.OnSurfaceVariant);
         Color primary = MaterialTheme.Light.Get(MaterialColors.Primary);
 
-        AssertPixel(outline, ui.Capture()[(int)bounds.X, (int)(bounds.Y + 28)], "resting");
-        ui.Hover(field.Editor);
-        ui.RunUntilIdle();
-        AssertPixel(hover, ui.Capture()[(int)bounds.X, (int)(bounds.Y + 28)], "hover strengthens the outline");
+        AssertPixel(outline, ui.Capture()[(int)bounds.X, (int)(bounds.Y + 36)], "resting");
+        ui.Hover(outlined.Editor);
+        ui.RunAnimations();
+        AssertPixel(outline, ui.Capture()[(int)bounds.X, (int)(bounds.Y + 36)], "a hovered outline keeps the Outline role");
+        Assert.IsTrue(HasGlyph(ui, UITest.BoundsOf(ui.FindByText("Email")), indicator), "and its label OnSurfaceVariant");
 
-        ui.Click(field);
-        ui.RunUntilIdle();
-        AssertPixel(primary, ui.Capture()[(int)bounds.X, (int)(bounds.Y + 28)], "focus wins over hover");
+        ui.Hover(filled.Editor);
+        ui.RunAnimations();
+        AssertPixel(indicator, ui.Capture()[(int)(fill.X + 220), (int)(fill.Bottom - 1)],
+            "a hovered indicator keeps OnSurfaceVariant");
+
+        ui.Click(outlined);
+        ui.RunAnimations();
+        AssertPixel(primary, ui.Capture()[(int)bounds.X, (int)(bounds.Y + 36)], "focus changes it");
+    }
+
+    [TestMethod]
+    public void TheIndicatorAndOutlineChangeColourAndThicknessOverTime()
+    {
+        // Source: TextField.kt, IndicatorLineNode.invalidateIndicator, and internal/TextFieldImpl.kt,
+        // animateBorderStrokeAsState: the colour on FastEffects and the thickness on FastSpatial.
+        MaterialTextFieldNode filled = null!, outlined = null!;
+        using UITest ui = Show(Column(
+            filled = MaterialUI.FilledTextField().Label("Name"),
+            outlined = MaterialUI.OutlinedTextField().Label("Email")).AlignItems(Align.Start));
+        Rect fill = UITest.BoundsOf(filled);
+        Rect line = UITest.BoundsOf(outlined);
+        Pixel resting = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OnSurfaceVariant));
+        Pixel focused = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary));
+        Pixel container = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHighest));
+
+        ui.Click(filled);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Image midway = ui.Capture();
+        Pixel indicator = midway[(int)(fill.X + 220), (int)(fill.Bottom - 1)];
+        Assert.IsTrue(Pixel.Distance(indicator, resting) > 1 && Pixel.Distance(indicator, focused) > 1,
+            "a frame after focus the indicator is between its two roles");
+        Pixel second = midway[(int)(fill.X + 220), (int)(fill.Bottom - 2)];
+        Assert.IsTrue(Pixel.Distance(second, focused) > 1, "and its second pixel is not a whole focused row yet");
+        ui.RunAnimations();
+        Image settled = ui.Capture();
+        Assert.IsTrue(Pixel.Distance(settled[(int)(fill.X + 220), (int)(fill.Bottom - 1)], focused) <= 1, "it settles on Primary");
+        Assert.IsTrue(Pixel.Distance(settled[(int)(fill.X + 220), (int)(fill.Bottom - 2)], focused) <= 1, "2 px thick");
+        Assert.IsTrue(Pixel.Distance(settled[(int)(fill.X + 220), (int)(fill.Bottom - 3)], container) <= 1, "and no thicker");
+
+        Pixel outline = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Outline));
+        ui.Click(outlined);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Pixel stroke = ui.Capture()[(int)line.X, (int)(line.Y + 36)];
+        Assert.IsTrue(Pixel.Distance(stroke, outline) > 1 && Pixel.Distance(stroke, focused) > 1,
+            "a frame after focus the outline is between its two roles");
+        ui.RunAnimations();
+        Assert.IsTrue(Pixel.Distance(ui.Capture()[(int)line.X, (int)(line.Y + 36)], focused) <= 1, "and settles on Primary");
+    }
+
+    [TestMethod]
+    public void ADisabledFieldTakesItsStateAtOnce()
+    {
+        // Source: TextField.kt, IndicatorLineNode.invalidateIndicator: snap() while the field is disabled.
+        MaterialTextFieldNode field = null!;
+        using UITest ui = Show(field = MaterialUI.FilledTextField().Label("Name").Tonal().Enabled(false));
+        Rect bounds = UITest.BoundsOf(field);
+        Color disabled = Composite(MaterialStateLayer.Over(MaterialTheme.Light.Get(MaterialColors.SurfaceContainer), MaterialStateLayer.Disabled), Background);
+        field.ErrorText = "Required";
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        AssertPixel(disabled, ui.Capture()[(int)(bounds.X + 220), (int)(bounds.Y + 28)], "a disabled field keeps its disabled fill in error");
     }
 
     [TestMethod]
@@ -448,9 +539,10 @@ public sealed class MaterialTextFieldTests
         float finalGapX = floated.Right + 2f; // Inside the final 4 px cutout padding, outside the label.
         Assert.IsGreaterThan(floated.Y, middle.Y, "the label moved up during the transition");
 
-        AssertPixel(primary, opening[(int)finalGapX, (int)bounds.Y], "the cutout has not opened to its final width yet");
+        Pixel closed = opening[(int)finalGapX, (int)(bounds.Y + 8)];
+        Assert.IsTrue(Pixel.Distance(closed, Pixel.Of(Background)) > 1, "the cutout has not opened to its final width yet");
         Image opened = ui.Capture();
-        AssertPixel(Background, opened[(int)finalGapX, (int)bounds.Y], "the cutout opens with the label");
+        AssertPixel(Background, opened[(int)finalGapX, (int)(bounds.Y + 8)], "the cutout opens with the label");
     }
 
     [TestMethod]
@@ -504,7 +596,11 @@ public sealed class MaterialTextFieldTests
         Assert.IsTrue(HasGlyph(ui, UITest.BoundsOf(ui.FindByText("Email")), MaterialTheme.Light.Get(MaterialColors.OnSurfaceVariant)), "the tonal focused label stays OnSurfaceVariant, not Primary");
 
         field.ErrorText = "Required";
-        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Pixel fading = ui.Capture()[(int)(bounds.X + 220), (int)(bounds.Y + 28)];
+        Assert.IsTrue(Pixel.Distance(fading, Pixel.Of(surface)) > 1 && Pixel.Distance(fading, Pixel.Of(error)) > 1,
+            "the container colour changes over time (TextFieldDefaults.Container, FastEffects)");
+        ui.RunAnimations();
         Image invalid = ui.Capture();
         AssertPixel(error, invalid[(int)(bounds.X + 220), (int)(bounds.Y + 28)], "the tonal error fill is ErrorContainer");
         AssertPixel(error, invalid[(int)(bounds.X + 220), (int)(bounds.Bottom - 1)], "the tonal error indicator is transparent");
@@ -527,28 +623,28 @@ public sealed class MaterialTextFieldTests
         Color fill = MaterialTheme.Light.Get(MaterialColors.OnPrimary);
         Color stroke = MaterialTheme.Light.Get(MaterialColors.OutlineVariant);
         Image resting = ui.Capture();
-        AssertPixel(fill, resting[(int)(bounds.X + 220), (int)(bounds.Y + 28)], "the tonal outlined fill is OnPrimary");
-        AssertPixel(stroke, resting[(int)bounds.X, (int)(bounds.Y + 28)], "the tonal outline is OutlineVariant");
+        AssertPixel(fill, resting[(int)(bounds.X + 220), (int)(bounds.Y + 36)], "the tonal outlined fill is OnPrimary");
+        AssertPixel(stroke, resting[(int)bounds.X, (int)(bounds.Y + 36)], "the tonal outline is OutlineVariant");
 
         ui.Click(field);
         ui.RunAnimations();
-        AssertPixel(stroke, ui.Capture()[(int)bounds.X, (int)(bounds.Y + 28)], "focus keeps the tonal outline colour");
+        AssertPixel(stroke, ui.Capture()[(int)bounds.X, (int)(bounds.Y + 36)], "focus keeps the tonal outline colour");
 
         field.ErrorText = "Required";
-        ui.RunUntilIdle();
+        ui.RunAnimations();
         Color errorFill = MaterialTheme.Light.Get(MaterialColors.ErrorContainer);
         Color error = MaterialTheme.Light.Get(MaterialColors.Error);
         Image invalid = ui.Capture();
-        AssertPixel(errorFill, invalid[(int)(bounds.X + 220), (int)(bounds.Y + 28)], "the tonal outlined error fill is ErrorContainer");
-        AssertPixel(error, invalid[(int)bounds.X, (int)(bounds.Y + 28)], "the tonal outlined error stroke is Error");
+        AssertPixel(errorFill, invalid[(int)(bounds.X + 220), (int)(bounds.Y + 36)], "the tonal outlined error fill is ErrorContainer");
+        AssertPixel(error, invalid[(int)bounds.X, (int)(bounds.Y + 36)], "the tonal outlined error stroke is Error");
 
         field.ErrorText = "";
         field.Enabled(false);
         ui.RunUntilIdle();
         Color disabled = Composite(MaterialStateLayer.Over(MaterialTheme.Light.Get(MaterialColors.OnPrimary), MaterialStateLayer.Disabled), Background);
         Image off = ui.Capture();
-        AssertPixel(disabled, off[(int)(bounds.X + 220), (int)(bounds.Y + 28)], "the tonal outlined disabled fill is OnPrimary at 0.38");
-        AssertPixel(stroke, off[(int)bounds.X, (int)(bounds.Y + 28)], "the tonal outlined disabled stroke stays OutlineVariant");
+        AssertPixel(disabled, off[(int)(bounds.X + 220), (int)(bounds.Y + 36)], "the tonal outlined disabled fill is OnPrimary at 0.38");
+        AssertPixel(stroke, off[(int)bounds.X, (int)(bounds.Y + 36)], "the tonal outlined disabled stroke stays OutlineVariant");
     }
 
     [TestMethod]
@@ -759,6 +855,63 @@ public sealed class MaterialTextFieldTests
         ui.RunAnimations();
         Assert.AreEqual(label, UITest.BoundsOf(ui.FindByText("Full name")), "focusing the field does not move an above label");
         Assert.AreEqual(whole, UITest.BoundsOf(field), "nor does it move the field");
+    }
+
+    [TestMethod]
+    public void ALabelAboveIsMinimizedSoThePlaceholderAndAffixesShowInAnEmptyField()
+    {
+        // Source: internal/TextFieldImpl.kt, showExpandedLabel is false for TextFieldLabelPosition.Above, so labelProgress,
+        // placeholderOpacity and affixOpacity are 1 in InputPhase.UnfocusedEmpty and the label is body small.
+        MaterialTextFieldNode field = MaterialUI.OutlinedTextField("").Label("Amount", MaterialTextFieldLabelPosition.Above)
+            .Placeholder("0.00").Prefix("$").Suffix("USD");
+        using UITest ui = Show(field);
+        ui.RunAnimations();
+        Assert.IsFalse(field.Editor.IsFocused);
+        Assert.AreEqual(16f, UITest.BoundsOf(ui.FindByText("Amount")).Height, 0.01f, "the label above is body small (12/16)");
+        Assert.AreEqual("0.00", field.Editor.PlaceholderText, "the placeholder shows in the empty, unfocused field");
+        Assert.AreEqual(1f, ui.FindByText("$").GroupOpacity, 0.001f, "so does the prefix");
+        Assert.AreEqual(1f, ui.FindByText("USD").GroupOpacity, 0.001f, "and the suffix");
+        Rect whole = UITest.BoundsOf(field);
+        Color outline = MaterialTheme.Light.Get(MaterialColors.Outline);
+        Rect label = UITest.BoundsOf(ui.FindByText("Amount"));
+        AssertPixel(outline, ui.Capture()[(int)(label.X + 8), (int)(label.Bottom + 4)], "and the outline is not cut under it");
+        Assert.AreEqual(16f + 4f + 56f, whole.Height, 0.01f);
+    }
+
+    [TestMethod]
+    public void AnAlwaysMinimizedInsideLabelShowsThePlaceholderAndAffixesBesideIt()
+    {
+        // Source: TextFieldDefaults.kt, TextFieldLabelPosition.Inside(isAlwaysMinimized = true).
+        MaterialTextFieldNode field = MaterialUI.FilledTextField("").Label("Amount").LabelAlwaysMinimized()
+            .Placeholder("0.00").Prefix("$");
+        using UITest ui = Show(field);
+        ui.RunAnimations();
+        Rect bounds = UITest.BoundsOf(field);
+        Rect label = UITest.BoundsOf(ui.FindByText("Amount"));
+        Assert.AreEqual(16f, label.Height, 0.01f, "the label is minimized while the field is empty and unfocused");
+        Assert.AreEqual(bounds.Y + 8f, label.Y, 0.01f);
+        Assert.AreEqual("0.00", field.Editor.PlaceholderText);
+        Assert.AreEqual(1f, ui.FindByText("$").GroupOpacity, 0.001f);
+    }
+
+    [TestMethod]
+    public void ATonalFieldsAffixKeepsOnSurfaceVariantWhenFocusedInError()
+    {
+        // Source: TextFieldDefaults.kt, TextFieldColors.prefixColor tests isError before focused; tonalTextFieldColors has
+        // errorPrefixColor OnSurfaceVariant and focusedPrefixColor OnBackground.
+        MaterialTextFieldNode field = null!;
+        using UITest ui = Show(field = MaterialUI.FilledTextField("12").Label("Amount").Prefix("$").Tonal());
+        ui.Click(field);
+        ui.RunAnimations();
+        TextNode prefix = ui.FindByText("$");
+        Assert.IsTrue(HasGlyph(ui, UITest.BoundsOf(prefix), MaterialTheme.Light.Get(MaterialColors.OnBackground)),
+            "a focused tonal prefix is OnBackground");
+        field.ErrorText = "Too much";
+        ui.RunAnimations();
+        Color[] colors = GlyphColors(ui, UITest.BoundsOf(prefix));
+        Assert.IsTrue(colors.Contains(MaterialTheme.Light.Get(MaterialColors.OnSurfaceVariant)),
+            "in error it is OnSurfaceVariant, focused or not");
+        Assert.IsFalse(colors.Contains(MaterialTheme.Light.Get(MaterialColors.OnBackground)));
     }
 
     [TestMethod]
