@@ -68,6 +68,87 @@ public sealed class MaterialDatePickerStateTests
     }
 
     [TestMethod]
+    public void BoundsAndCustomConstraintAreInclusiveAndValidatedTextDoesNotReplaceSelection()
+    {
+        var format = new DateTimeFormatInfo { ShortDatePattern = "dd/MM/yyyy", FirstDayOfWeek = DayOfWeek.Monday };
+        var state = new MaterialDatePickerState(new DateOnly(2024, 2, 29), new DateOnly(2024, 2, 1), new DateOnly(2024, 3, 31),
+            d => d.DayOfWeek != DayOfWeek.Sunday, firstDayOfWeek: DayOfWeek.Monday, dateFormat: format);
+        Assert.IsTrue(state.TrySetText("29/02/2024"));
+        Assert.IsFalse(state.TrySetText("31/02/2024"));
+        Assert.IsFalse(state.TrySetText("03/03/2024")); // Sunday rejected by the custom constraint.
+        Assert.IsFalse(state.TrySetText("01/04/2024")); // Outside maximum.
+        Assert.AreEqual(new DateOnly(2024, 2, 29), state.SelectedDate);
+        Assert.AreEqual(new DateOnly(2024, 2, 1), state.DisplayedMonth);
+        Assert.IsTrue(state.IsSelectable(new DateOnly(2024, 2, 1)), "the minimum is inclusive");
+        Assert.IsTrue(state.IsSelectable(new DateOnly(2024, 3, 30)), "the day before the maximum, a Saturday");
+        Assert.IsFalse(state.IsSelectable(new DateOnly(2024, 1, 31)));
+    }
+
+    [TestMethod]
+    public void MonthAndYearNavigationClampToTheBoundsAndKeepTheSelection()
+    {
+        var format = new DateTimeFormatInfo { ShortDatePattern = "MM/dd/yyyy" };
+        var state = new MaterialDatePickerState(new DateOnly(2024, 1, 31), new DateOnly(2024, 1, 1), new DateOnly(2024, 2, 29), dateFormat: format);
+        state.MoveMonth(1);
+        Assert.AreEqual(new DateOnly(2024, 2, 1), state.DisplayedMonth);
+        state.MoveMonth(1);
+        Assert.AreEqual(new DateOnly(2024, 2, 1), state.DisplayedMonth, "no month after the maximum's");
+        state.MoveMonth(-5);
+        Assert.AreEqual(new DateOnly(2024, 1, 1), state.DisplayedMonth, "nor before the minimum's");
+        Assert.AreEqual(new DateOnly(2024, 1, 31), state.SelectedDate);
+        Assert.IsTrue(state.TrySetText("02/29/2024"));
+        Assert.AreEqual(new DateOnly(2024, 2, 29), state.SelectedDate);
+
+        var years = new MaterialDatePickerState(new DateOnly(2024, 3, 10), firstYear: 2020, lastYear: 2030, culture: CultureInfo.InvariantCulture);
+        years.ShowYear(2027);
+        Assert.AreEqual(new DateOnly(2027, 3, 1), years.DisplayedMonth);
+        years.ShowYear(2050);
+        Assert.AreEqual(new DateOnly(2030, 3, 1), years.DisplayedMonth, "a year past the range is the range's last");
+        years.MoveMonth(24);
+        Assert.AreEqual(new DateOnly(2030, 12, 1), years.DisplayedMonth);
+
+        var range = new MaterialDateRangePickerState(new DateOnly(2024, 3, 10), minimumDate: new DateOnly(2024, 3, 1),
+            maximumDate: new DateOnly(2024, 4, 30), culture: CultureInfo.InvariantCulture);
+        range.MoveMonth(3);
+        Assert.AreEqual(new DateOnly(2024, 4, 1), range.DisplayedMonth);
+        range.ShowYear(2030);
+        Assert.AreEqual(new DateOnly(2024, 4, 1), range.DisplayedMonth);
+        Assert.AreEqual(new DateOnly(2024, 3, 10), range.SelectedStartDate);
+    }
+
+    [TestMethod]
+    public void RangeStateValidatesPairsAndTextAndAnEarlierChoiceRestartsTheRange()
+    {
+        var format = new DateTimeFormatInfo { ShortDatePattern = "MM/dd/yyyy", FirstDayOfWeek = DayOfWeek.Sunday };
+        MaterialDateRangePickerState New(DateOnly? start = null, DateOnly? end = null, Func<DateOnly, bool>? enabled = null) =>
+            new(start, end, new DateOnly(2024, 3, 1), new DateOnly(2024, 4, 30), enabled, dateFormat: format);
+        MaterialDateRangePickerState state = New(new DateOnly(2024, 3, 20), new DateOnly(2024, 3, 29));
+        Assert.ThrowsExactly<ArgumentException>(() => state.SetSelection(null, new DateOnly(2024, 3, 29)));
+        Assert.ThrowsExactly<ArgumentException>(() => state.SetSelection(new DateOnly(2024, 3, 29), new DateOnly(2024, 3, 20)));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => state.SetSelection(new DateOnly(2024, 2, 29), null));
+        Assert.AreEqual(new DateOnly(2024, 3, 20), state.SelectedStartDate);
+        Assert.AreEqual(new DateOnly(2024, 3, 29), state.SelectedEndDate);
+
+        MaterialDateRangePickerState empty = New();
+        Assert.IsTrue(empty.Select(new DateOnly(2024, 3, 30)));
+        Assert.IsTrue(empty.Select(new DateOnly(2024, 3, 28)));
+        Assert.AreEqual(new DateOnly(2024, 3, 28), empty.SelectedStartDate);
+        Assert.IsNull(empty.SelectedEndDate);
+        Assert.IsTrue(empty.Select(new DateOnly(2024, 3, 31)));
+        Assert.AreEqual(new DateOnly(2024, 3, 31), empty.SelectedEndDate);
+
+        MaterialDateRangePickerState text = New(new DateOnly(2024, 3, 10), new DateOnly(2024, 3, 12), d => d.Day != 13);
+        Assert.IsFalse(text.TrySetText("03/15/2024", "03/14/2024"));
+        Assert.IsFalse(text.TrySetText("02/31/2024", "03/20/2024"));
+        Assert.IsFalse(text.TrySetText("03/14/2024", "03/13/2024"));
+        Assert.AreEqual(new DateOnly(2024, 3, 10), text.SelectedStartDate);
+        Assert.AreEqual(new DateOnly(2024, 3, 12), text.SelectedEndDate);
+        Assert.IsTrue(text.TrySetText("03/14/2024", ""));
+        Assert.AreEqual(new DateOnly(2024, 3, 14), text.SelectedStartDate);
+        Assert.IsNull(text.SelectedEndDate);
+    }
+
+    [TestMethod]
     public void TheCultureGivesTheFirstDayOfTheWeekTheNamesAndThePattern()
     {
         // A culture written out, as the tests run without culture data: Monday first, day before month, German names.
@@ -130,5 +211,29 @@ public sealed class MaterialDatePickerStateTests
         Rect pill = UITest.BoundsOf(year.Node!);
         Pixel primary = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary));
         Assert.IsTrue(Pixel.Distance(primary, ui.Capture()[(int)pill.X + 36, (int)pill.Y + 4]) <= 2, "the displayed year is a Primary pill");
+    }
+
+    [TestMethod]
+    public void TheCurrentYearIsOutlinedWhenAnotherYearIsDisplayed()
+    {
+        int current = DateTime.Today.Year;
+        var state = new MaterialDatePickerState(dateFormat: MaterialDatePickerTests.UnitedStates(), firstYear: current - 20, lastYear: current + 20)
+        {
+            DisplayedMonth = new DateOnly(current + 1, 3, 1),
+        };
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), new Size(360, 620));
+        ui.Click(ui.FindByTestId("date-month"));
+        ui.RunAnimations();
+        Image image = ui.Capture();
+        Pixel primary = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary));
+        Pixel container = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHigh));
+        // Source: Year: the current year, when it is not the selected one, has the today outline (1, Primary) and no fill.
+        Rect outlined = UITest.BoundsOf(ui.FindByTestId($"date-year-{current}"));
+        Assert.IsTrue(MaterialDatePickerTests.Closest(image, new Rect(outlined.X + 34, outlined.Y, 4, 2), primary) <= 40, "the current year has a Primary outline");
+        Assert.IsTrue(Pixel.Distance(container, image[(int)outlined.X + 36, (int)outlined.Y + 4]) <= 1, "and no fill");
+        Rect displayed = UITest.BoundsOf(ui.FindByTestId($"date-year-{current + 1}"));
+        Assert.IsTrue(Pixel.Distance(primary, image[(int)displayed.X + 36, (int)displayed.Y + 4]) <= 2, "the displayed year is filled");
+        Rect plain = UITest.BoundsOf(ui.FindByTestId($"date-year-{current + 2}"));
+        Assert.IsTrue(MaterialDatePickerTests.Closest(image, new Rect(plain.X + 34, plain.Y, 4, 2), primary) > 40, "another year has neither");
     }
 }

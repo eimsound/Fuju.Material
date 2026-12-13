@@ -53,11 +53,10 @@ public static class MaterialDateRangePicker
         // Source: DateRangePickerDefaults.DateRangePickerHeadline in DateRangePickerHeadlinePadding (start 64, end 12,
         // bottom 12): the start, "-" and the end, 4 apart; RangeSelectionHeaderHeadlineFont (TitleLarge); a polite live
         // region described with both dates in full.
-        Node headline = Row(
+        Node headline = new MaterialDateRangeHeadline(
                 Text(Start).TextStyle(MaterialTypography.TitleLarge).AccessibilityHidden().TestId("range-headline-start"),
                 Text(MaterialDatePickerStrings.DateRangeDelimiter).TextStyle(MaterialTypography.TitleLarge).AccessibilityHidden(),
                 Text(End).TextStyle(MaterialTypography.TitleLarge).AccessibilityHidden().TestId("range-headline-end"))
-            .Gap(4).AlignItems(Align.Center)
             .Foreground(MaterialColors.OnSurfaceVariant)
             .LiveRegion()
             .AccessibleName(() =>
@@ -102,6 +101,47 @@ public static class MaterialDateRangePicker
             date => Set(state.SelectedStartDate, date),
             "range-end-input");
         return new MaterialDatePickerInputHost(start, end);
+    }
+}
+
+/// <summary>
+/// The range headline's row: each text is offered the width the ones before it left, so a headline too long for the
+/// header wraps its last text and never reaches the mode toggle. Source: DateRangePickerDefaults.DateRangePickerHeadline,
+/// a Row centred vertically and spaced by 4, inside DateEntryContainer's weighted box.
+/// </summary>
+internal sealed class MaterialDateRangeHeadline : Layout
+{
+    private const float Spacing = 4;
+
+    public MaterialDateRangeHeadline(params Node[] texts)
+    {
+        foreach (Node text in texts)
+        {
+            AddChild(text);
+        }
+    }
+
+    protected override Size Arrange(LayoutChildren children, Constraints constraints)
+    {
+        float remaining = constraints.MaxWidth;
+        float used = 0, height = 0;
+        Span<float> heights = stackalloc float[children.Count];
+        Span<float> starts = stackalloc float[children.Count];
+        for (int i = 0; i < children.Count; i++)
+        {
+            Size size = children[i].Measure(new Constraints(0, MathF.Max(0, remaining), 0, float.PositiveInfinity));
+            starts[i] = used;
+            heights[i] = size.Height;
+            height = MathF.Max(height, size.Height);
+            used += size.Width + Spacing;
+            remaining -= size.Width + Spacing;
+        }
+        for (int i = 0; i < children.Count; i++)
+        {
+            children[i].Place(starts[i], (height - heights[i]) / 2);
+        }
+        float width = MathF.Max(0, used - Spacing);
+        return new Size(float.IsFinite(constraints.MaxWidth) ? MathF.Min(width, constraints.MaxWidth) : width, height);
     }
 }
 

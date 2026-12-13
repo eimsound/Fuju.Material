@@ -326,7 +326,11 @@ internal sealed class MaterialDatePickerDay : Layout
             ContentColorSource = () => IsSelected() ? MaterialColors.OnPrimary : MaterialColors.OnSurface,
         };
         _visual = _ripple.Wrap(content, this)
-            .Style(() => MaterialDatePickerStyles.DayContainer(source.Start == date, source.End == date, _today));
+            .Style(() =>
+            {
+                _ = source.SelectionRevision;
+                return MaterialDatePickerStyles.DayContainer(source.Start == date, source.End == date, _today);
+            });
         _visual.InteractionStateFrom(this);
         AddChild(_visual);
 

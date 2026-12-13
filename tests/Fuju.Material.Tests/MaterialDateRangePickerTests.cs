@@ -79,7 +79,18 @@ public sealed class MaterialDateRangePickerTests
         Assert.IsNull(state.SelectedEndDate);
         ui.Click(ui.FindByTestId("range-day-2024-03-21"));
         Assert.AreEqual(new DateOnly(2024, 3, 21), state.SelectedEndDate);
+        ui.Window.Move(new Point(350, 560));
         ui.RunAnimations();
+        Image image = ui.Capture();
+        Pixel primary = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary));
+        foreach (string day in new[] { "range-day-2024-03-05", "range-day-2024-03-21" })
+        {
+            Rect cell = UITest.BoundsOf(ui.FindByTestId(day));
+            Assert.IsTrue(Pixel.Distance(primary, image[(int)cell.X + 24, (int)cell.Y + 8]) <= 2, $"{day} turns Primary when it is chosen");
+        }
+        Rect between = UITest.BoundsOf(ui.FindByTestId("range-day-2024-03-13"));
+        Assert.IsTrue(Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SecondaryContainer)), image[(int)between.X + 2, (int)between.Y + 24]) <= 2,
+            "and the strip is drawn when the range is completed");
         Assert.IsNotNull(ui.FindByText("Mar 5, 2024"));
         Assert.IsNotNull(ui.FindByText("Mar 21, 2024"));
         Assert.AreEqual("Start date: Tuesday, March 5, 2024, End date: Thursday, March 21, 2024",
@@ -90,6 +101,32 @@ public sealed class MaterialDateRangePickerTests
         ui.Click(ui.FindByTestId("range-day-2024-03-10"));
         Assert.AreEqual(new DateOnly(2024, 3, 10), state.SelectedStartDate, "a click on a complete range starts another");
         Assert.IsNull(state.SelectedEndDate);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TheHeadlineKeepsClearOfTheModeToggle(bool rightToLeft)
+    {
+        // Two long dates: more than the header's row has beside the toggle at 360.
+        MaterialDateRangePickerState state = March(new DateOnly(2024, 9, 25), new DateOnly(2024, 11, 28));
+        using var ui = UITest.Mount(() => Picker(state).Direction(rightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight), Window);
+        Rect toggle = UITest.BoundsOf(ui.FindByTestId("range-mode-toggle"));
+        Rect start = UITest.BoundsOf(ui.FindByTestId("range-headline-start"));
+        Rect end = UITest.BoundsOf(ui.FindByTestId("range-headline-end"));
+        // Source: DateEntryContainer puts the headline in a weighted box beside the toggle.
+        if (rightToLeft)
+        {
+            Assert.AreEqual(360f - 64f, start.Right, 0.1f);
+            Assert.IsTrue(end.X >= toggle.Right - 0.1f, $"the end date stops at the toggle: {end.X} and {toggle.Right}");
+            Assert.IsTrue(end.Right <= start.X);
+        }
+        else
+        {
+            Assert.AreEqual(64f, start.X, 0.1f);
+            Assert.IsTrue(end.Right <= toggle.X + 0.1f, $"the end date stops at the toggle: {end.Right} and {toggle.X}");
+            Assert.IsTrue(end.X >= start.Right);
+        }
     }
 
     [TestMethod]
@@ -126,6 +163,28 @@ public sealed class MaterialDateRangePickerTests
         Assert.IsTrue(Pixel.Distance(container, At(list.X - 2, end.Y + 24)) <= 1, "the strip stays inside the padding");
         Assert.IsTrue(Pixel.Distance(strip, At(end.X + 1, end.Y + 6)) <= 2, "to the end's centre");
         Assert.IsTrue(Pixel.Distance(container, At(end.Right - 1, end.Y + 6)) <= 1, "and not past it");
+    }
+
+    [TestMethod]
+    public void TheStripAndTodaysOutlineResolveInEveryTheme()
+    {
+        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        // Today in the middle of its own week's range, so that neither end covers it.
+        DateOnly start = today.AddDays(-1), end = today.AddDays(1);
+        foreach (Fuju.Theming.Theme theme in new[] { MaterialTheme.Light, MaterialTheme.Dark, MaterialTheme.HighContrast })
+        {
+            var state = new MaterialDateRangePickerState(start, end, dateFormat: MaterialDatePickerTests.UnitedStates());
+            using var ui = UITest.Mount(() => Picker(state).Theme(theme), Window);
+            Image image = ui.Capture();
+            Rect cell = UITest.BoundsOf(ui.FindByTestId($"range-day-{today:yyyy-MM-dd}"));
+            Pixel strip = Pixel.Of(theme.Get(MaterialColors.SecondaryContainer));
+            Assert.IsTrue(Pixel.Distance(strip, image[(int)cell.X + 2, (int)cell.Y + 24]) <= 1, $"the strip is SecondaryContainer in {theme.Variant}");
+            Assert.IsTrue(Pixel.Distance(strip, image[(int)cell.X + 24, (int)cell.Y + 8]) <= 1, "today inside a range keeps the strip under it");
+            Assert.IsTrue(MaterialDatePickerTests.Closest(image, new Rect(cell.X + 23, cell.Y + 3, 2, 3), Pixel.Of(theme.Get(MaterialColors.Primary))) <= 60,
+                $"and its Primary outline over it in {theme.Variant}");
+            Rect first = UITest.BoundsOf(ui.FindByTestId($"range-day-{start:yyyy-MM-dd}"));
+            Assert.IsTrue(Pixel.Distance(Pixel.Of(theme.Get(MaterialColors.Primary)), image[(int)first.X + 24, (int)first.Y + 8]) <= 2, "the start is Primary");
+        }
     }
 
     [TestMethod]

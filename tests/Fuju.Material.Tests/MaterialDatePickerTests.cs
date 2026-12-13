@@ -47,9 +47,35 @@ public sealed class MaterialDatePickerTests
         state.SelectedDate = new DateOnly(2024, 3, 10);
         ui.RunAnimations();
         Assert.IsNotNull(ui.FindByText("Mar 10, 2024"), "the headline is the date with its abbreviated month");
-        Pixel divider = ui.Capture()[180, 119];
+        Image image = ui.Capture();
+        Pixel surface = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHigh));
+        // Source: DateEntryContainer's background(colors.containerColor) has no shape: the dialog's surface gives the corners.
+        Assert.IsTrue(Pixel.Distance(surface, image[1, 1]) <= 1, "the picker itself is a square of its container colour");
+        Assert.IsTrue(Pixel.Distance(surface, image[358, 1]) <= 1);
+        Pixel divider = image[180, 119];
         Assert.IsTrue(Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OutlineVariant)), divider) <= 2,
             $"a divider closes the header: {divider}");
+    }
+
+    [TestMethod]
+    public void PickerFillsTheWidthItIsGivenAndIsThreeHundredSixtyWideWithoutOne()
+    {
+        MaterialDatePickerState state = March();
+        using var ui = UITest.Mount(() => Column(
+            MaterialUI.DatePicker(state),
+            ScrollView(MaterialUI.DatePicker(new MaterialDatePickerState(dateFormat: UnitedStates(), firstYear: 2030, lastYear: 2031)).TestId("unbounded"),
+                ScrollAxes.Horizontal)), new Size(500, 1100));
+        // Source: DateEntryContainer's sizeIn(minWidth = ContainerWidth); its header and months fill the width.
+        Assert.AreEqual(500f, UITest.BoundsOf(ui.FindByTestId("date-picker-inline")).Width, 0.1f);
+        Assert.AreEqual(360f, UITest.BoundsOf(ui.FindByTestId("unbounded")).Width, 0.1f);
+        // Source: Month's rows are arranged SpaceEvenly: in 476, seven cells of 48 with eight equal gaps.
+        float gap = (500f - 24f - 7 * 48f) / 8f;
+        Rect third = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-03"));
+        Rect fourth = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-04"));
+        // Placements land on whole pixels.
+        Assert.AreEqual(12f + gap, third.X, 0.6f);
+        Assert.AreEqual(third.Right + gap, fourth.X, 0.6f);
+        Assert.AreEqual(48f, third.Width, 0.1f);
     }
 
     [TestMethod]

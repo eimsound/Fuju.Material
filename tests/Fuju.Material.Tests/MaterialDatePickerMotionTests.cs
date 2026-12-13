@@ -53,6 +53,27 @@ public sealed class MaterialDatePickerMotionTests
     }
 
     [TestMethod]
+    public void ANewlySelectedDayFadesToPrimary()
+    {
+        MaterialDatePickerState state = State();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Node next = ui.FindByTestId("date-day-2024-03-25");
+        Rect bounds = UITest.BoundsOf(next);
+        int x = (int)bounds.X + 24, y = (int)bounds.Y + 8;
+        Pixel before = ui.Capture()[x, y];
+        ui.Click(next);
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        Pixel middle = ui.Capture()[x, y];
+        ui.Window.Move(new Point(4, 4));
+        ui.RunAnimations();
+        Pixel settled = ui.Capture()[x, y];
+        // Source: DatePickerColors.dayContainerColor animates a selected day's container on DefaultEffects.
+        Assert.AreNotEqual(before, middle, "the container starts towards Primary in the first frame");
+        Assert.AreNotEqual(middle, settled, "and is not there yet");
+        Assert.IsTrue(Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary)), settled) <= 1, $"{settled} {before} {middle}");
+    }
+
+    [TestMethod]
     public void TheYearsGrowDownOverTheDaysAndShrinkBack()
     {
         MaterialDatePickerState state = State();
