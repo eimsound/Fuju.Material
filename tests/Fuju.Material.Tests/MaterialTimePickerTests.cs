@@ -1570,5 +1570,160 @@ public sealed class MaterialTimePickerTests
         ui.RunUntilIdle();
         Assert.IsTrue(picker.Bounds.Height > MaterialTimePickerTokens.DialSize, "the dial's form is as tall as the dial and its header");
     }
-}
 
+    private static Point OnDial(MaterialTimePickerNode picker, double degreesFromTwelve, float distance)
+    {
+        Rect dial = UITest.BoundsOf(picker.ClockFace);
+        double radians = degreesFromTwelve * Math.PI / 180;
+        return new Point(
+            dial.X + (dial.Width / 2) + ((float)Math.Sin(radians) * distance),
+            dial.Y + (dial.Height / 2) - ((float)Math.Cos(radians) * distance));
+    }
+
+    [TestMethod]
+    public void ADragOnTheMinuteDialChoosesSingleMinutesAndATapTheNearestFive()
+    {
+        // Source: TimePicker.kt, ClockDialNode: detectDragGestures calls rotateTo, whose toMinute is the nearest minute, and
+        // onTap rounds to five; AnalogTimePickerState.minuteAngle points the hand at the minute itself.
+        AppTheme.ReducesMotion = true;
+        try
+        {
+            var state = new MaterialTimePickerState(new TimeOnly(9, 30)) { Segment = MaterialTimePickerPart.Minute };
+            MaterialTimePickerNode? picker = null;
+            using UITest ui = UITest.Mount(() => picker = MaterialUI.TimePicker(state), new Size(520, 480));
+            ui.RunUntilIdle();
+
+            ui.Window.Move(OnDial(picker!, 180, 101));
+            ui.Window.Down(OnDial(picker!, 180, 101));
+            ui.Window.Move(OnDial(picker!, 42, 101)); // seven minutes is 42 degrees past twelve
+            ui.RunUntilIdle();
+            Assert.AreEqual(new TimeOnly(9, 7), state.Time, "the drag follows the pointer to the minute under it");
+            ui.Window.Up(OnDial(picker!, 42, 101));
+            ui.RunUntilIdle();
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+            Assert.AreEqual(new TimeOnly(9, 7), state.Time);
+            Assert.AreEqual(7 / 5f, DialHand(picker!).Index, 0.001f, "the hand points at seven, between the 5 and the 10");
+
+            ui.Window.Click(OnDial(picker!, 100, 101)); // 16.7 minutes: a tap takes the nearest five
+            ui.RunUntilIdle();
+            Assert.AreEqual(new TimeOnly(9, 15), state.Time);
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = false;
+        }
+    }
+
+    [TestMethod]
+    public void ADragAcrossTheHoursKeepsChoosingHoursUntilItEnds()
+    {
+        // Source: TimePicker.kt, ClockDialNode: the drag's onDragEnd is what sets selection = Minute.
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30));
+        MaterialTimePickerNode? picker = null;
+        using UITest ui = UITest.Mount(() => picker = MaterialUI.TimePicker(state), new Size(520, 480));
+        ui.RunUntilIdle();
+
+        ui.Window.Move(OnDial(picker!, 90, 101));
+        ui.Window.Down(OnDial(picker!, 90, 101));
+        ui.RunUntilIdle();
+        Assert.AreEqual(new TimeOnly(9, 30), state.Time, "a press alone chooses nothing");
+        ui.Window.Move(OnDial(picker!, 120, 101));
+        ui.Window.Move(OnDial(picker!, 172, 101));
+        ui.RunUntilIdle();
+        Assert.AreEqual(new TimeOnly(6, 30), state.Time, "the drag chooses the hour nearest the pointer");
+        Assert.AreEqual(MaterialTimePickerPart.Hour, picker!.Segment, "and the dial still shows hours");
+        Assert.AreEqual(172 / 30f, DialHand(picker).Index, 0.001f, "while the hand points at the pointer itself");
+
+        ui.Window.Up(OnDial(picker, 172, 101));
+        ui.RunUntilIdle();
+        Assert.AreEqual(MaterialTimePickerPart.Minute, picker.Segment, "the end of the drag turns the dial to minutes");
+        Assert.AreEqual(new TimeOnly(6, 30), state.Time);
+    }
+
+    [TestMethod]
+    public void ATappedHourTurnsTheDialToMinutesAfterTheHandArrivesAndAHundredMilliseconds()
+    {
+        // Source: TimePicker.kt, AnalogTimePickerState.onTap: rotateTo(animate = true), delay(100), selection = Minute.
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30));
+        MaterialTimePickerNode? picker = null;
+        using UITest ui = UITest.Mount(() => picker = MaterialUI.TimePicker(state), new Size(520, 480));
+        ui.RunUntilIdle();
+
+        ui.Window.Click(OnDial(picker!, 90, 101));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        Assert.AreEqual(new TimeOnly(3, 30), state.Time);
+        Assert.AreEqual(MaterialTimePickerPart.Hour, picker!.Segment, "the dial shows hours while the hand travels");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(3000));
+        Assert.AreEqual(MaterialTimePickerPart.Minute, picker.Segment);
+        Assert.AreEqual(new TimeOnly(3, 30), state.Time);
+    }
+
+    [TestMethod]
+    public void TheDialPutsItsNumbersWhereCircularLayoutDoesAndWritesThemWithoutALeadingZero()
+    {
+        // Source: TimePicker.kt, OuterCircleToSizeRatio (101 dp), InnerCircleToSizeRatio (69 dp), MaxDistance (74 dp) and
+        // ClockText's value.toLocalString().
+        AppTheme.ReducesMotion = true;
+        try
+        {
+            var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: true);
+            MaterialTimePickerNode? picker = null;
+            using UITest ui = UITest.Mount(() => picker = MaterialUI.TimePicker(state), new Size(520, 480));
+            ui.RunUntilIdle();
+
+            Rect dial = UITest.BoundsOf(picker!.ClockFace);
+            var found = new List<TextNode>();
+            foreach (Node child in picker.ClockFace.Children)
+            {
+                if (child is TextNode text)
+                    found.Add(text);
+            }
+
+            TextNode[] labels = [.. found];
+            float Distance(TextNode label)
+            {
+                Point centre = UITest.CenterOf(label);
+                float dx = centre.X - (dial.X + (dial.Width / 2)), dy = centre.Y - (dial.Y + (dial.Height / 2));
+                return MathF.Sqrt((dx * dx) + (dy * dy));
+            }
+
+            Assert.AreEqual("0", labels[0].Content, "a 24-hour dial's outer ring starts at 0, not 00");
+            Assert.AreEqual("3", labels[3].Content);
+            Assert.AreEqual("12", labels[12].Content);
+            Assert.AreEqual(101, Distance(labels[3]), 0.6f);
+            Assert.AreEqual(69, Distance(labels[15]), 0.6f);
+            Assert.AreEqual(101f, DialHand(picker).Radius, 0.01f);
+
+            // 76 px from the centre is outside MaxDistance: the outer ring's 3, not the inner ring's 15.
+            ui.Window.Click(OnDial(picker, 90, 76));
+            ui.RunUntilIdle();
+            Assert.AreEqual(3, state.Time.Hour);
+            picker.Segment = MaterialTimePickerPart.Hour;
+            ui.Window.Click(OnDial(picker, 90, 72));
+            ui.RunUntilIdle();
+            Assert.AreEqual(15, state.Time.Hour);
+
+            picker.Segment = MaterialTimePickerPart.Minute;
+            ui.RunUntilIdle();
+            Assert.AreEqual("5", labels[1].Content, "the minute dial reads 0, 5, 10");
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = false;
+        }
+    }
+
+    [TestMethod]
+    public void ATimeSetFromOutsideLeavesTheSelectionOnTheHour()
+    {
+        // Source: TimePicker.kt, TimeInputTransformation: only the reader's own edit of the hour field advances to minutes.
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30));
+        MaterialTimePickerNode? picker = null;
+        using UITest ui = UITest.Mount(() => picker = MaterialUI.TimePicker(state), new Size(520, 480));
+        ui.RunUntilIdle();
+
+        picker!.SetTime(new TimeOnly(11, 30));
+        ui.RunUntilIdle();
+        Assert.AreEqual(MaterialTimePickerPart.Hour, picker.Segment, "a caller's time does not turn the dial to minutes");
+    }
+}

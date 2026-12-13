@@ -69,10 +69,18 @@ public static class MaterialTimePickerTokens
     public const float PeriodHorizontalWidth = 216;
     /// <summary>Horizontal AM/PM selector height in logical pixels.</summary>
     public const float PeriodHorizontalHeight = 38;
+    // Source: TimePicker.kt, OuterCircleToSizeRatio, 101.dp / ClockDialContainerSize: CircularLayout puts each label's
+    // centre, and selectorPos the handle's, that far from the dial's centre.
     /// <summary>Outer clock label radius in logical pixels.</summary>
-    public const float DialLabelRadius = 96;
+    public const float DialLabelRadius = 101;
+
+    // Source: TimePicker.kt, InnerCircleToSizeRatio, 69.dp / ClockDialContainerSize.
     /// <summary>Inner 24-hour label radius in logical pixels.</summary>
-    public const float DialInnerRadius = 60;
+    public const float DialInnerRadius = 69;
+
+    // Source: TimePicker.kt, MaxDistance.
+    /// <summary>How near the dial's centre a pointer chooses the inner ring of a 24-hour dial, in logical pixels.</summary>
+    public const float DialInnerMaxDistance = 74;
     /// <summary>Clock/input crossfade timing from Material motion.</summary>
     // Ours: the pinned Compose Crossfade resolves DefaultEffects through an effects spring. Fuju's Show enter/exit
     // contract is duration based, so use the matching standard decelerate/accelerate opacity timing below.

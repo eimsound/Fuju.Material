@@ -130,7 +130,8 @@ public sealed class MaterialTimePickerNode : Layout
             _labels[i].AccessibleName(LabelFor(value));
         }
 
-        return new MaterialTimePickerDial(_selector, _labels, () => _24, _get, () => (int)Segment, SelectValue);
+        return new MaterialTimePickerDial(_selector, _labels, () => _24, _get, () => (int)Segment, SelectHour, SelectMinute,
+            () => Segment = MaterialTimePickerPart.Minute);
     }
 
     /// <summary>Builds the text-entry page: its two fields, their frames, the period and the mode toggles.</summary>
@@ -650,7 +651,10 @@ public sealed class MaterialTimePickerNode : Layout
         int displayedHour = ParseInput(_hourDraft.Value);
         bool completeHour = _hourDraft.Value.Length == 2 && IsValidDisplayedHour(displayedHour);
         bool oneDigitTwelveHour = !_24 && _hourDraft.Value.Length == 1 && displayedHour is >= 2 and <= 9;
-        if ((completeHour || oneDigitTwelveHour) && IsInputValid)
+        // Source: TimePicker.kt, TimeInputTransformation.transformInput: shouldAutoAdvance is decided where the reader's own
+        // edit is transformed, so a time set by the dial, the wheels or the caller, which also rewrites this field's text,
+        // moves neither the selection nor the focus.
+        if ((completeHour || oneDigitTwelveHour) && IsInputValid && _hourField.IsFocused)
         {
             Segment = MaterialTimePickerPart.Minute;
             _minuteField.Focus();
@@ -675,8 +679,11 @@ public sealed class MaterialTimePickerNode : Layout
     private bool IsValidDisplayedHour(int hour) => _24 ? hour is >= 0 and <= 23 : hour is >= 1 and <= 12;
     private string AmDesignator => string.IsNullOrWhiteSpace(_timeFormat.AMDesignator) ? "AM" : _timeFormat.AMDesignator;
     private string PmDesignator => string.IsNullOrWhiteSpace(_timeFormat.PMDesignator) ? "PM" : _timeFormat.PMDesignator;
-    private string LabelFor(int v) => FormatDigits(_24 ? v : v % 12 == 0 ? 12 : v % 12, _24 ? 2 : 1);
-    private string DialLabel(int v) => Segment == MaterialTimePickerPart.Minute ? FormatDigits(v % 12 * 5, 2) : LabelFor(v);
+    // Source: TimePicker.kt, ClockText: text = value.toLocalString(), whose minDigits is 1, so the dial reads 0, 5, 10 for
+    // minutes and 0 to 23 for a 24-hour clock's hours, with no leading zero.
+    private string LabelFor(int v) => FormatDigits(_24 ? v : v % 12 == 0 ? 12 : v % 12, 1);
+
+    private string DialLabel(int v) => Segment == MaterialTimePickerPart.Minute ? FormatDigits(v % 12 * 5, 1) : LabelFor(v);
 
     /// <summary>
     /// Whether a dial label is the one the hand points at. TimePicker.kt draws that number in the selected label role,
@@ -684,21 +691,24 @@ public sealed class MaterialTimePickerNode : Layout
     /// </summary>
     private bool IsDialLabelSelected(int value) => Segment == MaterialTimePickerPart.Hour
         ? value % 12 == _get().Hour % 12 && (!_24 || (value >= 12) == (_get().Hour >= 12))
-        : value % 12 == _get().Minute / 5; // a minute label's index is its fifth, as the hand's own index is
+        // Source: TimePicker.kt, ClockText.isTheSelectedValue: closestMinute = round(minute / 5f) * 5 % 60.
+        : value % 12 == (int)MathF.Round(_get().Minute / 5f, MidpointRounding.AwayFromZero) % 12;
     private void Select(MaterialTimePickerPart value) => Segment = value;
 
-    private void SelectValue(int value)
+    /// <summary>Takes the hour the dial's pointer chose: 0 to 23 on a 24-hour dial, 0 to 11 otherwise, in the current period.</summary>
+    private void SelectHour(int value)
     {
-        if (Segment == MaterialTimePickerPart.Hour)
-        {
-            int hour = _24 ? value : (value % 12) + (_get().Hour >= 12 ? 12 : 0);
+        int hour = _24 ? value : (value % 12) + (_get().Hour >= 12 ? 12 : 0);
+        if (hour != _get().Hour)
             SetTime(new TimeOnly(hour, _get().Minute));
-            Segment = MaterialTimePickerPart.Minute;
-            return;
-        }
-
-        SetTime(new TimeOnly(_get().Hour, (value % 12) * 5));
     }
+
+    private void SelectMinute(int minute)
+    {
+        if (minute != _get().Minute)
+            SetTime(new TimeOnly(_get().Hour, minute));
+    }
+
     private void SetPeriod(bool pm)
     {
         int hour = _get().Hour % 12 + (pm ? 12 : 0);

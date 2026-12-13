@@ -28,21 +28,42 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
     private readonly Func<bool> _use24;
     private readonly Func<TimeOnly> _time;
     private readonly Func<int> _segment;
-    private readonly Action<int> _select;
+    private readonly Action<int> _setHour;
+    private readonly Action<int> _setMinute;
+    private readonly Action _switchToMinute;
+    private bool _dragged;
+    private bool _following;
+    private float _pointerIndex;
+    private bool _switchPending;
+    private TimeSpan? _switchAt;
     private Track _hand;
     private AnimationClock? _clock;
     private bool _registered;
 
+    // Source: TimePicker.kt, AnalogTimePickerState.onTap: delay(100) between the hand reaching a tapped hour and the dial
+    // turning to minutes.
+    private static readonly TimeSpan SwitchDelay = TimeSpan.FromMilliseconds(100);
+
     /// <summary>Creates the dial around its selector and its labels.</summary>
+    /// <param name="selector">The canvas that draws the hand.</param>
+    /// <param name="labels">The twenty-four labels, the outer ring's first.</param>
+    /// <param name="use24">Whether the dial shows a 24-hour clock.</param>
+    /// <param name="time">The time the picker holds.</param>
+    /// <param name="segment">Which of the hour and the minute the dial shows.</param>
+    /// <param name="setHour">Takes the hour the pointer chose: 0 to 23 on a 24-hour dial, 0 to 11 otherwise.</param>
+    /// <param name="setMinute">Takes the minute the pointer chose.</param>
+    /// <param name="switchToMinute">Turns the dial to minutes once an hour has been chosen.</param>
     public MaterialTimePickerDial(Node selector, TextNode[] labels, Func<bool> use24,
-        Func<TimeOnly> time, Func<int> segment, Action<int> select)
+        Func<TimeOnly> time, Func<int> segment, Action<int> setHour, Action<int> setMinute, Action switchToMinute)
     {
         _selector = selector;
         _labels = labels;
         _use24 = use24;
         _time = time;
         _segment = segment;
-        _select = select;
+        _setHour = setHour;
+        _setMinute = setMinute;
+        _switchToMinute = switchToMinute;
         AddChild(selector);
         foreach (TextNode label in labels)
             AddChild(label);
@@ -73,12 +94,24 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
             _clock?.Remove(this);
         _registered = false;
         _clock = null;
+        _switchPending = false;
+        _switchAt = null;
+        _following = false;
         base.OnUnmount();
     }
 
     /// <summary>Moves the hand to the selected value, taking the shorter way round the dial.</summary>
     public void Retarget()
     {
+        if (_following)
+        {
+            // Source: TimePicker.kt, AnalogTimePickerState.rotateTo(animate = false): anim.snapTo(offsetAngle(angle)). While
+            // it is dragged the hand points at the pointer, not at the value the pointer chose.
+            _hand.SnapTo(new Vector4(_pointerIndex, TargetRadius, 0, 0));
+            _selector.InvalidatePaint();
+            return;
+        }
+
         float target = TargetIndex;
         float current = _hand.Value.X;
         float radius = TargetRadius;
@@ -96,16 +129,25 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
             return;
         }
 
-        _hand.StartSpring(_hand.Value, new Vector4(target, radius, 0, 0), MaterialMotion.SpatialFast);
-        if (!_registered)
-        {
-            _registered = true;
-            _clock.Add(this);
-        }
+        // Source: TimePicker.kt, ClockFace: ClockDialModifier(..., MotionSchemeKeyTokens.DefaultSpatial.value()).
+        // Ours: the hand's length takes the same spring when the hour crosses between the rings, where selectorPos changes it
+        // at once.
+        _hand.StartSpring(_hand.Value, new Vector4(target, radius, 0, 0), MaterialMotion.SpatialDefault);
+        Register();
     }
 
+    private void Register()
+    {
+        if (_registered || _clock is null)
+            return;
+        _registered = true;
+        _clock.Add(this);
+    }
+
+    // Source: TimePicker.kt, AnalogTimePickerState: minuteAngle = RadiansPerMinute * minute, so the hand points at the
+    // minute itself, between two labels when it is not a multiple of five.
     private float TargetIndex =>
-        _segment() == (int)MaterialTimePickerPart.Minute ? _time().Minute / 5 : _time().Hour % Hours;
+        _segment() == (int)MaterialTimePickerPart.Minute ? _time().Minute / 5f : _time().Hour % Hours;
 
     private float TargetRadius =>
         _segment() == (int)MaterialTimePickerPart.Hour && _use24() && _time().Hour >= Hours
@@ -117,46 +159,131 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
     {
         bool running = _hand.Advance(now, reduceMotion);
         _selector.InvalidatePaint();
+        if (!running && _switchPending)
+        {
+            // Source: TimePicker.kt, AnalogTimePickerState.onTap: rotateTo runs the hand to the tapped hour, then delay(100),
+            // then selection = Minute.
+            _switchAt ??= now + SwitchDelay;
+            if (now >= _switchAt)
+            {
+                _switchPending = false;
+                _switchAt = null;
+                _switchToMinute();
+            }
+
+            return true;
+        }
+
         if (!running)
             _registered = false;
         return running;
     }
 
+    // Source: TimePicker.kt, ClockDialNode: detectTapGestures' onTap rounds to an hour or to five minutes and animates the
+    // hand; detectDragGestures follows the pointer to the nearest hour or the nearest single minute, and turns the dial to
+    // minutes when the drag ends. A press alone changes nothing.
+    // Ours: the drag starts at the pointer's first move, where detectDragGestures waits for the pointer's slop.
     private void OnDrag(DragEventArgs e)
     {
         if (!IsEffectivelyEnabled)
             return;
-        if (e.Phase is not (DragPhase.Started or DragPhase.Moved))
-            return;
+        switch (e.Phase)
+        {
+            case DragPhase.Started:
+                _dragged = false;
+                return;
+            case DragPhase.Moved:
+                if (!_dragged && e.Total.X == 0 && e.Total.Y == 0)
+                    return;
+                _dragged = true;
+                DragTo(new Point(e.StartPosition.X + e.Total.X, e.StartPosition.Y + e.Total.Y));
+                return;
+            case DragPhase.Ended:
+                if (!_dragged)
+                {
+                    Tap(e.StartPosition);
+                    return;
+                }
 
-        // A press selects the number under the pointer; moving the pointer continues on the numbers it passes.
-        Point pointer = e.Phase == DragPhase.Started
-            ? e.StartPosition
-            : new Point(e.StartPosition.X + e.Total.X, e.StartPosition.Y + e.Total.Y);
-        SelectAt(pointer);
+                _dragged = false;
+                _following = false;
+                if (_segment() == (int)MaterialTimePickerPart.Hour)
+                    _switchToMinute();
+                Retarget();
+                return;
+            default:
+                _dragged = false;
+                _following = false;
+                Retarget();
+                return;
+        }
     }
 
-    /// <summary>Selects the hour or minute the pointer points at, in the segment the dial is showing.</summary>
-    private void SelectAt(Point pointer)
+    /// <summary>The pointer's direction from the dial's centre in degrees clockwise from twelve, and its distance.</summary>
+    private (double Degrees, float Distance) Polar(Point pointer)
     {
-        const float centre = MaterialTimePickerTokens.DialSize / 2;
+        // The dial is smaller than DialSize in a short horizontal picker; its centre is the centre of what was laid out.
+        float centre = Side / 2;
         float dx = pointer.X - centre;
         float dy = pointer.Y - centre;
         double degrees = (Math.Atan2(dy, dx) * 180 / Math.PI) + 90;
         if (degrees < 0)
             degrees += 360;
-        int hour = (int)Math.Round(degrees / DegreesPerHour, MidpointRounding.AwayFromZero) % Hours;
+        return (degrees, MathF.Sqrt((dx * dx) + (dy * dy)));
+    }
 
+    private float Side => Bounds.Width > 0 ? Bounds.Width : MaterialTimePickerTokens.DialSize;
+
+    // Source: TimePicker.kt, moveSelector: on a 24-hour dial a pointer nearer the centre than MaxDistance, 74 dp of the
+    // 256 dp dial, chooses the inner ring's hours, 12 to 23.
+    private bool IsInner(float distance) =>
+        _use24() && distance < MaterialTimePickerTokens.DialInnerMaxDistance * Side / MaterialTimePickerTokens.DialSize;
+
+    private void DragTo(Point pointer)
+    {
+        (double degrees, float distance) = Polar(pointer);
+        _switchPending = false;
+        _switchAt = null;
+        _following = true;
+        _pointerIndex = (float)(degrees / DegreesPerHour);
         if (_segment() == (int)MaterialTimePickerPart.Minute)
         {
-            _select(hour);
+            // Source: TimePicker.kt, AnalogTimePickerState.rotateTo and toMinute: the nearest single minute.
+            _setMinute((int)Math.Round(degrees / 6, MidpointRounding.AwayFromZero) % 60);
+        }
+        else
+        {
+            int hour = (int)Math.Round(degrees / DegreesPerHour, MidpointRounding.AwayFromZero) % Hours;
+            _setHour(IsInner(distance) ? hour + Hours : hour);
+        }
+
+        Retarget();
+    }
+
+    private void Tap(Point pointer)
+    {
+        (double degrees, float distance) = Polar(pointer);
+        _following = false;
+        int step = (int)Math.Round(degrees / DegreesPerHour, MidpointRounding.AwayFromZero) % Hours;
+        if (_segment() == (int)MaterialTimePickerPart.Minute)
+        {
+            // Source: TimePicker.kt, onTap: round(angle / RadiansPerMinute / 5f) * 5f, the nearest five minutes.
+            _setMinute(step * 5);
+            Retarget();
             return;
         }
 
-        // A twenty-four-hour dial has an inner ring for 12–23; a pointer nearer the centre chooses it.
-        bool inner = _use24()
-            && Math.Sqrt((dx * dx) + (dy * dy)) < (MaterialTimePickerTokens.DialInnerRadius + MaterialTimePickerTokens.DialLabelRadius) / 2;
-        _select(inner ? hour + Hours : hour);
+        _setHour(IsInner(distance) ? step + Hours : step);
+        Retarget();
+        if (_clock is null)
+        {
+            _switchToMinute();
+            return;
+        }
+
+        _switchPending = true;
+        _switchAt = null;
+        Register();
     }
 
     /// <inheritdoc/>
