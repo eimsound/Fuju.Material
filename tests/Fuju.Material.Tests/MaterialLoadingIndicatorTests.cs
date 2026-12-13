@@ -331,6 +331,24 @@ public sealed class MaterialLoadingIndicatorTests
     }
 
     [TestMethod]
+    public void TheQuarterTurnsGoOnWhenTheShapeSequenceStartsAgain()
+    {
+        // Source: LoadingIndicator.kt, LoadingIndicatorImpl: morphRotationTargetAngle is 90 and takes 90 more, modulo
+        // 360, after every morph, whatever the number of shapes. In the third morph of a two-shape sequence it is 270.
+        MaterialLoadingIndicatorNode node = null!;
+        using UITest ui = UITest.Mount(
+            () => Column(node = MaterialUI.IndeterminateLoadingIndicator("Loading", [MaterialShapes.Square, MaterialShapes.Pill]))
+                .Theme(MaterialTheme.Light),
+            new Size(100, 100));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1300 + 400));
+        _ = ui.Capture();
+        Assert.AreEqual(270 + 90, Diagnostic<float>(node, "LastMorphRotation"), .01f,
+            "the third morph ends a quarter turn past 270");
+    }
+
+    [TestMethod]
     public void ACallersPolygonIsNormalizedBeforeItIsMorphed()
     {
         // Source: LoadingIndicator.kt, morphSequence: `polygons[i].normalized()`.

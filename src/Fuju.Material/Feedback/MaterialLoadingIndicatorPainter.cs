@@ -99,6 +99,7 @@ internal sealed class MaterialLoadingIndicatorPainter
             ? IndeterminateState(state.StartTicks, state.NowTicks, state.Morphs.Count)
             : DeterminateState(state.Shown, state.Morphs.Count);
         float activeScale = MathF.Min(width, height) * state.ScaleFactor;
+        LastMorphRotation = frame.morphRotation;
         float radians = (frame.morphRotation + frame.globalRotation) * MathF.PI / 180;
         float sin = MathF.Sin(radians), cos = MathF.Cos(radians);
         IReadOnlyList<MaterialPolygonCubic> cubics = state.Morphs[frame.index].CubicsAt(frame.morph);
@@ -143,6 +144,9 @@ internal sealed class MaterialLoadingIndicatorPainter
         return widest / diameter;
     }
 
+    /// <summary>The last frame's turn from its morphs alone, for tests.</summary>
+    internal float LastMorphRotation { get; private set; }
+
     /// <summary>Where the last frame's outline started, for tests.</summary>
     internal Point LastFirstPoint { get; private set; }
 
@@ -170,7 +174,10 @@ internal sealed class MaterialLoadingIndicatorPainter
         int index = (int)(elapsed / MorphInterval % count);
         float seconds = (float)(elapsed % MorphInterval) / TimeSpan.TicksPerSecond;
         float spring = SpringValue(seconds);
-        float morphRotation = ((index + 1) * 90) + (spring * 90);
+        // Source: LoadingIndicator.kt, LoadingIndicatorImpl: morphRotationTargetAngle starts at a quarter turn and takes
+        // another, modulo a full turn, with every morph; it counts morphs, not places in the shape sequence, so it does
+        // not start again when the sequence does.
+        float morphRotation = ((elapsed / MorphInterval + 1) % 4 * 90) + (spring * 90);
         float globalRotation = (float)(elapsed % GlobalRotationDuration) / GlobalRotationDuration * 360;
         // Source: LoadingIndicator.kt, LoadingIndicatorImpl: `progress = morphProgress.value` goes to Morph.toPath as
         // it is, overshoot included (the comment beside it speaks of a coerced value, but nothing coerces it), and

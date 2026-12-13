@@ -180,6 +180,8 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
 
     internal Point LastFirstPoint => _painter.LastFirstPoint;
 
+    internal float LastMorphRotation => _painter.LastMorphRotation;
+
     bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
     {
         if (reduceMotion || !IsEffectivelyVisible)
