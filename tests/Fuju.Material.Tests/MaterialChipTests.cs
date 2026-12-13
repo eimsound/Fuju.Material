@@ -20,7 +20,9 @@ public sealed class MaterialChipTests
         Node assist = MaterialUI.AssistChip("Assist", () => calls++);
         using (var ui = UITest.Mount(() => Column(assist).Padding(16), new Size(260, 120)))
         {
-            Assert.AreEqual(MaterialChip.Height, assist.Bounds.Height, 0.01f);
+            Assert.AreEqual(MaterialChip.Height, Visual(assist).Bounds.Height, 0.01f);
+            Assert.AreEqual(MaterialChip.TouchTargetSize, assist.Bounds.Height, 0.01f,
+                "the container is centred in a target 48 px high");
             AccessibleElement item = ui.FindAccessible(SemanticRole.Button, "Assist");
             Assert.IsTrue(ui.PerformAccessibilityAction(item, SemanticAction.Click));
             Assert.AreEqual(1, calls);
@@ -43,8 +45,7 @@ public sealed class MaterialChipTests
             () => Column(assist).Padding(16).Theme(MaterialTheme.Light),
             new Size(260, 120));
         ui.RunUntilIdle();
-        AssertHasSurfaceQuad(ui, UITest.BoundsOf(assist),
-            MaterialTheme.Light.Get(MaterialColors.Surface), 8,
+        Assert.AreEqual(8, OutlineRadius(ui, UITest.BoundsOf(Visual(assist))), 0.01f,
             "AssistChipTokens.ContainerShape is CornerSmall");
     }
 
@@ -64,8 +65,9 @@ public sealed class MaterialChipTests
         Assert.AreEqual(MaterialChip.AvatarSize, bounds.Height, 0.01f);
         Rect inputBounds = UITest.BoundsOf(input);
         Rect label = UITest.BoundsOf(ui.FindByText("Alex"));
-        Assert.AreEqual(inputBounds.X + 8, bounds.X, 0.5f, "the avatar takes the reference's start inset");
-        Assert.AreEqual(8, label.X - bounds.Right, 0.5f, "the label follows the avatar with the 8 px gap");
+        // Source: Chip.kt, inputChipPadding and InputChipDefaults.horizontalArrangement(hasAvatar, ...).
+        Assert.AreEqual(inputBounds.X + 4, bounds.X, 0.5f, "the avatar takes the reference's 4 px start padding");
+        Assert.AreEqual(4, label.X - bounds.Right, 0.5f, "the label follows the avatar with the compact 4 px spacing");
         Rect avatarBounds = UITest.BoundsOf(shaped.Children[0]);
         Assert.AreEqual(Center(bounds).Y, Center(avatarBounds).Y, 0.01f, "a smaller avatar is centred in its 24 px slot");
         Assert.AreEqual(Center(bounds).X, Center(avatarBounds).X, 0.01f);
@@ -202,11 +204,13 @@ public sealed class MaterialChipTests
         Assert.AreEqual(32, shell.Height, 0.01f);
         Assert.AreEqual(overall.X, shell.X, 0.01f);
         Assert.AreEqual(overall.Width, shell.Width, 0.01f, "the passive capsule covers both action columns");
-        Assert.AreEqual(overall.Y, shell.Y, 0.01f, "the capsule is the chip's own 32 px height");
-        Assert.AreEqual(32, overall.Height, 0.01f, "a row of chips shares one height");
+        Assert.AreEqual(overall.Y + 8, shell.Y, 0.01f, "the capsule is centred in the chip's 48 px box");
+        Assert.AreEqual(48, overall.Height, 0.01f, "the chip's box is the least target's height");
         Assert.AreEqual(48, bodyBounds.Height, 0.01f, "the body target reaches above and below the capsule");
-        Assert.AreEqual(overall.Y - 8, bodyBounds.Y, 0.01f);
-        Assert.AreEqual(overall.Y - 8, removeBounds.Y, 0.01f);
+        Assert.AreEqual(overall.Y, bodyBounds.Y, 0.01f);
+        Assert.AreEqual(overall.Y, removeBounds.Y, 0.01f);
+        Assert.AreEqual(removeBounds.Left, bodyBounds.Right, 0.01f,
+            "the body target runs under the whole label, up to the remove target");
         Assert.IsGreaterThanOrEqualTo(48, bodyBounds.Width);
         Assert.AreEqual(32, removeBounds.Width, 0.01f);
         Assert.AreEqual(48, removeBounds.Height, 0.01f);
@@ -228,13 +232,10 @@ public sealed class MaterialChipTests
         Assert.AreEqual(8, shell.Right - iconBounds.Right, 0.01f,
             "the 18 px glyph keeps the reference's 8 px end inset");
 
-        Pixel surfacePixel = ui.Capture()[(int)(removeBounds.Left + 3), (int)Center(shell).Y];
-        Assert.IsTrue(Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Surface)), surfacePixel) <= 1,
-            "the shell fill continues behind the trailing hit cell");
         Pixel borderPixel = ui.Capture()[(int)shell.X, (int)Center(shell).Y];
         Assert.IsTrue(Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OutlineVariant)), borderPixel) <= 2,
             "the unselected capsule outline continues under the trailing target");
-        AssertHasSurfaceQuad(ui, shell, MaterialTheme.Light.Get(MaterialColors.Surface), 12);
+        Assert.AreEqual(12, OutlineRadius(ui, shell), 0.01f);
 
         selected.Value = true;
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
@@ -251,7 +252,7 @@ public sealed class MaterialChipTests
         AppTheme.ReducesMotion = true;
         selected.Value = false;
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-        Assert.AreEqual(12, SurfaceRadius(ui, shell, MaterialTheme.Light.Get(MaterialColors.Surface)), 0.01f,
+        Assert.AreEqual(12, OutlineRadius(ui, shell), 0.01f,
             "reduced motion settles the shared shell immediately");
         Assert.AreEqual(overall, UITest.BoundsOf(input), "selection and motion settings do not shift either target");
     }
@@ -334,7 +335,7 @@ public sealed class MaterialChipTests
             Rect icon = UITest.BoundsOf(ui.FindByTestId("input-remove-icon"));
             Assert.AreEqual(overall.X, shell.X, 0.01f);
             Assert.AreEqual(overall.Width, shell.Width, 0.01f, "RTL capsule covers the mirrored action cells");
-            Assert.AreEqual(overall.Y, shell.Y, 0.01f, "the mirrored chip capsule keeps the chip's height");
+            Assert.AreEqual(overall.Y + 8, shell.Y, 0.01f, "the mirrored capsule is centred in the chip's box");
             Assert.IsTrue(removeBounds.Left < bodyBounds.Left,
                 $"RTL mirrors the trailing action to the logical end; input={Describe(UITest.BoundsOf(input))}, inputRtl={input.IsRightToLeft}, body={Describe(bodyBounds)}, remove={Describe(removeBounds)}");
             Assert.AreEqual(32, removeBounds.Width, 0.01f);
@@ -343,7 +344,7 @@ public sealed class MaterialChipTests
             Assert.AreEqual(Center(removeBounds).X, Center(icon).X, 0.01f);
             Assert.IsLessThanOrEqualTo(180, overall.Width, "the RTL label and leading icon fit without truncation");
             Assert.AreEqual(32, shell.Height, 0.01f);
-            AssertHasSurfaceQuad(ui, shell, MaterialTheme.Light.Get(MaterialColors.Surface), 12);
+            Assert.AreEqual(12, OutlineRadius(ui, shell), 0.01f);
         }
 
         Node narrowInput = MaterialUI.InputChip("Recipient", static () => false, static _ => { }, static () => { }, Glyphs.Checkmark);
@@ -393,6 +394,18 @@ public sealed class MaterialChipTests
         return -1;
     }
 
+    /// <summary>The drawn container of a chip that is not an input chip: the only child of its 48 px target.</summary>
+    private static Node Visual(Node chip) => chip.Children[0];
+
+    /// <summary>The corner of the outline painted at a rectangle, or -1 when none is.</summary>
+    private static float OutlineRadius(UITest ui, Rect surface)
+    {
+        foreach (Quad quad in ui.Scene.Quads)
+            if (Near(quad.Bounds, surface) && quad.BorderWidths.Left > 0)
+                return quad.CornerRadii.TopLeft;
+        return -1;
+    }
+
     private static void AssertHasSurfaceQuad(UITest ui, Rect surface, Color color, float radius, string? message = null)
     {
         bool found = false;
@@ -409,7 +422,7 @@ public sealed class MaterialChipTests
         var selected = new Signal<bool>(false);
         Node filter = MaterialUI.FilterChip("Starred", () => selected.Value, value => selected.Value = value);
         using var ui = UITest.Mount(() => Column(filter).Padding(16).Theme(MaterialTheme.Light), new Size(260, 120));
-        Rect bounds = UITest.BoundsOf(filter);
+        Rect bounds = UITest.BoundsOf(Visual(filter));
         float unselectedRadius = 0;
         foreach (Quad quad in ui.Scene.Quads)
             if (Near(quad.Bounds, bounds))
@@ -444,7 +457,7 @@ public sealed class MaterialChipTests
     {
         Node filter = MaterialUI.FilterChip("Pressed", static () => false, static _ => { });
         using var ui = UITest.Mount(() => Column(filter).Padding(16).Theme(MaterialTheme.Light), new Size(260, 120));
-        Rect bounds = UITest.BoundsOf(filter);
+        Rect bounds = UITest.BoundsOf(Visual(filter));
         Point point = UITest.CenterOf(filter);
         ui.Window.Move(point);
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
@@ -458,7 +471,7 @@ public sealed class MaterialChipTests
             if (Near(quad.Bounds, bounds) && quad.BorderWidths.Left > 0)
                 container = quad.CornerRadii.TopLeft;
         Assert.IsFalse(float.IsNaN(container), "the chip's outline is painted at its bounds");
-        Assert.AreEqual(filter.CornerRadii.TopLeft, container, 0.01f,
+        Assert.AreEqual(Visual(filter).CornerRadii.TopLeft, container, 0.01f,
             "the pressed container and the ripple share the morph's corner");
         Assert.IsGreaterThan(8, container, "the press starts from the unselected medium corner");
     }
@@ -470,7 +483,7 @@ public sealed class MaterialChipTests
         var selected = new Signal<bool>(false);
         Node filter = MaterialUI.FilterChip("Reduced motion", () => selected.Value, value => selected.Value = value);
         using var ui = UITest.Mount(() => Column(filter).Padding(16), new Size(260, 120));
-        Rect bounds = UITest.BoundsOf(filter);
+        Rect bounds = UITest.BoundsOf(Visual(filter));
 
         selected.Value = true;
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
@@ -504,11 +517,8 @@ public sealed class MaterialChipTests
         Rect removeIconBounds = UITest.BoundsOf(ui.FindByTestId("input-remove-icon"));
         Assert.AreEqual(initialRemoveBounds.X + (initialRemoveBounds.Width / 2), removeIconBounds.X + (removeIconBounds.Width / 2), 0.01f,
             "the 18 px icon remains centered within the remove target and the 32 px capsule");
-        bool hasUnselectedSurface = false;
-        foreach (Quad quad in ui.Scene.Quads)
-            hasUnselectedSurface |= quad.Background == MaterialTheme.Light.Get(MaterialColors.Surface)
-                && Near(quad.Bounds, surfaceBounds);
-        Assert.IsTrue(hasUnselectedSurface, "the rear, non-interactive layer paints the capsule behind both hit targets");
+        Assert.AreEqual(12, OutlineRadius(ui, surfaceBounds), 0.01f,
+            "the rear, non-interactive layer paints the capsule's outline behind both hit targets");
 
         selected.Value = true;
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
@@ -531,7 +541,7 @@ public sealed class MaterialChipTests
         Node filter = MaterialUI.FilterChip("Unread", () => selected.Value, value => selected.Value = value, leadingIcon: mark);
         using (var ui = UITest.Mount(() => Column(filter).Padding(16).Direction(LayoutDirection.RightToLeft), new Size(280, 120)))
         {
-            Node content = filter.Children[1];
+            Node content = Visual(filter).Children[1];
             Assert.IsTrue(content.Children[0].Bounds.X > content.Children[1].Bounds.X, "the leading icon mirrors to the right");
         }
 
@@ -540,6 +550,274 @@ public sealed class MaterialChipTests
         using var inputUi = UITest.Mount(() => Column(input).Padding(16).Direction(LayoutDirection.RightToLeft), new Size(300, 120));
         Node inputContent = input.Children[1];
         Assert.IsTrue(inputContent.Children[0].Bounds.X > inputContent.Children[1].Bounds.X, "the input leading icon mirrors to the right");
+    }
+
+    [TestMethod]
+    public void ALabelIsSixteenPixelsFromAnEdgeWithNoIconAndIconsKeepTheirSpacing()
+    {
+        VectorPath icon = Glyphs.Checkmark;
+        Node plain = MaterialUI.AssistChip("Plain", static () => { });
+        Node leading = MaterialUI.AssistChip("Leading", static () => { }, leadingIcon: icon);
+        Node trailing = MaterialUI.AssistChip("Trailing", static () => { }, trailingIcon: icon);
+        Node suggestion = MaterialUI.SuggestionChip("Suggestion", static () => { });
+        Node filter = MaterialUI.FilterChip("Filter", static () => false, static _ => { });
+        Node filterLeading = MaterialUI.FilterChip("FilterLeading", static () => false, static _ => { }, leadingIcon: icon);
+        Node filterTrailing = MaterialUI.FilterChip("FilterTrailing", static () => false, static _ => { }, trailingIcon: icon);
+        Node filterBoth = MaterialUI.FilterChip("FilterBoth", static () => false, static _ => { }, icon, icon);
+        Node inputLeading = MaterialUI.InputChip("InputLeading", static () => false, static _ => { }, static () => { },
+            icon, leadingIcon: icon);
+        using var ui = UITest.Mount(
+            () => Column(plain, leading, trailing, suggestion, filter, filterLeading, filterTrailing, filterBoth,
+                inputLeading).AlignItems(Align.Start).Padding(8),
+            new Size(320, 520));
+        ui.RunUntilIdle();
+
+        (float Start, float End, float Width) Label(Node chip, string text)
+        {
+            Rect shell = UITest.BoundsOf(Visual(chip));
+            Rect label = UITest.BoundsOf(ui.FindByText(text));
+            return (label.X - shell.X, shell.Right - label.Right, label.Width);
+        }
+
+        // Source: Chip.kt, ChipArrangement and AssistChipDefaults.ContentPadding: 8 of padding and 8 of spacing at an
+        // end with no icon; an icon 8 from the edge and 8 from the label.
+        (float start, float end, float width) = Label(plain, "Plain");
+        Assert.AreEqual(16, start, 0.5f, "a bare label starts 16 px in");
+        Assert.AreEqual(16, end, 0.5f, "and ends 16 px from the end");
+        Assert.AreEqual(width + 32, UITest.BoundsOf(Visual(plain)).Width, 0.5f);
+        (start, end, _) = Label(suggestion, "Suggestion");
+        Assert.AreEqual(16, start, 0.5f);
+        Assert.AreEqual(16, end, 0.5f);
+        (start, end, _) = Label(leading, "Leading");
+        Assert.AreEqual(8 + 18 + 8, start, 0.5f, "an assist chip's leading icon is 8 in and 8 from the label");
+        Assert.AreEqual(16, end, 0.5f);
+        (start, end, _) = Label(trailing, "Trailing");
+        Assert.AreEqual(16, start, 0.5f);
+        Assert.AreEqual(8 + 18 + 8, end, 0.5f, "an assist chip's trailing icon is 8 from the label and 8 from the end");
+
+        // Source: Chip.kt, FilterChipDefaults.horizontalArrangement(hasLeadingIcon, hasTrailingIcon): an icon is 4
+        // from the label; with a trailing icon only the label starts at 8 + 4 and the icon takes the 8.
+        (start, end, _) = Label(filter, "Filter");
+        Assert.AreEqual(16, start, 0.5f);
+        Assert.AreEqual(16, end, 0.5f);
+        (start, end, _) = Label(filterLeading, "FilterLeading");
+        Assert.AreEqual(8 + 18 + 4, start, 0.5f, "a filter chip's leading icon is 4 from the label");
+        Assert.AreEqual(16, end, 0.5f);
+        (start, end, _) = Label(filterTrailing, "FilterTrailing");
+        Assert.AreEqual(12, start, 0.5f, "with a trailing icon only, the label starts at the padding and the compact spacing");
+        Assert.AreEqual(8 + 18 + 8, end, 0.5f);
+        (start, end, _) = Label(filterBoth, "FilterBoth");
+        Assert.AreEqual(8 + 18 + 4, start, 0.5f);
+        Assert.AreEqual(8 + 18 + 4, end, 0.5f);
+
+        // Source: Chip.kt, inputChipPadding: 8 at the start beside a leading icon.
+        Rect inputShell = UITest.BoundsOf(inputLeading.Children[0]);
+        Rect inputLabel = UITest.BoundsOf(ui.FindByText("InputLeading"));
+        Assert.AreEqual(8 + 18 + 4, inputLabel.X - inputShell.X, 0.5f);
+        Assert.AreEqual(4 + 18 + 8, inputShell.Right - inputLabel.Right, 0.5f, "the remove glyph is 4 from the label");
+    }
+
+    [TestMethod]
+    public void IconsTakeTheColoursOfTheOverloadEachChipFollows()
+    {
+        VectorPath icon = Glyphs.Checkmark;
+        Node assist = MaterialUI.AssistChip("Assist", static () => { }, trailingIcon: icon);
+        Node filter = MaterialUI.FilterChip("Filter", static () => false, static _ => { }, leadingIcon: icon);
+        Color surface = MaterialTheme.Light.Get(MaterialColors.Surface);
+        using var ui = UITest.Mount(
+            () => Column(assist, filter).AlignItems(Align.Start).Padding(8).Background(surface).Theme(MaterialTheme.Light),
+            new Size(240, 140));
+        ui.RunUntilIdle();
+        Image shot = ui.Capture();
+
+        int Count(Node node, ColorToken role)
+        {
+            Rect bounds = UITest.BoundsOf(node);
+            Pixel colour = Pixel.Of(MaterialTheme.Light.Get(role));
+            int count = 0;
+            for (int x = (int)bounds.X; x < (int)bounds.Right; x++)
+                for (int y = (int)bounds.Y; y < (int)bounds.Bottom; y++)
+                    if (Pixel.Distance(shot[x, y], colour) <= 2)
+                        count++;
+            return count;
+        }
+
+        // Source: Chip.kt, defaultAssistChipColors: trailingIconContentColor is AssistChipTokens.IconColor, primary.
+        Node trailing = Visual(assist).Children[1].Children[1];
+        Assert.IsGreaterThan(0, Count(trailing, MaterialColors.Primary), "an assist chip's trailing icon is primary");
+
+        // Source: Chip.kt, defaultTonalFilterChipColors: ChipsTokens.UnselectedLeadingIconColor, on-surface-variant.
+        Node leading = Visual(filter).Children[1].Children[0];
+        Assert.IsGreaterThan(0, Count(leading, MaterialColors.OnSurfaceVariant),
+            "an unselected filter chip's leading icon is on-surface-variant");
+        Assert.AreEqual(0, Count(leading, MaterialColors.Primary));
+    }
+
+    [TestMethod]
+    public void AFlatChipShowsWhatItStandsOnAndADisabledFillFollowsTheSelectionOfTheMoment()
+    {
+        var selected = new Signal<bool>(false);
+        var enabled = new Signal<bool>(true);
+        Node assist = MaterialUI.AssistChip("Assist", static () => { });
+        Node filter = MaterialUI.FilterChip("Filter", () => selected.Value, value => selected.Value = value);
+        Color ground = MaterialTheme.Light.Get(MaterialColors.TertiaryContainer);
+        using var ui = UITest.Mount(
+            () => Column(assist, filter.Enabled(() => enabled.Value)).AlignItems(Align.Start).Padding(8)
+                .Background(ground).Theme(MaterialTheme.Light),
+            new Size(240, 140));
+        ui.RunUntilIdle();
+
+        Pixel Inside(Node chip)
+        {
+            Rect shell = UITest.BoundsOf(Visual(chip));
+            return ui.Capture()[(int)shell.X + 5, (int)(shell.Y + (shell.Height / 2))];
+        }
+
+        // Source: Chip.kt, defaultAssistChipColors and defaultFilterChipColors: containerColor = Color.Transparent.
+        Assert.IsLessThan(2, Pixel.Distance(Inside(assist), Pixel.Of(ground)), "a flat assist chip has no fill");
+        Assert.IsLessThan(2, Pixel.Distance(Inside(filter), Pixel.Of(ground)), "nor an unselected flat filter chip");
+
+        // Source: Chip.kt, defaultFilterChipColors.disabledSelectedContainerColor: on-surface at 12%, whatever the
+        // chip's selection was when it was built.
+        selected.Value = true;
+        enabled.Value = false;
+        ui.RunAnimations();
+        Color onSurface = MaterialTheme.Light.Get(MaterialColors.OnSurface);
+        Pixel filled = Pixel.Of(new Color(
+            (onSurface.R * 0.12f) + (ground.R * 0.88f),
+            (onSurface.G * 0.12f) + (ground.G * 0.88f),
+            (onSurface.B * 0.12f) + (ground.B * 0.88f), 1));
+        Assert.IsLessThan(3, Pixel.Distance(Inside(filter), filled),
+            "a chip selected after it was built has the disabled selected container");
+
+        selected.Value = false;
+        ui.RunAnimations();
+        Assert.IsLessThan(2, Pixel.Distance(Inside(filter), Pixel.Of(ground)),
+            "and loses it when it is unselected while disabled");
+    }
+
+    [TestMethod]
+    public void ADisabledElevatedChipCastsNoShadowAndAHoveredFlatFilterChipCastsOne()
+    {
+        Node elevated = MaterialUI.ElevatedAssistChip("Elevated", static () => { });
+        Node disabled = MaterialUI.ElevatedAssistChip("Disabled", static () => { }).Enabled(false);
+        Node filter = MaterialUI.FilterChip("Filter", static () => true, static _ => { });
+        Color surface = MaterialTheme.Light.Get(MaterialColors.Surface);
+        using var ui = UITest.Mount(
+            () => Column(elevated, disabled, filter).AlignItems(Align.Start).Padding(8).Background(surface)
+                .Theme(MaterialTheme.Light),
+            new Size(240, 200));
+        ui.RunUntilIdle();
+        Pixel bare = Pixel.Of(surface);
+
+        Pixel Below(Node chip)
+        {
+            Rect shell = UITest.BoundsOf(Visual(chip));
+            return ui.Capture()[(int)(shell.X + (shell.Width / 2)), (int)shell.Bottom + 1];
+        }
+
+        Assert.IsGreaterThan(1, Pixel.Distance(Below(elevated), bare), "an elevated chip casts its Level1 shadow");
+        // Source: Chip.kt, elevatedAssistChipElevation: disabledElevation = ElevatedDisabledContainerElevation, Level0.
+        Assert.IsLessThan(1, Pixel.Distance(Below(disabled), bare), "a disabled one casts none");
+
+        // Source: Chip.kt, filterChipElevation: hoveredElevation = FlatSelectedHoverContainerElevation, Level1.
+        Assert.IsLessThan(1, Pixel.Distance(Below(filter), bare), "a flat filter chip rests with no shadow");
+        ui.Window.Move(UITest.CenterOf(filter));
+        ui.RunAnimations();
+        Assert.IsGreaterThan(1, Pixel.Distance(Below(filter), bare), "and rises to Level1 under a hover");
+    }
+
+    [TestMethod]
+    public void AChipAnswersAcrossItsFortyEightPixelTargetAndToEnter()
+    {
+        int clicks = 0;
+        var selected = new Signal<bool>(false);
+        Node assist = MaterialUI.AssistChip("Go", () => clicks++);
+        Node filter = MaterialUI.FilterChip("Filter", () => selected.Value, value => selected.Value = value);
+        using var ui = UITest.Mount(
+            () => Column(assist, filter).AlignItems(Align.Start).Padding(8), new Size(240, 160));
+        ui.RunUntilIdle();
+
+        // Source: Surface.kt, Surface(onClick), minimumInteractiveComponentSize.
+        Rect target = UITest.BoundsOf(assist);
+        Rect shell = UITest.BoundsOf(Visual(assist));
+        Assert.AreEqual(48, target.Height, 0.01f);
+        Assert.IsGreaterThanOrEqualTo(48, target.Width);
+        Assert.AreEqual(32, shell.Height, 0.01f);
+        Assert.AreEqual(target.Y + 8, shell.Y, 0.01f, "the container is centred in its target");
+        ui.Window.Click(new Point(shell.X + (shell.Width / 2), shell.Y - 5));
+        Assert.AreEqual(1, clicks, "a click above the container, inside the target, activates the chip");
+
+        // Source: Clickable.kt, KeyEvent.isEnter.
+        Assert.IsTrue(filter.Focus());
+        ui.Press(Key.Enter);
+        Assert.IsTrue(selected.Value, "Enter toggles a filter chip");
+        ui.Press(Key.Space);
+        Assert.IsFalse(selected.Value, "as Space does");
+    }
+
+    [TestMethod]
+    public void AnInputChipAnswersAlongItsWholeLabel()
+    {
+        var selected = new Signal<bool>(false);
+        int removes = 0;
+        Node input = MaterialUI.InputChip("A recipient with a long name", () => selected.Value,
+            value => selected.Value = value, () => removes++, Glyphs.Checkmark);
+        Color surface = MaterialTheme.Light.Get(MaterialColors.Surface);
+        using var ui = UITest.Mount(
+            () => Column(input).AlignItems(Align.Start).Padding(8).Background(surface).Theme(MaterialTheme.Light),
+            new Size(360, 100));
+        ui.RunUntilIdle();
+        Rect label = UITest.BoundsOf(ui.FindByText("A recipient with a long name"));
+        Rect shell = UITest.BoundsOf(input.Children[0]);
+        var nearTheEnd = new Point(label.Right - 4, label.Y + (label.Height / 2));
+        Assert.IsGreaterThan(48, nearTheEnd.X - shell.X, "the point is past the first 48 px of the chip");
+
+        ui.Window.Move(nearTheEnd);
+        ui.RunAnimations();
+        Assert.IsGreaterThan(2, Pixel.Distance(ui.Capture()[(int)shell.X + 5, (int)shell.Y + 4], Pixel.Of(surface)),
+            "hovering the end of the label shows the chip's hover layer");
+
+        ui.Window.Down(nearTheEnd);
+        ui.Window.Up(nearTheEnd);
+        ui.RunAnimations();
+        Assert.IsTrue(selected.Value, "a click at the end of the label selects the chip");
+        Assert.AreEqual(0, removes);
+
+        Assert.IsTrue(input.Children[2].Focus());
+        ui.Press(Key.Enter);
+        Assert.IsFalse(selected.Value, "Enter toggles the chip's body");
+    }
+
+    [TestMethod]
+    public void ALeadingIconShownOnlyWhenSelectedExpandsInAndMovesTheLabel()
+    {
+        var selected = new Signal<bool>(false);
+        Node filter = MaterialUI.FilterChip("Starred", () => selected.Value, value => selected.Value = value,
+            leadingIcon: Glyphs.Checkmark, leadingIconWhenSelected: true);
+        using var ui = UITest.Mount(() => Column(filter).AlignItems(Align.Start).Padding(8), new Size(240, 100));
+        ui.RunUntilIdle();
+        float label = UITest.BoundsOf(ui.FindByText("Starred")).Width;
+        Rect resting = UITest.BoundsOf(Visual(filter));
+        Assert.AreEqual(label + 32, resting.Width, 0.5f, "an unselected chip is its label and 16 px each side");
+        Assert.AreEqual(16, UITest.BoundsOf(ui.FindByText("Starred")).X - resting.X, 0.5f);
+
+        selected.Value = true;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        float early = UITest.BoundsOf(Visual(filter)).Width;
+        // Source: Chip.kt, AnimatingChipContent: the leading content expands from the start.
+        Assert.IsGreaterThan(label + 16, early, "the chip has started to make room");
+        Assert.IsLessThan(label + 46, early, "the icon is still expanding two frames in");
+
+        ui.RunAnimations();
+        Rect shown = UITest.BoundsOf(Visual(filter));
+        Assert.AreEqual(label + 8 + 18 + 4 + 16, shown.Width, 0.5f, "the selected chip has made room for the icon");
+        Assert.AreEqual(8 + 18 + 4, UITest.BoundsOf(ui.FindByText("Starred")).X - shown.X, 0.5f);
+
+        selected.Value = false;
+        ui.RunAnimations();
+        Assert.AreEqual(label + 32, UITest.BoundsOf(Visual(filter)).Width, 0.5f, "and gives it back when unselected");
     }
 
     private static bool Near(Rect a, Rect b) =>

@@ -933,23 +933,35 @@ public static partial class MaterialUI
     /// <param name="leadingIcon">Optional leading icon, commonly a checkmark when selected.</param>
     /// <param name="trailingIcon">Optional decorative trailing icon.</param>
     /// <param name="elevated">Uses the elevated surface treatment when true.</param>
+    /// <param name="leadingIconWhenSelected">
+    /// Shows the leading icon only while the chip is selected, as a filter chip's check is shown: the icon expands in
+    /// and shrinks out, and the label moves with it.
+    /// </param>
     public static Node FilterChip(
         string label,
         Func<bool> isSelected,
         Action<bool> onSelectedChange,
         VectorPath? leadingIcon = null,
         VectorPath? trailingIcon = null,
-        bool elevated = false) =>
-        MaterialChip.Filter(label, isSelected, onSelectedChange, leadingIcon, trailingIcon, elevated);
+        bool elevated = false,
+        bool leadingIconWhenSelected = false) =>
+        MaterialChip.Filter(label, isSelected, onSelectedChange, leadingIcon, trailingIcon, elevated, leadingIconWhenSelected);
 
     /// <summary>Creates an elevated Filter chip.</summary>
+    /// <param name="label">Visible and accessible label.</param>
+    /// <param name="isSelected">Reads the current selection state.</param>
+    /// <param name="onSelectedChange">Receives the toggled state when activated.</param>
+    /// <param name="leadingIcon">Optional leading icon, commonly a checkmark when selected.</param>
+    /// <param name="trailingIcon">Optional decorative trailing icon.</param>
+    /// <param name="leadingIconWhenSelected">Shows the leading icon only while the chip is selected.</param>
     public static Node ElevatedFilterChip(
         string label,
         Func<bool> isSelected,
         Action<bool> onSelectedChange,
         VectorPath? leadingIcon = null,
-        VectorPath? trailingIcon = null) =>
-        MaterialChip.ElevatedFilter(label, isSelected, onSelectedChange, leadingIcon, trailingIcon);
+        VectorPath? trailingIcon = null,
+        bool leadingIconWhenSelected = false) =>
+        MaterialChip.ElevatedFilter(label, isSelected, onSelectedChange, leadingIcon, trailingIcon, leadingIconWhenSelected);
 
     /// <summary>Creates an Input chip with explicit selection and a separate trailing removal action.</summary>
     /// <param name="label">Visible and accessible label.</param>
@@ -959,8 +971,8 @@ public static partial class MaterialUI
     /// <param name="removeIcon">The visible glyph for the independent remove button.</param>
     /// <param name="leadingIcon">Optional leading icon.</param>
     /// <param name="avatar">Optional avatar node, shaped to a circle at <see cref="MaterialChip.AvatarSize"/>.</param>
-    /// <remarks>The capsule hugs the label and the trailing glyph; the body keeps a 48 px high target and the remove
-    /// action a 32 by 48 px target over its glyph, overlapping only in the blank space after the label.</remarks>
+    /// <remarks>The capsule hugs the label and the trailing glyph; the body's 48 px high target runs from the chip's
+    /// start to the remove action's 32 by 48 px target over its glyph.</remarks>
     public static Node InputChip(
         string label,
         Func<bool> isSelected,

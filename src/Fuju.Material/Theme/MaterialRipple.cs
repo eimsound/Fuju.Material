@@ -319,6 +319,12 @@ public sealed class MaterialRipple
     public float DisabledFillOpacity { get; init; }
 
     /// <summary>
+    /// Whether the disabled fill is drawn now, for a component whose disabled container depends on a state that can
+    /// change after it is built, such as a chip's selection; <see langword="null"/> always draws it.
+    /// </summary>
+    internal Func<bool>? DisabledFillShown { get; init; }
+
+    /// <summary>
     /// Wraps a control's content in the interaction surface and returns that surface: apply the control's style,
     /// behaviour, accessibility and modifiers to the returned node. The result takes the content's size; put the
     /// control's padding on the content.
@@ -636,7 +642,7 @@ public sealed class MaterialRipple
         Size size = canvas.Size;
         if (!(size.Width > 0) || !(size.Height > 0))
             return;
-        if (!DisabledFill.IsDefined || !(DisabledFillOpacity > 0))
+        if (!DisabledFill.IsDefined || !(DisabledFillOpacity > 0) || DisabledFillShown?.Invoke() == false)
             return;
         var bounds = new Rect(0, 0, size.Width, size.Height);
         Color fill = MaterialStateLayer.Over(canvas.Resolve(DisabledFill), DisabledFillOpacity);
