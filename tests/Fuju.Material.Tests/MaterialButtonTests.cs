@@ -1055,4 +1055,26 @@ public sealed class MaterialButtonTests
                 $"{name}: the container and the ripple share the morph's corner");
         }
     }
+
+    [TestMethod]
+    public void DisabledTonalToggleReadsTheTonalButtonTokensNotTheMomentaryOnes()
+    {
+        // Source: ToggleButton.kt, defaultFilledTonalToggleButtonColors: TonalButtonTokens.DisabledContainerOpacity (0.10)
+        // and DisabledLabelTextColor (onSurfaceVariant); Button.kt's momentary tonal button reads
+        // FilledTonalButtonTokens: 0.12 and onSurface.
+        Theme theme = MaterialTheme.Light;
+        Color surface = theme.Get(MaterialColors.SurfaceContainerLowest);
+        foreach ((bool toggle, float opacity) in new[] { (true, 0.10f), (false, 0.12f) })
+        {
+            Node button = toggle
+                ? MaterialUI.FilledTonalToggleButton("Mute", static () => false, static _ => { }).Enabled(false)
+                : MaterialUI.FilledTonalButton("Mute", Noop).Enabled(false);
+            using var ui = UITest.Mount(
+                () => Column(button).Padding(20).Background(MaterialColors.SurfaceContainerLowest).Theme(theme), new Size(240, 160));
+            Rect bounds = UITest.BoundsOf(VisualOf(button));
+            Pixel fill = ui.Capture()[(int)(bounds.X + (bounds.Width / 2)), (int)(bounds.Y + 4)];
+            Color expected = Over(MaterialStateLayer.Over(theme.Get(MaterialColors.OnSurface), opacity), surface);
+            Assert.IsLessThanOrEqualTo(1, Pixel.Distance(Pixel.Of(expected), fill), $"toggle={toggle}: disabled container opacity");
+        }
+    }
 }

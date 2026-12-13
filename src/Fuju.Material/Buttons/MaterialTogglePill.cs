@@ -54,7 +54,24 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
         {
             AddChild(content);
         }
-        this.Foreground(Content());
+        // Source: ToggleButton.kt, ToggleButtonColors.contentColor(enabled, checked): the checked or unchecked content
+        // role, and when disabled FilledButtonTokens.DisabledLabelTextColor (onSurfaceVariant) at DisabledLabelTextOpacity
+        // (0.38) whatever the checked state. The disabled container is the ripple's fill, so the pill paints none and the
+        // opacity here fades the content alone.
+        _uncheckedStyle = ContentStyle(look.UncheckedContent);
+        _checkedStyle = ContentStyle(look.CheckedContent);
+        this.Style(() => _isChecked() ? _checkedStyle : _uncheckedStyle);
+    }
+
+    private readonly Style _uncheckedStyle;
+    private readonly Style _checkedStyle;
+
+    private static Style ContentStyle(ColorToken content)
+    {
+        Style style = new Style().Foreground(content)
+            .Disabled(static s => s.Foreground(MaterialColors.OnSurfaceVariant).Opacity(MaterialStateLayer.Disabled));
+        style.Freeze();
+        return style;
     }
 
     /// <summary>Follows the checked state: each change repaints the colours and springs the corners.</summary>
@@ -66,7 +83,6 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
 
     private void Retarget()
     {
-        this.Foreground(Content());
         bool pressed = _interactionSource.GetInteraction() is { IsPressed: true } or { IsKeyPressed: true };
         float cornerTarget = _look.Shape is not null ? 0 : pressed ? _look.PressedCorner : Corner(_isChecked());
         // The fill crosses over on the effects motion rather than swapping, so the switch of states reads as a change
@@ -135,8 +151,6 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
         return size;
     }
 
-    private ColorToken Content() => _isChecked() ? _look.CheckedContent : _look.UncheckedContent;
-
     private float Corner(bool on) => on ? _look.CheckedCorner : _look.UncheckedCorner;
 
     private void PaintContainer(CanvasContext context)
@@ -144,7 +158,11 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
         Size size = context.Size;
         if (!(size.Width > 0) || !(size.Height > 0))
             return;
-        // The shared ripple paints the disabled fill over this container, as it does for the button's own shell.
+        // Source: ToggleButton.kt, ToggleButtonColors.containerColor(enabled, checked): the disabled container replaces
+        // the checked and unchecked ones. The shared ripple paints it (onSurface at 0.10) under the pill, so the pill
+        // paints nothing while disabled.
+        if (context.IsDisabled)
+            return;
         Color fill = Blend(context.Resolve(_look.UncheckedContainer), context.Resolve(_look.CheckedContainer), _fill.Value.X);
         if (fill.A == 0)
             return;

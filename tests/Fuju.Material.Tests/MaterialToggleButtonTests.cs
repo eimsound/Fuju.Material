@@ -1,4 +1,5 @@
 using Fuju.Accessibility;
+using Fuju.Graphics;
 using Fuju.Testing;
 using Fuju.Theming;
 using static Fuju.UI;
@@ -210,4 +211,54 @@ public sealed class MaterialToggleButtonTests
         Assert.AreEqual(80, bounds.Height, 0.5f, "the height the caller asked for");
         Assert.IsTrue(ui.FindAccessible(SemanticRole.CheckBox, "Hour").Toggled);
     }
+
+    [TestMethod]
+    public void DefaultLookHasToggleButtonDefaultsContentDisabledColoursAndHoverElevation()
+    {
+        // Source: ToggleButton.kt, defaultToggleButtonColors: content FilledButtonTokens.UnselectedPressedLabelTextColor
+        // (onSurfaceVariant); disabled container onSurface at 0.10 and content onSurfaceVariant at 0.38, checked or not;
+        // ToggleButtonDefaults.elevation(): FilledButtonTokens.HoveredContainerElevation (level 1).
+        Theme theme = MaterialTheme.Light;
+        Color surface = theme.Get(MaterialColors.SurfaceContainerLowest);
+        Node label = MaterialUI.ToggleButton(static () => false, static _ => { }, "Bold");
+        using (var ui = UITest.Mount(
+            () => Column(label).Padding(20).Background(MaterialColors.SurfaceContainerLowest).Theme(theme), new Size(240, 160)))
+        {
+            ui.RunUntilIdle();
+            Color content = theme.Get(MaterialColors.OnSurfaceVariant);
+            bool found = false;
+            foreach (MonoSprite sprite in ui.Scene.MonoSprites)
+                found |= sprite.Color == content;
+            Assert.IsTrue(found, "the unchecked label is on-surface-variant");
+
+            float rest = 0, hovered = 0;
+            foreach (ShadowPrimitive shadow in ui.Scene.Shadows)
+                rest += shadow.Sigma;
+            Assert.AreEqual(0, rest, 0.001f, "a toggle button rests flat");
+            ui.Hover(label);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(200));
+            foreach (ShadowPrimitive shadow in ui.Scene.Shadows)
+                hovered += shadow.Sigma;
+            Assert.IsGreaterThan(0, hovered, "a hovered toggle button rises to level 1");
+        }
+
+        foreach (bool isChecked in new[] { false, true })
+        {
+            Node toggle = MaterialUI.ToggleButton(() => isChecked, static _ => { }, "Bold").Enabled(false);
+            using var ui = UITest.Mount(
+                () => Column(toggle).Padding(20).Background(MaterialColors.SurfaceContainerLowest).Theme(theme), new Size(240, 160));
+            ui.RunUntilIdle();
+            Rect bounds = UITest.BoundsOf(toggle);
+            Pixel fill = ui.Capture()[(int)(bounds.X + (bounds.Width / 2)), (int)(bounds.Y + 6)];
+            Color expected = Over(MaterialStateLayer.Over(theme.Get(MaterialColors.OnSurface), MaterialStateLayer.DisabledContainer), surface);
+            Assert.IsLessThanOrEqualTo(1, Pixel.Distance(Pixel.Of(expected), fill),
+                $"checked={isChecked}: the disabled container is on-surface at 0.10 at full strength");
+        }
+    }
+
+    private static Color Over(Color top, Color bottom) => new(
+        (top.R * top.A) + (bottom.R * (1 - top.A)),
+        (top.G * top.A) + (bottom.G * (1 - top.A)),
+        (top.B * top.A) + (bottom.B * (1 - top.A)),
+        1);
 }

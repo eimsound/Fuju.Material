@@ -14,7 +14,8 @@ namespace Fuju.Material;
 /// <remarks>
 /// The values are androidx.compose.material3 1.5.0's <c>ButtonDefaults</c> and <c>ToggleButtonDefaults</c> colour
 /// sets and the button tokens they read (<c>FilledButtonTokens.kt</c>, <c>ElevatedButtonTokens.kt</c>,
-/// <c>TonalButtonTokens.kt</c>, <c>OutlinedButtonTokens.kt</c> and <c>TextButtonTokens.kt</c>). The state layers are
+/// <c>FilledTonalButtonTokens.kt</c> for the momentary tonal button and <c>TonalButtonTokens.kt</c> for the tonal
+/// toggle, <c>OutlinedButtonTokens.kt</c> and <c>TextButtonTokens.kt</c>). The state layers are
 /// not here: <see cref="MaterialRipple"/> draws them in the content colour, and the disabled container fill is drawn
 /// there too so that it follows a theme's override of the roles.
 /// </remarks>
@@ -26,6 +27,9 @@ public static class MaterialButtonStyles
     private const float ElevatedDisabledContainerOpacity = 0.10f;
     private const float FilledDisabledContainerOpacity = 0.10f;
     private const float FilledTonalDisabledContainerOpacity = 0.12f;
+    // Source: ToggleButton.kt, defaultFilledTonalToggleButtonColors: TonalButtonTokens.DisabledContainerOpacity, where
+    // the momentary tonal button reads FilledTonalButtonTokens (0.12).
+    private const float FilledTonalToggleDisabledContainerOpacity = 0.10f;
     private const float OutlinedToggleDisabledContainerOpacity = 0.10f;
 
     // Source: androidx.compose.material3 1.5.0, internal/Elevation.kt: an elevation change into hover, press, focus
@@ -94,10 +98,18 @@ public static class MaterialButtonStyles
         _ => MaterialColors.Primary,
     };
 
+    /// <summary>The content role of a disabled momentary treatment, before <see cref="MaterialStateLayer.Disabled"/>.</summary>
+    public static ColorToken DisabledContent(MaterialButtonVariant variant) => DisabledContent(variant, toggle: false);
+
     /// <summary>The content role of a disabled treatment, before <see cref="MaterialStateLayer.Disabled"/>.</summary>
-    public static ColorToken DisabledContent(MaterialButtonVariant variant) => variant switch
+    /// <remarks>
+    /// Source: Button.kt, defaultFilledTonalButtonColors reads FilledTonalButtonTokens.DisabledLabelTextColor (onSurface);
+    /// ToggleButton.kt, defaultFilledTonalToggleButtonColors reads TonalButtonTokens.DisabledLabelTextColor
+    /// (onSurfaceVariant), as every other treatment's tokens say.
+    /// </remarks>
+    public static ColorToken DisabledContent(MaterialButtonVariant variant, bool toggle) => variant switch
     {
-        MaterialButtonVariant.FilledTonal => MaterialColors.OnSurface,
+        MaterialButtonVariant.FilledTonal when !toggle => MaterialColors.OnSurface,
         _ => MaterialColors.OnSurfaceVariant,
     };
 
@@ -117,7 +129,7 @@ public static class MaterialButtonStyles
     {
         MaterialButtonVariant.Elevated => ElevatedDisabledContainerOpacity,
         MaterialButtonVariant.Filled => FilledDisabledContainerOpacity,
-        MaterialButtonVariant.FilledTonal => FilledTonalDisabledContainerOpacity,
+        MaterialButtonVariant.FilledTonal => toggle ? FilledTonalToggleDisabledContainerOpacity : FilledTonalDisabledContainerOpacity,
         MaterialButtonVariant.Outlined when toggle => OutlinedToggleDisabledContainerOpacity,
         _ => 0,
     };
@@ -161,10 +173,7 @@ public static class MaterialButtonStyles
                 break;
             case MaterialButtonVariant.Filled:
             case MaterialButtonVariant.FilledTonal:
-                style.Transition(StyleProperties.Shadow, ElevationOut)
-                    .Hover(static s => s.Shadow(Level1).Transition(StyleProperties.Shadow, ElevationIn))
-                    .Pressed(static s => s.Shadow(NoElevation).Transition(StyleProperties.Shadow, ElevationIn))
-                    .FocusVisible(static s => s.Shadow(NoElevation).Transition(StyleProperties.Shadow, ElevationIn));
+                FilledElevation(style);
                 break;
         }
 
@@ -174,7 +183,7 @@ public static class MaterialButtonStyles
         style.Disabled(s =>
         {
             s.Background(Color.Transparent)
-                .Foreground(DisabledContent(variant))
+                .Foreground(DisabledContent(variant, toggle))
                 .Shadow(NoElevation)
                 .Transition(StyleProperties.Shadow, Motion.Milliseconds(0)); // Ours: Compose snaps elevation into disabled.
             if (variant == MaterialButtonVariant.Outlined)
@@ -183,6 +192,16 @@ public static class MaterialButtonStyles
 
         return style;
     }
+
+    /// <summary>
+    /// Adds the filled button's elevation per state to a style: none at rest, pressed and focused, level 1 hovered.
+    /// </summary>
+    /// <remarks>Source: FilledButtonTokens.kt, ContainerElevation, HoveredContainerElevation, PressedContainerElevation and FocusedContainerElevation.</remarks>
+    internal static Style FilledElevation(Style style) =>
+        style.Transition(StyleProperties.Shadow, ElevationOut)
+            .Hover(static s => s.Shadow(Level1).Transition(StyleProperties.Shadow, ElevationIn))
+            .Pressed(static s => s.Shadow(NoElevation).Transition(StyleProperties.Shadow, ElevationIn))
+            .FocusVisible(static s => s.Shadow(NoElevation).Transition(StyleProperties.Shadow, ElevationIn));
 
     private static Color Black(float opacity) => new(0, 0, 0, opacity);
 }

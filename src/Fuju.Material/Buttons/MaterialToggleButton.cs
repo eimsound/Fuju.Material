@@ -93,11 +93,31 @@ public static class MaterialToggleButton
             // instead of keeping a corner the pill has already left behind.
             Shape = () => new CornerRadii(pill.CurrentCorner),
         };
-        Node visual = ripple.Wrap(pill, target).Style(MaterialToggleButtonStyles.Frame);
+        // Source: ToggleButton.kt: `elevation = ToggleButtonDefaults.elevation()` is the default look's. A look of the
+        // caller's own, which stands for another component's toggle-shaped part, casts none, and a polygon has no
+        // corner radius for a style's shadow to follow.
+        bool elevated = lookOverride is null && look.Shape is null;
+        Node visual = ripple.Wrap(pill, target)
+            .Style(elevated ? MaterialToggleButtonStyles.ElevatedFrame : MaterialToggleButtonStyles.Frame);
         target.SetVisual(visual);
         target.Checkable(isChecked, onCheckedChange).Role(role);
         ripple.InteractionChanged = pill.RetargetFromInteraction;
-        pill.ShapeChanged = ripple.InvalidateOverlays;
+        if (elevated)
+        {
+            // The shadow is cast by the surface's corner radius, which follows the pill's as it springs.
+            var corner = new Signal<float>(pill.CurrentCorner);
+            visual.InteractionStateFrom(target);
+            visual.CornerRadius(() => new CornerRadii(corner.Value));
+            pill.ShapeChanged = () =>
+            {
+                corner.Value = pill.CurrentCorner;
+                ripple.InvalidateOverlays();
+            };
+        }
+        else
+        {
+            pill.ShapeChanged = ripple.InvalidateOverlays;
+        }
         pill.Bind(isChecked);
         if (name is not null)
             target.AccessibleName(name);
