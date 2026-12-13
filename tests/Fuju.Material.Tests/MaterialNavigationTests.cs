@@ -355,8 +355,13 @@ public sealed class MaterialNavigationTests
         var count = new Signal<int>(24);
         Node drawer = MaterialUI.PermanentNavigationDrawer(() => selected.Value, i => selected.Value = i,
             [MaterialNavigationEntry.Destination("Inbox", badge: MaterialNavigationBadge.Count(() => count.Value)),
-             MaterialNavigationEntry.Destination("Archive")], Text("Page"));
+             MaterialNavigationEntry.Destination("Archive"),
+             MaterialNavigationEntry.Destination("Spam", isEnabled: false)], Text("Page"));
         using UITest ui = UITest.Mount(() => Row(drawer), new Size(900, 500));
+        // Ours: the reference's NavigationDrawerItem has no enabled parameter; a disabled destination's content is at
+        // the disabled opacity the other navigation items use, and its neighbours' is not.
+        Assert.AreEqual(MaterialStateLayer.Disabled, ui.FindByText("Spam").Parent!.GroupOpacity, 0.001f);
+        Assert.AreEqual(1f, ui.FindByText("Archive").Parent!.GroupOpacity, 0.001f);
         Rect item = UITest.BoundsOf(ui.FindByTestId("navigation-drawer-entry-0"));
         Rect label = UITest.BoundsOf(ui.FindByText("Inbox"));
         Rect badge = UITest.BoundsOf(ui.FindByText("24"));
