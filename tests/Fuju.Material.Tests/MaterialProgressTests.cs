@@ -605,6 +605,45 @@ public sealed class MaterialProgressTests
     }
 
     [TestMethod]
+    public void TheStillFrameOfAReducedMotionLineHasTheTrackEitherSideOfItWithGaps()
+    {
+        // Ours: reduced motion holds one line over the middle half. It is drawn by the same segments as a moving one
+        // (ProgressIndicator.kt's indeterminate canvas): track, gap, line, gap, track, and no track under the line.
+        AppTheme.ReducesMotion = true;
+        foreach (bool wavy in new[] { false, true })
+        {
+            MaterialProgressNode node = null!;
+            using var ui = UITest.Mount(
+                () => Column(node = wavy ? MaterialUI.WavyLinearProgress() : MaterialUI.LinearProgress())
+                    .Theme(MaterialTheme.Light),
+                new Size(300, 40));
+            ui.RunUntilIdle();
+            Rect bounds = UITest.BoundsOf(node);
+            Image image = ui.Capture();
+            Color primary = MaterialTheme.Light.Get(MaterialColors.Primary);
+            Color track = MaterialTheme.Light.Get(MaterialColors.SecondaryContainer);
+            int tail = -1, head = -1;
+            for (int x = (int)bounds.X; x < (int)bounds.Right; x++)
+            {
+                if (InColumn(image, bounds, x, primary))
+                {
+                    tail = tail < 0 ? x : tail;
+                    head = x;
+                }
+            }
+
+            Assert.AreEqual(bounds.X + 60, tail, 8, $"the line starts a quarter of the way along (wavy {wavy})");
+            Assert.AreEqual(bounds.X + 180, head, 8, $"and ends three quarters along (wavy {wavy})");
+            Assert.IsFalse(InColumn(image, bounds, head + 3, track), $"a gap follows it (wavy {wavy})");
+            Assert.IsTrue(InColumn(image, bounds, head + 12, track), $"then the track (wavy {wavy})");
+            Assert.IsFalse(InColumn(image, bounds, tail - 3, track), $"a gap precedes it (wavy {wavy})");
+            Assert.IsTrue(InColumn(image, bounds, tail - 12, track), $"after the track (wavy {wavy})");
+            Assert.IsTrue(InColumn(image, bounds, (int)bounds.X + 6, track), $"from the start (wavy {wavy})");
+            Assert.IsFalse(InColumn(image, bounds, (int)bounds.X + 120, track), $"and none under the line (wavy {wavy})");
+        }
+    }
+
+    [TestMethod]
     public void ALinearIndicatorsRoundCapsStayInsideItsWidth()
     {
         // Source: ProgressIndicator.kt, drawLinearIndicator: the ends are coerced into half a stroke from each side.
