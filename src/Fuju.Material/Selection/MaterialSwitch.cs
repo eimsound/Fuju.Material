@@ -59,10 +59,15 @@ public static class MaterialSwitch
 
         var track = new MaterialSwitchTrack(isChecked, target, withIcon)
             .Width(MaterialSwitch.TrackWidth).Height(MaterialSwitch.TrackHeight);
+        // Source: Switch.kt draws the inset focus ring around the track when the theme asks for it, and nothing else there;
+        // the thumb's ripple shows hover, press and, otherwise, the focus layer.
+        bool insetRing = MaterialRipple.DefaultFocusIndicator == MaterialFocusIndicator.InsetRing;
         var trackFeedback = new MaterialRipple(MaterialColors.Secondary, MaterialCorners.Full)
         {
             KeyboardRipple = false,
             FocusIndicator = MaterialFocusIndicator.InsetRing,
+            FollowsHover = false,
+            FollowsFocus = insetRing,
         };
         Node visual = trackFeedback.Wrap(track, target);
         target.Add(visual);

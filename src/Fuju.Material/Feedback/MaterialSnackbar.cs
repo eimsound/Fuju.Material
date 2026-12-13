@@ -60,7 +60,7 @@ public static class MaterialSnackbar
     {
         Node content = Stack(Text(label).TextStyle(MaterialTypography.LabelLarge).Foreground(color))
             .AlignItems(Align.Center).Padding(new Insets(8, 0)).MinHeight(48).MinWidth(48);
-        Node button = new MaterialRipple(color, MaterialCorners.Full) { FocusIndicator = MaterialFocusIndicator.InsetRing }
+        Node button = new MaterialRipple(color, MaterialCorners.Full)
             .Wrap(content).Clickable(onAction).Role(SemanticRole.Button).AccessibleName(label).ClicksOnEnter();
         return button;
     }
@@ -70,7 +70,6 @@ public static class MaterialSnackbar
         Node content = Stack(Text("×").TextStyle(MaterialTypography.TitleLarge).Foreground(color))
             .Width(48).Height(48).AlignItems(Align.Center);
         return new MaterialRipple(color, MaterialCorners.Full)
-            { FocusIndicator = MaterialFocusIndicator.InsetRing }
             .Wrap(content).Clickable(onDismiss).Role(SemanticRole.Button).AccessibleName("Dismiss").ClicksOnEnter();
     }
 }

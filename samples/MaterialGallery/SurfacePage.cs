@@ -39,7 +39,7 @@ sealed partial class SurfacePage : Component
                 .Fill(MaterialColors.SurfaceContainerLow).Corner(MaterialCorners.Large)
                 .Padding(new Insets(16))).Gap(12).AlignItems(Align.Start)),
         Example("Clickable", Column(
-            Text("A button in semantics, with the shared ripple, focus ring and press indication.").Wrap(),
+            Text("A button in semantics, with the shared ripple, focus indication and press indication.").Wrap(),
             MaterialUI.ClickableSurface(
                 MaterialUI.Surface(Stack(Text("Open details").TextStyle(MaterialTypography.LabelLarge))
                         .Padding(new Insets(16, 12)).AlignItems(Align.Center))

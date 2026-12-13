@@ -43,9 +43,10 @@ internal sealed class MaterialSwitchTrack : Layout, IAnimator
         {
             ContentColorSource = () => _checked() ? MaterialColors.OnPrimaryContainer : MaterialColors.SurfaceContainerHighest,
             FocusIndicator = MaterialFocusIndicator.Opacity,
+            // Source: Switch.kt's thumb ripple takes the switch's interactions, its focus only when the track has no ring.
+            FollowsFocus = MaterialRipple.DefaultFocusIndicator != MaterialFocusIndicator.InsetRing,
         };
-        Node rippleSource = Stack(); // Press indication only; the track carries the switch's inset focus ring.
-        _thumbRippleSurface = _thumbRipple.Wrap(_thumbCanvas, rippleSource).TestId("material-switch-thumb");
+        _thumbRippleSurface = _thumbRipple.Wrap(_thumbCanvas, interactionSource).TestId("material-switch-thumb");
         AddChild(trackCanvas);
         AddChild(_thumbRippleSurface);
         this.InteractionStateFrom(interactionSource);

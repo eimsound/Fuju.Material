@@ -76,6 +76,10 @@ operations and IME are still the core editor's.
 A `MaterialRipple` draws its state layer and ripple over its content, and its layers take no pointer or key input:
 content with its own interactive controls keeps them, as a clickable card's nested button does.
 
+Focus shows as Compose's default does, a 0.10 focus state layer. An application that wants the Expressive inset ring, as
+one providing `RippleDefaults.InsetFocusRingThemeConfiguration` does, sets `MaterialRipple.DefaultFocusIndicator` to
+`InsetRing` before building its controls; a switch then rings its track instead of shading its thumb.
+
 A Fuju layout measures each child once and has no intrinsic measurement, so where Compose asks a child its intrinsic size
 first the package works from what one measurement gives. A `SplitButton`'s two halves each keep their own height and are
 centred, where SplitButtonLayout evens them out. A `ButtonGroup` works out a pressed button's bump from the widths its

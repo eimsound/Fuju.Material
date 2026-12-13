@@ -16,6 +16,7 @@ public sealed class MaterialButtonGroupTests
     [TestMethod]
     public void GalleryBoldItalicLeadingButtonKeepsShapeAndFocusRingAlignedAcrossPointerStates()
     {
+        using var insetRing = InsetFocusRing.Use();
         AppTheme.ReducesMotion = true;
         foreach (bool initiallySelected in new[] { false, true })
         {
@@ -112,6 +113,7 @@ public sealed class MaterialButtonGroupTests
     [TestMethod]
     public void GalleryBoldItalicConnectedToggleMorphsInRtlWithoutClippingFocusRing()
     {
+        using var insetRing = InsetFocusRing.Use();
         AppTheme.ReducesMotion = false;
         var bold = new Signal<bool>(false);
         var italic = new Signal<bool>(false);

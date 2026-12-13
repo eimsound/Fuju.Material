@@ -48,8 +48,7 @@ namespace Fuju.Material;
 /// (<see cref="MaterialStateLayer"/>), composited over the pixels underneath rather than pre-blended. As in Compose, the
 /// most recent of hover and focus wins, and one layer shows at a time: hover enters and leaves over 15 ms linear, focus
 /// enters over 45 ms and leaves over 15 ms (both linear), all snapping under reduced motion. The focus indicator is
-/// <see cref="MaterialFocusIndicator.InsetRing"/> by default; set <see cref="FocusIndicator"/> to
-/// <see cref="MaterialFocusIndicator.Opacity"/> for Compose's 0.10 focus layer instead. The inset ring grows its width
+/// <see cref="DefaultFocusIndicator"/>, Compose's 0.10 focus layer unless an application opts into the inset ring. The inset ring grows its width
 /// and inset from zero on the standard fast spatial spring and shrinks to zero on the standard fast effects spring. Focus
 /// is the source's keyboard focus (<see cref="Node.IsFocusVisible"/>), as Fuju's focus visuals are.
 /// </para>
@@ -212,9 +211,15 @@ public sealed class MaterialRipple
     public bool KeyboardRipple { get; init; } = true;
 
     /// <summary>
-    /// How focus is shown: the Expressive two-tone inset ring by default, or Compose 1.5.0's 0.10 focus state layer.
+    /// How the components built from now on show focus, as LocalRippleThemeConfiguration does for a Compose tree: the
+    /// 0.10 focus state layer by default, RippleDefaults.ThemeConfiguration, or the Expressive inset ring, which
+    /// RippleDefaults.InsetFocusRingThemeConfiguration opts into. A switch draws its ring around its track and its focus
+    /// layer on its thumb, as Switch.kt does.
     /// </summary>
-    public MaterialFocusIndicator FocusIndicator { get; init; } = MaterialFocusIndicator.InsetRing;
+    public static MaterialFocusIndicator DefaultFocusIndicator { get; set; } = MaterialFocusIndicator.Opacity;
+
+    /// <summary>How focus is shown: <see cref="DefaultFocusIndicator"/> when the ripple was made, unless set.</summary>
+    public MaterialFocusIndicator FocusIndicator { get; init; } = DefaultFocusIndicator;
 
     /// <summary>
     /// Whether the state layer shows the source's hover. A ripple given only a focusable's interactions, as ScrollField's

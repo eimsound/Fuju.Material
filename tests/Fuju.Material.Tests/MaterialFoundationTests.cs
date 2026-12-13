@@ -106,6 +106,7 @@ public sealed class MaterialFoundationTests
     [TestMethod]
     public void KeyboardFocusDrawsTheTwoToneExpressiveFocusRing()
     {
+        using var insetRing = InsetFocusRing.Use();
         Node button = Button(out _);
         Theme focusTheme = MaterialTheme.Light.With(b => b.Set(MaterialColors.OnSecondary, Color.Black));
         using var ui = UITest.Mount(
@@ -122,6 +123,27 @@ public sealed class MaterialFoundationTests
         AssertPixel(Color.Black, image[3, 24], "the inner ring is onSecondary");
         AssertPixel(Color.White, image[6, 24], "nothing is drawn inside the ring");
     }
+
+    [TestMethod]
+    public void KeyboardFocusDrawsComposesFocusLayerUnlessTheRingIsAskedFor()
+    {
+        // Source: Ripple.kt, RippleDefaults.ThemeConfiguration is OpacityFocusThemeConfiguration, which MaterialTheme and
+        // MaterialExpressiveTheme leave in place; the inset ring is InsetFocusRingThemeConfiguration, an application's opt-in.
+        Node button = Button(out _);
+        using var ui = UITest.Mount(() => Column(button).Background(Color.White).Theme(MaterialTheme.Light), new Size(80, 48));
+        ui.Tab();
+        Assert.IsTrue(button.IsFocusVisible);
+        ui.RunAnimations();
+        Image image = ui.Capture();
+        Color layer = Composite(Color.White, MaterialStateLayer.Over(Color.Rgb(255, 0, 0), MaterialStateLayer.Focus));
+        AssertPixel(layer, image[1, 24], "no ring at the edge: the 0.10 focus layer covers it");
+        AssertPixel(layer, image[40, 24], "and the middle");
+    }
+
+    private static Color Composite(Color bottom, Color top) => Color.Rgb(
+        (byte)MathF.Round(((top.R * top.A) + (bottom.R * (1 - top.A))) * 255),
+        (byte)MathF.Round(((top.G * top.A) + (bottom.G * (1 - top.A))) * 255),
+        (byte)MathF.Round(((top.B * top.A) + (bottom.B * (1 - top.A))) * 255));
 
     [TestMethod]
     public void TheThemeAppliesMaterialRolesAndSystemHighContrastColours()
@@ -293,6 +315,7 @@ public sealed class MaterialFoundationTests
     [TestMethod]
     public void TheMostRecentHoverOrFocusWinsTheStateLayer()
     {
+        using var insetRing = InsetFocusRing.Use();
         var ripple = new MaterialRipple(Red);
         Node block = Stack().Width(80).Height(48).Background(Color.White);
         Node surface = ripple.Wrap(Stack(block)).Background(Color.Black).Clickable(Noop).TestId("surface");
@@ -351,6 +374,7 @@ public sealed class MaterialFoundationTests
     [TestMethod]
     public void TheFocusRingAnimatesOutWhenFocusLeaves()
     {
+        using var insetRing = InsetFocusRing.Use();
         Node button = Button(out _);
         Theme focusTheme = MaterialTheme.Light.With(b => b.Set(MaterialColors.OnSecondary, Color.Black));
         using var ui = UITest.Mount(

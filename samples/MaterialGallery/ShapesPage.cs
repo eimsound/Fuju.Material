@@ -86,7 +86,7 @@ sealed partial class ShapesPage : Component
         Example("Clipping to a shape",
             Column(
                 Text("Any node can be clipped to a polygon with .Clip(shape.ToShape()): its drawing, its children and where it "
-                    + "takes the pointer. A clickable surface keeps its ripple and focus ring inside its shape.").Wrap()
+                    + "takes the pointer. A clickable surface keeps its ripple and focus indication inside its shape.").Wrap()
                     .Foreground(MaterialColors.OnSurfaceVariant),
                 Row(
                         Stripes().Clip(MaterialShapes.Cookie12Sided.ToShape()),

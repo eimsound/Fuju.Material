@@ -864,6 +864,7 @@ public sealed class MaterialButtonTests
     [TestMethod]
     public void TheInsetFocusRingFollowsTheMorphedShape()
     {
+        using var insetRing = InsetFocusRing.Use();
         Node button = Button(MaterialButtonVariant.Filled);
         Theme theme = MaterialTheme.Light.With(b => b.Set(MaterialColors.OnSecondary, Color.Black));
         using var ui = UITest.Mount(() => Column(button).Padding(20).Background(Color.White).Theme(theme), new Size(300, 200));
@@ -978,6 +979,7 @@ public sealed class MaterialButtonTests
     [TestMethod]
     public void ReducedMotionSnapsTheMorphStateLayerAndFocusRing()
     {
+        using var insetRing = InsetFocusRing.Use();
         AppTheme.ReducesMotion = true;
         Node button = MaterialUI.FilledButton("Save", Noop);
         using var ui = UITest.Mount(
