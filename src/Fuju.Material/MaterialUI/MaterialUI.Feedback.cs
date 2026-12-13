@@ -63,12 +63,22 @@ public static partial class MaterialUI
     /// <summary>A wavy circular indicator, 48 by 48 logical pixels, or indeterminate when <paramref name="progress"/> is null.</summary>
     public static MaterialProgressNode WavyCircularProgress(Func<double>? progress = null) => MaterialProgress.CircularWavy(progress);
 
-    /// <summary>Attaches an anchored, nonmodal rich tooltip controlled by <paramref name="state"/>.</summary>
+    /// <summary>
+    /// Attaches an anchored, nonmodal rich tooltip to <paramref name="anchor"/>. It opens when the pointer rests on the
+    /// anchor, when the anchor takes the keyboard focus, and when <paramref name="state"/> is opened.
+    /// </summary>
     public static PopupNode RichTooltip(Node anchor, MaterialRichTooltipState state, Func<Node> contentFactory) => MaterialRichTooltip.Create(anchor, state, contentFactory);
 
-    /// <summary>Builds one rich tooltip surface. Call from <see cref="MaterialRichTooltip.Create"/>'s content factory so every opening
-    /// gets fresh nodes.</summary>
-    public static Node RichTooltipSurface(Node title, Node content, Node action, Action close) => MaterialRichTooltip.Surface(title, content, action, close);
+    /// <summary>
+    /// Builds one rich tooltip surface: its supporting <paramref name="text"/>, under an optional
+    /// <paramref name="title"/> and over an optional <paramref name="action"/>. Call from
+    /// <see cref="RichTooltip"/>'s content factory so every opening gets fresh nodes.
+    /// </summary>
+    /// <remarks>
+    /// The title is set in title-small and the text in body-medium, both on-surface-variant; the action in label-large
+    /// and primary. Escape, a press outside it and the pointer leaving dismiss the tooltip; it has no close control.
+    /// </remarks>
+    public static Node RichTooltipSurface(Node text, Node? title = null, Node? action = null) => MaterialRichTooltip.Surface(text, title, action);
 
     /// <summary>Creates a Material snackbar. Actions are inline by default and keyboard-operable.</summary>
     /// <remarks>Call this method on the window's UI thread when the returned node is mounted or updated.</remarks>

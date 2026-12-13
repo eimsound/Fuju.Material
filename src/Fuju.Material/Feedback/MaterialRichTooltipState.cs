@@ -13,7 +13,7 @@ public sealed class MaterialRichTooltipState
 {
     internal readonly Signal<bool> Requested;
     internal readonly Signal<bool> Mounted;
-    internal readonly Signal<float> Scale = new(.96f);
+    internal readonly Signal<float> Scale = new(MaterialRichTooltip.InitialScale);
     internal Node Anchor { get; set; } = null!;
     /// <summary>Whether the caller currently requests the tooltip to be open.</summary>
     public bool IsOpen => Requested.Value;

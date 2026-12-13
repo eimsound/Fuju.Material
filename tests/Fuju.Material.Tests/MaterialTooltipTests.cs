@@ -48,7 +48,8 @@ public sealed class MaterialTooltipTests
         ui.Window.Move(new Point(350, 170));
         ui.RunUntilIdle();
         Assert.IsFalse(behavior.IsOpen);
-        Assert.IsEmpty(ui.Window.Popups);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+        Assert.IsEmpty(ui.Window.Popups, "the tooltip leaves once it has scaled and faded out");
     }
 
     [TestMethod]
@@ -143,4 +144,22 @@ public sealed class MaterialTooltipTests
         Assert.IsGreaterThan(0, matchingPixels, $"surface pixel {expected} should appear in tooltip capture");
     }
 
+
+    [TestMethod]
+    public void ThePlainTooltipScalesAndFadesInAsAnimateTooltipDoes()
+    {
+        Node owner = null!;
+        using UITest ui = UITest.Mount(() => Column(Spacer().Height(40), owner = MaterialUI.TextButton("Tip", () => { }).ToolTip("A helpful label"))
+            .Theme(MaterialTheme.Light), new Size(360, 180));
+        ui.Window.Move(UITest.CenterOf(owner));
+        for (int i = 0; i < 100 && ui.Window.Popups.Count == 0; i++)
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.HasCount(1, ui.Window.Popups);
+        TestPopup popup = ui.Window.Popups[0];
+        Size size = popup.Placement.Bounds.Size;
+        byte entering = popup.TestRenderer.Capture()[(int)(size.Width / 2), 2].A;
+        Assert.IsLessThan((byte)255, entering, "the tooltip fades in");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
+        Assert.AreEqual((byte)255, popup.TestRenderer.Capture()[(int)(size.Width / 2), 2].A);
+    }
 }
