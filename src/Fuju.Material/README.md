@@ -80,6 +80,10 @@ Focus shows as Compose's default does, a 0.10 focus state layer. An application 
 one providing `RippleDefaults.InsetFocusRingThemeConfiguration` does, sets `MaterialRipple.DefaultFocusIndicator` to
 `InsetRing` before building its controls; a switch then rings its track instead of shading its thumb.
 
+A control's elevation leaves hover over the 150 ms it takes to leave press or focus, where Elevation.kt's
+HoveredOutgoingSpec takes 120 ms: a Fuju style chooses a transition by the state it enters, not the one it leaves. Shaped
+FABs, cards and surfaces animate their own shadows and use 120 ms.
+
 A Fuju layout measures each child once and has no intrinsic measurement, so where Compose asks a child its intrinsic size
 first the package works from what one measurement gives. A `SplitButton`'s two halves each keep their own height and are
 centred, where SplitButtonLayout evens them out. A `ButtonGroup` works out a pressed button's bump from the widths its
