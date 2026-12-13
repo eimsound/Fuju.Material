@@ -713,38 +713,78 @@ public sealed class MaterialNavigationRailTests
     }
 
     [TestMethod]
-    public void DraggingTheModalRailSettlesItOnTheNearerAnchor()
+    public void DraggingTheModalRailSettlesItOnTheNearerAnchorInBothDirections()
     {
         AppTheme.ReducesMotion = false;
         try
         {
-            MaterialModalNavigationRailSession? session = null;
-            Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session = MaterialUI.ModalNavigationRail(
-                WindowHost.Current!, () => 0, _ => { }, [MaterialNavigationRailEntry.Destination("Home")]));
-            using UITest ui = UITest.Mount(() => Row(trigger, Spacer().Grow()), new Size(500, 360));
+            foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
+            {
+                bool ltr = direction == LayoutDirection.LeftToRight;
+                int sign = ltr ? 1 : -1;
+                MaterialModalNavigationRailSession? session = null;
+                Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session = MaterialUI.ModalNavigationRail(
+                    WindowHost.Current!, () => 0, _ => { }, [MaterialNavigationRailEntry.Destination("Home")]));
+                using UITest ui = UITest.Mount(() => Row(trigger, Spacer().Grow()).Direction(direction), new Size(500, 360));
+                ui.Host.Direction = direction;
+                ui.Host.Clock.ReducesMotion = false;
+                ui.RunUntilIdle();
+                ui.Click(trigger);
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+                Node panel = ui.FindByTestId("material-modal-navigation-rail-panel");
+                float open = ltr ? 0 : 280;
+                Assert.AreEqual(open, UITest.BoundsOf(panel).X, 0.5f);
+
+                float x = ltr ? 150 : 350;
+                var start = new Point(x, 250);
+                ui.Window.Move(start); ui.Window.Down(start);
+                ui.Window.Move(new Point(x - (sign * 10), 250));
+                ui.Window.Move(new Point(x - (sign * 70), 250));
+                ui.RunUntilIdle();
+                Assert.AreEqual(open - (sign * 60), UITest.BoundsOf(panel).X, 1f, $"{direction}: the rail follows the pointer");
+                ui.Window.Up(new Point(x - (sign * 70), 250));
+                Assert.IsTrue(session!.IsOpen, "60 of 220 is short of the 0.5 positional threshold");
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+                Assert.AreEqual(open, UITest.BoundsOf(panel).X, 0.5f, "so it goes back");
+
+                ui.Window.Move(start); ui.Window.Down(start);
+                ui.Window.Move(new Point(x - (sign * 10), 250));
+                ui.Window.Move(new Point(x - (sign * 130), 250));
+                ui.Window.Up(new Point(x - (sign * 130), 250));
+                Assert.IsFalse(session.IsOpen, $"{direction}: 120 of 220 is past it, so the rail closes");
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+                Assert.IsFalse(panel.IsMounted);
+            }
+        }
+        finally { AppTheme.ReducesMotion = null; }
+    }
+
+    [TestMethod]
+    public void AModalWideRailWhoseStateStartsExpandedOpensAtOnceAndARailPlacesItsFooterAtItsBottom()
+    {
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            var state = new MaterialWideNavigationRailState(MaterialWideNavigationRailValue.Expanded);
+            Node rail = MaterialUI.ModalWideNavigationRail(state, () => 0, _ => { },
+                [MaterialNavigationRailEntry.Destination("Home", Glyphs.Checkmark)]);
+            Node footer = Stack().Width(40).Height(20);
+            Node plain = MaterialUI.NavigationRail(() => 0, _ => { },
+                [MaterialNavigationRailEntry.Destination("Inbox", Glyphs.Checkmark)], footer: footer);
+            using UITest ui = UITest.Mount(() => Row(rail, Spacer().Grow(), plain), new Size(600, 360));
             ui.Host.Clock.ReducesMotion = false;
             ui.RunUntilIdle();
-            ui.Click(trigger);
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
-            Node panel = ui.FindByTestId("material-modal-navigation-rail-panel");
-            Assert.AreEqual(0, UITest.BoundsOf(panel).X, 0.5f);
-
-            var start = new Point(150, 250);
-            ui.Window.Move(start); ui.Window.Down(start);
-            ui.Window.Move(new Point(140, 250));
-            ui.Window.Move(new Point(80, 250));
-            ui.RunUntilIdle();
-            Assert.AreEqual(-60, UITest.BoundsOf(panel).X, 1f, "the rail follows the pointer");
-            ui.Window.Up(new Point(80, 250));
-            Assert.IsTrue(session!.IsOpen, "60 of 220 is short of the 0.5 positional threshold");
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
-            Assert.AreEqual(0, UITest.BoundsOf(panel).X, 0.5f, "so it goes back");
-
-            ui.Window.Move(start); ui.Window.Down(start);
-            ui.Window.Move(new Point(140, 250));
-            ui.Window.Move(new Point(20, 250));
-            ui.Window.Up(new Point(20, 250));
-            Assert.IsFalse(session.IsOpen, "120 of 220 is past it, so the rail closes");
+            Node panel = ui.FindByTestId("material-modal-wide-navigation-rail-panel");
+            Assert.AreEqual(220, UITest.BoundsOf(panel).Width, 0.5f, "a state that starts expanded shows the modal rail with no animation");
+            Assert.AreEqual(MaterialWideNavigationRailValue.Expanded, state.CurrentValue);
+            // Ours: the footer slot, inset by 12, at the rail's bottom.
+            Assert.AreEqual(360 - 12, UITest.BoundsOf(footer).Bottom, 0.5f);
+            // Source: positionProgress is animateFloatAsState towards the state's target, so even a snap leaves on it.
+            state.SnapTo(MaterialWideNavigationRailValue.Collapsed);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            Assert.IsTrue(panel.IsMounted);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+            Assert.IsFalse(panel.IsMounted, "and it leaves once the position is back at 0");
         }
         finally { AppTheme.ReducesMotion = null; }
     }
@@ -767,6 +807,8 @@ public sealed class MaterialNavigationRailTests
             ui.RunUntilIdle();
             Assert.AreEqual(96, UITest.BoundsOf(rail).Width, 0.5f);
             Assert.AreEqual(1, ui.FindAll<ScrollViewNode>().Count(), "only the collapsed rail is there");
+            Node standIn = ui.FindAccessible(SemanticRole.Tab, "Home").Node!;
+            Assert.IsTrue(ui.Focus(standIn));
 
             state.Expand();
             ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
@@ -785,6 +827,8 @@ public sealed class MaterialNavigationRailTests
                 "the modal rail is on the modal container colour");
             Assert.IsFalse(Near(shot, 500, 300, Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Surface))), "over a scrim");
             Assert.IsTrue(panel.IsAncestorOrSelf(ui.FocusedNode), "focus is inside the modal rail");
+            // Source: "Only display content if it's collapsed": the rail underneath has given its destinations up.
+            Assert.AreNotSame(standIn, ui.FindAccessible(SemanticRole.Tab, "Home").Node, "one Home is exposed, the modal rail's");
 
             // The scrim collapses the state, and the modal rail leaves once the position is back at 0.
             ui.Click(ui.FindAccessible(SemanticRole.Button, "Close rail").Node!);
@@ -792,6 +836,8 @@ public sealed class MaterialNavigationRailTests
             ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
             Assert.IsFalse(panel.IsMounted);
             Assert.AreEqual(MaterialWideNavigationRailValue.Collapsed, state.CurrentValue);
+            Assert.AreSame(standIn, ui.FindAccessible(SemanticRole.Tab, "Home").Node, "the collapsed rail has its destinations back");
+            Assert.IsTrue(standIn.IsFocused, "and focus returns to where it was");
 
             state.Expand();
             ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));

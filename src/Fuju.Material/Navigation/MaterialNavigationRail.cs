@@ -153,8 +153,11 @@ public static class MaterialNavigationRail
     internal sealed record RailDrive(Func<bool>? Expanded, MaterialWideNavigationRailState? State, bool Animated,
         bool Modal, ColorToken? ContainerColor)
     {
-        /// <summary>Whether the destinations are shown; a modal rail's collapsed stand-in empties while the modal one is up.</summary>
-        public Func<bool>? ContentShown { get; init; }
+        /// <summary>
+        /// Receives the node that holds the destinations, which a modal rail's collapsed stand-in hides while the modal
+        /// one is up.
+        /// </summary>
+        public Action<Node>? ContentBuilt { get; init; }
 
         /// <summary>Runs when the rail enters a window, with the rail and the window.</summary>
         public Action<Node, WindowHost?>? Mounted { get; init; }
@@ -208,8 +211,7 @@ public static class MaterialNavigationRail
 
         ScrollViewNode scroll = UI.ScrollView(destinations, ScrollAxes.Vertical).ScrollBars(false);
         scroll.Focusable(false);
-        if (drive.ContentShown is { } shown)
-            scroll.Opacity(() => shown() ? 1 : 0);
+        drive.ContentBuilt?.Invoke(scroll);
         float expandedMinimum = Math.Clamp(expandedWidth, MaterialNavigationRail.ExpandedWidth,
             MaterialNavigationRail.ExpandedMaximumWidth);
         var rail = new RailLayout(motion, drive, expandedMinimum, header, scroll, destinations,
@@ -339,7 +341,8 @@ public static class MaterialNavigationRail
         private readonly RailDrive _drive;
         private readonly float _expandedMinimum;
         private readonly RailDestinations _destinations;
-        private readonly bool _hasHeader, _hasFooter;
+        private readonly Node? _header, _footer;
+        private readonly Node _scroll;
         private Effect? _effect;
         private float _currentWidth;
         private float _actualMaxExpandedWidth;
@@ -351,8 +354,9 @@ public static class MaterialNavigationRail
             _drive = drive;
             _expandedMinimum = expandedMinimum;
             _destinations = destinations;
-            _hasHeader = header is not null;
-            _hasFooter = footer is not null;
+            _header = header;
+            _footer = footer;
+            _scroll = scroll;
             if (header is not null)
                 AddChild(header);
             AddChild(scroll);
@@ -421,8 +425,18 @@ public static class MaterialNavigationRail
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
-            int scrollIndex = _hasHeader ? 1 : 0;
-            LayoutChild scroll = children[scrollIndex];
+            // A child that is not visible is not among the children, so each is found by its node.
+            int headerIndex = -1, scrollIndex = -1, footerIndex = -1;
+            for (int i = 0; i < children.Count; i++)
+            {
+                Node node = children[i].Node;
+                if (node == _scroll)
+                    scrollIndex = i;
+                else if (node == _header)
+                    headerIndex = i;
+                else if (node == _footer)
+                    footerIndex = i;
+            }
 
             float widthProgress = Reactive.Untracked(() => _motion.Width);
             bool expanded = _motion.ExpandedNow;
@@ -438,20 +452,27 @@ public static class MaterialNavigationRail
                 widthProgress);
 
             float top = MaterialNavigationRail.TopPadding;
-            Size headerSize = _hasHeader ? children[0].Measure(new Constraints(0, looseMax, 0, constraints.MaxHeight)) : default;
+            Size headerSize = headerIndex >= 0
+                ? children[headerIndex].Measure(new Constraints(0, looseMax, 0, constraints.MaxHeight))
+                : default;
             // Source: the header sits at the top of the padded area, and WNRHeaderPadding follows one that has a height.
             float headerOffset = headerSize.Height > 0 ? headerSize.Height + MaterialNavigationRail.HeaderSpace : 0;
-            Size footerSize = _hasFooter ? children[scrollIndex + 1].Measure(new Constraints(0, looseMax, 0, constraints.MaxHeight)) : default;
+            Size footerSize = footerIndex >= 0
+                ? children[footerIndex].Measure(new Constraints(0, looseMax, 0, constraints.MaxHeight))
+                : default;
             float remaining = constraints.HasBoundedHeight
                 ? Math.Max(0, constraints.MaxHeight - top - headerOffset - footerSize.Height)
                 : float.PositiveInfinity;
-            Size scrollSize = scroll.Measure(new Constraints(actualMinWidth, Math.Max(actualMinWidth, looseMax), 0, remaining));
+            Size scrollSize = scrollIndex >= 0
+                ? children[scrollIndex].Measure(new Constraints(actualMinWidth, Math.Max(actualMinWidth, looseMax), 0, remaining))
+                : default;
 
             float width = actualMinWidth;
             if (expanded)
             {
                 float widest = Math.Max(
-                    _destinations.WidestDestination + MaterialNavigationRail.ExpandedItemHorizontalInset, headerSize.Width);
+                    (scrollIndex >= 0 ? _destinations.WidestDestination + MaterialNavigationRail.ExpandedItemHorizontalInset : 0),
+                    headerSize.Width);
                 if (widest > actualMinWidth && widest > actualExpandedMinWidth)
                 {
                     // "Use widthFullRange so there's no jump in animation for when the expanded width has to be wider
@@ -470,11 +491,12 @@ public static class MaterialNavigationRail
             float height = constraints.HasBoundedHeight
                 ? constraints.MaxHeight
                 : Math.Max(constraints.MinHeight, top + headerOffset + scrollSize.Height + footerSize.Height);
-            if (_hasHeader)
-                children[0].Place(0, top);
-            scroll.Place(0, top + headerOffset);
-            if (_hasFooter)
-                children[scrollIndex + 1].Place(0, height - footerSize.Height);
+            if (headerIndex >= 0)
+                children[headerIndex].Place(0, top);
+            if (scrollIndex >= 0)
+                children[scrollIndex].Place(0, top + headerOffset);
+            if (footerIndex >= 0)
+                children[footerIndex].Place(0, height - footerSize.Height);
             return new Size(width, height);
         }
 

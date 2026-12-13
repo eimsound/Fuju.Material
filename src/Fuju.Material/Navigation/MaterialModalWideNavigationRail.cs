@@ -30,7 +30,7 @@ internal sealed class MaterialModalWideNavigationRail
     private readonly float _expandedWidth;
     private readonly Func<Node>? _header;
     private readonly string _name;
-    private readonly Signal<bool> _collapsed = new(true);
+    private Node? _content;
     private readonly Signal<bool> _modalExpanded = new(false);
     private Node? _rail;
     private WindowHost? _host;
@@ -65,7 +65,7 @@ internal sealed class MaterialModalWideNavigationRail
             MaterialNavigationRailMode.Collapsed, expandedWidth, header?.Invoke(), null, accessibleName,
             new MaterialNavigationRail.RailDrive(null, null, Animated: true, Modal: false, null)
             {
-                ContentShown = () => rail._collapsed.Value,
+                ContentBuilt = content => rail._content = content,
                 Mounted = rail.OnMounted,
                 Unmounted = rail.OnUnmounted,
             }));
@@ -80,14 +80,31 @@ internal sealed class MaterialModalWideNavigationRail
         _position = Animated.Create(0, host.Clock);
         _follow = Effect.Start(() =>
         {
-            float at = _position.Value;
-            _collapsed.Value = at <= 0;
-            _modalExpanded.Value = at >= ModalExpandedAt;
+            _ = _position.Value;
+            Reactive.Untracked(() => { Follow(); return 0; });
         });
         _state.TargetChanged += OnTargetChanged;
-        // The state may already be expanded when the rail enters the window.
+        // Source: animateFloatAsState starts at its target: a state that is already expanded when the rail enters the
+        // window shows the modal rail expanded, with nothing to animate.
         if (_state.TargetValue == MaterialWideNavigationRailValue.Expanded)
-            OnTargetChanged(true, animate: false);
+        {
+            _position.SnapTo(1);
+            Follow();
+            ShowOverlay(host);
+            _state.Reach(MaterialWideNavigationRailValue.Expanded);
+        }
+    }
+
+    /// <summary>Takes the two things the position decides from it; an effect does this for each frame of a move.</summary>
+    private void Follow()
+    {
+        if (_position is not { } position)
+            return;
+        float at = position.Value;
+        // Source: isCollapsed is positionProgress == 0, and "Only display content if it's collapsed"; modalExpanded is
+        // positionProgress >= 0.3.
+        _content?.Visible(at <= 0);
+        _modalExpanded.Value = at >= ModalExpandedAt;
     }
 
     private void OnUnmounted()
@@ -111,9 +128,13 @@ internal sealed class MaterialModalWideNavigationRail
         if (expanded && _overlay is null)
             ShowOverlay(host);
         float target = expanded ? 1 : 0;
-        if (!animate || host.Clock.ReducesMotion)
+        // Source: positionProgress follows state.targetValue through animateFloatAsState whichever of the state's
+        // functions set it, so a snapTo moves the modal rail as an expand or a collapse does.
+        _ = animate;
+        if (host.Clock.ReducesMotion)
         {
             position.SnapTo(target);
+            Follow();
             Arrived(generation, expanded);
             return;
         }
@@ -138,7 +159,9 @@ internal sealed class MaterialModalWideNavigationRail
             return;
         }
 
-        // "Display a modal container when expanded": if (!isCollapsed).
+        // "Display a modal container when expanded": if (!isCollapsed). The collapsed rail has its destinations back
+        // before focus returns to one of them.
+        Follow();
         RemoveOverlay(restoreFocus: true);
         _state.Reach(MaterialWideNavigationRailValue.Collapsed);
     }

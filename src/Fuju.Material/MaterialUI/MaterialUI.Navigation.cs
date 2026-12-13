@@ -55,8 +55,11 @@ public static partial class MaterialUI
     /// <param name="state">The rail's expand and collapse.</param>
     /// <param name="selectedIndex">The selected destination; tracked.</param>
     /// <param name="onSelected">Runs with the index of a destination the reader chose.</param>
-    /// <param name="entries">The destinations, and the headings only an expanded rail shows.</param>
-    /// <param name="expandedWidth">The expanded width, from 220 to 360 logical pixels.</param>
+    /// <param name="entries">The destinations; a rail that changes form shows no group headings.</param>
+    /// <param name="expandedWidth">
+    /// The expanded rail's minimum width, from 220 to 360 logical pixels; the rail is as wide as its widest destination
+    /// when that is more, up to 360.
+    /// </param>
     /// <param name="header">Optional content above the destinations, such as a menu button or a logo.</param>
     /// <param name="footer">Optional content below them.</param>
     /// <param name="accessibleName">The navigation's name.</param>
@@ -135,7 +138,10 @@ public static partial class MaterialUI
     /// <param name="onSelected">Called with the destination index when selected.</param>
     /// <param name="entries">Destination and optional group-heading entries in visual order.</param>
     /// <param name="mode">Whether labels stack below icons or sit beside them.</param>
-    /// <param name="expandedWidth">Expanded rail width, clamped to the Material 220–360 pixel range.</param>
+    /// <param name="expandedWidth">
+    /// The expanded rail's minimum width, clamped to the Material 220–360 pixel range; the rail is as wide as its widest
+    /// destination when that is more, up to 360.
+    /// </param>
     /// <param name="header">Optional content above the scrollable destinations.</param>
     /// <param name="footer">Optional content below the scrollable destinations.</param>
     /// <param name="accessibleName">The navigation landmark's accessible name.</param>

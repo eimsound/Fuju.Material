@@ -207,11 +207,11 @@ internal static class MaterialBaselineNavigationRail
     /// </summary>
     private sealed class RailColumn : Layout
     {
-        private readonly bool _hasHeader;
+        private readonly Node? _header;
 
         public RailColumn(Node? header)
         {
-            _hasHeader = header is not null;
+            _header = header;
             if (header is not null)
                 AddChild(header);
         }
@@ -230,7 +230,7 @@ internal static class MaterialBaselineNavigationRail
                 widest = Math.Max(widest, size.Width);
                 y += size.Height + VerticalPadding;
                 // The header's spacer is a child of the spaced column, so it has the column's space on both sides.
-                if (i == 0 && _hasHeader)
+                if (children[i].Node == _header)
                     y += HeaderPadding + VerticalPadding;
             }
 
@@ -243,7 +243,7 @@ internal static class MaterialBaselineNavigationRail
                 LayoutChild child = children[i];
                 child.Place((width - widths[i]) / 2, y);
                 y += child.Size.Height + VerticalPadding;
-                if (i == 0 && _hasHeader)
+                if (children[i].Node == _header)
                     y += HeaderPadding + VerticalPadding;
             }
 
