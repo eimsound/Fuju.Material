@@ -25,6 +25,12 @@ public readonly struct MaterialSliderMetrics : IEquatable<MaterialSliderMetrics>
     /// <summary>The radius of a track end that faces a handle, from <c>Slider.kt</c>'s <c>TrackInsideCornerSize</c>.</summary>
     public const float InsideCorner = 2;
 
+    /// <summary>
+    /// The padding the inset focus ring takes around a focused handle, from <c>Slider.kt</c>'s
+    /// <c>insetFocusRingPadding</c>; the gaps beside the handle grow by it.
+    /// </summary>
+    public const float FocusRingPadding = 4;
+
     /// <summary>The minimum interactive height of a horizontal slider.</summary>
     public const float MinimumTarget = 48;
 

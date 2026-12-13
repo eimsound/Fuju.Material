@@ -55,6 +55,12 @@ internal sealed class MaterialSliderTrack : Node
     /// <summary>Whether the second handle is drawn in its narrow pressed or focused form.</summary>
     public Func<bool> SecondNarrowed { get; set; } = static () => false;
 
+    /// <summary>Whether the first handle has the inset focus ring around it, which also widens the gaps beside it.</summary>
+    public Func<bool> FirstRinged { get; set; } = static () => false;
+
+    /// <summary>Whether the second handle has the inset focus ring around it.</summary>
+    public Func<bool> SecondRinged { get; set; } = static () => false;
+
     /// <summary>Runs when the slider's interaction state changes, for the parts the slider lays out from it.</summary>
     public Action? InteractionChanged { get; set; }
 
@@ -110,17 +116,24 @@ internal sealed class MaterialSliderTrack : Node
         // Source: Slider.kt, TrackImpl: a gap is half the handle's width and the 6 dp space; a centred track has the
         // handle's half only on the side the handle is on, so the gap at the centre is the 6 dp alone, and a plain
         // slider has no start gap.
+        // Under the inset focus ring a focused handle's gaps are 4 dp wider (insetFocusRingPadding), to hold the ring.
+        bool firstRinged = PaintsFirst && FirstRinged();
+        bool secondRinged = PaintsSecond && SecondRinged();
         float half = MaterialSliderMetrics.HandleWidth / 2;
+        float endSpace = MaterialSliderMetrics.ThumbTrackGap
+            + ((range ? secondRinged : firstRinged) ? MaterialSliderMetrics.FocusRingPadding : 0);
+        float startSpace = MaterialSliderMetrics.ThumbTrackGap
+            + (firstRinged ? MaterialSliderMetrics.FocusRingPadding : 0);
         float startGap = 0;
-        float endGap = half + MaterialSliderMetrics.ThumbTrackGap;
+        float endGap = half + endSpace;
         if (centered)
         {
-            startGap = (highFraction > 0.5f ? 0 : half) + MaterialSliderMetrics.ThumbTrackGap;
-            endGap = (highFraction < 0.5f ? 0 : half) + MaterialSliderMetrics.ThumbTrackGap;
+            startGap = (highFraction > 0.5f ? 0 : half) + startSpace;
+            endGap = (highFraction < 0.5f ? 0 : half) + endSpace;
         }
         else if (range)
         {
-            startGap = endGap;
+            startGap = half + startSpace;
         }
 
         // Source: Slider.kt, drawTrack: a segment shorter than the track's corner is left out, except on CenteredTrack,
@@ -194,6 +207,10 @@ internal sealed class MaterialSliderTrack : Node
             PaintHandle(context, lowAlong, FirstNarrowed(), handle, region, metrics);
         if (PaintsSecond)
             PaintHandle(context, highAlong, SecondNarrowed(), handle, region, metrics);
+        if (firstRinged)
+            PaintFocusRing(context, lowAlong, region, metrics);
+        if (secondRinged)
+            PaintFocusRing(context, highAlong, region, metrics);
 
         // An inset icon sits inside the track at the end the value grows from, with a margin from the track's own end
         // and edges: a volume glyph at a slider's low end, as the official sliders page shows it. It reports the value's
@@ -272,6 +289,28 @@ internal sealed class MaterialSliderTrack : Node
             : new Rect(region.Offset + along - (thickness / 2), region.Cross + ((region.Thickness - length) / 2),
                 thickness, length);
         context.FillQuad(rect, color, default, default, new CornerRadii(thickness / 2));
+    }
+
+    /// <summary>The inset focus ring around a handle: the handle's box grown by the ring's padding on every side.</summary>
+    private static void PaintFocusRing(PaintContext context, float along, in Segment region, MaterialSliderMetrics metrics)
+    {
+        // Source: Slider.kt, SliderImpl, focusRingModifier: the ring has the handle's shape and lies in the 4 dp padding
+        // around the handle. Ripple.kt, RippleDefaults.InsetFocusRingThemeConfiguration: an inner stroke 3 dp wide at
+        // 1 dp in the on-secondary role under an outer one 2 dp wide at the edge in the secondary role.
+        // Ours: the ring appears and leaves at once; the reference grows and shrinks it on the fast springs.
+        const float Padding = MaterialSliderMetrics.FocusRingPadding;
+        float thickness = MaterialSliderMetrics.HandleWidth + (2 * Padding);
+        float length = metrics.HandleLength + (2 * Padding);
+        Rect outer = region.Vertical
+            ? new Rect(region.Cross + ((region.Thickness - length) / 2), region.Offset + along - (thickness / 2),
+                length, thickness)
+            : new Rect(region.Offset + along - (thickness / 2), region.Cross + ((region.Thickness - length) / 2),
+                thickness, length);
+        var inner = new Rect(outer.X + 1, outer.Y + 1, outer.Width - 2, outer.Height - 2);
+        context.FillQuad(inner, default, context.Theme.Get(MaterialColors.OnSecondary), new Edges(3),
+            new CornerRadii((thickness - 2) / 2));
+        context.FillQuad(outer, default, context.Theme.Get(MaterialColors.Secondary), new Edges(2),
+            new CornerRadii(thickness / 2));
     }
 
     private static void PaintDot(PaintContext context, float along, Color color, in Segment region)

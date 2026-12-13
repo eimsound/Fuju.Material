@@ -715,6 +715,51 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
+    public void AFocusedSliderDrawsNothingAroundItselfByDefault()
+    {
+        // Slider.kt, SliderImpl: focusRingModifier is empty unless the theme configuration is the inset ring.
+        Signal<double> value = new(0.5);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Padding(20).Theme(MaterialTheme.Light), new Size(280, 120));
+        Rect bounds = UITest.BoundsOf(slider);
+        Image before = ui.Capture();
+        ui.Window.KeyDown(Key.Tab); ui.Window.KeyUp(Key.Tab); ui.RunUntilIdle();
+        Assert.IsTrue(slider.IsFocusVisible);
+        Image after = ui.Capture();
+        int handle = (int)UITest.CenterOf(slider.Thumb).X;
+        for (int y = (int)bounds.Y - 6; y <= (int)bounds.Y + 4; y++)
+            for (int x = (int)bounds.X - 6; x <= (int)bounds.Right + 5; x++)
+                if (Math.Abs(x - handle) > 3) // The handle itself narrows.
+                    Assert.IsLessThan(3, Pixel.Distance(before[x, y], after[x, y]), $"nothing is drawn around the slider at {x},{y}");
+    }
+
+    [TestMethod]
+    public void TheInsetRingGoesAroundAFocusedHandleAndWidensItsGaps()
+    {
+        // Slider.kt, SliderImpl and TrackImpl: the ring is the handle's, in insetFocusRingPadding (4 dp) around it, and
+        // the gap beside a focused handle grows by the same 4 dp.
+        using InsetFocusRing ring = InsetFocusRing.Use();
+        Signal<double> value = new(0.5);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Padding(20).Theme(MaterialTheme.Light), new Size(280, 120));
+        Rect bounds = UITest.BoundsOf(slider);
+        int row = (int)TrackMiddle(bounds);
+        int handle = (int)UITest.CenterOf(slider.Thumb).X;
+        Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
+        Pixel secondary = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Secondary));
+        Image shot = ui.Capture();
+        Pixel surface = shot[(int)bounds.X + 1, (int)bounds.Y + 1];
+        AssertSameColour(active, shot[handle - 11, row], "unfocused, the active track reaches 8 px from the handle");
+
+        ui.Window.KeyDown(Key.Tab); ui.Window.KeyUp(Key.Tab); ui.RunUntilIdle();
+        shot = ui.Capture();
+        AssertSameColour(secondary, shot[handle - 6, row], "the ring's outer stroke is 6 px from the handle's centre");
+        AssertSameColour(secondary, shot[handle + 5, row], "on both sides");
+        AssertSameColour(surface, shot[handle - 10, row], "the gap is 4 px wider while the handle is ringed");
+        AssertSameColour(active, shot[handle - 15, row], "and the active track starts past it");
+    }
+
+    [TestMethod]
     public void ArrowKeysStepFromTheMinimumAndNeverStickOrSkip()
     {
         // Slider.kt, slideOnKeyEvents: value ± range / (steps + 1), snapped to ticks counted from the range's start.

@@ -11,14 +11,15 @@ public static class MaterialSliderStyles
 {
     private static Style? s_root, s_thumb, s_valueLabel;
 
-    /// <summary>The root focus indicator.</summary>
+    // Source: Slider.kt, SliderImpl: a slider draws no focus indication of its own around itself. Its handle narrows
+    // while it has the focus, and under the inset-ring theme configuration the ring goes around the handle; the track
+    // node draws both.
+    /// <summary>The slider's own style: its shape, and no focus visual.</summary>
     public static Style Root => s_root ??= Freeze(new Style()
-        .CornerRadius(MaterialCorners.Full)
-        .FocusVisible(static style => style.FocusVisual()));
+        .CornerRadius(MaterialCorners.Full));
 
-    /// <summary>The handle's focus indicator; the handle paints its own stateful pill.</summary>
-    public static Style Thumb => s_thumb ??= Freeze(new Style()
-        .FocusVisible(static style => style.FocusVisual()));
+    /// <summary>The handle's style; the track node paints the handle's pill and its focus ring.</summary>
+    public static Style Thumb => s_thumb ??= Freeze(new Style());
 
     /// <summary>
     /// The value label a slider shows while it is pressed, dragged or focused: InverseSurface behind InverseOnSurface

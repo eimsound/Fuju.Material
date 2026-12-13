@@ -74,6 +74,8 @@ public sealed class MaterialSliderNode : Layout
         if (name is not null)
             this.AccessibleName(name);
 
+        // Source: Slider.kt, SliderImpl, isInsetFocusRing: read once, as the ripples read the theme configuration.
+        bool insetRing = MaterialRipple.DefaultFocusIndicator == MaterialFocusIndicator.InsetRing;
         _thumb = new MaterialSliderThumb(_metrics);
         _thumb.Style(MaterialSliderStyles.Thumb);
         _track = new MaterialSliderTrack(() => (CurrentFraction, CurrentFraction), () => _steps, () => false,
@@ -83,6 +85,7 @@ public sealed class MaterialSliderNode : Layout
         {
             PaintsFirst = true,
             FirstNarrowed = () => MaterialSlider.IsNarrowed(this, _thumb, dragging: true, sliderHoldsFocus: true),
+            FirstRinged = () => insetRing && IsFocusVisible,
         };
 
         this.AddInteractionFollower(_track);

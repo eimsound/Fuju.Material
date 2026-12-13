@@ -69,6 +69,8 @@ public sealed class MaterialRangeSliderNode : Layout
         _startThumb.OnControlKeyDown(e => OnKey(e, start: true), first: true);
         _endThumb.OnControlKeyDown(e => OnKey(e, start: false), first: true);
 
+        // Source: Slider.kt, RangeSliderImpl, isInsetFocusRing: read once, as the ripples read the theme configuration.
+        bool insetRing = MaterialRipple.DefaultFocusIndicator == MaterialFocusIndicator.InsetRing;
         _track = new MaterialSliderTrack(() => (LowFraction, HighFraction), () => _steps, () => true, () => false,
             () => true, null, () => _metrics, static () => default, static () => null)
         {
@@ -76,11 +78,16 @@ public sealed class MaterialRangeSliderNode : Layout
             PaintsSecond = true,
             FirstNarrowed = () => MaterialSlider.IsNarrowed(this, _startThumb, _dragging && _dragStart),
             SecondNarrowed = () => MaterialSlider.IsNarrowed(this, _endThumb, _dragging && !_dragStart),
+            FirstRinged = () => insetRing && _startThumb.IsFocusVisible,
+            SecondRinged = () => insetRing && _endThumb.IsFocusVisible,
         };
 
         this.AddInteractionFollower(_track);
         _startThumb.AddInteractionFollower(_track);
         _endThumb.AddInteractionFollower(_track);
+        // A handle narrows, and may be ringed, while it has the keyboard focus; losing it repaints too.
+        _startThumb.OnFocusChanged(_ => _track.InvalidatePaint());
+        _endThumb.OnFocusChanged(_ => _track.InvalidatePaint());
         AddChild(_track);
         AddChild(_startThumb);
         AddChild(_endThumb);
