@@ -23,6 +23,9 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
     private readonly string _name;
     private readonly ShowNode _menu;
     private readonly Scope _bindingScope;
+    private readonly Signal<float> _checked;
+    private Animated<float>? _checkedSpring;
+    private Effect? _checkedEffect;
     private float _progress;
     private float _from, _to;
     private TimeSpan _started;
@@ -39,6 +42,7 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
         _closeIcon = closeIcon;
         _items = items;
         _progress = IsExpanded ? 1 : 0;
+        _checked = new Signal<float>(_progress);
         this.Padding(new Insets(16, 0, 16, 0));
         _menu = Show(() => _expanded.Value, CreateMenuContent);
         AddChild(_menu);
@@ -55,12 +59,15 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
         }));
     }
 
-    /// <summary>The FAB toggle button.</summary>
-    public Node Toggle { get; private set; }
+    /// <summary>The FAB toggle button: one node for the menu's life, which morphs between its two states.</summary>
+    public Node Toggle { get; }
     /// <summary>Whether the menu is expanded.</summary>
     public bool IsExpanded => _expanded.Value;
-    /// <summary>Progress of the progressive menu height, from zero to one.</summary>
-    public float ExpansionProgress => _progress;
+    /// <summary>
+    /// Progress of the toggle's morph, zero collapsed and one expanded. It follows a spring, so it passes one
+    /// before it settles there.
+    /// </summary>
+    public float ExpansionProgress => _checked.Value;
     /// <summary>Requests a state change, animating height and item visibility.</summary>
     public void SetExpanded(bool expanded)
     {
@@ -79,7 +86,6 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
             return;
         }
         Node? focused = WindowHost?.FocusedNode;
-        bool keepToggleFocus = ReferenceEquals(focused, Toggle);
         bool returnFocus = !expanded && focused is not null && IsWithinThisMenu(focused);
         _expanded.Value = expanded;
         _from = _progress;
@@ -99,19 +105,38 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
             InvalidateMenuLayout();
         }
 
-        Toggle.RemoveFocusChanged(OnToggleFocusChanged);
-        RemoveChildAt(1);
-        Toggle = CreateToggle();
-        AddChild(Toggle);
-        WireToggle(Toggle);
-        InvalidateSemantics();
-        if (keepToggleFocus || returnFocus)
+        // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButton: checkedProgress is animateFloatAsState
+        // on MotionSchemeKeyTokens.FastSpatial.
+        float target = expanded ? 1 : 0;
+        if (_checkedSpring is { } spring && WindowHost is { IsShowing: true } showing && !showing.Clock.ReducesMotion)
+            _ = spring.AnimateTo(target, MaterialMotion.SpatialFast);
+        else
+        {
+            _checkedSpring?.SnapTo(target);
+            _checked.Value = target;
+        }
+        Toggle.InvalidateSemantics();
+        if (returnFocus)
             Toggle.Focus();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnMount()
+    {
+        Animated<float> spring = Animated.Create(IsExpanded ? 1f : 0f, WindowHost?.Clock);
+        _checkedSpring = spring;
+        _checked.Value = spring.Value;
+        _checkedEffect = Effect.Start(() => _checked.Value = spring.Value);
     }
 
     /// <inheritdoc/>
     protected override void OnUnmount()
     {
+        _checkedEffect?.Dispose();
+        _checkedEffect = null;
+        _checkedSpring?.Stop();
+        _checkedSpring = null;
+        _checked.Value = IsExpanded ? 1 : 0;
         _bindingScope.Dispose();
         _clock?.Remove(this);
         _clock = null;
@@ -182,8 +207,72 @@ public sealed class MaterialFabMenuNode : Layout, IAnimator
         Toggle.Focus();
     }
 
-    private Node CreateToggle() => MaterialFab.Standard(_name, IsExpanded ? _closeIcon : _openIcon, ToggleState)
-        .Semantics(s => s.Expanded(IsExpanded).HasPopup(PopupKind.Menu));
+    /// <summary>The size of the toggle, which ToggleFloatingActionButtonDefaults.containerSize() keeps at both ends.</summary>
+    // Source: FloatingActionButtonMenu.kt, FabInitialSize (FabBaselineTokens.ContainerHeight) and FabFinalSize
+    // (FabMenuBaselineTokens.CloseButtonContainerHeight), both 56.
+    internal const float ToggleSize = 56;
+
+    // Source: FloatingActionButtonMenu.kt, FabInitialCornerRadius (16) and FabFinalCornerRadius (FabFinalSize / 2).
+    private static float ToggleCorner(float progress) => MaterialMath.Lerp(16, ToggleSize / 2, progress);
+
+    // Source: FloatingActionButtonMenu.kt, FabInitialIconSize (FabBaselineTokens.IconSize, 24) and FabFinalIconSize
+    // (FabMenuBaselineTokens.CloseButtonIconSize, 20).
+    private static float ToggleIconSize(float progress) => MaterialMath.Lerp(24, 20, progress);
+
+    private Node CreateToggle()
+    {
+        Node content = Canvas(PaintToggle).Width(ToggleSize).Height(ToggleSize);
+        // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButton: the indication is ripple(radius, focusRingShape)
+        // with no colour, which is the content colour around the button and not the icon's animated tint; its
+        // container clips it to the animated shape.
+        var ripple = new MaterialRipple(MaterialColors.OnSurface)
+        {
+            Shape = () => new CornerRadii(ToggleCorner(_checked.Value)),
+            ContentColorSource = static () => default,
+        };
+        Node toggle = ripple.Wrap(content)
+            .Style(MaterialFabMenuStyles.Toggle)
+            .CornerRadius(() => new CornerRadii(ToggleCorner(_checked.Value)))
+            .AccessibleName(_name).Clickable(ToggleState);
+        toggle.ClipsContent = true;
+        // Ours: Compose's toggleable gives the button a checked state; a button that opens a menu is described here
+        // as one, with its expanded state.
+        toggle.Semantics(s => s.Role(SemanticRole.Button).Actions(SemanticActions.Click)
+            .Expanded(IsExpanded).HasPopup(PopupKind.Menu));
+        return toggle;
+    }
+
+    private void PaintToggle(CanvasContext canvas)
+    {
+        float progress = _checked.Value;
+        // Ours: the colours are mixed channel by channel and held at the end colours while the spring is past them;
+        // Compose's lerp mixes in Oklab.
+        float mix = Math.Clamp(progress, 0, 1);
+        // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.containerColor (primaryContainer to
+        // primary), containerCornerRadius and iconColor (onPrimaryContainer to onPrimary).
+        Color container = Mix(canvas.Resolve(MaterialColors.PrimaryContainer), canvas.Resolve(MaterialColors.Primary), mix);
+        Color tint = Mix(canvas.Resolve(MaterialColors.OnPrimaryContainer), canvas.Resolve(MaterialColors.OnPrimary), mix);
+        Size size = canvas.Size;
+        canvas.FillRoundedRect(new Rect(0, 0, size.Width, size.Height), new CornerRadii(ToggleCorner(progress)), container);
+
+        // Ours: the icon changes at the middle of the morph, as the sample in Compose's documentation does it;
+        // ToggleFloatingActionButton itself takes any content.
+        VectorPath icon = progress > 0.5f ? _closeIcon : _openIcon;
+        Rect box = icon.ViewBox;
+        if (box.Width <= 0 || box.Height <= 0)
+            return;
+        // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.animateIcon: the icon is measured
+        // at the animated size, and the button centres it.
+        float side = MathF.Max(0, ToggleIconSize(progress));
+        float scale = side / MathF.Max(box.Width, box.Height);
+        var origin = new Point((size.Width - box.Width * scale) / 2 - box.X * scale,
+            (size.Height - box.Height * scale) / 2 - box.Y * scale);
+        canvas.FillPath(icon, tint, origin, scale);
+    }
+
+    private static Color Mix(Color from, Color to, float amount) => new(
+        MaterialMath.Lerp(from.R, to.R, amount), MaterialMath.Lerp(from.G, to.G, amount),
+        MaterialMath.Lerp(from.B, to.B, amount), MaterialMath.Lerp(from.A, to.A, amount));
 
     private void ToggleState()
     {

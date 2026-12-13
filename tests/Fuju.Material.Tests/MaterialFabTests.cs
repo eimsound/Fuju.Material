@@ -526,6 +526,62 @@ public sealed class MaterialFabTests
     }
 
     [TestMethod]
+    public void FabMenuToggleIsOneButtonThatMorphsBetweenItsTwoStates()
+    {
+        var expanded = new Signal<bool>(false);
+        MaterialFabMenuNode menu = MaterialUI.FabMenu(() => expanded.Value, value => expanded.Value = value,
+            "More actions", Glyphs.Add, Glyphs.Close, MaterialUI.FabMenuItem("Create note", Glyphs.Add, static () => { }));
+        Theme theme = MaterialTheme.Light;
+        using var ui = UITest.Mount(
+            () => Column(menu).Padding(20).Background(MaterialColors.SurfaceContainerLowest).Theme(theme), new Size(360, 260));
+        ui.RunUntilIdle();
+        Node toggle = menu.Toggle;
+                Pixel At(float dx, float dy)
+        {
+            Rect bounds = UITest.BoundsOf(toggle);
+            return ui.Capture()[(int)(bounds.X + dx), (int)(bounds.Y + dy)];
+        }
+        float ShadowSigma()
+        {
+            float sigma = 0;
+            foreach (ShadowPrimitive shadow in ui.Scene.Shadows)
+                sigma += shadow.Sigma;
+            return sigma;
+        }
+
+        Assert.AreEqual(56, toggle.Bounds.Width, 0.01f);
+        Assert.AreEqual(56, toggle.Bounds.Height, 0.01f);
+        Assert.AreEqual(Pixel.Of(theme.Get(MaterialColors.PrimaryContainer)), At(6, 28), "collapsed, the container is primaryContainer");
+        Assert.AreEqual(Pixel.Of(theme.Get(MaterialColors.PrimaryContainer)), At(6, 6), "a point inside the 16 px corner is the container's");
+        Assert.AreEqual(Pixel.Of(theme.Get(MaterialColors.OnPrimaryContainer)), At(28, 28), "the icon is onPrimaryContainer");
+        Assert.IsFalse(ui.FindAccessible(SemanticRole.Button, "More actions").Expanded == true);
+        float rest = ShadowSigma();
+        Assert.IsGreaterThan(0, rest, "the toggle casts the floating button's shadow");
+        ui.Hover(toggle);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+        Assert.AreEqual(rest, ShadowSigma(), 0.001f, "hovering does not change the toggle's elevation");
+
+        ui.Click(toggle);
+        Assert.IsTrue(expanded.Value);
+        Assert.AreSame(toggle, menu.Toggle, "the same button stays through the change");
+        Assert.AreSame(toggle, menu.Children[1]);
+        Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "More actions").Expanded == true);
+        ui.Window.Move(new Point(1, 1));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        Assert.IsTrue(menu.ExpansionProgress > 0 && menu.ExpansionProgress < 1, $"the morph is under way: {menu.ExpansionProgress}");
+        Pixel between = At(6, 28);
+        Assert.AreNotEqual(Pixel.Of(theme.Get(MaterialColors.PrimaryContainer)), between);
+        Assert.AreNotEqual(Pixel.Of(theme.Get(MaterialColors.Primary)), between, "the container colour passes between its two ends");
+
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+        Assert.AreEqual(1, menu.ExpansionProgress, 0.001f);
+        Assert.AreEqual(Pixel.Of(theme.Get(MaterialColors.Primary)), At(6, 28), "expanded, the container is primary");
+        Assert.AreNotEqual(Pixel.Of(theme.Get(MaterialColors.Primary)), At(6, 6), "the corner is now 28 px, so this point is outside the circle");
+        Assert.AreEqual(Pixel.Of(theme.Get(MaterialColors.OnPrimary)), At(28, 28), "the icon is onPrimary");
+        Assert.AreEqual(56, toggle.Bounds.Width, 0.01f);
+    }
+
+    [TestMethod]
     public void FabMenuItemKeepsItsStateLayerOnItsPill()
     {
         Node item = null!;
