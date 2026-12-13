@@ -291,8 +291,9 @@ public sealed class MaterialFabMenuNode : Layout
     private void PaintToggle(CanvasContext canvas)
     {
         float progress = _checked.Value;
-        // Ours: the colours are mixed channel by channel and held at the end colours while the spring is past them;
-        // Compose's lerp mixes in Oklab.
+        // Ours: the colours are mixed channel by channel in sRGB and held at the end colours while the spring is past
+        // them. Compose mixes with ui-graphics' lerp(Color), which is not among the sources this package is read
+        // against, so the space it mixes in is not reproduced.
         float mix = Math.Clamp(progress, 0, 1);
         // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.containerColor (primaryContainer to
         // primary), containerCornerRadius and iconColor (onPrimaryContainer to onPrimary).
@@ -474,13 +475,13 @@ public sealed class MaterialFabMenuNode : Layout
         private Animated<float>? _widthSpring, _alphaSpring;
         private Size _natural;
         private float _width;
-        private bool _measured;
+        private bool _measured, _wasShown;
 
         public ItemSlot(Node item, bool shown)
         {
             _item = item;
             _content = MaterialFabMenu.ContentOf(item);
-            Shown = shown;
+            Shown = _wasShown = shown;
             _width = Alpha = shown ? 1 : 0;
             _opacity = new Signal<float>(Alpha);
             if (_content is not null)
@@ -518,6 +519,7 @@ public sealed class MaterialFabMenuNode : Layout
             if (Shown == shown && !snap)
                 return;
             Shown = shown;
+            _wasShown |= shown;
             float target = shown ? 1 : 0;
             if (shown && Children.Length == 0)
                 AddChild(_item);
@@ -560,9 +562,11 @@ public sealed class MaterialFabMenuNode : Layout
                 changed |= wasThere != (alpha != 0);
             }
             // Source: FloatingActionButtonMenu.kt, MenuItemVisibilityModifier: an item at alpha zero is not placed and
-            // its semantics are cleared. Here it is hidden from accessibility and the pointer, and leaves the tree,
-            // once it has been measured, until it is shown again.
-            if (alpha == 0 && !Shown && _measured && Children.Length > 0)
+            // its semantics are cleared. Here it is hidden from accessibility and the pointer, and once it has faded
+            // out it leaves the tree until it is shown again.
+            // Ours: an item that has not come yet stays in the tree, so that the key that moves focus from the toggle
+            // to the first item just after the menu opens finds it, as Compose's focusRequester does.
+            if (alpha == 0 && !Shown && _wasShown && _measured && Children.Length > 0)
             {
                 RemoveChildAt(0);
                 changed = true;

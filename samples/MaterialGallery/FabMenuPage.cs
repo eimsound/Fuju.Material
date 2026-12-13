@@ -22,7 +22,8 @@ sealed partial class FabMenuPage : Component
                     MaterialUI.FabMenuItem("Create note", Icons.Add, () => LastAction = "Created a note"),
                     MaterialUI.FabMenuItem("Copy link", Icons.ContentCopy, () => LastAction = "Copied a link"),
                     MaterialUI.FabMenuItem("Archive", Icons.Archive, () => LastAction = "Archived item")),
-                Text(() => LastAction)).Gap(12).AlignItems(Align.Start)),
+                Text(() => LastAction)).Gap(12).AlignItems(Align.End),
+            "The menu sits at the end edge, where its toggle stays while the items grow."),
         Example("Controlled open state",
             Column(MaterialUI.OutlinedButton("Open menu", () => Expanded = true),
                 Text(() => Expanded ? "Menu is open" : "Menu is closed")).Gap(12).AlignItems(Align.Start)));

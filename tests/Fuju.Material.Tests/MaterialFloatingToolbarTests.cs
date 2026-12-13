@@ -105,6 +105,53 @@ public sealed class MaterialFloatingToolbarTests
     }
 
     [TestMethod]
+    public void FabMenuKeepsFocusOnTheFirstItemTakenWhileTheItemsAreStillComing()
+    {
+        bool expanded = false;
+        MaterialFabMenuNode menu = MaterialUI.FabMenu(() => expanded, value => expanded = value,
+            "More", Glyphs.Add, Glyphs.Close,
+            MaterialUI.FabMenuItem("One", Glyphs.Add, static () => { }),
+            MaterialUI.FabMenuItem("Two", Glyphs.Add, static () => { }),
+            MaterialUI.FabMenuItem("Three", Glyphs.Add, static () => { }));
+        using var ui = UITest.Mount(() => Column(menu), new Size(260, 400));
+        menu.Toggle.Focus();
+        Assert.IsTrue(ui.Press(Key.Enter));
+        Assert.IsTrue(expanded);
+        Assert.IsTrue(ui.Press(Key.ArrowDown), "ArrowDown goes to the first item although it has not come yet");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+        Assert.IsTrue(expanded, "the menu stays open");
+        Node first = ui.FindAccessible(SemanticRole.Button, "One").Node!;
+        Assert.AreSame(first, menu.WindowHost?.FocusedNode, "focus stays on the first item through its arrival");
+    }
+
+    [TestMethod]
+    public void FabMenuGrowsAnItemOfTheCallersOwnFromItsEndEdgeToo()
+    {
+        bool expanded = false;
+        Node own = null!;
+        MaterialFabMenuNode menu = MaterialUI.FabMenu(() => expanded, value => expanded = value,
+            "More", Glyphs.Add, Glyphs.Close,
+            after => own = Text("An item of the caller's own").Width(180).Height(40).Clickable(after).Role(SemanticRole.Button)
+                .AccessibleName("Own"),
+            MaterialUI.FabMenuItem("Two", Glyphs.Add, static () => { }),
+            MaterialUI.FabMenuItem("Three", Glyphs.Add, static () => { }));
+        using var ui = UITest.Mount(() => Column(menu), new Size(320, 400));
+        menu.SetExpanded(true);
+        int frames = 0;
+        while (own.Parent is not { GroupOpacity: > 0 } && frames++ < 40)
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Node slot = own.Parent!;
+        Assert.IsTrue(slot.GroupOpacity > 0 && slot.GroupOpacity < 1, "the item is fading in");
+        Assert.IsLessThan(180, slot.Bounds.Width, "its slot is still narrower than the item");
+        Assert.AreEqual(180, own.Bounds.Width, 0.01f, "the item keeps its own width");
+        Assert.AreEqual(slot.Bounds.Width, own.Bounds.Right, 1.01f, "and is held against the slot's end edge");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1000));
+        Assert.AreEqual(180, slot.Bounds.Width, 0.51f);
+        Assert.AreEqual(0, own.Bounds.X, 0.51f);
+        Assert.AreEqual(1, slot.GroupOpacity, 0.001f);
+    }
+
+    [TestMethod]
     public void FabMenuScrollsAllActionsIntoReachAtCompactWindowHeights()
     {
         AppTheme.ReducesMotion = true;
