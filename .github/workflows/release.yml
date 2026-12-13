@@ -1,10 +1,10 @@
-# Packs Fuju.Material and Fuju.Icons.Material and, when asked, publishes them to nuget.org. Started by hand
-# (Actions > Release > Run workflow).
+# Packs Fuju.Material and Fuju.Icons.Material, checks the packages, and when asked publishes them to nuget.org. Started
+# by hand (Actions > Release > Run workflow) on the commit to release.
 #
-# The package version is VersionPrefix in Directory.Build.props (0.1.0) with the suffix below: preview.1 when no
-# suffix is given, or the suffix typed for another preview. A stable release is not offered while Fuju itself is a
-# preview dependency. Nothing is published unless "publish" is ticked: the packages are kept as the run's "packages"
-# artifact.
+# The package version is VersionPrefix in Directory.Build.props (0.1.0) with the suffix given, such as preview.2. The
+# suffix is required: without one the build falls back to preview.1, which nuget.org already has. A stable release is
+# not offered while Fuju itself is a preview dependency. Nothing is published unless "publish" is ticked: the run stops
+# after the packages are made and checked, and they are kept as the run's "packages" artifact.
 #
 # Publishing uses nuget.org's trusted publishing: the job exchanges GitHub's OIDC token for a short-lived key of the
 # nuget.org account named by the repository variable NUGET_USER, whose trusted publishing policy names this repository
@@ -15,41 +15,124 @@ on:
   workflow_dispatch:
     inputs:
       suffix:
-        description: Version suffix for a preview, such as preview.2 (empty for preview.1)
+        description: Version suffix, such as preview.2
         type: string
-        default: ''
+        required: true
       publish:
-        description: Publish to nuget.org (otherwise only pack)
+        description: Publish to nuget.org (otherwise only pack and check)
         type: boolean
         default: false
 
 env:
   DOTNET_NOLOGO: 1
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
 
 jobs:
   release:
-    name: Pack and publish
+    name: Pack and check
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # bash with pipefail, so that a failing check inside a pipeline fails the step.
+    defaults:
+      run:
+        shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+
+      - name: Work out the version
+        id: version
+        env:
+          SUFFIX: ${{ inputs.suffix }}
+        run: |
+          echo "$SUFFIX" | grep -qE '^preview\.[0-9]+$' || { echo "::error::The suffix must be preview.N, such as preview.2: got '$SUFFIX'"; exit 1; }
+          prefix=$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' Directory.Build.props)
+          [ -n "$prefix" ] || { echo "::error::Directory.Build.props has no VersionPrefix"; exit 1; }
+          echo "version=$prefix-$SUFFIX" >> "$GITHUB_OUTPUT"
+          echo "Fuju.Material and Fuju.Icons.Material $prefix-$SUFFIX" >> "$GITHUB_STEP_SUMMARY"
+
+      # What the publish job needs that can be checked without publishing: the account it logs in as is named, and
+      # nuget.org has neither package at this version already (a push of it would be skipped, and nothing published).
+      - name: Check the nuget.org account and the version
+        env:
+          NUGET_USER: ${{ vars.NUGET_USER }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          [ -n "$NUGET_USER" ] || { echo "::error::The repository variable NUGET_USER (the nuget.org profile name) is not set"; exit 1; }
+          echo "nuget.org account: $NUGET_USER"
+          for package in Fuju.Material Fuju.Icons.Material; do
+            id=$(echo "$package" | tr '[:upper:]' '[:lower:]')
+            versions=$(curl -sf "https://api.nuget.org/v3-flatcontainer/$id/index.json" || true)
+            if echo "$versions" | grep -qi "\"$VERSION\""; then echo "::error::nuget.org already has $package $VERSION"; exit 1; fi
+            echo "nuget.org has no $package $VERSION"
+          done
 
       - name: Pack
         env:
           SUFFIX: ${{ inputs.suffix }}
         run: |
-          properties=""
-          if [ -n "$SUFFIX" ]; then properties="-p:VersionSuffix=$SUFFIX"; fi
-          dotnet pack src/Fuju.Material/Fuju.Material.csproj -c Release -p:FujuNativeEnabled=false ${properties:+"$properties"}
-          dotnet pack src/Fuju.Icons.Material/Fuju.Icons.Material.csproj -c Release -p:FujuNativeEnabled=false ${properties:+"$properties"}
-          ls -l artifacts/package/release >> "$GITHUB_STEP_SUMMARY"
+          dotnet pack src/Fuju.Material/Fuju.Material.csproj -c Release -p:FujuNativeEnabled=false "-p:VersionSuffix=$SUFFIX"
+          dotnet pack src/Fuju.Icons.Material/Fuju.Icons.Material.csproj -c Release -p:FujuNativeEnabled=false "-p:VersionSuffix=$SUFFIX"
 
-      - uses: actions/upload-artifact@v4
+      # The two packages and their symbols, at the version worked out above, packed from this commit; each with its readme
+      # and licence files as this commit has them; each dependency on nuget.org already; the symbols with source link to
+      # this commit and no build machine's paths.
+      - name: Check the packages
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cd artifacts/package/release
+          ls -l
+          for package in Fuju.Material Fuju.Icons.Material; do printf '%s\n' "$package.$VERSION.nupkg" "$package.$VERSION.snupkg"; done | sort > ../expected.txt
+          ls | sort > ../actual.txt
+          diff ../expected.txt ../actual.txt || { echo "::error::The files differ from the expected set (< expected, > made)"; exit 1; }
+          same() { unzip -p "$1" "$2" | cmp -s - "$GITHUB_WORKSPACE/$3" || { echo "::error::$1: $2 differs from the commit's $3"; exit 1; }; }
+          for package in Fuju.Material Fuju.Icons.Material; do
+            file=$package.$VERSION.nupkg
+            nuspec=$(unzip -p "$file" '*.nuspec')
+            echo "$nuspec"
+            echo "$nuspec" | grep -q "<id>$package</id>" || { echo "::error::$file: not package $package"; exit 1; }
+            echo "$nuspec" | grep -q "<version>$VERSION</version>" || { echo "::error::$file: not version $VERSION"; exit 1; }
+            echo "$nuspec" | grep -q '<repository type="git" url="https://github.com/eimsound/Fuju.Material"' || { echo "::error::$file: not from eimsound/Fuju.Material"; exit 1; }
+            echo "$nuspec" | grep -q "commit=\"$GITHUB_SHA\"" || { echo "::error::$file: not from commit $GITHUB_SHA"; exit 1; }
+            echo "$nuspec" | grep -q '<license type="expression">Apache-2.0</license>' || { echo "::error::$file: not Apache-2.0"; exit 1; }
+            if [ "$package" = Fuju.Material ]; then
+              echo "$nuspec" | grep -q '<readme>material/README.md</readme>' || { echo "::error::$file: no readme"; exit 1; }
+              same "$file" LICENSE LICENSE
+              same "$file" NOTICE NOTICE
+              same "$file" material/README.md src/Fuju.Material/README.md
+              same "$file" material/MaterialTokens.md src/Fuju.Material/Docs/MaterialTokens.md
+              same "$file" material/THIRD-PARTY-NOTICES.md src/Fuju.Material/THIRD-PARTY-NOTICES.md
+            else
+              echo "$nuspec" | grep -q '<readme>material-icons/README.md</readme>' || { echo "::error::$file: no readme"; exit 1; }
+              same "$file" material-icons/README.md src/Fuju.Icons.Material/README.md
+              same "$file" material-icons/THIRD-PARTY-NOTICES.md src/Fuju.Icons.Material/THIRD-PARTY-NOTICES.md
+              same "$file" material-icons/LICENSE-MATERIAL-SYMBOLS.txt src/Fuju.Icons.Material/LICENSE-MATERIAL-SYMBOLS.txt
+            fi
+            echo "$nuspec" | grep -o '<dependency id="[^"]*" version="[^"]*"' | sed 's/<dependency id="\([^"]*\)" version="\([^"]*\)"/\1 \2/' |
+              while read -r id version; do
+                version=${version#[}; version=${version%%,*}; version=${version%]}; version=${version%)}
+                lower=$(echo "$id" | tr '[:upper:]' '[:lower:]')
+                curl -sf "https://api.nuget.org/v3-flatcontainer/$lower/index.json" | grep -qi "\"$version\"" \
+                  || { echo "::error::$file: depends on $id $version, which nuget.org does not have"; exit 1; }
+                echo "Dependency $id $version is on nuget.org"
+              done
+            mkdir ../pdb
+            unzip -q "$package.$VERSION.snupkg" '*.pdb' -d ../pdb
+            for pdb in $(find ../pdb -name '*.pdb'); do
+              grep -aq "raw.githubusercontent.com/eimsound/Fuju.Material/$GITHUB_SHA/\*" "$pdb" || { echo "::error::$pdb has no source link to the commit"; exit 1; }
+              ! grep -aqE '/home/runner/|/Users/runner/|[A-Z]:\\a\\' "$pdb" || { echo "::error::$pdb holds a build machine's path"; exit 1; }
+            done
+            rm -r ../pdb
+          done
+          rm ../expected.txt ../actual.txt
+          { echo "| Package | Bytes |"; echo "|---|---:|"; for f in *; do echo "| $f | $(stat -c %s "$f") |"; done; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
         with:
           name: packages
           path: artifacts/package/release/*
@@ -64,7 +147,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: packages
           path: packages
@@ -80,7 +163,9 @@ jobs:
         with:
           user: ${{ vars.NUGET_USER }}
 
+      # The version was checked to be new on nuget.org before packing; dotnet nuget push sends each .snupkg beside its
+      # package to the symbol server.
       - name: Push
         env:
           NUGET_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-        run: dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_KEY" --source https://api.nuget.org/v3/index.json
