@@ -829,6 +829,7 @@ public sealed class MaterialNavigationRailTests
             Assert.IsTrue(panel.IsAncestorOrSelf(ui.FocusedNode), "focus is inside the modal rail");
             // Source: "Only display content if it's collapsed": the rail underneath has given its destinations up.
             Assert.AreNotSame(standIn, ui.FindAccessible(SemanticRole.Tab, "Home").Node, "one Home is exposed, the modal rail's");
+            Assert.IsFalse(standIn.IsEffectivelyVisible, "the collapsed rail's own is not shown under it");
 
             // The scrim collapses the state, and the modal rail leaves once the position is back at 0.
             ui.Click(ui.FindAccessible(SemanticRole.Button, "Close rail").Node!);
@@ -837,6 +838,7 @@ public sealed class MaterialNavigationRailTests
             Assert.IsFalse(panel.IsMounted);
             Assert.AreEqual(MaterialWideNavigationRailValue.Collapsed, state.CurrentValue);
             Assert.AreSame(standIn, ui.FindAccessible(SemanticRole.Tab, "Home").Node, "the collapsed rail has its destinations back");
+            Assert.IsTrue(standIn.IsEffectivelyVisible);
             Assert.IsTrue(standIn.IsFocused, "and focus returns to where it was");
 
             state.Expand();
