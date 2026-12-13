@@ -9,13 +9,13 @@ namespace Fuju.Material;
 /// axis while they fit, and the ones that do not are gathered behind an overflow indicator that offers them in a menu.
 /// </summary>
 /// <remarks>
-/// The reference measures its items and keeps as many as fit, at most <c>maxItemCount - 1</c> with the last place taken by
-/// the overflow indicator. This does the same in one layout: it measures each item, keeps what the length allows, and
-/// renders the rest into the menu the indicator opens.
+/// AppBarDsl.kt's OverflowMeasurePolicy keeps room for the overflow indicator, shows the items that fit beside it (the
+/// last one may take the indicator's room when everything then fits) and shows at most <c>maxItemCount - 1</c> of them
+/// when there are more than that. The rest are text entries in the menu the indicator opens.
 /// </remarks>
 public static class MaterialAppBarRow
 {
-    /// <summary>The indicator's own size, which is what an item of an app bar row takes.</summary>
+    /// <summary>The overflow indicator's size along and across the row: a standard icon button's.</summary>
     public const float ItemSize = 48;
 
     /// <summary>Builds a row of app bar actions that overflows at its end.</summary>
@@ -41,7 +41,8 @@ public static class MaterialAppBarRow
         ArgumentOutOfRangeException.ThrowIfLessThan(maxItems, 1);
         foreach (MaterialAppBarItem item in items)
             ArgumentNullException.ThrowIfNull(item);
-        return new OverflowLayout(items, maxItems, name, vertical).Role(SemanticRole.Toolbar).AccessibleName(name);
+        // Ours: Compose gives the row no role and no name. A desktop screen reader is told it is a toolbar.
+        return new OverflowLayout(items, maxItems, vertical).Role(SemanticRole.Toolbar).AccessibleName(name);
     }
 }
 

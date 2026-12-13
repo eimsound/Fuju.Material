@@ -502,7 +502,7 @@ public sealed class MaterialAppBarAndTabTests
         using (UITest ui = UITest.Mount(() => Column(MaterialUI.AppBarRow(Items()).TestId("row")), new Size(400, 80)))
         {
             ui.RunUntilIdle();
-            Assert.IsFalse(ui.FindByTestId("app-bar-overflow").IsVisible, "three actions fit a 400 dp row");
+            Assert.IsFalse(ui.FindByTestId("app-bar-overflow").IsEffectivelyEnabled, "three actions fit a 400 dp row");
             ui.Click(ui.FindAccessible(SemanticRole.Button, "Two").Node!);
             CollectionAssert.AreEqual(new[] { "two" }, clicked);
         }
@@ -512,7 +512,7 @@ public sealed class MaterialAppBarAndTabTests
         {
             ui.RunUntilIdle();
             Node overflow = ui.FindByTestId("app-bar-overflow");
-            Assert.IsTrue(overflow.IsVisible, "a 96 dp row keeps one action and gathers the rest");
+            Assert.IsTrue(overflow.IsEffectivelyEnabled, "a 96 dp row keeps one action and gathers the rest");
             ui.Click(overflow);
             ui.RunAnimations();
             Node entry = ui.FindAccessible(SemanticRole.MenuItem, "Three").Node!;
@@ -520,6 +520,60 @@ public sealed class MaterialAppBarAndTabTests
             ui.RunAnimations();
             CollectionAssert.AreEqual(new[] { "three" }, clicked, "the overflow menu offers the action the row could not show");
         }
+    }
+
+    [TestMethod]
+    public void AnAppBarRowFollowsItsWidthAndTakesWhatDoesNotFitOutOfReach()
+    {
+        var width = new Signal<float>(400);
+        bool muted = false;
+        Node wide = MaterialUI.FilledButton("A wide custom item", static () => { });
+        MaterialAppBarItem[] items =
+        [
+            MaterialAppBarItem.Custom("Wide", wide, static () => { }),
+            MaterialAppBarItem.Action("Two", Glyphs.More, static () => { }),
+            MaterialAppBarItem.Toggle("Mute", Glyphs.More, () => muted, value => muted = value),
+        ];
+        Node row = MaterialUI.AppBarRow(items);
+        using UITest ui = UITest.Mount(() => Column(Column(row).AlignItems(Align.Start).Width(() => width.Value)).AlignItems(Align.Start), new Size(600, 80));
+        Node overflow = ui.FindByTestId("app-bar-overflow");
+        float wideWidth = UITest.BoundsOf(wide).Width;
+        Assert.IsGreaterThan(48f, wideWidth, "an item keeps its own width");
+        Assert.AreEqual(wideWidth + 96, UITest.BoundsOf(row).Width, .01f, "nothing is kept for an indicator that is not shown");
+        Assert.IsFalse(overflow.IsEffectivelyEnabled);
+        ui.Click(ui.FindAccessible(SemanticRole.CheckBox, "Mute").Node!);
+        Assert.IsTrue(muted, "a toggle item is a toggle button in the bar");
+
+        // The last item may take the indicator's room when everything then fits.
+        width.Value = wideWidth + 96;
+        ui.RunUntilIdle();
+        Assert.IsFalse(overflow.IsEffectivelyEnabled);
+        Assert.IsNotNull(ui.FindAccessible(SemanticRole.CheckBox, "Mute").Node);
+
+        width.Value = wideWidth + 95;
+        ui.RunUntilIdle();
+        Assert.IsTrue(overflow.IsEffectivelyEnabled, "one pixel less and the indicator needs its room");
+        Assert.AreEqual(UITest.BoundsOf(wide).Right, UITest.BoundsOf(overflow).X, .01f, "only the wide item fits beside it");
+        Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "Two"));
+        Assert.Throws<UITestException>(() => ui.FindAccessible(SemanticRole.CheckBox, "Mute"));
+        ui.Focus(wide);
+        ui.Tab();
+        Assert.IsTrue(overflow.IsAncestorOrSelf(ui.Host.FocusedNode!) || ReferenceEquals(overflow, ui.Host.FocusedNode),
+            "Tab goes from the last item shown to the indicator");
+
+        ui.Click(overflow);
+        ui.RunAnimations();
+        Node entry = ui.FindAccessible(SemanticRole.MenuItem, "Mute").Node!;
+        Assert.IsNull(ui.Within(ui.FindAccessible(SemanticRole.MenuItem, "Two").Node!).TryFind(static node => node is IconNode),
+            "an action's menu entry is its label alone");
+        ui.Click(entry);
+        ui.RunAnimations();
+        Assert.IsFalse(muted, "the menu entry of a toggle item asks for the other state");
+
+        width.Value = 400;
+        ui.RunUntilIdle();
+        Assert.IsFalse(overflow.IsEffectivelyEnabled, "the row takes its items back when it grows");
+        Assert.AreEqual(UITest.BoundsOf(wide).Right, UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Two").Node!).X, .01f);
     }
 
     [TestMethod]
@@ -536,7 +590,7 @@ public sealed class MaterialAppBarAndTabTests
             () => Column(MaterialUI.AppBarRow(Items(), maxItems: 2).Width(400).TestId("row")), new Size(400, 80)))
         {
             ui.RunUntilIdle();
-            Assert.IsTrue(ui.FindByTestId("app-bar-overflow").IsVisible,
+            Assert.IsTrue(ui.FindByTestId("app-bar-overflow").IsEffectivelyEnabled,
                 "a limit of two keeps one action and gives the other place to the indicator");
         }
 
