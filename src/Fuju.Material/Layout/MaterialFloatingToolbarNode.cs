@@ -6,11 +6,12 @@ using static Fuju.UI;
 
 namespace Fuju.Material;
 
-/// <summary>A floating toolbar with a floating action button after it (below it when vertical).</summary>
+/// <summary>A floating toolbar with a floating action button after it (below it when vertical), or before it.</summary>
 /// <remarks>
 /// <para>
 /// The node keeps one size whatever its state: the toolbar's full length, the gap and the FAB's smaller size. Collapsing
-/// narrows the toolbar toward the FAB until nothing of it is left, and grows the FAB from 56 to 80. The collapsed
+/// narrows the toolbar toward the FAB until nothing of it is left, and grows the FAB from 56 to 80. A scroll behaviour
+/// moves the two inside that size, off the edge of the node's parent. The collapsed
 /// toolbar's actions stay in the tree; they are hidden from assistive technology at once and disabled when the toolbar
 /// has closed.
 /// </para>
@@ -23,7 +24,8 @@ public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
 {
     private readonly Func<bool> _readExpanded;
     private readonly Action<bool> _changed;
-    private readonly bool _vertical;
+    private readonly bool _vertical, _fabFirst;
+    private readonly MaterialFloatingToolbarScrollBehavior? _behavior;
     private readonly ToolbarSurface _surface;
     private readonly Node _strip;
     private readonly Signal<bool> _expanded;
@@ -40,11 +42,17 @@ public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
 
     /// <summary>Creates the node around a FAB built from the node's own tracked state and its request for a change.</summary>
     internal MaterialFloatingToolbarNode(Func<bool> expanded, Action<bool> changed, Node strip,
-        Func<Func<bool>, Action<bool>, Node> fab, bool vertical, bool vibrant)
+        Func<Func<bool>, Action<bool>, Node> fab, bool vertical, bool vibrant, bool fabFirst = false,
+        MaterialFloatingToolbarScrollBehavior? scrollBehavior = null)
     {
         _readExpanded = expanded;
         _changed = changed;
         _vertical = vertical;
+        _fabFirst = fabFirst;
+        _behavior = scrollBehavior;
+        // Source: FloatingToolbar.kt, HorizontalFloatingToolbarWithFabLayout: the Layout carries
+        // `scrollBehavior?.floatingScrollBehaviorModifier`.
+        scrollBehavior?.Attach(this, InvalidateLayout);
         _strip = strip;
         bool initial = expanded();
         _expanded = new Signal<bool>(initial);
@@ -249,18 +257,22 @@ public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
         cross = MathF.Min(MathF.Max(cross, _vertical ? bar.Width : bar.Height), maxCross);
         float barMain = _vertical ? bar.Height : bar.Width;
         float barCross = _vertical ? bar.Width : bar.Height;
-        // Source: the same layout, FabPosition.End: `toolbarX = maxToolbarPlaceableWidth - toolbarPlaceable.width` and
-        // `fabX = width - fabPlaceable.width`, both centred across.
-        float barAt = full - barMain, fabAt = main - fabSize;
+        // Source: the same layout: with the FAB at the end (the bottom), `toolbarX = maxToolbarPlaceableWidth -
+        // toolbarPlaceable.width` and `fabX = width - fabPlaceable.width`; with it at the start (the top), `fabX = 0`
+        // and `toolbarX = width - maxToolbarPlaceableWidth`. Both are centred across.
+        float barAt = _fabFirst ? main - full : full - barMain;
+        float fabAt = _fabFirst ? 0 : main - fabSize;
+        // Source: FloatingToolbar.kt, floatingScrollBehaviorModifier: the whole layout is placed by the offset.
+        Point moved = _behavior?.Placement ?? default;
         if (_vertical)
         {
-            toolbar.Place((cross - barCross) / 2, barAt);
-            fab.Place((cross - fabSize) / 2, fabAt);
+            toolbar.Place(moved.X + ((cross - barCross) / 2), moved.Y + barAt);
+            fab.Place(moved.X + ((cross - fabSize) / 2), moved.Y + fabAt);
             return constraints.Constrain(new Size(cross, main));
         }
 
-        toolbar.Place(barAt, (cross - barCross) / 2);
-        fab.Place(fabAt, (cross - fabSize) / 2);
+        toolbar.Place(moved.X + barAt, moved.Y + ((cross - barCross) / 2));
+        fab.Place(moved.X + fabAt, moved.Y + ((cross - fabSize) / 2));
         return constraints.Constrain(new Size(main, cross));
     }
 

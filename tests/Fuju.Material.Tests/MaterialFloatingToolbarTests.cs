@@ -658,4 +658,179 @@ public sealed class MaterialFloatingToolbarTests
         var scroller = (ScrollViewNode)toolbar.Toolbar.Children[0];
         Assert.IsGreaterThan(0f, scroller.MaxScrollOffset.X, "the content scrolls inside the toolbar");
     }
+
+    [TestMethod]
+    public void LeadingAndTrailingContentShowOnlyWhileTheToolbarIsExpanded()
+    {
+        var expanded = new Signal<bool>(false);
+        Node lead = MaterialUI.IconButton("Lead", Glyphs.Add, static () => { });
+        Node main = MaterialUI.IconButton("Main", Glyphs.Add, static () => { });
+        Node trail1 = MaterialUI.IconButton("Trail one", Glyphs.Add, static () => { });
+        Node trail2 = MaterialUI.IconButton("Trail two", Glyphs.Add, static () => { });
+        Node toolbar = MaterialUI.HorizontalFloatingToolbar(() => expanded.Value, [main], [lead], [trail1, trail2]);
+        using var ui = UITest.Mount(() => Row(toolbar).AlignItems(Align.Start), new Size(400, 200));
+        Node leading = ui.FindByTestId("material-floating-toolbar-leading");
+        Node trailing = ui.FindByTestId("material-floating-toolbar-trailing");
+
+        Rect bar = UITest.BoundsOf(toolbar);
+        Assert.AreEqual(48f + 16, bar.Width, .01f, "a collapsed toolbar is its content and its padding");
+        Assert.AreEqual(64f, bar.Height, .01f);
+        Assert.AreEqual(0f, UITest.BoundsOf(leading).Width, .01f);
+        Assert.IsFalse(lead.IsEffectivelyVisible, "content that has left is not there, as AnimatedVisibility removes it");
+        Assert.IsFalse(trail1.IsEffectivelyVisible);
+        main.Focus();
+        ui.Tab();
+        Assert.IsFalse(toolbar.IsAncestorOrSelf(ui.Host.FocusedNode) && !ReferenceEquals(ui.Host.FocusedNode, main),
+            "Tab does not stop on what a collapsed toolbar hides");
+
+        expanded.Value = true;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        Rect leadBox = UITest.BoundsOf(leading), trailBox = UITest.BoundsOf(trailing);
+        Assert.IsTrue(leadBox.Width > 0 && leadBox.Width < 48, $"the leading content is part open: {leadBox.Width}");
+        Assert.IsTrue(trailBox.Width > 0 && trailBox.Width < 96, $"the trailing content is part open: {trailBox.Width}");
+        Assert.AreEqual(leadBox.X, UITest.BoundsOf(lead).X, .01f, "the leading content expands from its start: expandFrom = Alignment.Start");
+        Assert.AreEqual(trailBox.Right, UITest.BoundsOf(trail2).Right, .01f, "the trailing content expands from its end: expandFrom = Alignment.End");
+        Assert.AreEqual(leadBox.Width + 48 + trailBox.Width + 16, UITest.BoundsOf(toolbar).Width, 1.01f, "the toolbar is as wide as what shows");
+
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        bar = UITest.BoundsOf(toolbar);
+        Assert.AreEqual((4 * 48f) + 16, bar.Width, .01f);
+        Rect l = UITest.BoundsOf(lead), m = UITest.BoundsOf(main), t1 = UITest.BoundsOf(trail1), t2 = UITest.BoundsOf(trail2);
+        Assert.AreEqual(bar.X + 8, l.X, .01f);
+        Assert.AreEqual(l.Right, m.X, .01f, "nothing separates the leading content from the content");
+        Assert.AreEqual(m.Right, t1.X, .01f);
+        Assert.AreEqual(bar.Right - 8, t2.Right, .01f);
+
+        expanded.Value = false;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        leadBox = UITest.BoundsOf(leading);
+        trailBox = UITest.BoundsOf(trailing);
+        Assert.IsTrue(leadBox.Width > 0 && leadBox.Width < 48, $"the leading content is part closed: {leadBox.Width}");
+        Assert.AreEqual(leadBox.Right, UITest.BoundsOf(lead).Right, .01f, "the leading content shrinks towards its end: shrinkTowards = Alignment.End");
+        Assert.AreEqual(trailBox.X, UITest.BoundsOf(trail1).X, .01f, "the trailing content shrinks towards its start: shrinkTowards = Alignment.Start");
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        Assert.AreEqual(48f + 16, UITest.BoundsOf(toolbar).Width, .01f);
+        Assert.IsFalse(lead.IsEffectivelyVisible);
+    }
+
+    [TestMethod]
+    public void AVerticalToolbarsLeadingContentGrowsFromItsBottomAndItsTrailingContentFromItsTop()
+    {
+        var expanded = new Signal<bool>(false);
+        Node lead1 = MaterialUI.IconButton("Lead one", Glyphs.Add, static () => { });
+        Node lead2 = MaterialUI.IconButton("Lead two", Glyphs.Add, static () => { });
+        Node main = MaterialUI.IconButton("Main", Glyphs.Add, static () => { });
+        Node trail1 = MaterialUI.IconButton("Trail one", Glyphs.Add, static () => { });
+        Node trail2 = MaterialUI.IconButton("Trail two", Glyphs.Add, static () => { });
+        Node toolbar = MaterialUI.VerticalFloatingToolbar(() => expanded.Value, [main], [lead1, lead2], [trail1, trail2]);
+        using var ui = UITest.Mount(() => Row(toolbar).AlignItems(Align.Start), new Size(200, 400));
+        Assert.AreEqual(new Size(64, 64), UITest.BoundsOf(toolbar).Size);
+
+        expanded.Value = true;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        Rect leadBox = UITest.BoundsOf(ui.FindByTestId("material-floating-toolbar-leading"));
+        Rect trailBox = UITest.BoundsOf(ui.FindByTestId("material-floating-toolbar-trailing"));
+        Assert.IsTrue(leadBox.Height > 0 && leadBox.Height < 96, $"part open: {leadBox.Height}");
+        // Source: FloatingToolbar.kt, VerticalFloatingToolbarLayout: verticalEnterTransition(expandFrom = Alignment.Bottom)
+        // for the leading content and Alignment.Top for the trailing content.
+        Assert.AreEqual(leadBox.Bottom, UITest.BoundsOf(lead2).Bottom, .01f, "the leading content expands from its bottom");
+        Assert.AreEqual(trailBox.Y, UITest.BoundsOf(trail1).Y, .01f, "the trailing content expands from its top");
+
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        Assert.AreEqual(new Size(64, (5 * 48) + 16), UITest.BoundsOf(toolbar).Size);
+        expanded.Value = false;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        leadBox = UITest.BoundsOf(ui.FindByTestId("material-floating-toolbar-leading"));
+        trailBox = UITest.BoundsOf(ui.FindByTestId("material-floating-toolbar-trailing"));
+        Assert.AreEqual(leadBox.Bottom, UITest.BoundsOf(lead2).Bottom, .01f, "and shrinks towards its bottom");
+        Assert.AreEqual(trailBox.Y, UITest.BoundsOf(trail1).Y, .01f, "the trailing content shrinks towards its top");
+    }
+
+    [TestMethod]
+    public void AToolbarBalancesThePaddingOfContentWhoseTargetIsLargerThanWhatItDraws()
+    {
+        AppTheme.ReducesMotion = true;
+        // A button is 40 high inside a 48 target and wider than 48: 4 above and below it that it does not draw, and
+        // nothing at its sides, so minimumInteractiveBalancedPadding adds 4 at each side.
+        Node go = MaterialUI.FilledButton("Go ahead", static () => { });
+        Node text = MaterialUI.HorizontalFloatingToolbar(go);
+        Node icon = MaterialUI.IconButton("Icon", Glyphs.Add, static () => { });
+        Node icons = MaterialUI.HorizontalFloatingToolbar(icon);
+        var expanded = new Signal<bool>(false);
+        Node with = MaterialUI.FilledButton("Go ahead", static () => { });
+        Node lead = MaterialUI.IconButton("Lead", Glyphs.Add, static () => { });
+        Node led = MaterialUI.HorizontalFloatingToolbar(() => expanded.Value, [with], [lead]);
+        Node down = MaterialUI.FilledButton("Go ahead", static () => { });
+        Node column = MaterialUI.VerticalFloatingToolbar(down);
+        using var ui = UITest.Mount(() => Column(text, icons, led, column).Gap(8).AlignItems(Align.Start), new Size(400, 500));
+
+        Rect bar = UITest.BoundsOf(text), button = UITest.BoundsOf(go);
+        Assert.AreEqual(48f, button.Height, .01f);
+        Assert.IsGreaterThan(48f, button.Width);
+        Assert.AreEqual(12f, button.X - bar.X, .01f, "the padding and the 4 that balances the 4 above the button's container");
+        Assert.AreEqual(12f, bar.Right - button.Right, .01f);
+        Assert.AreEqual(64f, bar.Height, .01f);
+
+        bar = UITest.BoundsOf(icons);
+        Assert.AreEqual(8f, UITest.BoundsOf(icon).X - bar.X, .01f, "an icon button has as much at its sides as above it: nothing is added");
+        Assert.AreEqual(64f, bar.Width, .01f);
+
+        bar = UITest.BoundsOf(led);
+        Assert.AreEqual(12f, UITest.BoundsOf(with).X - bar.X, .01f, "a collapsed toolbar balances its content");
+        expanded.Value = true;
+        ui.RunUntilIdle();
+        bar = UITest.BoundsOf(led);
+        Assert.AreEqual(8f, UITest.BoundsOf(lead).X - bar.X, .01f);
+        Assert.AreEqual(UITest.BoundsOf(lead).Right, UITest.BoundsOf(with).X, .01f, "with leading content showing, the balance is gone");
+        Assert.AreEqual(8f, bar.Right - UITest.BoundsOf(with).Right, .01f);
+
+        bar = UITest.BoundsOf(column);
+        button = UITest.BoundsOf(down);
+        Assert.AreEqual(8f, button.Y - bar.Y, .01f, "the lines are the same in a vertical toolbar: the sides are balanced, not the ends");
+        Assert.AreEqual(12f, button.X - bar.X, .01f);
+    }
+
+    [TestMethod]
+    public void AToolbarsFabCanSitBeforeItAndTheToolbarThenNarrowsTowardIt()
+    {
+        var expanded = new Signal<bool>(true);
+        Node action = MaterialUI.IconButton("Copy", Glyphs.Add, static () => { });
+        Node fab = MaterialUI.FloatingToolbarFab("Create", Glyphs.Add, static () => { });
+        MaterialFloatingToolbarNode toolbar = MaterialUI.HorizontalFloatingToolbarWithFab(() => expanded.Value, fab, [action],
+            MaterialFloatingToolbarHorizontalFabPosition.Start);
+        Node above = MaterialUI.IconButton("Paste", Glyphs.Add, static () => { });
+        Node top = MaterialUI.FloatingToolbarFab("Create above", Glyphs.Add, static () => { });
+        MaterialFloatingToolbarNode vertical = MaterialUI.VerticalFloatingToolbarWithFab(static () => true, top, [above],
+            MaterialFloatingToolbarVerticalFabPosition.Top);
+        using var ui = UITest.Mount(() => Row(toolbar, vertical).Gap(20).AlignItems(Align.Start), new Size(400, 300));
+
+        Rect all = UITest.BoundsOf(toolbar), bar = UITest.BoundsOf(toolbar.Toolbar), button = UITest.BoundsOf(fab);
+        Assert.AreEqual(64f + 8 + 56, all.Width, .01f);
+        Assert.AreEqual(all.X, button.X, .01f, "fabX = 0");
+        Assert.AreEqual(56f, button.Width, .01f);
+        Assert.AreEqual(8f, bar.X - button.Right, .01f, "toolbarX = width - maxToolbarPlaceableWidth");
+        Assert.AreEqual(all.Right, bar.Right, .01f);
+
+        all = UITest.BoundsOf(vertical);
+        bar = UITest.BoundsOf(vertical.Toolbar);
+        button = UITest.BoundsOf(top);
+        Assert.AreEqual(all.Y, button.Y, .01f, "fabY = 0");
+        Assert.AreEqual(8f, bar.Y - button.Bottom, .01f);
+        Assert.AreEqual(all.Bottom, bar.Bottom, .01f);
+
+        expanded.Value = false;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        all = UITest.BoundsOf(toolbar);
+        bar = UITest.BoundsOf(toolbar.Toolbar);
+        Assert.IsTrue(bar.Width > 0 && bar.Width < 64, $"part closed: {bar.Width}");
+        Assert.AreEqual(all.X + 56 + 8, bar.X, .01f, "the toolbar's edge beside the FAB stays where it is");
+        Assert.AreEqual(all.X, UITest.BoundsOf(fab).X, .01f, "and the FAB grows from the start");
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        Assert.AreEqual(80f, UITest.BoundsOf(fab).Width, .01f);
+    }
 }

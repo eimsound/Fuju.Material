@@ -351,10 +351,11 @@ public static class MaterialIconButton
             throw new ArgumentOutOfRangeException(nameof(width));
     }
 
-    private sealed class IconButtonTarget : Layout, IMaterialShapeHost, IMaterialSplitButtonTarget
+    private sealed class IconButtonTarget : Layout, IMaterialShapeHost, IMaterialSplitButtonTarget, IMaterialMinimumInteractiveTarget
     {
         private readonly Signal<Func<CornerRadii>?> _shapeProvider;
         private Node? _visual;
+        Node? IMaterialMinimumInteractiveTarget.MinimumInteractiveVisual => _visual;
         public Action<Size>? VisualMeasured { get; set; }
 
         public IconButtonTarget(Signal<Func<CornerRadii>?> shapeProvider) => _shapeProvider = shapeProvider;

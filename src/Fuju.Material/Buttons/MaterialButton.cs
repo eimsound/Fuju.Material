@@ -346,10 +346,11 @@ public static class MaterialButton
     /// The button's clickable, focusable target: the drawn surface centred in a square at least
     /// <see cref="TouchTargetSize"/> on each side.
     /// </summary>
-    private sealed class MaterialButtonTarget : Layout, IMaterialShapeHost, IMaterialSplitButtonTarget
+    private sealed class MaterialButtonTarget : Layout, IMaterialShapeHost, IMaterialSplitButtonTarget, IMaterialMinimumInteractiveTarget
     {
         private readonly Signal<Func<CornerRadii>?> _shapeProvider;
         private Node? _visual;
+        Node? IMaterialMinimumInteractiveTarget.MinimumInteractiveVisual => _visual;
         public bool HasExternallyControlledShape { get; private set; }
 
         public MaterialButtonTarget(Signal<Func<CornerRadii>?> shapeProvider) => _shapeProvider = shapeProvider;

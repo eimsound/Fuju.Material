@@ -1,5 +1,6 @@
 using Fuju.Accessibility;
 using Fuju.Input;
+using Fuju.Styling;
 using Fuju.Testing;
 using Fuju.Theming;
 using static Fuju.UI;
@@ -149,5 +150,120 @@ public sealed class MaterialExitAlwaysScrollTests
         ui.AdvanceTime(TimeSpan.FromSeconds(2));
         Assert.AreEqual(0f, behavior.CollapsedFraction, "scrolling back brings it in");
         Assert.AreEqual(320f, UITest.BoundsOf(content).Height, .5f);
+    }
+
+    // A scroll the pointer could not make here, because the toolbar's parent covers the content in these trees.
+    private static void ScrollBy(UITest ui, ScrollViewNode content, float dy)
+    {
+        content.ScrollTo(0, content.ScrollOffset.Y + dy);
+        ui.RunUntilIdle();
+    }
+
+    private static (Node Toolbar, Node Action, Node Parent, ScrollViewNode Content, MaterialFloatingToolbarScrollBehavior Behavior)
+        ToolbarOver(MaterialFloatingToolbarExitDirection direction, Func<Node, Node> place, bool rtl = false)
+    {
+        var behavior = MaterialFloatingToolbarScrollBehavior.ExitAlways(direction);
+        ScrollViewNode content = behavior.Bind(Lines());
+        Node action = MaterialUI.IconButton("Only", Glyphs.Add, static () => { });
+        Node toolbar = MaterialUI.HorizontalFloatingToolbar(static () => true, [action], scrollBehavior: behavior);
+        Node parent = Stack(content.Width(300).Height(300), place(toolbar)).Width(300).Height(300);
+        if (rtl)
+            parent.Direction(LayoutDirection.RightToLeft);
+        return (toolbar, action, parent, content, behavior);
+    }
+
+    [TestMethod]
+    public void AFloatingToolbarSlidesOffItsParentsEdgeByWhatTheContentScrolled()
+    {
+        // The toolbar is 64 by 64 and rests 16 from the parent's bottom: 80 to go before it is out.
+        (Node toolbar, Node action, Node parent, ScrollViewNode content, MaterialFloatingToolbarScrollBehavior behavior) =
+            ToolbarOver(MaterialFloatingToolbarExitDirection.Bottom, t => Column(t).AlignItems(Align.Center).Padding(0, 220, 0, 16).Width(300).Height(300));
+        using UITest ui = UITest.Mount(() => Row(parent).AlignItems(Align.Start), new Size(400, 400));
+        Rect rest = UITest.BoundsOf(toolbar), inner = UITest.BoundsOf(action);
+        Assert.AreEqual(220f, rest.Y, .01f);
+        Assert.AreEqual(64f, rest.Height, .01f);
+
+        ScrollBy(ui, content, 30);
+        Assert.AreEqual(30f, content.ScrollOffset.Y, .01f, "the content takes the whole scroll");
+        Assert.AreEqual(-80f, behavior.OffsetLimit, .01f, "the limit is the toolbar's distance to its parent's bottom edge");
+        Assert.AreEqual(-30f, behavior.Offset, .01f);
+        Assert.AreEqual(rest, UITest.BoundsOf(toolbar), "the toolbar keeps its place in the layout");
+        Assert.AreEqual(inner.Y + 30, UITest.BoundsOf(action).Y, .5f, "and is moved inside it, toward the edge");
+        Assert.IsTrue(action.IsEffectivelyEnabled);
+
+        ScrollBy(ui, content, 100);
+        Assert.AreEqual(-80f, behavior.Offset, .01f, "it stops once it is out");
+        Assert.AreEqual(inner.Y + 80, UITest.BoundsOf(action).Y, .5f);
+        Assert.IsFalse(action.IsEffectivelyEnabled, "a toolbar that has left takes no focus");
+
+        ScrollBy(ui, content, -50);
+        Assert.AreEqual(-30f, behavior.Offset, .01f, "it returns as soon as the content scrolls back");
+        Assert.IsTrue(action.IsEffectivelyEnabled);
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        Assert.AreEqual(0f, behavior.Offset, .01f, "and settles on the nearer end, as settleFloatingToolbar does");
+        Assert.AreEqual(inner, UITest.BoundsOf(action));
+    }
+
+    [TestMethod]
+    public void AFloatingToolbarsLimitAndDirectionFollowItsExitEdgeInEitherLayoutDirection()
+    {
+        // The toolbar is 64 wide and rests 20 from the parent's logical start and 40 from its top.
+        (MaterialFloatingToolbarExitDirection Direction, bool Rtl, float Limit, float Dx, float Dy)[] cases =
+        [
+            (MaterialFloatingToolbarExitDirection.Top, false, 104, 0, -1),
+            (MaterialFloatingToolbarExitDirection.Bottom, false, 260, 0, 1),
+            (MaterialFloatingToolbarExitDirection.Start, false, 84, -1, 0),
+            (MaterialFloatingToolbarExitDirection.End, false, 280, 1, 0),
+            (MaterialFloatingToolbarExitDirection.Start, true, 84, 1, 0),
+            (MaterialFloatingToolbarExitDirection.End, true, 280, -1, 0),
+        ];
+        foreach ((MaterialFloatingToolbarExitDirection direction, bool rtl, float limit, float dx, float dy) in cases)
+        {
+            (Node toolbar, Node action, Node parent, ScrollViewNode content, MaterialFloatingToolbarScrollBehavior behavior) =
+                ToolbarOver(direction, t => Column(t).AlignItems(Align.Start).Padding(start: 20, top: 40).Width(300).Height(300), rtl);
+            using UITest ui = UITest.Mount(() => Row(parent).AlignItems(Align.Start), new Size(400, 400));
+            Rect inner = UITest.BoundsOf(action);
+            ScrollBy(ui, content, 30);
+            Assert.AreEqual(-limit, behavior.OffsetLimit, .01f, $"{direction}, rtl {rtl}: the distance to the parent's edge");
+            Rect moved = UITest.BoundsOf(action);
+            Assert.AreEqual(inner.X + (30 * dx), moved.X, .5f, $"{direction}, rtl {rtl}");
+            Assert.AreEqual(inner.Y + (30 * dy), moved.Y, .5f, $"{direction}, rtl {rtl}");
+        }
+    }
+
+    [TestMethod]
+    public void AToolbarWithAFabSlidesOffTogetherWithItsFabAndADragMovesIt()
+    {
+        AppTheme.ReducesMotion = true;
+        var behavior = MaterialFloatingToolbarScrollBehavior.ExitAlways(MaterialFloatingToolbarExitDirection.Bottom);
+        ScrollViewNode content = behavior.Bind(Lines());
+        Node action = MaterialUI.IconButton("Only", Glyphs.Add, static () => { });
+        Node fab = MaterialUI.FloatingToolbarFab("Create", Glyphs.Add, static () => { });
+        MaterialFloatingToolbarNode toolbar = MaterialUI.HorizontalFloatingToolbarWithFab(static () => true, fab, [action],
+            scrollBehavior: behavior);
+        Node parent = Stack(content.Width(300).Height(300), Column(toolbar).AlignItems(Align.Start).Padding(start: 20, top: 200).Width(300).Height(300))
+            .Width(300).Height(300);
+        using UITest ui = UITest.Mount(() => Row(parent).AlignItems(Align.Start), new Size(400, 400));
+        Rect rest = UITest.BoundsOf(toolbar), bar = UITest.BoundsOf(toolbar.Toolbar), button = UITest.BoundsOf(fab);
+
+        content.ScrollTo(0, 25);
+        ui.RunUntilIdle();
+        Assert.AreEqual(-100f, behavior.OffsetLimit, .01f);
+        Assert.AreEqual(rest, UITest.BoundsOf(toolbar));
+        Assert.AreEqual(bar.Y + 25, UITest.BoundsOf(toolbar.Toolbar).Y, .5f);
+        Assert.AreEqual(button.Y + 25, UITest.BoundsOf(fab).Y, .5f, "the FAB goes with the toolbar");
+        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(0f, behavior.Offset, "a quarter out settles back");
+
+        var from = new Point(bar.X + 4, bar.Y + 4);
+        ui.Window.Down(from);
+        ui.Window.Move(new Point(from.X, from.Y + 10));
+        ui.Window.Move(new Point(from.X, from.Y + 40));
+        ui.RunUntilIdle();
+        Assert.AreEqual(-30f, behavior.Offset, .01f, "a drag toward the edge moves the toolbar out: offset -= delta for Bottom");
+        ui.Window.Move(new Point(from.X, from.Y + 80));
+        ui.Window.Up(new Point(from.X, from.Y + 80));
+        ui.RunUntilIdle();
+        Assert.AreEqual(-100f, behavior.Offset, .01f, "and it settles past one half when the drag stops");
     }
 }

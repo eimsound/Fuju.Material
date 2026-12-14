@@ -7,13 +7,33 @@ using static Fuju.UI;
 
 namespace Fuju.Material;
 
+/// <summary>Where a horizontal floating toolbar's FAB sits: FloatingToolbar.kt's <c>FloatingToolbarHorizontalFabPosition</c>.</summary>
+public enum MaterialFloatingToolbarHorizontalFabPosition : byte
+{
+    /// <summary>Before the toolbar, at the logical start.</summary>
+    Start,
+
+    /// <summary>After the toolbar, at the logical end: the default.</summary>
+    End,
+}
+
+/// <summary>Where a vertical floating toolbar's FAB sits: FloatingToolbar.kt's <c>FloatingToolbarVerticalFabPosition</c>.</summary>
+public enum MaterialFloatingToolbarVerticalFabPosition : byte
+{
+    /// <summary>Above the toolbar.</summary>
+    Top,
+
+    /// <summary>Below the toolbar: the default.</summary>
+    Bottom,
+}
+
 /// <summary>Builds Material 3 floating toolbars and floating toolbars with a floating action button beside them.</summary>
 /// <remarks>
 /// The horizontal and vertical, standard and vibrant forms follow androidx.compose.material3 1.5.0, FloatingToolbar.kt.
-/// A toolbar with a FAB is a <see cref="MaterialFloatingToolbarNode"/>. Not offered: the leading and trailing content a
-/// toolbar without a FAB hides while collapsed, a FAB at the start or the top (FloatingToolbarHorizontalFabPosition,
-/// FloatingToolbarVerticalFabPosition), and FloatingToolbarDefaults.exitAlwaysScrollBehavior, which slides a whole
-/// toolbar off the screen.
+/// A toolbar with a FAB is a <see cref="MaterialFloatingToolbarNode"/>. A toolbar without one hides its leading and
+/// trailing content while it is collapsed, and a <see cref="MaterialFloatingToolbarScrollBehavior"/> slides either kind
+/// off the edge of its parent as the content scrolls. Not offered: a toolbar's own colours, shape, content padding and
+/// shadow elevations.
 /// </remarks>
 public static class MaterialFloatingToolbar
 {
@@ -53,19 +73,19 @@ public static class MaterialFloatingToolbar
     private static readonly Style VibrantFabStyle = FabStyle(vibrant: true);
 
     /// <summary>A horizontal floating toolbar, at least 64 high.</summary>
-    internal static Node Horizontal(params Node[] actions) => Surface(Strip(actions, vertical: false), vertical: false, vibrant: false);
+    internal static Node Horizontal(params Node[] actions) => Create(actions, vertical: false, vibrant: false);
     /// <summary>A horizontal floating toolbar with a FAB after it.</summary>
     internal static MaterialFloatingToolbarNode HorizontalWithFab(Node fab, params Node[] actions) => WithFab(fab, actions, vertical: false, vibrant: false);
     /// <summary>A horizontal floating toolbar in the vibrant colours.</summary>
-    internal static Node VibrantHorizontal(params Node[] actions) => Surface(Strip(actions, vertical: false), vertical: false, vibrant: true);
+    internal static Node VibrantHorizontal(params Node[] actions) => Create(actions, vertical: false, vibrant: true);
     /// <summary>A horizontal vibrant floating toolbar with a FAB after it.</summary>
     internal static MaterialFloatingToolbarNode VibrantHorizontalWithFab(Node fab, params Node[] actions) => WithFab(fab, actions, vertical: false, vibrant: true);
     /// <summary>A vertical floating toolbar, at least 64 wide.</summary>
-    internal static Node Vertical(params Node[] actions) => Surface(Strip(actions, vertical: true), vertical: true, vibrant: false);
+    internal static Node Vertical(params Node[] actions) => Create(actions, vertical: true, vibrant: false);
     /// <summary>A vertical floating toolbar with a FAB below it.</summary>
     internal static MaterialFloatingToolbarNode VerticalWithFab(Node fab, params Node[] actions) => WithFab(fab, actions, vertical: true, vibrant: false);
     /// <summary>A vertical floating toolbar in the vibrant colours.</summary>
-    internal static Node VibrantVertical(params Node[] actions) => Surface(Strip(actions, vertical: true), vertical: true, vibrant: true);
+    internal static Node VibrantVertical(params Node[] actions) => Create(actions, vertical: true, vibrant: true);
     /// <summary>A vertical vibrant floating toolbar with a FAB below it.</summary>
     internal static MaterialFloatingToolbarNode VibrantVerticalWithFab(Node fab, params Node[] actions) => WithFab(fab, actions, vertical: true, vibrant: true);
 
@@ -125,9 +145,71 @@ public static class MaterialFloatingToolbar
         return new MaterialFloatingToolbarNode(static () => true, static _ => { }, Strip(actions, vertical), fab, vertical, vibrant);
     }
 
+    /// <summary>
+    /// Creates a toolbar with the caller's FAB, as FloatingToolbar.kt's HorizontalFloatingToolbar and
+    /// VerticalFloatingToolbar with a <c>floatingActionButton</c>: the caller holds <paramref name="expanded"/>, and
+    /// the FAB may sit before the toolbar.
+    /// </summary>
+    internal static MaterialFloatingToolbarNode CreateWithFab(Func<bool> expanded, Node fab, Node[] content, bool vertical,
+        bool fabFirst, bool vibrant, MaterialFloatingToolbarScrollBehavior? scrollBehavior, Action<bool>? onExpandedChange)
+    {
+        ArgumentNullException.ThrowIfNull(expanded);
+        ArgumentNullException.ThrowIfNull(fab);
+        return new MaterialFloatingToolbarNode(expanded, onExpandedChange ?? (static _ => { }), Strip(content, vertical),
+            (_, _) => fab, vertical, vibrant, fabFirst, scrollBehavior);
+    }
+
+    /// <summary>
+    /// Creates a toolbar without a FAB, as FloatingToolbar.kt's HorizontalFloatingToolbarLayout and
+    /// VerticalFloatingToolbarLayout: the content between leading and trailing content that show only while the toolbar
+    /// is expanded.
+    /// </summary>
+    internal static Node Create(Node[] content, bool vertical, bool vibrant, Func<bool>? expanded = null,
+        Node[]? leadingContent = null, Node[]? trailingContent = null,
+        MaterialFloatingToolbarScrollBehavior? scrollBehavior = null, Action<bool>? onExpandedChange = null,
+        string accessibleName = "Toolbar")
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
+        // Source: FloatingToolbar.kt, HorizontalFloatingToolbarLayout and VerticalFloatingToolbarLayout: a Row (Column)
+        // of the leading content, the content and the trailing content, each a Row (Column) of its own with nothing
+        // between its children, `Arrangement.Center` along the toolbar and centred across it.
+        // FloatingToolbarTokens.ContainerBetweenSpace (4 dp) is not read by the component.
+        Node? leading = leadingContent is { Length: > 0 } ? Strip(leadingContent, vertical) : null;
+        Node? trailing = trailingContent is { Length: > 0 } ? Strip(trailingContent, vertical) : null;
+        var centre = new MaterialFloatingToolbarContent(Strip(content, vertical), leading, trailing, vertical,
+            expanded ?? (static () => true));
+        var slots = new List<Node>(3);
+        if (centre.Leading is { } lead)
+            slots.Add(lead.TestId("material-floating-toolbar-leading"));
+        slots.Add(centre.TestId("material-floating-toolbar-content"));
+        if (centre.Trailing is { } trail)
+            slots.Add(trail.TestId("material-floating-toolbar-trailing"));
+        Node row = vertical
+            ? Column([.. slots]).AlignItems(Align.Center).Justify(Justify.Center)
+            : Row([.. slots]).AlignItems(Align.Center).Justify(Justify.Center);
+        // Source: the same layouts: `heightIn(min = ContainerSize)` (widthIn for the vertical one), the container colour
+        // behind the ContainerShape (CornerFull), `padding(contentPadding)`, and no shadow (ContainerExpandedElevation
+        // and ContainerCollapsedElevation are Level0).
+        Node surface = Colours(row, vibrant)
+            .Padding(ContentPadding)
+            .MinWidth(vertical ? ContainerSize : 0).MinHeight(vertical ? 0 : ContainerSize)
+            .AccessibleName(accessibleName);
+        if (onExpandedChange is not null)
+        {
+            // Source: FloatingToolbar.kt, customToolbarActions: a custom accessibility action expands a collapsed
+            // toolbar and collapses an expanded one.
+            // Ours: Compose's actions override the caller's state inside the toolbar, which also stays expanded while
+            // touch exploration is on. Fuju has no signal that a screen reader is running, so the actions ask the
+            // caller for the change, and both are always listed because an action's name cannot follow the state.
+            surface.AccessibleAction("Expand toolbar", () => onExpandedChange(true));
+            surface.AccessibleAction("Collapse toolbar", () => onExpandedChange(false));
+        }
+
+        return scrollBehavior is null ? surface : scrollBehavior.Host(surface);
+    }
+
     // Source: FloatingToolbar.kt, HorizontalFloatingToolbarLayout and VerticalFloatingToolbarLayout: the content is a Row
-    // (a Column) with nothing between its children, centred across the toolbar. FloatingToolbarTokens.ContainerBetweenSpace
-    // (4 dp) is not read by the component.
+    // (a Column) with nothing between its children, centred across the toolbar.
     private static Node Strip(Node[] actions, bool vertical)
     {
         ArgumentNullException.ThrowIfNull(actions);
@@ -138,14 +220,6 @@ public static class MaterialFloatingToolbar
 
         return vertical ? Column(actions).AlignItems(Align.Center) : Row(actions).AlignItems(Align.Center);
     }
-
-    // Source: FloatingToolbar.kt, HorizontalFloatingToolbarLayout: `heightIn(min = ContainerSize)`, the container colour
-    // behind the ContainerShape (CornerFull), `padding(contentPadding)`, `Arrangement.Center`, and no shadow
-    // (ContainerExpandedElevation and ContainerCollapsedElevation are Level0).
-    private static Node Surface(Node strip, bool vertical, bool vibrant) =>
-        Colours(Stack(strip).AlignItems(Align.Center), vibrant)
-            .Padding(ContentPadding)
-            .MinWidth(vertical ? ContainerSize : 0).MinHeight(vertical ? 0 : ContainerSize);
 
     // Source: FloatingToolbar.kt, FloatingToolbarDefaults.standardFloatingToolbarColors and vibrantFloatingToolbarColors:
     // SurfaceContainer or PrimaryContainer, with contentColorFor each as the content colour.

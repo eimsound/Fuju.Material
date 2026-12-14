@@ -125,9 +125,10 @@ public static class MaterialToggleButton
     }
 
     /// <summary>The clickable, focusable target: the container centred in a square at least 48 pixels on each side.</summary>
-    private sealed class Target(Align alignment) : Layout
+    private sealed class Target(Align alignment) : Layout, IMaterialMinimumInteractiveTarget
     {
         private Node? _visual;
+        Node? IMaterialMinimumInteractiveTarget.MinimumInteractiveVisual => _visual;
 
         internal void SetVisual(Node visual)
         {
