@@ -247,6 +247,23 @@ public static partial class MaterialUI
     public static Node VibrantDockedToolbar(MaterialDockedToolbarArrangement arrangement, params Node[] actions) =>
         MaterialDockedToolbar.Vibrant(arrangement, actions);
 
+    /// <summary>
+    /// A docked toolbar that <paramref name="scrollBehavior"/> slides away as the content it is bound to scrolls:
+    /// AppBar.kt's <c>FlexibleBottomAppBar</c> with <c>BottomAppBarDefaults.exitAlwaysScrollBehavior</c>.
+    /// </summary>
+    public static Node DockedToolbar(Node[] actions, MaterialDockedToolbarArrangement arrangement, MaterialBottomAppBarScrollBehavior scrollBehavior)
+    {
+        ArgumentNullException.ThrowIfNull(scrollBehavior);
+        return MaterialDockedToolbar.Create(actions, arrangement, vibrant: false, scrollBehavior);
+    }
+
+    /// <summary>A vibrant docked toolbar that <paramref name="scrollBehavior"/> slides away as the content it is bound to scrolls.</summary>
+    public static Node VibrantDockedToolbar(Node[] actions, MaterialDockedToolbarArrangement arrangement, MaterialBottomAppBarScrollBehavior scrollBehavior)
+    {
+        ArgumentNullException.ThrowIfNull(scrollBehavior);
+        return MaterialDockedToolbar.Create(actions, arrangement, vibrant: true, scrollBehavior);
+    }
+
     /// <summary>A horizontal floating toolbar: a pill at least 64 high with 8 of padding around its actions.</summary>
     public static Node HorizontalFloatingToolbar(params Node[] actions) => MaterialFloatingToolbar.Horizontal(actions);
 

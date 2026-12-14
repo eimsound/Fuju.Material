@@ -142,6 +142,33 @@ public sealed class MaterialDockedToolbarTests
     }
 
     [TestMethod]
+    public void TheOtherArrangementsPlaceTheActionsAsArrangementKtDoes()
+    {
+        // Three 48-wide actions in a 400-wide bar with 16 at each end: 368 of room, 224 of it free.
+        (MaterialDockedToolbarArrangement Arrangement, float First, float Gap)[] cases =
+        [
+            (MaterialDockedToolbarArrangement.Start, 16, 0),
+            (MaterialDockedToolbarArrangement.Center, 16 + 112, 0),
+            (MaterialDockedToolbarArrangement.End, 16 + 224, 0),
+            (MaterialDockedToolbarArrangement.SpaceEvenly, 16 + 56, 56),
+            (MaterialDockedToolbarArrangement.SpaceAround, 16 + (224f / 6), 224f / 3),
+        ];
+        foreach ((MaterialDockedToolbarArrangement arrangement, float first, float gap) in cases)
+        {
+            Node[] actions = Enumerable.Range(1, 3)
+                .Select(i => MaterialUI.IconButton($"Action {i}", Glyphs.Add, static () => { })).ToArray();
+            Node bar = MaterialUI.DockedToolbar(arrangement, actions);
+            using var ui = UITest.Mount(() => Column(bar), new Size(400, 120));
+            Rect all = UITest.BoundsOf(bar), a = UITest.BoundsOf(actions[0]), b = UITest.BoundsOf(actions[1]), c = UITest.BoundsOf(actions[2]);
+            Assert.AreEqual(48f, a.Width, .01f);
+            // Positions land on whole pixels.
+            Assert.AreEqual(first, a.X - all.X, .51f, $"{arrangement}: where the first action starts");
+            Assert.AreEqual(gap, b.X - a.Right, 1.01f, $"{arrangement}: the space between two actions");
+            Assert.AreEqual(gap, c.X - b.Right, 1.01f, $"{arrangement}");
+        }
+    }
+
+    [TestMethod]
     public void ABottomAppBarIsEightyHighWithItsActionsAtTheStartAndItsFabSixteenFromTheEnd()
     {
         Node first = MaterialUI.IconButton("First", Glyphs.Add, static () => { });

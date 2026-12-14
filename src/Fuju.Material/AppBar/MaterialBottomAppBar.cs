@@ -5,10 +5,10 @@ namespace Fuju.Material;
 
 /// <summary>The bottom app bar: a full-width bar 80 high with actions at its start and room for a FAB at its end.</summary>
 /// <remarks>
-/// Follows androidx.compose.material3 1.5.0, AppBar.kt, <c>BottomAppBar(actions, floatingActionButton)</c>. Not offered:
-/// BottomAppBarDefaults.exitAlwaysScrollBehavior, which slides the bar away as the content scrolls. Compose's samples
-/// give the FAB BottomAppBarDefaults.bottomAppBarFabColor (a secondary container) and no shadow; the FAB here is
-/// whatever the caller passes.
+/// Follows androidx.compose.material3 1.5.0, AppBar.kt, <c>BottomAppBar(actions, floatingActionButton)</c>. A
+/// <see cref="MaterialBottomAppBarScrollBehavior"/> slides the bar away as the content scrolls. Compose's samples give
+/// the FAB BottomAppBarDefaults.bottomAppBarFabColor (a secondary container) and no shadow; the FAB here is whatever the
+/// caller passes.
 /// </remarks>
 public static class MaterialBottomAppBar
 {
@@ -25,7 +25,7 @@ public static class MaterialBottomAppBar
     public const float FabTopPadding = 8; // Source: AppBar.kt, FABVerticalPadding, `12.dp - BottomAppBarVerticalPadding`.
 
     /// <summary>Creates a bottom app bar.</summary>
-    internal static Node Create(Node? floatingActionButton, Node[] actions)
+    internal static Node Create(Node? floatingActionButton, Node[] actions, MaterialBottomAppBarScrollBehavior? scrollBehavior = null)
     {
         ArgumentNullException.ThrowIfNull(actions);
         if (actions.Any(static action => action is null))
@@ -35,9 +35,10 @@ public static class MaterialBottomAppBar
         // is contentColorFor it, the shape is CornerNone and BottomAppBarDefaults.ContainerElevation is 0.
         // Ours: Compose gives the bar no role and no name. A desktop screen reader is told it is a toolbar, named
         // "Bottom app bar" until the caller names it with AccessibleName.
-        return new Bar(Row(actions).AlignItems(Align.Center), floatingActionButton)
+        Node bar = new Bar(Row(actions).AlignItems(Align.Center), floatingActionButton)
             .Background(MaterialColors.SurfaceContainer).Foreground(MaterialColors.OnSurface)
             .Role(SemanticRole.Toolbar).AccessibleName("Bottom app bar");
+        return scrollBehavior is null ? bar : scrollBehavior.Host(bar);
     }
 
     private sealed class Bar : Layout

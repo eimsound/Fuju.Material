@@ -113,6 +113,16 @@ public static partial class MaterialUI
     public static Node BottomAppBar(Node? floatingActionButton, params Node[] actions) =>
         MaterialBottomAppBar.Create(floatingActionButton, actions);
 
+    /// <summary>
+    /// Creates a bottom app bar that <paramref name="scrollBehavior"/> slides away as the content it is bound to scrolls:
+    /// AppBar.kt's <c>BottomAppBar</c> with <c>BottomAppBarDefaults.exitAlwaysScrollBehavior</c>.
+    /// </summary>
+    public static Node BottomAppBar(Node? floatingActionButton, Node[] actions, MaterialBottomAppBarScrollBehavior scrollBehavior)
+    {
+        ArgumentNullException.ThrowIfNull(scrollBehavior);
+        return MaterialBottomAppBar.Create(floatingActionButton, actions, scrollBehavior);
+    }
+
     /// <summary>Builds a row of app bar actions that overflows at its end.</summary>
     /// <param name="items">The actions, in reading order.</param>
     /// <param name="maxItems">

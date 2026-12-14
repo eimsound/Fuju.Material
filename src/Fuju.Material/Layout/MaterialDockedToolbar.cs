@@ -12,14 +12,31 @@ public enum MaterialDockedToolbarArrangement
 
     /// <summary>The actions 32 apart, centred in the toolbar.</summary>
     Fixed,
+
+    /// <summary>The actions one after another from the start: <c>Arrangement.Start</c>.</summary>
+    Start,
+
+    /// <summary>The actions one after another, centred: <c>Arrangement.Center</c>.</summary>
+    Center,
+
+    /// <summary>The actions one after another up to the end: <c>Arrangement.End</c>.</summary>
+    End,
+
+    /// <summary>Equal space before, between and after the actions: <c>Arrangement.SpaceEvenly</c>.</summary>
+    SpaceEvenly,
+
+    /// <summary>Equal space between the actions and half of it before the first and after the last: <c>Arrangement.SpaceAround</c>.</summary>
+    SpaceAround,
 }
 
 /// <summary>Factories for the docked toolbar: the full-width bar of actions at the bottom of a window.</summary>
 /// <remarks>
 /// The docked toolbar is androidx.compose.material3 1.5.0's <c>FlexibleBottomAppBar</c> (AppBar.kt), which reads
 /// DockedToolbarTokens: 64 high, 16 before the first action and after the last, a surface container, and the actions
-/// spaced between by default. Not offered: BottomAppBarDefaults.exitAlwaysScrollBehavior, which slides the bar away as
-/// the content scrolls, and the classic 80-high <c>BottomAppBar</c> with a FAB at its end.
+/// spaced between by default. A <see cref="MaterialBottomAppBarScrollBehavior"/> slides the bar away as the content
+/// scrolls. The 80-high <c>BottomAppBar</c> with a FAB at its end is <see cref="MaterialBottomAppBar"/>. Not offered:
+/// <c>FlexibleBottomAppBar</c>'s own container colour, content padding and height, and an <c>Arrangement.spacedBy</c> of
+/// a distance other than the 32 of <see cref="MaterialDockedToolbarArrangement.Fixed"/>.
 /// </remarks>
 public static class MaterialDockedToolbar
 {
@@ -34,6 +51,14 @@ public static class MaterialDockedToolbar
 
     /// <summary>Creates a docked toolbar in the surface-container colours.</summary>
     internal static Node Standard(MaterialDockedToolbarArrangement arrangement, params Node[] actions) => Build(actions, false, arrangement);
+
+    /// <summary>Creates a docked toolbar that a scroll behaviour slides away.</summary>
+    internal static Node Create(Node[] actions, MaterialDockedToolbarArrangement arrangement, bool vibrant,
+        MaterialBottomAppBarScrollBehavior? scrollBehavior)
+    {
+        Node bar = Build(actions, vibrant, arrangement);
+        return scrollBehavior is null ? bar : scrollBehavior.Host(bar);
+    }
 
     /// <summary>Creates a docked toolbar in the vibrant colours.</summary>
     internal static Node Vibrant(MaterialDockedToolbarArrangement arrangement, params Node[] actions) => Build(actions, true, arrangement);
@@ -175,20 +200,40 @@ public static class MaterialDockedToolbar
             float fixedGaps = _arrangement == MaterialDockedToolbarArrangement.Fixed ? FixedSpacing * MathF.Max(0, count - 1) : 0;
             float width = MathF.Max(total + fixedGaps + (2 * HorizontalPadding), _viewport);
             float room = width - (2 * HorizontalPadding) - total;
-            float x, gap;
-            if (_arrangement == MaterialDockedToolbarArrangement.Fixed)
+            float x, gap = 0;
+            switch (_arrangement)
             {
-                // Source: AppBar.kt, BottomAppBarDefaults.FlexibleFixedHorizontalArrangement:
-                // `Arrangement.spacedBy(ContainerMaxSpacing, Alignment.CenterHorizontally)`.
-                gap = FixedSpacing;
-                x = HorizontalPadding + ((room - fixedGaps) / 2);
-            }
-            else
-            {
-                // Source: AppBar.kt, BottomAppBarDefaults.FlexibleHorizontalArrangement: Arrangement.SpaceBetween, which
-                // puts a single child at the start.
-                gap = count > 1 ? room / (count - 1) : 0;
-                x = HorizontalPadding;
+                case MaterialDockedToolbarArrangement.Fixed:
+                    // Source: AppBar.kt, BottomAppBarDefaults.FlexibleFixedHorizontalArrangement:
+                    // `Arrangement.spacedBy(ContainerMaxSpacing, Alignment.CenterHorizontally)`.
+                    gap = FixedSpacing;
+                    x = HorizontalPadding + ((room - fixedGaps) / 2);
+                    break;
+                // Source: foundation-layout Arrangement.kt, Start, Center, End, SpaceEvenly and SpaceAround
+                // (placeLeftOrTop, placeCenter, placeRightOrBottom, placeSpaceEvenly, placeSpaceAround).
+                case MaterialDockedToolbarArrangement.Start:
+                    x = HorizontalPadding;
+                    break;
+                case MaterialDockedToolbarArrangement.Center:
+                    x = HorizontalPadding + (room / 2);
+                    break;
+                case MaterialDockedToolbarArrangement.End:
+                    x = HorizontalPadding + room;
+                    break;
+                case MaterialDockedToolbarArrangement.SpaceEvenly:
+                    gap = room / (count + 1);
+                    x = HorizontalPadding + gap;
+                    break;
+                case MaterialDockedToolbarArrangement.SpaceAround:
+                    gap = count > 0 ? room / count : 0;
+                    x = HorizontalPadding + (gap / 2);
+                    break;
+                default:
+                    // Source: AppBar.kt, BottomAppBarDefaults.FlexibleHorizontalArrangement: Arrangement.SpaceBetween,
+                    // which puts a single child at the start.
+                    gap = count > 1 ? room / (count - 1) : 0;
+                    x = HorizontalPadding;
+                    break;
             }
 
             for (int i = 0; i < count; i++)
