@@ -84,12 +84,22 @@ public sealed class MaterialTimePickerState
         }
     }
     /// <summary>Toggles between AM and PM without changing the displayed 12-hour value.</summary>
-    public void TogglePeriod() => SetTime(_time.Value.AddHours(12));
-    /// <summary>Sets AM or PM while retaining the 12-hour clock value.</summary>
+    public void TogglePeriod() => SetPeriod(_time.Value.Hour < 12);
+    /// <summary>
+    /// Sets AM or PM while retaining the 12-hour clock value. Nothing changes while the hour text holds no valid hour, and
+    /// the minute text is left as it is.
+    /// </summary>
+    // Source: TimePicker.kt, PeriodToggleImpl: onClick = { if (state.isPm && state.isHourInputValid) state.hour -= 12 }, and
+    // the reverse for PM.
     public void SetPeriod(bool pm)
     {
-        int hour = _time.Value.Hour % 12 + (pm ? 12 : 0);
-        SetTime(new TimeOnly(hour, _time.Value.Minute));
+        if ((_time.Value.Hour >= 12) == pm)
+            return;
+        if (!TryParseHourField(_hourText.Value, Use24HourClock, out int typed) || typed < 0 || typed > (Use24HourClock ? 23 : 12))
+            return;
+        var value = new TimeOnly(_time.Value.Hour % 12 + (pm ? 12 : 0), _time.Value.Minute);
+        _time.Value = value;
+        _hourText.Value = FormatHour(value);
     }
     // Source: TimePicker.kt shows the hour with toLocalString(minDigits = 2) on either clock, in the readout and the field.
     internal string FormatHour(TimeOnly t) => FormatDigits(Use24HourClock ? t.Hour : (t.Hour % 12 == 0 ? 12 : t.Hour % 12), 2);

@@ -61,9 +61,9 @@ public static class MaterialTimePickerDialog
             .Padding(new Insets(0, 0, 0, 20));
         // Source: the samples pass TextButtons; TimePickerDialogLayout spaces the actions 8 dp apart, after a weighted
         // spacer, so they sit at the end, and puts the form toggle before the spacer.
-        Node dismissButton = MaterialUI.TextButton("Cancel", cancel).AccessibleName("Cancel time");
-        Node confirmButton = MaterialUI.TextButton("OK", confirm).AccessibleName("Confirm time")
-            .Enabled(() => picker.IsInputValid);
+        // The buttons are named by their text, as the samples' TextButton { Text("Cancel") } and { Text("OK") } are.
+        Node dismissButton = MaterialUI.TextButton("Cancel", cancel);
+        Node confirmButton = MaterialUI.TextButton("OK", confirm).Enabled(() => picker.IsInputValid);
         Node buttons = Row(dismissButton, confirmButton).Gap(8).AlignItems(Align.Center);
         // Source: TimePickerDialogDefaults.shape is DialogTokens.ContainerShape, CornerExtraLarge. The surface has tonal
         // elevation only; the shadow is the one MaterialDialog's basic dialog draws (Ours).

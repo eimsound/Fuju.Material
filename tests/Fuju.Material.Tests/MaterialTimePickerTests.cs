@@ -126,7 +126,7 @@ public sealed class MaterialTimePickerTests
         ui.RunUntilIdle();
         Assert.IsFalse(session.Picker.IsInputValid);
         Assert.AreSame(session.Picker.HourInput, ui.FocusedNode, "invalid hour keeps focus in the editable field");
-        Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "Confirm time").IsDisabled);
+        Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "OK").IsDisabled);
         AccessibleElement error = ui.FindAccessible(SemanticRole.Label, "Hour must be 1–12");
         Assert.IsNotNull(error.Node, "invalid hour guidance is exposed to accessibility");
         Assert.IsTrue(error.Node!.IsMounted);
@@ -138,7 +138,7 @@ public sealed class MaterialTimePickerTests
         Assert.AreSame(session.Picker.MinuteInput, ui.FocusedNode, "a valid two digit hour advances to minutes");
         Assert.IsTrue(IsMissingAccessible(ui, SemanticRole.Label, "Hour must be 1–12"), "valid input removes the stale error announcement");
         Assert.AreEqual(new TimeOnly(0, 15), session.Draft.Time, "12 AM maps to canonical midnight");
-        ui.Click(ui.FindAccessible(SemanticRole.Button, "Confirm time").Node!);
+        ui.Click(ui.FindAccessible(SemanticRole.Button, "OK").Node!);
         Assert.IsTrue(session.IsClosed);
         Assert.AreEqual(new TimeOnly(0, 15), state.Time);
     }
@@ -310,14 +310,14 @@ public sealed class MaterialTimePickerTests
         ui.RunUntilIdle();
         Assert.IsFalse(session.Picker.IsInputValid);
         Assert.AreSame(session.Picker.MinuteInput, ui.FocusedNode);
-        Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "Confirm time").IsDisabled);
+        Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "OK").IsDisabled);
         Assert.AreEqual("Minute must be 0–59", ui.FindAccessible(SemanticRole.Label, "Minute must be 0–59").Name);
         ui.PressShortcut(Key.FromCodePoint('A'));
         ui.Type("4"); ui.Type("5");
         ui.RunUntilIdle();
         Assert.IsTrue(session.Picker.IsInputValid);
         Assert.AreSame(session.Picker.MinuteInput, ui.FocusedNode);
-        ui.Click(ui.FindAccessible(SemanticRole.Button, "Confirm time").Node!);
+        ui.Click(ui.FindAccessible(SemanticRole.Button, "OK").Node!);
         Assert.IsTrue(session.IsClosed);
         Assert.AreEqual(new TimeOnly(9, 45), state.Time);
     }
@@ -606,7 +606,7 @@ public sealed class MaterialTimePickerTests
         picker.Mode = MaterialTimePickerDisplayMode.Input;
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
         Assert.AreSame(picker.HourInput, ui.FocusedNode, "input mode puts focus in the hour editor");
-        Assert.IsNotNull(ui.FindAccessible(SemanticRole.TextInput, "Hour"));
+        Assert.IsNotNull(ui.FindAccessible(SemanticRole.TextInput, "for hour"));
         ui.AdvanceTime(TimeSpan.FromMilliseconds(80));
         Image middle = ui.Capture();
         ui.RunAnimations();
@@ -619,14 +619,14 @@ public sealed class MaterialTimePickerTests
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
         Assert.AreNotSame(picker.HourInput, ui.FocusedNode, "the exited editor releases focus immediately");
         Assert.IsNotNull(ui.FocusedNode, "focus moves to a control in the clock mode");
-        Assert.IsTrue(IsMissingAccessible(ui, SemanticRole.TextInput, "Hour"),
+        Assert.IsTrue(IsMissingAccessible(ui, SemanticRole.TextInput, "for hour"),
             "the exiting editor is removed from the keyboard/accessibility tree while its pixels fade out");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(80));
         Image reverseMiddle = ui.Capture();
         ui.RunAnimations();
         Assert.AreNotEqual(MaterialTimePickerDisplayMode.Input, picker.Mode);
         CollectionAssert.AreNotEqual(input.Bytes, reverseMiddle.Bytes);
-        Assert.IsTrue(IsMissingAccessible(ui, SemanticRole.TextInput, "Hour"));
+        Assert.IsTrue(IsMissingAccessible(ui, SemanticRole.TextInput, "for hour"));
 
         picker.Mode = MaterialTimePickerDisplayMode.Input;
         ui.AdvanceTime(TimeSpan.FromMilliseconds(80));
@@ -641,7 +641,7 @@ public sealed class MaterialTimePickerTests
         Assert.AreEqual(MaterialTimePickerDisplayMode.Input, picker.Mode);
         CollectionAssert.AreNotEqual(interruptedInput.Bytes, interruptedClock.Bytes);
         CollectionAssert.AreNotEqual(interruptedClock.Bytes, resumedInput.Bytes);
-        Assert.IsNotNull(ui.FindAccessible(SemanticRole.TextInput, "Hour"), "interruption leaves one live input branch");
+        Assert.IsNotNull(ui.FindAccessible(SemanticRole.TextInput, "for hour"), "interruption leaves one live input branch");
         Assert.AreSame(picker.HourInput, ui.FocusedNode);
 
         ui.Appearance = ui.Appearance with { ReducesMotion = true };
@@ -845,7 +845,7 @@ public sealed class MaterialTimePickerTests
                 $"compact input toggle remains inside 220x300 parent: {inputToggleBounds}");
             Assert.IsTrue(ui.Focus(toClock));
             ui.Window.Press(Key.Tab);
-            Assert.IsNotNull(ui.FindAccessible(SemanticRole.TextInput, "Hour"), "Tab order retains reachable hour input");
+            Assert.IsNotNull(ui.FindAccessible(SemanticRole.TextInput, "for hour"), "Tab order retains reachable hour input");
             ui.Window.Click(new Point(inputToggleBounds.Right - 1, inputToggleBounds.Bottom - 1));
             ui.RunAnimations();
             Assert.AreEqual(MaterialTimePickerDisplayMode.Picker, compact.Mode);
@@ -976,8 +976,8 @@ public sealed class MaterialTimePickerTests
         Assert.AreEqual(1, dialogUi.Host.OverlayRoots.Length);
         Assert.IsNotNull(dialogUi.FindAccessible(SemanticRole.Dialog, "Select Time").Node);
         Assert.IsNotNull(dialogUi.FindAccessible(SemanticRole.Button, "Switch to text input mode").Node);
-        Assert.IsNotNull(dialogUi.FindAccessible(SemanticRole.Button, "Cancel time").Node);
-        Assert.IsNotNull(dialogUi.FindAccessible(SemanticRole.Button, "Confirm time").Node);
+        Assert.IsNotNull(dialogUi.FindAccessible(SemanticRole.Button, "Cancel").Node);
+        Assert.IsNotNull(dialogUi.FindAccessible(SemanticRole.Button, "OK").Node);
         Assert.IsTrue(dialogUi.PerformAccessibilityAction(
             dialogUi.FindAccessible(SemanticRole.Button, "Switch to text input mode"), SemanticAction.Click));
         dialogUi.RunUntilIdle();
@@ -1086,7 +1086,7 @@ public sealed class MaterialTimePickerTests
             ui.RunUntilIdle();
             Rect surface = UITest.BoundsOf(ui.FindByTestId("material-time-picker-dialog"));
             Rect picker = UITest.BoundsOf(session.Picker);
-            Rect cancel = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Cancel time").Node!);
+            Rect cancel = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Cancel").Node!);
             string[] all = ["Switch to text input mode", "Switch to clock mode", "Switch to scroll mode"];
             Assert.AreEqual(1, all.Count(name => !IsMissingAccessible(ui, SemanticRole.Button, name)), $"{mode}: one toggle");
             foreach (string name in toggles)
@@ -1097,7 +1097,7 @@ public sealed class MaterialTimePickerTests
                 Assert.AreEqual(cancel.Y + cancel.Height / 2, button.Y + button.Height / 2, 0.5f, $"{mode}: {name} shares the actions' row");
                 Assert.AreEqual(surface.Left + 24, button.Left, 0.5f, $"{mode}: {name} starts the row");
             }
-            foreach (string name in new[] { "Cancel time", "Confirm time" })
+            foreach (string name in new[] { "Cancel", "OK" })
             {
                 Rect button = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, name).Node!);
                 Assert.IsTrue(Inside(button, surface), $"{mode}: {name} at {button.Left}..{button.Right} lies outside the dialog at {surface.Left}..{surface.Right}");
@@ -1132,7 +1132,7 @@ public sealed class MaterialTimePickerTests
         Rect surface = UITest.BoundsOf(ui.FindByTestId("material-time-picker-dialog"));
         Rect picker = UITest.BoundsOf(session.Picker);
         Rect title = UITest.BoundsOf(ui.FindAllContainingText("Select Time").Single(n => n.Content == "Select Time"));
-        Rect confirm = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Confirm time").Node!);
+        Rect confirm = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "OK").Node!);
         Rect dial = UITest.BoundsOf(session.Picker.ClockFace);
 
         Assert.IsGreaterThan(picker.Height, picker.Width, "the wide window gives the horizontal picker");
@@ -1159,7 +1159,7 @@ public sealed class MaterialTimePickerTests
         ui.RunUntilIdle();
         var window = new Rect(0, 0, 640, 380);
         Rect surface = UITest.BoundsOf(ui.FindByTestId("material-time-picker-dialog"));
-        Rect confirm = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Confirm time").Node!);
+        Rect confirm = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "OK").Node!);
         Rect toggle = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Switch to text input mode").Node!);
         Assert.IsTrue(Inside(surface, window), $"the dialog at {surface.Top}..{surface.Bottom} lies outside the window");
         Assert.IsTrue(Inside(confirm, surface), $"Confirm at {confirm.Top}..{confirm.Bottom} lies outside the dialog at {surface.Top}..{surface.Bottom}");
@@ -1796,5 +1796,131 @@ public sealed class MaterialTimePickerTests
         Assert.AreEqual(new TimeOnly(12, 30), afternoon.Time);
         afternoon.SetInput("13", "30");
         Assert.IsFalse(afternoon.IsInputValid);
+    }
+
+    [TestMethod]
+    public void TheClockIsDescribedAsTimeSelectorAndThePeriodToggleDescribeTheirs()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(21, 5), false);
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
+        using (UITest ui = UITest.Mount(() => Column(picker), new Size(420, 520)))
+        {
+        ui.RunUntilIdle();
+
+        AccessibleElement hour = ui.FindAccessible(SemanticRole.RadioButton, "Select hour");
+        AccessibleElement minute = ui.FindAccessible(SemanticRole.RadioButton, "Select minutes");
+        Assert.AreEqual("9 o'clock", hour.Value, "the hour is described by m3c_time_picker_hour_suffix");
+        Assert.AreEqual("5 minutes", minute.Value, "the minute by m3c_time_picker_minute_suffix");
+        Assert.AreEqual((true, false), (hour.Selected, minute.Selected), "the selector of the part being chosen is selected");
+        ui.Click(minute.Node!);
+        ui.RunUntilIdle();
+        Assert.AreEqual((false, true), (ui.FindAccessible(SemanticRole.RadioButton, "Select hour").Selected,
+            ui.FindAccessible(SemanticRole.RadioButton, "Select minutes").Selected));
+
+        AccessibleElement period = ui.FindAccessible(SemanticRole.RadioGroup, "Select AM or PM");
+        Assert.IsTrue(period.DescendantsAndSelf().Any(e => e.Role == SemanticRole.RadioButton && e.Name == "PM"),
+            "the period items are in the group PeriodToggleImpl describes");
+        }
+
+        var day = new MaterialTimePickerState(new TimeOnly(21, 5), true);
+        using UITest dayUi = UITest.Mount(() => Column(MaterialUI.TimePicker(day)), new Size(420, 520));
+        dayUi.RunUntilIdle();
+        Assert.AreEqual("21 hours", dayUi.FindAccessible(SemanticRole.RadioButton, "Select hour").Value,
+            "a 24-hour clock's hour is described by m3c_time_picker_hour_24h_suffix");
+    }
+
+    [TestMethod]
+    public void TheFieldsAndTheWheelsAreDescribedAsTimePickerTextFieldAndTimeScrollImplDescribeThem()
+    {
+        var input = new MaterialTimePickerState(new TimeOnly(9, 5), false) { Mode = MaterialTimePickerDisplayMode.Input };
+        using (UITest ui = UITest.Mount(() => Column(MaterialUI.TimePicker(input)), new Size(480, 400)))
+        {
+            ui.RunUntilIdle();
+            Assert.IsNotNull(ui.FindAccessible(SemanticRole.TextInput, "for hour").Node);
+            Assert.IsNotNull(ui.FindAccessible(SemanticRole.TextInput, "for minutes").Node);
+            Assert.IsNotNull(ui.FindAccessible(SemanticRole.RadioGroup, "Select AM or PM").Node);
+        }
+
+        var scroll = new MaterialTimePickerState(new TimeOnly(9, 5), false) { Mode = MaterialTimePickerDisplayMode.Scroll };
+        using UITest wheels = UITest.Mount(() => Column(MaterialUI.TimePicker(scroll)), new Size(480, 400));
+        wheels.RunUntilIdle();
+        Assert.IsNotNull(wheels.FindAccessible(SemanticRole.SpinButton, "Select hour").Node);
+        Assert.IsNotNull(wheels.FindAccessible(SemanticRole.SpinButton, "Select minutes").Node);
+        Assert.IsNotNull(wheels.FindAccessible(SemanticRole.RadioGroup, "Select AM or PM").Node);
+    }
+
+    [TestMethod]
+    public void ThePeriodChangesOnlyAValidHourAndLeavesTheMinuteFieldAsTyped()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 15), false) { Mode = MaterialTimePickerDisplayMode.Input };
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
+        using UITest ui = UITest.Mount(() => Column(picker), new Size(480, 400));
+        ui.RunUntilIdle();
+
+        ui.Focus(picker.MinuteInput);
+        ui.PressShortcut(Key.FromCodePoint('A'));
+        ui.Type("75");
+        ui.RunUntilIdle();
+        Assert.IsFalse(picker.IsInputValid);
+        ui.Click(ui.FindByTestId<Node>("time-picker-period-input-pm"));
+        ui.RunUntilIdle();
+        Assert.AreEqual(new TimeOnly(21, 7), state.Time,
+            "the hour is valid, so the period changes it, as state.hour += 12 does; the minute is the last valid one typed");
+        Assert.AreEqual("75", picker.MinuteInput.Text, "the minute field keeps what was typed: only the hour changed");
+        Assert.IsFalse(picker.IsInputValid, "and it is still out of range");
+
+        ui.Focus(picker.MinuteInput);
+        ui.PressShortcut(Key.FromCodePoint('A'));
+        ui.Type("15");
+        ui.Focus(picker.HourInput);
+        ui.PressShortcut(Key.FromCodePoint('A'));
+        ui.Type("13");
+        ui.RunUntilIdle();
+        Assert.IsFalse(picker.IsInputValid);
+        ui.Click(ui.FindByTestId<Node>("time-picker-period-input-am"));
+        ui.RunUntilIdle();
+        Assert.AreEqual(new TimeOnly(13, 15), state.Time, "isHourInputValid is false, so the period toggle changes nothing");
+        Assert.AreEqual("13", picker.HourInput.Text);
+
+        var model = new MaterialTimePickerState(new TimeOnly(9, 15), false);
+        model.SetInput("13", "15");
+        model.SetPeriod(true);
+        Assert.AreEqual(new TimeOnly(9, 15), model.Time, "the state's own SetPeriod follows the same rule");
+        model.SetInput("09", "75");
+        model.SetPeriod(true);
+        Assert.AreEqual((new TimeOnly(21, 15), "75", false), (model.Time, model.MinuteText, model.IsInputValid));
+    }
+
+    [TestMethod]
+    public void TheSupportingTextKeepsTwoLinesAsMinLinesTwoDoes()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 15), false) { Mode = MaterialTimePickerDisplayMode.Input };
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
+        using UITest ui = UITest.Mount(() => Column(picker), new Size(480, 400));
+        ui.RunUntilIdle();
+        Rect field = UITest.BoundsOf(picker.HourInput);
+        Rect label = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-input-hour-label").Parent!);
+        Assert.AreEqual(7f + 32f, label.Height, "SupportLabelTop and two bodySmall lines");
+        Assert.AreEqual(field.Width, label.Width);
+
+        ui.Focus(picker.HourInput);
+        ui.PressShortcut(Key.FromCodePoint('A'));
+        ui.Type("13");
+        ui.RunUntilIdle();
+        Rect error = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-input-hour-error"));
+        Assert.IsLessThanOrEqualTo(field.Right, error.Right, "the range wraps inside the field's width");
+        Assert.AreEqual(label.Height, UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-input-hour-error").Parent!).Height,
+            "and takes no more room than the label did");
+    }
+
+    [TestMethod]
+    public void TheDialogsButtonsAreNamedByTheirText()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 15), false);
+        using UITest ui = UITest.Mount(() => Column(Text("Open")), new Size(640, 560));
+        using MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
+        ui.RunUntilIdle();
+        Assert.IsNotNull(ui.FindAccessible(SemanticRole.Button, "Cancel").Node);
+        Assert.IsNotNull(ui.FindAccessible(SemanticRole.Button, "OK").Node);
     }
 }
