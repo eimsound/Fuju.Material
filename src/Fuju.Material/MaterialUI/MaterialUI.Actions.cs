@@ -98,13 +98,26 @@ public static partial class MaterialUI
         Node? compactSubtitle = null) =>
         MaterialAppBar.LargeFlexibleWithTitles(expandedTitle, compactTitle, navigation, actions, subtitle, scrollBehavior, accessibleName, compactSubtitle);
 
-    /// <summary>Creates a compact search app bar with caller-provided search field and optional navigation/actions.</summary>
+    /// <summary>
+    /// Creates a search app bar, SearchBar.kt's <c>AppBarWithSearch</c>: the caller's search bar, padded 8 at its sides
+    /// and 4 above and below, between 360 and 720 wide and centred, between an optional navigation icon and actions.
+    /// </summary>
+    /// <param name="searchField">The search bar the row holds.</param>
+    /// <param name="navigation">The leading slot, or <see langword="null"/>.</param>
+    /// <param name="actions">The trailing slot, or <see langword="null"/>.</param>
+    /// <param name="accessibleName">The bar's accessible name.</param>
+    /// <param name="scrollBehavior">
+    /// How the bar follows a scroller. <see cref="MaterialAppBarScrollBehavior.EnterAlways"/> is the reference's
+    /// <c>SearchBarDefaults.enterAlwaysSearchBarScrollBehavior</c>: the bar leaves with the content and returns as soon as
+    /// it turns. Any behaviour gives the bar the scrolled container colour once content is under it.
+    /// </param>
     public static Node SearchAppBar(
         Node searchField,
         Node? navigation = null,
         Node? actions = null,
-        string accessibleName = "Search app bar") =>
-        MaterialAppBar.Search(searchField, navigation, actions, accessibleName);
+        string accessibleName = "Search app bar",
+        MaterialAppBarScrollBehavior? scrollBehavior = null) =>
+        MaterialAppBar.Search(searchField, navigation, actions, accessibleName, scrollBehavior);
 
     /// <summary>
     /// Creates the bottom app bar, AppBar.kt's <c>BottomAppBar</c>: a full-width bar 80 high with its actions at the start

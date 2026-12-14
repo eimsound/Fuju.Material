@@ -84,24 +84,105 @@ public static class MaterialAppBar
         TwoRows(expandedTitle, compactTitle, navigation, actions, subtitle, compactSubtitle, Large(subtitle is not null),
             scrollBehavior, accessibleName);
 
-    /// <summary>Creates a search app bar, SearchBar.kt's <c>AppBarWithSearch</c>: a search field between an optional navigation icon and actions.</summary>
+    /// <summary>Creates a search app bar, SearchBar.kt's <c>AppBarWithSearch</c>: a search bar between an optional navigation icon and actions.</summary>
     internal static Node Search(Node searchField, Node? navigation = null, Node? actions = null,
-        string accessibleName = "Search app bar")
+        string accessibleName = "Search app bar", MaterialAppBarScrollBehavior? scrollBehavior = null)
     {
         ArgumentNullException.ThrowIfNull(searchField);
         ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
-        // Source: SearchBar.kt, AppBarWithSearchImpl: a Row of the navigation icon 4 dp from the start
-        // (AppBarWithSearchHorizontalPadding), the field with weight 1 padded 8 dp at its sides (SearchBarAsTopBarPadding)
-        // and 4 dp above and below (AppBarWithSearchVerticalPadding), and the actions 4 dp from the end.
+        // Source: SearchBar.kt, AppBarWithSearchImpl: a Row, centred vertically and padded by
+        // SearchBarDefaults.AppBarContentPadding (zero), of the navigation icon 4 dp from the start
+        // (AppBarWithSearchHorizontalPadding) under AppBarTokens.LeadingIconColor, a Box with weight 1 around the search
+        // bar, and the actions 4 dp from the end under AppBarTokens.TrailingIconColor. The row has no height of its
+        // own: it is as tall as its tallest slot, 64 with a 56 dp search bar.
         var slots = new List<Node>(3);
         if (navigation is not null)
             slots.Add(Stack(navigation).Padding(start: HorizontalPadding).Foreground(MaterialColors.OnSurface));
-        slots.Add(Stack(searchField).AlignItems(Align.Stretch).Grow().Padding(8, 4));
+        slots.Add(new SearchSlot(searchField).Grow());
         if (actions is not null)
             slots.Add(Stack(actions).Padding(end: HorizontalPadding).Foreground(MaterialColors.OnSurfaceVariant));
-        return Row([.. slots]).AlignItems(Align.Center).MinHeight(CollapsedHeight)
-            .Background(MaterialColors.Surface).Foreground(MaterialColors.OnSurface)
-            .Role(SemanticRole.Toolbar).AccessibleName(accessibleName);
+        Node row = Row([.. slots]).AlignItems(Align.Center);
+        Node? scrolled = null;
+        if (scrollBehavior is not null)
+        {
+            // Source: SearchBar.kt, AppBarWithSearchImpl: the container is scrolledAppBarContainerColor
+            // (AppBarTokens.OnScrollContainerColor) once overlappedFraction passes 0.01, animated with
+            // MotionSchemeKeyTokens.DefaultEffects.
+            scrolled = Stack().Background(MaterialColors.SurfaceContainer)
+                .Opacity(() => scrollBehavior.OverlappedFraction > 0.01f ? 1f : 0f)
+                .Transition(StyleProperties.Opacity, MaterialMotion.EffectsDefault);
+        }
+
+        return Finish(new BarRoot(scrolled, new SearchRow(row, scrollBehavior)), scrollBehavior, accessibleName);
+    }
+
+    /// <summary>
+    /// The search bar's place in a search app bar: the weighted Box of SearchBar.kt's AppBarWithSearchImpl, which pads
+    /// the bar 8 dp at its sides (SearchBarAsTopBarPadding) and 4 dp above and below (AppBarWithSearchVerticalPadding),
+    /// keeps it between SearchBarMinWidth and SearchBarMaxWidth wide and centres it.
+    /// </summary>
+    private sealed class SearchSlot : Layout
+    {
+        private const float Horizontal = 8, Vertical = 4;
+
+        internal SearchSlot(Node searchBar) => AddChild(searchBar);
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            if (children.Count == 0)
+                return default;
+            // `padding(…).widthIn(min = SearchBarMinWidth, max = SearchBarMaxWidth).align(Alignment.Center)`: the
+            // width limits give way to the room there is.
+            bool bounded = constraints.HasBoundedWidth;
+            float room = bounded ? MathF.Max(0, constraints.MaxWidth - (2 * Horizontal)) : float.PositiveInfinity;
+            float min = MathF.Min(MaterialSearchBarDefaults.MinWidth, room);
+            float max = MathF.Min(MaterialSearchBarDefaults.MaxWidth, room);
+            float maxHeight = MathF.Max(0, constraints.MaxHeight - (2 * Vertical));
+            Size bar = children[0].Measure(new Constraints(min, max, 0, maxHeight));
+            // The Box has `weight(1f)`, so it takes the room the row gives it.
+            float width = bounded ? MathF.Max(constraints.MaxWidth, constraints.MinWidth) : bar.Width + (2 * Horizontal);
+            float height = bar.Height + (2 * Vertical);
+            children[0].Place((width - bar.Width) / 2, Vertical);
+            return new Size(width, height);
+        }
+    }
+
+    /// <summary>
+    /// A search app bar's row under a scroll behaviour: SearchBar.kt's searchBarScrollBehaviorModifier, which makes the
+    /// layout as tall as the row less what has scrolled away, moves the row up by as much and clips it.
+    /// </summary>
+    private sealed class SearchRow : Layout
+    {
+        private readonly MaterialAppBarScrollBehavior? _behavior;
+
+        internal SearchRow(Node row, MaterialAppBarScrollBehavior? behavior)
+        {
+            _behavior = behavior is { IsPinned: false } ? behavior : null;
+            AddChild(row);
+            ClipsContent = true;
+            if (_behavior is { } moving)
+                Binding<float>.Start(this, () => moving.HeightOffset, static (node, _) => ((SearchRow)node).InvalidateLayout());
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            if (children.Count == 0)
+                return default;
+            Size row = children[0].Measure(new Constraints(constraints.MinWidth, constraints.MaxWidth, 0, float.PositiveInfinity));
+            if (_behavior is null)
+            {
+                children[0].Place(0, 0);
+                return row;
+            }
+
+            // Source: SearchBar.kt, EnterAlwaysSearchBarScrollBehavior.searchBarScrollBehaviorModifier:
+            // `scrollOffsetLimit = -size.height`, `scrolledHeight = (placeable.height + scrollOffset).coerceAtLeast(0)`
+            // and `placeable.placeWithLayer(0, scrollOffset)`.
+            _behavior.SetHeightOffsetLimit(-row.Height);
+            float offset = _behavior.HeightOffset;
+            children[0].Place(0, offset);
+            return new Size(row.Width, MathF.Max(0, row.Height + offset));
+        }
     }
 
     // Source: AppBar.kt, MediumFlexibleTopAppBar and LargeFlexibleTopAppBar: the title and subtitle fonts are

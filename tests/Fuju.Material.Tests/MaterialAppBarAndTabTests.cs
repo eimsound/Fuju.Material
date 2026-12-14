@@ -157,6 +157,50 @@ public sealed class MaterialAppBarAndTabTests
     }
 
     [TestMethod]
+    public void ASearchAppBarCentresItsBarBetweenTheReferenceWidthsWithItsPadding()
+    {
+        Node? shortBar = null, wideBar = null, narrowBar = null;
+        using UITest ui = UITest.Mount(() => Column(
+                MaterialUI.SearchAppBar(shortBar = Stack().Height(56), accessibleName: "Short"),
+                MaterialUI.SearchAppBar(wideBar = Stack().Width(2000).Height(56).TestId("wide"), accessibleName: "Wide"),
+                MaterialUI.SearchAppBar(narrowBar = Stack().Height(56).TestId("narrow"), Stack().Width(48).Height(48),
+                    Stack().Width(48).Height(48), "Narrow").Width(300))
+            .Width(1000), new Size(1000, 400));
+        Rect wide = UITest.BoundsOf(wideBar!);
+        Rect wideRow = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Toolbar, "Wide").Node!);
+        Assert.AreEqual(64f, wideRow.Height, "a 56 bar with 4 above and below");
+        Assert.AreEqual(720f, wide.Width, "SearchBarMaxWidth caps a bar that asks for more");
+        // Source: SearchBar.kt, InputField: sizeIn(minWidth = SearchBarMinWidth), and no fillMaxWidth.
+        Assert.AreEqual(360f, UITest.BoundsOf(shortBar!).Width, "SearchBarMinWidth holds a bar that asks for less");
+        Assert.AreEqual(wideRow.X + ((wideRow.Width - 720f) / 2), wide.X, 0.5f, "centred in the weighted box");
+        Assert.AreEqual(4f, wide.Y - wideRow.Y, 0.5f);
+
+        Rect narrow = UITest.BoundsOf(narrowBar!);
+        Rect narrowRow = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Toolbar, "Narrow").Node!);
+        // 300 less a 48 icon 4 from each end leaves 196, less 8 at each side of the bar.
+        Assert.AreEqual(180f, narrow.Width, 0.5f, "the minimum width gives way to the room there is");
+        Assert.AreEqual(narrowRow.X + 4 + 48 + 8, narrow.X, 0.5f);
+    }
+
+    [TestMethod]
+    public void AnEnterAlwaysSearchAppBarLeavesWithTheScrollAndReturnsAsSoonAsItTurns()
+    {
+        var behavior = MaterialAppBarScrollBehavior.EnterAlways();
+        (Node bar, ScrollViewNode scroll) = BarOverList(null,
+            b => MaterialUI.SearchAppBar(Stack().Height(56), scrollBehavior: b), behavior, out Func<Node> build);
+        using UITest ui = UITest.Mount(build, new Size(400, 360));
+        Assert.AreEqual(64f, UITest.BoundsOf(bar).Height);
+        Assert.AreEqual(-64f, behavior.HeightOffsetLimit, "searchBarScrollBehaviorModifier: the limit is minus the height");
+
+        ui.Scroll(scroll, 0, 24);
+        Assert.AreEqual(40f, UITest.BoundsOf(bar).Height, 0.5f, "the bar is as tall as what has not scrolled away");
+        ui.Scroll(scroll, 0, 100);
+        Assert.AreEqual(0f, UITest.BoundsOf(bar).Height, 0.5f);
+        ui.Scroll(scroll, 0, -64);
+        Assert.AreEqual(64f, UITest.BoundsOf(bar).Height, 0.5f);
+    }
+
+    [TestMethod]
     public void APinnedBarKeepsItsHeightAndTakesTheScrolledColourOnceContentIsUnderIt()
     {
         var behavior = MaterialAppBarScrollBehavior.Pinned();

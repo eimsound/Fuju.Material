@@ -62,8 +62,9 @@ public static class MaterialSearchBarDefaults
     public const float MinWidth = 360;
 
     /// <summary>
-    /// The widest a search bar gets by itself in the reference, from SearchBar.kt's SearchBarMaxWidth. Ours: unused, since
-    /// a bar here does not widen with its text; one given a width takes it, as in the reference.
+    /// The widest a search bar gets in a search app bar, from SearchBar.kt's SearchBarMaxWidth, which
+    /// AppBarWithSearchImpl applies with <c>widthIn</c>. Elsewhere a bar here does not widen with its text; one given a
+    /// width takes it, as in the reference.
     /// </summary>
     public const float MaxWidth = 720;
 
