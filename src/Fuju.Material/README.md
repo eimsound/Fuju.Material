@@ -123,3 +123,9 @@ core flyout as radio rows. The docked search dropdown scrolls long result lists,
 fades at a fixed popup size. While the dropdown is open, clicking the clear button first dismisses the dropdown and
 then clears the field on a second click. Button groups lay the supplied actions out inline;
 `StandardWithOverflow` places the actions that do not fit behind a trailing menu trigger. Flexible app bars move the same title node between the expanded and compact rows.
+
+Not yet done, left open from the parity review: a FAB menu's toggle has only the 56 px size (Compose also has medium
+80 and large 96 toggles that shrink to the close button), mixes its colours in sRGB where Compose's `lerp(Color)` mixes
+in Oklab, and its items still take the wheel while the menu closes; the time picker's dial numbers are not focusable
+one by one and do not carry Compose's per-number accessible names; a search app bar's own search bar keeps its
+container colour when content scrolls under it, where Compose switches it to surface-container-highest.
