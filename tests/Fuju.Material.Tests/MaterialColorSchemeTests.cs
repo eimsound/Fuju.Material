@@ -305,4 +305,26 @@ public sealed class MaterialColorSchemeTests
             Assert.AreEqual(expected, theme.Get(MaterialCoreColors.ForegroundDisabled));
         }
     }
+
+    [TestMethod]
+    public void TheTextSelectionIsPrimaryAtFortyPercentWithOnSurfaceTextInEveryMaterialTheme()
+    {
+        // Source: MaterialTheme.kt, rememberTextSelectionColors: backgroundColor = primary.copy(alpha =
+        // TextSelectionBackgroundOpacity), 0.4. Compose leaves the selected text in its own colour; the core repaints it
+        // in one colour, which is on-surface here.
+        Assert.AreEqual(0.4f, MaterialCoreColors.SelectionBackgroundOpacity);
+        foreach (Theme theme in new[]
+        {
+            MaterialTheme.Light, MaterialTheme.Dark,
+            MaterialTheme.Dynamic(Color.Hex(0x386A20), ThemeVariant.Light),
+            MaterialTheme.Expressive(Color.Hex(0x386A20), ThemeVariant.Dark),
+            MaterialTheme.With(MaterialColorScheme.Light(primary: Color.Hex(0x006A60))),
+        })
+        {
+            Color expected = theme.Get(MaterialColors.Primary).WithAlpha(0.4f);
+            Assert.AreEqual(expected, theme.Get(ThemeColors.SelectionBackground));
+            Assert.AreEqual(expected, theme.Get(MaterialCoreColors.SelectionBackground));
+            Assert.AreEqual(theme.Get(MaterialColors.OnSurface), theme.Get(ThemeColors.SelectionForeground));
+        }
+    }
 }

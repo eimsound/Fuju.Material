@@ -771,7 +771,8 @@ public sealed class MaterialTextFieldTests
         ui.Type("ab");
         field.Editor.SelectAll();
         ui.RunUntilIdle();
-        Assert.IsTrue(HasQuad(ui, generated.Get(MaterialColors.Primary)), "the core selection follows the generated Primary role");
+        // Source: MaterialTheme.kt, rememberTextSelectionColors: the selection is primary at 0.4.
+        Assert.IsTrue(HasQuad(ui, generated.Get(MaterialColors.Primary).WithAlpha(0.4f)), "the core selection follows the generated Primary role");
     }
 
     [TestMethod]

@@ -168,7 +168,9 @@ public static class MaterialTheme
             .Set(MaterialColors.SurfaceContainerHigh, scheme.SurfaceContainerHigh)
             .Set(MaterialColors.SurfaceContainerHighest, scheme.SurfaceContainerHighest)
             // The core's disabled text is the scheme's on-surface at 0.38; an alias cannot carry the alpha.
-            .Set(MaterialCoreColors.ForegroundDisabled, scheme.OnSurface.WithAlpha(MaterialStateLayer.Disabled)))
+            .Set(MaterialCoreColors.ForegroundDisabled, scheme.OnSurface.WithAlpha(MaterialStateLayer.Disabled))
+            // Source: MaterialTheme.kt, rememberTextSelectionColors(colorScheme): the scheme's primary at 0.4.
+            .Set(MaterialCoreColors.SelectionBackground, scheme.Primary.WithAlpha(MaterialCoreColors.SelectionBackgroundOpacity)))
             .With(MaterialDesign.SetCoreTokens);
     }
 

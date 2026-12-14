@@ -31,10 +31,33 @@ public static class MaterialCoreColors
     public static readonly ColorToken FocusOuter = ColorToken.DefineAlias(MaterialColors.Secondary, HighContrastRole.WindowText);
     /// <summary>The inner focus ring.</summary>
     public static readonly ColorToken FocusInner = ColorToken.DefineAlias(MaterialColors.OnSecondary, HighContrastRole.Window);
-    /// <summary>The selected-text fill.</summary>
-    public static readonly ColorToken SelectionBackground = ColorToken.DefineAlias(MaterialColors.Primary, HighContrastRole.Highlight);
-    /// <summary>The selected-text foreground.</summary>
-    public static readonly ColorToken SelectionForeground = ColorToken.DefineAlias(MaterialColors.OnPrimary, HighContrastRole.HighlightText);
+    /// <summary>
+    /// How opaque the selected-text fill is: 0.4, Compose's <c>TextSelectionBackgroundOpacity</c>.
+    /// </summary>
+    // Source: MaterialTheme.kt, TextSelectionBackgroundOpacity.
+    public const float SelectionBackgroundOpacity = 0.4f;
+    /// <summary>
+    /// The selected-text fill: primary at <see cref="SelectionBackgroundOpacity"/>. The core draws the selection handles
+    /// in the same colour made opaque, which is Compose's handle colour, primary.
+    /// </summary>
+    /// <remarks>
+    /// Ours: a Fuju alias cannot carry an alpha, so this is a colour of its own: the baseline scheme's primary at 0.4
+    /// here, and each scheme's own primary at 0.4 in the themes <see cref="MaterialTheme"/> makes. A subtree that sets
+    /// <see cref="MaterialColors.Primary"/> alone, without making a theme from a scheme, keeps the selection colour of
+    /// the theme around it.
+    /// </remarks>
+    // Source: MaterialTheme.kt, rememberTextSelectionColors: handleColor = colorScheme.primary and backgroundColor =
+    // primary.copy(alpha = TextSelectionBackgroundOpacity); ColorLightTokens.Primary and ColorDarkTokens.Primary.
+    public static readonly ColorToken SelectionBackground = ColorToken.Define(
+        Color.Hex(0x6750A4).WithAlpha(SelectionBackgroundOpacity),
+        Color.Hex(0xD0BCFF).WithAlpha(SelectionBackgroundOpacity),
+        HighContrastRole.Highlight);
+    /// <summary>The selected-text foreground: on-surface, the colour of a text field's input text.</summary>
+    // Ours: Compose leaves selected text in its own colour over the translucent fill. Fuju's core repaints selected
+    // text in one theme colour, so this is the role body text and a field's input text have (TextFieldDefaults.kt,
+    // focusedTextColor = FilledTextFieldTokens.FocusInputColor, on-surface): on-primary would not be legible over
+    // primary at 0.4.
+    public static readonly ColorToken SelectionForeground = ColorToken.DefineAlias(MaterialColors.OnSurface, HighContrastRole.HighlightText);
     /// <summary>Core popup surfaces use Material's surface container.</summary>
     public static readonly ColorToken Surface = ColorToken.DefineAlias(MaterialColors.SurfaceContainer, HighContrastRole.Window);
     /// <summary>Core popup borders use Material's outline variant.</summary>
