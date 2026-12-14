@@ -50,7 +50,9 @@ public class MaterialDesign : Design
         theme.Set(ThemeMetrics.CornerRadius, 8)
             .Set(ThemeTextStyles.Default, new TextStyle(FontFamily.System, 16, 24))
             .Set(ThemeTextStyles.Small, new TextStyle(FontFamily.System, 12, 16))
-            .Set(ThemeElevation.Popup, variant == ThemeVariant.HighContrast ? default : Elevation.ForDepth(3, variant == ThemeVariant.Dark));
+            // Ours: a core flyout, which Compose has not, casts the shadow a menu does (MenuDefaults.ShadowElevation,
+            // ElevationTokens.Level2), and none in a high-contrast theme.
+            .Set(ThemeElevation.Popup, variant == ThemeVariant.HighContrast ? default : MaterialElevation.Level2Shadow);
     }
 
     internal static void SetCoreTokens(ThemeBuilder theme) => theme

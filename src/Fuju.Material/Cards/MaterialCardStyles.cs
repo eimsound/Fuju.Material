@@ -21,12 +21,8 @@ internal static class MaterialCardStyles
 
     // Source: the levels are ElevatedCardTokens Level1 and Level2 at the pinned revision above. Ours: Fuju's shadow
     // primitive uses two soft layers to approximate the platform shadow at those sourced elevations.
-    private static readonly Elevation Level1 = new(
-        new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), // Ours: the shadow's ambient opacity.
-        new Shadow(1, 3, new Color(0, 0, 0, 0.15f))); // Ours: the shadow's directional opacity.
-    private static readonly Elevation Level2 = new(
-        new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), // Ours: the shadow's ambient opacity.
-        new Shadow(2, 6, new Color(0, 0, 0, 0.15f))); // Ours: the shadow's directional opacity.
+    private static readonly Elevation Level1 = MaterialElevation.Level1Shadow;
+    private static readonly Elevation Level2 = MaterialElevation.Level2Shadow;
     private static readonly Elevation NoElevation = default;
 
     // Source: androidx.compose.material3 1.5.0, internal/Elevation.kt: 120 ms incoming FastOutSlowIn, 150 ms outgoing.

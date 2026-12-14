@@ -476,7 +476,7 @@ public sealed class MaterialFabTests
             new Size(140, 130));
         ui.RunUntilIdle();
         // Below the circle's lowest point, and under its square's corner, which a box's shadow would darken.
-        int below() => ui.Capture()[(int)(fab.Bounds.X + 28), (int)(fab.Bounds.Bottom + 2)].R;
+        int below() => ui.Capture()[(int)(fab.Bounds.X + 28), (int)(fab.Bounds.Bottom + 4)].R;
         int rest = below();
         Assert.IsTrue(rest < ui.Capture()[1, 1].R - 4, "the FAB casts a shadow at rest");
         Assert.IsFalse(Painted(ui.Capture(), fab, 54, 57), "of its circle, not of its square");

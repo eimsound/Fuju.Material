@@ -104,13 +104,9 @@ public static class MaterialIconButtonStyles
         }
         if (variant == MaterialButtonVariant.Elevated)
         {
-            // Source: ElevatedButtonTokens level 1, hovered level 2, pressed level 1. Ours: desktop two-layer shadow approximation.
-            Elevation level1 = new(
-                new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), // Ours: desktop shadow layers approximate token level 1.
-                new Shadow(1, 3, new Color(0, 0, 0, 0.15f))); // Ours: as above.
-            Elevation level2 = new(
-                new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), // Ours: desktop shadow layers approximate token level 2.
-                new Shadow(2, 6, new Color(0, 0, 0, 0.15f))); // Ours: as above.
+            // Source: ElevatedButtonTokens level 1, hovered level 2, pressed level 1, in MaterialElevation's shadows.
+            Elevation level1 = MaterialElevation.Level1Shadow;
+            Elevation level2 = MaterialElevation.Level2Shadow;
             style.Shadow(level1)
                 .Transition(StyleProperties.Shadow, ElevationOut)
                 .Hover(s => s.Shadow(level2).Transition(StyleProperties.Shadow, ElevationIn))

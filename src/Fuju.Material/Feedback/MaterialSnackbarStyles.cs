@@ -19,8 +19,8 @@ public static class MaterialSnackbarStyles
     private static Style BuildSurface()
     {
         // Source: Snackbar.kt, Snackbar: shadowElevation = SnackbarTokens.ContainerElevation, ElevationTokens.Level3
-        // (6 dp). Ours: the shadow that stands for 6 dp is the package's, the one a resting FAB casts at the same level.
-        Elevation shadow = MaterialFabStyles.Level3;
+        // (6 dp), in MaterialElevation's shadow for the level.
+        Elevation shadow = MaterialElevation.Level3Shadow;
         var style = new Style().Shadow(shadow);
         style.Freeze();
         return style;

@@ -15,15 +15,13 @@ public static class MaterialFabStyles
     private static readonly Motion ElevationOut =
         Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0, 0.60f, 1)); // Source: internal/Elevation.kt, DefaultOutgoingSpec.
 
-    /// <summary>The level-3 shadow (6 dp) a resting FAB casts.</summary>
-    public static readonly Elevation Level3 = new(
-        new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), // Ours: ambient shadow opacity for Fuju's two-layer approximation.
-        new Shadow(2, 6, new Color(0, 0, 0, 0.15f))); // Ours: directional shadow opacity for Fuju's approximation.
+    /// <summary>The level-3 shadow (6 dp) a resting, focused or pressed FAB casts: <see cref="MaterialElevation.Level3Shadow"/>.</summary>
+    // Source: FabPrimaryContainerTokens.ContainerElevation, FocusedContainerElevation and PressedContainerElevation.
+    public static readonly Elevation Level3 = MaterialElevation.Level3Shadow;
 
-    /// <summary>The level-4 shadow (8 dp) a pressed or hovered FAB casts.</summary>
-    public static readonly Elevation Level4 = new(
-        new Shadow(0, 3, new Color(0, 0, 0, 0.30f)), // Ours: ambient shadow opacity for Fuju's two-layer approximation.
-        new Shadow(3, 8, new Color(0, 0, 0, 0.15f))); // Ours: directional shadow opacity for Fuju's approximation.
+    /// <summary>The level-4 shadow (8 dp) a hovered FAB casts: <see cref="MaterialElevation.Level4Shadow"/>.</summary>
+    // Source: FabPrimaryContainerTokens.HoveredContainerElevation.
+    public static readonly Elevation Level4 = MaterialElevation.Level4Shadow;
 
     /// <summary>The content role of a preset: on its container.</summary>
     public static Fuju.Theming.ColorToken ContentFor(MaterialFab.ColorPreset preset) => preset switch

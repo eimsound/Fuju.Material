@@ -35,19 +35,11 @@ public static class MaterialFloatingToolbar
     /// <summary>How far the content scrolls before a bound toolbar collapses or expands.</summary>
     public const float ScrollDistanceThreshold = 40; // Source: FloatingToolbar.kt, FloatingToolbarDefaults.ScrollDistanceThreshold.
 
-    // Ours: Compose hands an elevation level to the platform's shadow; Fuju draws two blurred copies of the shape, so the
-    // levels are described as an ambient shadow of 30 % black and a directional one of 15 % black, as the package's
-    // buttons describe theirs. Raster parity with a real capture is not claimed.
-    private static readonly Elevation Level1 = new(
-        new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), // Ours: the ambient shadow of the two-layer approximation.
-        new Shadow(1, 3, new Color(0, 0, 0, 0.15f))); // Ours: the directional shadow of the two-layer approximation.
-    private static readonly Elevation Level2 = new(
-        new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), // Ours: the ambient shadow of the two-layer approximation.
-        new Shadow(2, 5, new Color(0, 0, 0, 0.15f))); // Ours: the directional shadow of the two-layer approximation.
-
-    // Ours: level 3 is the shadow the package's FABs rest at (MaterialFabStyles.Level3), so that a hovered toolbar FAB
-    // and a resting FAB, both at 6 dp in Compose, look the same.
-    private static readonly Elevation Level3 = MaterialFabStyles.Level3;
+    // The shadow of each level is MaterialElevation's, the package's one table, so that a hovered toolbar FAB and a
+    // resting FAB, both at 6 dp in Compose, cast the same shadow.
+    private static readonly Elevation Level1 = MaterialElevation.Level1Shadow;
+    private static readonly Elevation Level2 = MaterialElevation.Level2Shadow;
+    private static readonly Elevation Level3 = MaterialElevation.Level3Shadow;
 
     // Source: FloatingToolbar.kt, HorizontalFloatingToolbar with a FAB: `expandedShadowElevation =
     // ContainerExpandedElevationWithFab` (ElevationTokens.Level1) and `collapsedShadowElevation =

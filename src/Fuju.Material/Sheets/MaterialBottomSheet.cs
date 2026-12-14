@@ -15,12 +15,8 @@ public static class MaterialBottomSheet
     // Source: BottomSheetScaffold.kt, BottomSheetScaffold: sheetShadowElevation = BottomSheetDefaults.Elevation, which is
     // SheetBottomTokens.DockedModalContainerElevation, ElevationTokens.Level1 (1 dp). A modal bottom sheet has none:
     // ModalBottomSheet passes no shadow elevation and BottomSheet's default is 0.dp.
-    // Ours: the two layers that stand for Level1 are the package's own, the pair MaterialCardStyles gives an elevated
-    // card at the same level; Elevation.ForDepth, the core's recipe, casts nothing this shallow.
-    private static readonly Elevation s_level1 = new(
-        new Shadow(0, 2, new Color(0, 0, 0, 0.30f)),
-        new Shadow(1, 3, new Color(0, 0, 0, 0.15f)));
-    private static readonly ElevationToken s_standardElevation = ElevationToken.Define(s_level1, s_level1, default);
+    // The shadow is MaterialElevation's for the level, and none in a high-contrast theme.
+    private static readonly ElevationToken s_standardElevation = MaterialElevation.Level1Popup;
 
     /// <summary>Creates a standard bottom sheet over the bottom edge of the caller's content.</summary>
     /// <param name="content">The page the sheet rises over.</param>

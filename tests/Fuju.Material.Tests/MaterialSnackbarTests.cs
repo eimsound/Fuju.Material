@@ -293,6 +293,6 @@ public sealed class MaterialSnackbarTests
         float sigma = 0;
         foreach (ShadowPrimitive shadow in ui.Scene.Shadows)
             sigma = MathF.Max(sigma, shadow.Sigma);
-        Assert.AreEqual(2f, sigma, 0.01f, "the 6 px blur of the package's level 3 shadow, not level 1's 3 px");
+        Assert.AreEqual(3.5f, sigma, 0.01f, "the 10.5 px blur of the package's level 3 shadow (MaterialElevation), not level 2's 6 px");
     }
 }

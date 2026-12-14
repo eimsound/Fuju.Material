@@ -23,16 +23,10 @@ internal static class MaterialChipStyles
     // FilterChipTokens.FlatDisabledSelectedContainerOpacity and InputChipTokens.DisabledSelectedContainerOpacity.
     internal const float DisabledContainerOpacity = 0.12f;
 
-    // Ours: Compose elevation is handed to the mobile platform shadow. Fuju draws two desktop shadow layers.
-    private static readonly Elevation Level0 = new(
-        new Shadow(0, 0, Color.Transparent),
-        new Shadow(0, 0, Color.Transparent));
-    private static readonly Elevation Level1 = new(
-        new Shadow(0, 2, new Color(0, 0, 0, 0.30f)), // Ours: desktop shadow approximation of ElevationTokens.Level1.
-        new Shadow(1, 3, new Color(0, 0, 0, 0.15f))); // Ours: as above.
-    private static readonly Elevation Level2 = new(
-        new Shadow(0, 3, new Color(0, 0, 0, 0.30f)), // Ours: desktop shadow approximation of ElevationTokens.Level2.
-        new Shadow(2, 6, new Color(0, 0, 0, 0.15f))); // Ours: as above.
+    // The shadow of each level is MaterialElevation's, the package's one table.
+    private static readonly Elevation Level0 = default;
+    private static readonly Elevation Level1 = MaterialElevation.Level1Shadow;
+    private static readonly Elevation Level2 = MaterialElevation.Level2Shadow;
 
     // Source: each flat chip token file's disabled outline, the on-surface role at 0.12.
     // Ours: a colour token cannot carry a role at an opacity, so the outline is the baseline scheme's on-surface and

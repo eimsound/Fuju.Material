@@ -9,6 +9,6 @@ public static class MaterialFabMenuStyles
     /// <summary>The style of the menu's toggle button: the floating button's level-3 shadow in every state.</summary>
     // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButton: shadowElevation is FabShadowElevation
     // (FabPrimaryContainerTokens.ContainerElevation, Level3) and no interaction changes it.
-    public static Style Toggle => s_toggle ??= MaterialStyle.Freeze(new Style().Shadow(MaterialFabStyles.Level3)
+    public static Style Toggle => s_toggle ??= MaterialStyle.Freeze(new Style().Shadow(MaterialElevation.Level3Shadow)
         .FocusVisible(static s => s.FocusVisual()));
 }

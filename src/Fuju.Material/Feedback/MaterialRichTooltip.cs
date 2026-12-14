@@ -436,9 +436,6 @@ public static class MaterialRichTooltip
     internal const float InitialScale = 0.8f;
 
     // Source: Tooltip.kt, RichTooltip: shadowElevation = RichTooltipTokens.ContainerElevation, ElevationTokens.Level2
-    // (3 dp). Ours: the shadow that stands for 3 dp is the package's, the one an elevated card casts at the same level.
-    private static readonly Elevation Level2 = new(
-        new Shadow(0, 2, new Color(0, 0, 0, 0.30f)),
-        new Shadow(2, 6, new Color(0, 0, 0, 0.15f)));
-    private static readonly ElevationToken ContainerElevation = ElevationToken.Define(Level2, Level2, default);
+    // (3 dp), in MaterialElevation's shadow for the level, and none in a high-contrast theme.
+    private static readonly ElevationToken ContainerElevation = MaterialElevation.Level2Popup;
 }

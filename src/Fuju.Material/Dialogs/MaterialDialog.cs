@@ -14,7 +14,7 @@ public static class MaterialDialog
 {
     // Source: DialogTokens.ContainerElevation: ElevationTokens.Level3 (6 dp). Ours: AlertDialogContent passes its Surface
     // no shadow elevation, because the platform's dialog window casts the shadow; here the surface casts it.
-    internal static readonly ElevationToken ContainerElevation = ElevationToken.Define(Elevation.ForDepth(6, false), Elevation.ForDepth(6, true), default);
+    internal static readonly ElevationToken ContainerElevation = MaterialElevation.Level3Popup;
     /// <summary>Shows a basic dialog with caller-built content and actions. The confirmation action receives initial focus by default.</summary>
     internal static MaterialDialogSession Show(WindowHost host, string title, Node content, Node confirmButton,
         Node? dismissButton = null, Node? icon = null, Node? initialFocus = null,

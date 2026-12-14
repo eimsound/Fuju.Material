@@ -41,17 +41,10 @@ public static class MaterialButtonStyles
     private static readonly Motion ElevationOut =
         Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0.00f, 0.60f, 1.00f)); // Source: internal/Elevation.kt, DefaultOutgoingSpec and OutgoingSpecEasing.
 
-    // Ours: Compose hands an elevation level (1 or 3 logical pixels) to the platform's shadow. Fuju's shadow primitive
-    // draws two blurred copies of the shape, so the two-layer shadow Material shows on the desktop is described here:
-    // a soft ambient shadow of 30 % black and a directional one of 15 % black, offset and blurred by the level's
-    // depth. Raster parity with a real capture is not claimed.
-    private static readonly Elevation Level1 = new(
-        new Shadow(0, 2, Black(0.30f)),
-        new Shadow(1, 3, Black(0.15f)));
+    // The shadow of each level is MaterialElevation's, the package's one table.
+    private static readonly Elevation Level1 = MaterialElevation.Level1Shadow;
 
-    private static readonly Elevation Level2 = new(
-        new Shadow(0, 2, Black(0.30f)),
-        new Shadow(2, 6, Black(0.15f)));
+    private static readonly Elevation Level2 = MaterialElevation.Level2Shadow;
 
     private static readonly Elevation NoElevation = default;
 

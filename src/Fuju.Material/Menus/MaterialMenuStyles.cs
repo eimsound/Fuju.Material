@@ -35,12 +35,12 @@ internal static class MaterialMenuStyles
         MaterialMenuKind.Vibrant => s_vibrant ??= Group(MaterialColors.TertiaryContainer, MaterialColors.OnTertiaryContainer),
         // Source: MenuDefaults.containerColor (MenuTokens.ContainerColor, SurfaceContainer), MenuDefaults.shape
         // (MenuTokens.ContainerShape, CornerExtraSmall), MenuDefaults.ShadowElevation (MenuTokens.ContainerElevation,
-        // Level2, which MaterialDesign sets ThemeElevation.Popup to) and DropdownMenu's border = null.
+        // Level2, in MaterialElevation's shadow for the level) and DropdownMenu's border = null.
         _ => s_classic ??= Freeze(new Style()
             .Background(MaterialColors.SurfaceContainer)
             .Foreground(MaterialColors.OnSurface)
             .CornerRadius(MaterialCorners.ExtraSmall)
-            .Elevation(ThemeElevation.Popup)),
+            .Elevation(MaterialElevation.Level2Popup)),
     };
 
     /// <summary>
@@ -117,7 +117,7 @@ internal static class MaterialMenuStyles
         .Background(container)
         .Foreground(content)
         .CornerRadius(MaterialCorners.Large)
-        .Elevation(ThemeElevation.Popup)
+        .Elevation(MaterialElevation.Level2Popup)
         // Source: Menu.kt DropdownMenuGroup, morphSpec = FastSpatial.
         .Transition(StyleProperties.CornerRadii, MaterialMotion.SpatialFast)
         // The hover layer changes nothing: it has the core track the pointer over the group, which the group's shape follows.
