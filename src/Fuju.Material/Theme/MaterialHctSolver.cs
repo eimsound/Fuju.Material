@@ -1,13 +1,14 @@
-// The values transcribed here are from material-color-utilities, Copyright 2021 Google LLC,
-// licensed under the Apache License 2.0.
-
-
+// A C# port of material-color-utilities (https://github.com/material-foundation/material-color-utilities) at commit
+// dd62982dfdefdfc9232ce8d76e122fb1c6d188ae: java/hct/HctSolver.java. Copyright 2021 Google LLC, licensed under the
+// Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). This file is a modified translation of
+// that source, not the original: the code is translated to C# ; its constant tables are in MaterialColorData.
 
 namespace Fuju.Material;
 
 /// <summary>Solves the HCT equation for a tone, hue and chroma.</summary>
 internal static class MaterialHctSolver
 {
+    // Source: java/hct/HctSolver.java, HctSolver: every function below is the function of the same name there.
     private static readonly double[] CriticalPlanes = MaterialColorData.CriticalPlanes;
 
     private static double SanitizeRadians(double angle) => (angle + (Math.PI * 8)) % (Math.PI * 2);

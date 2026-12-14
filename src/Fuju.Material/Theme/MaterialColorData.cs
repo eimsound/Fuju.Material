@@ -1,11 +1,16 @@
-// The values transcribed here are from material-color-utilities, Copyright 2021 Google LLC,
-// licensed under the Apache License 2.0.
+// A C# port of material-color-utilities (https://github.com/material-foundation/material-color-utilities) at commit
+// dd62982dfdefdfc9232ce8d76e122fb1c6d188ae: java/hct/HctSolver.java, java/hct/Cam16.java and
+// java/utils/ColorUtils.java. Copyright 2021 Google LLC, licensed under the Apache License, Version 2.0
+// (http://www.apache.org/licenses/LICENSE-2.0). This file is a modified translation of that source, not the original:
+// the constant tables are gathered in one class.
 
 namespace Fuju.Material;
 
 /// <summary>The constant matrices and planes of the HCT/CAM16 solver.</summary>
 internal static class MaterialColorData
 {
+    // Source: java/hct/HctSolver.java, SCALED_DISCOUNT_FROM_LINRGB, LINRGB_FROM_SCALED_DISCOUNT, Y_FROM_LINRGB and
+    // CRITICAL_PLANES; java/hct/Cam16.java, XYZ_TO_CAM16RGB; java/utils/ColorUtils.java, SRGB_TO_XYZ and WHITE_POINT_D65.
     internal static readonly double[][] ScaledDiscountFromLinrgb =
     [
         [0.001200833568784504, 0.002389694492170889, 0.0002795742885861124],

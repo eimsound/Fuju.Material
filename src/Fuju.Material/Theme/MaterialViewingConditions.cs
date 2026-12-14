@@ -1,13 +1,14 @@
-// The values transcribed here are from material-color-utilities, Copyright 2021 Google LLC,
-// licensed under the Apache License 2.0.
-
-
+// A C# port of material-color-utilities (https://github.com/material-foundation/material-color-utilities) at commit
+// dd62982dfdefdfc9232ce8d76e122fb1c6d188ae: java/hct/ViewingConditions.java. Copyright 2021 Google LLC, licensed
+// under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). This file is a modified
+// translation of that source, not the original: the code is translated to C#.
 
 namespace Fuju.Material;
 
 /// <summary>The viewing conditions CAM16 and HCT use.</summary>
 internal sealed class MaterialViewingConditions
 {
+    // Source: java/hct/ViewingConditions.java, ViewingConditions (make, defaultWithBackgroundLstar, DEFAULT).
     private MaterialViewingConditions(
         double n, double aw, double nbb, double ncb, double c, double nc, double[] rgbD, double fl, double flRoot, double z)
     {

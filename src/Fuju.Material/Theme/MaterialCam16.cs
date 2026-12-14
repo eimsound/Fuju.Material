@@ -1,13 +1,15 @@
-// The values transcribed here are from material-color-utilities, Copyright 2021 Google LLC,
-// licensed under the Apache License 2.0.
-
-
+// A C# port of material-color-utilities (https://github.com/material-foundation/material-color-utilities) at commit
+// dd62982dfdefdfc9232ce8d76e122fb1c6d188ae: java/hct/Cam16.java. Copyright 2021 Google LLC, licensed under the Apache
+// License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). This file is a modified translation of that
+// source, not the original: it keeps the hue and chroma of Cam16.fromIntInViewingConditions and leaves the other
+// correlates out.
 
 namespace Fuju.Material;
 
 /// <summary>The hue and chroma CAM16 finds in a colour.</summary>
 internal sealed class MaterialCam16
 {
+    // Source: java/hct/Cam16.java, Cam16.fromInt and Cam16.fromIntInViewingConditions.
     internal static readonly double[][] XyzToCam16Rgb = MaterialColorData.XyzToCam16Rgb;
 
     private MaterialCam16(double hue, double chroma)

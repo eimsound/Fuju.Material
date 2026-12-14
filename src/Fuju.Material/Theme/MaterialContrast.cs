@@ -1,14 +1,14 @@
-// The values transcribed here are from material-color-utilities, Copyright 2025 Google LLC, and the
-// androidx.compose.material3 colour scheme, Copyright (C) 2021 The Android Open Source Project, both
-// licensed under the Apache License 2.0.
-
-
+// A C# port of material-color-utilities (https://github.com/material-foundation/material-color-utilities) at commit
+// dd62982dfdefdfc9232ce8d76e122fb1c6d188ae: java/contrast/Contrast.java. Copyright 2022 Google LLC, licensed under
+// the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). This file is a modified translation
+// of that source, not the original: the code is translated to C#.
 
 namespace Fuju.Material;
 
 /// <summary>Contrast ratios and the tones that reach them.</summary>
 internal static class MaterialContrast
 {
+    // Source: java/contrast/Contrast.java, Contrast (ratioOfYs, ratioOfTones, lighter, lighterUnsafe, darker, darkerUnsafe).
     private const double RatioEpsilon = 0.04;
     private const double GamutMapTolerance = 0.4;
 

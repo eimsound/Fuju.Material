@@ -1,11 +1,14 @@
-// The values transcribed here are from material-color-utilities, Copyright 2021 Google LLC,
-// licensed under the Apache License 2.0.
+// A C# port of material-color-utilities (https://github.com/material-foundation/material-color-utilities) at commit
+// dd62982dfdefdfc9232ce8d76e122fb1c6d188ae: java/hct/Hct.java. Copyright 2021 Google LLC, licensed under the Apache
+// License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). This file is a modified translation of that
+// source, not the original: the colour is immutable and the setters are left out.
 
 namespace Fuju.Material;
 
 /// <summary>HCT: CAM16 hue and chroma with L* as tone.</summary>
 internal sealed class MaterialHct
 {
+    // Source: java/hct/Hct.java, Hct (from, fromInt, toInt, isYellow, isCyan).
     private MaterialHct(int argb)
     {
         Argb = argb;

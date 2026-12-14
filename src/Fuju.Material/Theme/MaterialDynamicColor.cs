@@ -1,12 +1,17 @@
-// The values transcribed here are from material-color-utilities, Copyright 2025 Google LLC, and the
-// androidx.compose.material3 colour scheme, Copyright (C) 2021 The Android Open Source Project, both
-// licensed under the Apache License 2.0.
+// A C# port of material-color-utilities (https://github.com/material-foundation/material-color-utilities) at commit
+// dd62982dfdefdfc9232ce8d76e122fb1c6d188ae: java/dynamiccolor/DynamicColor.java and
+// java/dynamiccolor/ColorSpec2025.java. Copyright 2022 and 2025 Google LLC, licensed under the Apache License,
+// Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). This file is a modified translation of that source, not
+// the original: the colour computes its own tone and HCT with ColorSpec2025.getTone and getHct rather than through a
+// ColorSpec, and the builder is a constructor.
 
 namespace Fuju.Material;
 
 /// <summary>A Material role whose tone adjusts to contrast, a background and a delta pair.</summary>
 internal sealed class MaterialDynamicColor
 {
+    // Source: java/dynamiccolor/DynamicColor.java, DynamicColor (getArgb, foregroundTone, tonePrefersLightForeground,
+    // getInitialToneFromBackground); java/dynamiccolor/ColorSpec2025.java, ColorSpec2025.getHct and ColorSpec2025.getTone.
     private readonly Func<MaterialDynamicScheme, double> _tone;
 
     internal MaterialDynamicColor(

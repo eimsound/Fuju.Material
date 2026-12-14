@@ -1,11 +1,17 @@
-// The values transcribed here are from material-color-utilities, Copyright 2021 Google LLC,
-// licensed under the Apache License 2.0.
+// A C# port of material-color-utilities (https://github.com/material-foundation/material-color-utilities) at commit
+// dd62982dfdefdfc9232ce8d76e122fb1c6d188ae: java/utils/MathUtils.java and java/utils/ColorUtils.java. Copyright 2021
+// Google LLC, licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). This file
+// is a modified translation of that source, not the original: only the functions the HCT solver and the contrast code
+// call are kept, in one class.
 
 namespace Fuju.Material;
 
 /// <summary>The math and sRGB conversions of Material Color Utilities' HCT and contrast code.</summary>
 internal static class MaterialColorMath
 {
+    // Source: java/utils/MathUtils.java, MathUtils (signum, lerp, clampDouble, sanitizeDegreesDouble, matrixMultiply);
+    // java/utils/ColorUtils.java, ColorUtils (argbFromRgb, argbFromLinrgb, argbFromLstar, xyzFromArgb, lstarFromArgb,
+    // yFromLstar, lstarFromY, linearized, delinearized, whitePointD65, labF, labInvf).
     internal static int Signum(double value) => value < 0 ? -1 : value == 0 ? 0 : 1;
 
     internal static double Lerp(double start, double stop, double amount) =>

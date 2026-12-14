@@ -1,4 +1,10 @@
-
+// A C# port of material-color-utilities (https://github.com/material-foundation/material-color-utilities) at commit
+// dd62982dfdefdfc9232ce8d76e122fb1c6d188ae: java/dynamiccolor/DynamicScheme.java,
+// java/dynamiccolor/ColorSpec2025.java, java/scheme/SchemeExpressive.java and java/scheme/SchemeTonalSpot.java.
+// Copyright 2022 and 2025 Google LLC, licensed under the Apache License, Version 2.0
+// (http://www.apache.org/licenses/LICENSE-2.0). This file is a modified translation of that source, not the original:
+// the scheme holds the Platform.PHONE palettes of the EXPRESSIVE and TONAL_SPOT variants only, and clamps the
+// contrast level.
 
 namespace Fuju.Material;
 
@@ -8,6 +14,9 @@ namespace Fuju.Material;
 /// </summary>
 internal sealed class MaterialDynamicScheme
 {
+    // Source: java/dynamiccolor/DynamicScheme.java, DynamicScheme (getPiecewiseValue, getRotatedHue);
+    // java/dynamiccolor/ColorSpec2025.java, ColorSpec2025.getPrimaryPalette, getSecondaryPalette, getTertiaryPalette,
+    // getNeutralPalette, getNeutralVariantPalette and getErrorPalette.
     private MaterialDynamicScheme(
         MaterialDynamicVariant variant,
         MaterialHct source,

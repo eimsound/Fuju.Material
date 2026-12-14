@@ -1,14 +1,17 @@
-// The values transcribed here are from material-color-utilities, Copyright 2025 Google LLC, and the
-// androidx.compose.material3 colour scheme, Copyright (C) 2021 The Android Open Source Project, both
-// licensed under the Apache License 2.0.
-
-
+// A C# port of material-color-utilities (https://github.com/material-foundation/material-color-utilities) at commit
+// dd62982dfdefdfc9232ce8d76e122fb1c6d188ae: java/dynamiccolor/ColorSpec2025.java. Copyright 2025 Google LLC, licensed
+// under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). This file is a modified
+// translation of that source, not the original: only the Platform.PHONE branches of the EXPRESSIVE and TONAL_SPOT
+// variants are kept, and the builder calls are constructor arguments.
 
 namespace Fuju.Material;
 
 /// <summary>The SPEC_2025 role definitions for the phone platform, as the Expressive and TonalSpot variants take them.</summary>
 internal sealed class MaterialColorSpec2025
 {
+    // Source: java/dynamiccolor/ColorSpec2025.java, ColorSpec2025: each role function below is the method of the same
+    // name there (background, onBackground, surface, ... onTertiaryFixedVariant) with Platform.PHONE taken and the
+    // variant read from the scheme; tMaxC, tMinC, findBestToneForChroma and getContrastCurve are its helpers.
     private static readonly MaterialColorSpec2025 Spec = new();
 
     private static MaterialContrastCurve Curve(double defaultContrast) => defaultContrast switch

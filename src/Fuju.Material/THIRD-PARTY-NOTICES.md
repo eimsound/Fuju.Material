@@ -19,8 +19,21 @@ Commit `dd62982dfdefdfc9232ce8d76e122fb1c6d188ae`.
 
 Source: <https://github.com/material-foundation/material-color-utilities>
 
-The HCT/CAM16 solver, tonal palettes, contrast curves and SPEC_2025 Expressive dynamic-colour rules in this package
-are ported from the Java implementation at this commit. See `MaterialTokens.md` for the relevant files.
+Copyright 2021–2025 Google LLC, licensed under the Apache License 2.0. The repository ships no `NOTICE` file.
+
+The HCT/CAM16 solver, tonal palettes, contrast curves and the SPEC_2025 Expressive and TonalSpot dynamic-colour rules
+for the phone platform in `src/Fuju.Material/Theme/` are C# translations of the Java implementation at this commit,
+changed as each file's header says:
+
+| File | Ported from |
+| --- | --- |
+| `MaterialHct`, `MaterialHctSolver`, `MaterialCam16`, `MaterialViewingConditions` | `java/hct/Hct.java`, `HctSolver.java`, `Cam16.java`, `ViewingConditions.java` |
+| `MaterialColorMath`, `MaterialColorData` | `java/utils/MathUtils.java`, `java/utils/ColorUtils.java` and the constant tables of `HctSolver.java` and `Cam16.java` |
+| `MaterialTonalPalette` | `java/palettes/TonalPalette.java` |
+| `MaterialContrast` | `java/contrast/Contrast.java` |
+| `MaterialContrastCurve`, `MaterialToneDeltaPair`, `MaterialDeltaConstraint`, `MaterialTonePolarity`, `MaterialDynamicVariant` | `java/dynamiccolor/ContrastCurve.java`, `ToneDeltaPair.java`, `TonePolarity.java`, `Variant.java` |
+| `MaterialDynamicColor`, `MaterialColorSpec2025` | `java/dynamiccolor/DynamicColor.java`, `ColorSpec2025.java` |
+| `MaterialDynamicScheme` | `java/dynamiccolor/DynamicScheme.java`, `ColorSpec2025.java`, `java/scheme/SchemeExpressive.java`, `SchemeTonalSpot.java` |
 
 ## AndroidX graphics shapes
 
