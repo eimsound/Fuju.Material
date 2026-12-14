@@ -299,6 +299,62 @@ public sealed class MaterialDatePickerTests
     }
 
     /// <summary>How far the pixel of <paramref name="area"/> nearest to <paramref name="colour"/> is from it.</summary>
+    private static Pixel Over(Color top, float opacity, Color bottom) => Pixel.Of(new Color(
+        top.R * opacity + bottom.R * (1 - opacity),
+        top.G * opacity + bottom.G * (1 - opacity),
+        top.B * opacity + bottom.B * (1 - opacity),
+        1));
+
+    [TestMethod]
+    public void ADisabledSelectedDayAndYearKeepTheirContainerAtThirtyEightPercent()
+    {
+        // Source: DatePickerDefaults.colors: disabledSelectedDayContainerColor is DateSelectedContainerColor and
+        // disabledSelectedYearContainerColor is SelectionYearSelectedContainerColor, each Primary at DisabledAlpha, 0.38.
+        var chosen = new DateOnly(2024, 3, 12);
+        bool locked = false;
+        var state = new MaterialDatePickerState(chosen, isDateEnabled: date => !locked || date != chosen,
+            dateFormat: UnitedStates(), firstYear: 2000, lastYear: 2060, isYearEnabled: year => !locked || year != 2024);
+        locked = true;
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Node day = ui.FindByTestId("date-day-2024-03-12");
+        Assert.IsFalse(day.IsEnabled);
+        Color primary = MaterialTheme.Light.Get(MaterialColors.Primary);
+        Color container = MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHigh);
+        Pixel expected = Over(primary, 0.38f, container);
+        Rect cell = UITest.BoundsOf(day);
+        Pixel drawn = ui.Capture()[(int)cell.X + 24, (int)cell.Y + 8];
+        Assert.IsTrue(Pixel.Distance(expected, drawn) <= 2, $"the disabled selected day is Primary at 0.38: {drawn}");
+
+        ui.Click(ui.FindByTestId("date-month"));
+        ui.RunAnimations();
+        Node year = ui.FindByTestId("date-year-2024");
+        Assert.IsFalse(year.IsEnabled);
+        Rect pill = UITest.BoundsOf(year);
+        drawn = ui.Capture()[(int)pill.X + 36, (int)pill.Y + 4];
+        Assert.IsTrue(Pixel.Distance(expected, drawn) <= 2, $"the disabled selected year is Primary at 0.38: {drawn}");
+    }
+
+    [TestMethod]
+    public void TheYearMenuButtonIsAFortyHighPillInAFortyEightHighTarget()
+    {
+        MaterialDatePickerState state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        // Source: Button.kt, ButtonDefaults.MinHeight, 40; Surface.kt, minimumInteractiveComponentSize, 48, centred in
+        // MonthsNavigation's 56-high row.
+        Node menu = ui.FindByTestId("date-month");
+        Rect target = UITest.BoundsOf(menu);
+        Assert.AreEqual(48f, target.Height, 0.1f);
+        Rect row = UITest.BoundsOf(ui.FindByTestId("date-nav-next-month"));
+        Assert.AreEqual(row.Y + row.Height / 2, target.Y + target.Height / 2, 0.1f, "the target is centred in the row");
+        Rect pill = UITest.BoundsOf(menu.Children[0]);
+        Assert.AreEqual(40f, pill.Height, 0.1f);
+        Assert.AreEqual(target.Y + 4f, pill.Y, 0.1f, "the pill is centred in its target");
+        Assert.AreEqual(target.Width, pill.Width, 0.1f);
+        ui.Window.Click(new Point(target.X + target.Width / 2, target.Y + 1));
+        ui.RunAnimations();
+        Assert.IsNotNull(ui.FindByTestId("date-years"), "a click above the pill, inside the target, opens the years");
+    }
+
     internal static float Closest(Image image, Rect area, Pixel colour)
     {
         float best = float.MaxValue;

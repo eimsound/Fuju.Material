@@ -22,6 +22,35 @@ public sealed class MaterialDateRangePickerTests
     private static Node Picker(MaterialDateRangePickerState state) => Stack(MaterialUI.DateRangePicker(state)).Height(568);
 
     [TestMethod]
+    public void ADisabledDayInsideTheRangeIsWrittenInOnSurfaceAtThirtyEightPercent()
+    {
+        // Source: DatePickerColors.dayContentColor, `inRange && !enabled -> disabledDayContentColor`:
+        // DateUnselectedLabelTextColor (OnSurface) at DisabledAlpha, not the in-range role dimmed.
+        var refused = new DateOnly(2024, 3, 13);
+        var state = new MaterialDateRangePickerState(new DateOnly(2024, 3, 11), new DateOnly(2024, 3, 15),
+            isDateEnabled: date => date != refused, dateFormat: MaterialDatePickerTests.UnitedStates(),
+            firstYear: 2000, lastYear: 2060) { DisplayedMonth = new DateOnly(2024, 3, 1) };
+        using var ui = UITest.Mount(() => Picker(state), Window);
+        Image image = ui.Capture();
+        Color band = MaterialTheme.Light.Get(MaterialColors.SecondaryContainer);
+        Color onSurface = MaterialTheme.Light.Get(MaterialColors.OnSurface);
+        Color inRange = MaterialTheme.Light.Get(MaterialColors.OnSecondaryContainer);
+        static Pixel Over(Color top, float opacity, Color bottom) => Pixel.Of(new Color(
+            top.R * opacity + bottom.R * (1 - opacity),
+            top.G * opacity + bottom.G * (1 - opacity),
+            top.B * opacity + bottom.B * (1 - opacity),
+            1));
+        Rect dimmed = UITest.BoundsOf(ui.FindByTestId("range-day-2024-03-13"));
+        Assert.IsFalse(ui.FindByTestId("range-day-2024-03-13").IsEnabled);
+        float toReference = MaterialDatePickerTests.Closest(image, dimmed, Over(onSurface, 0.38f, band));
+        float toDimmedRole = MaterialDatePickerTests.Closest(image, dimmed, Over(inRange, 0.38f, band));
+        Assert.IsTrue(toReference <= 2, $"the label's ink is OnSurface at 0.38 over the band: {toReference}");
+        Assert.IsTrue(toDimmedRole > toReference, "and not the in-range role at 0.38");
+        Rect plain = UITest.BoundsOf(ui.FindByTestId("range-day-2024-03-12"));
+        Assert.IsTrue(MaterialDatePickerTests.Closest(image, plain, Pixel.Of(inRange)) <= 12, "an enabled day in the range keeps the in-range role");
+    }
+
+    [TestMethod]
     public void MonthsAreAVerticalListUnderAFixedWeekdayRowWithNoNavigationRow()
     {
         MaterialDateRangePickerState state = March();

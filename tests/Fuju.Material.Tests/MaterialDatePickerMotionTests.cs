@@ -103,6 +103,26 @@ public sealed class MaterialDatePickerMotionTests
     }
 
     [TestMethod]
+    public void AnArrowMovesTheMonthsOnTheLazyListsScrollSpring()
+    {
+        MaterialDatePickerState state = State();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Node day = ui.FindByTestId("date-day-2024-03-10");
+        float start = UITest.BoundsOf(day).X;
+        float page = UITest.BoundsOf(ui.FindByTestId("date-months")).Width;
+        ui.Click(ui.FindByTestId("date-nav-next-month"));
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        ui.Window.Frame(TimeSpan.FromMilliseconds(50));
+        float moved = start - UITest.BoundsOf(day).X;
+        // Source: lazy/layout/LazyLayoutScrollScope.kt, animateScrollToItem animates on AnimationState.animateTo's
+        // default spring(): stiffness 1500 with no bounce, a critically damped spring 66 ms into its run here. The
+        // snap fling's DefaultEffects spring (1600) would be 5 px further on.
+        double wt = Math.Sqrt(1500) * 0.066;
+        double expected = page * (1 - (1 + wt) * Math.Exp(-wt));
+        Assert.AreEqual(expected, moved, 1.5, "the months are where the stiffness-1500 spring puts them");
+    }
+
+    [TestMethod]
     public void ReducedMotionChangesFormsMonthsAndYearsAtOnce()
     {
         Fuju.Theming.AppTheme.ReducesMotion = true;

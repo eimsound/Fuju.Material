@@ -51,7 +51,13 @@ internal sealed class MaterialDatePickerYears : Layout, IAnimator
         Node content = Stack(label)
             .Width(MaterialDatePickerTokens.YearWidth).Height(MaterialDatePickerTokens.YearHeight)
             .AlignItems(Align.Center);
-        var ripple = new MaterialRipple(selected ? MaterialColors.OnPrimary : MaterialColors.OnSurface, MaterialCorners.Full);
+        // Source: DatePickerDefaults.colors, disabledSelectedYearContainerColor: SelectionYearSelectedContainerColor at
+        // DisabledAlpha (0.38), drawn as the ripple's disabled fill.
+        var ripple = new MaterialRipple(selected ? MaterialColors.OnPrimary : MaterialColors.OnSurface, MaterialCorners.Full)
+        {
+            DisabledFill = selected ? MaterialColors.Primary : default,
+            DisabledFillOpacity = MaterialStateLayer.Disabled,
+        };
         Node cell = ripple.Wrap(content)
             .Style(MaterialDatePickerStyles.YearContainer(selected, current))
             .Clickable(() => onSelected(year)).ClicksOnEnter()

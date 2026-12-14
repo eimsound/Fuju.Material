@@ -98,10 +98,13 @@ public static class MaterialDatePicker
         Node label = Text(MonthYear).TextStyle(MaterialTypography.LabelLarge).LiveRegion().TestId("date-month-label");
         Node arrow = Icon(() => yearsOpen.Value ? MaterialDatePickerIcons.ArrowDropUp : MaterialDatePickerIcons.ArrowDropDown)
             .Width(24).Height(24);
-        Node content = Row(label, Spacer().Width(8), arrow).AlignItems(Align.Center)
-            .Padding(12, 8).MinHeight(40).Foreground(MaterialColors.OnSurfaceVariant);
-        Node yearButton = new MaterialRipple(MaterialColors.OnSurfaceVariant, MaterialCorners.Full).Wrap(content)
-            .CornerRadius(MaterialCorners.Full)
+        // Source: Button.kt, Button: the content row has defaultMinSize(ButtonDefaults.MinWidth, 58, and MinHeight, 40).
+        Node content = Row(label, Spacer().Width(8), arrow).AlignItems(Align.Center).Justify(Justify.Center)
+            .Padding(12, 8).MinWidth(58).MinHeight(40).Foreground(MaterialColors.OnSurfaceVariant);
+        // Source: Surface.kt, the clickable Surface a Button is: minimumInteractiveComponentSize() lays the 40-high
+        // container out in a 48-high target. Ours: the whole target takes the click for every pointer, as this package's
+        // buttons do, where Compose widens the hit area for touch only.
+        Node yearButton = new MaterialDatePickerMenuTarget(content)
             .Clickable(() => yearsOpen.Value = !yearsOpen.Value).ClicksOnEnter()
             .Role(SemanticRole.Button)
             .AccessibleName(() => MonthYear() + ", " + (yearsOpen.Value
@@ -122,6 +125,78 @@ public static class MaterialDatePicker
         return Row(yearButton, Spacer().Grow(), arrows).AlignItems(Align.Center)
             .Height(MaterialDatePickerTokens.MonthYearHeight)
             .Padding(MaterialDatePickerTokens.HorizontalPadding, 0);
+    }
+
+    /// <summary>
+    /// The year menu button's target: the 40-high pill centred in a target at least 48 high, which takes the press and
+    /// shows it on the pill. Source: Surface.kt, minimumInteractiveComponentSize on a clickable Surface.
+    /// </summary>
+    private sealed class MaterialDatePickerMenuTarget : Layout
+    {
+        private readonly MaterialRipple _ripple;
+        private readonly Node _visual;
+        private bool _pressed;
+        private bool _keyboardPress;
+        private Point? _pointerOrigin;
+
+        public MaterialDatePickerMenuTarget(Node content)
+        {
+            _ripple = new MaterialRipple(MaterialColors.OnSurfaceVariant, MaterialCorners.Full);
+            _visual = _ripple.Wrap(content, this).CornerRadius(MaterialCorners.Full);
+            _visual.InteractionStateFrom(this);
+            AddChild(_visual);
+            this.OnPointerPressed(e =>
+            {
+                if (!e.Handled && e.Button == PointerButton.Primary)
+                {
+                    _pointerOrigin = new Point(e.Position.X - _visual.Bounds.X, e.Position.Y - _visual.Bounds.Y);
+                }
+            });
+            this.OnKeyDown(e =>
+            {
+                if (!e.Handled && !e.IsRepeat && (e.Key == Key.Space || e.Key == Key.Enter))
+                {
+                    _keyboardPress = true;
+                }
+            });
+            AddInteractionFollower(new PressObserver(this));
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            // The pill is measured once, at its own size within the room offered.
+            LayoutChild visual = children[0];
+            Size size = visual.Measure(new Constraints(0, constraints.MaxWidth, 0, constraints.MaxHeight));
+            Size own = constraints.Constrain(new Size(size.Width, MathF.Max(size.Height, MaterialButton.TouchTargetSize)));
+            visual.Place((own.Width - size.Width) / 2, (own.Height - size.Height) / 2);
+            return own;
+        }
+
+        private void OnInteractionStateChanged()
+        {
+            bool pressed = IsEffectivelyEnabled && IsPressed;
+            if (pressed == _pressed)
+            {
+                return;
+            }
+            _pressed = pressed;
+            if (pressed)
+            {
+                Point centre = new(_visual.Bounds.Width / 2, _visual.Bounds.Height / 2);
+                _ripple.Press(_keyboardPress ? centre : _pointerOrigin ?? centre);
+            }
+            else
+            {
+                _ripple.Release();
+            }
+            _keyboardPress = false;
+            _pointerOrigin = null;
+        }
+
+        private sealed class PressObserver(MaterialDatePickerMenuTarget owner) : Node
+        {
+            protected override void OnStateSourceChanged() => owner.OnInteractionStateChanged();
+        }
     }
 
     private static Node Arrow(string name, VectorPath icon, Action onClick, Func<bool> enabled, string testId)

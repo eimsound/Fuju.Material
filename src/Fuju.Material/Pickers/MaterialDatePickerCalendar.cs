@@ -324,6 +324,11 @@ internal sealed class MaterialDatePickerDay : Layout
         _ripple = new MaterialRipple(MaterialColors.OnSurface, MaterialCorners.Full)
         {
             ContentColorSource = () => IsSelected() ? MaterialColors.OnPrimary : MaterialColors.OnSurface,
+            // Source: DatePickerDefaults.colors, disabledSelectedDayContainerColor: DateSelectedContainerColor at
+            // DisabledAlpha (0.38). An alias cannot carry the alpha, so the ripple's disabled fill draws it.
+            DisabledFill = MaterialColors.Primary,
+            DisabledFillOpacity = MaterialStateLayer.Disabled,
+            DisabledFillShown = IsSelected,
         };
         _visual = _ripple.Wrap(content, this)
             .Style(() =>
@@ -463,12 +468,12 @@ internal static class MaterialDatePickerStyles
 
     // Source: DateSelectedContainerColor. Day animates the container of the first selected day only (animateChecked =
     // startDateSelected), on DefaultEffects.
-    private static Style DayStart => s_dayStart ??= new Style().CornerRadius(MaterialCorners.Full)
+    private static Style DayStart => s_dayStart ??= DisabledContainer(new Style().CornerRadius(MaterialCorners.Full)
         .Background(MaterialColors.Primary)
-        .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
+        .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault));
 
-    private static Style DayEnd => s_dayEnd ??= new Style().CornerRadius(MaterialCorners.Full)
-        .Background(MaterialColors.Primary);
+    private static Style DayEnd => s_dayEnd ??= DisabledContainer(new Style().CornerRadius(MaterialCorners.Full)
+        .Background(MaterialColors.Primary));
 
     // Source: DateTodayContainerOutlineWidth and DateTodayContainerOutlineColor, on a day that is today and not selected.
     private static Style DayToday => s_dayToday ??= new Style().CornerRadius(MaterialCorners.Full)
@@ -490,8 +495,10 @@ internal static class MaterialDatePickerStyles
     private static Style LabelToday => s_labelToday ??= Disabled(new Style().Foreground(MaterialColors.Primary)
         .Transition(StyleProperties.Foreground, MaterialMotion.EffectsDefault));
 
-    // Source: SelectionDateInRangeLabelTextColor; dayContentColor does not animate a day inside a range.
-    private static Style LabelInRange => s_labelInRange ??= Disabled(new Style().Foreground(MaterialColors.OnSecondaryContainer));
+    // Source: SelectionDateInRangeLabelTextColor; dayContentColor does not animate a day inside a range, and gives a
+    // disabled one disabledDayContentColor (`inRange && !enabled`): the unselected role, on-surface, at DisabledAlpha.
+    private static Style LabelInRange => s_labelInRange ??= new Style().Foreground(MaterialColors.OnSecondaryContainer)
+        .Disabled(static s => s.Foreground(MaterialColors.OnSurface).Opacity(MaterialStateLayer.Disabled));
 
     public static Style DayLabel(bool selected, bool inRange, bool today) =>
         selected ? LabelSelected : inRange ? LabelInRange : today ? LabelToday : Label;
@@ -501,9 +508,9 @@ internal static class MaterialDatePickerStyles
         .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
 
     // Source: SelectionYearSelectedContainerColor.
-    private static Style YearSelected => s_yearSelected ??= new Style().CornerRadius(MaterialCorners.Full)
+    private static Style YearSelected => s_yearSelected ??= DisabledContainer(new Style().CornerRadius(MaterialCorners.Full)
         .Background(MaterialColors.Primary)
-        .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
+        .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault));
 
     // Source: DatePicker.kt, Year draws the day's outline around the current year when it is not selected.
     private static Style YearCurrent => s_yearCurrent ??= new Style().CornerRadius(MaterialCorners.Full)
@@ -529,4 +536,9 @@ internal static class MaterialDatePickerStyles
 
     // Source: DatePickerDefaults.colors: the disabled day and year content are the enabled role at DisabledAlpha (0.38).
     private static Style Disabled(Style style) => style.Disabled(static s => s.Opacity(MaterialStateLayer.Disabled));
+
+    // Source: DatePickerDefaults.colors, disabledSelectedDayContainerColor and disabledSelectedYearContainerColor: the
+    // selected container at DisabledAlpha (0.38). The style drops its fill and the cell's ripple draws the role at that
+    // alpha as its disabled fill, read from the theme when it paints.
+    private static Style DisabledContainer(Style style) => style.Disabled(static s => s.Background(Color.Transparent));
 }

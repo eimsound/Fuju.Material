@@ -74,7 +74,14 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
     public bool PreviousAvailable => MaterialDatePickerFormat.MonthIndex(_source.DisplayedMonth, _source.FirstYear) > 0;
 
     /// <summary>Source: DatePickerContent's arrows call animateScrollToItem(firstVisibleItemIndex ± 1).</summary>
-    public void Page(int direction) => AnimateTo(CurrentIndex + direction, null);
+    public void Page(int direction) => AnimateTo(CurrentIndex + direction, null, ScrollToItemSpring);
+
+    /// <summary>The spring <c>animateScrollToItem</c> moves a lazy list on: stiffness 1500, no bounce.</summary>
+    // Source: lazy/layout/LazyLayoutScrollScope.kt, animateScrollToItem: AnimationState.animateTo with its default
+    // animationSpec, SuspendAnimation.kt's spring(), which is Spring.StiffnessMedium (1500) at
+    // Spring.DampingRatioNoBouncy (1); the seek to the item once it is visible continues at the same velocity.
+    internal static readonly Spring ScrollToItemSpring = new(1500, 1);
+
 
     /// <summary>Shows a month at once. Source: the year picker's onYearSelected calls scrollToItem.</summary>
     public void JumpTo(DateOnly month)
@@ -94,10 +101,10 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
             _context.CellFor(date)?.Focus();
             return;
         }
-        AnimateTo(index, date);
+        AnimateTo(index, date, ScrollToItemSpring);
     }
 
-    private void AnimateTo(int index, DateOnly? focusAfter)
+    private void AnimateTo(int index, DateOnly? focusAfter, Spring spring)
     {
         index = Math.Clamp(index, 0, _count - 1);
         _pendingSnap = false;
@@ -113,9 +120,7 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
         _target = index * _pageWidth;
         _scroll.SnapTo(_list.ScrollOffset.X);
         _driving = true;
-        // Source: DatePickerDefaults.rememberSnapFlingBehavior, snapAnimationSpec = MotionSchemeKeyTokens.DefaultEffects.
-        // Ours: the arrows' animateScrollToItem runs on the list's default spring; they use the same spring here.
-        _ = _scroll.AnimateTo(_target, MaterialMotion.EffectsDefault);
+        _ = _scroll.AnimateTo(_target, spring);
     }
 
     private void FocusAfter()
@@ -260,7 +265,8 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
             int nearest = Math.Clamp((int)MathF.Round(offset / _pageWidth), 0, _count - 1);
             if (MathF.Abs(offset - nearest * _pageWidth) >= .5f)
             {
-                AnimateTo(nearest, null);
+                // Source: DatePickerDefaults.rememberSnapFlingBehavior, snapAnimationSpec = MotionSchemeKeyTokens.DefaultEffects.
+                AnimateTo(nearest, null, MaterialMotion.EffectsDefault);
             }
         }
         return false;
