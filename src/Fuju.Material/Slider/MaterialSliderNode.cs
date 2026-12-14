@@ -47,6 +47,7 @@ public sealed class MaterialSliderNode : Layout
     private double _pressFraction;
     private bool _dragged;
     private double _intermediate = double.NaN;
+    private bool _held;
 
     internal MaterialSliderNode(Func<double> value, Action<double> setValue, double minimum, double maximum, int steps,
         string? name, Orientation orientation, bool topToBottom, bool centered, MaterialSliderMetrics metrics)
@@ -85,7 +86,7 @@ public sealed class MaterialSliderNode : Layout
             () => _insetIcon?.Invoke(CurrentValue))
         {
             PaintsFirst = true,
-            FirstNarrowed = () => MaterialSlider.IsNarrowed(this, _thumb, dragging: true, sliderHoldsFocus: true),
+            FirstNarrowed = () => _held || MaterialSlider.IsNarrowed(this, _thumb, dragging: true, sliderHoldsFocus: true),
             FirstRinged = () => insetRing && IsFocusVisible,
         };
 
@@ -155,9 +156,8 @@ public sealed class MaterialSliderNode : Layout
         _valueFormat = format;
         if (format is not null && _valueLabel is null)
         {
-            // Source: Label.kt, Label: a BasicTooltipBox above its anchor, placed as a plain tooltip is, that is not
-            // focusable and takes no user input. Tooltip.kt, SpacingBetweenTooltipAndAnchor: 4 dp from the anchor.
-            _valueLabel = UI.ShowPopup(() => _valueLabelShown.Value && _valueFormat is not null, () =>
+            // Source: Label.kt, Label, which the reference's slider samples wrap the thumb in: MaterialLabel places it.
+            _valueLabel = MaterialLabel.Attach(this, _thumb, () => _valueLabelShown.Value && _valueFormat is not null, () =>
             {
                 TextNode label = UI.Text(() => _valueFormat?.Invoke() ?? "");
                 label.Wrapping = TextWrapping.NoWrap;
@@ -165,16 +165,7 @@ public sealed class MaterialSliderNode : Layout
                 label.Style(MaterialSliderStyles.ValueLabel).MaxLines(1).MinWidth(40).MinHeight(24);
                 label.AccessibilityHidden(); // The handle already reports its value.
                 return label;
-            }, new PopupOptions
-            {
-                Anchor = _thumb,
-                Direction = PopupDirection.Above,
-                Align = PopupAlign.Center,
-                Gap = MaterialSliderMetrics.ValueLabelGap,
-                LightDismiss = false,
-                TakesKeyboard = false,
             });
-            this.AttachFragment(_valueLabel);
         }
 
         RefreshValueLabel();
@@ -193,7 +184,7 @@ public sealed class MaterialSliderNode : Layout
     // the label would cover what is above every slider the pointer crosses.
     private bool ShowsValueLabel =>
         _valueFormat is not null && IsEffectivelyEnabled &&
-        (IsFocusVisible || GetInteraction() is { IsPressed: true } or { IsKeyPressed: true });
+        (_held || IsFocusVisible || GetInteraction() is { IsPressed: true } or { IsKeyPressed: true });
 
     private void OnKey(KeyEventArgs e)
     {
@@ -281,6 +272,7 @@ public sealed class MaterialSliderNode : Layout
             // over to it once the button comes up.
             _pressFraction = PointFraction(e.StartPosition);
             _dragged = false;
+            SetHeld(true);
             return;
         }
 
@@ -304,7 +296,21 @@ public sealed class MaterialSliderNode : Layout
             Click();
 
         _intermediate = double.NaN;
+        SetHeld(false);
         InvalidateOwnLayout();
+    }
+
+    /// <summary>Notes that the pointer holds the slider, from its press until its release wherever it has moved to.</summary>
+    // Source: Slider.kt, SliderImpl and Label.kt, HandleInteractions: a DragInteraction lasts until the drag stops, so
+    // the handle stays narrow and the label stays up while the pointer is outside the slider. Fuju's pressed state ends
+    // when the pointer leaves the node, so the drag's own phases say it here.
+    private void SetHeld(bool held)
+    {
+        if (_held == held)
+            return;
+        _held = held;
+        RefreshValueLabel();
+        _track.InvalidatePaint();
     }
 
     // Source: Slider.kt, sliderTapModifier: a tap sets the value where the press landed, and the handle is drawn there
