@@ -2,6 +2,7 @@ using Fuju;
 using Fuju.Accessibility;
 using Fuju.Input;
 using Fuju.Material;
+using Fuju.Platform;
 using Fuju.Theming;
 using static Fuju.UI;
 using static MaterialGallery.Examples;
@@ -159,6 +160,7 @@ sealed partial class Gallery : Component
     {
         StartThemeEffect();
         _search = TextField(() => Query, value => Query = value)
+            .InputPurpose(TextInputPurpose.Search).Role(SemanticRole.SearchInput)
             .Placeholder("Search controls")
             .AccessibleName("Search controls")
             .ClearButton(true)

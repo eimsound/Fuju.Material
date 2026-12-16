@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Fuju;
 using Fuju.Accessibility;
 using Fuju.Material;
+using Fuju.Platform;
 using Fuju.Theming;
 using Icons = Fuju.MaterialIcons.Outlined;
 using static Fuju.UI;
@@ -88,6 +89,7 @@ sealed partial class AppBarsPage : Component
                     MaterialUI.IconButton("Archive", Icons.Archive, () => { }),
                     MaterialUI.IconButton("Delete", Icons.Delete, () => { })).Width(360).AlignSelf(Align.Start)),
             Example("Search app bar",
-                MaterialUI.SearchAppBar(TextField("").Placeholder("Search messages").AccessibleName("Search messages"))));
+                MaterialUI.SearchAppBar(TextField("").InputPurpose(TextInputPurpose.Search).Role(SemanticRole.SearchInput)
+                    .Placeholder("Search messages").AccessibleName("Search messages"))));
     }
 }
