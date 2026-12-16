@@ -30,6 +30,13 @@ using Fuju.Material;
 MaterialDesign.Install();
 ```
 
+## Localisation
+
+Built-in labels, input hints and accessible actions follow the language of the containing page. A calendar
+uses the regional first day of the week. The time picker follows the user's clock preference. The
+[package guide](src/Fuju.Material/README.md#localisation) shows how to override these choices. Try the
+language and region controls on the gallery's Date picker page or change the clock on its Time picker page.
+
 ## Build and verify
 
 The repository targets .NET 11. The version of Fuju's packages everything builds against is the version of `Fuju.Sdk` in

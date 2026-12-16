@@ -1,9 +1,5 @@
-using System.Globalization;
-using System.Runtime.CompilerServices;
 using Fuju;
-using Fuju.Accessibility;
 using Fuju.Material;
-using Fuju.Theming;
 using Icons = Fuju.MaterialIcons.Outlined;
 using static Fuju.UI;
 using static MaterialGallery.Examples;
@@ -22,21 +18,26 @@ sealed partial class DatePickerPage : Component
     private readonly MaterialDatePickerState _modal = new(Initial);
     [State] private partial bool DockedOpen { get; set; }
     [State] private partial bool RightToLeft { get; set; }
-    [State] private partial string Result { get; set; } = "Initial date: " + Initial.ToString("D");
-    [State] private partial string SingleSelection { get; set; } = "Selected: " + Initial.ToString("D");
-    [State] private partial string RangeSelection { get; set; } = $"Range: {Today.AddDays(-3).ToString("d")} – {Today.AddDays(4).ToString("d")}";
+    [State] private partial string? PickerLanguage { get; set; }
+    [State] private partial string? PickerRegion { get; set; }
+    [State] private partial bool InputOpen { get; set; }
+    [State] private partial DateOnly? SingleSelection { get; set; } = Initial;
+    [State] private partial DateOnly? RangeStart { get; set; } = Today.AddDays(-3);
+    [State] private partial DateOnly? RangeEnd { get; set; } = Today.AddDays(4);
+    private readonly Signal<Func<string>> _result = new(static () => "Initial date: " + Long(Initial));
 
     public DatePickerPage()
     {
-        _single.SelectionChanged += date => SingleSelection = "Selected: " + (date?.ToString("D", _single.DateFormat) ?? "none");
-        _range.SelectionChanged += (start, end) => RangeSelection = $"Range: {start?.ToString("d", _range.DateFormat) ?? "—"} – {end?.ToString("d", _range.DateFormat) ?? "choose end"}";
-        _modal.SelectionChanged += date => Result = date == Initial
-            ? "Cancelled: draft restored"
-            : "Draft: " + (date?.ToString("D", _modal.DateFormat) ?? "none");
-        _docked.SelectionChanged += date => Result = date == Initial
-            ? "Cancelled: draft restored"
-            : "Draft: " + (date?.ToString("D", _docked.DateFormat) ?? "none");
+        _single.SelectionChanged += date => SingleSelection = date;
+        _range.SelectionChanged += (start, end) => (RangeStart, RangeEnd) = (start, end);
+        _modal.SelectionChanged += Preview;
+        _docked.SelectionChanged += Preview;
     }
+
+    private void Preview(DateOnly? date) => _result.Value = () => "Draft: " + Long(date);
+    private static string Long(DateOnly? date) => date is { } value ? UiLocale.Current.Dates.LongDate(value) : "none";
+    private static string Short(DateOnly? date, string empty = "—") =>
+        date is { } value ? UiLocale.Current.Dates.ShortDate(value) : empty;
 
     private static MaterialDateRangePickerState CreateRange()
         => Reactive.Untracked(() =>
@@ -50,16 +51,16 @@ sealed partial class DatePickerPage : Component
     {
         WindowHost host = WindowHost.Current ?? throw new InvalidOperationException("The date picker needs an active window.");
         MaterialUI.DatePickerDialog(host, _modal,
-            value => Result = value is { } date ? "Confirmed: " + date.ToString("D", _modal.DateFormat) : "Confirmed without a date",
-            () => Result = "Cancelled");
+            value => _result.Value = () => value.HasValue ? "Confirmed: " + Long(value) : "Confirmed without a date",
+            () => _result.Value = static () => "Cancelled");
     }
 
     private void OpenRangeModal()
     {
         WindowHost host = WindowHost.Current ?? throw new InvalidOperationException("The date picker needs an active window.");
         MaterialUI.DateRangePickerDialog(host, _modalRange,
-            (start, end) => Result = $"Confirmed: {start.ToString("d", _modalRange.DateFormat)} – {end.ToString("d", _modalRange.DateFormat)}",
-            () => Result = "Cancelled");
+            (start, end) => _result.Value = () => $"Confirmed: {Short(start)} – {Short(end)}",
+            () => _result.Value = static () => "Cancelled");
     }
 
     // The pickers fill the width they are given, and the range picker's months the height: the examples give them the
@@ -67,7 +68,7 @@ sealed partial class DatePickerPage : Component
     private Node Sized(Node picker, float? height = null)
     {
         Node box = Stack(picker).Width(360)
-            .Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
+            .Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.Inherit);
         return height is { } value ? box.Height(value) : box;
     }
 
@@ -76,28 +77,43 @@ sealed partial class DatePickerPage : Component
         Node anchor = MaterialUI.FilledTonalButton("Choose a date", () => DockedOpen = !DockedOpen, Icons.CalendarToday)
             .TestId("date-docked-anchor");
         MaterialUI.DockedDatePicker(anchor, () => DockedOpen, () => DockedOpen = false, _docked,
-            value => Result = value is { } date ? "Docked: " + date.ToString("D", _docked.DateFormat) : "Docked: none");
+            value => _result.Value = () => "Docked: " + Long(value));
         return Sections(
             Example("Single date: calendar, years and text input", Column(
-                MaterialUI.FilledTonalToggleButton("Right to left", () => RightToLeft, value => RightToLeft = value),
+                Wrap(
+                    MaterialUI.FilledTonalToggleButton("System language", () => PickerLanguage is null, _ => PickerLanguage = null),
+                    MaterialUI.FilledTonalToggleButton("English", () => PickerLanguage == "en", _ => PickerLanguage = "en"),
+                    MaterialUI.FilledTonalToggleButton("中文", () => PickerLanguage == "zh-Hans", _ => PickerLanguage = "zh-Hans"),
+                    MaterialUI.FilledTonalToggleButton("Right to left", () => RightToLeft, value => RightToLeft = value))
+                    .Gap(8, 8),
+                Wrap(
+                    MaterialUI.FilledTonalToggleButton("System dates", () => PickerRegion is null, _ => PickerRegion = null),
+                    MaterialUI.FilledTonalToggleButton("UK dates", () => PickerRegion == "en-GB", _ => PickerRegion = "en-GB"),
+                    MaterialUI.FilledTonalToggleButton("US dates", () => PickerRegion == "en-US", _ => PickerRegion = "en-US"))
+                    .Gap(8, 8),
                 Sized(MaterialUI.DatePicker(_single)),
-                Text(() => SingleSelection)
+                Text(() => "Selected: " + Long(SingleSelection))
                     .TextStyle(MaterialTypography.BodyLarge).TestId("date-single-selection"))
                 .Gap(8).AlignItems(Align.Start)),
-            Example("Opening in the text input form", Sized(MaterialUI.DatePicker(_input))),
+            // A newly mounted input requests focus. Wait until the reader reaches this example.
+            Example("Opening in the text input form", Column(
+                MaterialUI.FilledTonalToggleButton("Show date input", () => InputOpen, value => InputOpen = value),
+                Show(() => InputOpen, () => Sized(MaterialUI.DatePicker(_input))))
+                .Gap(8).AlignItems(Align.Start)),
             Example("Date range", Column(
                 Sized(MaterialUI.DateRangePicker(_range), 568),
-                Text(() => RangeSelection)
+                Text(() => $"Range: {Short(RangeStart)} – {Short(RangeEnd, "choose end")}")
                     .TextStyle(MaterialTypography.BodyLarge).TestId("date-range-selection"))
                 .Gap(8).AlignItems(Align.Start)),
             Example("Docked picker with commit or cancel", Column(anchor,
-                Text(() => Result).TestId("date-docked-result")).Gap(8).AlignItems(Align.Start)),
+                Text(() => _result.Value()).TestId("date-docked-result")).Gap(8).AlignItems(Align.Start)),
             Example("Modal picker draft", Column(
                 MaterialUI.FilledTonalButton("Open date picker dialog", OpenModal, Icons.CalendarToday)
                     .TestId("open-date-picker-dialog"),
                 MaterialUI.FilledTonalButton("Open date range picker dialog", OpenRangeModal, Icons.DateRange)
                     .TestId("open-date-range-picker-dialog"),
-                Text(() => Result).TestId("date-picker-dialog-result"))
-                .Gap(8).AlignItems(Align.Start)));
+                Text(() => _result.Value()).TestId("date-picker-dialog-result"))
+                .Gap(8).AlignItems(Align.Start)))
+            .Provide(UiLocale.Key, () => UiLocale.System.WithLanguage(PickerLanguage).WithRegion(PickerRegion));
     }
 }

@@ -71,7 +71,56 @@ and uncontained shape morphing with determinate progress and reduced-motion-awar
 `MaterialFloatingToolbar` names the Compose with-FAB overloads `HorizontalWithFab` and `VerticalWithFab`; Compose does
 not define a separate docked toolbar form. The FAB sits beside the toolbar surface in those variants.
 
+## Localisation
+
+The controls work without a translation file. The interface language supplies labels, day and month names,
+day periods and screen reader messages. The region supplies the calendar's first day of the week and the order,
+separators and digits of numeric dates. The user's choice of a 12 or 24-hour clock is independent.
+
+Use the same picker state while changing how it is presented. In this example the calendar initially follows the
+system. Setting the signal changes its labels to Simplified Chinese and uses British dates with Monday first.
+
+```csharp
+var locale = new Signal<UiLocale>(UiLocale.System);
+var state = new MaterialDatePickerState(new DateOnly(2026, 4, 3));
+Node calendar = MaterialUI.DatePicker(state).Provide(UiLocale.Key, locale);
+
+// In a handler
+locale.Value = new UiLocale("zh-Hans", "en-GB");
+```
+
+The calendar keeps 3 April selected and writes `03/04/2026` in its input. To display the value elsewhere,
+update a signal in `SelectionChanged`. Read the locale inside the binding so the label updates on a change
+of region even when the selection stays the same.
+
+```csharp
+var selected = new Signal<DateOnly?>(state.SelectedDate);
+state.SelectionChanged += date => selected.Value = date;
+Node summary = UI.Text(() => selected.Value is { } day ? UiLocale.Current.Dates.ShortDate(day) : "—")
+    .Provide(UiLocale.Key, locale);
+```
+
+Pass `firstDayOfWeek` or `use24HourClock` to fix just that setting. An explicit `dateFormat` or `timeFormat`
+takes precedence over the corresponding defaults from `culture`. A date or time being typed keeps its input
+rules until the edit ends. The selected value is a Gregorian `DateOnly` or a `TimeOnly`. The standalone state
+methods keep their construction-time settings. Each mounted picker has its own presentation and editing buffer,
+so two windows can share a value and show it differently. Read `picker.IsInputValid` for the active time editor.
+
+For application text use a binding such as `MaterialUI.FilledButton(() => AppText.Save, Save)`. A message
+in the application's table named `Fuju.Material.DatePickerTitle` overrides just the calendar title. An explicit
+control label takes priority. The package ships 85 language and region tables with 85 entries each, including
+the English base. Set `FujuControlLanguages` in the application to keep a smaller set in a trimmed publication.
+See [Fuju's localisation guide](https://github.com/eimsound/Fuju/blob/main/docs/guide/localisation.md).
+
 ## Scope and parity
+
+The calendar uses Fuju's Gregorian date data and Compose's numeric input rules. A custom .NET date format
+supplies its own patterns. For a culture with a different default calendar the picker uses its Gregorian
+calendar, keeping the month title and day grid together. A pattern without a recognised separator falls back
+to `yyyy-MM-dd`. The package adapts Compose and Android messages and adds names for controls and actions
+particular to Fuju.Material.
+Modal surfaces follow their opening control. When shown through a window alone, they use its focused control,
+then its last focused control or page root.
 
 `MaterialTypography` sets size, line height and weight for each role and leaves letter spacing to the application.
 Material text fields use the core's caret and selection colors and placeholder renderer. The floating label changes between the two public text-style
