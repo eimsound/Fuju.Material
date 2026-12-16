@@ -13,7 +13,6 @@ namespace Fuju.Material;
 internal sealed class OverflowLayout : Layout
 {
     /// <summary>The accessible name and tooltip of the overflow indicator.</summary>
-    internal const string OverflowName = "More options"; // Source: AppBarDsl.kt, AppBarOverflowIndicator: Strings.FloatingToolbarMoreOptions.
 
     private readonly MaterialAppBarItem[] _items;
     private readonly Node[] _slots;
@@ -38,8 +37,9 @@ internal sealed class OverflowLayout : Layout
 
         // Source: AppBarDsl.kt, AppBarOverflowIndicator: a standard IconButton showing Icons.Filled.MoreVert inside a
         // plain tooltip, which opens the menu and closes it when it is open.
-        _indicator = MaterialIconButton.Standard(OverflowName, Glyphs.More, static () => { })
-            .ToolTip(OverflowName).TestId("app-bar-overflow");
+        // Source: AppBarDsl.kt, AppBarOverflowIndicator: Strings.FloatingToolbarMoreOptions.
+        _indicator = MaterialIconButton.Standard(static () => MaterialText.FloatingToolbarMoreOptions, Glyphs.More, static () => { })
+            .ToolTip(static () => UI.Text(static () => MaterialText.FloatingToolbarMoreOptions).Wrap()).TestId("app-bar-overflow");
         _indicator.MenuFlyout(() => _items.Skip(Math.Clamp(_visible, 0, _items.Length)).Select(static item => item.MenuEntry()).ToArray());
         _indicatorSlot = Stack(_indicator);
         AddChild(_indicatorSlot);

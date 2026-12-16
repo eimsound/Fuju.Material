@@ -22,7 +22,7 @@ public static class MaterialNavigationDrawer
 
     /// <summary>Creates a permanent drawer and its content in a responsive horizontal layout.</summary>
     internal static Node CreatePermanent(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries,
-        Node content, Node? header = null, string accessibleName = "Primary navigation")
+        Node content, Node? header = null, string? accessibleName = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         Node sheet = Reactive.Untracked(() => Sheet(selectedIndex, onSelected, entries, header, false, accessibleName));
@@ -33,22 +33,23 @@ public static class MaterialNavigationDrawer
     /// <remarks>The window's modal overlay owns pointer and keyboard input while open, moves focus into the drawer, and restores the previous focus when dismissed.</remarks>
     internal static MaterialModalNavigationDrawerNode CreateModal(Func<bool> isOpen, Action<bool> onOpenChanged,
         Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries, Node content,
-        Node? header = null, string accessibleName = "Primary navigation", bool gesturesEnabled = true) =>
+        Node? header = null, string? accessibleName = null, bool gesturesEnabled = true) =>
         new(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName, gesturesEnabled);
 
     /// <summary>Creates a non-modal drawer that shares the page viewport and pushes its content as it opens.</summary>
     internal static MaterialDismissibleNavigationDrawerNode CreateDismissible(Func<bool> isOpen, Action<bool> onOpenChanged,
         Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries, Node content,
-        Node? header = null, string accessibleName = "Primary navigation", bool gesturesEnabled = true) =>
+        Node? header = null, string? accessibleName = null, bool gesturesEnabled = true) =>
         new(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName, gesturesEnabled);
 
     internal static Node Sheet(Func<int> selected, Action<int> select, MaterialNavigationEntry[] entries,
-        Node? header, bool modal, string name, List<Node>? destinations = null)
+        Node? header, bool modal, string? name, List<Node>? destinations = null)
     {
         ArgumentNullException.ThrowIfNull(selected);
         ArgumentNullException.ThrowIfNull(select);
         ArgumentNullException.ThrowIfNull(entries);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (name is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
         var group = new MaterialNavigationGroup(horizontal: false);
         // Source: NavigationDrawer.kt, NavigationDrawerItemDefaults.ItemPadding: 12 either side of a destination.
         ColumnLayout body = Column().AlignItems(Align.Stretch).Padding(new Insets(12, 0));
@@ -72,7 +73,7 @@ public static class MaterialNavigationDrawer
         Node sheet = Column(scroll).AlignItems(Align.Stretch).Width(MaterialNavigationDrawer.ContainerWidth)
             .Background(modal ? MaterialNavigationDrawerStyles.ModalContainer : MaterialNavigationDrawerStyles.PermanentContainer)
             .Foreground(MaterialNavigationDrawerStyles.Content)
-            .Role(SemanticRole.Navigation).Semantics(s => s.Name(name));
+            .Role(SemanticRole.Navigation).DefaultName(() => name ?? MaterialText.PrimaryNavigation);
         // Source: NavigationDrawer.kt: only ModalDrawerSheet takes DrawerDefaults.shape; PermanentDrawerSheet and
         // DismissibleDrawerSheet are RectangleShape.
         return modal ? sheet.Style(MaterialNavigationDrawerStyles.Container) : sheet;

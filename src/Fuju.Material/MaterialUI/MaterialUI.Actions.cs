@@ -29,7 +29,7 @@ public static partial class MaterialUI
         Node? navigation = null,
         Node? actions = null,
         Node? search = null,
-        string accessibleName = "App bar",
+        string? accessibleName = null,
         Node? subtitle = null,
         MaterialAppBarScrollBehavior? scrollBehavior = null) =>
         MaterialAppBar.Small(title, navigation, actions, search, accessibleName, subtitle, scrollBehavior);
@@ -49,7 +49,7 @@ public static partial class MaterialUI
         Node title,
         Node? navigation = null,
         Node? actions = null,
-        string accessibleName = "App bar",
+        string? accessibleName = null,
         Node? subtitle = null,
         MaterialAppBarScrollBehavior? scrollBehavior = null) =>
         MaterialAppBar.SmallCentered(title, navigation, actions, accessibleName, subtitle, scrollBehavior);
@@ -61,7 +61,7 @@ public static partial class MaterialUI
         Node? actions = null,
         Node? subtitle = null,
         MaterialAppBarScrollBehavior? scrollBehavior = null,
-        string accessibleName = "App bar") =>
+        string? accessibleName = null) =>
         MaterialAppBar.MediumFlexible(title, navigation, actions, subtitle, scrollBehavior, accessibleName);
 
     /// <summary>Creates a large flexible app bar, collapsing from 120 pixels (152 with a subtitle) to the 64-pixel small bar. Its one title travels between the two rows; the two-title form lays out Compose's two titles.</summary>
@@ -71,7 +71,7 @@ public static partial class MaterialUI
         Node? actions = null,
         Node? subtitle = null,
         MaterialAppBarScrollBehavior? scrollBehavior = null,
-        string accessibleName = "App bar") =>
+        string? accessibleName = null) =>
         MaterialAppBar.LargeFlexible(title, navigation, actions, subtitle, scrollBehavior, accessibleName);
 
     /// <summary>Creates a medium flexible app bar with an expanded and a compact title, as AppBar.kt's <c>MediumFlexibleTopAppBar</c> composes its title twice; <c>compactSubtitle</c> is the small row's subtitle.</summary>
@@ -82,7 +82,7 @@ public static partial class MaterialUI
         Node? actions = null,
         Node? subtitle = null,
         MaterialAppBarScrollBehavior? scrollBehavior = null,
-        string accessibleName = "App bar",
+        string? accessibleName = null,
         Node? compactSubtitle = null) =>
         MaterialAppBar.MediumFlexibleWithTitles(expandedTitle, compactTitle, navigation, actions, subtitle, scrollBehavior, accessibleName, compactSubtitle);
 
@@ -94,7 +94,7 @@ public static partial class MaterialUI
         Node? actions = null,
         Node? subtitle = null,
         MaterialAppBarScrollBehavior? scrollBehavior = null,
-        string accessibleName = "App bar",
+        string? accessibleName = null,
         Node? compactSubtitle = null) =>
         MaterialAppBar.LargeFlexibleWithTitles(expandedTitle, compactTitle, navigation, actions, subtitle, scrollBehavior, accessibleName, compactSubtitle);
 
@@ -115,7 +115,7 @@ public static partial class MaterialUI
         Node searchField,
         Node? navigation = null,
         Node? actions = null,
-        string accessibleName = "Search app bar",
+        string? accessibleName = null,
         MaterialAppBarScrollBehavior? scrollBehavior = null) =>
         MaterialAppBar.Search(searchField, navigation, actions, accessibleName, scrollBehavior);
 
@@ -145,7 +145,7 @@ public static partial class MaterialUI
     public static Node AppBarRow(
         MaterialAppBarItem[] items,
         int maxItems = int.MaxValue,
-        string accessibleName = "Actions") =>
+        string? accessibleName = null) =>
         MaterialAppBarRow.Row(items, maxItems, accessibleName);
 
     /// <summary>Builds a column of app bar actions, which overflows at its end the same way.</summary>
@@ -155,7 +155,7 @@ public static partial class MaterialUI
     public static Node AppBarColumn(
         MaterialAppBarItem[] items,
         int maxItems = int.MaxValue,
-        string accessibleName = "Actions") =>
+        string? accessibleName = null) =>
         MaterialAppBarRow.Column(items, maxItems, accessibleName);
 
     /// <summary>Creates the small, decorative status dot.</summary>
@@ -204,6 +204,15 @@ public static partial class MaterialUI
         MaterialButtonSize size = MaterialButtonSize.Small) =>
         MaterialButton.Elevated(label, onClick, leadingIcon, shape, size);
 
+    /// <summary>An elevated button whose visible and accessible label follows the values read by the binding.</summary>
+    public static Node ElevatedButton(
+        Func<string> label,
+        Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.CreateBound(MaterialButtonVariant.Elevated, label, onClick, leadingIcon, shape, size);
+
     /// <summary>A filled button: the primary fill with on-primary content.</summary>
     /// <inheritdoc cref="MaterialButton.Elevated(string, Action, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
     public static Node FilledButton(
@@ -213,6 +222,15 @@ public static partial class MaterialUI
         MaterialButtonShape shape = MaterialButtonShape.Round,
         MaterialButtonSize size = MaterialButtonSize.Small) =>
         MaterialButton.Filled(label, onClick, leadingIcon, shape, size);
+
+    /// <summary>A filled button whose visible and accessible label follows the values read by the binding.</summary>
+    public static Node FilledButton(
+        Func<string> label,
+        Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.CreateBound(MaterialButtonVariant.Filled, label, onClick, leadingIcon, shape, size);
 
     /// <summary>A filled tonal button: the secondary-container fill with on-secondary-container content.</summary>
     /// <inheritdoc cref="MaterialButton.Elevated(string, Action, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
@@ -224,6 +242,15 @@ public static partial class MaterialUI
         MaterialButtonSize size = MaterialButtonSize.Small) =>
         MaterialButton.FilledTonal(label, onClick, leadingIcon, shape, size);
 
+    /// <summary>A filled tonal button whose visible and accessible label follows the values read by the binding.</summary>
+    public static Node FilledTonalButton(
+        Func<string> label,
+        Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.CreateBound(MaterialButtonVariant.FilledTonal, label, onClick, leadingIcon, shape, size);
+
     /// <summary>An outlined button: a transparent fill, an outline-variant stroke and on-surface-variant content.</summary>
     /// <inheritdoc cref="MaterialButton.Elevated(string, Action, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
     public static Node OutlinedButton(
@@ -234,6 +261,15 @@ public static partial class MaterialUI
         MaterialButtonSize size = MaterialButtonSize.Small) =>
         MaterialButton.Outlined(label, onClick, leadingIcon, shape, size);
 
+    /// <summary>An outlined button whose visible and accessible label follows the values read by the binding.</summary>
+    public static Node OutlinedButton(
+        Func<string> label,
+        Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.CreateBound(MaterialButtonVariant.Outlined, label, onClick, leadingIcon, shape, size);
+
     /// <summary>A text button: transparent, borderless, with primary content.</summary>
     /// <inheritdoc cref="MaterialButton.Elevated(string, Action, VectorPath?, MaterialButtonShape, MaterialButtonSize)"/>
     public static Node TextButton(
@@ -243,6 +279,15 @@ public static partial class MaterialUI
         MaterialButtonShape shape = MaterialButtonShape.Round,
         MaterialButtonSize size = MaterialButtonSize.Small) =>
         MaterialButton.Text(label, onClick, leadingIcon, shape, size);
+
+    /// <summary>A text button whose visible and accessible label follows the values read by the binding.</summary>
+    public static Node TextButton(
+        Func<string> label,
+        Action onClick,
+        VectorPath? leadingIcon = null,
+        MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small) =>
+        MaterialButton.CreateBound(MaterialButtonVariant.Text, label, onClick, leadingIcon, shape, size);
 
     /// <summary>An elevated toggle button: surface-container-low/primary unchecked, primary/on-primary checked.</summary>
     /// <param name="label">The visible label, also the accessible name.</param>
@@ -840,7 +885,7 @@ public static partial class MaterialUI
     public static Node HorizontalCarousel(
         Node[] items,
         float itemWidth = 140,
-        string accessibleName = "Carousel",
+        string? accessibleName = null,
         float itemSpacing = 8) =>
         MaterialCarousel.Horizontal(items, itemWidth, accessibleName, itemSpacing);
 
@@ -859,7 +904,7 @@ public static partial class MaterialUI
     public static Node UncontainedCarousel(
         Node[] items,
         float itemWidth,
-        string accessibleName = "Carousel",
+        string? accessibleName = null,
         float itemSpacing = 0,
         Insets contentPadding = default,
         float itemCornerRadius = 0,
@@ -878,7 +923,7 @@ public static partial class MaterialUI
     public static Node UncontainedCarousel(
         Node[] items,
         float[] itemWidths,
-        string accessibleName = "Carousel",
+        string? accessibleName = null,
         float itemSpacing = 8,
         float itemCornerRadius = 0) =>
         MaterialCarousel.HorizontalMixed(items, itemWidths, accessibleName, itemSpacing, itemCornerRadius);
@@ -890,7 +935,7 @@ public static partial class MaterialUI
     /// <param name="itemSpacing">Gap between items.</param>
     public static Node FullScreenCarousel(
         Node[] items,
-        string accessibleName = "Carousel",
+        string? accessibleName = null,
         float itemSpacing = 16) =>
         MaterialCarousel.HorizontalFullScreen(items, accessibleName, itemSpacing);
 
@@ -911,7 +956,7 @@ public static partial class MaterialUI
     public static Node MultiBrowseCarousel(
         Node[] items,
         float preferredItemWidth,
-        string accessibleName = "Carousel",
+        string? accessibleName = null,
         float itemSpacing = 0,
         float minSmallItemWidth = 40,
         float maxSmallItemWidth = 56,
@@ -939,7 +984,7 @@ public static partial class MaterialUI
     public static Node HeroCarousel(
         Node[] items,
         float? preferredItemWidth = null,
-        string accessibleName = "Carousel",
+        string? accessibleName = null,
         float itemSpacing = 0,
         float minSmallItemWidth = 40,
         float maxSmallItemWidth = 56,

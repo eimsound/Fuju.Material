@@ -372,6 +372,10 @@ public sealed class MaterialButtonGroupTests
         ui.AdvanceTime(TimeSpan.FromMilliseconds(900));
         Assert.IsNotNull(ToolTipBehaviour.Of(trigger), "the trigger carries a tooltip");
         Assert.IsNotNull(ui.FindByText(MaterialButtonGroup.OverflowName), "and it reads More options");
+        ui.Platform.Locale = UiLocale.FromPreferences(["zh-CN"]);
+        ui.RunUntilIdle();
+        Assert.AreSame(trigger, ui.FindAccessible(SemanticRole.Button, "更多选项").Node);
+        Assert.IsNotNull(ui.FindByText("更多选项"));
     }
 
     [TestMethod]

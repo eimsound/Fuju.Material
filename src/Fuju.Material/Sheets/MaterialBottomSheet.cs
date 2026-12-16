@@ -37,7 +37,7 @@ public static class MaterialBottomSheet
         body.ScrollBars(false).TestId("material-standard-sheet-scroll");
         if (shape is null)
             panel.Elevation(s_standardElevation);
-        panel.Role(SemanticRole.Dialog).Semantics(s => s.Name("Bottom sheet").Modal(false));
+        panel.Role(SemanticRole.Dialog).DefaultName(static () => MaterialText.BottomSheetPaneTitle).Semantics(static s => s.Modal(false));
         // Source: BottomSheetScaffold.kt, StandardBottomSheet: anchoredDraggable on the whole sheet.
         MaterialSheetSession.AttachDrag(panel, held, SheetEdge.Bottom, null);
         return new MaterialStandardBottomLayout(content, panel, MaximumWidth, held, metrics.Value);
@@ -70,9 +70,9 @@ public static class MaterialBottomSheet
                 }
             })
             .ClicksOnEnter().Focusable()
-            .Role(SemanticRole.Button).AccessibleName("Drag handle")
-            .ToolTip("Drag handle")
-            .AccessibleAction("Expand bottom sheet", () =>
+            .Role(SemanticRole.Button).DefaultName(static () => MaterialText.BottomSheetDragHandleDescription)
+            .ToolTip(static () => Text(static () => MaterialText.BottomSheetDragHandleDescription).Wrap())
+            .AccessibleAction(static () => MaterialText.BottomSheetExpandDescription, () =>
             {
                 if (state.CurrentValue == MaterialSheetValue.PartiallyExpanded)
                     state.Expand();
@@ -80,7 +80,7 @@ public static class MaterialBottomSheet
             .TestId("material-bottom-sheet-handle");
         if (!state.SkipPartiallyExpanded)
         {
-            handle.AccessibleAction("Collapse bottom sheet", () =>
+            handle.AccessibleAction(static () => MaterialText.BottomSheetPartialExpandDescription, () =>
             {
                 if (state.CurrentValue != MaterialSheetValue.PartiallyExpanded && state.HasPartiallyExpandedState)
                     state.PartialExpand();
@@ -88,7 +88,7 @@ public static class MaterialBottomSheet
         }
 
         if (!state.SkipHiddenState)
-            handle.AccessibleAction("Dismiss bottom sheet", state.Hide);
+            handle.AccessibleAction(static () => MaterialText.BottomSheetDismissDescription, state.Hide);
         return handle;
     }
 
@@ -99,7 +99,7 @@ public static class MaterialBottomSheet
     /// <param name="onDismiss">Runs once the sheet has closed.</param>
     /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded top edge.</param>
     /// <param name="skipPartiallyExpanded">Whether the sheet opens fully instead of at its partially expanded anchor.</param>
-    internal static MaterialSheetSession Show(WindowHost host, Node content, string accessibleName = "Bottom sheet",
+    internal static MaterialSheetSession Show(WindowHost host, Node content, string? accessibleName = null,
         Action? onDismiss = null, MaterialPolygon? shape = null, bool skipPartiallyExpanded = false)
     {
         ArgumentNullException.ThrowIfNull(host); ArgumentNullException.ThrowIfNull(content);

@@ -20,7 +20,7 @@ public static class MaterialSideSheet
     {
         ArgumentNullException.ThrowIfNull(content); ArgumentNullException.ThrowIfNull(sheet);
         Node panel = MaterialSheetSession.Surface(sheet, MaximumWidth, SheetEdge.Side, shape: shape);
-        panel.Role(SemanticRole.Dialog).Semantics(s => s.Name("Side sheet").Modal(false));
+        panel.Role(SemanticRole.Dialog).DefaultName(static () => MaterialText.SideSheet).Semantics(static s => s.Modal(false));
         var layout = new MaterialStandardSideLayout(content, panel, MaximumWidth, rightToLeft);
         if (rightToLeft is { } rtl)
         {
@@ -30,7 +30,7 @@ public static class MaterialSideSheet
     }
 
     /// <summary>Shows a modal side sheet over the current window.</summary>
-    internal static MaterialSheetSession ShowModal(WindowHost host, Node content, string accessibleName = "Side sheet",
+    internal static MaterialSheetSession ShowModal(WindowHost host, Node content, string? accessibleName = null,
         Action? onDismiss = null, bool? rightToLeft = null, MaterialPolygon? shape = null)
     {
         ArgumentNullException.ThrowIfNull(host); ArgumentNullException.ThrowIfNull(content);

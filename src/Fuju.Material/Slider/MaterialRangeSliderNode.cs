@@ -62,10 +62,10 @@ public sealed class MaterialRangeSliderNode : Layout
         double page = SliderMath.KeyPage(steps) * delta;
         _startThumb = new MaterialSliderThumb(_metrics)
             .Adjustable(start, v => SetStart(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum, delta, page)
-            .AccessibleName(startName ?? "Start");
+            .DefaultName(() => startName ?? MaterialText.SliderRangeStart);
         _endThumb = new MaterialSliderThumb(_metrics)
             .Adjustable(end, v => SetEnd(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum, delta, page)
-            .AccessibleName(endName ?? "End");
+            .DefaultName(() => endName ?? MaterialText.SliderRangeEnd);
         _startThumb.OnControlKeyDown(e => OnKey(e, start: true), first: true);
         _endThumb.OnControlKeyDown(e => OnKey(e, start: false), first: true);
 

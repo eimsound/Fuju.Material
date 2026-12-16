@@ -141,7 +141,7 @@ public sealed class MaterialSheetSession : IDisposable
         _closed = true;
         _state.ValueChanged -= OnValueChanged;
         _overlay.Release();
-        _host.RemoveOverlay(_overlay);
+        MaterialOverlay.Remove(_host, _overlay);
         _scroll.Detach(_content);
         if (_returnFocus is { IsMounted: true, IsFocusable: true })
             _returnFocus.Focus();
@@ -149,12 +149,14 @@ public sealed class MaterialSheetSession : IDisposable
             _onDismiss?.Invoke();
     }
 
-    internal static MaterialSheetSession Show(WindowHost host, Node content, SheetEdge edge, string name, Action? onDismiss,
+    internal static MaterialSheetSession Show(WindowHost host, Node content, SheetEdge edge, string? name, Action? onDismiss,
         bool? rightToLeft = null, MaterialPolygon? shape = null, bool skipPartiallyExpanded = false)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(content);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (name is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        string Name() => name ?? (edge == SheetEdge.Bottom ? MaterialText.BottomSheetPaneTitle : MaterialText.SideSheet);
         float maximumWidth = edge == SheetEdge.Bottom
             ? MaterialBottomSheet.MaximumWidth
             : MaterialSideSheet.MaximumWidth;
@@ -166,7 +168,7 @@ public sealed class MaterialSheetSession : IDisposable
         var transition = new MaterialModalSheetLayout(edge, maximumWidth, rightToLeft, host, state);
 
         MaterialSheetSession? session = null;
-        Node scrim = BuildScrim(name, transition, () => session?.Close());
+        Node scrim = BuildScrim(Name, transition, () => session?.Close());
         ScrollViewNode scroll = ScrollView(content, ScrollAxes.Vertical);
         Node? handle = edge == SheetEdge.Bottom ? ModalDragHandle(state, () => session?.OnHandleClick(), () => session?.Close()) : null;
         Node panel = Surface(content, maximumWidth, edge, scroll, handle, shape)
@@ -175,7 +177,7 @@ public sealed class MaterialSheetSession : IDisposable
         transition.SetChildren(scrim, panel);
 
         transition.FocusScope(contain: true).TestId("material-sheet-overlay")
-            .Role(SemanticRole.Dialog).Semantics(s => s.Name(name).Modal(true));
+            .Role(SemanticRole.Dialog).Semantics(s => s.Name(Name()).Modal(true));
         transition.OnControlKeyDown(e =>
         {
             if (e.Kind == KeyEventKind.Down && e.Key.Named == NamedKey.Escape)
@@ -187,7 +189,7 @@ public sealed class MaterialSheetSession : IDisposable
 
         session = new MaterialSheetSession(host, transition, state, onDismiss, content, scroll);
         state.ValueChanged += session.OnValueChanged;
-        host.ShowOverlay(transition, modal: true);
+        MaterialOverlay.Show(host, transition);
         // Source: ModalBottomSheet.kt, ModalBottomSheet: LaunchedEffect(sheetState) { sheetState.show() }.
         state.Show();
         FocusInitial(content, panel);
@@ -198,13 +200,13 @@ public sealed class MaterialSheetSession : IDisposable
     // Source: Scrim.kt, Scrim: a tap closes, the alpha is coerced to 0..1, and the scrim takes no focus: it is a click
     // action with a description for assistive technology. ModalBottomSheet.kt passes Strings.CloseSheet as that
     // description. Ours: the wording, which names the sheet; the reference's string is a platform resource.
-    private static Node BuildScrim(string name, MaterialModalSheetLayout transition, Action close) =>
+    private static Node BuildScrim(Func<string> name, MaterialModalSheetLayout transition, Action close) =>
         Stack().Background(MaterialColors.Scrim)
             .Opacity(() => Math.Clamp(transition.ScrimAlpha.Value, 0, 1) * MaterialColors.ScrimOpacity)
             .Clickable(close)
             .Focusable(false).TabStop(false)
             .Role(SemanticRole.Button)
-            .AccessibleName("Close " + name)
+            .DefaultName(() => MaterialText.ClosePanel(name()))
             .TestId("material-sheet-scrim");
 
     /// <summary>Puts focus on the first focusable control of the content, or on the sheet when it has none.</summary>
@@ -257,10 +259,10 @@ public sealed class MaterialSheetSession : IDisposable
     {
         Node handle = new MaterialRipple(MaterialColors.OnSurfaceVariant).Wrap(DragHandle())
             .Clickable(click).ClicksOnEnter().Focusable()
-            .Role(SemanticRole.Button).AccessibleName("Drag handle")
-            .ToolTip("Drag handle")
-            .AccessibleAction("Dismiss bottom sheet", dismiss)
-            .AccessibleAction("Expand bottom sheet", () =>
+            .Role(SemanticRole.Button).DefaultName(static () => MaterialText.BottomSheetDragHandleDescription)
+            .ToolTip(static () => Text(static () => MaterialText.BottomSheetDragHandleDescription).Wrap())
+            .AccessibleAction(static () => MaterialText.BottomSheetDismissDescription, dismiss)
+            .AccessibleAction(static () => MaterialText.BottomSheetExpandDescription, () =>
             {
                 if (state.CurrentValue == MaterialSheetValue.PartiallyExpanded)
                     state.Expand();
@@ -268,7 +270,7 @@ public sealed class MaterialSheetSession : IDisposable
             .TestId("material-sheet-drag-handle-button");
         if (!state.SkipPartiallyExpanded)
         {
-            handle.AccessibleAction("Collapse bottom sheet", () =>
+            handle.AccessibleAction(static () => MaterialText.BottomSheetPartialExpandDescription, () =>
             {
                 if (state.CurrentValue != MaterialSheetValue.PartiallyExpanded && state.HasPartiallyExpandedState)
                     state.PartialExpand();

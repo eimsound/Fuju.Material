@@ -19,7 +19,7 @@ internal sealed class MaterialNavigationDrawerOverlay : Layout
     public readonly Animated<float> Progress;
 
     public MaterialNavigationDrawerOverlay(MaterialModalNavigationDrawerNode owner, AnimationClock clock, MaterialNavigationEntry[] entries,
-        Func<int> selected, Action<int> select, Node? header, string name, List<Node> destinations)
+        Func<int> selected, Action<int> select, Node? header, string? name, List<Node> destinations)
     {
         _owner = owner;
         _entries = entries;
@@ -31,7 +31,7 @@ internal sealed class MaterialNavigationDrawerOverlay : Layout
         _scrim = Stack().Background(MaterialNavigationDrawerStyles.Scrim)
             .Opacity(() => Math.Clamp(Progress.Value, 0, 1) * MaterialColors.ScrimOpacity)
             .Clickable(() => { if (owner.GesturesEnabled) owner.SetOpen(false); })
-            .Role(SemanticRole.Button).AccessibleName("Close navigation drawer");
+            .Role(SemanticRole.Button).DefaultName(static () => MaterialText.CloseDrawer);
         _sheet = MaterialNavigationDrawer.Sheet(selected, select, entries, header, true, name, destinations);
         AddChild(_scrim); AddChild(_sheet);
         if (!entries.Any(static entry => entry.IsEnabled))
@@ -41,8 +41,8 @@ internal sealed class MaterialNavigationDrawerOverlay : Layout
             this.Draggable(owner.OnDrag, MaterialNavigationDrawerStyles.DragSlop);
         Binding<float>.Start(this, () => Progress.Value,
             static (node, _) => ((MaterialNavigationDrawerOverlay)node).InvalidateLayout());
-        this.Direction(owner.ResolvedDirection).FocusScope(contain: true).TestId("modal-navigation-overlay")
-            .Role(SemanticRole.Dialog).Semantics(s => s.Name("Navigation drawer").Modal(_owner.IsOpen));
+        this.FocusScope(contain: true).TestId("modal-navigation-overlay")
+            .Role(SemanticRole.Dialog).Semantics(s => s.Name(MaterialText.NavigationMenu).Modal(_owner.IsOpen));
     }
 
     public Node Scrim => _scrim;

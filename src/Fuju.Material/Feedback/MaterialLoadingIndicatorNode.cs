@@ -27,7 +27,7 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
     internal MaterialLoadingIndicatorNode(Func<double>? progress, bool contained, string? name,
         IReadOnlyList<MaterialPolygon>? shapes)
     {
-        if (name is not null)
+        if (name is { Length: > 0 })
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
         _progress = progress;
         _contained = contained;
@@ -128,7 +128,7 @@ public sealed class MaterialLoadingIndicatorNode : Node, IAnimator
     protected override void DescribeSemantics(SemanticsBuilder semantics)
     {
         if (_name is not null)
-            semantics.Name(_name);
+            semantics.Name(_name.Length == 0 ? MaterialText.Loading : _name);
         if (!IsIndeterminate)
             semantics.Range(_shown, 0, 1).ReadOnly();
     }

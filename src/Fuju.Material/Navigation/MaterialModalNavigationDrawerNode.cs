@@ -22,7 +22,7 @@ public sealed class MaterialModalNavigationDrawerNode : Layout
     private readonly Action<int> _onSelected;
     private readonly MaterialNavigationEntry[] _entries;
     private readonly Node? _header;
-    private readonly string _accessibleName;
+    private readonly string? _accessibleName;
     private Node? _content;
     private WindowHost? _host;
     private Node? _returnFocus;
@@ -35,7 +35,7 @@ public sealed class MaterialModalNavigationDrawerNode : Layout
     private float _dragOrigin;
 
     internal MaterialModalNavigationDrawerNode(Func<bool> isOpen, Action<bool> onOpenChanged, Func<int> selected, Action<int> select,
-        MaterialNavigationEntry[] entries, Node content, Node? header, string name, bool gesturesEnabled = true)
+        MaterialNavigationEntry[] entries, Node content, Node? header, string? name, bool gesturesEnabled = true)
     {
         ArgumentNullException.ThrowIfNull(isOpen);
         ArgumentNullException.ThrowIfNull(onOpenChanged);
@@ -43,7 +43,8 @@ public sealed class MaterialModalNavigationDrawerNode : Layout
         ArgumentNullException.ThrowIfNull(select);
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(content);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (name is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
         _isOpen = isOpen;
         _onOpenChanged = onOpenChanged;
         _selected = selected;
@@ -76,7 +77,7 @@ public sealed class MaterialModalNavigationDrawerNode : Layout
         if (_overlay is { } overlay)
         {
             overlay.Progress.Stop();
-            _host?.RemoveOverlay(overlay);
+            MaterialOverlay.Remove(_host, overlay);
         }
         _overlay = null;
         _host = null;
@@ -162,11 +163,11 @@ public sealed class MaterialModalNavigationDrawerNode : Layout
         overlay.Progress.Stop();
         // An overlay playing its exit is passive, and stays so: it is shown again to take input and focus back.
         if (overlay.IsMounted && _closing)
-            host.RemoveOverlay(overlay);
+            MaterialOverlay.Remove(host, overlay);
         if (!overlay.IsMounted)
         {
             _returnFocus = host.FocusedNode ?? _lastPageFocus;
-            host.ShowOverlay(overlay, modal: true);
+            MaterialOverlay.Show(host, overlay, this);
         }
         return overlay;
     }
@@ -193,7 +194,7 @@ public sealed class MaterialModalNavigationDrawerNode : Layout
                 : await overlay.Progress.AnimateTo(0, MaterialMotion.EffectsFast);
         if (reached && _closing && ReferenceEquals(_overlay, overlay))
         {
-            _host?.RemoveOverlay(overlay);
+            MaterialOverlay.Remove(_host, overlay);
             RestoreFocus();
             _closing = false;
         }

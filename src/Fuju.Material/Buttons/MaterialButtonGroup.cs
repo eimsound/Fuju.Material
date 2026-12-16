@@ -26,7 +26,7 @@ public static class MaterialButtonGroup
     internal static Node StandardWithOverflow(params MaterialButtonGroupAction[] actions) =>
         StandardWithOverflow(actions, overflowIcon: null);
 
-    /// <summary>The overflow trigger's content description, as <c>Strings.ButtonGroupMoreOptions</c> reads.</summary>
+    /// <summary>The English label of the overflow trigger. The trigger and its tooltip use the current translation.</summary>
     public const string OverflowName = "More options";
 
     /// <summary>
@@ -160,7 +160,8 @@ public static class MaterialButtonGroup
                 // the icon is a caller's choice here, so that this package need not depend on an icon set.
                 _overflow = MaterialIconButton.Filled(OverflowName, overflowIcon ?? Glyphs.More, static () => { })
                     .MenuFlyout(CreateOverflowEntries)
-                    .ToolTip(OverflowName)
+                    .AccessibleName(static () => MaterialText.ButtonGroupMoreOptions)
+                    .ToolTip(static () => UI.Text(static () => MaterialText.ButtonGroupMoreOptions).Wrap())
                     .Focusable(false)
                     .AccessibilityHidden();
                 AddChild(_overflow);

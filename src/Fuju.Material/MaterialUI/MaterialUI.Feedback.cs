@@ -14,40 +14,40 @@ public static partial class MaterialUI
 {
     /// <summary>An uncontained shape-morphing indicator driven by progress from zero to one.</summary>
     /// <param name="progress">The progress to show, from 0 to 1.</param>
-    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="name">An empty string follows the localised default. Pass <see langword="null"/> for none.</param>
     /// <param name="shapes">
     /// The shapes to morph through, from <see cref="MaterialShapes"/> or a polygon of the caller's own; the default is the
     /// reference's circle into a soft burst.
     /// </param>
     public static MaterialLoadingIndicatorNode DeterminateLoadingIndicator(
         Func<double> progress,
-        string? name = "Loading",
+        string? name = "",
         IReadOnlyList<MaterialPolygon>? shapes = null) =>
         MaterialLoadingIndicator.Determinate(progress, name, shapes);
 
     /// <summary>A contained shape-morphing indicator driven by progress from zero to one.</summary>
     /// <param name="progress">The progress to show, from 0 to 1.</param>
-    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="name">An empty string follows the localised default. Pass <see langword="null"/> for none.</param>
     /// <param name="shapes">The shapes to morph through; the default is the reference's circle into a soft burst.</param>
     public static MaterialLoadingIndicatorNode ContainedDeterminateLoadingIndicator(
         Func<double> progress,
-        string? name = "Loading",
+        string? name = "",
         IReadOnlyList<MaterialPolygon>? shapes = null) =>
         MaterialLoadingIndicator.ContainedDeterminate(progress, name, shapes);
 
     /// <summary>An uncontained indicator that loops through the Material shape sequence.</summary>
-    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="name">An empty string follows the localised default. Pass <see langword="null"/> for none.</param>
     /// <param name="shapes">The shapes to morph through; the default is the reference's seven.</param>
     public static MaterialLoadingIndicatorNode IndeterminateLoadingIndicator(
-        string? name = "Loading",
+        string? name = "",
         IReadOnlyList<MaterialPolygon>? shapes = null) =>
         MaterialLoadingIndicator.Indeterminate(name, shapes);
 
     /// <summary>A contained indicator that loops through the Material shape sequence.</summary>
-    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="name">An empty string follows the localised default. Pass <see langword="null"/> for none.</param>
     /// <param name="shapes">The shapes to morph through; the default is the reference's seven.</param>
     public static MaterialLoadingIndicatorNode ContainedIndeterminateLoadingIndicator(
-        string? name = "Loading",
+        string? name = "",
         IReadOnlyList<MaterialPolygon>? shapes = null) =>
         MaterialLoadingIndicator.ContainedIndeterminate(name, shapes);
 
@@ -150,7 +150,7 @@ public static partial class MaterialUI
     public static MaterialSheetSession ModalBottomSheet(
         WindowHost host,
         Node content,
-        string accessibleName = "Bottom sheet",
+        string? accessibleName = null,
         Action? onDismiss = null,
         MaterialPolygon? shape = null,
         bool skipPartiallyExpanded = false) =>
@@ -178,7 +178,7 @@ public static partial class MaterialUI
     public static MaterialSheetSession ModalSideSheet(
         WindowHost host,
         Node content,
-        string accessibleName = "Side sheet",
+        string? accessibleName = null,
         Action? onDismiss = null,
         bool? rightToLeft = null,
         MaterialPolygon? shape = null) =>

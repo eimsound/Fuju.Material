@@ -70,8 +70,8 @@ public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
         // Ours: Compose's actions override the caller's state inside the toolbar, which also stays expanded while touch
         // exploration is on. Fuju has no signal that a screen reader is running, so the actions ask the caller for
         // the change as the FAB does, and both are always listed because an action's name cannot follow the state.
-        this.AccessibleAction("Expand toolbar", () => SetExpanded(true));
-        this.AccessibleAction("Collapse toolbar", () => SetExpanded(false));
+        this.AccessibleAction(static () => MaterialText.FloatingToolbarExpand, () => SetExpanded(true));
+        this.AccessibleAction(static () => MaterialText.FloatingToolbarCollapse, () => SetExpanded(false));
         ApplyReachability(initial, closed: !initial);
         _bindingScope = new Scope(Scope.Current, this);
         _bindingScope.Run(() => Effect.Start(() =>

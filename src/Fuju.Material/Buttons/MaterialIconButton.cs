@@ -147,6 +147,10 @@ public static class MaterialIconButton
         }
     }
 
+    /// <summary>An icon whose name follows the language at the button.</summary>
+    internal static Node Standard(Func<string> name, VectorPath icon, Action onClick) =>
+        Standard(Reactive.Untracked(name), icon, onClick).AccessibleName(name);
+
     /// <summary>A standard, transparent icon button.</summary>
     internal static Node Standard(
         string name, VectorPath icon, Action onClick,

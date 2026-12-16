@@ -50,7 +50,7 @@ public static class MaterialCarousel
     /// <param name="accessibleName">Accessible name for the carousel region.</param>
     /// <param name="itemSpacing">Gap between items.</param>
     internal static Node Horizontal(Node[] items, float itemWidth = 140,
-        string accessibleName = "Carousel", float itemSpacing = 8)
+        string? accessibleName = null, float itemSpacing = 8)
     {
         Validate(items, accessibleName, itemSpacing);
         if (!float.IsFinite(itemWidth) || itemWidth <= 0)
@@ -66,7 +66,7 @@ public static class MaterialCarousel
     /// <summary>Free-scrolling list whose items keep their own widths, for a mixed-aspect row.</summary>
     /// <remarks>Ours: the source's carousels give every item one width; a row of mixed aspects is a list whose items
     /// take the source's parallax scroll effect (carousel/CarouselParallaxScrollEffect.kt).</remarks>
-    internal static Node HorizontalMixed(Node[] items, float[] itemWidths, string accessibleName = "Carousel",
+    internal static Node HorizontalMixed(Node[] items, float[] itemWidths, string? accessibleName = null,
         float itemSpacing = 8, float itemCornerRadius = 0)
     {
         Validate(items, accessibleName, itemSpacing);
@@ -95,7 +95,7 @@ public static class MaterialCarousel
     /// <summary>Edge-to-edge list whose items fill its width and settle one at a time.</summary>
     /// <remarks>Ours: the Material 3 guidelines' full-screen carousel, a 16 dp gap and a page per item; the source
     /// has no full-screen form.</remarks>
-    internal static Node HorizontalFullScreen(Node[] items, string accessibleName = "Carousel", float itemSpacing = 16)
+    internal static Node HorizontalFullScreen(Node[] items, string? accessibleName = null, float itemSpacing = 16)
     {
         Validate(items, accessibleName, itemSpacing);
         return Create(items, accessibleName, MaterialCarouselFling.SingleAdvance, default,
@@ -104,28 +104,28 @@ public static class MaterialCarousel
     }
 
     /// <summary>Carousel of large items followed by a medium and a small one.</summary>
-    internal static Node HorizontalMultiBrowse(Node[] items, float preferredItemWidth, string accessibleName,
+    internal static Node HorizontalMultiBrowse(Node[] items, float preferredItemWidth, string? accessibleName,
         float itemSpacing, float minSmallItemWidth, float maxSmallItemWidth, Insets contentPadding,
         float itemCornerRadius, MaterialCarouselFling fling) =>
         CreateKeyline(items, KeylineForm.MultiBrowse, preferredItemWidth, accessibleName, itemSpacing,
             minSmallItemWidth, maxSmallItemWidth, contentPadding, itemCornerRadius, fling);
 
     /// <summary>Carousel of whole items of one width with the last one cut off.</summary>
-    internal static Node HorizontalUncontained(Node[] items, float itemWidth, string accessibleName,
+    internal static Node HorizontalUncontained(Node[] items, float itemWidth, string? accessibleName,
         float itemSpacing, Insets contentPadding, float itemCornerRadius, MaterialCarouselFling fling) =>
         CreateKeyline(items, KeylineForm.Uncontained, itemWidth, accessibleName, itemSpacing,
             MaterialCarouselKeylines.MinSmallItemSize, MaterialCarouselKeylines.MaxSmallItemSize, contentPadding,
             itemCornerRadius, fling);
 
     /// <summary>Carousel of one large item with a small item on each side.</summary>
-    internal static Node HorizontalCenteredHero(Node[] items, float? preferredItemWidth, string accessibleName,
+    internal static Node HorizontalCenteredHero(Node[] items, float? preferredItemWidth, string? accessibleName,
         float itemSpacing, float minSmallItemWidth, float maxSmallItemWidth, Insets contentPadding,
         float itemCornerRadius, MaterialCarouselFling fling) =>
         CreateKeyline(items, KeylineForm.CenteredHero, preferredItemWidth, accessibleName, itemSpacing,
             minSmallItemWidth, maxSmallItemWidth, contentPadding, itemCornerRadius, fling);
 
     private static Node CreateKeyline(Node[] items, KeylineForm form, float? preferredItemWidth,
-        string accessibleName, float itemSpacing, float minSmallItemWidth, float maxSmallItemWidth,
+        string? accessibleName, float itemSpacing, float minSmallItemWidth, float maxSmallItemWidth,
         Insets contentPadding, float itemCornerRadius, MaterialCarouselFling fling)
     {
         Validate(items, accessibleName, itemSpacing);
@@ -158,10 +158,11 @@ public static class MaterialCarousel
 
     private static bool IsPadding(float value) => float.IsFinite(value) && value >= 0;
 
-    private static void Validate(Node[] items, string accessibleName, float itemSpacing)
+    private static void Validate(Node[] items, string? accessibleName, float itemSpacing)
     {
         ArgumentNullException.ThrowIfNull(items);
-        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
+        if (accessibleName is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
         if (items.Length == 0)
         {
             throw new ArgumentException("At least one item is required.", nameof(items));
@@ -182,10 +183,17 @@ public static class MaterialCarousel
         }
     }
 
-    private static Node Create(Node[] items, string accessibleName, MaterialCarouselFling fling,
+    private static Node Create(Node[] items, string? accessibleName, MaterialCarouselFling fling,
         Insets contentPadding, Func<MaterialCarouselCell[], CarouselStrip> createStrip, float? parallaxCornerRadius,
         MaterialCarouselParallaxPane[]? panes = null, float? maskCornerRadius = null)
     {
+        string Name() => accessibleName ?? MaterialText.Carousel;
+        string Item(int index)
+        {
+            UiDateFormats digits = UiLocale.Current.Dates;
+            return MaterialText.CarouselItem(Name(), digits.LocalizeDigits((index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                digits.LocalizeDigits(items.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
         CarouselViewport? viewport = null;
         MaterialCarouselCell[] cells = new MaterialCarouselCell[items.Length];
         for (int i = 0; i < items.Length; i++)
@@ -202,7 +210,7 @@ public static class MaterialCarousel
             MaterialCarouselCell cell = new(content, maskCornerRadius ?? 0, masks: maskCornerRadius is not null);
             cells[i] = cell;
             cell.Role(SemanticRole.Group)
-                .AccessibleName($"{accessibleName} item {i + 1} of {items.Length}")
+                .AccessibleName(() => Item(index))
                 .OnControlKeyDown(e =>
                 {
                     if (e.Kind != KeyEventKind.Down || e.Handled ||
@@ -231,8 +239,8 @@ public static class MaterialCarousel
         // (the source sets Role.Carousel).
         return viewport
             .Padding(0, contentPadding.Top, 0, contentPadding.Bottom)
-            .Role(SemanticRole.Group).AccessibleName(accessibleName)
-            .Semantics(s => s.RoleDescription("carousel"))
+            .Role(SemanticRole.Group).DefaultName(Name)
+            .Semantics(static s => s.RoleDescription(MaterialText.Carousel))
             .TestId("material-carousel");
     }
 

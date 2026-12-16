@@ -1,6 +1,6 @@
 # Fuju.Material third-party notices
 
-The Fuju.Material package contains Material 3 design tokens and dynamic-colour algorithms derived from these Apache
+The Fuju.Material package contains Material 3 design tokens, translations and dynamic-colour algorithms derived from these Apache
 License 2.0 projects. The package's `LICENSE` file contains the license text.
 
 ## AndroidX Compose Material 3 design tokens
@@ -12,6 +12,14 @@ Source: <https://github.com/androidx/androidx/tree/androidx-main/compose/materia
 The Material 3 colour roles, type scale, shape and elevation levels, motion, state-layer opacities, ripple geometry and
 focus ring in this package are transcribed from the Compose Material 3 design-token and ripple sources. See
 `MaterialTokens.md` for the relevant files.
+
+## Localised control text
+
+The tables in `Localization/Strings` adapt AndroidX Compose Material 3 1.5.0 (`material3-android`) and
+Compose UI 1.12.0 (`ui-android`) resources from `res/values*/values*.xml`, and the Android 37 platform's
+`frameworks/base/core/res/res/values*/strings.xml`. Copyright The Android Open Source Project,
+licensed under the Apache License 2.0. The keys follow `internal/Strings.android.kt`. Android's numbered
+arguments are named here. The tables also contain Fuju.Material's own accessibility names and messages.
 
 ## Material Color Utilities
 

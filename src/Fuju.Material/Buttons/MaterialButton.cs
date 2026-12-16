@@ -268,9 +268,19 @@ public static class MaterialButton
         return Build(variant, label, null, isChecked, onCheckedChange, leadingIcon, shape, size, toggle: true);
     }
 
+    // Ours: keep the button target and its focus when a label changes.
+    internal static Node CreateBound(MaterialButtonVariant variant, Func<string> label, Action onClick,
+        VectorPath? leadingIcon = null, MaterialButtonShape shape = MaterialButtonShape.Round,
+        MaterialButtonSize size = MaterialButtonSize.Small)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        ArgumentNullException.ThrowIfNull(onClick);
+        return Build(variant, null, onClick, null, null, leadingIcon, shape, size, toggle: false, readLabel: label);
+    }
+
     private static Node Build(
         MaterialButtonVariant variant,
-        string label,
+        string? label,
         Action? onClick,
         Func<bool>? isChecked,
         Action<bool>? onCheckedChange,
@@ -279,9 +289,11 @@ public static class MaterialButton
         MaterialButtonSize size,
         bool toggle,
         Insets? customContentPadding = null,
-        float? minimumWidthOverride = null)
+        float? minimumWidthOverride = null,
+        Func<string>? readLabel = null)
     {
-        ArgumentNullException.ThrowIfNull(label);
+        if (readLabel is null)
+            ArgumentNullException.ThrowIfNull(label);
         if ((uint)variant > (uint)MaterialButtonVariant.Text)
             throw new ArgumentOutOfRangeException(nameof(variant));
         if ((uint)shape > (uint)MaterialButtonShape.Square)
@@ -295,7 +307,8 @@ public static class MaterialButton
         var morph = new ButtonMorph(radii, metrics, shape, toggle, initialChecked);
         morph.Layout(new Size(metrics.Height, metrics.Height));
         float minimumWidth = toggle ? 0 : minimumWidthOverride ?? MaterialButtonMetrics.ButtonMinimumWidth;
-        RowLayout content = BuildContent(label, leadingIcon, metrics, minimumWidth, customContentPadding);
+        TextNode text = readLabel is null ? UI.Text(label!) : UI.Text(readLabel);
+        RowLayout content = BuildContent(text, leadingIcon, metrics, minimumWidth, customContentPadding);
 
         var shapeProvider = new Signal<Func<CornerRadii>?>(null);
         var ripple = new MaterialRipple(MaterialButtonStyles.Content(variant, toggle, initialChecked))
@@ -325,10 +338,10 @@ public static class MaterialButton
     }
 
     private static RowLayout BuildContent(
-        string label, VectorPath? leadingIcon, MaterialButtonMetrics metrics,
+        TextNode text, VectorPath? leadingIcon, MaterialButtonMetrics metrics,
         float minimumWidth, Insets? customContentPadding)
     {
-        TextNode text = UI.Text(label).TextStyle(metrics.TextStyle);
+        text.TextStyle(metrics.TextStyle);
         RowLayout row = leadingIcon is null
             ? UI.Row(text)
             : UI.Row(UI.Icon(leadingIcon).Width(metrics.IconSize).Height(metrics.IconSize), text).Gap(metrics.IconGap);

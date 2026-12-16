@@ -59,7 +59,7 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
             return;
         }
         _closed = true; _closing = false;
-        _host.RemoveOverlay(_overlay);
+        MaterialOverlay.Remove(_host, _overlay);
         if (_returnFocus is { IsMounted: true, IsFocusable: true })
         {
             _returnFocus.Focus();
@@ -100,7 +100,7 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
             return;
         }
         _closed = true; _closing = false; _generation++;
-        _overlay.Progress.Stop(); _host.RemoveOverlay(_overlay);
+        _overlay.Progress.Stop(); MaterialOverlay.Remove(_host, _overlay);
         if (_returnFocus is { IsMounted: true, IsFocusable: true })
         {
             _returnFocus.Focus();
@@ -144,7 +144,7 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
     }
 
     internal static MaterialModalNavigationRailSession Show(WindowHost host, Func<int> selected, Action<int> select,
-        MaterialNavigationRailEntry[] entries, float width, string name, bool? rightToLeft, Node? header = null)
+        MaterialNavigationRailEntry[] entries, float width, string? name, bool? rightToLeft, Node? header = null)
     {
         ArgumentNullException.ThrowIfNull(host);
         var destinations = new List<Node>();
@@ -156,10 +156,10 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
         // Source: Scrim(contentDescription = getString(Strings.CloseRail), onClick = animateToDismiss): a pointer and
         // assistive-technology action, not a focus stop.
         Node scrim = Stack().Background(MaterialColors.Scrim).Clickable(() => session?.Close())
-            .Focusable(false).TabStop(false).Role(SemanticRole.Button).AccessibleName("Close rail")
+            .Focusable(false).TabStop(false).Role(SemanticRole.Button).DefaultName(static () => MaterialText.CloseRail)
             .TestId("material-modal-navigation-rail-scrim");
         var overlay = new ModalRailOverlay(scrim, rail, host, rightToLeft);
-        overlay.FocusScope(contain: true).Role(SemanticRole.Dialog).Semantics(s => s.Name(name).Modal(true));
+        overlay.FocusScope(contain: true).Role(SemanticRole.Dialog).Semantics(s => s.Name(name ?? MaterialText.PrimaryNavigation).Modal(true));
         // Ours: the reference collapses on Escape's release (KeyEventType.KeyUp); a desktop window acts on the press.
         void KeyDown(KeyEventArgs e) { if (e.Kind == KeyEventKind.Down && e.Key.Named == NamedKey.Escape) { session?.Close(); e.Handled = true; } }
         overlay.OnControlKeyDown(KeyDown, first: true);
@@ -170,7 +170,7 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
         // Source: anchoredDraggable(enabled = gesturesEnabled) on the rail's Surface; gestures are enabled for the form
         // that hides when collapsed.
         rail.Draggable(session.OnDrag, MaterialNavigationDrawerStyles.DragSlop);
-        host.ShowOverlay(overlay, modal: true);
+        MaterialOverlay.Show(host, overlay);
         session.Open();
         // Ours: focus goes to the selected destination, as an opened drawer's does.
         int at = Reactive.Untracked(selected);

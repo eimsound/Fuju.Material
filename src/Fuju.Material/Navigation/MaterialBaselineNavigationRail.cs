@@ -41,12 +41,13 @@ internal static class MaterialBaselineNavigationRail
             .Transition(StyleProperties.Foreground, MaterialMotion.EffectsDefault));
 
     public static Node Create(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationRailEntry[] entries,
-        Node? header, string accessibleName)
+        Node? header, string? accessibleName)
     {
         ArgumentNullException.ThrowIfNull(selectedIndex);
         ArgumentNullException.ThrowIfNull(onSelected);
         ArgumentNullException.ThrowIfNull(entries);
-        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
+        if (accessibleName is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
         return Reactive.Untracked(() =>
         {
             var group = new MaterialNavigationGroup(horizontal: false);
@@ -68,7 +69,7 @@ internal static class MaterialBaselineNavigationRail
             rail.Background(MaterialNavigationRailStyles.Container)
                 .Foreground(MaterialNavigationRailStyles.Content)
                 .Role(SemanticRole.Navigation)
-                .Semantics(s => s.Name(accessibleName));
+                .DefaultName(() => accessibleName ?? MaterialText.PrimaryNavigation);
             return (Node)rail;
         });
     }

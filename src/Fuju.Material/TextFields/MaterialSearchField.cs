@@ -18,13 +18,13 @@ internal static class MaterialSearchField
     /// Ours: the "Search" placeholder and the clear button. The reference's <c>SearchBarDefaults.InputField</c> has neither
     /// unless its caller passes a placeholder and a trailing icon; this package has no slots for them.
     /// </remarks>
-    internal static TextEditorNode CreateFlat(Func<string> query, Action<string> onChanged, string name)
+    internal static TextEditorNode CreateFlat(Func<string> query, Action<string> onChanged, string? name)
     {
         TextEditorNode field = TextField(query, onChanged)
             // Source: SearchBar.kt, SearchBarDefaults.InputField requests ImeAction.Search.
             .InputPurpose(TextInputPurpose.Search)
             .Role(SemanticRole.SearchInput)
-            .AccessibleName(name)
+            .DefaultName(() => name ?? MaterialText.SearchBarSearch)
             .ClearButton(true)
             .TextStyle(MaterialTypography.BodyLarge)
             .Foreground(MaterialSearchBarDefaults.InputTextColor)
@@ -34,7 +34,8 @@ internal static class MaterialSearchField
             .Border(0, Color.Transparent)
             .Padding(MaterialSearchBarDefaults.FlatPadding)
             .MinHeight(MaterialSearchBarDefaults.InputFieldHeight);
-        field.PlaceholderText = "Search";
+        Binding<string>.Start(field, static () => MaterialText.SearchBarSearch,
+            static (node, text) => ((TextEditorNode)node).PlaceholderText = text);
         return field;
     }
 

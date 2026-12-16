@@ -96,7 +96,7 @@ public static class MaterialExposedDropdownMenu
         // describe action is not tracked, so the value comes from a behaviour, whose Describe is read again when the
         // state it read changes — which is what keeps the value fresh after a selection.
         field.Role(SemanticRole.ComboBox)
-            .AccessibleName(name ?? label ?? "Option")
+            .DefaultName(() => name ?? label ?? MaterialText.Option)
             .Semantics(new SelectedOptionSemantics(() => Label(selectedIndex, options)));
         chevron.Bind(() => MenuBehaviour.Of(anchor)?.IsOpen == true);
         return anchor;

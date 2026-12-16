@@ -22,24 +22,25 @@ public static class MaterialNavigationBar
 
     /// <summary>Creates the standard bar: vertically stacked icon and label, with selected indicator and single selection.</summary>
     internal static Node Create(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries,
-        bool alwaysShowLabel = true, string accessibleName = "Primary navigation") =>
+        bool alwaysShowLabel = true, string? accessibleName = null) =>
         Reactive.Untracked(() => Build(selectedIndex, onSelected, entries, false, alwaysShowLabel,
             MaterialNavigationIconPosition.Top, MaterialShortNavigationArrangement.EqualWeight, accessibleName));
     /// <summary>Creates the short bar with top or start-positioned icons and equal-weight or centered arrangement.</summary>
     internal static Node CreateShort(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationEntry[] entries,
         MaterialNavigationIconPosition iconPosition = MaterialNavigationIconPosition.Top,
         MaterialShortNavigationArrangement arrangement = MaterialShortNavigationArrangement.EqualWeight,
-        string accessibleName = "Primary navigation") =>
+        string? accessibleName = null) =>
         Reactive.Untracked(() => Build(selectedIndex, onSelected, entries, true, true, iconPosition, arrangement,
             accessibleName));
 
     private static Node Build(Func<int> selected, Action<int> select, MaterialNavigationEntry[] entries, bool shortBar, bool alwaysLabel,
-        MaterialNavigationIconPosition position, MaterialShortNavigationArrangement arrangement, string name)
+        MaterialNavigationIconPosition position, MaterialShortNavigationArrangement arrangement, string? name)
     {
         ArgumentNullException.ThrowIfNull(selected);
         ArgumentNullException.ThrowIfNull(select);
         ArgumentNullException.ThrowIfNull(entries);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (name is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (entries.Length == 0)
         {
             throw new ArgumentException("A navigation bar needs at least one destination.", nameof(entries));
@@ -85,6 +86,6 @@ public static class MaterialNavigationBar
         bool centered = shortBar && arrangement == MaterialShortNavigationArrangement.Centered;
         return new MaterialNavigationBarLayout(items, tall: !shortBar, centered)
             .Style(MaterialNavigationBarStyles.Container)
-            .Role(SemanticRole.Navigation).Semantics(s => s.Name(name));
+            .Role(SemanticRole.Navigation).DefaultName(() => name ?? MaterialText.PrimaryNavigation);
     }
 }

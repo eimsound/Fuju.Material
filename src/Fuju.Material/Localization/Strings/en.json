@@ -1,0 +1,150 @@
+{
+  "Actions": "Actions",
+  "AppBar": "App bar",
+  "Back": "Back",
+  "BottomAppBar": "Bottom app bar",
+  "BottomSheetDismissDescription": "Dismiss bottom sheet",
+  "BottomSheetDragHandleDescription": "Drag handle",
+  "BottomSheetExpandDescription": "Expand bottom sheet",
+  "BottomSheetPaneTitle": "Bottom sheet",
+  "BottomSheetPartialExpandDescription": "Collapse bottom sheet",
+  "ButtonGroupMoreOptions": "More options",
+  "Carousel": "Carousel",
+  "CarouselItem": {
+    "text": "{name} item {index} of {total}",
+    "parameters": {
+      "name": "string",
+      "index": "string",
+      "total": "string"
+    }
+  },
+  "CloseDrawer": "Close navigation drawer",
+  "ClosePanel": {
+    "text": "Close {name}",
+    "parameters": {
+      "name": "string"
+    }
+  },
+  "CloseRail": "Close rail",
+  "DateInputHeadline": "Entered date",
+  "DateInputHeadlineDescription": {
+    "text": "Entered date: {date}",
+    "parameters": {
+      "date": "string"
+    }
+  },
+  "DateInputInvalidForPattern": {
+    "text": "Date does not match expected pattern: {pattern}",
+    "parameters": {
+      "pattern": "string"
+    }
+  },
+  "DateInputInvalidNotAllowed": {
+    "text": "Date not allowed: {date}",
+    "parameters": {
+      "date": "string"
+    }
+  },
+  "DateInputInvalidYearRange": {
+    "text": "Date out of expected year range {first} - {last}",
+    "parameters": {
+      "first": "string",
+      "last": "string"
+    }
+  },
+  "DateInputLabel": "Date",
+  "DateInputNoInputDescription": "None",
+  "DateInputTitle": "Select date",
+  "DatePickerHeadline": "Selected date",
+  "DatePickerHeadlineDescription": {
+    "text": "Current selection: {date}",
+    "parameters": {
+      "date": "string"
+    }
+  },
+  "DatePickerNavigateToYearDescription": {
+    "text": "Navigate to year {year}",
+    "parameters": {
+      "year": "string"
+    }
+  },
+  "DatePickerNoSelectionDescription": "None",
+  "DatePickerSwitchToCalendarMode": "Switch to calendar input mode",
+  "DatePickerSwitchToDaySelection": "Activate to change month and date",
+  "DatePickerSwitchToInputMode": "Switch to text input mode",
+  "DatePickerSwitchToNextMonth": "Change to next month",
+  "DatePickerSwitchToPreviousMonth": "Change to previous month",
+  "DatePickerSwitchToYearSelection": "Activate to change the year",
+  "DatePickerTitle": "Select date",
+  "DatePickerTodayDescription": "Today",
+  "DatePickerYearPickerPaneTitle": "Year picker visible",
+  "DateRangeInputInvalidRangeInput": "Invalid date range input",
+  "DateRangeInputTitle": "Enter dates",
+  "DateRangePickerDayInRange": "In range",
+  "DateRangePickerEndHeadline": "End date",
+  "DateRangePickerScrollToShowNextMonth": "Scroll to show the next month",
+  "DateRangePickerScrollToShowPreviousMonth": "Scroll to show the previous month",
+  "DateRangePickerStartHeadline": "Start date",
+  "DateRangePickerTitle": "Select dates",
+  "DialogConfirm": "OK",
+  "DialogDismiss": "Cancel",
+  "FloatingToolbarCollapse": "Collapse toolbar",
+  "FloatingToolbarExpand": "Expand toolbar",
+  "FloatingToolbarMoreOptions": "More options",
+  "Loading": "Loading",
+  "NavigationMenu": "Navigation drawer",
+  "Option": "Option",
+  "PrimaryNavigation": "Primary navigation",
+  "RemoveChip": {
+    "text": "Remove {label}",
+    "parameters": {
+      "label": "string"
+    }
+  },
+  "SearchAppBar": "Search app bar",
+  "SearchBarSearch": "Search",
+  "SideSheet": "Side sheet",
+  "SliderRangeEnd": "End",
+  "SliderRangeStart": "Start",
+  "SnackbarDismiss": "Dismiss",
+  "SuggestionsAvailable": "Suggestions below",
+  "Tabs": "Tabs",
+  "TimeInputDialogTitle": "Enter Time",
+  "TimePicker24HourError": "Hour must be 0–23",
+  "TimePicker24HourSuffix": {
+    "text": "{number} hours",
+    "parameters": {
+      "number": "string"
+    }
+  },
+  "TimePickerAM": "AM",
+  "TimePickerDialogTitle": "Select Time",
+  "TimePickerHour": "Hour",
+  "TimePickerHourError": "Hour must be 1–12",
+  "TimePickerHourSelection": "Select hour",
+  "TimePickerHourSuffix": {
+    "text": "{number} o'clock",
+    "parameters": {
+      "number": "string"
+    }
+  },
+  "TimePickerHourTextField": "for hour",
+  "TimePickerMinute": "Minute",
+  "TimePickerMinuteError": "Minute must be 0–59",
+  "TimePickerMinuteSelection": "Select minutes",
+  "TimePickerMinuteSuffix": {
+    "text": "{number} minutes",
+    "parameters": {
+      "number": "string"
+    }
+  },
+  "TimePickerMinuteTextField": "for minutes",
+  "TimePickerName": "Select time",
+  "TimePickerPM": "PM",
+  "TimePickerPeriodToggle": "Select AM or PM",
+  "TimePickerToggleKeyboard": "Switch to text input mode",
+  "TimePickerToggleScroll": "Switch to scroll mode",
+  "TimePickerToggleTouch": "Switch to clock mode",
+  "TimeScrollDialogTitle": "Select Time",
+  "Toolbar": "Toolbar"
+}

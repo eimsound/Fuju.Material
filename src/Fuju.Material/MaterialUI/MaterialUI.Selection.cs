@@ -131,8 +131,8 @@ public static partial class MaterialUI
         double minimum = 0,
         double maximum = 1,
         int steps = 0,
-        string? startName = "Start",
-        string? endName = "End",
+        string? startName = null,
+        string? endName = null,
         MaterialSliderSize size = MaterialSliderSize.XSmall,
         MaterialSliderMetrics? metrics = null) =>
         MaterialSlider.Range(start, setStart, end, setEnd, minimum, maximum, steps, startName, endName, size, metrics);

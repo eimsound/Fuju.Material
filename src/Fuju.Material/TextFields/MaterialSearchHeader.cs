@@ -34,7 +34,7 @@ internal sealed class MaterialSearchHeader : Layout
         Node search = Stack(Icon(Glyphs.Search).Width(24).Height(24)).Width(MaterialSearchBarDefaults.IconSlot)
             .AlignItems(Align.Center).AlignSelf(Align.Stretch)
             .Foreground(MaterialSearchBarDefaults.LeadingIconColor).AccessibilityHidden();
-        Node back = MaterialIconButton.Standard("Back", Glyphs.Back, onBack).AlignSelf(Align.Center)
+        Node back = MaterialIconButton.Standard(static () => MaterialText.Back, Glyphs.Back, onBack).AlignSelf(Align.Center)
             .TestId("material-search-back");
         StackLayout lead = Stack(search, back).Width(MaterialSearchBarDefaults.IconSlot).AlignItems(Align.Center)
             .AlignSelf(Align.Stretch);

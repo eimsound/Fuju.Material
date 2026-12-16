@@ -67,9 +67,6 @@ public sealed class MaterialDialogSession : IDisposable
             .TestId("material-dialog-backdrop");
         _overlay = Grid([Star], [Star], backdrop, (fullScreen ? surface.Cell(0, 0).AlignSelf(Align.Stretch) : surface.Cell(0, 0).AlignSelf(Align.Center)))
             .FocusScope(contain: true).TestId("material-dialog");
-        // An overlay has no parent, so it would take the window's direction rather than the one the content sets.
-        if (host.Root is { } content)
-            _overlay.Direction(content.ResolvedDirection);
         backdrop.Clickable(DismissFromBackdrop);
         _overlay.OnControlKeyDown(e =>
         {
@@ -203,7 +200,7 @@ public sealed class MaterialDialogSession : IDisposable
     {
         if (_host.Clock.ReducesMotion)
             _progress.SnapTo(1);
-        _host.ShowOverlay(_overlay, modal: true);
+        MaterialOverlay.Show(_host, _overlay);
         _focusInitial();
         if (!_host.Clock.ReducesMotion)
             _ = _progress.AnimateTo(1, MaterialMotion.SpatialDefault);
@@ -284,7 +281,7 @@ public sealed class MaterialDialogSession : IDisposable
         // Focus goes back only if it is still in this dialog: one shown from a callback while this one played its exit
         // keeps it.
         bool focusHere = _host.FocusedNode is not { } focused || _overlay.IsAncestorOrSelf(focused);
-        _host.RemoveOverlay(_overlay);
+        MaterialOverlay.Remove(_host, _overlay);
         if (focusHere && _previousFocus is { IsMounted: true, IsFocusable: true })
         {
             _previousFocus.Focus();

@@ -190,7 +190,7 @@ public static class MaterialChip
         };
         Node removeVisual = removeRipple.Wrap(removeContent, remove);
         remove.SetVisual(removeVisual);
-        remove.Clickable(onRemove).Role(SemanticRole.Button).AccessibleName("Remove " + label).TestId("input-remove-target");
+        remove.Clickable(onRemove).Role(SemanticRole.Button).DefaultName(() => MaterialText.RemoveChip(label)).TestId("input-remove-target");
         new ChipPress(remove, removeVisual, removeRipple, null,
             position => new Point(position.X - removeVisual.Bounds.X, position.Y - removeVisual.Bounds.Y)).Attach();
 

@@ -31,12 +31,13 @@ public static class MaterialTabRow
     /// <summary>Builds a labeled tab row. Selection is externally owned and updates through <paramref name="onSelected"/>.</summary>
     internal static Node Create(Func<int> selectedIndex, Action<int> onSelected, MaterialTab[] tabs,
         MaterialTabKind kind = MaterialTabKind.Primary, MaterialTabLayout layout = MaterialTabLayout.Fixed,
-        string accessibleName = "Tabs", ColorToken? unselectedContentColor = null)
+        string? accessibleName = null, ColorToken? unselectedContentColor = null)
     {
         ArgumentNullException.ThrowIfNull(selectedIndex);
         ArgumentNullException.ThrowIfNull(onSelected);
         ArgumentNullException.ThrowIfNull(tabs);
-        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
+        if (accessibleName is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
         if (tabs.Length == 0)
             throw new ArgumentException("At least one tab is required.", nameof(tabs));
 
@@ -107,7 +108,7 @@ public static class MaterialTabRow
         // Source: TabRow.kt, PrimaryTabRow and its siblings: `divider = { HorizontalDivider() }`.
         Node divider = MaterialDivider.Horizontal().TestId("material-tab-divider");
         MaterialTabRowLayoutNode content = new(selectedIndex, items, contents, kind, scrollable, height, scrollable ? null : divider);
-        content.Role(SemanticRole.TabList).AccessibleName(accessibleName);
+        content.Role(SemanticRole.TabList).DefaultName(() => accessibleName ?? MaterialText.Tabs);
         if (!scrollable)
             return content.Background(MaterialColors.Surface);
 

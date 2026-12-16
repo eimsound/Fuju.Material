@@ -63,8 +63,8 @@ public static class MaterialSnackbar
         Node content = Stack(Icon(Glyphs.Close).Width(24).Height(24).Foreground(color))
             .Width(40).Height(40).AlignItems(Align.Center);
         Node button = new MaterialRipple(color, MaterialCorners.Full)
-            .Wrap(content).Clickable(onDismiss).Role(SemanticRole.Button).AccessibleName("Dismiss").ClicksOnEnter()
-            .ToolTip("Dismiss");
+            .Wrap(content).Clickable(onDismiss).Role(SemanticRole.Button).DefaultName(static () => MaterialText.SnackbarDismiss).ClicksOnEnter()
+            .ToolTip(static () => Text(static () => MaterialText.SnackbarDismiss).Wrap());
         return Stack(button).Width(48).Height(48).AlignItems(Align.Center);
     }
 

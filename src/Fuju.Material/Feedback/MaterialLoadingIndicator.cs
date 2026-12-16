@@ -10,37 +10,37 @@ public static class MaterialLoadingIndicator
 {
     /// <summary>An uncontained shape-morphing indicator driven by progress from zero to one.</summary>
     /// <param name="progress">The progress to show, from 0 to 1.</param>
-    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="name">An empty string follows the localised default. Pass <see langword="null"/> for none.</param>
     /// <param name="shapes">
     /// The shapes to morph through, from <see cref="MaterialShapes"/> or a polygon of the caller's own; the default is the
     /// reference's circle into a soft burst.
     /// </param>
     internal static MaterialLoadingIndicatorNode Determinate(
         Func<double> progress,
-        string? name = "Loading",
+        string? name = "",
         IReadOnlyList<MaterialPolygon>? shapes = null) => new(progress, false, name, shapes);
 
     /// <summary>A contained shape-morphing indicator driven by progress from zero to one.</summary>
     /// <param name="progress">The progress to show, from 0 to 1.</param>
-    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="name">An empty string follows the localised default. Pass <see langword="null"/> for none.</param>
     /// <param name="shapes">The shapes to morph through; the default is the reference's circle into a soft burst.</param>
     internal static MaterialLoadingIndicatorNode ContainedDeterminate(
         Func<double> progress,
-        string? name = "Loading",
+        string? name = "",
         IReadOnlyList<MaterialPolygon>? shapes = null) => new(progress, true, name, shapes);
 
     /// <summary>An uncontained indicator that loops through the Material shape sequence.</summary>
-    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="name">An empty string follows the localised default. Pass <see langword="null"/> for none.</param>
     /// <param name="shapes">The shapes to morph through; the default is the reference's seven.</param>
     internal static MaterialLoadingIndicatorNode Indeterminate(
-        string? name = "Loading",
+        string? name = "",
         IReadOnlyList<MaterialPolygon>? shapes = null) => new(null, false, name, shapes);
 
     /// <summary>A contained indicator that loops through the Material shape sequence.</summary>
-    /// <param name="name">The indicator's accessible name, or <see langword="null"/> for none.</param>
+    /// <param name="name">An empty string follows the localised default. Pass <see langword="null"/> for none.</param>
     /// <param name="shapes">The shapes to morph through; the default is the reference's seven.</param>
     internal static MaterialLoadingIndicatorNode ContainedIndeterminate(
-        string? name = "Loading",
+        string? name = "",
         IReadOnlyList<MaterialPolygon>? shapes = null) => new(null, true, name, shapes);
 
     /// <summary>

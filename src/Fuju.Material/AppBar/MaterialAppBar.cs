@@ -42,7 +42,7 @@ public static class MaterialAppBar
     /// field replaces, an optional subtitle under it, and the actions.
     /// </summary>
     internal static Node Small(Node title, Node? navigation = null, Node? actions = null, Node? search = null,
-        string accessibleName = "App bar", Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null) =>
+        string? accessibleName = null, Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null) =>
         SingleRow(title, navigation, actions, search, subtitle, scrollBehavior, accessibleName, centred: false);
 
     /// <summary>
@@ -57,39 +57,40 @@ public static class MaterialAppBar
     /// <param name="subtitle">A subtitle under the title, or <see langword="null"/>.</param>
     /// <param name="scrollBehavior">What the bar does while the content scrolls, or <see langword="null"/>.</param>
     internal static Node SmallCentered(Node title, Node? navigation = null, Node? actions = null,
-        string accessibleName = "App bar", Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null) =>
+        string? accessibleName = null, Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null) =>
         SingleRow(title, navigation, actions, null, subtitle, scrollBehavior, accessibleName, centred: true);
 
     /// <summary>Creates a medium flexible app bar, collapsing from 112 pixels (136 with a subtitle) to the 64-pixel small bar.</summary>
     internal static Node MediumFlexible(Node title, Node? navigation = null, Node? actions = null, Node? subtitle = null,
-        MaterialAppBarScrollBehavior? scrollBehavior = null, string accessibleName = "App bar") =>
+        MaterialAppBarScrollBehavior? scrollBehavior = null, string? accessibleName = null) =>
         Travelling(title, navigation, actions, subtitle, Medium(subtitle is not null), scrollBehavior, accessibleName);
 
     /// <summary>Creates a large flexible app bar, collapsing from 120 pixels (152 with a subtitle) to the 64-pixel small bar.</summary>
     internal static Node LargeFlexible(Node title, Node? navigation = null, Node? actions = null, Node? subtitle = null,
-        MaterialAppBarScrollBehavior? scrollBehavior = null, string accessibleName = "App bar") =>
+        MaterialAppBarScrollBehavior? scrollBehavior = null, string? accessibleName = null) =>
         Travelling(title, navigation, actions, subtitle, Large(subtitle is not null), scrollBehavior, accessibleName);
 
     /// <summary>Creates a medium flexible app bar with caller-owned expanded and compact title slots.</summary>
     internal static Node MediumFlexibleWithTitles(Node expandedTitle, Node compactTitle, Node? navigation = null,
         Node? actions = null, Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null,
-        string accessibleName = "App bar", Node? compactSubtitle = null) =>
+        string? accessibleName = null, Node? compactSubtitle = null) =>
         TwoRows(expandedTitle, compactTitle, navigation, actions, subtitle, compactSubtitle, Medium(subtitle is not null),
             scrollBehavior, accessibleName);
 
     /// <summary>Creates a large flexible app bar with caller-owned expanded and compact title slots.</summary>
     internal static Node LargeFlexibleWithTitles(Node expandedTitle, Node compactTitle, Node? navigation = null,
         Node? actions = null, Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null,
-        string accessibleName = "App bar", Node? compactSubtitle = null) =>
+        string? accessibleName = null, Node? compactSubtitle = null) =>
         TwoRows(expandedTitle, compactTitle, navigation, actions, subtitle, compactSubtitle, Large(subtitle is not null),
             scrollBehavior, accessibleName);
 
     /// <summary>Creates a search app bar, SearchBar.kt's <c>AppBarWithSearch</c>: a search bar between an optional navigation icon and actions.</summary>
     internal static Node Search(Node searchField, Node? navigation = null, Node? actions = null,
-        string accessibleName = "Search app bar", MaterialAppBarScrollBehavior? scrollBehavior = null)
+        string? accessibleName = null, MaterialAppBarScrollBehavior? scrollBehavior = null)
     {
         ArgumentNullException.ThrowIfNull(searchField);
-        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
+        if (accessibleName is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
         // Source: SearchBar.kt, AppBarWithSearchImpl: a Row, centred vertically and padded by
         // SearchBarDefaults.AppBarContentPadding (zero), of the navigation icon 4 dp from the start
         // (AppBarWithSearchHorizontalPadding) under AppBarTokens.LeadingIconColor, a Box with weight 1 around the search
@@ -113,7 +114,7 @@ public static class MaterialAppBar
                 .Transition(StyleProperties.Opacity, MaterialMotion.EffectsDefault);
         }
 
-        return Finish(new BarRoot(scrolled, new SearchRow(row, scrollBehavior)), scrollBehavior, accessibleName);
+        return Finish(new BarRoot(scrolled, new SearchRow(row, scrollBehavior)), scrollBehavior, accessibleName, search: true);
     }
 
     /// <summary>
@@ -220,10 +221,11 @@ public static class MaterialAppBar
         Stack(subtitle).TextStyle(style).Foreground(MaterialColors.OnSurfaceVariant);
 
     private static Node SingleRow(Node title, Node? navigation, Node? actions, Node? search, Node? subtitle,
-        MaterialAppBarScrollBehavior? behavior, string name, bool centred)
+        MaterialAppBarScrollBehavior? behavior, string? name, bool centred)
     {
         ArgumentNullException.ThrowIfNull(title);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (name is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
         // Source: AppBar.kt, TopAppBar: AppBarSmallTokens.TitleFont (TitleLarge) and SubtitleFont (LabelMedium).
         StackLayout titleSlot = TitleSlot(search ?? title, MaterialTypography.TitleLarge);
         if (search is not null)
@@ -249,11 +251,12 @@ public static class MaterialAppBar
     }
 
     private static Node TwoRows(Node expandedTitle, Node compactTitle, Node? navigation, Node? actions, Node? subtitle,
-        Node? compactSubtitle, FlexibleSpec spec, MaterialAppBarScrollBehavior? behavior, string name)
+        Node? compactSubtitle, FlexibleSpec spec, MaterialAppBarScrollBehavior? behavior, string? name)
     {
         ArgumentNullException.ThrowIfNull(expandedTitle);
         ArgumentNullException.ThrowIfNull(compactTitle);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (name is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
         behavior?.SetHeightOffsetLimit(CollapsedHeight - spec.Expanded);
         Func<float> fraction = behavior is null ? static () => 0f : () => behavior.CollapsedFraction;
 
@@ -288,10 +291,11 @@ public static class MaterialAppBar
     }
 
     private static Node Travelling(Node title, Node? navigation, Node? actions, Node? subtitle, FlexibleSpec spec,
-        MaterialAppBarScrollBehavior? behavior, string name)
+        MaterialAppBarScrollBehavior? behavior, string? name)
     {
         ArgumentNullException.ThrowIfNull(title);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (name is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
         behavior?.SetHeightOffsetLimit(CollapsedHeight - spec.Expanded);
         Func<float> fraction = behavior is null ? static () => 0f : () => behavior.CollapsedFraction;
 
@@ -317,7 +321,7 @@ public static class MaterialAppBar
     private static Node ScrolledLayer(Func<float> fraction) =>
         Stack().Background(MaterialColors.SurfaceContainer).Opacity(() => ContainerColorEasing.Evaluate(fraction()));
 
-    private static Node Finish(BarRoot root, MaterialAppBarScrollBehavior? behavior, string name)
+    private static Node Finish(BarRoot root, MaterialAppBarScrollBehavior? behavior, string? name, bool search = false)
     {
         if (behavior is { IsPinned: false })
         {
@@ -334,7 +338,7 @@ public static class MaterialAppBar
 
         // Source: AppBar.kt, TopAppBarDefaults.topAppBarColors: AppBarTokens.ContainerColor is Surface.
         return root.Background(MaterialColors.Surface).Foreground(MaterialColors.OnSurface)
-            .Role(SemanticRole.Toolbar).AccessibleName(name);
+            .Role(SemanticRole.Toolbar).DefaultName(() => name ?? (search ? MaterialText.SearchAppBar : MaterialText.AppBar));
     }
 
     /// <summary>The bar itself: its rows one under another over the layer that carries the scrolled colour.</summary>

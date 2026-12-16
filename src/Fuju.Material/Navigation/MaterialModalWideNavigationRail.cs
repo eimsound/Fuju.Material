@@ -29,7 +29,7 @@ internal sealed class MaterialModalWideNavigationRail
     private readonly MaterialNavigationRailEntry[] _entries;
     private readonly float _expandedWidth;
     private readonly Func<Node>? _header;
-    private readonly string _name;
+    private readonly string? _name;
     private Node? _content;
     private readonly Signal<bool> _modalExpanded = new(false);
     private Node? _rail;
@@ -41,7 +41,7 @@ internal sealed class MaterialModalWideNavigationRail
     private int _generation;
 
     private MaterialModalWideNavigationRail(MaterialWideNavigationRailState state, Func<int> selectedIndex,
-        Action<int> onSelected, MaterialNavigationRailEntry[] entries, float expandedWidth, Func<Node>? header, string name)
+        Action<int> onSelected, MaterialNavigationRailEntry[] entries, float expandedWidth, Func<Node>? header, string? name)
     {
         _state = state;
         _selectedIndex = selectedIndex;
@@ -53,7 +53,7 @@ internal sealed class MaterialModalWideNavigationRail
     }
 
     public static Node Create(MaterialWideNavigationRailState state, Func<int> selectedIndex, Action<int> onSelected,
-        MaterialNavigationRailEntry[] entries, float expandedWidth, Func<Node>? header, string accessibleName)
+        MaterialNavigationRailEntry[] entries, float expandedWidth, Func<Node>? header, string? accessibleName)
     {
         ArgumentNullException.ThrowIfNull(state);
         var rail = new MaterialModalWideNavigationRail(state, selectedIndex, onSelected, entries, expandedWidth, header,
@@ -178,13 +178,12 @@ internal sealed class MaterialModalWideNavigationRail
         // Source: Scrim(contentDescription = getString(Strings.CloseRail), onClick = animateToDismiss), where
         // animateToDismiss is state.collapse() for this form.
         Node scrim = Stack().Background(MaterialColors.Scrim).Clickable(_state.Collapse)
-            .Focusable(false).TabStop(false).Role(SemanticRole.Button).AccessibleName("Close rail")
+            .Focusable(false).TabStop(false).Role(SemanticRole.Button).DefaultName(static () => MaterialText.CloseRail)
             .TestId("material-modal-wide-navigation-rail-scrim");
-        bool rightToLeft = _rail?.ResolvedDirection == LayoutDirection.RightToLeft;
-        var overlay = new ModalRailOverlay(scrim, rail, host, rightToLeft);
+        var overlay = new ModalRailOverlay(scrim, rail, host, rightToLeft: null);
         // The rail of this form stands at the start edge throughout: its anchors are both 0.
         overlay.Progress.SnapTo(1);
-        overlay.FocusScope(contain: true).Role(SemanticRole.Dialog).Semantics(s => s.Name(_name).Modal(true));
+        overlay.FocusScope(contain: true).Role(SemanticRole.Dialog).Semantics(s => s.Name(_name ?? MaterialText.PrimaryNavigation).Modal(true));
         // Ours: the reference collapses on Escape's release (KeyEventType.KeyUp); a desktop window acts on the press.
         void KeyDown(KeyEventArgs e)
         {
@@ -207,7 +206,7 @@ internal sealed class MaterialModalWideNavigationRail
         });
         _returnFocus = host.FocusedNode ?? host.LastFocused;
         _overlay = overlay;
-        host.ShowOverlay(overlay, modal: true);
+        MaterialOverlay.Show(host, overlay, _rail);
         // Ours: focus goes to the selected destination, as the other modal rail's does.
         int selected = Reactive.Untracked(_selectedIndex);
         int index = 0;
@@ -237,7 +236,7 @@ internal sealed class MaterialModalWideNavigationRail
         if (_overlay is not { } overlay)
             return;
         _overlay = null;
-        _host?.RemoveOverlay(overlay);
+        MaterialOverlay.Remove(_host, overlay);
         if (restoreFocus && _returnFocus is { IsMounted: true, IsFocusable: true } node)
             node.Focus();
         _returnFocus = null;

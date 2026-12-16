@@ -95,7 +95,8 @@ public static class MaterialFloatingToolbar
     /// </summary>
     internal static Node Fab(string name, Func<VectorPath> icon, Action onClick, bool vibrant)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (name is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(icon);
         ArgumentNullException.ThrowIfNull(onClick);
         // Source: FloatingActionButton.kt, FloatingActionButtonDefaults.shape: FabBaselineTokens.ContainerShape, CornerLarge.
@@ -167,9 +168,10 @@ public static class MaterialFloatingToolbar
     internal static Node Create(Node[] content, bool vertical, bool vibrant, Func<bool>? expanded = null,
         Node[]? leadingContent = null, Node[]? trailingContent = null,
         MaterialFloatingToolbarScrollBehavior? scrollBehavior = null, Action<bool>? onExpandedChange = null,
-        string accessibleName = "Toolbar")
+        string? accessibleName = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
+        if (accessibleName is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
         // Source: FloatingToolbar.kt, HorizontalFloatingToolbarLayout and VerticalFloatingToolbarLayout: a Row (Column)
         // of the leading content, the content and the trailing content, each a Row (Column) of its own with nothing
         // between its children, `Arrangement.Center` along the toolbar and centred across it.
@@ -190,19 +192,18 @@ public static class MaterialFloatingToolbar
         // Source: the same layouts: `heightIn(min = ContainerSize)` (widthIn for the vertical one), the container colour
         // behind the ContainerShape (CornerFull), `padding(contentPadding)`, and no shadow (ContainerExpandedElevation
         // and ContainerCollapsedElevation are Level0).
-        Node surface = Colours(row, vibrant)
+        Node surface = Colours(row, vibrant, accessibleName)
             .Padding(ContentPadding)
-            .MinWidth(vertical ? ContainerSize : 0).MinHeight(vertical ? 0 : ContainerSize)
-            .AccessibleName(accessibleName);
+            .MinWidth(vertical ? ContainerSize : 0).MinHeight(vertical ? 0 : ContainerSize);
         if (onExpandedChange is not null)
         {
             // Source: FloatingToolbar.kt, customToolbarActions: a custom accessibility action expands a collapsed
             // toolbar and collapses an expanded one.
             // Ours: Compose's actions override the caller's state inside the toolbar, which also stays expanded while
             // touch exploration is on. Fuju has no signal that a screen reader is running, so the actions ask the
-            // caller for the change, and both are always listed because an action's name cannot follow the state.
-            surface.AccessibleAction("Expand toolbar", () => onExpandedChange(true));
-            surface.AccessibleAction("Collapse toolbar", () => onExpandedChange(false));
+            // caller for the change and keep both actions available with stable identities.
+            surface.AccessibleAction(static () => MaterialText.FloatingToolbarExpand, () => onExpandedChange(true));
+            surface.AccessibleAction(static () => MaterialText.FloatingToolbarCollapse, () => onExpandedChange(false));
         }
 
         return scrollBehavior is null ? surface : scrollBehavior.Host(surface);
@@ -225,12 +226,12 @@ public static class MaterialFloatingToolbar
     // SurfaceContainer or PrimaryContainer, with contentColorFor each as the content colour.
     // Ours: Compose gives the toolbar no role and no name. A desktop screen reader is told it is a toolbar, named
     // "Toolbar" until the caller names it with AccessibleName.
-    internal static T Colours<T>(T surface, bool vibrant)
+    internal static T Colours<T>(T surface, bool vibrant, string? accessibleName = null)
         where T : Node => surface
         .Background(vibrant ? MaterialColors.PrimaryContainer : MaterialColors.SurfaceContainer)
         .Foreground(vibrant ? MaterialColors.OnPrimaryContainer : MaterialColors.OnSurface)
         .CornerRadius(MaterialCorners.Full).Clip()
-        .Role(SemanticRole.Toolbar).AccessibleName("Toolbar");
+        .Role(SemanticRole.Toolbar).DefaultName(() => accessibleName ?? MaterialText.Toolbar);
 
     // Source: FloatingToolbar.kt, FloatingToolbarDefaults.StandardFloatingActionButton and VibrantFloatingActionButton:
     // PrimaryContainer (TertiaryContainer when vibrant) with contentColorFor it, and

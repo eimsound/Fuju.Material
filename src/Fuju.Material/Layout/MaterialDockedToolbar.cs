@@ -121,7 +121,7 @@ public static class MaterialDockedToolbar
         return new Bar(scroller, strip)
             .Background(vibrant ? MaterialColors.PrimaryContainer : MaterialColors.SurfaceContainer)
             .Foreground(vibrant ? MaterialColors.OnPrimaryContainer : MaterialColors.OnSurface)
-            .Role(SemanticRole.Toolbar).AccessibleName("Toolbar");
+            .Role(SemanticRole.Toolbar).DefaultName(static () => MaterialText.Toolbar);
     }
 
     /// <summary>The bar: as wide as it is allowed to be and 64 high, around the scrolling strip of actions.</summary>

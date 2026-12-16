@@ -67,12 +67,13 @@ internal sealed class MaterialSearchExpansion : IAnimator
     /// <param name="hasBar">Whether there is a collapsed bar in the page for it to grow from.</param>
     /// <param name="resultsTestId">The results viewport's test identifier.</param>
     internal MaterialSearchExpansion(MaterialSearchForm form, Func<string> query, Action<string> onQueryChanged,
-        string name, Action<string>? onSubmit, Node results, MaterialSearchBarState? state, bool hasBar,
+        string? name, Action<string>? onSubmit, Node results, MaterialSearchBarState? state, bool hasBar,
         string resultsTestId)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(onQueryChanged);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (name is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(results);
         _form = form;
         _onQueryChanged = onQueryChanged;
@@ -89,7 +90,7 @@ internal sealed class MaterialSearchExpansion : IAnimator
         Field.Semantics(semantics =>
         {
             if (_open.Value)
-                semantics.StateDescription("Suggestions below");
+                semantics.StateDescription(MaterialText.SuggestionsAvailable);
         });
 
         Results = ScrollView(Column(results)
@@ -139,7 +140,7 @@ internal sealed class MaterialSearchExpansion : IAnimator
         if (form is MaterialSearchForm.FullScreen or MaterialSearchForm.Contained)
         {
             // The reference shows these two in a dialog (BasicEdgeToEdgeDialog), the docked two in a popup.
-            _overlay.Role(SemanticRole.Dialog).Semantics(static s => s.Name("Search").Modal(true));
+            _overlay.Role(SemanticRole.Dialog).Semantics(static s => s.Name(MaterialText.SearchBarSearch).Modal(true));
         }
 
         _length = (query() ?? string.Empty).Length;
@@ -370,7 +371,6 @@ internal sealed class MaterialSearchExpansion : IAnimator
         {
             bar.ReleaseField();
             _header.Take(Field);
-            _overlay.Direction(bar.ResolvedDirection);
         }
         else
         {
@@ -380,7 +380,7 @@ internal sealed class MaterialSearchExpansion : IAnimator
         // Source: SearchBar.kt, ExpandedFullScreenSearchBarImpl, LaunchedEffect(Unit) { focusRequester.requestFocus() }:
         // the field is focused when the expanded surface first appears. Here that is the first layout after it moved.
         _overlay.FirstLayout = FocusField;
-        host.ShowOverlay(_overlay, modal: true);
+        MaterialOverlay.Show(host, _overlay, Pill);
     }
 
     /// <summary>Takes the layer down and gives the field back to the bar.</summary>
@@ -394,7 +394,7 @@ internal sealed class MaterialSearchExpansion : IAnimator
         if (Pill is { } bar)
         {
             _header.Release();
-            host.RemoveOverlay(_overlay);
+            MaterialOverlay.Remove(host, _overlay);
             bar.RestoreField();
             // Ours: the reference clears the focus after a collapse in touch mode and leaves it on the collapsed field
             // otherwise; Fuju has no public way to clear focus, so the field keeps it whenever the search held it.
@@ -403,7 +403,7 @@ internal sealed class MaterialSearchExpansion : IAnimator
         }
         else
         {
-            host.RemoveOverlay(_overlay);
+            MaterialOverlay.Remove(host, _overlay);
             if (restoreFocus && _returnFocus is { IsMounted: true, IsFocusable: true } back)
                 back.Focus();
             _returnFocus = null;

@@ -74,8 +74,8 @@ public static class MaterialSlider
     /// <param name="size">The track and handle size; <see cref="MaterialSliderSize.XSmall"/> is the baseline.</param>
     /// <param name="metrics">A geometry of the caller's own; it replaces <paramref name="size"/> entirely.</param>
     internal static MaterialRangeSliderNode Range(Func<double> start, Action<double> setStart, Func<double> end,
-        Action<double> setEnd, double minimum = 0, double maximum = 1, int steps = 0, string? startName = "Start",
-        string? endName = "End", MaterialSliderSize size = MaterialSliderSize.XSmall,
+        Action<double> setEnd, double minimum = 0, double maximum = 1, int steps = 0, string? startName = null,
+        string? endName = null, MaterialSliderSize size = MaterialSliderSize.XSmall,
         MaterialSliderMetrics? metrics = null) =>
         new(start, setStart, end, setEnd, minimum, maximum, steps, startName, endName, metrics ?? MaterialSliderMetrics.For(size));
 

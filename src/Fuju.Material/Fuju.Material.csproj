@@ -19,6 +19,9 @@
 
   <ItemGroup>
     <PackageReference Include="Fuju" Version="$(FujuVersion)" />
+    <FujuStrings Include="Localization/Strings/*.json" ClassName="Fuju.Material.MaterialText"
+                 Component="Fuju.Material" DefaultLanguage="en" />
+    <None Include="build/Fuju.Material.props" Pack="true" PackagePath="buildTransitive/" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

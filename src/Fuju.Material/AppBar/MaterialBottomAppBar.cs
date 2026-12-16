@@ -37,7 +37,7 @@ public static class MaterialBottomAppBar
         // "Bottom app bar" until the caller names it with AccessibleName.
         Node bar = new Bar(Row(actions).AlignItems(Align.Center), floatingActionButton)
             .Background(MaterialColors.SurfaceContainer).Foreground(MaterialColors.OnSurface)
-            .Role(SemanticRole.Toolbar).AccessibleName("Bottom app bar");
+            .Role(SemanticRole.Toolbar).DefaultName(static () => MaterialText.BottomAppBar);
         return scrollBehavior is null ? bar : scrollBehavior.Host(bar);
     }
 

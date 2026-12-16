@@ -32,7 +32,7 @@ public sealed class MaterialDismissibleNavigationDrawerNode : Layout
     private float _sheetWidth = MaterialNavigationDrawer.ContainerWidth;
 
     internal MaterialDismissibleNavigationDrawerNode(Func<bool> open, Action<bool> change, Func<int> selected,
-        Action<int> select, MaterialNavigationEntry[] entries, Node content, Node? header, string name,
+        Action<int> select, MaterialNavigationEntry[] entries, Node content, Node? header, string? name,
         bool gesturesEnabled = true)
     {
         ArgumentNullException.ThrowIfNull(open);

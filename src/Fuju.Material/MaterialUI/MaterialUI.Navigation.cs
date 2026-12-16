@@ -22,7 +22,7 @@ public static partial class MaterialUI
         Action<int> onSelected,
         MaterialNavigationEntry[] entries,
         bool alwaysShowLabel = true,
-        string accessibleName = "Primary navigation") =>
+        string? accessibleName = null) =>
         MaterialNavigationBar.Create(selectedIndex, onSelected, entries, alwaysShowLabel, accessibleName);
 
     /// <summary>Creates the short bar with top or start-positioned icons and equal-weight or centered arrangement.</summary>
@@ -32,7 +32,7 @@ public static partial class MaterialUI
         MaterialNavigationEntry[] entries,
         MaterialNavigationIconPosition iconPosition = MaterialNavigationIconPosition.Top,
         MaterialShortNavigationArrangement arrangement = MaterialShortNavigationArrangement.EqualWeight,
-        string accessibleName = "Primary navigation") =>
+        string? accessibleName = null) =>
         MaterialNavigationBar.CreateShort(selectedIndex, onSelected, entries, iconPosition, arrangement, accessibleName);
 
     /// <summary>Mounts an expanded navigation rail as a modal overlay at the logical start edge.</summary>
@@ -42,7 +42,7 @@ public static partial class MaterialUI
         Action<int> onSelected,
         MaterialNavigationRailEntry[] entries,
         float expandedWidth = MaterialNavigationRail.ExpandedWidth,
-        string accessibleName = "Primary navigation",
+        string? accessibleName = null,
         bool? rightToLeft = null,
         Node? header = null) =>
         MaterialNavigationRail.ShowModal(host, selectedIndex, onSelected, entries, expandedWidth, accessibleName, rightToLeft, header);
@@ -72,7 +72,7 @@ public static partial class MaterialUI
         float expandedWidth = MaterialNavigationRail.ExpandedWidth,
         Node? header = null,
         Node? footer = null,
-        string accessibleName = "Primary navigation",
+        string? accessibleName = null,
         ColorToken? containerColor = null) =>
         MaterialNavigationRail.Wide(state, selectedIndex, onSelected, entries, expandedWidth, header, footer, accessibleName, containerColor);
 
@@ -99,7 +99,7 @@ public static partial class MaterialUI
         MaterialNavigationRailEntry[] entries,
         float expandedWidth = MaterialNavigationRail.ExpandedWidth,
         Func<Node>? header = null,
-        string accessibleName = "Primary navigation") =>
+        string? accessibleName = null) =>
         MaterialModalWideNavigationRail.Create(state, selectedIndex, onSelected, entries, expandedWidth, header, accessibleName);
 
     /// <summary>
@@ -116,7 +116,7 @@ public static partial class MaterialUI
         Action<int> onSelected,
         MaterialNavigationRailEntry[] entries,
         Node? header = null,
-        string accessibleName = "Primary navigation") =>
+        string? accessibleName = null) =>
         MaterialBaselineNavigationRail.Create(selectedIndex, onSelected, entries, header, accessibleName);
 
     /// <summary>Builds a rail whose width follows the supplied expanded state without rebuilding its destinations.</summary>
@@ -128,7 +128,7 @@ public static partial class MaterialUI
         float expandedWidth = MaterialNavigationRail.ExpandedWidth,
         Node? header = null,
         Node? footer = null,
-        string accessibleName = "Primary navigation",
+        string? accessibleName = null,
         MaterialWideNavigationRailState? state = null,
         ColorToken? containerColor = null) =>
         MaterialNavigationRail.CreateAnimated(expanded, selectedIndex, onSelected, entries, expandedWidth, header, footer, accessibleName, state, containerColor);
@@ -153,7 +153,7 @@ public static partial class MaterialUI
         float expandedWidth = MaterialNavigationRail.ExpandedWidth,
         Node? header = null,
         Node? footer = null,
-        string accessibleName = "Primary navigation") =>
+        string? accessibleName = null) =>
         MaterialNavigationRail.Create(selectedIndex, onSelected, entries, mode, expandedWidth, header, footer, accessibleName);
 
     /// <summary>Creates a permanent drawer and its content in a responsive horizontal layout.</summary>
@@ -163,7 +163,7 @@ public static partial class MaterialUI
         MaterialNavigationEntry[] entries,
         Node content,
         Node? header = null,
-        string accessibleName = "Primary navigation") =>
+        string? accessibleName = null) =>
         MaterialNavigationDrawer.CreatePermanent(selectedIndex, onSelected, entries, content, header, accessibleName);
 
     /// <summary>Creates a host that shows the page and opens a modal drawer overlay when <paramref name="isOpen"/> becomes true.</summary>
@@ -176,7 +176,7 @@ public static partial class MaterialUI
         MaterialNavigationEntry[] entries,
         Node content,
         Node? header = null,
-        string accessibleName = "Primary navigation",
+        string? accessibleName = null,
         bool gesturesEnabled = true) =>
         MaterialNavigationDrawer.CreateModal(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName, gesturesEnabled);
 
@@ -189,7 +189,7 @@ public static partial class MaterialUI
         MaterialNavigationEntry[] entries,
         Node content,
         Node? header = null,
-        string accessibleName = "Primary navigation",
+        string? accessibleName = null,
         bool gesturesEnabled = true) =>
         MaterialNavigationDrawer.CreateDismissible(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName, gesturesEnabled);
 
@@ -210,7 +210,7 @@ public static partial class MaterialUI
         MaterialTab[] tabs,
         MaterialTabKind kind = MaterialTabKind.Primary,
         MaterialTabLayout layout = MaterialTabLayout.Fixed,
-        string accessibleName = "Tabs",
+        string? accessibleName = null,
         ColorToken? unselectedContentColor = null) =>
         MaterialTabRow.Create(selectedIndex, onSelected, tabs, kind, layout, accessibleName, unselectedContentColor);
 
@@ -308,7 +308,7 @@ public static partial class MaterialUI
         bool vibrant = false,
         MaterialFloatingToolbarScrollBehavior? scrollBehavior = null,
         Action<bool>? onExpandedChange = null,
-        string accessibleName = "Toolbar")
+        string? accessibleName = null)
     {
         ArgumentNullException.ThrowIfNull(expanded);
         return MaterialFloatingToolbar.Create(content, vertical: false, vibrant, expanded, leadingContent, trailingContent,
@@ -328,7 +328,7 @@ public static partial class MaterialUI
         bool vibrant = false,
         MaterialFloatingToolbarScrollBehavior? scrollBehavior = null,
         Action<bool>? onExpandedChange = null,
-        string accessibleName = "Toolbar")
+        string? accessibleName = null)
     {
         ArgumentNullException.ThrowIfNull(expanded);
         return MaterialFloatingToolbar.Create(content, vertical: true, vibrant, expanded, leadingContent, trailingContent,

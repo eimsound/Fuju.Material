@@ -79,7 +79,7 @@ public static class MaterialNavigationRail
     /// <summary>Mounts an expanded navigation rail as a modal overlay at the logical start edge.</summary>
     internal static MaterialModalNavigationRailSession ShowModal(WindowHost host, Func<int> selectedIndex, Action<int> onSelected,
         MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRail.ExpandedWidth,
-        string accessibleName = "Primary navigation", bool? rightToLeft = null, Node? header = null) =>
+        string? accessibleName = null, bool? rightToLeft = null, Node? header = null) =>
         MaterialModalNavigationRailSession.Show(host, selectedIndex, onSelected, entries, expandedWidth, accessibleName, rightToLeft, header);
 
     /// <summary>
@@ -89,7 +89,7 @@ public static class MaterialNavigationRail
     /// </summary>
     internal static Node Wide(MaterialWideNavigationRailState state, Func<int> selectedIndex, Action<int> onSelected,
         MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRail.ExpandedWidth,
-        Node? header = null, Node? footer = null, string accessibleName = "Primary navigation",
+        Node? header = null, Node? footer = null, string? accessibleName = null,
         ColorToken? containerColor = null)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -100,7 +100,7 @@ public static class MaterialNavigationRail
     /// <summary>Builds a rail whose width follows the supplied expanded state without rebuilding its destinations.</summary>
     internal static Node CreateAnimated(Func<bool> expanded, Func<int> selectedIndex, Action<int> onSelected,
         MaterialNavigationRailEntry[] entries, float expandedWidth = MaterialNavigationRail.ExpandedWidth,
-        Node? header = null, Node? footer = null, string accessibleName = "Primary navigation",
+        Node? header = null, Node? footer = null, string? accessibleName = null,
         MaterialWideNavigationRailState? state = null, ColorToken? containerColor = null)
     {
         ArgumentNullException.ThrowIfNull(expanded);
@@ -128,7 +128,7 @@ public static class MaterialNavigationRail
         float expandedWidth = MaterialNavigationRail.ExpandedWidth,
         Node? header = null,
         Node? footer = null,
-        string accessibleName = "Primary navigation") =>
+        string? accessibleName = null) =>
         // Building reads the selection once for the items' first state; reads made while building are untracked, as the
         // colour picker and the date pickers read their value, so that a caller's Dynamic scope does not rebuild the rail
         // — and lose its scroll offset — whenever the selection changes. The rail follows the selection with its own
@@ -138,7 +138,7 @@ public static class MaterialNavigationRail
 
     /// <summary>The expanded rail a modal overlay shows: the modal container, with its destinations returned for focus.</summary>
     internal static Node CreateModalPanel(Func<int> selectedIndex, Action<int> onSelected,
-        MaterialNavigationRailEntry[] entries, float expandedWidth, Node? header, string accessibleName,
+        MaterialNavigationRailEntry[] entries, float expandedWidth, Node? header, string? accessibleName,
         List<Node> destinations) =>
         Reactive.Untracked(() => Build(selectedIndex, onSelected, entries, MaterialNavigationRailMode.Expanded,
             expandedWidth, header, null, accessibleName, new RailDrive(null, null, Animated: false, Modal: true, null),
@@ -174,12 +174,13 @@ public static class MaterialNavigationRail
         float expandedWidth,
         Node? header,
         Node? footer,
-        string accessibleName, RailDrive drive, List<Node>? destinationNodes = null)
+        string? accessibleName, RailDrive drive, List<Node>? destinationNodes = null)
     {
         ArgumentNullException.ThrowIfNull(selectedIndex);
         ArgumentNullException.ThrowIfNull(onSelected);
         ArgumentNullException.ThrowIfNull(entries);
-        ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
+        if (accessibleName is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
 
         bool expanded = drive.State is { } state
             ? state.TargetValue == MaterialWideNavigationRailValue.Expanded
@@ -226,7 +227,7 @@ public static class MaterialNavigationRail
             .Foreground(MaterialNavigationRailStyles.Content)
             .Clip()
             .Role(SemanticRole.Navigation)
-            .Semantics(s => s.Name(accessibleName));
+            .DefaultName(() => accessibleName ?? MaterialText.PrimaryNavigation);
         if (drive.Modal)
             rail.CornerRadius(new RelativeCornerRadii(MaterialNavigationRail.ExpandedCorner));
         return rail;

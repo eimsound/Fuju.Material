@@ -24,25 +24,26 @@ public static class MaterialAppBarRow
     /// The most items that may show, the overflow indicator included; <see cref="int.MaxValue"/> for as many as fit.
     /// </param>
     /// <param name="accessibleName">The row's name, which its overflow menu also names.</param>
-    internal static Node Row(MaterialAppBarItem[] items, int maxItems = int.MaxValue, string accessibleName = "Actions") =>
+    internal static Node Row(MaterialAppBarItem[] items, int maxItems = int.MaxValue, string? accessibleName = null) =>
         Build(items, maxItems, accessibleName, vertical: false);
 
     /// <summary>Builds a column of app bar actions, which overflows at its end the same way.</summary>
     /// <param name="items">The actions, in reading order.</param>
     /// <param name="maxItems">The most items that may show, the overflow indicator included.</param>
     /// <param name="accessibleName">The column's name, which its overflow menu also names.</param>
-    internal static Node Column(MaterialAppBarItem[] items, int maxItems = int.MaxValue, string accessibleName = "Actions") =>
+    internal static Node Column(MaterialAppBarItem[] items, int maxItems = int.MaxValue, string? accessibleName = null) =>
         Build(items, maxItems, accessibleName, vertical: true);
 
-    private static Node Build(MaterialAppBarItem[] items, int maxItems, string name, bool vertical)
+    private static Node Build(MaterialAppBarItem[] items, int maxItems, string? name, bool vertical)
     {
         ArgumentNullException.ThrowIfNull(items);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (name is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxItems, 1);
         foreach (MaterialAppBarItem item in items)
             ArgumentNullException.ThrowIfNull(item);
         // Ours: Compose gives the row no role and no name. A desktop screen reader is told it is a toolbar.
-        return new OverflowLayout(items, maxItems, vertical).Role(SemanticRole.Toolbar).AccessibleName(name);
+        return new OverflowLayout(items, maxItems, vertical).Role(SemanticRole.Toolbar).DefaultName(() => name ?? MaterialText.Actions);
     }
 }
 

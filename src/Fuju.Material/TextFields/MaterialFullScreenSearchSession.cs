@@ -21,7 +21,7 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
             expansion == MaterialFullScreenSearch.Expansion.Contained
                 ? MaterialSearchForm.Contained
                 : MaterialSearchForm.FullScreen,
-            query, onQueryChanged, "Search", onSubmit: null, new MaterialSearchResults(query, results), state: null,
+            query, onQueryChanged, null, onSubmit: null, new MaterialSearchResults(query, results), state: null,
             hasBar: false, "material-full-screen-search-results")
         {
             Hidden = OnHidden,
