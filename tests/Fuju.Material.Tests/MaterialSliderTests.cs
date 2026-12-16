@@ -179,16 +179,7 @@ public sealed class MaterialSliderTests
         Point point = UITest.CenterOf(slider.Thumb);
         ui.Window.Move(point); ui.Window.Down(point); ui.RunUntilIdle();
 
-        long bytes = 0;
-        for (int pass = 0; pass < 3; pass++)
-        {
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 10; i++)
-                ui.Window.Frame(TimeSpan.FromMilliseconds(16));
-            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        }
-
-        Assert.AreEqual(0, bytes, "steady frames while the slider is pressed");
+        Allocations.AssertNone(10, _ => ui.Window.Frame(TimeSpan.FromMilliseconds(16)), "steady frames while the slider is pressed");
     }
 
     [TestMethod]

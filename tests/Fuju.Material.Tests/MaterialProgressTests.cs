@@ -109,9 +109,7 @@ public sealed class MaterialProgressTests
         Image settled = ui.Capture();
         for (int i = 0; i < 4; i++) ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
         Assert.IsTrue(settled.Bytes.SequenceEqual(ui.Capture().Bytes), "reduced motion holds one deterministic frame");
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 8; i++) ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-        Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before, "reduced-motion steady frames allocate nothing");
+        Allocations.AssertNone(8, _ => ui.AdvanceTime(TimeSpan.FromMilliseconds(16)), "reduced-motion steady frames");
         Assert.IsFalse(ui.Window.FramePending);
     }
 
@@ -325,12 +323,7 @@ public sealed class MaterialProgressTests
         ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
         Assert.IsTrue(PrimaryHeight(ui, node!) > midwayHeight, "the replacement transition animates from the interrupted value");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
-        for (int i = 0; i < 6; i++)
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 6; i++)
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-        Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before, "warmed determinate wave frames allocate nothing");
+        Allocations.AssertNone(6, _ => ui.AdvanceTime(TimeSpan.FromMilliseconds(16)), "warmed determinate wave frames");
 
         model.Progress = 0.96;
         ui.RunUntilIdle();
@@ -387,14 +380,7 @@ public sealed class MaterialProgressTests
         using UITest ui = UITest.Mount(
             () => Column(MaterialUI.WavyLinearProgress()).Theme(MaterialTheme.Light),
             new Size(300, 80));
-        for (int i = 0; i < 6; i++)
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 6; i++)
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.AreEqual(0, allocated, "warmed animation frames allocate nothing");
+        Allocations.AssertNone(6, _ => ui.AdvanceTime(TimeSpan.FromMilliseconds(16)), "warmed animation frames");
     }
 
     [TestMethod]

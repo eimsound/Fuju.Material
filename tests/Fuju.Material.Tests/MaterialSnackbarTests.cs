@@ -220,7 +220,7 @@ public sealed class MaterialSnackbarTests
         MaterialSnackbarHost host = null!;
         using UITest ui = UITest.Mount(() => Stack(host = new MaterialSnackbarHost()).Theme(MaterialTheme.Light), new Size(800, 240));
         host.Show("Archived", "Undo", withDismissAction: true);
-        ui.RunUntilIdle();
+        ui.RunAnimations();
 
         TextNode message = ui.FindByText("Archived");
         Rect surface = UITest.BoundsOf(message.Parent!);

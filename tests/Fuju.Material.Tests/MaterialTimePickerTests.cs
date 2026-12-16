@@ -488,9 +488,14 @@ public sealed class MaterialTimePickerTests
         Assert.AreEqual("09:25", ui.FindAccessible(SemanticRole.Group, "Appointment time").Value);
         Assert.AreEqual(new TimeOnly(9, 25), picker.Time);
         picker.Segment = MaterialTimePickerPart.Minute;
-        ui.Focus(picker);
-        ui.Press(Key.FromNamed(NamedKey.ArrowUp));
-        Assert.AreEqual(new TimeOnly(9, 26), state.Time);
+        Assert.IsTrue(ui.Focus(ui.FindAccessible(SemanticRole.RadioButton, "Select minutes").Node!));
+        ui.Press(Key.Enter);
+        Assert.AreSame(ui.FindAccessible(SemanticRole.RadioButton, "25 minutes").Node, ui.FocusedNode);
+        ui.Press(NamedKey.ArrowUp);
+        Assert.AreEqual(new TimeOnly(9, 25), state.Time, "moving focus leaves the time alone");
+        ui.Press(Key.Enter);
+        Assert.AreEqual(new TimeOnly(9, 20), state.Time);
+        Assert.AreEqual("09:20", ui.FindAccessible(SemanticRole.Group, "Appointment time").Value);
         picker.Mode = MaterialTimePickerDisplayMode.Input;
         Assert.AreEqual(MaterialTimePickerDisplayMode.Input, picker.Mode);
         picker.Mode = MaterialTimePickerDisplayMode.Picker;
@@ -1000,8 +1005,10 @@ public sealed class MaterialTimePickerTests
             AccessibleElement pm = ui.FindAccessible(SemanticRole.RadioButton, "PM");
             Assert.IsTrue(pm.IsDisabled);
             Assert.IsFalse(ui.PerformAccessibilityAction(pm, SemanticAction.Click));
-            ui.Focus(disabled);
-            ui.Press(Key.FromNamed(NamedKey.ArrowUp));
+            Node selector = ui.FindAccessible(SemanticRole.RadioButton, "Select hour").Node!;
+            Assert.IsFalse(ui.Focus(selector));
+            Assert.IsFalse(ui.PerformAccessibilityAction(ui.FindAccessible(SemanticRole.RadioButton, "10 o'clock"), SemanticAction.Click));
+            ui.Press(Key.Enter);
             Assert.AreEqual(new TimeOnly(9, 30), disabledState.Time);
         }
 
@@ -1089,7 +1096,7 @@ public sealed class MaterialTimePickerTests
         };
         using UITest ui = UITest.Mount(() => Column(Text("Open")), new Size(900, 700));
         MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
-        ui.RunUntilIdle();
+        ui.RunAnimations();
         Rect surface = UITest.BoundsOf(ui.FindByTestId("material-time-picker-dialog"));
         Rect picker = UITest.BoundsOf(session.Picker);
         // TimePickerCustomLayout: the picker and 24 on each side, and the title and actions above and below it.
@@ -1167,7 +1174,7 @@ public sealed class MaterialTimePickerTests
         var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false);
         using UITest ui = UITest.Mount(() => Column(Text("Open")), new Size(900, 700));
         MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
-        ui.RunUntilIdle();
+        ui.RunAnimations();
         Rect surface = UITest.BoundsOf(ui.FindByTestId("material-time-picker-dialog"));
         Rect picker = UITest.BoundsOf(session.Picker);
         Rect title = UITest.BoundsOf(ui.FindAllContainingText("Select Time").Single(n => n.Content == "Select Time"));
@@ -1569,7 +1576,7 @@ public sealed class MaterialTimePickerTests
         };
         using UITest ui = UITest.Mount(() => Column(Text("Open")), new Size(900, 700));
         MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
-        ui.RunUntilIdle();
+        ui.RunAnimations();
 
         var hour = ui.FindByTestId<MaterialScrollFieldNode>("time-picker-scroll-hour");
         Rect hours = UITest.BoundsOf(hour);
@@ -1711,14 +1718,9 @@ public sealed class MaterialTimePickerTests
             ui.RunUntilIdle();
 
             Rect dial = UITest.BoundsOf(picker!.ClockFace);
-            var found = new List<TextNode>();
-            foreach (Node child in picker.ClockFace.Children)
-            {
-                if (child is TextNode text)
-                    found.Add(text);
-            }
+            TextNode Label(string name) =>
+                ui.Within(ui.FindAccessible(SemanticRole.RadioButton, name).Node!).Find<TextNode>();
 
-            TextNode[] labels = [.. found];
             float Distance(TextNode label)
             {
                 Point centre = UITest.CenterOf(label);
@@ -1726,11 +1728,11 @@ public sealed class MaterialTimePickerTests
                 return MathF.Sqrt((dx * dx) + (dy * dy));
             }
 
-            Assert.AreEqual("0", labels[0].Content, "a 24-hour dial's outer ring starts at 0, not 00");
-            Assert.AreEqual("3", labels[3].Content);
-            Assert.AreEqual("12", labels[12].Content);
-            Assert.AreEqual(101, Distance(labels[3]), 0.6f);
-            Assert.AreEqual(69, Distance(labels[15]), 0.6f);
+            Assert.AreEqual("0", Label("0 hours").Content, "a 24-hour dial's outer ring starts at 0, not 00");
+            Assert.AreEqual("3", Label("3 hours").Content);
+            Assert.AreEqual("12", Label("12 hours").Content);
+            Assert.AreEqual(101, Distance(Label("3 hours")), 0.6f);
+            Assert.AreEqual(69, Distance(Label("15 hours")), 0.6f);
             Assert.AreEqual(101f, DialHand(picker).Radius, 0.01f);
 
             // 76 px from the centre is outside MaxDistance: the outer ring's 3, not the inner ring's 15.
@@ -1744,7 +1746,7 @@ public sealed class MaterialTimePickerTests
 
             picker.Segment = MaterialTimePickerPart.Minute;
             ui.RunUntilIdle();
-            Assert.AreEqual("5", labels[1].Content, "the minute dial reads 0, 5, 10");
+            Assert.AreEqual("5", Label("5 minutes").Content, "the minute dial reads 0, 5, 10");
         }
         finally
         {

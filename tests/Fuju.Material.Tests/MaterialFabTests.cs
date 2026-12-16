@@ -505,16 +505,7 @@ public sealed class MaterialFabTests
         for (int i = 0; i < 3; i++)
             ui.Window.Frame(TimeSpan.FromMilliseconds(16));
 
-        long bytes = 0;
-        for (int pass = 0; pass < 3; pass++)
-        {
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 10; i++)
-                ui.Window.Frame(TimeSpan.FromMilliseconds(16));
-            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        }
-
-        Assert.AreEqual(0, bytes, "steady frames with a hovered shaped FAB");
+        Allocations.AssertNone(10, _ => ui.Window.Frame(TimeSpan.FromMilliseconds(16)), "steady frames with a hovered shaped FAB");
     }
 
     private static bool Painted(Image image, Node node, int x, int y)
