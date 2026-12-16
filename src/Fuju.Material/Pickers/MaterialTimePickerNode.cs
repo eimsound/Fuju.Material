@@ -15,12 +15,17 @@ public sealed class MaterialTimePickerNode : Layout
 {
     private readonly Func<TimeOnly> _get;
     private readonly Action<TimeOnly> _set;
-    private readonly bool _24;
-    private readonly CultureInfo _culture;
+    private readonly MaterialClockOptions _options;
+    private readonly Signal<UiLocale> _locale = new(UiLocale.System);
+    private UiLocale? _pendingLocale;
+    private bool _partialHour;
+    private bool _partialMinute;
+    private bool _periodFocused;
+    private bool _24 => _options.Use24 ?? _locale.Value.Use24HourClock;
+    private bool CanShowPeriod => _options.Use24 != true;
     /// <summary>How many hours one turn of the dial marks.</summary>
     private const int Hours = 12;
 
-    private readonly DateTimeFormatInfo _timeFormat;
     private readonly MaterialTimePickerState? _state;
     private readonly Signal<byte> _segment = new(0);
     private readonly Signal<byte> _mode = new(0);
@@ -54,22 +59,26 @@ public sealed class MaterialTimePickerNode : Layout
     private readonly MaterialTimePickerClockHeaderLayout _header;
     private readonly MaterialTimePickerAdaptiveLayout _clock;
 
-    internal MaterialTimePickerNode(MaterialTimePickerState state, string name, bool inlineToggles = true)
-        : this(() => state.Time, time => state.Time = time, state.Use24HourClock, state.Culture,
-            state.TimeFormat, name, state, inlineToggles)
+    internal MaterialTimePickerNode(MaterialTimePickerState state, string? name, bool inlineToggles = true)
+        : this(() => state.Time, time => state.Time = time, state.Options, name, state, inlineToggles)
     {
     }
 
-    internal MaterialTimePickerNode(Func<TimeOnly> get, Action<TimeOnly> set, bool use24, CultureInfo culture,
-        DateTimeFormatInfo timeFormat, string name, MaterialTimePickerState? state = null, bool inlineToggles = true)
+    internal MaterialTimePickerNode(Func<TimeOnly> get, Action<TimeOnly> set, MaterialClockOptions options,
+        string? name, MaterialTimePickerState? state = null, bool inlineToggles = true)
     {
         _inlineToggles = inlineToggles;
         _get = get;
         _set = set;
-        _24 = use24;
-        _culture = culture;
-        _timeFormat = (DateTimeFormatInfo)timeFormat.Clone();
+        _options = options;
         _state = state;
+        // Ours: a caller can supply a draft through SetInput before constructing the picker.
+        // Keep an invalid one under the clock that rejected it until it is corrected or cancelled.
+        if (state is { Mode: MaterialTimePickerDisplayMode.Input, IsInputValid: false })
+        {
+            _locale.Value = UiLocale.System.With24HourClock(state.Use24HourClock);
+            _inputValid.Value = false;
+        }
 
         // Source: ClockDisplayNumbers sets TimeSelectorLabelTextFont, displayLarge, and shows the time the picker holds,
         // not what the text fields are part way through.
@@ -89,7 +98,7 @@ public sealed class MaterialTimePickerNode : Layout
                     .TestId("time-picker-clock-separator"),
                 _minute)
             .Direction(LayoutDirection.LeftToRight);
-        _header = new MaterialTimePickerClockHeaderLayout(numbers, _24 ? null : BuildPeriodToggle());
+        _header = new MaterialTimePickerClockHeaderLayout(numbers, CanShowPeriod ? BuildPeriodToggle() : null);
         // A dialog's picker, which shows no toggle of its own, takes its form from the window as TimePickerDialog's does.
         _clock = new MaterialTimePickerAdaptiveLayout(
             _header, _face, inlineToggles ? BuildModeToggle(MaterialTimePickerDisplayMode.Input) : null)
@@ -114,7 +123,9 @@ public sealed class MaterialTimePickerNode : Layout
 
         // Source: TimePicker.kt: the picker itself takes no focus and no keys; its selectors, its numbers and its toggles
         // do. A press on the dial therefore leaves nothing focused, as ClockDialNode's clearFocus does.
-        this.Role(SemanticRole.Group).AccessibleName(name);
+        this.Role(SemanticRole.Group).DefaultName(() => name ?? MaterialText.TimePickerName);
+        Binding<UiLocale>.Start(this, static () => UiLocale.Current, static (node, locale) =>
+            ((MaterialTimePickerNode)node).OnLocale(locale));
         Binding<TimeOnly>.Start(this, get, static (n, _) => ((MaterialTimePickerNode)n).Refresh());
         if (state is not null)
         {
@@ -125,17 +136,70 @@ public sealed class MaterialTimePickerNode : Layout
         }
     }
 
+    // Ours: each mounted picker resolves the same caller-owned time independently. A language change
+    // reaches the labels immediately. The current input keeps its parser until it becomes a valid value.
+    private void OnLocale(UiLocale locale)
+    {
+        if (ReferenceEquals(_locale.Peek(), locale))
+        {
+            _pendingLocale = null;
+            return;
+        }
+        if (Mode == MaterialTimePickerDisplayMode.Input && (_partialHour || _partialMinute || !_inputValid.Peek()))
+        {
+            _pendingLocale = locale;
+            return;
+        }
+        _pendingLocale = null;
+        bool changed = _24 != (_options.Use24 ?? locale.Use24HourClock);
+        Node? focus = WindowHost?.FocusedNode;
+        int dialIndex = focus is MaterialTimePickerDialNumber number ? Array.IndexOf(_hourNumbers, number) : -1;
+        bool losingPeriod = _periodFocused && changed;
+        _locale.Value = locale;
+        TimeOnly time = _get();
+        if (changed)
+        {
+            _hourScrollField?.ChangeOptions(_24 ? 24 : 12, HourWheelIndex(time));
+            if (dialIndex >= 0)
+            {
+                // Keep the hour reached with the arrow keys, even if it has not been selected yet.
+                int index = dialIndex % Hours + (_24 && time.Hour >= Hours ? Hours : 0);
+                _focusedFor = SelectedDialNumber();
+                _hourNumbers[index].Focus();
+            }
+            else if (losingPeriod)
+                FocusModeEntry(Mode);
+        }
+        else
+            _hourScrollField?.RefreshLabels();
+        _minuteScrollField?.RefreshLabels();
+        _hourField.LengthLimit = _minuteField.LengthLimit = Localize("00").Length;
+        _hourDraft.Value = FormatHour(time);
+        _minuteDraft.Value = FormatDigits(time.Minute, 2);
+        _partialHour = _partialMinute = false;
+        _inputValid.Value = true;
+        Refresh();
+    }
+
+    private void FinishEdit()
+    {
+        if (_pendingLocale is { } locale && !_editingInput)
+            OnLocale(locale);
+    }
+
     /// <summary>Builds the hours' and the minutes' numbers around the selector and the dial that moves its hand over them.</summary>
     private MaterialTimePickerDial CreateDial()
     {
-        _hourNumbers = new MaterialTimePickerDialNumber[_24 ? 2 * Hours : Hours];
+        _hourNumbers = new MaterialTimePickerDialNumber[_options.Use24 == false ? Hours : 2 * Hours];
         _minuteNumbers = new MaterialTimePickerDialNumber[Hours];
         for (int i = 0; i < _hourNumbers.Length; i++)
             _hourNumbers[i] = BuildDialNumber(i, MaterialTimePickerPart.Hour);
         for (int i = 0; i < _minuteNumbers.Length; i++)
             _minuteNumbers[i] = BuildDialNumber(i, MaterialTimePickerPart.Minute);
         return new MaterialTimePickerDial(_selector, _hourNumbers, _minuteNumbers, () => _24, _get, () => (int)Segment,
-            SelectHour, SelectMinute, () => Segment = MaterialTimePickerPart.Minute);
+            SelectHour, SelectMinute, () => Segment = MaterialTimePickerPart.Minute)
+            // Ours: keep twelve at the top and three on the right in every writing direction.
+            .Direction(LayoutDirection.LeftToRight);
     }
 
     /// <summary>One ClockText: the hour, 0 to 23, or the minute at a place round the dial, 0 to 11.</summary>
@@ -145,8 +209,8 @@ public sealed class MaterialTimePickerNode : Layout
         // Source: TimePicker.kt, ClockText: text = value.toLocalString(), whose minDigits is 1, so the dial reads 0, 5, 10
         // for minutes and 0 to 23 for a 24-hour clock's hours, with no leading zero; ClockFace sets ClockDialLabelTextFont,
         // bodyLarge. The values are Minutes, Hours and ExtraHours.
-        int value = minute ? place * 5 : _24 ? place : place % Hours == 0 ? Hours : place % Hours;
-        TextNode text = Text(FormatDigits(value, 1)).TextStyle(MaterialTypography.BodyLarge).MaxLines(1)
+        int Value() => minute ? place * 5 : _24 ? place : place % Hours == 0 ? Hours : place % Hours;
+        TextNode text = Text(() => FormatDigits(Value(), 1)).TextStyle(MaterialTypography.BodyLarge).MaxLines(1)
             .Style(() => IsDialNumberSelected(place, part)
                 ? MaterialTimePickerStyles.DialLabelSelected
                 : MaterialTimePickerStyles.DialLabel)
@@ -154,9 +218,9 @@ public sealed class MaterialTimePickerNode : Layout
         // Ours: a number is a radio button to assistive technology, as the selectors and the period items are; ClockText
         // sets no role, only selected, an onClick and its description, inside a selectableGroup.
         return new MaterialTimePickerDialNumber(text,
-                () => Segment == part && Mode == MaterialTimePickerDisplayMode.Picker,
+                () => Segment == part && Mode == MaterialTimePickerDisplayMode.Picker && (place < Hours || _24),
                 () => IsDialNumberSelected(place, part),
-                () => NumberDescription(part, value),
+                () => NumberDescription(part, Value()),
                 forward => MoveDialFocus(place, part, forward),
                 LeaveDial,
                 switchToMinute => _dial.Choose(place, minute, switchToMinute, snap: true))
@@ -206,7 +270,8 @@ public sealed class MaterialTimePickerNode : Layout
     private void MoveDialFocus(int place, MaterialTimePickerPart part, bool forward)
     {
         MaterialTimePickerDialNumber[] ring = part == MaterialTimePickerPart.Minute ? _minuteNumbers : _hourNumbers;
-        ring[(place + (forward ? 1 : ring.Length - 1)) % ring.Length].Focus();
+        int count = _24 ? ring.Length : Hours;
+        ring[(place + (forward ? 1 : count - 1)) % count].Focus();
     }
 
     // Source: TimePicker.kt, ClockText.onKeyEvent. Shift+Tab goes back to the selector of the part shown and the dial
@@ -231,8 +296,8 @@ public sealed class MaterialTimePickerNode : Layout
     {
         _syncedHour = _get().Hour;
         _syncedMinute = _get().Minute;
-        _hourDraft = new(_state?.HourText ?? HourString());
-        _minuteDraft = new(_state?.MinuteText ?? FormatDigits(_get().Minute, 2));
+        _hourDraft = new(_inputValid.Peek() ? FormatHour(_get()) : _state!.HourText);
+        _minuteDraft = new(_inputValid.Peek() ? FormatDigits(_get().Minute, 2) : _state!.MinuteText);
         TextNode hourMetric = Text(() => _hourDraft.Value).TextStyle(MaterialTypography.DisplayMedium).MaxLines(1)
             .Foreground(Color.Transparent).AccessibilityHidden().TestId("time-picker-hour-metric");
         TextNode minuteMetric = Text(() => _minuteDraft.Value).TextStyle(MaterialTypography.DisplayMedium).MaxLines(1)
@@ -244,14 +309,14 @@ public sealed class MaterialTimePickerNode : Layout
         // m3c_time_picker_minute_text_field.
         // Source: TimePicker.kt, TimeInputImpl sets KeyboardType.Number on both TimePickerTextFields.
         _hourField = TextField(() => _hourDraft.Value, OnHourInput)
-            .InputPurpose(TextInputPurpose.Number)
-            .AccessibleName("for hour").MaxLength(2).ClearButton(false)
+            .InputPurpose(TextInputPurpose.Number).Direction(LayoutDirection.LeftToRight)
+            .DefaultName(static () => MaterialText.TimePickerHourTextField).MaxLength(2).ClearButton(false)
             .TextStyle(MaterialTypography.DisplayMedium)
             .Width(MaterialTimePickerTokens.TimeSegmentWidth)
             .Height(MaterialTimePickerTokens.TimeInputFieldHeight);
         _minuteField = TextField(() => _minuteDraft.Value, OnMinuteInput)
-            .InputPurpose(TextInputPurpose.Number)
-            .AccessibleName("for minutes").MaxLength(2).ClearButton(false)
+            .InputPurpose(TextInputPurpose.Number).Direction(LayoutDirection.LeftToRight)
+            .DefaultName(static () => MaterialText.TimePickerMinuteTextField).MaxLength(2).ClearButton(false)
             .TextStyle(MaterialTypography.DisplayMedium)
             .Width(MaterialTimePickerTokens.TimeSegmentWidth)
             .Height(MaterialTimePickerTokens.TimeInputFieldHeight);
@@ -276,6 +341,12 @@ public sealed class MaterialTimePickerNode : Layout
                 _hourField.SelectAll();
                 Segment = MaterialTimePickerPart.Hour;
             }
+            else
+            {
+                // Ours: leaving a valid single digit commits it, even when it could begin a second digit.
+                _partialHour = false;
+                FinishEdit();
+            }
             UpdateInputAppearance();
         });
         _minuteField.OnFocusChanged(focused =>
@@ -284,6 +355,12 @@ public sealed class MaterialTimePickerNode : Layout
             {
                 _minuteField.SelectAll();
                 Segment = MaterialTimePickerPart.Minute;
+            }
+            else
+            {
+                // Ours: leaving a valid single digit commits it, even when it could begin a second digit.
+                _partialMinute = false;
+                FinishEdit();
             }
             UpdateInputAppearance();
         });
@@ -302,7 +379,7 @@ public sealed class MaterialTimePickerNode : Layout
             BuildSeparator(MaterialTypography.DisplayMedium, MaterialTimePickerTokens.TimeInputFieldHeight)
                 .TestId("time-picker-input-separator"),
             Column(_minuteInputFrame, BuildSupportingText(MaterialTimePickerPart.Minute)),
-            _24 ? null : BuildPeriodToggle(PeriodForm.Input),
+            CanShowPeriod ? BuildPeriodToggle(PeriodForm.Input) : null,
             inputToggle);
         return inputRow.WithModeTransition();
     }
@@ -316,18 +393,20 @@ public sealed class MaterialTimePickerNode : Layout
     {
         bool hour = part == MaterialTimePickerPart.Hour;
         bool Valid() => hour ? IsHourInputValid() : IsMinuteInputValid();
-        string error = hour ? (_24 ? "Hour must be 0–23" : "Hour must be 1–12") : "Minute must be 0–59";
+        string Error() => hour
+            ? _24 ? MaterialText.TimePicker24HourError : MaterialText.TimePickerHourError
+            : MaterialText.TimePickerMinuteError;
         string suffix = hour ? "hour" : "minute";
-        TextNode label = Text(hour ? "Hour" : "Minute").TextStyle(MaterialTypography.BodySmall).Wrap()
+        TextNode label = Text(() => hour ? MaterialText.TimePickerHour : MaterialText.TimePickerMinute).TextStyle(MaterialTypography.BodySmall).Wrap()
             .Foreground(MaterialColors.OnSurfaceVariant)
             .Visible(() => Valid())
             .AccessibilityHidden()
             .TestId($"time-picker-input-{suffix}-label");
-        TextNode errorText = Text(error).TextStyle(MaterialTypography.BodySmall).Wrap()
+        TextNode errorText = Text(Error).TextStyle(MaterialTypography.BodySmall).Wrap()
             .Foreground(MaterialColors.Error)
             .Visible(() => !Valid())
             .Semantics(s => s.LiveRegion(LiveRegion.Polite, atomic: true))
-            .AccessibleName(error)
+            .AccessibleName(Error)
             .TestId($"time-picker-input-{suffix}-error");
         // Source: SupportingText: SupportLabelTop puts the text 7 pixels under the field, as wide as the field
         // (fillMaxWidth in a Column of the field's width), and minLines = 2 keeps two of its lines' height, so a range
@@ -372,7 +451,7 @@ public sealed class MaterialTimePickerNode : Layout
     /// <summary>Minute editor, exposed for automation and focus integration.</summary>
     public TextEditorNode MinuteInput => _minuteField;
     /// <summary>Whether keyboard input currently parses to an in-range hour and minute.</summary>
-    public bool IsInputValid => _state?.IsInputValid ?? _inputValid.Value;
+    public bool IsInputValid => _inputValid.Value;
     /// <summary>Currently selected hand.</summary>
     public MaterialTimePickerPart Segment
     {
@@ -400,6 +479,7 @@ public sealed class MaterialTimePickerNode : Layout
                 _state.Mode = value;
             }
             _mode.Value = (byte)value;
+            FinishEdit();
             Refresh();
             FocusModeEntryAfterSwitch(value);
         }
@@ -408,9 +488,11 @@ public sealed class MaterialTimePickerNode : Layout
     public void SetTime(TimeOnly value)
     {
         _set(value);
+        _partialHour = _partialMinute = false;
         _hourDraft.Value = FormatHour(value);
         _minuteDraft.Value = FormatDigits(value.Minute, 2);
         _inputValid.Value = true;
+        FinishEdit();
         Refresh();
     }
     /// <summary>Toggles between dial and keyboard entry, moving focus to the new mode's first control.</summary>
@@ -431,7 +513,6 @@ public sealed class MaterialTimePickerNode : Layout
         content.Place(MathF.Max(0, (size.Width - content.Size.Width) / 2), MathF.Max(0, (size.Height - content.Size.Height) / 2));
         return size;
     }
-    private string HourString() => _state?.HourText ?? FormatHour(_get());
     // Source: TimePicker.kt shows the hour with toLocalString(minDigits = 2) on either clock, in the readout and the field.
     private string FormatHour(TimeOnly time)
     {
@@ -442,7 +523,7 @@ public sealed class MaterialTimePickerNode : Layout
     // Source: the material3 strings m3c_time_picker_hour_selection and m3c_time_picker_minute_selection, which TimeSelector
     // and TimeScrollImpl's fields are described by.
     private static string SelectionName(MaterialTimePickerPart part) =>
-        part == MaterialTimePickerPart.Hour ? "Select hour" : "Select minutes";
+        part == MaterialTimePickerPart.Hour ? MaterialText.TimePickerHourSelection : MaterialText.TimePickerMinuteSelection;
 
     /// <summary>The hour as the clock shows it, hourForDisplay, or the minute.</summary>
     private int DisplayedValue(MaterialTimePickerPart part)
@@ -458,7 +539,8 @@ public sealed class MaterialTimePickerNode : Layout
     private string NumberDescription(MaterialTimePickerPart part, int number)
     {
         string digits = FormatDigits(number, 1);
-        return part == MaterialTimePickerPart.Minute ? $"{digits} minutes" : _24 ? $"{digits} hours" : $"{digits} o'clock";
+        return part == MaterialTimePickerPart.Minute ? MaterialText.TimePickerMinuteSuffix(digits)
+            : _24 ? MaterialText.TimePicker24HourSuffix(digits) : MaterialText.TimePickerHourSuffix(digits);
     }
 
     /// <summary>
@@ -474,7 +556,12 @@ public sealed class MaterialTimePickerNode : Layout
             .AccessibilityHidden();
 
     private string FormatDigits(int value, int digits) =>
-        MaterialTimePickerState.FormatWithDigits(value, digits, _culture.NumberFormat.NativeDigits);
+        Localize(value.ToString(digits == 2 ? "00" : "0", CultureInfo.InvariantCulture));
+
+    private string Localize(string text) => _options.Digits is { } digits
+        ? MaterialDigits.Localize(text, digits)
+        : _locale.Value.Dates.LocalizeDigits(text);
+
     private static Insets CenterTextInsets(float textWidth)
     {
         float inset = MathF.Max(0, (MaterialTimePickerTokens.TimeSegmentWidth - textWidth) / 2);
@@ -552,13 +639,14 @@ public sealed class MaterialTimePickerNode : Layout
             Stack(PeriodLabel(morning)).AlignItems(Align.Center).Height(itemHeight),
             itemHeight, morning ? Align.End : Align.Start);
 
-        return NamePeriodGroup(new MaterialTimePickerPeriodLayout(Period(true), Period(false), width, visualHeight, gap));
+        return NamePeriodGroup(new MaterialTimePickerPeriodLayout(Period(true), Period(false), width, visualHeight, gap))
+            .Visible(() => !_24);
     }
 
     // Source: TimePicker.kt, PeriodToggleImpl: the pair is a selectableGroup described by the material3 string
     // m3c_time_picker_period_toggle_description.
     private static T NamePeriodGroup<T>(T group) where T : Node =>
-        group.Role(SemanticRole.RadioGroup).AccessibleName("Select AM or PM");
+        group.Role(SemanticRole.RadioGroup).DefaultName(static () => MaterialText.TimePickerPeriodToggle);
 
     /// <summary>
     /// SideControlColumn: the period items and the form toggle in one column beside the wheels of a picker that shows its own
@@ -567,7 +655,7 @@ public sealed class MaterialTimePickerNode : Layout
     /// </summary>
     private MaterialTimePickerSideControlLayout BuildSideControlColumn(Node toggle)
     {
-        if (_24)
+        if (!CanShowPeriod)
             return new MaterialTimePickerSideControlLayout(null, null, toggle);
         const float height = MaterialTimePickerSideControlLayout.ItemHeight;
         var look = new MaterialToggleButtonLook(
@@ -579,13 +667,18 @@ public sealed class MaterialTimePickerNode : Layout
         Node Item(bool morning) => BuildPeriodItem(morning, "side", look,
             Stack(PeriodLabel(morning)).AlignItems(Align.Center).Height(height)
                 .Padding(new Insets(4, 0)).MinWidth(height),
-            height, Align.Center);
-        return NamePeriodGroup(new MaterialTimePickerSideControlLayout(Item(true), Item(false), toggle));
+            height, Align.Center).Visible(() => !_24);
+        return new MaterialTimePickerSideControlLayout(Item(true), Item(false), toggle)
+            .Semantics(s =>
+            {
+                if (!_24)
+                    s.Role(SemanticRole.RadioGroup).Name(MaterialText.TimePickerPeriodToggle);
+            });
     }
 
     // Source: PeriodToggleImpl: PeriodSelectorLabelTextFont, in bold while its period is the current one.
     private TextNode PeriodLabel(bool morning) =>
-        Text(morning ? AmDesignator : PmDesignator).TextStyle(() => IsPeriod(morning)
+        Text(() => morning ? AmDesignator : PmDesignator).TextStyle(() => IsPeriod(morning)
             ? MaterialTypography.TitleMediumEmphasized : MaterialTypography.TitleMedium);
 
     private bool IsPeriod(bool morning) => morning ? _get().Hour < 12 : _get().Hour >= 12;
@@ -604,7 +697,9 @@ public sealed class MaterialTimePickerNode : Layout
                 look: look,
                 role: SemanticRole.RadioButton,
                 visualAlignment: alignment)
+            .AccessibleName(() => morning ? AmDesignator : PmDesignator)
             .TestId($"time-picker-period-{suffix}-{(morning ? "am" : "pm")}")
+            .OnFocusChanged(focused => _periodFocused = focused)
             .OnControlKeyDown(OnPeriodKeyDown);
 
     /// <summary>
@@ -635,18 +730,22 @@ public sealed class MaterialTimePickerNode : Layout
             : MaterialTimePickerTokens.ScrollFieldContainedItemHeight;
         MaterialScrollFieldNode hours = _hourScrollField = MaterialUI.ScrollField(_hourScroll, HourWheelLabel,
                 SelectionName(MaterialTimePickerPart.Hour), itemHeight, fieldHeight)
+            .AccessibleName(static () => SelectionName(MaterialTimePickerPart.Hour))
+            .Semantics(s => s.Value(NumberDescription(MaterialTimePickerPart.Hour, DisplayedValue(MaterialTimePickerPart.Hour))))
             .Width(MaterialTimePickerTokens.ScrollFieldWidth).TestId("time-picker-scroll-hour");
         MaterialScrollFieldNode minutes = _minuteScrollField =
             MaterialUI.ScrollField(_minuteScroll, index => FormatDigits(index, 2),
                 SelectionName(MaterialTimePickerPart.Minute), itemHeight, fieldHeight)
+            .AccessibleName(static () => SelectionName(MaterialTimePickerPart.Minute))
+            .Semantics(s => s.Value(NumberDescription(MaterialTimePickerPart.Minute, DisplayedValue(MaterialTimePickerPart.Minute))))
             .Width(MaterialTimePickerTokens.ScrollFieldWidth).TestId("time-picker-scroll-minute");
         // Source: TimeScrollImpl pads a SideControlColumn by PeriodTogglePaddingSmall, 4, and the period pair by
         // VibrantPeriodTogglePadding, 8.
         Node? side = _inlineToggles
             ? Stack(BuildSideControlColumn(BuildScrollToggle(MaterialTimePickerDisplayMode.Input)))
                 .Padding(new Insets(MaterialTimePickerTokens.PeriodToggleGap, 0, 0, 0))
-            : _24 ? null
-            : Stack(BuildPeriodToggle(PeriodForm.Scroll))
+            : !CanShowPeriod ? null
+            : Stack(BuildPeriodToggle(PeriodForm.Scroll)).Visible(() => !_24)
                 .Padding(new Insets(MaterialTimePickerTokens.ScrollPeriodGap, 0, 0, 0));
         // The wheels always read hours then minutes from left to right, as TimeScrollImpl provides LayoutDirection.Ltr.
         Node numbers = Row(hours,
@@ -737,9 +836,9 @@ public sealed class MaterialTimePickerNode : Layout
     private Node BuildModeToggle(MaterialTimePickerDisplayMode targetMode)
     {
         bool toInput = targetMode == MaterialTimePickerDisplayMode.Input;
-        string name = toInput ? "Switch to text input mode" : "Switch to clock mode";
-        return MaterialIconButton.Standard(name, toInput ? MaterialTimePickerIcons.Keyboard : MaterialTimePickerIcons.Schedule,
-                () => Mode = targetMode, MaterialIconButtonSize.Small)
+        string Name() => toInput ? MaterialText.TimePickerToggleKeyboard : MaterialText.TimePickerToggleTouch;
+        return MaterialIconButton.Standard(Name, toInput ? MaterialTimePickerIcons.Keyboard : MaterialTimePickerIcons.Schedule,
+                () => Mode = targetMode)
             .TestId(toInput ? "time-picker-mode-toggle-input" : "time-picker-mode-toggle-picker");
     }
 
@@ -750,9 +849,9 @@ public sealed class MaterialTimePickerNode : Layout
     private Node BuildScrollToggle(MaterialTimePickerDisplayMode targetMode)
     {
         bool toInput = targetMode == MaterialTimePickerDisplayMode.Input;
-        string name = toInput ? "Switch to text input mode" : "Switch to scroll mode";
-        return MaterialIconButton.Standard(name, toInput ? MaterialTimePickerIcons.Keyboard : MaterialTimePickerIcons.SwipeVertical,
-                () => Mode = targetMode, MaterialIconButtonSize.Small)
+        string Name() => toInput ? MaterialText.TimePickerToggleKeyboard : MaterialText.TimePickerToggleScroll;
+        return MaterialIconButton.Standard(Name, toInput ? MaterialTimePickerIcons.Keyboard : MaterialTimePickerIcons.SwipeVertical,
+                () => Mode = targetMode)
             .TestId(toInput ? "time-picker-scroll-toggle-input" : "time-picker-scroll-toggle");
     }
     /// <summary>
@@ -791,9 +890,12 @@ public sealed class MaterialTimePickerNode : Layout
             return;
         _hourDraft.Value = digits;
         ValidateInput();
-        int displayedHour = ParseInput(_hourDraft.Value);
-        bool completeHour = _hourDraft.Value.Length == 2 && IsValidDisplayedHour(displayedHour);
-        bool oneDigitTwelveHour = !_24 && _hourDraft.Value.Length == 1 && displayedHour is >= 2 and <= 9;
+        int displayedHour = ParseInput(digits);
+        int count = MaterialDigits.Normalize(digits)!.Length;
+        bool completeHour = count == 2 && IsValidDisplayedHour(displayedHour);
+        bool oneDigitTwelveHour = !_24 && count == 1 && displayedHour is >= 2 and <= 9;
+        _partialHour = !completeHour && !oneDigitTwelveHour;
+        FinishEdit();
         // Source: TimePicker.kt, TimeInputTransformation.transformInput: shouldAutoAdvance is decided where the reader's own
         // edit is transformed, so a time set by the dial, the wheels or the caller, which also rewrites this field's text,
         // moves neither the selection nor the focus.
@@ -810,21 +912,34 @@ public sealed class MaterialTimePickerNode : Layout
             return;
         _minuteDraft.Value = digits;
         ValidateInput();
+        _partialMinute = MaterialDigits.Normalize(digits)!.Length != 2;
+        FinishEdit();
     }
-    private static string FilterDigits(string value)
+    private string FilterDigits(string value)
     {
-        var result = new System.Text.StringBuilder(value.Length);
-        foreach (char c in value)
-            if (char.GetUnicodeCategory(c) == UnicodeCategory.DecimalDigitNumber)
+        string? digits = MaterialDigits.Normalize(value);
+        if (digits is null)
+        {
+            var result = new System.Text.StringBuilder(2);
+            for (int i = 0; i < value.Length; i++)
             {
-                result.Append(c);
+                int digit = CharUnicodeInfo.GetDecimalDigitValue(value, i);
+                if (digit >= 0)
+                    result.Append((char)('0' + digit));
+                if (char.IsSurrogatePair(value, i))
+                    i++;
             }
-        return result.ToString();
+            digits = result.ToString();
+        }
+        return Localize(digits.Length > 2 ? digits[..2] : digits);
     }
     private static int ParseInput(string text) => MaterialTimePickerState.TryParseDigits(text, out int value) ? value : -1;
     private bool IsValidDisplayedHour(int hour) => hour >= 0 && hour <= (_24 ? 23 : 12);
-    private string AmDesignator => string.IsNullOrWhiteSpace(_timeFormat.AMDesignator) ? "AM" : _timeFormat.AMDesignator;
-    private string PmDesignator => string.IsNullOrWhiteSpace(_timeFormat.PMDesignator) ? "PM" : _timeFormat.PMDesignator;
+    // Source: TimePicker.kt, PeriodToggleImpl uses Strings.TimePickerAM and Strings.TimePickerPM.
+    private string AmDesignator => string.IsNullOrWhiteSpace(_options.Format?.AMDesignator)
+        ? MaterialText.TimePickerAM : _options.Format.AMDesignator;
+    private string PmDesignator => string.IsNullOrWhiteSpace(_options.Format?.PMDesignator)
+        ? MaterialText.TimePickerPM : _options.Format.PMDesignator;
     /// <summary>
     /// Whether a dial label is the one the hand points at. TimePicker.kt draws that number in the selected label role,
     /// OnPrimary over the primary handle, and the rest in OnSurface.
@@ -860,10 +975,7 @@ public sealed class MaterialTimePickerNode : Layout
         if ((time.Hour >= 12) == pm || !IsHourInputValid())
             return;
         var value = new TimeOnly(time.Hour % 12 + (pm ? 12 : 0), time.Minute);
-        if (_state is not null)
-            _state.SetPeriod(pm);
-        else
-            _set(value);
+        _set(value);
         Refresh();
     }
     private void OnPeriodKeyDown(KeyEventArgs e)
@@ -900,7 +1012,7 @@ public sealed class MaterialTimePickerNode : Layout
                 if (focused)
                     _dialFocusable = false;
             })
-            .AccessibleName(SelectionName(part))
+            .AccessibleName(() => SelectionName(part))
             .Role(SemanticRole.RadioButton)
             .Semantics(s => s.Selected(Segment == part).Value(NumberDescription(part, DisplayedValue(part))))
             .TestId(part == MaterialTimePickerPart.Hour ? "time-picker-segment-hour" : "time-picker-segment-minute");
@@ -926,24 +1038,16 @@ public sealed class MaterialTimePickerNode : Layout
 
     private void ValidateInputCore()
     {
-        if (_state is not null)
+        bool hourParsed = MaterialTimePickerState.TryParseHourField(_hourDraft.Value, _24, out int hour);
+        bool minuteParsed = MaterialTimePickerState.TryParseMinuteField(_minuteDraft.Value, out int minute);
+        int minimumHour = 0; // Source: TimePicker.kt, isValidHour: a 12-hour clock's typed 0 is its twelve.
+        int maximumHour = _24 ? 23 : 12;
+        _inputValid.Value = hourParsed && minuteParsed && hour >= minimumHour && hour <= maximumHour
+            && minute is >= 0 and <= 59;
+        if (_inputValid.Value)
         {
-            _state.SetInput(_hourDraft.Value, _minuteDraft.Value);
-            _inputValid.Value = _state.IsInputValid;
-        }
-        else
-        {
-            bool hourParsed = MaterialTimePickerState.TryParseHourField(_hourDraft.Value, _24, out int hour);
-            bool minuteParsed = MaterialTimePickerState.TryParseMinuteField(_minuteDraft.Value, out int minute);
-            int minimumHour = 0; // Source: TimePicker.kt, isValidHour: a 12-hour clock's typed 0 is its twelve.
-            int maximumHour = _24 ? 23 : 12;
-            _inputValid.Value = hourParsed && minuteParsed && hour >= minimumHour && hour <= maximumHour
-                && minute is >= 0 and <= 59;
-            if (_inputValid.Value)
-            {
-                int canonicalHour = _24 ? hour : (hour % 12) + (_get().Hour >= 12 ? 12 : 0);
-                _set(new TimeOnly(canonicalHour, minute));
-            }
+            int canonicalHour = _24 ? hour : (hour % 12) + (_get().Hour >= 12 ? 12 : 0);
+            _set(new TimeOnly(canonicalHour, minute));
         }
     }
 
@@ -971,21 +1075,34 @@ public sealed class MaterialTimePickerNode : Layout
     private void SyncInputDrafts()
     {
         TimeOnly time = _get();
+        bool replaced = false;
         if (time.Hour != _syncedHour)
         {
             _syncedHour = time.Hour;
             string hour = FormatHour(time);
-            if (!_editingInput && !string.Equals(_hourDraft.Value, hour, StringComparison.Ordinal))
+            if (!_editingInput)
+            {
+                replaced = true;
+                _partialHour = false;
                 _hourDraft.Value = hour;
+                _inputValid.Value = IsMinuteInputValid();
+            }
         }
 
         if (time.Minute != _syncedMinute)
         {
             _syncedMinute = time.Minute;
             string minute = FormatDigits(time.Minute, 2);
-            if (!_editingInput && !string.Equals(_minuteDraft.Value, minute, StringComparison.Ordinal))
+            if (!_editingInput)
+            {
+                replaced = true;
+                _partialMinute = false;
                 _minuteDraft.Value = minute;
+                _inputValid.Value = IsHourInputValid();
+            }
         }
+        if (replaced)
+            FinishEdit();
     }
 
     private void OnBoundMode(int value)
@@ -993,6 +1110,7 @@ public sealed class MaterialTimePickerNode : Layout
         if (_mode.Value == value)
             return;
         _mode.Value = (byte)value;
+        FinishEdit();
         Refresh();
         // A wheel that was away could not animate to what the picker holds, so it takes that option as it comes back: laying it
         // out is what puts the numbers on it.
@@ -1014,8 +1132,14 @@ public sealed class MaterialTimePickerNode : Layout
         Refresh();
     }
     /// <inheritdoc/>
-    protected override void DescribeSemantics(SemanticsBuilder semantics) =>
-        semantics.Value(_get().ToString(_24 ? "HH:mm" : "h:mm tt", _culture));
+    protected override void DescribeSemantics(SemanticsBuilder semantics)
+    {
+        UiDateFormats dates = _locale.Value.Dates;
+        DateTimeFormatInfo format = _options.Format ?? dates.Format;
+        string pattern = _options.Format is not null && MaterialTimePickerState.Uses24HourClock(format) == _24
+            ? format.ShortTimePattern : dates.TimePattern(_24);
+        semantics.Value(Localize(_get().ToString(pattern, format)));
+    }
     private void PaintSelector(CanvasContext c)
     {
         float cx = c.Size.Width / 2;

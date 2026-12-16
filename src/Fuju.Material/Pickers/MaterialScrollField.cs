@@ -237,6 +237,23 @@ public sealed class MaterialScrollFieldNode : Layout
     /// <summary>Lays the wheel out again, so the numbers it shows are the ones it holds.</summary>
     internal void Relayout() => InvalidateLayout();
 
+    internal void ChangeOptions(int count, int index)
+    {
+        State.ResetOptions(count, index);
+        _position?.SnapTo(index);
+        _shown = index;
+        if (Held)
+            _dragBase = index;
+        RefreshLabels();
+    }
+
+    internal void RefreshLabels()
+    {
+        Array.Fill(_labelOptions, int.MinValue);
+        InvalidateLayout();
+        InvalidateSemantics();
+    }
+
     /// <inheritdoc/>
     protected override void OnMount()
     {

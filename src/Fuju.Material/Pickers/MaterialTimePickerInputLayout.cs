@@ -17,17 +17,19 @@ internal sealed class MaterialTimePickerInputLayout : Layout
     // Ours: the gap above the period and the toggles when they drop under the fields.
     private const float StackGap = 8;
 
-    private readonly bool _hasPeriod;
+    private readonly Node? _period;
+    private bool HasPeriod => _period is { IsVisible: true };
     private readonly bool _hasToggle;
 
     public MaterialTimePickerInputLayout(Node hour, Node separator, Node minute, Node? period, Node? toggle)
     {
-        _hasPeriod = period is not null;
+        _period = period;
         _hasToggle = toggle is not null;
         AddChild(hour);
         AddChild(separator);
         AddChild(minute);
-        AddChild(period ?? Spacer());
+        if (period is not null)
+            AddChild(period);
         AddChild(toggle ?? Spacer());
     }
 
@@ -35,24 +37,30 @@ internal sealed class MaterialTimePickerInputLayout : Layout
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         LayoutChild hour = children[0], separator = children[1], minute = children[2];
-        LayoutChild period = children[3], toggle = children[4];
+        LayoutChild period = HasPeriod ? children[3] : default, toggle = children[children.Count - 1];
         var loose = Constraints.Loose(new Size(float.PositiveInfinity, float.PositiveInfinity));
         hour.Measure(loose);
         separator.Measure(loose);
         minute.Measure(loose);
-        Size periodSize = _hasPeriod ? period.Measure(loose) : default;
+        Size periodSize = HasPeriod ? period.Measure(loose) : default;
         Size toggleSize = _hasToggle ? toggle.Measure(loose) : default;
-        if (!_hasPeriod)
-            period.Measure(Constraints.Tight(default));
         if (!_hasToggle)
             toggle.Measure(Constraints.Tight(default));
 
+        // Source: TimePicker.kt, TimeInputImpl forces the two fields to Ltr. Fuju mirrors placements
+        // after Arrange. Reverse just the fields here so the period and toggles still follow the layout.
+        if (children.Direction == LayoutDirection.RightToLeft)
+        {
+            LayoutChild first = hour;
+            hour = minute;
+            minute = first;
+        }
         float fieldHeight = MaterialTimePickerTokens.TimeInputFieldHeight;
         float fieldsWidth = hour.Size.Width + separator.Size.Width + minute.Size.Width;
         float fieldsHeight = MathF.Max(hour.Size.Height, MathF.Max(separator.Size.Height, minute.Size.Height));
         float sideWidth = MathF.Max(periodSize.Width, toggleSize.Width);
-        float sideHeight = periodSize.Height + (_hasPeriod && _hasToggle ? ToggleGap : 0) + toggleSize.Height;
-        bool hasSide = _hasPeriod || _hasToggle;
+        float sideHeight = periodSize.Height + (HasPeriod && _hasToggle ? ToggleGap : 0) + toggleSize.Height;
+        bool hasSide = HasPeriod || _hasToggle;
         float rowWidth = fieldsWidth + (hasSide ? PeriodPadding + sideWidth : 0);
         float maxWidth = constraints.HasBoundedWidth ? constraints.MaxWidth : rowWidth;
 
@@ -83,7 +91,7 @@ internal sealed class MaterialTimePickerInputLayout : Layout
     private float PlaceSide(LayoutChild period, LayoutChild toggle, Size periodSize, Size toggleSize, float x, float y,
         float fieldHeight)
     {
-        if (_hasPeriod)
+        if (HasPeriod)
         {
             period.Place(x, y);
             if (!_hasToggle)

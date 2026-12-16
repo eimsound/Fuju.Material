@@ -24,8 +24,8 @@ public static class MaterialDatePickerDocked
             original = state.SelectedDate;
             originalMonth = state.DisplayedMonth;
             originalMode = state.DisplayMode;
-            Node cancel = ActionButton(MaterialDatePickerStrings.DialogDismiss, () => { state.SelectedDate = original; state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; close(); });
-            Node confirm = ActionButton(MaterialDatePickerStrings.DialogConfirm, () => { onConfirm(state.SelectedDate); close(); });
+            Node cancel = ActionButton(static () => MaterialText.DialogDismiss, () => { state.SelectedDate = original; state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; close(); });
+            Node confirm = ActionButton(static () => MaterialText.DialogConfirm, () => { onConfirm(state.SelectedDate); close(); });
             return Panel(MaterialDatePicker.Create(state), cancel, confirm, "date-picker-docked");
         }, new PopupOptions
         {
@@ -52,8 +52,8 @@ public static class MaterialDatePickerDocked
             originalEnd = state.SelectedEndDate;
             originalMonth = state.DisplayedMonth;
             originalMode = state.DisplayMode;
-            Node cancel = ActionButton(MaterialDatePickerStrings.DialogDismiss, () => { state.SetSelection(originalStart, originalEnd); state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; close(); });
-            Node confirm = ActionButton(MaterialDatePickerStrings.DialogConfirm, () =>
+            Node cancel = ActionButton(static () => MaterialText.DialogDismiss, () => { state.SetSelection(originalStart, originalEnd); state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; close(); });
+            Node confirm = ActionButton(static () => MaterialText.DialogConfirm, () =>
             {
                 if (state.SelectedStartDate is not { } start || state.SelectedEndDate is not { } end)
                 {
@@ -82,5 +82,5 @@ public static class MaterialDatePickerDocked
             .CornerRadius(MaterialCorners.Large).Clip().TestId(testId);
 
     // Ours: text buttons, as the dialog's actions are.
-    private static Node ActionButton(string label, Action click) => MaterialButton.Text(label, click);
+    private static Node ActionButton(Func<string> label, Action click) => MaterialButton.CreateBound(MaterialButtonVariant.Text, label, click);
 }

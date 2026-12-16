@@ -22,13 +22,14 @@ public sealed class MaterialTimePickerState
     /// <summary>Creates a state with a 24-hour or localized 12-hour display.</summary>
     /// <param name="initialTime">The time the picker starts on.</param>
     /// <param name="use24HourClock">
-    /// Whether the clock is a 24-hour one; <see langword="null"/>, the default, takes it from the time format, as
-    /// rememberTimePickerState's <c>is24Hour = is24HourFormat</c> takes it from the system.
+    /// Forces a 24-hour or 12-hour clock. When omitted a mounted picker uses the explicit time format or culture
+    /// if supplied, then the user's clock preference.
     /// </param>
-    /// <param name="culture">The culture of the digits and the period labels; the current culture by default.</param>
-    /// <param name="timeFormat">The time format; the culture's by default.</param>
+    /// <param name="culture">An explicit culture for the digits, day periods and time format.</param>
+    /// <param name="timeFormat">An explicit time format, taking precedence over the culture.</param>
     public MaterialTimePickerState(TimeOnly initialTime = default, bool? use24HourClock = null, CultureInfo? culture = null, DateTimeFormatInfo? timeFormat = null)
     {
+        Options = new MaterialClockOptions(use24HourClock, culture, timeFormat);
         Culture = culture ?? CultureInfo.CurrentCulture;
         TimeFormat = CloneTimeFormat(timeFormat ?? Culture.DateTimeFormat);
         Use24HourClock = use24HourClock ?? Uses24HourClock(TimeFormat);
@@ -36,9 +37,15 @@ public sealed class MaterialTimePickerState
         _hourText = new(FormatHour(initialTime));
         _minuteText = new(FormatDigits(initialTime.Minute, 2));
     }
+    internal MaterialClockOptions Options { get; }
+
+    // Ours: carry explicit choices into the isolated dialog, leaving defaulted preferences open.
+    internal MaterialTimePickerState Draft() =>
+        new(Time, Options.Use24, Options.Culture, Options.Format) { Mode = Mode };
+
     /// <summary>Current selected time, in 24-hour canonical form.</summary>
     public TimeOnly Time { get => _time.Value; set => SetTime(value); }
-    /// <summary>True for a 00–23 dial without AM/PM.</summary>
+    /// <summary>The clock used by the state's own input methods. Mounted pickers resolve omitted settings per locale.</summary>
     public bool Use24HourClock { get; }
     /// <summary>Formatting culture used for input digits and period labels.</summary>
     public CultureInfo Culture { get; }
@@ -52,7 +59,7 @@ public sealed class MaterialTimePickerState
     public MaterialTimePickerPart Segment { get => (MaterialTimePickerPart)_segment.Value; set => _segment.Value = (int)value; }
     /// <summary>Clock face or validated text entry.</summary>
     public MaterialTimePickerDisplayMode Mode { get => (MaterialTimePickerDisplayMode)_mode.Value; set => _mode.Value = (int)value; }
-    /// <summary>Whether both text fields currently form a valid time.</summary>
+    /// <summary>Whether this state's last input is valid. A mounted picker exposes its own <see cref="MaterialTimePickerNode.IsInputValid"/>.</summary>
     public bool IsInputValid => _valid.Value;
     /// <summary>Hour text, retaining partially typed values.</summary>
     public string HourText => _hourText.Value;
@@ -107,16 +114,7 @@ public sealed class MaterialTimePickerState
     internal static string FormatWithDigits(int value, int minimumDigits, string[] nativeDigits)
     {
         string ascii = value.ToString(minimumDigits == 2 ? "00" : "0", CultureInfo.InvariantCulture);
-        if (nativeDigits.Length != 10 || nativeDigits[0] == "0")
-        {
-            return ascii;
-        }
-        var result = new System.Text.StringBuilder(ascii.Length);
-        foreach (char digit in ascii)
-        {
-            result.Append(nativeDigits[digit - '0']);
-        }
-        return result.ToString();
+        return MaterialDigits.Localize(ascii, nativeDigits);
     }
     // Source: TimePicker.kt, TimeInputTransformation.transformInput: a field emptied of its text sets hourInput to 0, or to
     // 12 in the afternoon of a 12-hour clock, and minuteInput to 0, which are valid: an empty hour is midnight or noon and
@@ -140,18 +138,13 @@ public sealed class MaterialTimePickerState
     internal static bool TryParseDigits(string text, out int value)
     {
         value = 0;
-        if (text.Length == 0)
-        {
+        if (MaterialDigits.Normalize(text) is not { Length: > 0 } digits)
             return false;
-        }
-        foreach (char digit in text)
+        foreach (char digit in digits)
         {
-            int numeric = (int)char.GetNumericValue(digit);
-            if (numeric is < 0 or > 9 || char.GetUnicodeCategory(digit) != UnicodeCategory.DecimalDigitNumber)
-            {
+            if (value > (int.MaxValue - (digit - '0')) / 10)
                 return false;
-            }
-            value = value * 10 + numeric;
+            value = value * 10 + (digit - '0');
         }
         return true;
     }

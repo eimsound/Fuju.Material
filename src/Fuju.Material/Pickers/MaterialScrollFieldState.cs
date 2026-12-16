@@ -29,7 +29,16 @@ public sealed class MaterialScrollFieldState
     }
 
     /// <summary>How many options the field scrolls through.</summary>
-    public int ItemCount { get; }
+    public int ItemCount { get; private set; }
+
+    // Ours: reindexing the hours of the same time is a presentation change. A selection event
+    // would write a new value into the picker and, through it, into other windows.
+    internal void ResetOptions(int itemCount, int selectedIndex)
+    {
+        ItemCount = itemCount;
+        _targetPosition = selectedIndex;
+        Arrive(selectedIndex, false);
+    }
 
     /// <summary>The option selected now.</summary>
     public int SelectedIndex => _selected;

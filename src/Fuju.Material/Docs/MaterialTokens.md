@@ -243,7 +243,10 @@ resolved `Primary` role at 0.4 opacity, including under a generated colour schem
 The single and range calendar, year selection, localized text entry, docked popup and modal dialog follow the
 `DatePicker.kt`, `DateRangePicker.kt`, `DatePickerDialog.kt` and date-picker token sources in AndroidX Compose Material 3
 1.5.0. Calendar constraints and draft commit/cancel are exposed as caller-owned Fuju state. Desktop popup placement,
-focus and dismissal use Fuju's public popup and overlay APIs.
+focus and dismissal use Fuju's public popup and overlay APIs. The regional first day and weekday headings follow
+`internal/CalendarModelImpl.android.kt`. The numeric editor follows `datePatternAsInputFormat` in
+`internal/CalendarModel.kt` and `DateInputTextField` in `DateInput.kt`. Fuju supplies the Gregorian patterns.
+The package's tables follow `internal/Strings.android.kt`. Their sources are listed in `THIRD-PARTY-NOTICES.md`.
 
 ## Loading indicator
 
@@ -261,7 +264,9 @@ continuous rounded-polygon rendering.
 `SurfaceContainerHighest`, `Primary` and `OnPrimary`; selected time segments use `PrimaryContainer` and
 `OnPrimaryContainer`; selected AM/PM uses `TertiaryContainer` and `OnTertiaryContainer`. `MaterialTimePickerTokens`
 aliases these roles with explicit system high-contrast mappings. `MaterialTimePickerState` stores canonical 24-hour
-time and separately tracks partial input, preserving the last valid value when the edit is invalid.
+time. A mounted picker tracks its own partial input and preserves the last valid time during an invalid edit.
+Clock selection follows `TimePicker.kt`, `rememberTimePickerState`. The input fields and wheels keep their
+left-to-right order as in `TimeInputImpl` and `TimeScrollImpl`.
 
 ## Copyright
 

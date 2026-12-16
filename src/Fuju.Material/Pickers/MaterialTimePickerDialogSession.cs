@@ -15,10 +15,7 @@ public sealed class MaterialTimePickerDialogSession : IDisposable
         _target = target;
         _onConfirm = onConfirm;
         _onCancel = onCancel;
-        Draft = new MaterialTimePickerState(target.Time, target.Use24HourClock, target.Culture, target.TimeFormat)
-        {
-            Mode = target.Mode,
-        };
+        Draft = target.Draft();
         Picker = MaterialTimePicker.CreateForDialog(Draft);
         Node body = MaterialTimePickerDialog.Layout(Draft, Picker, title, Cancel, Confirm);
         // Source: TimePickerDialog is a Dialog, whose onDismissRequest a click outside it or Back (Escape here) calls;

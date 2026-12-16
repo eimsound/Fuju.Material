@@ -33,9 +33,9 @@ public sealed class MaterialDatePickerState : IMaterialDatePickerCalendarSource
     /// <param name="minimumDate">The first selectable date, or null for the start of the year range.</param>
     /// <param name="maximumDate">The last selectable date, or null for the end of the year range.</param>
     /// <param name="isDateEnabled">A further filter on dates, <c>SelectableDates.isSelectableDate</c>.</param>
-    /// <param name="culture">The culture whose names and patterns are used; the current one when omitted.</param>
-    /// <param name="firstDayOfWeek">The first weekday of a row; the culture's when omitted.</param>
-    /// <param name="dateFormat">The names and patterns used, for an invariant-globalization deployment.</param>
+    /// <param name="culture">An explicit culture for calendar names, patterns and digits. Mounted pickers otherwise follow their locale.</param>
+    /// <param name="firstDayOfWeek">Overrides the week's start from the format, culture or region.</param>
+    /// <param name="dateFormat">An explicit calendar format, taking precedence over the culture.</param>
     /// <param name="displayMode">The form shown at first.</param>
     /// <param name="firstYear">
     /// The first year the picker pages to and lists: the minimum date's year, or 1900, when omitted.
@@ -63,6 +63,7 @@ public sealed class MaterialDatePickerState : IMaterialDatePickerCalendarSource
         }
         IsDateEnabled = isDateEnabled ?? (static _ => true);
         IsYearEnabled = isYearEnabled ?? (static _ => true);
+        Calendar = new MaterialCalendarOptions(culture, dateFormat, firstDayOfWeek);
         Culture = culture ?? CultureInfo.CurrentCulture;
         DateFormat = dateFormat ?? Culture.DateTimeFormat;
         FirstDayOfWeek = firstDayOfWeek ?? DateFormat.FirstDayOfWeek;
@@ -150,14 +151,16 @@ public sealed class MaterialDatePickerState : IMaterialDatePickerCalendarSource
     public Func<DateOnly, bool> IsDateEnabled { get; }
     /// <summary>A filter on years: a year it refuses is disabled in the year list, and so are its days.</summary>
     public Func<int, bool> IsYearEnabled { get; }
-    /// <summary>Presentation and parsing culture.</summary>
+    /// <summary>The state's construction-time culture, used outside a mounted picker.</summary>
     public CultureInfo Culture { get; }
-    /// <summary>Culture-specific calendar names and parsing/formatting patterns. Supply this to localize in invariant-globalization deployments.</summary>
+    /// <summary>The state's construction-time date names and patterns.</summary>
     public DateTimeFormatInfo DateFormat { get; }
-    /// <summary>First weekday shown in the calendar.</summary>
+    /// <summary>The state's first weekday before a mounted picker resolves its own region.</summary>
     public DayOfWeek FirstDayOfWeek { get; }
 
     internal int Revision => _selectionRevision.Value + _monthRevision.Value;
+    private MaterialCalendarOptions Calendar { get; }
+    MaterialCalendarOptions IMaterialDatePickerCalendarSource.Calendar => Calendar;
     int IMaterialDatePickerCalendarSource.SelectionRevision => _selectionRevision.Value;
     int IMaterialDatePickerCalendarSource.MonthRevision => _monthRevision.Value;
     DateOnly? IMaterialDatePickerCalendarSource.Start => _selected;

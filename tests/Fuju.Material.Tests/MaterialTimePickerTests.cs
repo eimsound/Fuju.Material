@@ -912,8 +912,8 @@ public sealed class MaterialTimePickerTests
             ui.RunAnimations();
             Rect hourBounds = UITest.BoundsOf(landscape.HourInput);
             Rect minuteBounds = UITest.BoundsOf(landscape.MinuteInput);
-            Assert.IsTrue(hourBounds.X > minuteBounds.X,
-                $"RTL mirrors hour/minute logical ordering; hourX={hourBounds.X}, minuteX={minuteBounds.X}, rtl={landscape.IsRightToLeft}");
+            // Source: TimePicker.kt, TimeInputImpl supplies LayoutDirection.Ltr around the time fields.
+            Assert.IsTrue(hourBounds.X < minuteBounds.X, "The hour stays on the left in RTL, as it does on the clock.");
         }
     }
 

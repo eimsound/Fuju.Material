@@ -17,15 +17,12 @@ internal sealed class MaterialTimePickerSideControlLayout : Layout
     private const float ToggleIcon = 24;
     private const float LoneToggleIconBottom = 120;
 
-    private readonly bool _hasPeriod;
-
     /// <param name="am">The morning item, or null on a 24-hour clock.</param>
     /// <param name="pm">The afternoon item, or null on a 24-hour clock.</param>
     /// <param name="toggle">The form toggle.</param>
     public MaterialTimePickerSideControlLayout(Node? am, Node? pm, Node toggle)
     {
-        _hasPeriod = am is not null && pm is not null;
-        if (_hasPeriod)
+        if (am is not null && pm is not null)
         {
             AddChild(am!);
             AddChild(pm!);
@@ -38,7 +35,7 @@ internal sealed class MaterialTimePickerSideControlLayout : Layout
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         var loose = Constraints.Loose(new Size(float.PositiveInfinity, Target));
-        if (!_hasPeriod)
+        if (children.Count == 1)
         {
             LayoutChild lone = children[0];
             lone.Measure(loose);

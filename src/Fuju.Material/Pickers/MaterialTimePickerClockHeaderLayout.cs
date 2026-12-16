@@ -25,7 +25,7 @@ internal sealed class MaterialTimePickerClockHeaderLayout : Layout
     }
 
     /// <summary>Whether the readout has a period toggle: it does on a 12-hour clock.</summary>
-    internal bool HasPeriod => _period is not null;
+    internal bool HasPeriod => _period is { IsVisible: true };
 
     /// <summary>Whether the readout is HorizontalClockDisplay's column, for the horizontal picker.</summary>
     internal bool Horizontal
@@ -47,7 +47,7 @@ internal sealed class MaterialTimePickerClockHeaderLayout : Layout
     {
         LayoutChild numbers = children[0];
         numbers.Measure(Constraints.Loose(new Size(float.PositiveInfinity, float.PositiveInfinity)));
-        if (_period is null)
+        if (children.Count == 1)
         {
             numbers.Place(0, 0);
             return constraints.Constrain(numbers.Size);

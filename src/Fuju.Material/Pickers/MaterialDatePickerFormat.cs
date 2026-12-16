@@ -98,9 +98,6 @@ internal static partial class MaterialDatePickerFormat
     /// </summary>
     public static string Description(DateOnly date, DateTimeFormatInfo format) => date.ToString("D", format);
 
-    /// <summary>A number in the culture's digits, as the reference's toLocalString.</summary>
-    public static string Number(int value, DateTimeFormatInfo format) => value.ToString(format);
-
     /// <summary>
     /// A weekday's letter. Source: internal/CalendarModel.kt, weekdayNames pairs the full name with the narrow one.
     /// Ours: .NET has no narrow weekday names, so this is the first text element of the culture's shortest name.
@@ -114,7 +111,10 @@ internal static partial class MaterialDatePickerFormat
     /// <summary>Source: internal/CalendarModel.kt, datePatternAsInputFormat, applied to the culture's short date pattern.</summary>
     public static MaterialDateInputFormat InputFormat(DateTimeFormatInfo format)
     {
+        // Ours: '/' in a .NET format stands for the culture's date separator.
         string pattern = NotPatternCharacter().Replace(format.ShortDatePattern, "");
+        if (format.DateSeparator is "." or "-")
+            pattern = pattern.Replace("/", format.DateSeparator);
         pattern = Days().Replace(pattern, "dd");
         pattern = Months().Replace(pattern, "MM");
         pattern = Years().Replace(pattern, "yyyy");

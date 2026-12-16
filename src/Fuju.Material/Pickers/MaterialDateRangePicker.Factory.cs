@@ -23,8 +23,8 @@ public static class MaterialDateRangePicker
         IMaterialDatePickerCalendarSource source = state;
         // Source: DateRangePickerDefaults.DateRangePickerTitle in DateRangePickerTitlePadding (start 64, end 12).
         Node title = Text(() => state.DisplayMode == MaterialDatePickerDisplayMode.Picker
-                ? MaterialDatePickerStrings.DateRangePickerTitle
-                : MaterialDatePickerStrings.DateRangeInputTitle)
+                ? MaterialText.DateRangePickerTitle
+                : MaterialText.DateRangeInputTitle)
             .TextStyle(MaterialTypography.LabelLarge)
             .Foreground(MaterialColors.OnSurfaceVariant)
             .TestId("range-title");
@@ -34,36 +34,36 @@ public static class MaterialDateRangePicker
         {
             _ = source.SelectionRevision;
             return state.SelectedStartDate is { } date
-                ? MaterialDatePickerFormat.Headline(date, state.DateFormat)
-                : MaterialDatePickerStrings.DateRangePickerStartHeadline;
+                ? source.Calendar.Current.Headline(date)
+                : MaterialText.DateRangePickerStartHeadline;
         }
         string End()
         {
             _ = source.SelectionRevision;
             return state.SelectedEndDate is { } date
-                ? MaterialDatePickerFormat.Headline(date, state.DateFormat)
-                : MaterialDatePickerStrings.DateRangePickerEndHeadline;
+                ? source.Calendar.Current.Headline(date)
+                : MaterialText.DateRangePickerEndHeadline;
         }
         string Verbose(DateOnly? date) => date is { } value
-            ? MaterialDatePickerFormat.Description(value, state.DateFormat)
+            ? source.Calendar.Current.Description(value)
             : state.DisplayMode == MaterialDatePickerDisplayMode.Picker
-                ? MaterialDatePickerStrings.DatePickerNoSelectionDescription
-                : MaterialDatePickerStrings.DateInputNoInputDescription;
+                ? MaterialText.DatePickerNoSelectionDescription
+                : MaterialText.DateInputNoInputDescription;
 
         // Source: DateRangePickerDefaults.DateRangePickerHeadline in DateRangePickerHeadlinePadding (start 64, end 12,
         // bottom 12): the start, "-" and the end, 4 apart; RangeSelectionHeaderHeadlineFont (TitleLarge); a polite live
         // region described with both dates in full.
         Node headline = new MaterialDateRangeHeadline(
                 Text(Start).TextStyle(MaterialTypography.TitleLarge).AccessibilityHidden().TestId("range-headline-start"),
-                Text(MaterialDatePickerStrings.DateRangeDelimiter).TextStyle(MaterialTypography.TitleLarge).AccessibilityHidden(),
+                Text("-").TextStyle(MaterialTypography.TitleLarge).AccessibilityHidden(),
                 Text(End).TextStyle(MaterialTypography.TitleLarge).AccessibilityHidden().TestId("range-headline-end"))
             .Foreground(MaterialColors.OnSurfaceVariant)
             .LiveRegion()
             .AccessibleName(() =>
             {
                 _ = source.SelectionRevision;
-                return $"{MaterialDatePickerStrings.DateRangePickerStartHeadline}: {Verbose(state.SelectedStartDate)}, " +
-                    $"{MaterialDatePickerStrings.DateRangePickerEndHeadline}: {Verbose(state.SelectedEndDate)}";
+                return $"{MaterialText.DateRangePickerStartHeadline}: {Verbose(state.SelectedStartDate)}, " +
+                    $"{MaterialText.DateRangePickerEndHeadline}: {Verbose(state.SelectedEndDate)}";
             })
             .TestId("range-headline");
         headline = Stack(headline).AlignItems(Align.Start).Padding(start: 64, top: 0, end: 12, bottom: 12);
@@ -90,12 +90,12 @@ public static class MaterialDateRangePicker
                 state.SetSelection(null, null);
             }
         }
-        var start = new MaterialDatePickerInput(source, MaterialDatePickerStrings.DateRangePickerStartHeadline,
+        var start = new MaterialDatePickerInput(source, static () => MaterialText.DateRangePickerStartHeadline,
             MaterialDatePickerInput.StartDate,
             () => { _ = source.SelectionRevision; return state.SelectedStartDate; },
             date => Set(date, state.SelectedEndDate),
             "range-start-input");
-        var end = new MaterialDatePickerInput(source, MaterialDatePickerStrings.DateRangePickerEndHeadline,
+        var end = new MaterialDatePickerInput(source, static () => MaterialText.DateRangePickerEndHeadline,
             MaterialDatePickerInput.EndDate,
             () => { _ = source.SelectionRevision; return state.SelectedEndDate; },
             date => Set(state.SelectedStartDate, date),
@@ -192,13 +192,13 @@ internal sealed class MaterialDateRangeMonths : Layout
         DateOnly month = MaterialDatePickerFormat.MonthAt(index, _source.FirstYear);
         // Source: VerticalMonthsList: the month and year in RangeSelectionMonthSubheadFont (TitleSmall) and
         // RangeSelectionMonthSubheadColor, with the custom actions that scroll a month either way.
-        Node subhead = Text(MaterialDatePickerFormat.MonthYear(month, _source.DateFormat))
+        Node subhead = Text(() => _source.Calendar.Current.MonthYear(month))
             .TextStyle(MaterialTypography.TitleSmall)
             .Foreground(MaterialColors.OnSurfaceVariant)
             .MaxLines(1)
             .Height(MaterialDatePickerTokens.SubheadLine)
-            .AccessibleAction(MaterialDatePickerStrings.DateRangePickerScrollToShowPreviousMonth, () => ScrollBy(-1))
-            .AccessibleAction(MaterialDatePickerStrings.DateRangePickerScrollToShowNextMonth, () => ScrollBy(1));
+            .AccessibleAction(static () => MaterialText.DateRangePickerScrollToShowPreviousMonth, () => ScrollBy(-1))
+            .AccessibleAction(static () => MaterialText.DateRangePickerScrollToShowNextMonth, () => ScrollBy(1));
         Node padded = Stack(subhead).AlignItems(Align.Start).Padding(start: MaterialDatePickerTokens.SubheadStart,
             top: MaterialDatePickerTokens.SubheadTop, end: 0, bottom: MaterialDatePickerTokens.SubheadBottom);
         return Column(padded, new MaterialDatePickerMonth(_context, month)).TestId($"range-month-{month:yyyy-MM}");

@@ -36,14 +36,14 @@ internal sealed class MaterialDatePickerYears : Layout, IAnimator
         AddChild(_scroll);
         // Source: the divider composed under the years, DatePickerContent.
         AddChild(MaterialDivider.Horizontal());
-        this.Role(SemanticRole.Group).AccessibleName(MaterialDatePickerStrings.DatePickerYearPickerPaneTitle).TestId("date-years");
+        this.Role(SemanticRole.Group).DefaultName(static () => MaterialText.DatePickerYearPickerPaneTitle).TestId("date-years");
     }
 
     private static Node Year(IMaterialDatePickerCalendarSource source, int year, bool selected, bool current, Action<int> onSelected)
     {
-        string text = MaterialDatePickerFormat.Number(year, source.DateFormat);
+        string YearText() => source.Calendar.Current.Number(year);
         // Source: tokens/DatePickerModalTokens.kt, SelectionYearLabelTextFont.
-        TextNode label = Text(text)
+        TextNode label = Text(YearText)
             .TextStyle(MaterialTypography.BodyLarge)
             .TextAlign(TextAlignment.Center)
             .AccessibilityHidden()
@@ -62,7 +62,7 @@ internal sealed class MaterialDatePickerYears : Layout, IAnimator
             .Style(MaterialDatePickerStyles.YearContainer(selected, current))
             .Clickable(() => onSelected(year)).ClicksOnEnter()
             .Role(SemanticRole.Button)
-            .AccessibleName(MaterialDatePickerStrings.DatePickerNavigateToYear(text))
+            .DefaultName(() => MaterialText.DatePickerNavigateToYearDescription(YearText()))
             .Semantics(s => s.Selected(selected))
             .TestId($"date-year-{year}");
         label.InteractionStateFrom(cell);

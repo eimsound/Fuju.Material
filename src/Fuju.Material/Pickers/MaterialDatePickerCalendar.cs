@@ -150,14 +150,14 @@ internal sealed class MaterialDatePickerWeekDays : Layout
     {
         for (int i = 0; i < MaterialDatePickerTokens.DaysInWeek; i++)
         {
-            var day = (DayOfWeek)(((int)source.FirstDayOfWeek + i) % MaterialDatePickerTokens.DaysInWeek);
+            int index = i;
             // Source: tokens/DatePickerModalTokens.kt, WeekdaysLabelTextFont (BodyLarge) and WeekdaysLabelTextColor
             // (OnSurface); the description is the day's full name.
-            AddChild(Text(MaterialDatePickerFormat.NarrowWeekday(day, source.DateFormat))
+            AddChild(Text(() => source.Calendar.Current.NarrowName(index))
                 .TextStyle(MaterialTypography.BodyLarge)
                 .Foreground(MaterialColors.OnSurface)
                 .TextAlign(TextAlignment.Center)
-                .AccessibleName(source.DateFormat.GetDayName(day)));
+                .AccessibleName(() => source.Calendar.Current.Name(index)));
         }
         this.TestId("date-weekdays");
     }
@@ -182,14 +182,22 @@ internal sealed class MaterialDatePickerMonth : Layout
 {
     private readonly MaterialDatePickerCalendarContext _context;
     private readonly DateOnly _month;
-    private readonly int _offset;
+    private int _offset;
     private readonly int _days;
 
     public MaterialDatePickerMonth(MaterialDatePickerCalendarContext context, DateOnly month)
     {
         _context = context;
         _month = month;
-        _offset = MaterialDatePickerFormat.DaysFromStartOfWeek(month, context.Source.FirstDayOfWeek);
+        // Keep the day nodes, their selection and keyboard focus when the first column changes.
+        Binding<int>.Start(this, () => MaterialDatePickerFormat.DaysFromStartOfWeek(month, context.Source.Calendar.Current.FirstDay),
+            static (node, offset) =>
+            {
+                var grid = (MaterialDatePickerMonth)node;
+                grid._offset = offset;
+                grid.InvalidateLayout();
+                grid.InvalidatePaint();
+            });
         _days = DateTime.DaysInMonth(month.Year, month.Month);
         // Source: Month leaves the cells before the first and after the last day empty.
         for (int day = 0; day < _days; day++)
@@ -311,7 +319,7 @@ internal sealed class MaterialDatePickerDay : Layout
         IMaterialDatePickerCalendarSource source = context.Source;
 
         // Source: tokens/DatePickerModalTokens.kt, DateLabelTextFont.
-        TextNode label = Text(MaterialDatePickerFormat.Number(date.Day, source.DateFormat))
+        TextNode label = Text(() => source.Calendar.Current.Number(date.Day))
             .TextStyle(MaterialTypography.BodyLarge)
             .TextAlign(TextAlignment.Center)
             .AccessibilityHidden()
@@ -398,18 +406,18 @@ internal sealed class MaterialDatePickerDay : Layout
         string? prefix = null;
         if (source.IsRange)
         {
-            prefix = source.Start == Date ? MaterialDatePickerStrings.DateRangePickerStartHeadline
-                : source.End == Date ? MaterialDatePickerStrings.DateRangePickerEndHeadline
-                : InRange() ? MaterialDatePickerStrings.DateRangePickerDayInRange
+            prefix = source.Start == Date ? MaterialText.DateRangePickerStartHeadline
+                : source.End == Date ? MaterialText.DateRangePickerEndHeadline
+                : InRange() ? MaterialText.DateRangePickerDayInRange
                 : null;
         }
         if (_today)
         {
             prefix = prefix is null
-                ? MaterialDatePickerStrings.DatePickerTodayDescription
-                : $"{prefix}, {MaterialDatePickerStrings.DatePickerTodayDescription}";
+                ? MaterialText.DatePickerTodayDescription
+                : $"{prefix}, {MaterialText.DatePickerTodayDescription}";
         }
-        string full = MaterialDatePickerFormat.Description(Date, source.DateFormat);
+        string full = source.Calendar.Current.Description(Date);
         return prefix is null ? full : $"{prefix}, {full}";
     }
 

@@ -24,8 +24,8 @@ public static class MaterialDatePicker
         // Source: DatePickerDefaults.DatePickerTitle in DatePickerTitlePadding (start 24, end 12, top 16);
         // tokens/DatePickerModalTokens.kt, HeaderSupportingTextFont and HeaderSupportingTextColor.
         Node title = Text(() => state.DisplayMode == MaterialDatePickerDisplayMode.Picker
-                ? MaterialDatePickerStrings.DatePickerTitle
-                : MaterialDatePickerStrings.DateInputTitle)
+                ? MaterialText.DatePickerTitle
+                : MaterialText.DateInputTitle)
             .TextStyle(MaterialTypography.LabelLarge)
             .Foreground(MaterialColors.OnSurfaceVariant)
             .TestId("date-title");
@@ -36,10 +36,10 @@ public static class MaterialDatePicker
             {
                 _ = source.SelectionRevision;
                 return state.SelectedDate is { } date
-                    ? MaterialDatePickerFormat.Headline(date, state.DateFormat)
+                    ? source.Calendar.Current.Headline(date)
                     : state.DisplayMode == MaterialDatePickerDisplayMode.Picker
-                        ? MaterialDatePickerStrings.DatePickerHeadline
-                        : MaterialDatePickerStrings.DateInputHeadline;
+                        ? MaterialText.DatePickerHeadline
+                        : MaterialText.DateInputHeadline;
             })
             .TextStyle(MaterialTypography.HeadlineLarge)
             .Foreground(MaterialColors.OnSurfaceVariant)
@@ -50,11 +50,11 @@ public static class MaterialDatePicker
                 _ = source.SelectionRevision;
                 bool picker = state.DisplayMode == MaterialDatePickerDisplayMode.Picker;
                 string verbose = state.SelectedDate is { } date
-                    ? MaterialDatePickerFormat.Description(date, state.DateFormat)
-                    : picker ? MaterialDatePickerStrings.DatePickerNoSelectionDescription : MaterialDatePickerStrings.DateInputNoInputDescription;
+                    ? source.Calendar.Current.Description(date)
+                    : picker ? MaterialText.DatePickerNoSelectionDescription : MaterialText.DateInputNoInputDescription;
                 return picker
-                    ? MaterialDatePickerStrings.DatePickerHeadlineDescription(verbose)
-                    : MaterialDatePickerStrings.DateInputHeadlineDescription(verbose);
+                    ? MaterialText.DatePickerHeadlineDescription(verbose)
+                    : MaterialText.DateInputHeadlineDescription(verbose);
             })
             .TestId("date-headline");
         headline = Stack(headline).AlignItems(Align.Start).Padding(start: 24, top: 0, end: 12, bottom: 12);
@@ -89,7 +89,7 @@ public static class MaterialDatePicker
         string MonthYear()
         {
             _ = source.MonthRevision;
-            return MaterialDatePickerFormat.MonthYear(state.DisplayedMonth, state.DateFormat);
+            return source.Calendar.Current.MonthYear(state.DisplayedMonth);
         }
 
         // Source: YearPickerMenuButton: a TextButton (ButtonDefaults.TextButtonContentPadding, 12 by 8; LabelLarge) in a
@@ -108,16 +108,16 @@ public static class MaterialDatePicker
             .Clickable(() => yearsOpen.Value = !yearsOpen.Value).ClicksOnEnter()
             .Role(SemanticRole.Button)
             .AccessibleName(() => MonthYear() + ", " + (yearsOpen.Value
-                ? MaterialDatePickerStrings.DatePickerSwitchToDaySelection
-                : MaterialDatePickerStrings.DatePickerSwitchToYearSelection))
+                ? MaterialText.DatePickerSwitchToDaySelection
+                : MaterialText.DatePickerSwitchToYearSelection))
             .Semantics(s => s.Expanded(yearsOpen.Value))
             .TestId("date-month");
 
         // Source: MonthsNavigation's IconButtonWithTooltip pair, auto-mirrored, enabled while a month lies that way, and
         // composed only while the years are closed.
-        Node previous = Arrow(MaterialDatePickerStrings.DatePickerSwitchToPreviousMonth, MaterialDatePickerIcons.KeyboardArrowLeft,
+        Node previous = Arrow(static () => MaterialText.DatePickerSwitchToPreviousMonth, MaterialDatePickerIcons.KeyboardArrowLeft,
             () => pager.Page(-1), () => { _ = source.MonthRevision; return pager.PreviousAvailable; }, "date-nav-previous-month");
-        Node next = Arrow(MaterialDatePickerStrings.DatePickerSwitchToNextMonth, MaterialDatePickerIcons.KeyboardArrowRight,
+        Node next = Arrow(static () => MaterialText.DatePickerSwitchToNextMonth, MaterialDatePickerIcons.KeyboardArrowRight,
             () => pager.Page(1), () => { _ = source.MonthRevision; return pager.NextAvailable; }, "date-nav-next-month");
         Node arrows = Row(previous, next).Visible(() => !yearsOpen.Value);
 
@@ -199,9 +199,9 @@ public static class MaterialDatePicker
         }
     }
 
-    private static Node Arrow(string name, VectorPath icon, Action onClick, Func<bool> enabled, string testId)
+    private static Node Arrow(Func<string> name, VectorPath icon, Action onClick, Func<bool> enabled, string testId)
     {
-        Node button = MaterialIconButton.Standard(name, icon, onClick).ToolTip(name).TestId(testId);
+        Node button = MaterialIconButton.Standard(name, icon, onClick).ToolTip(() => Text(name).Wrap()).TestId(testId);
         Binding<bool>.Start(button, enabled, static (node, value) => ((Node)node).IsEnabled = value);
         return button;
     }
@@ -210,7 +210,7 @@ public static class MaterialDatePicker
     private static Node Input(MaterialDatePickerState state)
     {
         IMaterialDatePickerCalendarSource source = state;
-        var input = new MaterialDatePickerInput(source, MaterialDatePickerStrings.DateInputLabel,
+        var input = new MaterialDatePickerInput(source, static () => MaterialText.DateInputLabel,
             MaterialDatePickerInput.SingleDate,
             () => { _ = source.SelectionRevision; return state.SelectedDate; },
             date => state.SelectedDate = date,

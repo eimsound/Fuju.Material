@@ -239,13 +239,13 @@ internal static class MaterialDatePickerParts
     /// <summary>Source: DatePicker.kt, DisplayModeToggleButton, in DatePickerModeTogglePadding (end 12, bottom 12).</summary>
     public static Node ModeToggle(IMaterialDatePickerCalendarSource source, string testPrefix)
     {
-        Node Button(string name, VectorPath icon, MaterialDatePickerDisplayMode to) =>
+        Node Button(Func<string> name, VectorPath icon, MaterialDatePickerDisplayMode to) =>
             MaterialIconButton.Standard(name, icon, () => source.DisplayMode = to)
-                .ToolTip(name)
+                .ToolTip(() => Text(name).Wrap())
                 .TestId($"{testPrefix}-mode-toggle");
         return Stack(Show(() => source.DisplayMode == MaterialDatePickerDisplayMode.Picker,
-                () => Button(MaterialDatePickerStrings.DatePickerSwitchToInputMode, MaterialDatePickerIcons.Edit, MaterialDatePickerDisplayMode.Input),
-                () => Button(MaterialDatePickerStrings.DatePickerSwitchToCalendarMode, MaterialDatePickerIcons.DateRange, MaterialDatePickerDisplayMode.Picker)))
+                () => Button(static () => MaterialText.DatePickerSwitchToInputMode, MaterialDatePickerIcons.Edit, MaterialDatePickerDisplayMode.Input),
+                () => Button(static () => MaterialText.DatePickerSwitchToCalendarMode, MaterialDatePickerIcons.DateRange, MaterialDatePickerDisplayMode.Picker)))
             .Padding(start: 0, top: 0, end: 12, bottom: 12);
     }
 
@@ -257,26 +257,27 @@ internal static class MaterialDatePickerParts
     }
 
     /// <summary>What a typed date is refused for, or an empty string. Source: DateInput.kt, DateInputValidator.validate.</summary>
-    public static string Validate(IMaterialDatePickerCalendarSource source, MaterialDateInputFormat format, DateOnly? date, int identifier)
+    public static string Validate(IMaterialDatePickerCalendarSource source, MaterialDateInputFormat format, DateOnly? date, int identifier,
+        MaterialCalendar calendar, MaterialText.Snapshot strings)
     {
         if (date is not { } value)
         {
-            return MaterialDatePickerStrings.DateInputInvalidForPattern(format.PatternWithDelimiters.ToUpperInvariant());
+            return strings.DateInputInvalidForPattern(format.PatternWithDelimiters.ToUpperInvariant());
         }
         if (value.Year < source.FirstYear || value.Year > source.LastYear)
         {
-            return MaterialDatePickerStrings.DateInputInvalidYearRange(
-                MaterialDatePickerFormat.Number(source.FirstYear, source.DateFormat),
-                MaterialDatePickerFormat.Number(source.LastYear, source.DateFormat));
+            return strings.DateInputInvalidYearRange(
+                calendar.Number(source.FirstYear),
+                calendar.Number(source.LastYear));
         }
         if (!source.IsYearSelectable(value.Year) || !source.IsSelectable(value))
         {
-            return MaterialDatePickerStrings.DateInputInvalidNotAllowed(MaterialDatePickerFormat.Headline(value, source.DateFormat));
+            return strings.DateInputInvalidNotAllowed(calendar.Headline(value));
         }
         if (identifier == MaterialDatePickerInput.StartDate && value > (source.End ?? DateOnly.MaxValue) ||
             identifier == MaterialDatePickerInput.EndDate && value < (source.Start ?? DateOnly.MinValue))
         {
-            return MaterialDatePickerStrings.DateRangeInputInvalidRangeInput;
+            return strings.DateRangeInputInvalidRangeInput;
         }
         return string.Empty;
     }
@@ -298,126 +299,121 @@ internal sealed class MaterialDatePickerInput
     public const int EndDate = 2;
 
     private readonly IMaterialDatePickerCalendarSource _source;
-    private readonly MaterialDateInputFormat _format;
     private readonly int _identifier;
     private readonly Action<DateOnly?> _onDate;
-    private readonly Signal<string> _text;
+    private readonly Signal<string> _text = new(string.Empty);
     private readonly Signal<string> _error = new(string.Empty);
-    private string _digits;
+    private MaterialDateInputFormat _format = null!;
+    private MaterialCalendar _calendar;
+    private UiLocale _locale = UiLocale.System;
+    private string _digits = string.Empty;
+    private bool _editing;
+    private DateOnly? _selected;
 
     public MaterialTextFieldNode Field { get; }
 
-    /// <summary>What is wrong with the typed date, or an empty string; tracked.</summary>
+    /// <summary>What is wrong with the typed date, or an empty string, tracked.</summary>
     public string Error => _error.Value;
 
-    public MaterialDatePickerInput(IMaterialDatePickerCalendarSource source, string label, int identifier,
+    public MaterialDatePickerInput(IMaterialDatePickerCalendarSource source, Func<string> label, int identifier,
         Func<DateOnly?> date, Action<DateOnly?> onDate, string testId)
     {
         _source = source;
-        _format = MaterialDatePickerFormat.InputFormat(source.DateFormat);
         _identifier = identifier;
         _onDate = onDate;
-        DateOnly? initial = Reactive.Untracked(date);
-        _digits = initial is { } value ? MaterialDatePickerFormat.InputDigits(value, _format) : string.Empty;
-        _text = new Signal<string>(_digits.Length == 0 ? string.Empty : MaterialDatePickerFormat.WithDelimiters(_digits, _format));
-
-        string pattern = _format.PatternWithDelimiters.ToUpperInvariant();
+        _selected = Reactive.Untracked(date);
         // Source: DateInput.kt, DateInputTextField sets KeyboardType.Number. The field inserts its delimiters.
         Field = MaterialTextField.Outlined(() => _text.Value, OnChanged).InputPurpose(TextInputPurpose.Number);
-        Field.LabelText = label;
-        // Source: DateInputContent: the placeholder is the pattern in upper case, and the label is read with it.
-        Field.PlaceholderText = pattern;
-        Field.Editor.LengthLimit = _format.PatternWithDelimiters.Length;
-        Field.Editor.AccessibleName($"{label}, {pattern}");
         Field.TestId(testId);
         Binding<string>.Start(Field, () => _error.Value, static (node, error) => ((MaterialTextFieldNode)node).ErrorText = error);
+        Binding<UiLocale>.Start(Field, static () => UiLocale.Current, (_, locale) =>
+        {
+            _locale = locale;
+            Field.LabelText = label();
+            if (!_editing)
+                Present(_selected);
+            else
+            {
+                DescribePattern();
+                if (_error.Peek().Length > 0)
+                    _error.Value = Validate(MaterialDatePickerFormat.ParseInput(_digits, _format));
+            }
+        });
         // Source: DateInputTextField's LaunchedEffect(initialDateMillis): a date chosen elsewhere replaces the text.
         Binding<DateOnly?>.Start(Field, date, (_, selected) =>
         {
-            if (selected is { } chosen && MaterialDatePickerFormat.InputDigits(chosen, _format) is var digits && digits != _digits)
-            {
-                _digits = digits;
-                _text.Value = MaterialDatePickerFormat.WithDelimiters(digits, _format);
-                _error.Value = string.Empty;
-            }
+            if (_selected == selected)
+                return;
+            _selected = selected;
+            if (selected.HasValue || !_editing)
+                Present(selected);
         });
     }
 
+    // Ours: a draft has the parser with which the user started typing. Accepting a complete date or clearing
+    // the field ends that edit. Reformat the date itself, never parse an earlier draft with the new pattern.
+    private void Present(DateOnly? date)
+    {
+        _editing = false;
+        _calendar = new MaterialCalendar(_source.Calendar, _locale);
+        _format = MaterialDatePickerFormat.InputFormat(_calendar.Format);
+        _digits = date is { } value ? MaterialDatePickerFormat.InputDigits(value, _format) : string.Empty;
+        _text.Value = Display(_digits);
+        _error.Value = string.Empty;
+        DescribePattern();
+    }
+
+    private void DescribePattern()
+    {
+        // Source: DateInputContent: the placeholder is the pattern in upper case, and the label is read with it.
+        string pattern = _format.PatternWithDelimiters.ToUpperInvariant();
+        Field.PlaceholderText = pattern;
+        Field.Editor.LengthLimit = _calendar.Digits("01234567").Length + 2;
+        Field.Editor.AccessibleName($"{Field.LabelText}, {pattern}");
+    }
+
+    private string Display(string digits) => _calendar.Digits(MaterialDatePickerFormat.WithDelimiters(digits, _format));
+
     /// <remarks>
-    /// The handler only decides what the text is: when that differs from what the edit produced, the editor shows it and
+    /// The handler only decides what the text is. When that differs from what the edit produced, the editor
     /// keeps the caret as far from the end as the edit left it.
     /// </remarks>
     private void OnChanged(string value)
     {
-        string previous = _text.Value;
+        string previous = _text.Peek();
         if (value == previous)
-        {
             return;
-        }
-        string raw = value.Replace(_format.Delimiter.ToString(), "");
+        string? raw = MaterialDigits.Normalize(value.Replace(_format.Delimiter.ToString(), ""));
         // Source: DateInputTransformation reverts a change that is too long or holds anything but digits.
-        if (raw.Length > _format.PatternWithoutDelimiters.Length || !IsDigits(raw))
-        {
+        if (raw is null || raw.Length > _format.PatternWithoutDelimiters.Length)
             return;
-        }
         if (raw == _digits && value.Length < previous.Length)
         {
-            // Only a delimiter went: take the digit before it, which is what the user deleted across.
+            // Only a delimiter went. Take the digit immediately before it.
             int at = 0;
             while (at < value.Length && value[at] == previous[at])
-            {
                 at++;
-            }
-            int digit = at - Count(previous.AsSpan(0, at), _format.Delimiter);
+            int digit = MaterialDigits.Normalize(previous[..at].Replace(_format.Delimiter.ToString(), ""))?.Length ?? 0;
             if (digit > 0)
-            {
                 raw = raw.Remove(digit - 1, 1);
-            }
         }
         _digits = raw;
-        _text.Value = raw.Length == 0 ? string.Empty : MaterialDatePickerFormat.WithDelimiters(raw, _format);
-        Check(raw);
-    }
-
-    /// <summary>Source: DateInputTransformation.transformInput and DateInputTextField's errorText.</summary>
-    private void Check(string digits)
-    {
-        if (digits.Length < _format.PatternWithoutDelimiters.Length)
-        {
-            _error.Value = string.Empty;
-            _onDate(null);
-            return;
-        }
-        DateOnly? parsed = MaterialDatePickerFormat.ParseInput(digits, _format);
-        string error = MaterialDatePickerParts.Validate(_source, _format, parsed, _identifier);
+        _text.Value = Display(raw);
+        bool complete = raw.Length == _format.PatternWithoutDelimiters.Length;
+        DateOnly? parsed = complete ? MaterialDatePickerFormat.ParseInput(raw, _format) : null;
+        string error = complete ? Validate(parsed) : string.Empty;
         _error.Value = error;
-        _onDate(error.Length == 0 ? parsed : null);
+        _selected = error.Length == 0 ? parsed : null;
+        _editing = raw.Length != 0 && !_selected.HasValue;
+        if (!_editing)
+            Present(_selected);
+        _onDate(_selected);
     }
 
-    private static int Count(ReadOnlySpan<char> text, char value)
-    {
-        int count = 0;
-        foreach (char c in text)
-        {
-            if (c == value)
-            {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    private static bool IsDigits(string text)
-    {
-        foreach (char c in text)
-        {
-            if (!char.IsDigit(c))
-            {
-                return false;
-            }
-        }
-        return true;
-    }
+    private string Validate(DateOnly? date) =>
+        // Ours: keep the draft's pattern but describe the rejected date in the current interface language.
+        MaterialDatePickerParts.Validate(_source, _format, date, _identifier,
+            new MaterialCalendar(_source.Calendar, _locale), MaterialText.For(_locale));
 }
 
 /// <summary>

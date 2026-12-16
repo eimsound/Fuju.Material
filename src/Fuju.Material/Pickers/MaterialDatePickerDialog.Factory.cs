@@ -27,7 +27,7 @@ public static class MaterialDatePickerDialog
         MaterialDatePickerDisplayMode originalMode = state.DisplayMode;
         return ShowCore(host, MaterialDatePicker.Create(state), () => { onConfirm(state.SelectedDate); return true; },
             () => { state.SelectedDate = original; state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; },
-            onDismiss, MaterialDatePickerStrings.DatePickerTitle, dismissOnClickOutside);
+            onDismiss, static () => MaterialText.DatePickerTitle, dismissOnClickOutside);
     }
 
     /// <summary>Shows a date-range modal. Confirmation requires both endpoints; cancellation restores the range, the month and the form.</summary>
@@ -49,11 +49,11 @@ public static class MaterialDatePickerDialog
             onConfirm(start, end);
             return true;
         }, () => { state.SetSelection(originalStart, originalEnd); state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; },
-            onDismiss, MaterialDatePickerStrings.DateRangePickerTitle, dismissOnClickOutside);
+            onDismiss, static () => MaterialText.DateRangePickerTitle, dismissOnClickOutside);
     }
 
     private static MaterialDatePickerDialogSession ShowCore(WindowHost host, Node picker, Func<bool> onConfirm,
-        Action restore, Action? onDismiss, string title, bool dismissOnClickOutside)
+        Action restore, Action? onDismiss, Func<string> title, bool dismissOnClickOutside)
     {
         if (PendingExits.TryGetValue(host, out DialogExit? previousExit))
         {
@@ -62,8 +62,8 @@ public static class MaterialDatePickerDialog
         }
         MaterialDatePickerDialogSession? session = null;
         var closing = new Signal<bool>(false);
-        Node closeButton = Button(MaterialDatePickerStrings.DialogDismiss, () => session!.Cancel()).TestId("date-dialog-cancel");
-        Node confirmButton = Button(MaterialDatePickerStrings.DialogConfirm, () => session!.Confirm()).TestId("date-dialog-confirm");
+        Node closeButton = Button(static () => MaterialText.DialogDismiss, () => session!.Cancel()).TestId("date-dialog-cancel");
+        Node confirmButton = Button(static () => MaterialText.DialogConfirm, () => session!.Confirm()).TestId("date-dialog-confirm");
         // Source: DatePickerDialog.android.kt: a Surface of DatePickerDefaults.shape (CornerExtraLarge) in the picker's
         // container colour with DatePickerDefaults.TonalElevation, Level0, and no shadow elevation.
         // Ours: the reference's dialog is a platform window, which this overlay is not; it carries the shadow
@@ -100,7 +100,7 @@ public static class MaterialDatePickerDialog
             session.MarkClosed();
             if (host.Clock.ReducesMotion)
             {
-                host.RemoveOverlay(overlay);
+                MaterialOverlay.Remove(host, overlay);
                 return;
             }
             host.SetOverlayPassive(overlay);
@@ -119,7 +119,7 @@ public static class MaterialDatePickerDialog
                 e.Handled = true;
             }
         }, first: true);
-        host.ShowOverlay(overlay, modal: true);
+        MaterialOverlay.Show(host, overlay);
         return session;
     }
 
@@ -150,14 +150,14 @@ public static class MaterialDatePickerDialog
                 return;
             }
             _removed = true;
-            host.RemoveOverlay(overlay);
+            MaterialOverlay.Remove(host, overlay);
             if (PendingExits.TryGetValue(host, out DialogExit? active) && ReferenceEquals(active, this))
                 PendingExits.Remove(host);
         }
     }
 
     // Source: DatePickerDialog's samples pass TextButtons for its confirmButton and dismissButton.
-    private static Node Button(string text, Action click) => MaterialButton.Text(text, click);
+    private static Node Button(Func<string> text, Action click) => MaterialButton.CreateBound(MaterialButtonVariant.Text, text, click);
 }
 
 /// <summary>

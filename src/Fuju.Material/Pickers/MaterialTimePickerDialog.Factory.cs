@@ -19,7 +19,12 @@ public static class MaterialTimePickerDialog
     /// </summary>
     /// <param name="mode">The form the dialog shows.</param>
     internal static string TitleFor(MaterialTimePickerDisplayMode mode) =>
-        mode == MaterialTimePickerDisplayMode.Input ? "Enter Time" : "Select Time";
+        mode switch
+        {
+            MaterialTimePickerDisplayMode.Input => MaterialText.TimeInputDialogTitle,
+            MaterialTimePickerDisplayMode.Scroll => MaterialText.TimeScrollDialogTitle,
+            _ => MaterialText.TimePickerDialogTitle,
+        };
 
     /// <summary>
     /// Builds the dialog's surface, with an isolated draft; Confirm commits and Cancel leaves caller state untouched. The
@@ -32,10 +37,7 @@ public static class MaterialTimePickerDialog
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(onConfirm);
         ArgumentNullException.ThrowIfNull(onCancel);
-        var draft = new MaterialTimePickerState(state.Time, state.Use24HourClock, state.Culture, state.TimeFormat)
-        {
-            Mode = state.Mode,
-        };
+        var draft = state.Draft();
         var picker = MaterialTimePicker.CreateForDialog(draft);
         Node body = Layout(draft, picker, title, onCancel, () =>
         {
@@ -62,8 +64,8 @@ public static class MaterialTimePickerDialog
         // Source: the samples pass TextButtons; TimePickerDialogLayout spaces the actions 8 dp apart, after a weighted
         // spacer, so they sit at the end, and puts the form toggle before the spacer.
         // The buttons are named by their text, as the samples' TextButton { Text("Cancel") } and { Text("OK") } are.
-        Node dismissButton = MaterialUI.TextButton("Cancel", cancel);
-        Node confirmButton = MaterialUI.TextButton("OK", confirm).Enabled(() => picker.IsInputValid);
+        Node dismissButton = MaterialUI.TextButton(static () => MaterialText.DialogDismiss, cancel);
+        Node confirmButton = MaterialUI.TextButton(static () => MaterialText.DialogConfirm, confirm).Enabled(() => picker.IsInputValid);
         Node buttons = Row(dismissButton, confirmButton).Gap(8).AlignItems(Align.Center);
         // Source: TimePickerDialogDefaults.shape is DialogTokens.ContainerShape, CornerExtraLarge. The surface has tonal
         // elevation only; the shadow is the one MaterialDialog's basic dialog draws (Ours).

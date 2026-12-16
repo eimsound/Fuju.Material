@@ -14,21 +14,18 @@ namespace Fuju.Material;
 public static class MaterialTimePicker
 {
     /// <summary>Creates a picker backed by caller-owned observable state.</summary>
-    internal static MaterialTimePickerNode Create(MaterialTimePickerState state, string accessibleName = "Select time") => new(state, accessibleName);
+    internal static MaterialTimePickerNode Create(MaterialTimePickerState state, string? accessibleName = null) => new(state, accessibleName);
 
     /// <summary>Creates a picker for a dialog that offers the form toggle in its own actions.</summary>
     internal static MaterialTimePickerNode CreateForDialog(MaterialTimePickerState state) =>
-        new(state, "Select time", inlineToggles: false);
+        new(state, null, inlineToggles: false);
     /// <summary>Creates a picker backed by caller-owned time getter and setter.</summary>
     internal static MaterialTimePickerNode Create(
         Func<TimeOnly> time, Action<TimeOnly> setTime,
         bool? use24HourClock = null, CultureInfo? culture = null,
-        DateTimeFormatInfo? timeFormat = null, string accessibleName = "Select time")
+        DateTimeFormatInfo? timeFormat = null, string? accessibleName = null)
     {
         ArgumentNullException.ThrowIfNull(time); ArgumentNullException.ThrowIfNull(setTime);
-        CultureInfo resolvedCulture = culture ?? CultureInfo.CurrentCulture;
-        DateTimeFormatInfo resolvedFormat = timeFormat ?? resolvedCulture.DateTimeFormat;
-        return new MaterialTimePickerNode(time, setTime, use24HourClock ?? MaterialTimePickerState.Uses24HourClock(resolvedFormat),
-            resolvedCulture, resolvedFormat, accessibleName);
+        return new MaterialTimePickerNode(time, setTime, new MaterialClockOptions(use24HourClock, culture, timeFormat), accessibleName);
     }
 }

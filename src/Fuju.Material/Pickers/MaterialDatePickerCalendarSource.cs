@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Fuju.Material;
 
 /// <summary>What the calendar parts read from either picker's state: the months shown, the selection and its rules.</summary>
@@ -14,9 +12,7 @@ internal interface IMaterialDatePickerCalendarSource
     /// <summary>Changes with the display mode; tracked.</summary>
     MaterialDatePickerDisplayMode DisplayMode { get; set; }
 
-    DateTimeFormatInfo DateFormat { get; }
-
-    DayOfWeek FirstDayOfWeek { get; }
+    MaterialCalendarOptions Calendar { get; }
 
     int FirstYear { get; }
 

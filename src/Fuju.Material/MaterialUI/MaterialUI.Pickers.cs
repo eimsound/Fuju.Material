@@ -75,11 +75,11 @@ public static partial class MaterialUI
     public static Node DateRangePicker(MaterialDateRangePickerState state, bool showModeToggle = true) => MaterialDateRangePicker.Create(state, showModeToggle);
 
     /// <summary>Creates a picker backed by caller-owned observable state.</summary>
-    public static MaterialTimePickerNode TimePicker(MaterialTimePickerState state, string accessibleName = "Select time") => MaterialTimePicker.Create(state, accessibleName);
+    public static MaterialTimePickerNode TimePicker(MaterialTimePickerState state, string? accessibleName = null) => MaterialTimePicker.Create(state, accessibleName);
 
     /// <summary>
     /// Creates a picker backed by caller-owned time getter and setter. <paramref name="use24HourClock"/> left
-    /// <see langword="null"/> takes the clock from the time format, as Compose takes it from the system.
+    /// <see langword="null"/> uses any explicit time format or culture, then the user's clock preference.
     /// </summary>
     public static MaterialTimePickerNode TimePicker(
         Func<TimeOnly> time,
@@ -87,7 +87,7 @@ public static partial class MaterialUI
         bool? use24HourClock = null,
         CultureInfo? culture = null,
         DateTimeFormatInfo? timeFormat = null,
-        string accessibleName = "Select time") =>
+        string? accessibleName = null) =>
         MaterialTimePicker.Create(time, setTime, use24HourClock, culture, timeFormat, accessibleName);
 
     /// <summary>
