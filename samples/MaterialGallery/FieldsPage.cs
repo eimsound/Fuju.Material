@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Fuju;
 using Fuju.Accessibility;
 using Fuju.Material;
+using Fuju.Platform;
 using Fuju.Theming;
 using Icons = Fuju.MaterialIcons.Outlined;
 using static Fuju.UI;
@@ -25,10 +26,11 @@ sealed partial class FieldsPage : Component
             MaterialUI.FilledTextField(() => Name, value => Name = value).Label("Your name")
                 .Supporting("Enter the name you want to display.").MaxWidth(480)),
         Example("Outlined with adornments",
-            MaterialUI.OutlinedTextField("").Label("Website").Placeholder("example.com").Prefix("https://").Suffix("↗")
-                .Rounded().Tonal().MaxWidth(480)),
+            MaterialUI.OutlinedTextField("").InputPurpose(TextInputPurpose.Url).Label("Website")
+                .Placeholder("example.com").Prefix("https://").Suffix("↗").Rounded().Tonal().MaxWidth(480)),
         Example("Error message",
-            MaterialUI.OutlinedTextField("not-an-email").Label("Email").Error("Enter a valid email address").MaxWidth(480)),
+            MaterialUI.OutlinedTextField("not-an-email").InputPurpose(TextInputPurpose.Email).Label("Email")
+                .Error("Enter a valid email address").MaxWidth(480)),
         Example("Multiline, read-only and counter", Column(
             MaterialUI.OutlinedTextField(() => Notes, value => Notes = value, multiline: true)
                 .Label("Notes").MaxWidth(480).MinHeight(120),
@@ -40,8 +42,8 @@ sealed partial class FieldsPage : Component
         Example("Label above the container", Column(
             MaterialUI.OutlinedTextField(() => Above, value => Above = value)
                 .Label("Label above", MaterialTextFieldLabelPosition.Above).Placeholder("Placeholder").MaxWidth(480),
-            MaterialUI.FilledTextField(() => Above, value => Above = value).Label("Amount").LabelAbove()
-                .Placeholder("0.00").Prefix("$").Suffix("USD").MaxWidth(480),
+            MaterialUI.FilledTextField(() => Above, value => Above = value).InputPurpose(TextInputPurpose.Number)
+                .Label("Amount").LabelAbove().Placeholder("0.00").Prefix("$").Suffix("USD").MaxWidth(480),
             MaterialUI.FilledTextField("").Label("Always minimized").LabelAlwaysMinimized()
                 .Placeholder("Placeholder beside the label").MaxWidth(480))
             .Gap(16).AlignItems(Align.Start)),

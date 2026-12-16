@@ -242,12 +242,15 @@ public sealed class MaterialTimePickerNode : Layout
 
         // Source: TimePickerTextField describes its fields with the material3 strings m3c_time_picker_hour_text_field and
         // m3c_time_picker_minute_text_field.
+        // Source: TimePicker.kt, TimeInputImpl sets KeyboardType.Number on both TimePickerTextFields.
         _hourField = TextField(() => _hourDraft.Value, OnHourInput)
+            .InputPurpose(TextInputPurpose.Number)
             .AccessibleName("for hour").MaxLength(2).ClearButton(false)
             .TextStyle(MaterialTypography.DisplayMedium)
             .Width(MaterialTimePickerTokens.TimeSegmentWidth)
             .Height(MaterialTimePickerTokens.TimeInputFieldHeight);
         _minuteField = TextField(() => _minuteDraft.Value, OnMinuteInput)
+            .InputPurpose(TextInputPurpose.Number)
             .AccessibleName("for minutes").MaxLength(2).ClearButton(false)
             .TextStyle(MaterialTypography.DisplayMedium)
             .Width(MaterialTimePickerTokens.TimeSegmentWidth)

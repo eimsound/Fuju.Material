@@ -57,6 +57,8 @@ public sealed class MaterialTimePickerTests
         MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
         using UITest ui = UITest.Mount(() => Column(picker).Theme(MaterialTheme.Light), new Size(480, 400));
         ui.RunAnimations();
+        Assert.AreEqual(TextInputPurpose.Number, picker.HourInput.InputPurpose);
+        Assert.AreEqual(TextInputPurpose.Number, picker.MinuteInput.InputPurpose);
         Rect hour = UITest.BoundsOf(picker.HourInput);
         Rect minute = UITest.BoundsOf(picker.MinuteInput);
         Rect separator = UITest.BoundsOf(ui.FindByTestId<Node>("time-picker-input-separator"));

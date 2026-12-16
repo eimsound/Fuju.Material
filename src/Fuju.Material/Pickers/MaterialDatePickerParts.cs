@@ -1,5 +1,6 @@
 using Fuju.Accessibility;
 using Fuju.Animation;
+using Fuju.Platform;
 using Fuju.Styling;
 using static Fuju.UI;
 
@@ -321,7 +322,8 @@ internal sealed class MaterialDatePickerInput
         _text = new Signal<string>(_digits.Length == 0 ? string.Empty : MaterialDatePickerFormat.WithDelimiters(_digits, _format));
 
         string pattern = _format.PatternWithDelimiters.ToUpperInvariant();
-        Field = MaterialTextField.Outlined(() => _text.Value, OnChanged);
+        // Source: DateInput.kt, DateInputTextField sets KeyboardType.Number. The field inserts its delimiters.
+        Field = MaterialTextField.Outlined(() => _text.Value, OnChanged).InputPurpose(TextInputPurpose.Number);
         Field.LabelText = label;
         // Source: DateInputContent: the placeholder is the pattern in upper case, and the label is read with it.
         Field.PlaceholderText = pattern;

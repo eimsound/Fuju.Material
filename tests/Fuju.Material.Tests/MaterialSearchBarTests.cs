@@ -1,5 +1,6 @@
 using Fuju.Accessibility;
 using Fuju.Input;
+using Fuju.Platform;
 using Fuju.Testing;
 using Fuju.Theming;
 using static Fuju.UI;
@@ -141,6 +142,7 @@ public sealed class MaterialSearchBarTests
         Assert.IsTrue(ui.Focus(ui.FindAccessible(SemanticRole.Button, "Before search").Node!));
         Assert.IsTrue(ui.Press(Key.Tab));
         ui.RunUntilIdle();
+        Assert.AreEqual(TextInputPurpose.Search, search.Field.InputPurpose);
         Assert.IsTrue(search.Field.IsFocused, "Tab reaches the field");
         Assert.IsFalse(search.IsExpanded, "and focus by keyboard does not expand the bar");
         Assert.AreEqual(0, ui.Host.OverlayRoots.Length);

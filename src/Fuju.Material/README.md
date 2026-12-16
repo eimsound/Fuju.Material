@@ -117,6 +117,11 @@ window. Its surface casts the basic dialog's shadow besides its tonal colour.
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.
 
+Single-line fields accept keyboard hints, for example
+`MaterialUI.OutlinedTextField("").InputPurpose(TextInputPurpose.Email)` with `using Fuju.Platform`.
+The hint leaves validation to the application. Search bars request a search keyboard, date and time
+inputs a numeric one.
+
 `MaterialTextField` draws the label inside the container by default; `.LabelAbove()` (or the
 `MaterialTextFieldLabelPosition` argument) gives it its own row above the field. `FilledPassword`/`OutlinedPassword`
 build the secure field: the text is drawn as bullets, it is a password to assistive technology, and the core's hold-to-

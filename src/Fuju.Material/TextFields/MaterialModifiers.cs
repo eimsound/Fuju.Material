@@ -1,4 +1,5 @@
 using Fuju.Graphics;
+using Fuju.Platform;
 
 namespace Fuju.Material;
 
@@ -130,6 +131,18 @@ public static partial class MaterialModifiers
     {
         ArgumentNullException.ThrowIfNull(node);
         node.Editor.IsReadOnly = readOnly;
+        return node;
+    }
+
+    /// <summary>Hints which keyboard to show for a single-line field. This does not restrict what may be typed.</summary>
+    /// <example><c>MaterialUI.OutlinedTextField("").InputPurpose(TextInputPurpose.Email)</c></example>
+    /// <exception cref="ArgumentOutOfRangeException">The purpose does not match the kind of field.</exception>
+    [Modifier]
+    public static MaterialTextFieldNode InputPurpose(this MaterialTextFieldNode node, TextInputPurpose purpose)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        // Ours: expose the same hint as Fuju's TextField so callers can keep chaining field modifiers.
+        node.Editor.InputPurpose = purpose;
         return node;
     }
 

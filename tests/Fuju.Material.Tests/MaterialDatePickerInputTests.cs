@@ -2,6 +2,7 @@ using Fuju;
 using Fuju.Accessibility;
 using Fuju.Graphics;
 using Fuju.Input;
+using Fuju.Platform;
 using Fuju.Testing;
 using static Fuju.UI;
 
@@ -27,6 +28,7 @@ public sealed class MaterialDatePickerInputTests
         Assert.IsNotNull(ui.FindByText("Select date"));
         Assert.IsNotNull(ui.FindByText("Entered date"));
         MaterialTextFieldNode field = Field(ui);
+        Assert.AreEqual(TextInputPurpose.Number, field.Editor.InputPurpose);
         Assert.AreEqual("Date", field.LabelText, "date_input_label");
         Assert.AreEqual("MM/DD/YYYY", field.PlaceholderText, "the pattern, in capitals, is the placeholder");
         Rect bounds = UITest.BoundsOf(field);

@@ -1,4 +1,5 @@
 using Fuju.Accessibility;
+using Fuju.Platform;
 using static Fuju.UI;
 
 namespace Fuju.Material;
@@ -20,6 +21,8 @@ internal static class MaterialSearchField
     internal static TextEditorNode CreateFlat(Func<string> query, Action<string> onChanged, string name)
     {
         TextEditorNode field = TextField(query, onChanged)
+            // Source: SearchBar.kt, SearchBarDefaults.InputField requests ImeAction.Search.
+            .InputPurpose(TextInputPurpose.Search)
             .Role(SemanticRole.SearchInput)
             .AccessibleName(name)
             .ClearButton(true)

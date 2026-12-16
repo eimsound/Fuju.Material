@@ -1,6 +1,7 @@
 using Fuju.Accessibility;
 using Fuju.Graphics;
 using Fuju.Input;
+using Fuju.Platform;
 using Fuju.Testing;
 using Fuju.Typography;
 using Fuju.Theming;
@@ -17,6 +18,16 @@ namespace Fuju.Material.Tests;
 public sealed class MaterialTextFieldTests
 {
     private static readonly Color Background = Color.White;
+
+    [TestMethod]
+    public void AKeyboardHintReachesTheEditorAndPreservesTheKindOfField()
+    {
+        MaterialTextFieldNode field = MaterialUI.OutlinedTextField("").InputPurpose(TextInputPurpose.Email);
+        Assert.AreEqual(TextInputPurpose.Email, field.Editor.InputPurpose);
+        MaterialTextFieldNode password = MaterialUI.FilledPasswordTextField(static () => "", static _ => { });
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => password.InputPurpose(TextInputPurpose.Email));
+        Assert.AreEqual(TextInputPurpose.Password, password.Editor.InputPurpose);
+    }
 
     private static void AssertPixel(Color expected, Pixel actual, string what)
     {
