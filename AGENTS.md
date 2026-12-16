@@ -24,6 +24,8 @@ answers a question, act on it instead of asking.
 - A new test fails when its fix is reverted. Probes and captures run outside the repository and are deleted.
 - What a test cannot show (hover from a real pointer, real fonts, a real window) is checked in the gallery,
   `samples/MaterialGallery`, before it is called done.
+- Report the automated checks relevant to this change and any that could not run. Leave visual checks and
+  physical hardware out of reports and task lists unless the owner requests them.
 
 ## Shipping
 
