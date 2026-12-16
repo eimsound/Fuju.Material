@@ -37,6 +37,18 @@ uses the regional first day of the week. The time picker follows the user's cloc
 [package guide](src/Fuju.Material/README.md#localisation) shows how to override these choices. Try the
 language and region controls on the gallery's Date picker page or change the clock on its Time picker page.
 
+### Adding text to a control
+
+Put a complete message and any named arguments in the [English table](src/Fuju.Material/Localization/Strings/en.json).
+Use the same key in the [translations](src/Fuju.Material/Localization/Strings). The build generates the
+`MaterialText` members. Read them inside a binding, for example `Text(static () => MaterialText.DatePickerTitle)`,
+so an open control follows a language change. Use `.DefaultName(...)` for an accessible name the application
+can replace. See the [sheet handle](src/Fuju.Material/Sheets/MaterialBottomSheet.cs) for a name, tooltip and
+actions that change together.
+
+When adding a language, include its file name without `.json` in
+[`FujuControlLanguage`](src/Fuju.Material/build/Fuju.Material.props) so applications can trim that translation.
+
 ## Build and verify
 
 The repository targets .NET 11. The version of Fuju's packages everything builds against is the version of `Fuju.Sdk` in
@@ -56,5 +68,5 @@ application built with `Fuju.Sdk`; its platform runtime packages and Native AOT 
 ## Licence
 
 The repository is distributed under the Apache License 2.0 in [`LICENSE`](LICENSE). Third-party source attribution and
-licence details for the AndroidX Compose Material 3 tokens and Material Color Utilities algorithms are in
+licence details for the AndroidX Compose Material 3 tokens, Android translations and Material Color Utilities are in
 [`src/Fuju.Material/THIRD-PARTY-NOTICES.md`](src/Fuju.Material/THIRD-PARTY-NOTICES.md).
