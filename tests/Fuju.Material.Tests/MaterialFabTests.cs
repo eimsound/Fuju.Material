@@ -526,6 +526,32 @@ public sealed class MaterialFabTests
     }
 
     [TestMethod]
+    public void LargerFabMenuTogglesKeepTheirClosedBoxAndShrinkToItsTopEnd()
+    {
+        AppTheme.ReducesMotion = true;
+        foreach ((MaterialFabMenuSize size, float side) in new[] { (MaterialFabMenuSize.Medium, 80f), (MaterialFabMenuSize.Large, 96f) })
+        foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
+        {
+            var expanded = new Signal<bool>(false);
+            MaterialFabMenuNode menu = MaterialUI.FabMenu(() => expanded.Value, value => expanded.Value = value,
+                "More actions", Glyphs.Add, Glyphs.Close, size, MaterialUI.FabMenuItem("Create note", Glyphs.Add, static () => { }));
+            using var ui = UITest.Mount(() => Column(menu).Direction(direction).Theme(MaterialTheme.Light), new Size(360, 300));
+            ui.RunUntilIdle();
+            Assert.AreEqual(side, menu.Toggle.Bounds.Width);
+            ui.Click(menu.Toggle);
+            ui.RunAnimations();
+            Rect button = UITest.BoundsOf(menu.Toggle), box = UITest.BoundsOf(menu);
+            Assert.AreEqual(56f, button.Width);
+            Assert.AreEqual(56f, button.Height);
+            Assert.AreEqual(side + 16f, box.Bottom - button.Y, "the menu still reserves the closed button's height");
+            Assert.AreEqual(16f, direction == LayoutDirection.LeftToRight ? box.Right - button.Right : button.X - box.X);
+            ui.Click(menu.Toggle);
+            ui.RunAnimations();
+            Assert.AreEqual(side, menu.Toggle.Bounds.Width);
+        }
+    }
+
+    [TestMethod]
     public void FabMenuToggleIsOneButtonThatMorphsBetweenItsTwoStates()
     {
         var expanded = new Signal<bool>(false);

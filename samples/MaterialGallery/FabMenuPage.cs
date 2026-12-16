@@ -18,12 +18,12 @@ sealed partial class FabMenuPage : Component
     protected override Node Build() => Sections(
         Example("Expandable FAB menu",
             Column(MaterialUI.FabMenu(() => Expanded, value => Expanded = value, "More actions",
-                    Icons.Add, Icons.Close,
+                    Icons.Add, Icons.Close, MaterialFabMenuSize.Large,
                     MaterialUI.FabMenuItem("Create note", Icons.Add, () => LastAction = "Created a note"),
                     MaterialUI.FabMenuItem("Copy link", Icons.ContentCopy, () => LastAction = "Copied a link"),
                     MaterialUI.FabMenuItem("Archive", Icons.Archive, () => LastAction = "Archived item")),
                 Text(() => LastAction)).Gap(12).AlignItems(Align.End),
-            "The menu sits at the end edge, where its toggle stays while the items grow."),
+            "The large toggle shrinks to a round close button at the top end of its original box."),
         Example("Controlled open state",
             Column(MaterialUI.OutlinedButton("Open menu", () => Expanded = true),
                 Text(() => Expanded ? "Menu is open" : "Menu is closed")).Gap(12).AlignItems(Align.Start)));

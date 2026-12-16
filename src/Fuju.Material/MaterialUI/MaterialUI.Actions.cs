@@ -471,7 +471,25 @@ public static partial class MaterialUI
         VectorPath openIcon,
         VectorPath closeIcon,
         params Func<Action, Node>[] items) =>
-        MaterialFabMenu.Create(expanded, onExpandedChange, toggleName, openIcon, closeIcon, items);
+        MaterialFabMenu.Create(expanded, onExpandedChange, toggleName, openIcon, closeIcon, MaterialFabMenuSize.Standard, items);
+
+    /// <summary>Creates a caller-controlled FAB menu whose toggle is of the size given while the menu is closed.</summary>
+    /// <param name="expanded">A getter that reads reactive Fuju state. External changes update the menu without invoking <paramref name="onExpandedChange"/>.</param>
+    /// <param name="onExpandedChange">Receives toggle, selection and Escape state changes; write the reactive state read by <paramref name="expanded"/>.</param>
+    /// <param name="toggleName">Accessible name of the FAB toggle.</param>
+    /// <param name="openIcon">Icon shown while collapsed.</param>
+    /// <param name="closeIcon">Icon shown while expanded.</param>
+    /// <param name="toggleSize">The toggle's closed size: 56, 80 or 96 px. It shrinks to the 56 px round close button towards its top end corner.</param>
+    /// <param name="items">Item factories in top-to-bottom order. Each receives an after-selection callback.</param>
+    public static MaterialFabMenuNode FabMenu(
+        Func<bool> expanded,
+        Action<bool> onExpandedChange,
+        string toggleName,
+        VectorPath openIcon,
+        VectorPath closeIcon,
+        MaterialFabMenuSize toggleSize,
+        params Func<Action, Node>[] items) =>
+        MaterialFabMenu.Create(expanded, onExpandedChange, toggleName, openIcon, closeIcon, toggleSize, items);
 
     /// <summary>Creates a labeled pill action that dismisses the menu and returns focus after its callback runs.</summary>
     public static Func<Action, Node> FabMenuItem(string label, VectorPath icon, Action onClick) => MaterialFabMenu.Item(label, icon, onClick);

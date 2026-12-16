@@ -7,6 +7,20 @@ using static Fuju.UI;
 
 namespace Fuju.Material;
 
+/// <summary>The size of a FAB menu's toggle while the menu is closed. Open, every toggle is 56 px and round.</summary>
+/// <remarks>Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.containerSize, containerSizeMedium and containerSizeLarge.</remarks>
+public enum MaterialFabMenuSize
+{
+    /// <summary>56 px with a 16 px corner and a 24 px icon.</summary>
+    Standard,
+
+    /// <summary>80 px with a 20 px corner and a 28 px icon.</summary>
+    Medium,
+
+    /// <summary>96 px with a 28 px corner and a 36 px icon.</summary>
+    Large,
+}
+
 /// <summary>Builds a Material 3 expressive FAB menu whose action nodes are rebuilt on each expansion.</summary>
 /// <remarks>Item sizes, ordering and motion follow Compose Material 3 1.5.0 FloatingActionButtonMenu.kt and FabMenuBaselineTokens at AndroidX revision 919e948eaa351c590e7e6fc89d4014fad7a6e78c. As there, an item that is fading out can still be focused and activated until it is gone. Outside dismissal observes focus changes from the toggle; Fuju exposes no public window-wide pointer observer or pass-through overlay, so a click on a nonfocusable background cannot dismiss the menu without intercepting that click.</remarks>
 public static class MaterialFabMenu
@@ -17,9 +31,10 @@ public static class MaterialFabMenu
     /// <param name="toggleName">Accessible name of the FAB toggle.</param>
     /// <param name="openIcon">Icon shown while collapsed.</param>
     /// <param name="closeIcon">Icon shown while expanded.</param>
+    /// <param name="toggleSize">The toggle's size while the menu is closed.</param>
     /// <param name="items">Item factories in top-to-bottom order. Each receives an after-selection callback.</param>
     internal static MaterialFabMenuNode Create(Func<bool> expanded, Action<bool> onExpandedChange,
-        string toggleName, VectorPath openIcon, VectorPath closeIcon, params Func<Action, Node>[] items)
+        string toggleName, VectorPath openIcon, VectorPath closeIcon, MaterialFabMenuSize toggleSize, params Func<Action, Node>[] items)
     {
         ArgumentNullException.ThrowIfNull(expanded);
         ArgumentNullException.ThrowIfNull(onExpandedChange);
@@ -31,7 +46,9 @@ public static class MaterialFabMenu
         {
             throw new ArgumentException("Menu item factories cannot contain null.", nameof(items));
         }
-        return new MaterialFabMenuNode(expanded, onExpandedChange, toggleName, openIcon, closeIcon, items);
+        if (!Enum.IsDefined(toggleSize))
+            throw new ArgumentOutOfRangeException(nameof(toggleSize));
+        return new MaterialFabMenuNode(expanded, onExpandedChange, toggleName, openIcon, closeIcon, toggleSize, items);
     }
 
     /// <summary>Creates a labeled pill action that dismisses the menu and returns focus after its callback runs.</summary>

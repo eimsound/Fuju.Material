@@ -30,6 +30,7 @@ public sealed class MaterialFabMenuNode : Layout
     private readonly Func<Action, Node>[] _items;
     private readonly VectorPath _openIcon, _closeIcon;
     private readonly string _name;
+    private readonly float _initialSize, _initialCorner, _initialIcon;
     private readonly MenuHost _menu;
     private readonly Signal<int> _itemsVersion = new(0);
     private ItemSlot[]? _slots;
@@ -42,8 +43,20 @@ public sealed class MaterialFabMenuNode : Layout
     private Animated<float>? _checkedSpring;
     private Effect? _checkedEffect;
 
-    internal MaterialFabMenuNode(Func<bool> expanded, Action<bool> changed, string name, VectorPath openIcon, VectorPath closeIcon, Func<Action, Node>[] items)
+    internal MaterialFabMenuNode(Func<bool> expanded, Action<bool> changed, string name, VectorPath openIcon, VectorPath closeIcon,
+        MaterialFabMenuSize toggleSize, Func<Action, Node>[] items)
     {
+        // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.containerSize, containerSizeMedium and
+        // containerSizeLarge (FabInitialSize, FabMediumInitialSize and FabLargeInitialSize: FabBaselineTokens,
+        // FabMediumTokens and FabLargeTokens.ContainerHeight), containerCornerRadius and its Medium and Large forms
+        // (FabInitialCornerRadius 16, FabMediumInitialCornerRadius 20, FabLargeInitialCornerRadius 28), and iconSize and
+        // its forms (FabBaselineTokens.IconSize 24, FabMediumTokens.IconSize 28, FabLargeInitialIconSize 36).
+        (_initialSize, _initialCorner, _initialIcon) = toggleSize switch
+        {
+            MaterialFabMenuSize.Medium => (80f, 20f, 28f),
+            MaterialFabMenuSize.Large => (96f, 28f, 36f),
+            _ => (56f, 16f, 24f),
+        };
         _readExpanded = expanded;
         _expanded = new Signal<bool>(expanded());
         _changed = changed;
@@ -147,10 +160,15 @@ public sealed class MaterialFabMenuNode : Layout
                 slots[i].StartMotion(clock);
         }
         _slots = slots;
-        _column = new ItemColumn(slots);
-        // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItemColumn: clipToBounds, and verticalScroll
-        // when the items are taller than the room.
-        _menu.SetContent(ScrollView(_column, ScrollAxes.Vertical).ScrollBars(false).Clip());
+        _column = new ItemColumn(slots, _initialSize);
+        // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItemColumn: clipToBounds, and
+        // verticalScroll(enabled = expanded) when the items are taller than the room, so that a menu that is closing
+        // no longer scrolls.
+        // Ours: Fuju's scroll view cannot be told to stop taking the wheel, so the wheel over a closing menu is taken
+        // here and goes nowhere, where Compose would leave it to a scrolling ancestor.
+        ScrollViewNode scroll = ScrollView(_column, ScrollAxes.Vertical).ScrollBars(false).Clip();
+        scroll.OnScroll(e => e.Handled |= !_expanded.Peek(), first: true);
+        _menu.SetContent(scroll);
         _itemsVersion.Value++;
     }
 
@@ -253,28 +271,34 @@ public sealed class MaterialFabMenuNode : Layout
         Toggle.Focus();
     }
 
-    /// <summary>The size of the toggle, which ToggleFloatingActionButtonDefaults.containerSize() keeps at both ends.</summary>
-    // Source: FloatingActionButtonMenu.kt, FabInitialSize (FabBaselineTokens.ContainerHeight) and FabFinalSize
-    // (FabMenuBaselineTokens.CloseButtonContainerHeight), both 56.
-    internal const float ToggleSize = 56;
+    /// <summary>The size of the open toggle, whatever size it has closed.</summary>
+    // Source: FloatingActionButtonMenu.kt, FabFinalSize (FabMenuBaselineTokens.CloseButtonContainerHeight).
+    internal const float FinalToggleSize = 56;
 
-    // Source: FloatingActionButtonMenu.kt, FabInitialCornerRadius (16) and FabFinalCornerRadius (FabFinalSize / 2).
-    private static float ToggleCorner(float progress) => MaterialMath.Lerp(16, ToggleSize / 2, progress);
+    // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.containerSize: lerp(initialSize, FabFinalSize).
+    private float ToggleSide(float progress) => MathF.Max(0, MaterialMath.Lerp(_initialSize, FinalToggleSize, progress));
 
-    // Source: FloatingActionButtonMenu.kt, FabInitialIconSize (FabBaselineTokens.IconSize, 24) and FabFinalIconSize
-    // (FabMenuBaselineTokens.CloseButtonIconSize, 20).
-    private static float ToggleIconSize(float progress) => MaterialMath.Lerp(24, 20, progress);
+    // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.containerCornerRadius: lerp(the initial
+    // radius, FabFinalCornerRadius), which is FabFinalSize / 2.
+    private float ToggleCorner(float progress) => MaterialMath.Lerp(_initialCorner, FinalToggleSize / 2, progress);
+
+    // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.iconSize: lerp(the initial icon size,
+    // FabFinalIconSize), which is FabMenuBaselineTokens.CloseButtonIconSize, 20.
+    private float ToggleIconSize(float progress) => MaterialMath.Lerp(_initialIcon, 20, progress);
 
     private Node CreateToggle()
     {
-        Node content = Canvas(PaintToggle).Width(ToggleSize).Height(ToggleSize);
+        // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButton: the container is laid out at
+        // containerSize(checkedProgress) on both axes.
+        Node content = Canvas(PaintToggle).Width(() => ToggleSide(_checked.Value)).Height(() => ToggleSide(_checked.Value));
         // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButton: the indication is ripple(radius, focusRingShape)
         // with no colour, which is the content colour around the button and not the icon's animated tint; its
-        // container clips it to the animated shape.
+        // container clips it to the animated shape. The radius is fabRippleRadius, half the diagonal of the closed size.
         var ripple = new MaterialRipple(MaterialColors.OnSurface)
         {
             Shape = () => new CornerRadii(ToggleCorner(_checked.Value)),
             ContentColorSource = static () => default,
+            Radius = MathF.Sqrt(2) * _initialSize / 2,
         };
         Node toggle = ripple.Wrap(content)
             .Style(MaterialFabMenuStyles.Toggle)
@@ -291,19 +315,17 @@ public sealed class MaterialFabMenuNode : Layout
     private void PaintToggle(CanvasContext canvas)
     {
         float progress = _checked.Value;
-        // Ours: the colours are mixed channel by channel in sRGB and held at the end colours while the spring is past
-        // them. Compose mixes with ui-graphics' lerp(Color), which is not among the sources this package is read
-        // against, so the space it mixes in is not reproduced.
-        float mix = Math.Clamp(progress, 0, 1);
         // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.containerColor (primaryContainer to
-        // primary), containerCornerRadius and iconColor (onPrimaryContainer to onPrimary).
-        Color container = Mix(canvas.Resolve(MaterialColors.PrimaryContainer), canvas.Resolve(MaterialColors.Primary), mix);
-        Color tint = Mix(canvas.Resolve(MaterialColors.OnPrimaryContainer), canvas.Resolve(MaterialColors.OnPrimary), mix);
+        // primary), containerCornerRadius and iconColor (onPrimaryContainer to onPrimary), each lerp(Color, Color,
+        // progress): ui-graphics' Color.kt mixes in Oklab and holds the fraction between 0 and 1, so the colours stay at
+        // their ends while the spring is past them.
+        Color container = MaterialOklab.Lerp(canvas.Resolve(MaterialColors.PrimaryContainer), canvas.Resolve(MaterialColors.Primary), progress);
+        Color tint = MaterialOklab.Lerp(canvas.Resolve(MaterialColors.OnPrimaryContainer), canvas.Resolve(MaterialColors.OnPrimary), progress);
         Size size = canvas.Size;
         canvas.FillRoundedRect(new Rect(0, 0, size.Width, size.Height), new CornerRadii(ToggleCorner(progress)), container);
 
-        // Ours: the icon changes at the middle of the morph, as the sample in Compose's documentation does it;
-        // ToggleFloatingActionButton itself takes any content.
+        // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButton's content: "typically an Icon that switches
+        // from an Add to a Close sign at 50% checked progress". The button itself takes any content.
         VectorPath icon = progress > 0.5f ? _closeIcon : _openIcon;
         Rect box = icon.ViewBox;
         if (box.Width <= 0 || box.Height <= 0)
@@ -316,10 +338,6 @@ public sealed class MaterialFabMenuNode : Layout
             (size.Height - box.Height * scale) / 2 - box.Y * scale);
         canvas.FillPath(icon, tint, origin, scale);
     }
-
-    private static Color Mix(Color from, Color to, float amount) => new(
-        MaterialMath.Lerp(from.R, to.R, amount), MaterialMath.Lerp(from.G, to.G, amount),
-        MaterialMath.Lerp(from.B, to.B, amount), MaterialMath.Lerp(from.A, to.A, amount));
 
     private void ToggleState()
     {
@@ -379,22 +397,43 @@ public sealed class MaterialFabMenuNode : Layout
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        // The item column is the first child and the toggle the second; each is measured once.
+        // A child that is not visible is not among the children, so the item column and the toggle are found by
+        // their nodes; each is measured once.
+        int menuIndex = -1, toggleIndex = -1;
+        for (int i = 0; i < children.Count; i++)
+        {
+            if (ReferenceEquals(children[i].Node, _menu))
+                menuIndex = i;
+            else if (ReferenceEquals(children[i].Node, Toggle))
+                toggleIndex = i;
+        }
+
         // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenu's measure policy: both take the parent's
         // constraints, the menu is as tall as the taller of the items' column and the button with its bottom
         // padding, and both sit at the end. The column keeps room under its items for the button, which lies over it.
-        Size fab = children[1].Measure(new Constraints(0, constraints.MaxWidth, 0, constraints.MaxHeight));
+        // ToggleFloatingActionButton: the button is a Box of its closed size, Modifier.size(initialSize) with
+        // contentAlignment = TopEnd, around the container, which is laid out at containerSize(checkedProgress); a
+        // medium or large toggle so shrinks towards its top end corner as it opens. A toggle the caller has hidden
+        // leaves that room, as the Box of a fixed size does.
+        float box = _initialSize;
+        Size toggle = toggleIndex >= 0
+            ? children[toggleIndex].Measure(new Constraints(0, float.PositiveInfinity, 0, float.PositiveInfinity))
+            : default;
         float maxMenuHeight = constraints.MaxHeight;
         // Ours: a parent that scrolls gives no height limit, and Compose's column would then never scroll; the
         // column is kept within the window, less 16 px at each end, so that every item can still be reached.
         if (WindowHost is { } host)
             maxMenuHeight = MathF.Min(maxMenuHeight, MathF.Max(0, host.Size.Height - 32));
-        Size menu = children[0].Measure(new Constraints(0, constraints.MaxWidth, 0, maxMenuHeight));
-        float width = MathF.Max(fab.Width, menu.Width);
-        float height = MathF.Max(fab.Height + ButtonBottom, menu.Height);
+        Size menu = menuIndex >= 0
+            ? children[menuIndex].Measure(new Constraints(0, constraints.MaxWidth, 0, maxMenuHeight))
+            : default;
+        float width = MathF.Max(box, menu.Width);
+        float height = MathF.Max(box + ButtonBottom, menu.Height);
         Size size = constraints.Constrain(new Size(width, height));
-        children[0].Place(MathF.Max(0, size.Width - menu.Width), 0);
-        children[1].Place(MathF.Max(0, size.Width - fab.Width), size.Height - fab.Height - ButtonBottom);
+        if (menuIndex >= 0)
+            children[menuIndex].Place(MathF.Max(0, size.Width - menu.Width), 0);
+        if (toggleIndex >= 0)
+            children[toggleIndex].Place(MathF.Max(0, size.Width - toggle.Width), size.Height - box - ButtonBottom);
         return size;
     }
 
@@ -424,10 +463,12 @@ public sealed class MaterialFabMenuNode : Layout
     {
         private readonly ItemSlot[] _slots;
         private readonly float[] _widths, _heights;
+        private readonly float _buttonHeight;
 
-        public ItemColumn(ItemSlot[] slots)
+        public ItemColumn(ItemSlot[] slots, float buttonHeight)
         {
             _slots = slots;
+            _buttonHeight = buttonHeight;
             _widths = new float[slots.Length];
             _heights = new float[slots.Length];
             foreach (ItemSlot slot in slots)
@@ -454,7 +495,9 @@ public sealed class MaterialFabMenuNode : Layout
             }
             if (children.Count > 1)
                 height += ItemGap * (children.Count - 1);
-            height += ToggleSize + ButtonBottom + ButtonGap;
+            // Source: bottomPadding = buttonHeight + FabMenuButtonPaddingBottom + FabMenuPaddingBottom, where the
+            // button's height is that of the toggle's box, its closed size.
+            height += _buttonHeight + ButtonBottom + ButtonGap;
             float y = 0;
             for (int i = 0; i < children.Count; i++)
             {
