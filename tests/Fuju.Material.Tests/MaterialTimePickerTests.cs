@@ -204,6 +204,45 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    public void DialArrowsVisitBothRingsAndOnlyActivationSetsTheTime()
+    {
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialTimePickerState(new TimeOnly(11, 59), use24HourClock: true);
+        using UITest ui = UITest.Mount(() => Column(MaterialUI.TimePicker(state)), new Size(420, 520));
+        ui.RunUntilIdle();
+        Node Number(string name) => ui.FindAccessible(SemanticRole.RadioButton, name).Node!;
+        Node hour = Number("Select hour"), minute = Number("Select minutes");
+        Assert.IsTrue(ui.Focus(hour));
+        ui.Press(Key.Enter);
+        Assert.AreSame(Number("11 hours"), ui.FocusedNode);
+        ui.Press(NamedKey.ArrowRight);
+        Assert.AreSame(Number("12 hours"), ui.FocusedNode, "the next hour is on the inner ring");
+        Assert.AreEqual(11, state.Time.Hour);
+        ui.Press(Key.Space);
+        Assert.AreEqual(12, state.Time.Hour);
+        Assert.AreEqual(MaterialTimePickerPart.Hour, state.Segment, "keyboard activation stays on the same dial");
+
+        ui.Press(Key.Tab);
+        Assert.AreSame(minute, ui.FocusedNode);
+        ui.Press(Key.Enter);
+        Assert.AreSame(Number("0 minutes"), ui.FocusedNode, "59 minutes is nearest to the top of the dial");
+        ui.Press(NamedKey.ArrowUp);
+        Assert.AreSame(Number("55 minutes"), ui.FocusedNode);
+        ui.Press(Key.Enter);
+        Assert.AreEqual(new TimeOnly(12, 55), state.Time);
+        ui.Window.Press(Key.Tab, KeyModifiers.Shift);
+        Assert.AreSame(minute, ui.FocusedNode);
+        ui.Window.Press(Key.Tab, KeyModifiers.Shift);
+        Assert.AreSame(hour, ui.FocusedNode, "the hidden dial and the numbers stay out of Tab order");
+
+        ui.Press(Key.Enter);
+        Assert.IsTrue(ui.PerformAccessibilityAction(ui.FindAccessible(SemanticRole.RadioButton, "23 hours"), SemanticAction.Click));
+        ui.RunAnimations();
+        Assert.AreEqual(new TimeOnly(23, 55), state.Time);
+        Assert.AreEqual(MaterialTimePickerPart.Minute, state.Segment, "an accessibility click advances like a tap");
+    }
+
+    [TestMethod]
     public void OneClickOnTheDialSelectsTheHourOnlyOnce()
     {
         AppTheme.ReducesMotion = true;

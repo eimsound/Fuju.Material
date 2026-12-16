@@ -26,7 +26,10 @@ public sealed class MaterialTimePickerNode : Layout
     private readonly Signal<byte> _mode = new(0);
     private readonly Layout _face;
     private readonly MaterialTimePickerDial _dial;
-    private readonly TextNode[] _labels = new TextNode[24];
+    private MaterialTimePickerDialNumber[] _hourNumbers = [];
+    private MaterialTimePickerDialNumber[] _minuteNumbers = [];
+    private MaterialTimePickerDialNumber? _focusedFor;
+    private bool _dialFocusable;
     private readonly CanvasNode _selector;
     private readonly Node _hour;
     private readonly Node _minute;
@@ -76,6 +79,8 @@ public sealed class MaterialTimePickerNode : Layout
         _minute = BuildSegment(_minuteText, MaterialTimePickerPart.Minute);
         _selector = Canvas(PaintSelector);
         _dial = CreateDial();
+        // Source: TimePicker.kt, ClockDialNode clears keyboard focus when the pointer takes over.
+        _dial.OnPointerPressed(_ => _dialFocusable = false);
         _face = _dial.Style(MaterialTimePickerStyles.Dial);
 
         // Source: ClockDisplayNumbers lays the hour, the separator and the minute out left to right in every direction.
@@ -107,7 +112,9 @@ public sealed class MaterialTimePickerNode : Layout
                 static () => Spacer().Width(0).Height(0)))
             .AlignItems(Align.Center));
 
-        this.Role(SemanticRole.Group).AccessibleName(name).Focusable().TabStop(true).OnControlKeyDown(OnKey);
+        // Source: TimePicker.kt: the picker itself takes no focus and no keys; its selectors, its numbers and its toggles
+        // do. A press on the dial therefore leaves nothing focused, as ClockDialNode's clearFocus does.
+        this.Role(SemanticRole.Group).AccessibleName(name);
         Binding<TimeOnly>.Start(this, get, static (n, _) => ((MaterialTimePickerNode)n).Refresh());
         if (state is not null)
         {
@@ -118,23 +125,105 @@ public sealed class MaterialTimePickerNode : Layout
         }
     }
 
-    /// <summary>Builds the twelve labels around the selector and the dial that moves its hand over them.</summary>
+    /// <summary>Builds the hours' and the minutes' numbers around the selector and the dial that moves its hand over them.</summary>
     private MaterialTimePickerDial CreateDial()
     {
-        for (int i = 0; i < _labels.Length; i++)
+        _hourNumbers = new MaterialTimePickerDialNumber[_24 ? 2 * Hours : Hours];
+        _minuteNumbers = new MaterialTimePickerDialNumber[Hours];
+        for (int i = 0; i < _hourNumbers.Length; i++)
+            _hourNumbers[i] = BuildDialNumber(i, MaterialTimePickerPart.Hour);
+        for (int i = 0; i < _minuteNumbers.Length; i++)
+            _minuteNumbers[i] = BuildDialNumber(i, MaterialTimePickerPart.Minute);
+        return new MaterialTimePickerDial(_selector, _hourNumbers, _minuteNumbers, () => _24, _get, () => (int)Segment,
+            SelectHour, SelectMinute, () => Segment = MaterialTimePickerPart.Minute);
+    }
+
+    /// <summary>One ClockText: the hour, 0 to 23, or the minute at a place round the dial, 0 to 11.</summary>
+    private MaterialTimePickerDialNumber BuildDialNumber(int place, MaterialTimePickerPart part)
+    {
+        bool minute = part == MaterialTimePickerPart.Minute;
+        // Source: TimePicker.kt, ClockText: text = value.toLocalString(), whose minDigits is 1, so the dial reads 0, 5, 10
+        // for minutes and 0 to 23 for a 24-hour clock's hours, with no leading zero; ClockFace sets ClockDialLabelTextFont,
+        // bodyLarge. The values are Minutes, Hours and ExtraHours.
+        int value = minute ? place * 5 : _24 ? place : place % Hours == 0 ? Hours : place % Hours;
+        TextNode text = Text(FormatDigits(value, 1)).TextStyle(MaterialTypography.BodyLarge).MaxLines(1)
+            .Style(() => IsDialNumberSelected(place, part)
+                ? MaterialTimePickerStyles.DialLabelSelected
+                : MaterialTimePickerStyles.DialLabel)
+            .AccessibilityHidden();
+        // Ours: a number is a radio button to assistive technology, as the selectors and the period items are; ClockText
+        // sets no role, only selected, an onClick and its description, inside a selectableGroup.
+        return new MaterialTimePickerDialNumber(text,
+                () => Segment == part && Mode == MaterialTimePickerDisplayMode.Picker,
+                () => IsDialNumberSelected(place, part),
+                () => NumberDescription(part, value),
+                forward => MoveDialFocus(place, part, forward),
+                LeaveDial,
+                switchToMinute => _dial.Choose(place, minute, switchToMinute, snap: true))
+            .Role(SemanticRole.RadioButton);
+    }
+
+    /// <summary>The number the hand is on, on the dial that is shown.</summary>
+    private MaterialTimePickerDialNumber SelectedDialNumber() => Segment == MaterialTimePickerPart.Minute
+        ? _minuteNumbers[ClosestMinutePlace(_get().Minute)]
+        : _hourNumbers[_24 ? _get().Hour : _get().Hour % Hours];
+
+    // Source: TimePicker.kt, ClockText.isTheSelectedValue: closestMinute = (round(state.minute / 5f) * 5).toInt() % 60.
+    private static int ClosestMinutePlace(int minute) => (int)MathF.Round(minute / 5f, MidpointRounding.AwayFromZero) % Hours;
+
+    // Source: TimePicker.kt. A selector's click sets isDialFocusable (ClockDisplayNumbers.onActivate), and the selected
+    // number's LaunchedEffect(state.isDialFocusable) then asks for focus; a selector that takes focus clears it.
+    private void ActivateDial()
+    {
+        _dialFocusable = true;
+        _focusedFor = null;
+        FocusSelectedDialNumber();
+    }
+
+    /// <summary>
+    /// Moves focus to the selected number when it has become another one, while the dial may take focus: ClockText's
+    /// LaunchedEffect runs for each number that becomes the selected one of the dial shown.
+    /// </summary>
+    // Ours: only when focus is on the dial or nowhere, as after a press on the dial, which clears it; Compose asks for it
+    // wherever focus is, which would take it from a control outside the picker when a caller sets the time.
+    private void FocusSelectedDialNumber()
+    {
+        if (!_dialFocusable || !IsMounted || Mode != MaterialTimePickerDisplayMode.Picker)
+            return;
+        MaterialTimePickerDialNumber selected = SelectedDialNumber();
+        if (ReferenceEquals(selected, _focusedFor))
+            return;
+        _focusedFor = selected;
+        Node? focused = WindowHost?.FocusedNode;
+        bool free = focused is null || focused == _hour || focused == _minute
+            || (focused is MaterialTimePickerDialNumber && focused.Parent == _dial);
+        if (free && selected.IsMounted)
+            selected.Focus();
+    }
+
+    // Source: TimePicker.kt, ClockFace's focusProperties: focus goes round the outer ring and, on a 24-hour clock's hours,
+    // from its last number to the inner ring's first and from the inner ring's last back to the outer ring's first.
+    private void MoveDialFocus(int place, MaterialTimePickerPart part, bool forward)
+    {
+        MaterialTimePickerDialNumber[] ring = part == MaterialTimePickerPart.Minute ? _minuteNumbers : _hourNumbers;
+        ring[(place + (forward ? 1 : ring.Length - 1)) % ring.Length].Focus();
+    }
+
+    // Source: TimePicker.kt, ClockText.onKeyEvent. Shift+Tab goes back to the selector of the part shown and the dial
+    // stops taking focus. Tab goes from the hours to the minute selector; from the minutes it goes to the period toggle,
+    // or on a 24-hour clock to what follows the minute selector, which is where Tab from the minute selector goes here.
+    private bool LeaveDial(bool backward)
+    {
+        if (backward)
         {
-            int value = i;
-            // Source: ClockFace sets ClockDialLabelTextFont, bodyLarge.
-            _labels[i] = Text(() => DialLabel(value)).TextStyle(MaterialTypography.BodyLarge).MaxLines(1)
-                .Visible(() => value < Hours || (_24 && Segment == MaterialTimePickerPart.Hour))
-                .Style(() => IsDialLabelSelected(value)
-                    ? MaterialTimePickerStyles.DialLabelSelected
-                    : MaterialTimePickerStyles.DialLabel);
-            _labels[i].AccessibleName(LabelFor(value));
+            _dialFocusable = false;
+            (Segment == MaterialTimePickerPart.Hour ? _hour : _minute).Focus();
+            return true;
         }
 
-        return new MaterialTimePickerDial(_selector, _labels, () => _24, _get, () => (int)Segment, SelectHour, SelectMinute,
-            () => Segment = MaterialTimePickerPart.Minute);
+        bool fromHours = Segment == MaterialTimePickerPart.Hour;
+        _minute.Focus();
+        return fromHours;
     }
 
     /// <summary>Builds the text-entry page: its two fields, their frames, the period and the mode toggles.</summary>
@@ -733,22 +822,16 @@ public sealed class MaterialTimePickerNode : Layout
     private bool IsValidDisplayedHour(int hour) => hour >= 0 && hour <= (_24 ? 23 : 12);
     private string AmDesignator => string.IsNullOrWhiteSpace(_timeFormat.AMDesignator) ? "AM" : _timeFormat.AMDesignator;
     private string PmDesignator => string.IsNullOrWhiteSpace(_timeFormat.PMDesignator) ? "PM" : _timeFormat.PMDesignator;
-    // Source: TimePicker.kt, ClockText: text = value.toLocalString(), whose minDigits is 1, so the dial reads 0, 5, 10 for
-    // minutes and 0 to 23 for a 24-hour clock's hours, with no leading zero.
-    private string LabelFor(int v) => FormatDigits(_24 ? v : v % 12 == 0 ? 12 : v % 12, 1);
-
-    private string DialLabel(int v) => Segment == MaterialTimePickerPart.Minute ? FormatDigits(v % 12 * 5, 1) : LabelFor(v);
-
     /// <summary>
     /// Whether a dial label is the one the hand points at. TimePicker.kt draws that number in the selected label role,
     /// OnPrimary over the primary handle, and the rest in OnSurface.
     /// </summary>
-    private bool IsDialLabelSelected(int value) => Segment == MaterialTimePickerPart.Hour
-        ? value % 12 == _get().Hour % 12 && (!_24 || (value >= 12) == (_get().Hour >= 12))
+    private bool IsDialNumberSelected(int place, MaterialTimePickerPart part) => part == MaterialTimePickerPart.Hour
+        ? place % 12 == _get().Hour % 12 && (!_24 || (place >= 12) == (_get().Hour >= 12))
         // Ours: the number nearest the hand takes the selected role whole (closestMinute = round(minute / 5f) * 5 % 60, as
         // ClockText.isTheSelectedValue reckons it for focus). drawSelector instead recolours the pixels of a number the
         // handle covers, by blend mode, so a number half under the handle is half in each colour there.
-        : value % 12 == (int)MathF.Round(_get().Minute / 5f, MidpointRounding.AwayFromZero) % 12;
+        : place == ClosestMinutePlace(_get().Minute);
     private void Select(MaterialTimePickerPart value) => Segment = value;
 
     /// <summary>Takes the hour the dial's pointer chose: 0 to 23 on a 24-hour dial, 0 to 11 otherwise, in the current period.</summary>
@@ -804,7 +887,17 @@ public sealed class MaterialTimePickerNode : Layout
         // Source: TimePicker.kt, TimeSelector: role RadioButton, described by TimePickerHourSelection or
         // TimePickerMinuteSelection, selected while its part is the one being chosen, and its text described by
         // numberContentDescription.
-        return ripple.Wrap(visual).Clickable(() => Select(part)).AccessibleName(SelectionName(part))
+        return ripple.Wrap(visual).Clickable(() =>
+            {
+                Select(part);
+                ActivateDial();
+            })
+            .OnFocusChanged(focused =>
+            {
+                if (focused)
+                    _dialFocusable = false;
+            })
+            .AccessibleName(SelectionName(part))
             .Role(SemanticRole.RadioButton)
             .Semantics(s => s.Selected(Segment == part).Value(NumberDescription(part, DisplayedValue(part))))
             .TestId(part == MaterialTimePickerPart.Hour ? "time-picker-segment-hour" : "time-picker-segment-minute");
@@ -854,6 +947,7 @@ public sealed class MaterialTimePickerNode : Layout
     private void Refresh()
     {
         _dial.Retarget();
+        FocusSelectedDialNumber();
         SyncScrollFields();
         SyncInputDrafts();
         UpdateInputAppearance();
@@ -919,25 +1013,6 @@ public sealed class MaterialTimePickerNode : Layout
     /// <inheritdoc/>
     protected override void DescribeSemantics(SemanticsBuilder semantics) =>
         semantics.Value(_get().ToString(_24 ? "HH:mm" : "h:mm tt", _culture));
-    private void OnKey(KeyEventArgs e)
-    {
-        if(e.Target!=this||!IsEffectivelyEnabled)
-        {
-            return;
-        }
-        if(e.Key.Named is NamedKey.ArrowUp or NamedKey.ArrowRight){ Adjust(1);e.Handled=true; }
-        else if(e.Key.Named is NamedKey.ArrowDown or NamedKey.ArrowLeft){ Adjust(-1);e.Handled=true; }
-        else if(e.Key.Named==NamedKey.Tab&&Segment==MaterialTimePickerPart.Hour){Segment=MaterialTimePickerPart.Minute; e.Handled=true;}
-        else if(e.Key.Named==NamedKey.Enter){ToggleMode();e.Handled=true;}
-    }
-    private void Adjust(int delta)
-    {
-        if(Segment==MaterialTimePickerPart.Hour)
-        {
-            SetTime(_get().AddHours(delta));
-        }
-        else SetTime(_get().AddMinutes(delta));
-    }
     private void PaintSelector(CanvasContext c)
     {
         float cx = c.Size.Width / 2;

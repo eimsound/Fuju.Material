@@ -10,7 +10,10 @@ using static Fuju.UI;
 
 namespace Fuju.Material;
 
-/// <summary>The clock face: twelve hour or minute labels around a selector, whose hand points at the chosen value.</summary>
+/// <summary>
+/// The clock face: the hours' numbers and the minutes' around a selector, whose hand points at the chosen value. Both sets
+/// are always there; the one the dial does not show is transparent, so that turning the dial cross-fades them.
+/// </summary>
 internal sealed class MaterialTimePickerDial : Layout, IAnimator
 {
     /// <summary>How many hours the outer ring marks.</summary>
@@ -19,12 +22,9 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
     /// <summary>The angle between two adjacent labels: a full turn over twelve hours.</summary>
     private const double DegreesPerHour = 30;
 
-    /// <summary>The box a label's text may take at full scale; a two-digit label fits it.</summary>
-    private const float LabelWidth = 36;
-    private const float LabelHeight = 32;
-
     private readonly Node _selector;
-    private readonly TextNode[] _labels;
+    private readonly MaterialTimePickerDialNumber[] _hours;
+    private readonly MaterialTimePickerDialNumber[] _minutes;
     private readonly Func<bool> _use24;
     private readonly Func<TimeOnly> _time;
     private readonly Func<int> _segment;
@@ -46,18 +46,21 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
 
     /// <summary>Creates the dial around its selector and its labels.</summary>
     /// <param name="selector">The canvas that draws the hand.</param>
-    /// <param name="labels">The twenty-four labels, the outer ring's first.</param>
+    /// <param name="hours">The hours' numbers: the outer ring's twelve, then the inner ring's twelve on a 24-hour clock.</param>
+    /// <param name="minutes">The minutes' twelve numbers.</param>
     /// <param name="use24">Whether the dial shows a 24-hour clock.</param>
     /// <param name="time">The time the picker holds.</param>
     /// <param name="segment">Which of the hour and the minute the dial shows.</param>
     /// <param name="setHour">Takes the hour the pointer chose: 0 to 23 on a 24-hour dial, 0 to 11 otherwise.</param>
     /// <param name="setMinute">Takes the minute the pointer chose.</param>
     /// <param name="switchToMinute">Turns the dial to minutes once an hour has been chosen.</param>
-    public MaterialTimePickerDial(Node selector, TextNode[] labels, Func<bool> use24,
+    public MaterialTimePickerDial(Node selector, MaterialTimePickerDialNumber[] hours,
+        MaterialTimePickerDialNumber[] minutes, Func<bool> use24,
         Func<TimeOnly> time, Func<int> segment, Action<int> setHour, Action<int> setMinute, Action switchToMinute)
     {
         _selector = selector;
-        _labels = labels;
+        _hours = hours;
+        _minutes = minutes;
         _use24 = use24;
         _time = time;
         _segment = segment;
@@ -65,11 +68,17 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
         _setMinute = setMinute;
         _switchToMinute = switchToMinute;
         AddChild(selector);
-        foreach (TextNode label in labels)
-            AddChild(label);
+        foreach (MaterialTimePickerDialNumber number in hours)
+            AddChild(number);
+        foreach (MaterialTimePickerDialNumber number in minutes)
+            AddChild(number);
         _hand.SnapTo(new Vector4(TargetIndex, TargetRadius, 0, 0));
         this.Draggable(OnDrag);
     }
+
+    // Source: TimePicker.kt, ClockDialNode handles taps and drags across the entire dial. The individual
+    // numbers take keyboard and accessibility actions only, even where the two rings overlap.
+    protected override Node? HitTestChildren(float x, float y) => null;
 
     /// <summary>Where the hand points, in hours or five-minute steps.</summary>
     public float HandIndex => _hand.Value.X;
@@ -263,18 +272,40 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
     private void Tap(Point pointer)
     {
         (double degrees, float distance) = Polar(pointer);
-        _following = false;
         int step = (int)Math.Round(degrees / DegreesPerHour, MidpointRounding.AwayFromZero) % Hours;
-        if (_segment() == (int)MaterialTimePickerPart.Minute)
+        bool minute = _segment() == (int)MaterialTimePickerPart.Minute;
+        Choose(minute ? step : IsInner(distance) ? step + Hours : step, minute, switchToMinute: true, snap: false);
+    }
+
+    /// <summary>
+    /// Chooses a number of the dial that is shown, as AnalogTimePickerState.onTap does for a tap on the dial and for a
+    /// number's own click.
+    /// </summary>
+    /// <param name="number">The hour, 0 to 23, or the minute's place round the dial, 0 to 11.</param>
+    /// <param name="minute">Whether the number is a minute's.</param>
+    /// <param name="switchToMinute">Whether choosing an hour turns the dial to minutes: autoSwitchToMinute.</param>
+    /// <param name="snap">Whether the hand goes there at once, as a number's click does with SnapSpec.</param>
+    internal void Choose(int number, bool minute, bool switchToMinute, bool snap)
+    {
+        _following = false;
+        _switchPending = false;
+        _switchAt = null;
+        if (minute)
         {
             // Source: TimePicker.kt, onTap: round(angle / RadiansPerMinute / 5f) * 5f, the nearest five minutes.
-            _setMinute(step * 5);
+            _setMinute(number * 5);
             Retarget();
+            if (snap)
+                SnapHand();
             return;
         }
 
-        _setHour(IsInner(distance) ? step + Hours : step);
+        _setHour(number);
         Retarget();
+        if (snap)
+            SnapHand();
+        if (!switchToMinute)
+            return;
         if (_clock is null)
         {
             _switchToMinute();
@@ -284,6 +315,13 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
         _switchPending = true;
         _switchAt = null;
         Register();
+    }
+
+    // Source: TimePicker.kt, ClockText.onClockTextClick: state.onTap(..., animationSpec = SnapSpec()).
+    private void SnapHand()
+    {
+        _hand.SnapTo(new Vector4(TargetIndex, TargetRadius, 0, 0));
+        _selector.InvalidatePaint();
     }
 
     /// <inheritdoc/>
@@ -300,18 +338,20 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
         selector.Measure(Constraints.Tight(new Size(side, side)));
         selector.Place(0, 0);
 
+        // Source: TimePicker.kt, CircularLayout: each number's centre is radiusToSizeRatio of the dial's size from its
+        // centre, the first at twelve o'clock and the rest clockwise; the inner ring's are the hours 12 to 23.
+        float target = MaterialTimePickerDialNumber.TargetSize * scale;
+        var item = Constraints.Tight(new Size(target, target));
         int child = 1;
-        for (int i = 0; i < _labels.Length; i++)
+        for (int i = 0; i < _hours.Length + _minutes.Length; i++)
         {
-            // Only the inner ring's labels are drawn when the dial shows twenty-four hours.
-            if (i >= Hours && (!_use24() || _segment() != (int)MaterialTimePickerPart.Hour))
-                continue;
-            bool inner = _use24() && i >= Hours;
-            double angle = ((i % Hours) * Math.PI / 6) - (Math.PI / 2);
+            int place = i < _hours.Length ? i : i - _hours.Length;
+            bool inner = i < _hours.Length && place >= Hours;
+            double angle = ((place % Hours) * Math.PI / 6) - (Math.PI / 2);
             float radius = (inner ? MaterialTimePickerTokens.DialInnerRadius : MaterialTimePickerTokens.DialLabelRadius) * scale;
-            LayoutChild label = children[child++];
-            Size size = label.Measure(Constraints.Loose(new Size(LabelWidth * scale, LabelHeight * scale)));
-            label.Place(
+            LayoutChild number = children[child++];
+            Size size = number.Measure(item);
+            number.Place(
                 centre + ((float)Math.Cos(angle) * radius) - (size.Width / 2),
                 centre + ((float)Math.Sin(angle) * radius) - (size.Height / 2));
         }
