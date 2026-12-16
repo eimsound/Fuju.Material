@@ -57,6 +57,12 @@ covers standalone dots and text counts, reactive counts, and logical top-end att
 and inset horizontal rules plus vertical rules. Lists covers one, two and three-line items, leading/supporting/trailing
 content, continuous and segmented groups, selectable and disabled states, and a scrollable list.
 
+Pass `MaterialFabMenuSize.Medium` or `MaterialFabMenuSize.Large` after the two icons in `MaterialUI.FabMenu` to
+start with an 80 or 96 px toggle. It shrinks to a 56 px close button as the actions appear.
+
+On a clock face, activate the hour or minute selector to focus its number. Move with the arrow keys, choose with
+Enter or Space, then use Tab to move on or Shift+Tab to return to the selector.
+
 The Time Picker page demonstrates controlled 12 and 24 hour clock, input and scroll modes and a modal dialog that
 commits its draft on confirmation or discards it on cancellation. The Date Picker page demonstrates single dates and ranges,
 localized text entry, docked and modal surfaces, and explicit commit/cancel. Loading Indicators demonstrates contained
@@ -67,9 +73,8 @@ not define a separate docked toolbar form. The FAB sits beside the toolbar surfa
 
 ## Scope and parity
 
-Fuju main has no public text tracking API, so `MaterialTypography` preserves role size, line height and weight but does
-not apply Compose's letter spacing. Core editor decoration hooks are also not public: Material text fields use the
-core's caret and selection colors and placeholder renderer. The floating label changes between the two public text-style
+`MaterialTypography` sets size, line height and weight for each role and leaves letter spacing to the application.
+Material text fields use the core's caret and selection colors and placeholder renderer. The floating label changes between the two public text-style
 roles when the float state changes, rather than interpolating their glyph metrics. Their editing, binding, selection
 operations and IME are still the core editor's.
 
@@ -124,8 +129,6 @@ fades at a fixed popup size. While the dropdown is open, clicking the clear butt
 then clears the field on a second click. Button groups lay the supplied actions out inline;
 `StandardWithOverflow` places the actions that do not fit behind a trailing menu trigger. Flexible app bars move the same title node between the expanded and compact rows.
 
-Not yet done, left open from the parity review: a FAB menu's toggle has only the 56 px size (Compose also has medium
-80 and large 96 toggles that shrink to the close button), mixes its colours in sRGB where Compose's `lerp(Color)` mixes
-in Oklab, and its items still take the wheel while the menu closes; the time picker's dial numbers are not focusable
-one by one and do not carry Compose's per-number accessible names; a search app bar's own search bar keeps its
-container colour when content scrolls under it, where Compose switches it to surface-container-highest.
+A closing FAB menu consumes wheel events over its items until they disappear. A clock face colours the number
+nearest the hand as a whole, including when the hand covers only part of its label.
+A search app bar keeps the supplied search bar's container colour as content scrolls under it.

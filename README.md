@@ -21,8 +21,8 @@ and install the Material design before creating the first window:
 </ItemGroup>
 ```
 
-Until `0.1.0-preview.2` is published, `0.1.0-preview.*` resolves to `0.1.0-preview.1`, which predates most of what this
-README describes; build from this repository to use it now.
+The examples here describe the source in this repository. Build from source for the controls added since the
+published package.
 
 ```csharp
 using Fuju.Material;
