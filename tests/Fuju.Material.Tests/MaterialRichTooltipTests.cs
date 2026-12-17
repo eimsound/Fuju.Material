@@ -21,6 +21,30 @@ public sealed class MaterialRichTooltipTests
     public void Cleanup() { AppTheme.ReducesMotion = null; AppTheme.Design = _previousDesign; }
 
     [TestMethod]
+    public void OpeningATooltipReplacesThePreviousOneInThatWindowEvenDuringExit()
+    {
+        Node first = MaterialUI.TextButton("Share", static () => { });
+        Node second = MaterialUI.TextButton("Save", static () => { });
+        var share = new MaterialRichTooltipState();
+        var save = new MaterialRichTooltipState();
+        MaterialUI.RichTooltip(first, share, () => MaterialUI.RichTooltipSurface(Text("Share this draft")));
+        MaterialUI.RichTooltip(second, save, () => MaterialUI.RichTooltipSurface(Text("Save this draft")));
+        using var ui = UITest.Mount(() => Column(first, second), new Size(480, 360));
+        share.Open();
+        ui.RunAnimations();
+        save.Open();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        Assert.IsFalse(share.IsOpen, "a second request releases the previous tooltip");
+        Assert.IsTrue(save.IsOpen);
+        share.Open();
+        ui.RunAnimations();
+        Assert.IsFalse(save.IsOpen);
+        Assert.IsTrue(share.IsOpen);
+        Assert.HasCount(1, ui.Window.Popups);
+        Assert.IsNotNull(ui.FindByText("Share this draft"));
+    }
+
+    [TestMethod]
     public void ExplicitRichTooltipKeepsActionInteractiveAndEscapeRestoresAnchorFocus()
     {
         Node anchor = null!;

@@ -19,7 +19,8 @@ public enum MaterialTooltipAnchorPosition
 }
 
 /// <summary>Places a tooltip inside its declaring window, even on a desktop with a larger screen work area.</summary>
-internal sealed class MaterialTooltipPlacement(Node anchor, MaterialTooltipAnchorPosition position, float gap)
+internal sealed class MaterialTooltipPlacement(Node anchor, MaterialTooltipAnchorPosition position, float gap,
+    MaterialRichTooltipState state)
 {
     private static readonly WindowExtensionSlot<ActiveTooltips> Open = new();
     private readonly Signal<bool> _alternate = new(false);
@@ -42,6 +43,7 @@ internal sealed class MaterialTooltipPlacement(Node anchor, MaterialTooltipAncho
     private sealed class ActiveTooltips : WindowExtension
     {
         internal readonly List<MaterialTooltipPlacement> Items = [];
+        internal MaterialRichTooltipState? Current;
 
         public override void OnAfterLayout()
         {
@@ -58,10 +60,28 @@ internal sealed class MaterialTooltipPlacement(Node anchor, MaterialTooltipAncho
         _owner?.GetOrCreateExtension(Open, static () => new ActiveTooltips()).Items.Add(this);
     }
 
+    // Source: Tooltip.kt, TooltipStateImpl.show and BasicTooltipDefaults.GlobalMutatorMutex.
+    // Ours: each Fuju window has its own keyboard and popup stack. A replacement in the same
+    // window releases the previous tooltip without restoring focus over the new one.
+    internal void Claim()
+    {
+        if (_owner?.GetExtension(Open) is not { } active || ReferenceEquals(active.Current, state))
+            return;
+        var previous = active.Current;
+        active.Current = state;
+        previous?.CloseHover();
+    }
+
     internal void Detach()
     {
-        if (_owner?.GetExtension(Open) is { } active && active.Items.Remove(this) && active.Items.Count == 0)
-            _owner.SetExtension(Open, null);
+        if (_owner?.GetExtension(Open) is { } active)
+        {
+            if (ReferenceEquals(active.Current, state))
+                active.Current = null;
+            active.Items.Remove(this);
+            if (active.Items.Count == 0)
+                _owner.SetExtension(Open, null);
+        }
         _owner = null;
         _resize = null;
         _centre = null;

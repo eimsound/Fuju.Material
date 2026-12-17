@@ -31,7 +31,7 @@ public static class MaterialRichTooltip
         if (spacing < 0 || !float.IsFinite(spacing))
             throw new ArgumentOutOfRangeException(nameof(spacing));
         state.Anchor = anchor;
-        var placement = new MaterialTooltipPlacement(anchor, position, spacing);
+        var placement = new MaterialTooltipPlacement(anchor, position, spacing, state);
         // Source: Tooltip.kt, TooltipBox.enableUserInput controls holds, hover and keyboard focus.
         RichTooltipHover? hover = enableUserInput ? new RichTooltipHover(anchor, state) : null;
         if (hover is not null)
@@ -444,6 +444,8 @@ public static class MaterialRichTooltip
             _effect = Effect.Start(() =>
             {
                 bool requested = _state.Requested.Value;
+                if (requested)
+                    _placement.Claim();
                 int generation = ++_generation;
                 _ = Retarget(requested, generation, clock.ReducesMotion);
             });
