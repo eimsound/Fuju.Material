@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Самбарыг дэлгэнэ үү",
   "FloatingToolbarMoreOptions": "Бусад сонголт",
   "Loading": "Ачаалж байна",
+  "MenuCollapsed": "Хураасан",
+  "MenuExpanded": "Дэлгэсэн",
   "NavigationMenu": "Навигацын цэс",
   "Option": "Сонголт",
   "PrimaryNavigation": "Навигацын цэс",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Гүйлгэх горим руу сэлгэх",
   "TimePickerToggleTouch": "Цагны горим руу сэлгэх",
   "TimeScrollDialogTitle": "Цаг сонгох",
+  "ToggleDropdownMenu": "Унадаг цэсийг асаах/унтраах",
   "Toolbar": "Хэрэгслийн мөр"
 }

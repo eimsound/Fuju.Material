@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Expandera verktygsfältet",
   "FloatingToolbarMoreOptions": "Fler alternativ",
   "Loading": "Läser in",
+  "MenuCollapsed": "Komprimerad",
+  "MenuExpanded": "Utökad",
   "NavigationMenu": "Navigeringsmeny",
   "Option": "Alternativ",
   "PrimaryNavigation": "Navigeringsmeny",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Byt till scrollningsläget",
   "TimePickerToggleTouch": "Byt till klockläge",
   "TimeScrollDialogTitle": "Välj tid",
+  "ToggleDropdownMenu": "Utöka/komprimera rullgardinsmeny",
   "Toolbar": "Verktygsfält"
 }

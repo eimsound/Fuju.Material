@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "ടൂൾബാർ വികസിപ്പിക്കുക",
   "FloatingToolbarMoreOptions": "കൂടുതൽ ഓപ്ഷനുകൾ",
   "Loading": "ലോഡ് ചെയ്യുന്നു",
+  "MenuCollapsed": "ചുരുക്കിയത്",
+  "MenuExpanded": "വിപുലീകരിച്ചത്",
   "NavigationMenu": "നാവിഗേഷൻ മെനു",
   "Option": "ഓപ്ഷൻ",
   "PrimaryNavigation": "നാവിഗേഷൻ മെനു",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "സ്ക്രോൾ മോഡിലേക്ക് മാറുക",
   "TimePickerToggleTouch": "ക്ലോക്ക് മോഡിലേക്ക് മാറുക",
   "TimeScrollDialogTitle": "സമയം തിരഞ്ഞെടുക്കുക",
+  "ToggleDropdownMenu": "ഡ്രോപ്പ്ഡൗൺ മെനു ടോഗിൾ ചെയ്യുക",
   "Toolbar": "ടൂൾബാർ"
 }

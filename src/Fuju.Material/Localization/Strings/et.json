@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Tööriistariba laiendamine",
   "FloatingToolbarMoreOptions": "Rohkem valikuid",
   "Loading": "Laadimine",
+  "MenuCollapsed": "Ahendatud",
+  "MenuExpanded": "Laiendatud",
   "NavigationMenu": "Navigeerimismenüü",
   "Option": "Valik",
   "PrimaryNavigation": "Navigeerimismenüü",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Lülitumine kerimisrežiimile",
   "TimePickerToggleTouch": "Lülita kellarežiimile",
   "TimeScrollDialogTitle": "Valige aeg",
+  "ToggleDropdownMenu": "Rippmenüü lülitamine",
   "Toolbar": "Tööriistariba"
 }

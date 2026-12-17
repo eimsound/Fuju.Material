@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "툴바 펼치기",
   "FloatingToolbarMoreOptions": "옵션 더보기",
   "Loading": "로드 중",
+  "MenuCollapsed": "접힘",
+  "MenuExpanded": "펼침",
   "NavigationMenu": "탐색 메뉴",
   "Option": "옵션",
   "PrimaryNavigation": "탐색 메뉴",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "스크롤 모드로 전환",
   "TimePickerToggleTouch": "시계 모드로 전환",
   "TimeScrollDialogTitle": "시간 선택",
+  "ToggleDropdownMenu": "전환 드롭다운 메뉴",
   "Toolbar": "툴바"
 }

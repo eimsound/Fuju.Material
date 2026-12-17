@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "ازهم بازکردن نوارابزار",
   "FloatingToolbarMoreOptions": "گزینه‌های بیشتر",
   "Loading": "درحال بار کردن",
+  "MenuCollapsed": "جمع شد",
+  "MenuExpanded": "ازهم باز شد",
   "NavigationMenu": "منوی پیمایش",
   "Option": "گزینه",
   "PrimaryNavigation": "منوی پیمایش",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "رفتن به حالت پیمایش",
   "TimePickerToggleTouch": "رفتن به حالت ساعت",
   "TimeScrollDialogTitle": "انتخاب کردن زمان",
+  "ToggleDropdownMenu": "جمع کردن/ ازهم باز کردن منوِ کرکره‌ای",
   "Toolbar": "نوار ابزار"
 }

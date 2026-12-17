@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Luaskan toolbar",
   "FloatingToolbarMoreOptions": "Opsi lainnya",
   "Loading": "Memuat",
+  "MenuCollapsed": "Diciutkan",
+  "MenuExpanded": "Diperluas",
   "NavigationMenu": "Menu navigasi",
   "Option": "Opsi",
   "PrimaryNavigation": "Menu navigasi",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Beralih ke mode scroll",
   "TimePickerToggleTouch": "Beralih ke mode jam",
   "TimeScrollDialogTitle": "Pilih Waktu",
+  "ToggleDropdownMenu": "Aktifkan/nonaktifkan menu dropdown",
   "Toolbar": "Bilah alat"
 }

@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Rozwiń pasek narzędzi",
   "FloatingToolbarMoreOptions": "Więcej opcji",
   "Loading": "Wczytuję",
+  "MenuCollapsed": "Zwinięte",
+  "MenuExpanded": "Rozwinięte",
   "NavigationMenu": "Menu nawigacyjne",
   "Option": "Opcja",
   "PrimaryNavigation": "Menu nawigacyjne",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Przełącz na tryb przewijania",
   "TimePickerToggleTouch": "Przełącz się na tryb zegara",
   "TimeScrollDialogTitle": "Wybierz godzinę",
+  "ToggleDropdownMenu": "Pokaż lub ukryj menu",
   "Toolbar": "Pasek narzędzi"
 }

@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "توسيع شريط الأدوات",
   "FloatingToolbarMoreOptions": "خيارات إضافية",
   "Loading": "غير متاح بعد",
+  "MenuCollapsed": "مصغَّرة",
+  "MenuExpanded": "موسَّعة",
   "NavigationMenu": "قائمة تنقل",
   "Option": "خيار",
   "PrimaryNavigation": "قائمة تنقل",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "التبديل إلى وضع الانتقال",
   "TimePickerToggleTouch": "التبديل إلى وضع \"الساعة\"",
   "TimeScrollDialogTitle": "اختيار الوقت",
+  "ToggleDropdownMenu": "توسيع القائمة المنسدلة أو تصغيرها",
   "Toolbar": "شريط الأدوات"
 }

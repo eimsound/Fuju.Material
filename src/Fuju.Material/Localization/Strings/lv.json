@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Izvērst rīkjoslu",
   "FloatingToolbarMoreOptions": "Citas opcijas",
   "Loading": "Notiek ielāde",
+  "MenuCollapsed": "Sakļauta",
+  "MenuExpanded": "Izvērsta",
   "NavigationMenu": "Navigācijas izvēlne",
   "Option": "Opcija",
   "PrimaryNavigation": "Navigācijas izvēlne",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Pārslēgties uz ritināšanas režīmu",
   "TimePickerToggleTouch": "Pārslēgties uz pulksteņa režīmu",
   "TimeScrollDialogTitle": "Laika atlase",
+  "ToggleDropdownMenu": "Pārslēgt nolaižamo izvēlni",
   "Toolbar": "Rīkjosla"
 }

@@ -102,6 +102,71 @@ public static partial class MaterialUI
         string? testId = null) =>
         MaterialExposedDropdownMenu.Create(variant, selectedIndex, onSelected, options, label, name, testId);
 
+    /// <summary>An editable filled exposed dropdown. The editor keeps focus while the user filters options.</summary>
+    /// <param name="text">The tracked value shown by the field.</param>
+    /// <param name="onChanged">Writes each edit and the text of a chosen option.</param>
+    /// <param name="options">The labels, in display order. A tracked list can change while the menu is open.</param>
+    /// <param name="label">The floating field label.</param>
+    /// <param name="name">The accessible name. Defaults to the label.</param>
+    /// <param name="testId">A test identifier. The trailing button adds a <c>-chevron</c> suffix.</param>
+    /// <param name="onSelected">Receives the chosen index in the original list, after the text has been written.</param>
+    /// <param name="matches">Optional predicate of (option, query). The default underlines a case-insensitive
+    /// subsequence. A custom predicate supplies its own filtering and leaves the text unmarked.</param>
+    public static MaterialEditableDropdownMenuNode FilledExposedDropdownMenu(
+        Func<string> text,
+        Action<string> onChanged,
+        IReadOnlyList<string> options,
+        string? label = null,
+        string? name = null,
+        string? testId = null,
+        Action<int>? onSelected = null,
+        Func<string, string, bool>? matches = null) =>
+        ExposedDropdownMenu(MaterialTextFieldVariant.Filled, text, onChanged, options, label, name, testId, onSelected, matches);
+
+    /// <summary>An editable outlined exposed dropdown. The editor keeps focus while the user filters options.</summary>
+    /// <param name="text">The tracked value shown by the field.</param>
+    /// <param name="onChanged">Writes each edit and the text of a chosen option.</param>
+    /// <param name="options">The labels, in display order. A tracked list can change while the menu is open.</param>
+    /// <param name="label">The floating field label.</param>
+    /// <param name="name">The accessible name. Defaults to the label.</param>
+    /// <param name="testId">A test identifier. The trailing button adds a <c>-chevron</c> suffix.</param>
+    /// <param name="onSelected">Receives the chosen index in the original list, after the text has been written.</param>
+    /// <param name="matches">Optional predicate of (option, query). The default underlines a case-insensitive
+    /// subsequence. A custom predicate supplies its own filtering and leaves the text unmarked.</param>
+    public static MaterialEditableDropdownMenuNode OutlinedExposedDropdownMenu(
+        Func<string> text,
+        Action<string> onChanged,
+        IReadOnlyList<string> options,
+        string? label = null,
+        string? name = null,
+        string? testId = null,
+        Action<int>? onSelected = null,
+        Func<string, string, bool>? matches = null) =>
+        ExposedDropdownMenu(MaterialTextFieldVariant.Outlined, text, onChanged, options, label, name, testId, onSelected, matches);
+
+    /// <summary>An editable exposed dropdown. The editor keeps focus while the user filters options.</summary>
+    /// <param name="variant">The text-field treatment.</param>
+    /// <param name="text">The tracked value shown by the field.</param>
+    /// <param name="onChanged">Writes each edit and the text of a chosen option.</param>
+    /// <param name="options">The labels, in display order. A tracked list can change while the menu is open.</param>
+    /// <param name="label">The floating field label.</param>
+    /// <param name="name">The accessible name. Defaults to the label.</param>
+    /// <param name="testId">A test identifier. The trailing button adds a <c>-chevron</c> suffix.</param>
+    /// <param name="onSelected">Receives the chosen index in the original list, after the text has been written.</param>
+    /// <param name="matches">Optional predicate of (option, query). The default underlines a case-insensitive
+    /// subsequence. A custom predicate supplies its own filtering and leaves the text unmarked.</param>
+    public static MaterialEditableDropdownMenuNode ExposedDropdownMenu(
+        MaterialTextFieldVariant variant,
+        Func<string> text,
+        Action<string> onChanged,
+        IReadOnlyList<string> options,
+        string? label = null,
+        string? name = null,
+        string? testId = null,
+        Action<int>? onSelected = null,
+        Func<string, string, bool>? matches = null) =>
+        new(variant, text, onChanged, options, label, name, testId, onSelected, matches);
+
     /// <summary>
     /// Creates the reference's <c>SearchBar</c> with an <c>ExpandedFullScreenSearchBar</c>: a bar in the page whose
     /// surface grows until it covers the window, one field node throughout, and shrinks back when it collapses.

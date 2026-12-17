@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Desplega la barra d'eines",
   "FloatingToolbarMoreOptions": "Més opcions",
   "Loading": "S'està carregant",
+  "MenuCollapsed": "S'ha replegat",
+  "MenuExpanded": "S'ha desplegat",
   "NavigationMenu": "Menú de navegació",
   "Option": "Opció",
   "PrimaryNavigation": "Menú de navegació",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Canvia al mode de desplaçament",
   "TimePickerToggleTouch": "Canvia al mode de rellotge",
   "TimeScrollDialogTitle": "Selecciona l'hora",
+  "ToggleDropdownMenu": "Commuta el menú desplegable",
   "Toolbar": "Barra d’eines"
 }

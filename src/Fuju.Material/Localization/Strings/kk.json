@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Құралдар тақтасын жаю",
   "FloatingToolbarMoreOptions": "Басқа опциялар",
   "Loading": "Жүктеліп жатыр",
+  "MenuCollapsed": "Жиылды",
+  "MenuExpanded": "Жайылды",
   "NavigationMenu": "Навигация мәзірі",
   "Option": "Опция",
   "PrimaryNavigation": "Навигация мәзірі",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Айналдыру режиміне ауысу",
   "TimePickerToggleTouch": "Сағат режиміне ауысу",
   "TimeScrollDialogTitle": "Уақытты таңдаңыз",
+  "ToggleDropdownMenu": "Ашылмалы мәзірді жаю/жию",
   "Toolbar": "Құралдар тақтасы"
 }

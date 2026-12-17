@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "கருவிப்பட்டியை விரிவாக்கும்",
   "FloatingToolbarMoreOptions": "கூடுதல் விருப்பத்தேர்வுகள்",
   "Loading": "ஏற்றுகிறது",
+  "MenuCollapsed": "சுருக்கப்பட்டது",
+  "MenuExpanded": "விரிவாக்கப்பட்டது",
   "NavigationMenu": "வழிசெலுத்தல் மெனு",
   "Option": "விருப்பம்",
   "PrimaryNavigation": "வழிசெலுத்தல் மெனு",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "ஸ்க்ரோல் மோடுக்கு மாறும்",
   "TimePickerToggleTouch": "கடிகாரப் பயன்முறைக்கு மாற்றும்",
   "TimeScrollDialogTitle": "நேரத்தைத் தேர்ந்தெடுங்கள்",
+  "ToggleDropdownMenu": "கீழ்த்தோன்றல் மெனுவை நிலைமாற்றும்",
   "Toolbar": "கருவிப்பட்டி"
 }

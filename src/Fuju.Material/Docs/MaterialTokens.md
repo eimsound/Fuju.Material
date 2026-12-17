@@ -238,6 +238,18 @@ The tonal filled field has a transparent indicator and uses `SurfaceContainer` a
 `OnPrimary` fill and `OutlineVariant` border at rest. Both use `ErrorContainer` fill in error. The selection uses the
 resolved `Primary` role at 0.4 opacity, including under a generated colour scheme.
 
+## Exposed dropdowns and menus
+
+`ExposedDropdownMenu.kt` supplies the anchor width and 16 dp horizontal item padding. The editable
+dropdown follows `EditableExposedDropdownMenuSample` in `ExposedDropdownMenuSamples.kt` for Body Large
+labels and underlined matches. The classic menu in `Menu.kt` has 8 dp vertical padding and a 48 dp
+minimum row height. `calculateMaxHeight` reserves the 48 dp `MenuVerticalMargin` above or below the
+field when fitting the editable menu to the visible part of the window.
+
+`Menu.kt`'s `calculateTransformOrigin` uses the middle of the overlap on each axis, or the nearest
+edge if the anchor and menu do not overlap on that axis. The menu scales from 0.8 to 1 as its opacity
+goes from 0 to 1, reversing on dismissal.
+
 ## Search
 
 `SearchBar.kt`, `SearchBarDefaults`, `AppBarWithSearchImpl`, `FullScreenSearchBarLayout` and

@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Eszköztár kibontása",
   "FloatingToolbarMoreOptions": "További lehetőségek",
   "Loading": "Betöltés",
+  "MenuCollapsed": "Összecsukva",
+  "MenuExpanded": "Kibontva",
   "NavigationMenu": "Navigációs menü",
   "Option": "Lehetőség",
   "PrimaryNavigation": "Navigációs menü",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Váltás görgetési módra",
   "TimePickerToggleTouch": "Váltás óra módra",
   "TimeScrollDialogTitle": "Időpont kiválasztása",
+  "ToggleDropdownMenu": "Legördülő menü átváltása",
   "Toolbar": "Eszköztár"
 }

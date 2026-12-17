@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Stækka tækjastiku",
   "FloatingToolbarMoreOptions": "Fleiri valkostir",
   "Loading": "Hleður",
+  "MenuCollapsed": "Minnkað",
+  "MenuExpanded": "Stækkað",
   "NavigationMenu": "Yfirlitsvalmynd",
   "Option": "Valkostur",
   "PrimaryNavigation": "Yfirlitsvalmynd",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Skipta yfir í flettistillingu",
   "TimePickerToggleTouch": "Skipta yfir í klukkustillingu",
   "TimeScrollDialogTitle": "Veldu tíma",
+  "ToggleDropdownMenu": "Velja eða afvelja fellivalmynd",
   "Toolbar": "Tækjastika"
 }

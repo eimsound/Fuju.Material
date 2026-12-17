@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Proširite traku s alatkama",
   "FloatingToolbarMoreOptions": "Još opcija",
   "Loading": "Učitava se",
+  "MenuCollapsed": "Skupljeno je",
+  "MenuExpanded": "Prošireno je",
   "NavigationMenu": "Meni za navigaciju",
   "Option": "Opcija",
   "PrimaryNavigation": "Meni za navigaciju",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Pređi na režim skrolovanja",
   "TimePickerToggleTouch": "Pređite na režim sata",
   "TimeScrollDialogTitle": "Izaberite vreme",
+  "ToggleDropdownMenu": "Prekidač za padajući meni",
   "Toolbar": "Traka sa alatkama"
 }

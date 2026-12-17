@@ -140,6 +140,7 @@ public sealed class MaterialRipple
     private bool _hover;
     private bool _focus;
     private bool _focusShown;
+    private bool _activeDescendant;
 
     /// <summary>Creates a ripple in the content colour, clipped to the full (pill or circle) shape.</summary>
     /// <param name="color">The component's content colour, such as <see cref="MaterialColors.OnPrimary"/>.</param>
@@ -449,6 +450,18 @@ public sealed class MaterialRipple
     /// </summary>
     public Action? InteractionChanged { get; set; }
 
+    // Ours: an editable combo box keeps the editor focused while the user navigates its list.
+    // Its active descendant takes the same indication as an item that owns keyboard focus.
+    internal void FollowActiveDescendant(Func<bool> active) =>
+        Binding<bool>.Start(this, active, static (target, value) =>
+        {
+            var ripple = (MaterialRipple)target;
+            if (ripple._activeDescendant == value)
+                return;
+            ripple._activeDescendant = value;
+            ripple.OnSourceInteractionChanged();
+        });
+
     private void OnSourceInteractionChanged()
     {
         if (_source is not { } source)
@@ -457,7 +470,7 @@ public sealed class MaterialRipple
         if (_managesPress)
             UpdatePress(enabled && source.IsPressed);
         InteractionChanged?.Invoke();
-        bool focus = enabled && FollowsFocus && source.IsFocusVisible;
+        bool focus = enabled && FollowsFocus && (source.IsFocusVisible || _activeDescendant);
         UpdateLayers(enabled && FollowsHover && source.IsHovered, focus);
         UpdateFocusRing(focus);
     }

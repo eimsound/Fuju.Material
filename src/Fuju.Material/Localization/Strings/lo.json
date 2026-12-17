@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "ຂະຫຍາຍແຖບເຄື່ອງມື",
   "FloatingToolbarMoreOptions": "ຕົວເລືອກເພີ່ມເຕີມ",
   "Loading": "ກຳລັງໂຫຼດ",
+  "MenuCollapsed": "ຫຍໍ້ລົງແລ້ວ",
+  "MenuExpanded": "ຂະຫຍາຍແລ້ວ",
   "NavigationMenu": "ເມນູການນຳທາງ",
   "Option": "ຕົວເລືອກ",
   "PrimaryNavigation": "ເມນູການນຳທາງ",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "ປ່ຽນເປັນໂໝດເລື່ອນ",
   "TimePickerToggleTouch": "ສະຫຼັບໄປຫາໂໝດໂມງ",
   "TimeScrollDialogTitle": "ເລືອກເວລາ",
+  "ToggleDropdownMenu": "ສະ​ຫຼັບເມນູແບບເລື່ອນລົງ",
   "Toolbar": "ແຖບເຄື່ອງມື"
 }

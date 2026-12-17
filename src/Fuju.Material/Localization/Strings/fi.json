@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Laajenna työkalupalkki",
   "FloatingToolbarMoreOptions": "Lisää vaihtoehtoja",
   "Loading": "Ladataan",
+  "MenuCollapsed": "Tiivistetty",
+  "MenuExpanded": "Laajennettu",
   "NavigationMenu": "Navigointivalikko",
   "Option": "Vaihtoehto",
   "PrimaryNavigation": "Navigointivalikko",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Vaihda vieritystilaan",
   "TimePickerToggleTouch": "Vaihda kellotilaan",
   "TimeScrollDialogTitle": "Valitse aika",
+  "ToggleDropdownMenu": "Laita avattava valikko päälle",
   "Toolbar": "Työkalupalkki"
 }

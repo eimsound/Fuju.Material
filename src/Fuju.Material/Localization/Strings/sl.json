@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Razširitev orodne vrstice",
   "FloatingToolbarMoreOptions": "Več možnosti",
   "Loading": "Nalaganje",
+  "MenuCollapsed": "Strnjeno",
+  "MenuExpanded": "Razširjeno",
   "NavigationMenu": "Meni za krmarjenje",
   "Option": "Možnost",
   "PrimaryNavigation": "Meni za krmarjenje",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Preklop na način pomikanja",
   "TimePickerToggleTouch": "Preklop na način ure",
   "TimeScrollDialogTitle": "Izbira ure",
+  "ToggleDropdownMenu": "Preklop spustnega menija",
   "Toolbar": "Orodna vrstica"
 }

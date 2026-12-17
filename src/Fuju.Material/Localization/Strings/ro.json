@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Extinde bara de instrumente",
   "FloatingToolbarMoreOptions": "Mai multe opțiuni",
   "Loading": "Se încarcă",
+  "MenuCollapsed": "Restrâns",
+  "MenuExpanded": "Extins",
   "NavigationMenu": "Meniu de navigare",
   "Option": "Opțiune",
   "PrimaryNavigation": "Meniu de navigare",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Comută la modul de derulare",
   "TimePickerToggleTouch": "Treci la modul ceas",
   "TimeScrollDialogTitle": "Selectează ora",
+  "ToggleDropdownMenu": "Comută meniul drop-down",
   "Toolbar": "Bară de instrumente"
 }

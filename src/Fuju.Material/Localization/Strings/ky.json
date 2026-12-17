@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Куралдар тилкесин жайып көрсөтүү",
   "FloatingToolbarMoreOptions": "Дагы параметрлер",
   "Loading": "Жүктөлүүдө",
+  "MenuCollapsed": "Жыйыштырылды",
+  "MenuExpanded": "Жайылып көрсөтүлдү",
   "NavigationMenu": "Чабыттоо менюсу",
   "Option": "Тандоо",
   "PrimaryNavigation": "Чабыттоо менюсу",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Сыдыруу режимине которулуу",
   "TimePickerToggleTouch": "Саат режимине которулуу",
   "TimeScrollDialogTitle": "Убакыт тандаңыз",
+  "ToggleDropdownMenu": "Түрүлмө менюну өчүрүү/күйгүзүү",
   "Toolbar": "Куралдар тилкеси"
 }

@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Ծավալել գործիքագոտին",
   "FloatingToolbarMoreOptions": "Այլ ընտրանքներ",
   "Loading": "Բեռնում",
+  "MenuCollapsed": "Ծալված է",
+  "MenuExpanded": "Ծավալված է",
   "NavigationMenu": "Նավիգացիայի ընտրացանկ",
   "Option": "Տարբերակ",
   "PrimaryNavigation": "Նավիգացիայի ընտրացանկ",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Անցնել թերթելու ռեժիմին",
   "TimePickerToggleTouch": "Անցնել ժամացույցի ռեժիմին",
   "TimeScrollDialogTitle": "Ընտրեք ժամը",
+  "ToggleDropdownMenu": "Բացել/փակել իջնող ցանկը",
   "Toolbar": "Գործիքագոտի"
 }

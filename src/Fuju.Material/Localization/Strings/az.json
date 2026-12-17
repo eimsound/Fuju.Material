@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Alətlər panelini genişləndirin",
   "FloatingToolbarMoreOptions": "Digər seçimlər",
   "Loading": "Yüklənir",
+  "MenuCollapsed": "Yığcamlaşdırılıb",
+  "MenuExpanded": "Genişləndirilb",
   "NavigationMenu": "Naviqasiya menyusu",
   "Option": "Seçim",
   "PrimaryNavigation": "Naviqasiya menyusu",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Sürüşdürmə rejiminə keçin",
   "TimePickerToggleTouch": "Saat rejiminə keçin",
   "TimeScrollDialogTitle": "Vaxt seçin",
+  "ToggleDropdownMenu": "Aşağı açılan menyunu aktiv/deaktiv edin",
   "Toolbar": "Alətlər paneli"
 }

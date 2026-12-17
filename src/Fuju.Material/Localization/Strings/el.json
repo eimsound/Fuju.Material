@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Ανάπτυξη γραμμής εργαλείων",
   "FloatingToolbarMoreOptions": "Περισσότερες επιλογές",
   "Loading": "Φόρτωση",
+  "MenuCollapsed": "Συμπτυγμένο",
+  "MenuExpanded": "Αναπτυγμένο",
   "NavigationMenu": "Μενού πλοήγησης",
   "Option": "Επιλογή",
   "PrimaryNavigation": "Μενού πλοήγησης",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Εναλλαγή σε λειτουργία κύλισης",
   "TimePickerToggleTouch": "Εναλλαγή στη λειτουργία ρολογιού",
   "TimeScrollDialogTitle": "Επιλογή ώρας",
+  "ToggleDropdownMenu": "Εναλλαγή αναπτυσσόμενου μενού",
   "Toolbar": "Γραμμή εργαλείων"
 }

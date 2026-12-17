@@ -11,7 +11,9 @@ Source: <https://github.com/androidx/androidx/tree/androidx-main/compose/materia
 
 The Material 3 colour roles, type scale, shape and elevation levels, motion, state-layer opacities, ripple geometry and
 focus ring in this package are transcribed from the Compose Material 3 design-token and ripple sources. See
-`MaterialTokens.md` for the relevant files.
+`MaterialTokens.md` for the relevant files. The menu pivot and exposed dropdown layout, matching and
+interaction adapt `Menu.kt`, `ExposedDropdownMenu.kt` and `ExposedDropdownMenuSamples.kt`, copyright
+The Android Open Source Project, licensed under the Apache License 2.0.
 
 ## Localised control text
 

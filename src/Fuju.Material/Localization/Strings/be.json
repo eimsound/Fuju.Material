@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Разгарнуць панэль інструментаў",
   "FloatingToolbarMoreOptions": "Дадатковыя параметры",
   "Loading": "Ідзе загрузка",
+  "MenuCollapsed": "Згорнута",
+  "MenuExpanded": "Разгорнута",
   "NavigationMenu": "Меню навігацыі",
   "Option": "Варыянт",
   "PrimaryNavigation": "Меню навігацыі",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Пераключыцца ў рэжым гартання",
   "TimePickerToggleTouch": "Пераключыцца ў рэжым гадзінніка",
   "TimeScrollDialogTitle": "Выбар часу",
+  "ToggleDropdownMenu": "Уключыць (выключыць) выпадное меню",
   "Toolbar": "Панэль інструментаў"
 }

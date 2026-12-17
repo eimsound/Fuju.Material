@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "টুলবাৰ বিস্তাৰ কৰক",
   "FloatingToolbarMoreOptions": "অধিক বিকল্প",
   "Loading": "ল’ড হৈ আছে",
+  "MenuCollapsed": "সংকোচন কৰা আছে",
+  "MenuExpanded": "বিস্তাৰ কৰা আছে",
   "NavigationMenu": "নেভিগেশ্বন মেনু",
   "Option": "বিকল্প",
   "PrimaryNavigation": "নেভিগেশ্বন মেনু",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "স্ক্ৰ’ল ম’ডলৈ সলনি কৰক",
   "TimePickerToggleTouch": "ঘড়ী ম’ডলৈ সলনি কৰক",
   "TimeScrollDialogTitle": "সময় বাছনি কৰক",
+  "ToggleDropdownMenu": "ড্ৰপডাউন মেনু ট’গল কৰক",
   "Toolbar": "টুলবাৰ"
 }

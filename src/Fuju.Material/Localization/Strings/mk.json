@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Прошири го алатникот",
   "FloatingToolbarMoreOptions": "Повеќе опции",
   "Loading": "Се вчитува",
+  "MenuCollapsed": "Собрано",
+  "MenuExpanded": "Проширено",
   "NavigationMenu": "Мени за навигација",
   "Option": "Опција",
   "PrimaryNavigation": "Мени за навигација",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Смени на „Режим за лизгање“",
   "TimePickerToggleTouch": "Префрли на „Режим за внесување на часовникот“",
   "TimeScrollDialogTitle": "Изберете време",
+  "ToggleDropdownMenu": "Вклучување/исклучување паѓачко мени",
   "Toolbar": "Лента со алатки"
 }

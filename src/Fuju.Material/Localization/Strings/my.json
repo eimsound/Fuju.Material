@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "ကိရိယာဘား ချဲ့ရန်",
   "FloatingToolbarMoreOptions": "နောက်ထပ် ရွေးစရာများ",
   "Loading": "ဖွင့်နေသည်",
+  "MenuCollapsed": "ချုံ့ထားသည်",
+  "MenuExpanded": "ချဲ့ထားသည်",
   "NavigationMenu": "လမ်းညွှန် မီနူး",
   "Option": "ရွေးစရာ",
   "PrimaryNavigation": "လမ်းညွှန် မီနူး",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "လှိမ့်မုဒ်သို့ ပြောင်းရန်",
   "TimePickerToggleTouch": "နာရီမုဒ်သို့ ပြောင်းရန်",
   "TimeScrollDialogTitle": "အချိန်ရွေးရန်",
+  "ToggleDropdownMenu": "ဆွဲချမီနူးကို ပြောင်းရန်",
   "Toolbar": "တူးလ်ဘား"
 }

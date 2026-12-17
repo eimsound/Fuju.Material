@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Rozbalit lištu",
   "FloatingToolbarMoreOptions": "Další možnosti",
   "Loading": "Načítání",
+  "MenuCollapsed": "Sbaleno",
+  "MenuExpanded": "Rozbaleno",
   "NavigationMenu": "Navigační nabídka",
   "Option": "Možnost",
   "PrimaryNavigation": "Navigační nabídka",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Přepnout na režim posouvání",
   "TimePickerToggleTouch": "Přepnout na režim hodin",
   "TimeScrollDialogTitle": "Vyberte čas",
+  "ToggleDropdownMenu": "Přepnout rozbalovací nabídku",
   "Toolbar": "Panel nástrojů"
 }

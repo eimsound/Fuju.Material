@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Kembangkan bar alat",
   "FloatingToolbarMoreOptions": "Lagi pilihan",
   "Loading": "Memuatkan",
+  "MenuCollapsed": "Dikuncupkan",
+  "MenuExpanded": "Dikembangkan",
   "NavigationMenu": "Menu navigasi",
   "Option": "Pilihan",
   "PrimaryNavigation": "Menu navigasi",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Beralih kepada mod tatal",
   "TimePickerToggleTouch": "Beralih kepada mod jam",
   "TimeScrollDialogTitle": "Pilih Masa",
+  "ToggleDropdownMenu": "Togol menu lungsur",
   "Toolbar": "Bar alat"
 }

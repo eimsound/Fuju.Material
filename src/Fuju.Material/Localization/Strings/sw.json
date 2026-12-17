@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Panua upau wa vidhibiti",
   "FloatingToolbarMoreOptions": "Chaguo zaidi",
   "Loading": "Inapakia",
+  "MenuCollapsed": "Imekunjwa",
+  "MenuExpanded": "Imepanuliwa",
   "NavigationMenu": "Menyu ya kusogeza",
   "Option": "Chaguo",
   "PrimaryNavigation": "Menyu ya kusogeza",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Badilisha utumie hali ya kusogeza",
   "TimePickerToggleTouch": "Badilisha utumie hali ya saa",
   "TimeScrollDialogTitle": "Teua Muda",
+  "ToggleDropdownMenu": "Badilisha hali ya menyu kunjuzi",
   "Toolbar": "Upau wa vidhibiti"
 }

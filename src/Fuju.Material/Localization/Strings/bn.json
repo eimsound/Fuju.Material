@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "টুলবার বড় করুন",
   "FloatingToolbarMoreOptions": "আরও বিকল্প",
   "Loading": "লোড হচ্ছে",
+  "MenuCollapsed": "আড়াল করা হয়েছে",
+  "MenuExpanded": "বড় করা হয়েছে",
   "NavigationMenu": "নেভিগেশন মেনু",
   "Option": "বিকল্প",
   "PrimaryNavigation": "নেভিগেশন মেনু",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "স্ক্রল মোডে পাল্টান",
   "TimePickerToggleTouch": "ঘড়ি মোডে পাল্টান",
   "TimeScrollDialogTitle": "সময় বেছে নিন",
+  "ToggleDropdownMenu": "ড্রপডাউন মেনু টগল করুন",
   "Toolbar": "টুলবার"
 }

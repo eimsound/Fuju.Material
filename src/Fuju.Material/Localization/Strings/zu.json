@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Nweba ibha yamathuluzi",
   "FloatingToolbarMoreOptions": "Okungakhethwa kukho okuningi",
   "Loading": "Iyalayisha",
+  "MenuCollapsed": "Kugoqiwe",
+  "MenuExpanded": "Kunwetshiwe",
   "NavigationMenu": "Imenyu yokuzulazula",
   "Option": "Inketho",
   "PrimaryNavigation": "Imenyu yokuzulazula",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Shintshela kumodi yokuskrola",
   "TimePickerToggleTouch": "Shintshela kumodi yewashi",
   "TimeScrollDialogTitle": "Khetha Isikhathi",
+  "ToggleDropdownMenu": "Guqula imenyu yokwehlayo",
   "Toolbar": "Ibha yamathuluzi"
 }

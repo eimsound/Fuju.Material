@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "የመሣሪያ አሞሌን ዘርጋ",
   "FloatingToolbarMoreOptions": "ተጨማሪ አማራጮች",
   "Loading": "በመጫን ላይ",
+  "MenuCollapsed": "ተሰብስቧል",
+  "MenuExpanded": "ተዘርግቷል",
   "NavigationMenu": "የዳሰሳ ምናሌ",
   "Option": "አማራጭ",
   "PrimaryNavigation": "የዳሰሳ ምናሌ",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "ወደ ሸብልል ሁነታ ቀይር",
   "TimePickerToggleTouch": "ወደ የሰዓት ሁነታ ቀይር",
   "TimeScrollDialogTitle": "ጊዜ ምረጥ",
+  "ToggleDropdownMenu": "ተቆልቋይ ምናሌ ይቀያይሩ",
   "Toolbar": "የመሣሪያ አሞሌ"
 }

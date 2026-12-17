@@ -9,8 +9,8 @@ using static Fuju.UI;
 namespace Fuju.Material;
 
 /// <summary>
-/// A Material 3 exposed dropdown: a read-only text field that shows the selected option and opens a menu of the others
-/// below it.
+/// The read-only Material 3 exposed dropdown shows the selected option in its field. For a field
+/// that filters its options as the user types, see <see cref="MaterialEditableDropdownMenuNode"/>.
 /// </summary>
 /// <remarks>
 /// The field is the anchor, so the menu keeps the field's focus, arrow-key movement, type-ahead, Escape and outside
@@ -22,8 +22,7 @@ namespace Fuju.Material;
 /// </remarks>
 /// <example>
 /// <code>
-/// MaterialExposedDropdownMenu.Outlined(() =&gt; Index, i =&gt; Index = i, ["Daily", "Weekly", "Monthly"])
-///     .Label("Repeat");
+/// MaterialUI.OutlinedExposedDropdownMenu(() =&gt; Index, i =&gt; Index = i, ["Daily", "Weekly", "Monthly"], "Repeat");
 /// </code>
 /// </example>
 public static class MaterialExposedDropdownMenu
@@ -90,8 +89,6 @@ public static class MaterialExposedDropdownMenu
             Entries(selectedIndex, onSelected, options, anchor!), MaterialMenuKind.ExposedDropdown));
         if (MenuBehaviour.Of(anchor)?.Popup is { } popup)
             MaterialMenuStyles.MatchAnchorWidth(popup);
-        // The read-only editor inside the field is the control assistive technology uses: it already carries the selected
-        // option as its value, so the combo-box role and the name go there and the field stays its shell.
         // One control to assistive technology: the field is the combo box, and its value is the selected option. A
         // describe action is not tracked, so the value comes from a behaviour, whose Describe is read again when the
         // state it read changes — which is what keeps the value fresh after a selection.

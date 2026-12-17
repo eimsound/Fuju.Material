@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "ხელსაწყოთა ზოლის გაფართოება",
   "FloatingToolbarMoreOptions": "სხვა ვარიანტები",
   "Loading": "იტვირთება",
+  "MenuCollapsed": "ჩაკეცილი",
+  "MenuExpanded": "გაფართოებული",
   "NavigationMenu": "ნავიგაციის მენიუ",
   "Option": "ვარიანტი",
   "PrimaryNavigation": "ნავიგაციის მენიუ",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "გადაადგილების რეჟიმზე გადართვა",
   "TimePickerToggleTouch": "საათის რეჟიმზე გადართვა",
   "TimeScrollDialogTitle": "აირჩიეთ დრო",
+  "ToggleDropdownMenu": "გადართეთ ჩამოსაშლელი მენიუ",
   "Toolbar": "ხელსაწყოთა ზოლი"
 }

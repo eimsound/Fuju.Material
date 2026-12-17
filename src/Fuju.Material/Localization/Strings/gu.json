@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "ટૂલબાર મોટો કરો",
   "FloatingToolbarMoreOptions": "વધુ વિકલ્પો",
   "Loading": "લોડ કરી રહ્યાં છીએ",
+  "MenuCollapsed": "નાની કરેલી",
+  "MenuExpanded": "મોટી કરેલી",
   "NavigationMenu": "નૅવિગેશન મેનૂ",
   "Option": "વિકલ્પ",
   "PrimaryNavigation": "નૅવિગેશન મેનૂ",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "સ્ક્રોલ મોડ પર સ્વિચ કરો",
   "TimePickerToggleTouch": "ઘડિયાળના મોડ પર સ્વિચ કરો",
   "TimeScrollDialogTitle": "સમય પસંદ કરો",
+  "ToggleDropdownMenu": "ડ્રૉપડાઉન મેનૂ ટૉગલ કરો",
   "Toolbar": "ટૂલબાર"
 }

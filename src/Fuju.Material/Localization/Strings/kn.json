@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "ಟೂಲ್‌ಬಾರ್ ಅನ್ನು ವಿಸ್ತರಿಸಿ",
   "FloatingToolbarMoreOptions": "ಇನ್ನಷ್ಟು ಆಯ್ಕೆಗಳು",
   "Loading": "ಲೋಡ್ ಆಗುತ್ತಿದೆ",
+  "MenuCollapsed": "ಕುಗ್ಗಿಸಲಾಗಿದೆ",
+  "MenuExpanded": "ವಿಸ್ತರಿಸಲಾಗಿದೆ",
   "NavigationMenu": "ನ್ಯಾವಿಗೇಶನ್‌ ಮೆನು",
   "Option": "ಆಯ್ಕೆ",
   "PrimaryNavigation": "ನ್ಯಾವಿಗೇಶನ್‌ ಮೆನು",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "ಸ್ಕ್ರಾಲ್ ಮೋಡ್‌ಗೆ ಬದಲಿಸಿ",
   "TimePickerToggleTouch": "ಗಡಿಯಾರ ಮೋಡ್‌ಗೆ ಬದಲಿಸಿ",
   "TimeScrollDialogTitle": "ಸಮಯವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+  "ToggleDropdownMenu": "ಡ್ರಾಪ್‌ಡೌನ್ ಮೆನುವನ್ನು ಟಾಗಲ್ ಮಾಡಿ",
   "Toolbar": "ಟೂಲ್‌ಬಾರ್"
 }

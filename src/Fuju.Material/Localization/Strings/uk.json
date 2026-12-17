@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Розгорнути панель інструментів",
   "FloatingToolbarMoreOptions": "Інші опції",
   "Loading": "Завантаження",
+  "MenuCollapsed": "Згорнуто",
+  "MenuExpanded": "Розгорнуто",
   "NavigationMenu": "Меню навігації",
   "Option": "Варіант",
   "PrimaryNavigation": "Меню навігації",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Перейти в режим прокручування",
   "TimePickerToggleTouch": "Перейти в режим годинника",
   "TimeScrollDialogTitle": "Виберіть час",
+  "ToggleDropdownMenu": "Згорнути або розгорнути спадне меню",
   "Toolbar": "Панель інструментів"
 }

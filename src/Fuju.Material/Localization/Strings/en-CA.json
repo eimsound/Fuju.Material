@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Expand toolbar",
   "FloatingToolbarMoreOptions": "More options",
   "Loading": "Loading",
+  "MenuCollapsed": "Collapsed",
+  "MenuExpanded": "Expanded",
   "NavigationMenu": "Navigation drawer",
   "Option": "Option",
   "PrimaryNavigation": "Primary navigation",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Switch to scroll mode",
   "TimePickerToggleTouch": "Switch to clock mode",
   "TimeScrollDialogTitle": "Select Time",
+  "ToggleDropdownMenu": "Toggle dropdown menu",
   "Toolbar": "Toolbar"
 }

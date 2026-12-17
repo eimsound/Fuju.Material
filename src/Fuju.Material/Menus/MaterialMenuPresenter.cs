@@ -17,7 +17,7 @@ public class MaterialMenuPresenter : MenuPresenter
 {
     // Source: Menu.kt: DropdownMenuVerticalPadding, MenuListItemContainerHeight, DropdownMenuItemHorizontalPadding,
     // DropdownMenuItemDefaultMinWidth and DropdownMenuItemDefaultMaxWidth.
-    private const float ClassicVerticalPadding = 8;
+    internal const float ClassicVerticalPadding = 8;
     private const float ClassicItemHeight = 48;
     private const float ItemHorizontalPadding = 12;
     private const float ItemMinWidth = 112;
@@ -167,12 +167,25 @@ public class MaterialMenuPresenter : MenuPresenter
         trailing.Gap(ItemHorizontalPadding).AlignItems(Align.Center).MinWidth(ClassicIconBox)
             .Style(MaterialMenuStyles.ClassicIcon);
 
+        Node item = ClassicRow(hasLeading ? leading : null, Label(entry, content?.Supporting),
+            hasTrailing ? trailing : null, exposed);
+        return new MenuFlyoutItemNodes(item, item);
+    }
+
+    internal static Node EditableOption(TextNode label, Func<bool> highlighted)
+    {
+        // Source: ExposedDropdownMenuSamples.kt, EditableExposedDropdownMenuSample uses bodyLarge for a match.
+        label.TextStyle(MaterialTypography.BodyLarge).Wrap();
+        return ClassicRow(null, label, null, exposed: true, highlighted);
+    }
+
+    private static Node ClassicRow(Node? leading, Node label, Node? trailing, bool exposed, Func<bool>? highlighted = null)
+    {
         // Source: Menu.kt DropdownMenuItemContent: the text takes the rest of the row, DropdownMenuItemHorizontalPadding
         // from a leading icon and from a trailing one; sizeIn(minWidth, maxWidth, minHeight) are the widths a menu takes
         // from its items. An exposed dropdown's menu takes its anchor's width instead (exposedDropdownSize), which the
         // items fill, and ExposedDropdownMenuDefaults.ItemContentPadding.
-        var row = new MaterialMenuItemRow(hasLeading ? leading : null, Label(entry, content?.Supporting),
-            hasTrailing ? trailing : null,
+        var row = new MaterialMenuItemRow(leading, label, trailing,
             horizontalPadding: exposed ? ExposedItemHorizontalPadding : ItemHorizontalPadding, verticalPadding: 0,
             leadingGap: ItemHorizontalPadding, trailingGap: ItemHorizontalPadding,
             minWidth: ItemMinWidth, maxWidth: ItemMaxWidth, minHeight: ClassicItemHeight);
@@ -180,8 +193,11 @@ public class MaterialMenuPresenter : MenuPresenter
 
         // Source: Menu.kt DropdownMenuItemContent, clickable(indication = ripple(true)): a bounded ripple in the menu's
         // content colour over the item's rectangle, with the hover and focus state layers the ripple draws.
-        Node item = new MaterialRipple(MaterialColors.OnSurface, MaterialCorners.None).Wrap(row);
-        return new MenuFlyoutItemNodes(item, item);
+        var ripple = new MaterialRipple(MaterialColors.OnSurface, MaterialCorners.None);
+        Node item = ripple.Wrap(row);
+        if (highlighted is not null)
+            ripple.FollowActiveDescendant(highlighted);
+        return item;
     }
 
     private static MenuFlyoutItemNodes ExpressiveItem(MenuEntry entry, MaterialMenuItemContent content, bool vibrant)

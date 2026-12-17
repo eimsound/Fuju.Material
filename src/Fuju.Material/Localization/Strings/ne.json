@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "टुलबार एक्स्पान्ड गर्नुहोस्",
   "FloatingToolbarMoreOptions": "थप विकल्पहरू",
   "Loading": "लोड हुँदै छ",
+  "MenuCollapsed": "कोल्याप्स गरिएको छ",
+  "MenuExpanded": "एक्स्पान्ड गरिएको छ",
   "NavigationMenu": "नेभिगेसन मेनु",
   "Option": "विकल्प",
   "PrimaryNavigation": "नेभिगेसन मेनु",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "स्क्रोल मोड प्रयोग गर्नुहोस्",
   "TimePickerToggleTouch": "घडी मोड प्रयोग गर्नुहोस्",
   "TimeScrollDialogTitle": "समय चयन गर्नुहोस्",
+  "ToggleDropdownMenu": "ड्रपडाउन मेनु टगल गर्नुहोस्",
   "Toolbar": "उपकरणपट्टी"
 }

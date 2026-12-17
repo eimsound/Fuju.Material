@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "ขยายแถบเครื่องมือ",
   "FloatingToolbarMoreOptions": "ตัวเลือกเพิ่มเติม",
   "Loading": "กำลังโหลด",
+  "MenuCollapsed": "ยุบแล้ว",
+  "MenuExpanded": "ขยายแล้ว",
   "NavigationMenu": "เมนูการนำทาง",
   "Option": "ตัวเลือก",
   "PrimaryNavigation": "เมนูการนำทาง",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "เปลี่ยนเป็นโหมดเลื่อน",
   "TimePickerToggleTouch": "เปลี่ยนเป็นโหมดนาฬิกา",
   "TimeScrollDialogTitle": "เลือกเวลา",
+  "ToggleDropdownMenu": "เปิด/ปิดเมนูแบบเลื่อนลง",
   "Toolbar": "แถบเครื่องมือ"
 }

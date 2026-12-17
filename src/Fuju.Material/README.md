@@ -71,6 +71,30 @@ and uncontained shape morphing with determinate progress and reduced-motion-awar
 `MaterialFloatingToolbar` names the Compose with-FAB overloads `HorizontalWithFab` and `VerticalWithFab`; Compose does
 not define a separate docked toolbar form. The FAB sits beside the toolbar surface in those variants.
 
+## Exposed dropdowns
+
+`FilledExposedDropdownMenu` and `OutlinedExposedDropdownMenu` take either a selected index for a read-only
+choice or text for an editable field. The `ExposedDropdownMenu` overloads take the field variant first.
+
+```csharp
+var destination = new Signal<string>("");
+var menu = MaterialUI.OutlinedExposedDropdownMenu(
+    () => destination.Value, text => destination.Value = text,
+    ["Berlin", "Montréal", "Mountain View", "Oslo"], "Destination");
+menu.Field.Placeholder("Start typing a city");
+```
+
+Type `mt` to see Montréal and Mountain View with the matching letters underlined. Supply
+`matches: (option, query) => option.StartsWith(query, StringComparison.OrdinalIgnoreCase)` for a
+prefix filter without underlining. A `StateList<string>` can fill or change while the menu is open.
+The optional `onSelected` callback receives the index in the original list after the field writes the
+chosen text. A draft that matches nothing stays editable.
+
+Use Up or Down to move through matches, Enter to choose and Escape to keep the draft. Enter also
+opens a closed menu. A first Tab in an open menu with no highlighted option moves to the first
+match. Another Tab leaves the field. A program can use `menu.Open()`, `menu.Close()`, `menu.IsExpanded`
+and `menu.HighlightedIndex`. The last is the original option index or -1.
+
 ## Search
 
 Pass a `MaterialSearchInput` to `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar` or
@@ -142,7 +166,7 @@ so two windows can share a value and show it differently. Read `picker.IsInputVa
 
 For application text use a binding such as `MaterialUI.FilledButton(() => AppText.Save, Save)`. A message
 in the application's table named `Fuju.Material.DatePickerTitle` overrides just the calendar title. An explicit
-control label takes priority. The package ships 85 language and region tables with 85 entries each, including
+control label takes priority. The package ships 85 language and region tables with 88 entries each, including
 the English base. Set `FujuControlLanguages` in the application to keep a smaller set in a trimmed publication.
 See [Fuju's localisation guide](https://github.com/eimsound/Fuju/blob/main/docs/guide/localisation.md).
 
@@ -215,10 +239,16 @@ build the secure field: the text is drawn as bullets, it is a password to assist
 reveal button shows it while held — a desktop adaptation, since this package cannot reach the core editor's reveal
 state.
 
-`MaterialExposedDropdownMenu` is the select form: a read-only field whose value is the chosen option, opening the
-core flyout as radio rows. Search uses one single-line editor that moves into the expanded view.
+The read-only exposed dropdown uses the core flyout with radio items. The editable form follows
+Compose's `EditableExposedDropdownMenuSample` for matching and selection. It keeps keyboard focus on
+the editor during navigation and reports the highlighted option as its active descendant. The trailing
+arrow has its own accessible action and turns on a spring. The reference rotates it at once. A match
+compares whole Unicode scalars to keep a surrogate pair in one text span.
+
+Search uses one single-line editor that moves into the expanded view.
 Automatic expansion waits for a composing input method to commit. The field and results avoid the window's
-unsafe edges and the software keyboard. A docked view near an edge moves just enough to fit its contents
+unsafe edges and the software keyboard. In a custom title bar, the full-screen header also leaves room
+for the system's window buttons. A docked view near an edge moves just enough to fit its contents
 on screen. Its dropdown fades and slides in, and the clear button edits the query without dismissing it.
 
 Button groups lay the supplied actions out inline;

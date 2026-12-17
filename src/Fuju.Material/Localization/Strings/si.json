@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "මෙවලම් තීරුව පුළුල් කරන්න",
   "FloatingToolbarMoreOptions": "තවත් විකල්ප",
   "Loading": "පූරණය වේ",
+  "MenuCollapsed": "හකුළන ලදි",
+  "MenuExpanded": "දිග හරින ලදි",
   "NavigationMenu": "සංචාලන මෙනුව",
   "Option": "විකල්පය",
   "PrimaryNavigation": "සංචාලන මෙනුව",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "අනුචලන ප්‍රකාරයට මාරු වන්න",
   "TimePickerToggleTouch": "ඔරලෝසු ප්‍රකාරයට මාරු වන්න",
   "TimeScrollDialogTitle": "වේලාව තෝරන්න",
+  "ToggleDropdownMenu": "පතන මෙනුව ටොගල් කරන්න",
   "Toolbar": "මෙවලම් තීරුව"
 }

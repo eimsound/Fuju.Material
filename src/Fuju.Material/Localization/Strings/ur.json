@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "ٹول بار کو پھیلائیں",
   "FloatingToolbarMoreOptions": "مزید اختیارات",
   "Loading": "لوڈ ہو رہا ہے",
+  "MenuCollapsed": "سکیڑا گیا",
+  "MenuExpanded": "پھیلایا گیا",
   "NavigationMenu": "نیویگیشن مینیو",
   "Option": "اختیار",
   "PrimaryNavigation": "نیویگیشن مینیو",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "اسکرول وضع پر سوئچ کریں",
   "TimePickerToggleTouch": "گھڑی موڈ پر سوئچ کریں",
   "TimeScrollDialogTitle": "وقت منتخب کریں",
+  "ToggleDropdownMenu": "ڈراپ ڈاؤن مینیو کو ٹوگل کریں",
   "Toolbar": "ٹول بار"
 }

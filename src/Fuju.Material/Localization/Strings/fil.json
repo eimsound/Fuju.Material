@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "I-expand ang toolbar",
   "FloatingToolbarMoreOptions": "Higit pang opsyon",
   "Loading": "Naglo-load",
+  "MenuCollapsed": "Naka-collapse",
+  "MenuExpanded": "Naka-expand",
   "NavigationMenu": "Menu ng navigation",
   "Option": "Opsyon",
   "PrimaryNavigation": "Menu ng navigation",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Lumipat sa scroll mode",
   "TimePickerToggleTouch": "Lumipat sa clock mode",
   "TimeScrollDialogTitle": "Pumili ng Oras",
+  "ToggleDropdownMenu": "I-toggle ang dropdown menu",
   "Toolbar": "Toolbar"
 }

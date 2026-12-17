@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Araç çubuğunu genişlet",
   "FloatingToolbarMoreOptions": "Diğer seçenekler",
   "Loading": "Yükleniyor",
+  "MenuCollapsed": "Daraltıldı",
+  "MenuExpanded": "Genişletildi",
   "NavigationMenu": "Gezinme menüsü",
   "Option": "Seçenek",
   "PrimaryNavigation": "Gezinme menüsü",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Kaydırma moduna geç",
   "TimePickerToggleTouch": "Saat moduna geç",
   "TimeScrollDialogTitle": "Saat Seçin",
+  "ToggleDropdownMenu": "Açılır menüyü açın/kapatın",
   "Toolbar": "Araç çubuğu"
 }

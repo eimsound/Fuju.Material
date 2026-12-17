@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Mở rộng thanh công cụ",
   "FloatingToolbarMoreOptions": "Lựa chọn khác",
   "Loading": "Đang tải",
+  "MenuCollapsed": "Đã thu gọn",
+  "MenuExpanded": "Đã mở rộng",
   "NavigationMenu": "Trình đơn điều hướng",
   "Option": "Tuỳ chọn",
   "PrimaryNavigation": "Trình đơn điều hướng",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Chuyển sang chế độ cuộn",
   "TimePickerToggleTouch": "Chuyển sang chế độ đồng hồ",
   "TimeScrollDialogTitle": "Chọn thời gian",
+  "ToggleDropdownMenu": "Bật/tắt trình đơn thả xuống",
   "Toolbar": "Thanh công cụ"
 }

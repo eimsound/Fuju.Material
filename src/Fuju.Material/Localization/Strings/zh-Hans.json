@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "展开工具栏",
   "FloatingToolbarMoreOptions": "更多选项",
   "Loading": "正在加载",
+  "MenuCollapsed": "已收起",
+  "MenuExpanded": "已展开",
   "NavigationMenu": "导航菜单",
   "Option": "选项",
   "PrimaryNavigation": "导航菜单",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "切换到滚动模式",
   "TimePickerToggleTouch": "切换到时钟模式",
   "TimeScrollDialogTitle": "选择时间",
+  "ToggleDropdownMenu": "展开/收起下拉菜单",
   "Toolbar": "工具栏"
 }

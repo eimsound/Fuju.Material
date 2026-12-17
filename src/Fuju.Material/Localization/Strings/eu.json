@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Zabaldu tresna-barra",
   "FloatingToolbarMoreOptions": "Aukera gehiago",
   "Loading": "Kargatzen",
+  "MenuCollapsed": "Tolestuta",
+  "MenuExpanded": "Zabalduta",
   "NavigationMenu": "Nabigazio-menua",
   "Option": "Aukera",
   "PrimaryNavigation": "Nabigazio-menua",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Aldatu gora/behera egiteko modura",
   "TimePickerToggleTouch": "Aldatu erloju modura",
   "TimeScrollDialogTitle": "Hautatu ordua",
+  "ToggleDropdownMenu": "Zabaldu/Tolestu goitibeherako menua",
   "Toolbar": "Tresna-barra"
 }

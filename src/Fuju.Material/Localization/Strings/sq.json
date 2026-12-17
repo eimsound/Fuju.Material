@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Zgjero shiritin e veglave",
   "FloatingToolbarMoreOptions": "Opsione të tjera",
   "Loading": "Po ngarkohet",
+  "MenuCollapsed": "Palosur",
+  "MenuExpanded": "Zgjeruar",
   "NavigationMenu": "Menyja e navigimit",
   "Option": "Opsion",
   "PrimaryNavigation": "Menyja e navigimit",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Kalo në modalitetin e lëvizjes",
   "TimePickerToggleTouch": "Kalo te modaliteti i orës",
   "TimeScrollDialogTitle": "Zgjidh orën",
+  "ToggleDropdownMenu": "Zgjero/palos menynë me lëshim poshtë",
   "Toolbar": "Shiriti i veglave"
 }

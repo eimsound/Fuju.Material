@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Udvid værktøjslinjen",
   "FloatingToolbarMoreOptions": "Flere valgmuligheder",
   "Loading": "Indlæser",
+  "MenuCollapsed": "Skjult",
+  "MenuExpanded": "Udvidet",
   "NavigationMenu": "Navigationsmenu",
   "Option": "Valgmulighed",
   "PrimaryNavigation": "Navigationsmenu",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Skift til rulletilstand",
   "TimePickerToggleTouch": "Skift til urtilstand",
   "TimeScrollDialogTitle": "Vælg tidspunkt",
+  "ToggleDropdownMenu": "Skift visningen af rullemenuen",
   "Toolbar": "Værktøjslinje"
 }

@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Symbolleiste maximieren",
   "FloatingToolbarMoreOptions": "Weitere Optionen",
   "Loading": "Wird geladen",
+  "MenuCollapsed": "Minimiert",
+  "MenuExpanded": "Maximiert",
   "NavigationMenu": "Navigationsmenü",
   "Option": "Option",
   "PrimaryNavigation": "Navigationsmenü",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "In den Scrollmodus wechseln",
   "TimePickerToggleTouch": "In den Uhrmodus wechseln",
   "TimeScrollDialogTitle": "Uhrzeit auswählen",
+  "ToggleDropdownMenu": "Drop-down-Menü maximieren/minimieren",
   "Toolbar": "Symbolleiste"
 }

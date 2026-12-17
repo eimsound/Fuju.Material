@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "ពង្រីករបារឧបករណ៍",
   "FloatingToolbarMoreOptions": "ជម្រើស​ច្រើនទៀត",
   "Loading": "កំពុងផ្ទុក",
+  "MenuCollapsed": "បាន​បង្រួម",
+  "MenuExpanded": "បាន​ពង្រីក",
   "NavigationMenu": "ម៉ឺនុយរុករក",
   "Option": "ជម្រើស",
   "PrimaryNavigation": "ម៉ឺនុយរុករក",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "ប្ដូរទៅមុខងាររំកិល",
   "TimePickerToggleTouch": "ប្ដូរទៅ​មុខងារនាឡិកា",
   "TimeScrollDialogTitle": "ជ្រើសរើស​ពេលវេលា",
+  "ToggleDropdownMenu": "បិទ/បើកម៉ឺនុយ​ធ្លាក់​ចុះ",
   "Toolbar": "របារឧបករណ៍"
 }

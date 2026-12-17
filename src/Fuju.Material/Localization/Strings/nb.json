@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Vis verktøylinjen",
   "FloatingToolbarMoreOptions": "Flere alternativer",
   "Loading": "Laster inn",
+  "MenuCollapsed": "Skjules",
+  "MenuExpanded": "Vises",
   "NavigationMenu": "Navigasjonsmeny",
   "Option": "Alternativ",
   "PrimaryNavigation": "Navigasjonsmeny",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Bytt til rullemodus",
   "TimePickerToggleTouch": "Bytt til klokkemodus",
   "TimeScrollDialogTitle": "Velg et klokkeslett",
+  "ToggleDropdownMenu": "Slå rullegardinmeny av/på",
   "Toolbar": "Verktøylinje"
 }

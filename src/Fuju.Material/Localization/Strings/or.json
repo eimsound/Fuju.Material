@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "ଟୁଲବାରକୁ ବିସ୍ତାର କରନ୍ତୁ",
   "FloatingToolbarMoreOptions": "ଅଧିକ ବିକଳ୍ପ",
   "Loading": "ଲୋଡ ହେଉଛି",
+  "MenuCollapsed": "ସଙ୍କୁଚିତ କରାଯାଇଛି",
+  "MenuExpanded": "ବିସ୍ତାର କରାଯାଇଛି",
   "NavigationMenu": "ନାଭିଗେସନ୍ ମେନୁ",
   "Option": "ବିକଳ୍ପ",
   "PrimaryNavigation": "ନାଭିଗେସନ୍ ମେନୁ",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "ସ୍କ୍ରୋଲ ମୋଡକୁ ସ୍ୱିଚ କରନ୍ତୁ",
   "TimePickerToggleTouch": "ଘଣ୍ଟା ମୋଡକୁ ସ୍ୱିଚ କରନ୍ତୁ",
   "TimeScrollDialogTitle": "ସବୁ ଚୟନ କରନ୍ତୁ",
+  "ToggleDropdownMenu": "ଡ୍ରପଡାଉନ ମେନୁକୁ ଟୋଗଲ କରନ୍ତୁ",
   "Toolbar": "ଟୁଲ୍‌ବାର୍"
 }

@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Проширите траку с алаткама",
   "FloatingToolbarMoreOptions": "Још опција",
   "Loading": "Учитава се",
+  "MenuCollapsed": "Скупљено је",
+  "MenuExpanded": "Проширено је",
   "NavigationMenu": "Мени за навигацију",
   "Option": "Опција",
   "PrimaryNavigation": "Мени за навигацију",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Пређи на режим скроловања",
   "TimePickerToggleTouch": "Пређите на режим сата",
   "TimeScrollDialogTitle": "Изаберите време",
+  "ToggleDropdownMenu": "Прекидач за падајући мени",
   "Toolbar": "Трака са алаткама"
 }

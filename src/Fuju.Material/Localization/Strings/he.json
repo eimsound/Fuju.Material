@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "הרחבת סרגל הכלים",
   "FloatingToolbarMoreOptions": "אפשרויות נוספות",
   "Loading": "בטעינה",
+  "MenuCollapsed": "התפריט הנפתח מכווץ",
+  "MenuExpanded": "התפריט הנפתח מורחב",
   "NavigationMenu": "תפריט הניווט",
   "Option": "אפשרות",
   "PrimaryNavigation": "תפריט הניווט",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "החלפה למצב גלילה",
   "TimePickerToggleTouch": "לעבור למצב שעון?",
   "TimeScrollDialogTitle": "בחירת שעה",
+  "ToggleDropdownMenu": "החלפת המצב של התפריט הנפתח",
   "Toolbar": "סרגל כלים"
 }

@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Werkbalk uitvouwen",
   "FloatingToolbarMoreOptions": "Meer opties",
   "Loading": "Laden",
+  "MenuCollapsed": "Samengevouwen",
+  "MenuExpanded": "Uitgevouwen",
   "NavigationMenu": "Navigatiemenu",
   "Option": "Optie",
   "PrimaryNavigation": "Navigatiemenu",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Wisselen naar scrollmodus",
   "TimePickerToggleTouch": "Overschakelen naar klokmodus",
   "TimeScrollDialogTitle": "Tijd selecteren",
+  "ToggleDropdownMenu": "Dropdownmenu aan-/uitzetten",
   "Toolbar": "Werkbalk"
 }

@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Despregar a barra de ferramentas",
   "FloatingToolbarMoreOptions": "Máis opcións",
   "Loading": "Cargando",
+  "MenuCollapsed": "Contraído",
+  "MenuExpanded": "Despregado",
   "NavigationMenu": "Menú de navegación",
   "Option": "Opción",
   "PrimaryNavigation": "Menú de navegación",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Cambiar ao modo de desprazamento",
   "TimePickerToggleTouch": "Cambiar ao modo de reloxo",
   "TimeScrollDialogTitle": "Selecciona unha hora",
+  "ToggleDropdownMenu": "Activa ou desactiva o menú despregable",
   "Toolbar": "Barra de ferramentas"
 }

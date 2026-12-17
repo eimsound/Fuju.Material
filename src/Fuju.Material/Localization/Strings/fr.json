@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Développer la barre d'outils",
   "FloatingToolbarMoreOptions": "Autres options",
   "Loading": "Chargement",
+  "MenuCollapsed": "Réduit",
+  "MenuExpanded": "Développé",
   "NavigationMenu": "Menu de navigation",
   "Option": "Option",
   "PrimaryNavigation": "Menu de navigation",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Passer en mode défilement",
   "TimePickerToggleTouch": "Passer en mode horloge",
   "TimeScrollDialogTitle": "Sélectionner une heure",
+  "ToggleDropdownMenu": "Activer/désactiver le menu déroulant",
   "Toolbar": "Barre d’outils"
 }

@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Asboblar panelini yoyish",
   "FloatingToolbarMoreOptions": "Yana",
   "Loading": "Yuklanmoqda",
+  "MenuCollapsed": "Yigʻilgan",
+  "MenuExpanded": "Yoyilgan",
   "NavigationMenu": "Navigatsiya menyusi",
   "Option": "Variant",
   "PrimaryNavigation": "Navigatsiya menyusi",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Varaqlash rejimiga almashish",
   "TimePickerToggleTouch": "Soat rejimiga oʻtish",
   "TimeScrollDialogTitle": "Vaqtni tanlang",
+  "ToggleDropdownMenu": "Pastga ochiluvchi menyuni koʻrsatish/yashirish",
   "Toolbar": "Asboblar paneli"
 }

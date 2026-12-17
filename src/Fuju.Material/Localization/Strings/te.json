@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "టూల్‌బార్‌ను విస్తరించండి",
   "FloatingToolbarMoreOptions": "మరిన్ని ఆప్షన్‌లు",
   "Loading": "లోడ్ అవుతోంది",
+  "MenuCollapsed": "కుదించబడింది",
+  "MenuExpanded": "విస్తరించబడింది",
   "NavigationMenu": "నావిగేషన్ మెనూ",
   "Option": "ఎంపిక",
   "PrimaryNavigation": "నావిగేషన్ మెనూ",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "స్క్రోల్ మోడ్‌కు మారండి",
   "TimePickerToggleTouch": "గడియారం మోడ్‌కు మారండి",
   "TimeScrollDialogTitle": "టైమ్‌ను సెలెక్ట్ చేయండి",
+  "ToggleDropdownMenu": "డ్రాప్‌డౌన్ మెనూను టోగుల్ చేయండి",
   "Toolbar": "టూల్‌బార్"
 }

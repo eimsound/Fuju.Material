@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Разгъване на лентата с инструменти",
   "FloatingToolbarMoreOptions": "Още опции",
   "Loading": "Зарежда се",
+  "MenuCollapsed": "Свито",
+  "MenuExpanded": "Разгънато",
   "NavigationMenu": "Меню за навигация",
   "Option": "Опция",
   "PrimaryNavigation": "Меню за навигация",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Превключване към режима за превъртане",
   "TimePickerToggleTouch": "Превключване към режима за часовник",
   "TimeScrollDialogTitle": "Избиране на час",
+  "ToggleDropdownMenu": "Превключване на падащото меню",
   "Toolbar": "Лента с инструменти"
 }

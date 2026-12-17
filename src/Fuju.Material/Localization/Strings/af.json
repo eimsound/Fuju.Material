@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Vou nutsbalk uit",
   "FloatingToolbarMoreOptions": "Meer opsies",
   "Loading": "Laai tans",
+  "MenuCollapsed": "Ingevou",
+  "MenuExpanded": "Uitgevou",
   "NavigationMenu": "Navigasiekieslys",
   "Option": "Opsie",
   "PrimaryNavigation": "Navigasiekieslys",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Skakel oor na rolleesmodus",
   "TimePickerToggleTouch": "Skakel oor na horlosiemodus",
   "TimeScrollDialogTitle": "Kies tyd",
+  "ToggleDropdownMenu": "Wissel aftrekkieslys",
   "Toolbar": "Nutsbalk"
 }

@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Išskleisti įrankių juostą",
   "FloatingToolbarMoreOptions": "Daugiau parinkčių",
   "Loading": "Įkeliama",
+  "MenuCollapsed": "Sutraukta",
+  "MenuExpanded": "Išskleista",
   "NavigationMenu": "Naršymo meniu",
   "Option": "Parinktis",
   "PrimaryNavigation": "Naršymo meniu",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Perjungti į slinkimo režimą",
   "TimePickerToggleTouch": "Perjungti į laikrodžio režimą",
   "TimeScrollDialogTitle": "Pasirinkite laiką",
+  "ToggleDropdownMenu": "Perjungti išskleidžiamąjį meniu",
   "Toolbar": "Įrankių juosta"
 }

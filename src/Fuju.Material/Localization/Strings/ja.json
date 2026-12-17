@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "ツールバーを開きます",
   "FloatingToolbarMoreOptions": "その他のオプション",
   "Loading": "読み込んでいます",
+  "MenuCollapsed": "閉じています",
+  "MenuExpanded": "開いています",
   "NavigationMenu": "ナビゲーションメニュー",
   "Option": "選択肢",
   "PrimaryNavigation": "ナビゲーションメニュー",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "スクロール モードに切り替え",
   "TimePickerToggleTouch": "時計モードに切り替える",
   "TimeScrollDialogTitle": "時間の選択",
+  "ToggleDropdownMenu": "プルダウン メニューを切り替えます",
   "Toolbar": "ツールバー"
 }

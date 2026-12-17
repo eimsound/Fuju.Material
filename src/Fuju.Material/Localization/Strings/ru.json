@@ -49,6 +49,8 @@
   "FloatingToolbarExpand": "Развернуть панель инструментов",
   "FloatingToolbarMoreOptions": "Ещё",
   "Loading": "Загрузка…",
+  "MenuCollapsed": "Свернуто",
+  "MenuExpanded": "Развернуто",
   "NavigationMenu": "Меню навигации",
   "Option": "Вариант",
   "PrimaryNavigation": "Меню навигации",
@@ -83,5 +85,6 @@
   "TimePickerToggleScroll": "Переключиться в режим прокрутки",
   "TimePickerToggleTouch": "Перейти в режим часов",
   "TimeScrollDialogTitle": "Выберите время",
+  "ToggleDropdownMenu": "Показать или скрыть раскрывающееся меню",
   "Toolbar": "Панель инструментов"
 }
