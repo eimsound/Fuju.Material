@@ -19,9 +19,9 @@ namespace Fuju.Material;
 /// is reset.
 /// </para>
 /// <para>
-/// Ours: Fuju's drag does not report the speed of a release, so the direction is the drag's last movement and the
-/// speed its average over the whole drag; and the row is animated to where it goes on the tween, without the
-/// reference's decay for a fling that would carry it there.
+/// A horizontal drag takes the row. The surrounding scroller or pull-to-refresh box can take a vertical one.
+/// A release at rest settles on the nearest anchor. Fuju reports speed over the pointer's last 150 ms and
+/// the row uses the settle tween for a fling as well.
 /// </para>
 /// <para>
 /// Ours: the reference has no keyboard gesture, and neither has this box; its state is scriptable (<see cref="Reset"/>,
@@ -56,7 +56,12 @@ public sealed class MaterialSwipeToDismissBoxNode : Layout
         Content = content;
         AddChild(content);
         if (gesturesEnabled && (enableStartToEnd || enableEndToStart))
-            this.Draggable(OnDrag);
+        {
+            // Source: SwipeToDismissBox.kt, anchoredDraggable with Orientation.Horizontal.
+            // Ours: the same mouse slop as a sheet leaves a click to the row. Touch still uses the
+            // scroller's minimum pan distance.
+            this.Draggable(OnDrag, threshold: 4, axis: Orientation.Horizontal);
+        }
     }
 
     /// <summary>The box's state: where it is, and where it is heading.</summary>
@@ -148,9 +153,8 @@ public sealed class MaterialSwipeToDismissBoxNode : Layout
             // state.settledValue == SwipeToDismissBoxValue.Settled).
             _dragging = _settled == MaterialSwipeToDismissBoxValue.Settled;
             _dragBase = _offset.Value;
-            _dragStartTicks = WindowHost?.Clock.Now.Ticks ?? 0;
+            _dragStartTicks = e.Timestamp.Ticks;
             _dragDirection = 0;
-            return;
         }
 
         if (!_dragging)
@@ -164,7 +168,8 @@ public sealed class MaterialSwipeToDismissBoxNode : Layout
             return;
         }
 
-        if (e.Phase == DragPhase.Moved)
+        // Ours: a finger has already moved when Fuju hands this row the horizontal drag.
+        if (e.Phase is DragPhase.Started or DragPhase.Moved)
         {
             float width = MathF.Max(1, Bounds.Width);
             float offset = _dragBase + e.Total.X;
@@ -179,12 +184,13 @@ public sealed class MaterialSwipeToDismissBoxNode : Layout
             return;
         }
 
-        // Released. Ours: a drag with no measurable time, a scripted one, counts as moving slower than the threshold.
         _dragging = false;
-        long now = WindowHost?.Clock.Now.Ticks ?? _dragStartTicks;
-        float seconds = (now - _dragStartTicks) / (float)TimeSpan.TicksPerSecond;
-        float speed = seconds > 0.01f ? MathF.Abs(e.Total.X) / seconds : 0;
-        MaterialSwipeToDismissBoxValue target = ComputeTarget(Logical(_offset.Value), _dragDirection, speed);
+        // Source: AnchoredDraggable.kt, computeTarget uses release velocity, including its sign.
+        // Ours: if all events share a timestamp there is no speed estimate. Keep the last direction
+        // and use the positional threshold. A measured stop has no direction.
+        float velocity = Logical(e.Velocity.X);
+        int direction = velocity == 0 && e.Timestamp.Ticks == _dragStartTicks ? _dragDirection : Math.Sign(velocity);
+        MaterialSwipeToDismissBoxValue target = ComputeTarget(Logical(_offset.Value), direction, MathF.Abs(velocity));
         State.SetTarget(target);
         Animate(target);
     }
@@ -267,6 +273,7 @@ public sealed class MaterialSwipeToDismissBoxNode : Layout
     /// <inheritdoc/>
     protected override void OnUnmount()
     {
+        _dragging = false;
         State.TargetChanged -= OnTargetChanged;
         _effect?.Dispose();
         _effect = null;

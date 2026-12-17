@@ -12,6 +12,78 @@ public sealed class MaterialSwipeToDismissBoxTests
     public void Cleanup() => AppTheme.ReducesMotion = null;
 
     [TestMethod]
+    public void AVerticalDragOverADismissibleRowScrollsTheListAndAHorizontalOneDismisses()
+    {
+        // Source: SwipeToDismissBox.kt, anchoredDraggable with Orientation.Horizontal.
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialSwipeToDismissBoxState();
+        var row = MaterialUI.SwipeToDismissBox(state, Stack().Height(100));
+        var list = ScrollView(Column(row, Stack().Height(600)).AlignItems(Align.Stretch));
+        using var ui = UITest.Mount(() => list, new Size(300, 240));
+
+        ui.Window.TouchDown(new Point(50, 90), 1);
+        ui.Window.TouchMove(new Point(52, 30), 1);
+        ui.Window.TouchUp(new Point(52, 30), 1);
+        ui.RunUntilIdle();
+        Assert.AreEqual(60, list.ScrollOffset.Y, 1f);
+        Assert.AreEqual(0, state.Offset, .01f);
+
+        list.ScrollTo(0, 0);
+        ui.RunUntilIdle();
+        ui.Window.TouchDown(new Point(40, 50), 2);
+        ui.Window.TouchMove(new Point(240, 52), 2);
+        Assert.AreEqual(200, state.Offset, .01f, "a single move includes the displacement that started the drag");
+        ui.Window.TouchUp(new Point(240, 52), 2);
+        ui.RunUntilIdle();
+        Assert.AreEqual(0, list.ScrollOffset.Y);
+        Assert.AreEqual(MaterialSwipeToDismissBoxValue.StartToEnd, state.SettledValue);
+    }
+
+    [TestMethod]
+    public void DismissalUsesTheVelocityAtReleaseIncludingAStopOrALateFlick()
+    {
+        // Source: AnchoredDraggable.kt, computeTarget. At rest it chooses the nearest anchor. A fling
+        // past AnchoredDraggableMinFlingVelocity takes the next anchor even short of the threshold.
+        AppTheme.ReducesMotion = true;
+        var state = new MaterialSwipeToDismissBoxState();
+        using var ui = UITest.Mount(() => MaterialUI.SwipeToDismissBox(state, Stack().Height(100)),
+            new Size(300, 100));
+        ui.Window.Down(new Point(40, 40));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(30));
+        ui.Window.Move(new Point(130, 40));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(240));
+        ui.Window.Up(new Point(130, 40));
+        ui.RunUntilIdle();
+        Assert.AreEqual(MaterialSwipeToDismissBoxValue.Settled, state.SettledValue, "held still before release");
+
+        ui.Window.Down(new Point(40, 40));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(480));
+        ui.Window.Move(new Point(45, 40));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(20));
+        ui.Window.Move(new Point(70, 40));
+        ui.Window.Up(new Point(70, 40));
+        ui.RunUntilIdle();
+        Assert.AreEqual(MaterialSwipeToDismissBoxValue.StartToEnd, state.SettledValue, "short, fast final movement");
+    }
+
+    [TestMethod]
+    public void ClickingADismissibleRowStillActivatesIt()
+    {
+        int clicks = 0;
+        var state = new MaterialSwipeToDismissBoxState();
+        var row = MaterialUI.SwipeToDismissBox(state, Stack().Height(64).Clickable(() => clicks++));
+        using var ui = UITest.Mount(() => row, new Size(300, 64));
+
+        ui.Click(row.Content);
+        Assert.AreEqual(1, clicks);
+        ui.Window.TouchDown(new Point(30, 30), 1);
+        ui.Window.TouchUp(new Point(30, 30), 1);
+        ui.RunUntilIdle();
+        Assert.AreEqual(2, clicks);
+        Assert.AreEqual(0, state.Offset);
+    }
+
+    [TestMethod]
     public void ADragPastTheThresholdDismissesTowardsThatSide()
     {
         AppTheme.ReducesMotion = true;
