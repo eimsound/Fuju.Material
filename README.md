@@ -36,6 +36,12 @@ The [search examples](samples/MaterialGallery/SearchPage.cs) use the gallery its
 Use a [MaterialSearchInput](src/Fuju.Material/README.md#search) for a custom hint, icons and affixes.
 The same input works in a page, an app bar, a docked dropdown or a full-screen search.
 
+## Exposed dropdowns
+
+Use the [string overload](src/Fuju.Material/README.md#exposed-dropdowns) to filter options as the user
+types, or the index overload for a read-only selection. Try both on the gallery's
+[Text fields page](samples/MaterialGallery/FieldsPage.cs).
+
 ## Localisation
 
 Built-in labels, input hints and accessible actions follow the language of the containing page. A calendar

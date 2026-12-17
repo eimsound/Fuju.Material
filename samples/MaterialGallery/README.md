@@ -16,6 +16,10 @@ Search for **search bar** to filter the gallery's component pages. Use the filte
 Down and Up to browse matches, and Enter on a result to open its page. Try the contained and docked forms,
 then scroll the list under the search app bar. On **App bars**, the pinned search field changes colour with its row.
 
+Search for **autocomplete** to open **Text fields**. In the editable dropdown type `mt` to see the matching
+letters underlined. Choose a destination, or press Escape to keep the draft. The read-only Repeat field on
+the same page limits the choice to the options in its list.
+
 Search for **time picker** to switch between 12 and 24 hour clock and text input modes. The dialog example edits an isolated draft; Confirm applies it and Cancel discards it.
 
 Search for **date picker** to choose a single date or range, enter dates as text, and try docked and modal pickers. The popup and dialog examples expose commit and cancel behavior.

@@ -14,6 +14,7 @@ namespace MaterialGallery;
 sealed partial class FieldsPage : Component
 {
     private static readonly string[] RepeatOptions = ["Never", "Daily", "Weekly", "Monthly"];
+    [State] private partial string Destination { get; set; } = "";
     [State] private partial string Name { get; set; } = "";
     [State] private partial string Notes { get; set; } = "";
     [State] private partial string Handle { get; set; } = "";
@@ -28,6 +29,12 @@ sealed partial class FieldsPage : Component
         Example("Outlined with adornments",
             MaterialUI.OutlinedTextField("").InputPurpose(TextInputPurpose.Url).Label("Website")
                 .Placeholder("example.com").Prefix("https://").Suffix("↗").Rounded().Tonal().MaxWidth(480)),
+        Example("Editable exposed dropdown",
+            MaterialUI.FilledExposedDropdownMenu(() => Destination, value => Destination = value,
+                ["Amsterdam", "Berlin", "Kyoto", "London", "Melbourne", "Mexico City", "Montréal",
+                 "Mountain View", "Oslo", "Paris", "Singapore", "Tokyo", "Zürich"],
+                "Destination", testId: "fields-editable-dropdown").MaxWidth(480),
+            "Type mt to find Montréal and Mountain View. Use the arrow keys and Enter to choose, or keep your own text."),
         Example("Error message",
             MaterialUI.OutlinedTextField("not-an-email").InputPurpose(TextInputPurpose.Email).Label("Email")
                 .Error("Enter a valid email address").MaxWidth(480)),
