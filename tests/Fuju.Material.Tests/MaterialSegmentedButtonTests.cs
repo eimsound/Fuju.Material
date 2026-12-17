@@ -309,6 +309,30 @@ public sealed class MaterialSegmentedButtonTests
     }
 
     [TestMethod]
+    public void ALongLabelFitsANarrowSegmentAndKeepsItsFullAccessibleName()
+    {
+        const string label = "Expressive loading indicator";
+        foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
+        {
+            var selected = new Signal<int>(1);
+            Node row = MaterialUI.SingleChoiceSegmentedButton(() => selected.Value, value => selected.Value = value,
+                new("Classic"), new(label)).Width(196).Direction(direction);
+            using var ui = UITest.Mount(() => Row(row), new Size(240, 80));
+            Node item = row.Children[1];
+            TextNode text = Find<TextNode>(item, label);
+            Assert.IsTrue(text.IsTrimmed, "a long label must not paint through the neighbouring segment");
+            Assert.AreEqual(label, ui.AccessibleElementOf(item)!.Name);
+            Rect bounds = UITest.BoundsOf(item);
+            Rect caption = UITest.BoundsOf(text);
+            Assert.IsTrue(caption.X >= bounds.X && caption.Right <= bounds.Right);
+            selected.Value = 0;
+            ui.RunAnimations();
+            Assert.IsTrue(text.IsTrimmed);
+            Assert.AreEqual(label, ui.AccessibleElementOf(item)!.Name);
+        }
+    }
+
+    [TestMethod]
     public void SegmentsShareAGivenWidthEqually()
     {
         Node group = MaterialUI.SingleChoiceSegmentedButton(() => 0, _ => { },

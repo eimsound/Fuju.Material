@@ -268,6 +268,9 @@ on screen. Its dropdown fades and slides in, and the clear button edits the quer
 Button groups lay the supplied actions out inline;
 `StandardWithOverflow` places the actions that do not fit behind a trailing menu trigger. Flexible app bars move the same title node between the expanded and compact rows.
 
+A segmented button row keeps equal widths when space is tight. Each segment ellipsises its label on
+one line and keeps the full accessible name.
+
 A swipe-to-dismiss row follows horizontal drags. The release uses Fuju's pointer velocity over the last
 150 ms. A row released at rest goes to the nearest anchor. When all events have the same timestamp, the
 last direction and positional threshold decide. The row settles on the snap tween even after a fling.

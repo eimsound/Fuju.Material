@@ -56,7 +56,9 @@ public static class MaterialSegmentedButton
             Func<bool> selected = multiChoice ? () => selectedIndices!().Contains(index) : () => selectedIndex() == index;
 
             Node content = new SegmentContent(item, selected);
-            RowLayout visualContent = Row(content).AlignItems(Align.Center).Justify(Justify.Center)
+            // Ours: Row measures a fixed child unconstrained along its main axis. Give the label
+            // and glyph the remaining width after padding so a long label can ellipsise.
+            RowLayout visualContent = Row(content.Grow()).AlignItems(Align.Center).Justify(Justify.Center)
                 .Padding(new Fuju.Insets(HorizontalInset, 0)).MinWidth(MinimumWidth).MinHeight(Height);
 
             var target = new SegmentTarget();
@@ -216,7 +218,9 @@ public static class MaterialSegmentedButton
             _target = selected() ? 1 : 0;
             _glyphOpacity = new(_target);
             _glyphScale = new(_target);
-            _label = Text(item.Label).TextStyle(MaterialTypography.LabelLarge);
+            // Ours: a bounded row can give a segment less than its natural width. Keep the full
+            // accessible name on the target and the visible text inside its share of the row.
+            _label = Text(item.Label).TextStyle(MaterialTypography.LabelLarge).MaxLines(1);
             VectorPath activePath = item.SelectedIcon ?? Glyphs.Checkmark;
             _active = Icon(activePath).Width(IconSize).Height(IconSize).AccessibilityHidden()
                 .TestId("segmented-active-glyph").Opacity(_glyphOpacity);
