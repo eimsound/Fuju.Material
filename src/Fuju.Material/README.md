@@ -71,6 +71,40 @@ and uncontained shape morphing with determinate progress and reduced-motion-awar
 `MaterialFloatingToolbar` names the Compose with-FAB overloads `HorizontalWithFab` and `VerticalWithFab`; Compose does
 not define a separate docked toolbar form. The FAB sits beside the toolbar surface in those variants.
 
+## Search
+
+Pass a `MaterialSearchInput` to `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar` or
+`FullScreenSearch` to supply a hint, icon buttons, a prefix or a suffix. The shorter calls taking a query
+and a change handler are still available. Results are built while the search is open. A change to the
+query or to another signal read by the results function updates them.
+
+```csharp
+var query = new Signal<string>("");
+var state = new MaterialSearchBarState();
+var input = new MaterialSearchInput(() => query.Value, text => query.Value = text,
+    "Search topics", onSubmit: text => state.Collapse())
+{
+    Placeholder = static () => "Topic name",
+};
+
+Node search = MaterialUI.SearchBar(input, () =>
+{
+    string topic = query.Value;
+    return MaterialUI.TextButton("Use " + topic, state.Collapse);
+}, state, MaterialFullScreenSearch.Expansion.Contained);
+```
+
+The contained form keeps a rounded field over a full-window surface. Leave out the last argument for a
+field that grows into the surface with a divider above its results. Both keep the same editor and selection.
+Tab to the field, type or press Down to expand, then use Down and Up to reach a suggestion and return.
+Enter in the field calls the submit action. Escape returns to the bar. The caller decides when to close
+after submitting or choosing a suggestion.
+
+A trailing icon replaces the clear button. A leading icon replaces the collapsed search glyph. Set
+`ExpandedLeadingIcon` to supply an alternative to Back. Keep an input with node slots to one bar.
+Give `TopSearchBar` or `SearchAppBar` a `scrollBehavior` and use its `Bind` on the page's scroller
+to change the bar and field colours together. See the [search examples](https://github.com/eimsound/Fuju.Material/blob/main/samples/MaterialGallery/SearchPage.cs).
+
 ## Localisation
 
 The controls work without a translation file. The interface language supplies labels, day and month names,
@@ -178,11 +212,13 @@ reveal button shows it while held — a desktop adaptation, since this package c
 state.
 
 `MaterialExposedDropdownMenu` is the select form: a read-only field whose value is the chosen option, opening the
-core flyout as radio rows. The docked search dropdown scrolls long result lists, including when arrow keys move the active result offscreen. It
-fades at a fixed popup size. While the dropdown is open, clicking the clear button first dismisses the dropdown and
-then clears the field on a second click. Button groups lay the supplied actions out inline;
+core flyout as radio rows. Search uses one single-line editor that moves into the expanded view.
+Automatic expansion waits for a composing input method to commit. The field and results avoid the window's
+unsafe edges and the software keyboard. A docked view near an edge moves just enough to fit its contents
+on screen. Its dropdown fades and slides in, and the clear button edits the query without dismissing it.
+
+Button groups lay the supplied actions out inline;
 `StandardWithOverflow` places the actions that do not fit behind a trailing menu trigger. Flexible app bars move the same title node between the expanded and compact rows.
 
 A closing FAB menu consumes wheel events over its items until they disappear. A clock face colours the number
 nearest the hand as a whole, including when the hand covers only part of its label.
-A search app bar keeps the supplied search bar's container colour as content scrolls under it.

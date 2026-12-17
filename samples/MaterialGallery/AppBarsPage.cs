@@ -1,10 +1,5 @@
-using System.Globalization;
-using System.Runtime.CompilerServices;
 using Fuju;
-using Fuju.Accessibility;
 using Fuju.Material;
-using Fuju.Platform;
-using Fuju.Theming;
 using Icons = Fuju.MaterialIcons.Outlined;
 using static Fuju.UI;
 using static MaterialGallery.Examples;
@@ -14,6 +9,20 @@ namespace MaterialGallery;
 sealed partial class AppBarsPage : Component
 {
     [State] private partial int Saves { get; set; }
+    [State] private partial string Query { get; set; } = "";
+    private static readonly string[] Messages = ["Meeting notes", "Design review", "Release schedule", "Monthly report"];
+
+    private Node Matches(MaterialSearchBarState state)
+    {
+        Node[] matches = Messages.Where(text => text.Contains(Query, StringComparison.OrdinalIgnoreCase))
+            .Select(text => MaterialUI.ListItem(Text(text), leading: Icon(Icons.Mail).Width(24).Height(24),
+                onClick: () =>
+                {
+                    Query = text;
+                    state.Collapse();
+                })).ToArray();
+        return matches.Length == 0 ? Text("No matching messages").Padding(16) : Column(matches).AlignItems(Align.Stretch);
+    }
 
     protected override Node Build()
     {
@@ -21,6 +30,8 @@ sealed partial class AppBarsPage : Component
         var pinned = MaterialAppBarScrollBehavior.Pinned();
         var enterAlways = MaterialAppBarScrollBehavior.EnterAlways();
         var large = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
+        var search = MaterialAppBarScrollBehavior.Pinned();
+        var state = new MaterialSearchBarState();
         static Node Rows(string name) => Column(Enumerable.Range(1, 24)
             .Select(i => Text($"{name} {i}").Padding(16, 8)).ToArray());
         return Sections(
@@ -88,8 +99,20 @@ sealed partial class AppBarsPage : Component
                     MaterialUI.IconButton("Edit", Icons.Edit, () => { }),
                     MaterialUI.IconButton("Archive", Icons.Archive, () => { }),
                     MaterialUI.IconButton("Delete", Icons.Delete, () => { })).Width(360).AlignSelf(Align.Start)),
-            Example("Search app bar",
-                MaterialUI.SearchAppBar(TextField("").InputPurpose(TextInputPurpose.Search).Role(SemanticRole.SearchInput)
-                    .Placeholder("Search messages").AccessibleName("Search messages"))));
+            Example("Pinned search app bar",
+                Column(
+                    MaterialUI.SearchAppBar(
+                        MaterialUI.DockedSearchBarWithGap(
+                            new MaterialSearchInput(() => Query, value => Query = value, "Messages", _ => state.Collapse())
+                            {
+                                Placeholder = static () => "Search messages",
+                            },
+                            () => Matches(state), state),
+                        scrollBehavior: search),
+                    search.Bind(ScrollView(Column(Messages.Select(message =>
+                        MaterialUI.ListItem(Text(message), leading: Icon(Icons.Mail).Width(24).Height(24),
+                            onClick: () => Query = message)).ToArray()).AlignItems(Align.Stretch)))
+                        .Height(160)).AlignItems(Align.Stretch),
+                "Scroll the messages to change both surface colours. Type to filter the dropdown."));
     }
 }

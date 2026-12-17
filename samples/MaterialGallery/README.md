@@ -12,6 +12,10 @@ Search for **navigation bar** to switch between standard and short bars, choose 
 
 Search for **sliders** to try continuous, discrete, range and vertical sliders. Clicking the track takes the value at once and moves the handle over to it; dragging follows the pointer, and the vertical examples share one value, upright and inverted.
 
+Search for **search bar** to filter the gallery's component pages. Use the filter icon for selection controls,
+Down and Up to browse matches, and Enter on a result to open its page. Try the contained and docked forms,
+then scroll the list under the search app bar. On **App bars**, the pinned search field changes colour with its row.
+
 Search for **time picker** to switch between 12 and 24 hour clock and text input modes. The dialog example edits an isolated draft; Confirm applies it and Cancel discards it.
 
 Search for **date picker** to choose a single date or range, enter dates as text, and try docked and modal pickers. The popup and dialog examples expose commit and cancel behavior.

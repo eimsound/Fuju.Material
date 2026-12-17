@@ -1,9 +1,5 @@
-using System.Globalization;
-using System.Runtime.CompilerServices;
 using Fuju;
-using Fuju.Accessibility;
 using Fuju.Material;
-using Fuju.Theming;
 using Icons = Fuju.MaterialIcons.Outlined;
 using static Fuju.UI;
 using static MaterialGallery.Examples;
@@ -12,153 +8,154 @@ namespace MaterialGallery;
 
 sealed partial class SearchPage : Component
 {
-    private static readonly string[] Topics = ["Buttons", "Cards", "Chips", "Progress", "Sliders", "Switches"];
     [State] private partial string Query { get; set; } = "";
-    [State] private partial string Selected { get; set; } = "";
+    [State] private partial bool SelectionOnly { get; set; }
+    [State] private partial string Choice { get; set; } = "";
 
-    private MaterialFullScreenSearchSession? _fullScreenSession;
-    private MaterialFullScreenSearchSession? _containedSession;
+    private readonly MaterialSearchBarState _contained = new();
+    private readonly MaterialSearchBarState _full = new();
+    private readonly MaterialSearchBarState _docked = new();
+    private readonly MaterialSearchBarState _dropdown = new();
+    private readonly MaterialSearchBarState _top = new();
     private readonly MaterialSearchBarState _searchState = new();
+    private MaterialFullScreenSearchSession? _session;
+    private Action<string>? _open;
 
-    /// <summary>
-    /// The rows every bar on this page shows, filtered by the query, with a row closing whichever search opened it.
-    /// </summary>
-    private Node Results(Action? picked = null) => Dynamic(() =>
+    private Node Results(Action close, bool selectionOnly = false)
     {
-        string[] matches = Topics.Where(name => name.Contains(Query, StringComparison.OrdinalIgnoreCase)).ToArray();
-        // The reference never leaves an empty table: a search with no matches says so.
-        if (matches.Length == 0)
-        {
-            return Text($"No matches for \"{Query}\".").Wrap().Padding(16)
-                .Foreground(MaterialColors.OnSurfaceVariant);
-        }
-
-        return Column(matches.Select(name => MaterialUI.ListItem(
-                Text(name).TextStyle(MaterialTypography.BodyLarge),
-                leading: Stack().Width(40).Height(40).CornerRadius(8).Background(MaterialColors.SecondaryContainer),
-                supporting: Text("Topic"),
-                trailing: Text("Open").TextStyle(MaterialTypography.LabelMedium)
-                    .Foreground(MaterialColors.OnSurfaceVariant))
-            .Clickable(() =>
-            {
-                Selected = name;
-                picked?.Invoke();
-            })).ToArray());
-    });
-
-    private static Node Note(string text) => Text(text).Wrap().Foreground(MaterialColors.OnSurfaceVariant);
-
-    // Enter hands the query over and the caller collapses the search, as the reference's samples do in onSearch.
-    private Node FullScreenBar()
-    {
-        MaterialSearchBarMorphNode? bar = null;
-        return bar = MaterialUI.SearchBar(() => Query, value => Query = value, "Search",
-            value => { Selected = value; bar!.Collapse(); }, () => Results(() => bar!.Collapse()));
-    }
-
-    private Node DockedBar()
-    {
-        MaterialDockedSearchBarNode? bar = null;
-        return bar = MaterialUI.DockedSearchBar(() => Query, value => Query = value, "Search",
-            value => { Selected = value; bar!.Collapse(); }, () => Results(() => bar!.Collapse()));
-    }
-
-    private Node DropdownBar()
-    {
-        MaterialSearchBarNode? bar = null;
-        return bar = MaterialUI.DockedSearchBarWithGap(() => Query, value => Query = value, "Search",
-            value => { Selected = value; bar!.Collapse(); }, () => Results(() => bar!.Collapse()));
-    }
-
-    private Node AppBar()
-    {
-        MaterialTopSearchBarNode? bar = null;
-        return bar = MaterialUI.TopSearchBar(() => Query, value => Query = value, "Search",
-            () => Results(() => bar!.Collapse()),
-            navigation: MaterialUI.IconButton("Menu", Icons.Menu, static () => { }),
-            actions: Row(
-                MaterialUI.IconButton("Voice", Icons.Mic, static () => { }),
-                MaterialUI.IconButton("More", Icons.MoreVert, static () => { })).Gap(4));
-    }
-
-    protected override Node Build() => Sections(
-        Example("SearchBar with a full-screen expansion",
-            Column(
-                Note("The collapsed bar, 360 dp wide unless it is given a width. Click it, press Down in it or type in it "
-                    + "and its surface grows on a spring until it covers the window, squaring off from its 28 dp corner, "
-                    + "with a divider under the field and nothing dimmed around it; Escape or Back shrinks it back. "
-                    + "Reaching it with Tab does not expand it. It is one field the whole time, so what you type while it "
-                    + "expands stays typed."),
-                FullScreenBar().AlignSelf(Align.Start),
-                Text(() => Selected.Length == 0 ? "Click the bar to search." : $"Selected: {Selected}"))
-                .Gap(12).AlignItems(Align.Stretch)),
-
-        Example("SearchBar with a docked expansion",
-            Column(
-                Note("The bar stays where it is and its surface grows downward over the page, which does not move: field, "
-                    + "divider and results in one 28 dp cornered surface, between 240 dp and two thirds of the window "
-                    + "tall. A press outside it collapses it. Down moves from the field into the results and Up comes back."),
-                DockedBar().AlignSelf(Align.Start),
-                Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}"))
-                .Gap(12).AlignItems(Align.Stretch)),
-
-        Example("SearchBar with a dropdown",
-            Column(
-                Note("The bar keeps its own surface and a separate dropdown opens 2 dp under it, cornered 12 dp, over a "
-                    + "scrim; the two together never take more than half the window. A click on the scrim collapses it."),
-                DropdownBar().Width(320).AlignSelf(Align.Start),
-                Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}"))
-                .Gap(12).AlignItems(Align.Stretch)),
-
-        Example("App bar with search",
-            Column(
-                Note("A search bar in an app bar row, with the bar's own navigation and actions beside it. It expands as "
-                    + "the first bar does: its surface grows from where it stands in the row until it covers the window."),
-                AppBar().AlignSelf(Align.Stretch),
-                Text(() => Selected.Length == 0 ? "Type to filter topics." : $"Selected: {Selected}"))
-                .Gap(12).AlignItems(Align.Stretch)),
-
-        Example("The expansion's state",
-            Column(
-                Note("A bar's expansion belongs to its caller: Expand, Collapse and Toggle animate it, and SnapTo puts it "
-                    + "at a fraction and leaves it there, as the reference's snapTo does. Past 2% it counts as expanded "
-                    + "and its surface is on screen."),
-                Row(
-                    MaterialUI.FilledTonalButton("Expand", () => _searchState.Expand()).TestId("search-expand"),
-                    MaterialUI.OutlinedButton("Collapse", () => _searchState.Collapse()).TestId("search-collapse"),
-                    MaterialUI.TextButton("Toggle", () => _searchState.Toggle()).TestId("search-toggle"),
-                    MaterialUI.TextButton("Half way", () => _searchState.SnapTo(0.5f)).TestId("search-half"))
-                    .Gap(8),
-                MaterialUI.DockedSearchBar(() => Query, value => Query = value, "Search", value => Selected = value,
-                        () => Results(), _searchState)
-                    .Width(420).AlignSelf(Align.Start),
-                Text(() => $"{_searchState.CurrentValue}, {_searchState.Progress:P0}"
-                    + (_searchState.IsAnimating ? ", moving" : "")))
-                .Gap(12).AlignItems(Align.Stretch)),
-
-        Example("Contained full-screen search, shown on its own",
-            Column(
-                Note("The contained full-screen surface, shown without a bar in the page (the package's own addition: the "
-                    + "reference always grows it from a bar). A lower surface fades in over the whole window, and the field "
-                    + "keeps its own rounded container, 8 dp in from the sides, with no divider under it."),
-                MaterialUI.OutlinedButton("Open contained search", () =>
+        string term = Query.Trim();
+        Node[] rows = Gallery.ComponentPages
+            .Where(page => (!selectionOnly || page.Group == "Selection") && page.Matches(term))
+            .Select(page => MaterialUI.ListItem(Text(page.Title),
+                leading: Icon(page.Icon()).Width(24).Height(24), supporting: Text(page.Group),
+                trailing: Icon(Icons.ArrowForward).Width(20).Height(20),
+                onClick: () =>
                 {
-                    if (_containedSession is { IsOpen: true })
-                        return;
-                    _containedSession = MaterialUI.FullScreenSearch(WindowHost.Current!, () => Query, value => Query = value,
-                        () => Results(() => _containedSession?.Close()),
-                        MaterialFullScreenSearch.Expansion.Contained);
-                }).TestId("open-contained-search")).Gap(12).AlignItems(Align.Start)),
+                    Choice = page.Title;
+                    close();
+                    _open?.Invoke(page.Id);
+                }).AccessibleName(page.Title))
+            .ToArray();
+        return rows.Length == 0
+            ? Text($"No components match “{term}”.").Wrap().Padding(16).Foreground(MaterialColors.OnSurfaceVariant)
+            : Column(rows).AlignItems(Align.Stretch);
+    }
 
-        Example("Full-screen search, shown on its own",
-            Column(
-                Note("The full-screen surface without a bar in the page: it grows down from the top of the window, and "
-                    + "Escape, Back or a result shrinks it away again."),
-                MaterialUI.FilledButton("Open full-screen search", () =>
-                {
-                    if (_fullScreenSession is { IsOpen: true })
-                        return;
-                    _fullScreenSession = MaterialUI.FullScreenSearch(WindowHost.Current!, () => Query, value => Query = value,
-                        () => Results(() => _fullScreenSession?.Close()));
-                }).TestId("open-full-search")).Gap(12).AlignItems(Align.Start)));
+    private void Submit(string text, Action close)
+    {
+        Choice = text.Trim();
+        close();
+    }
+
+    private Node Selection() => Text(() => Choice.Length == 0 ? "Choose a result or press Enter." : $"Submitted “{Choice}”")
+        .Wrap().TextStyle(MaterialTypography.BodyMedium).Color(MaterialColors.OnSurfaceVariant);
+
+    private void ShowSearch(MaterialFullScreenSearch.Expansion expansion)
+    {
+        if (_session is { IsOpen: true })
+            return;
+        _session?.Dispose();
+        _session = MaterialUI.FullScreenSearch(WindowHost.Current!,
+            new MaterialSearchInput(() => Query, value => Query = value, "Components",
+                text => Submit(text, () => _session?.Close())) { Placeholder = static () => "Search components" },
+            () => Results(() => _session?.Dispose()), expansion);
+    }
+
+    protected override Node Build()
+    {
+        _open = Gallery.OpenPage.Get();
+        var behavior = MaterialAppBarScrollBehavior.EnterAlways();
+        return Sections(
+            Example("Contained search with a filter",
+                Column(
+                    MaterialUI.SearchBar(
+                        new MaterialSearchInput(() => Query, value => Query = value, "Find a component",
+                            text => Submit(text, _contained.Collapse))
+                        {
+                            Placeholder = () => SelectionOnly ? "Search selection controls" : "Search components",
+                            TrailingIcon = MaterialUI.ToggleIconButton("Selection controls only", Icons.FilterList,
+                                () => SelectionOnly, value => SelectionOnly = value).ToolTip("Selection controls only"),
+                        },
+                        () => Results(_contained.Collapse, SelectionOnly), _contained,
+                        MaterialFullScreenSearch.Expansion.Contained)
+                        .AlignSelf(Align.Start).TestId("search-contained"),
+                    Selection()).Gap(12),
+                "Use the filter to limit matches to selection controls. The field keeps its shape as the window fills."),
+
+            Example("Full-screen search",
+                Column(
+                    MaterialUI.SearchBar(() => Query, value => Query = value, "Components",
+                        text => Submit(text, _full.Collapse), () => Results(_full.Collapse), _full)
+                        .AlignSelf(Align.Start),
+                    Selection()).Gap(12),
+                "Tab to the field and start typing. Down moves into the results. Escape returns to the field."),
+
+            Example("Docked search",
+                Column(
+                    MaterialUI.DockedSearchBar(() => Query, value => Query = value, "Component titles",
+                        text => Submit(text, _docked.Collapse), () => Results(_docked.Collapse), _docked)
+                        .AlignSelf(Align.Start),
+                    Selection()).Gap(12),
+                "Open a component page from the list. Use the gallery’s Back button to return."),
+
+            Example("Separate dropdown",
+                Column(
+                    MaterialUI.DockedSearchBarWithGap(
+                        new MaterialSearchInput(() => Query, value => Query = value, "Search the catalog",
+                            text => Submit(text, _dropdown.Collapse))
+                        {
+                            Prefix = Text("In gallery"),
+                            Placeholder = static () => "Component name",
+                        },
+                        () => Results(_dropdown.Collapse), _dropdown).AlignSelf(Align.Start),
+                    Selection()).Gap(12),
+                "Only the query is editable. Click outside the dropdown to dismiss it."),
+
+            Example("Search in a scrolling app bar",
+                Column(
+                    MaterialUI.TopSearchBar(
+                        new MaterialSearchInput(() => Query, value => Query = value, "Search topics",
+                            text => Submit(text, _top.Collapse)) { Placeholder = static () => "Search topics" },
+                        () => Results(_top.Collapse),
+                        actions: MaterialUI.IconButton("Clear search", Icons.Close, () => Query = ""),
+                        state: _top, scrollBehavior: behavior,
+                        expansion: MaterialFullScreenSearch.Expansion.Contained),
+                    behavior.Bind(ScrollView(Column(Gallery.ComponentPages.Select(page =>
+                        MaterialUI.ListItem(Text(page.Title), leading: Icon(page.Icon()).Width(24).Height(24),
+                            supporting: Text(page.Group), onClick: () => _open?.Invoke(page.Id))).ToArray())
+                        .AlignItems(Align.Stretch))).Grow(),
+                    Selection().Padding(12)).AlignItems(Align.Stretch).Height(284).Clip(),
+                "Scroll down to hide the bar. Scroll back a little to see the field over scrolled content."),
+
+            Example("Drive the expansion",
+                Column(
+                    Wrap(
+                        MaterialUI.FilledTonalButton("Expand", _searchState.Expand).TestId("search-expand"),
+                        MaterialUI.OutlinedButton("Collapse", _searchState.Collapse).TestId("search-collapse"),
+                        MaterialUI.TextButton("Toggle", _searchState.Toggle).TestId("search-toggle"),
+                        MaterialUI.TextButton("Half way", () => _searchState.SnapTo(0.5f)).TestId("search-half"))
+                        .Gap(8),
+                    MaterialUI.DockedSearchBar(() => Query, value => Query = value, "Search by state",
+                        text => Submit(text, _searchState.Collapse), () => Results(_searchState.Collapse), _searchState)
+                        .Width(420).AlignSelf(Align.Start),
+                    Text(() => $"{_searchState.CurrentValue}, {_searchState.Progress:P0}"
+                        + (_searchState.IsAnimating ? ", moving" : "")))
+                    .Gap(12).AlignItems(Align.Stretch),
+                "Snap to a fraction of the full height or animate to either end."),
+
+            Example("Open search from a button",
+                Wrap(
+                    MaterialUI.OutlinedButton("Contained", () => ShowSearch(MaterialFullScreenSearch.Expansion.Contained))
+                        .TestId("open-contained-search"),
+                    MaterialUI.FilledButton("Full screen", () => ShowSearch(MaterialFullScreenSearch.Expansion.FullScreen))
+                        .TestId("open-full-search")).Gap(12),
+                "Escape returns focus to the button that opened the search."));
+    }
+
+    protected override void OnUnmount()
+    {
+        _session?.Dispose();
+        _session = null;
+        base.OnUnmount();
+    }
 }

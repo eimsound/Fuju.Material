@@ -30,6 +30,12 @@ using Fuju.Material;
 MaterialDesign.Install();
 ```
 
+## Search
+
+The [search examples](samples/MaterialGallery/SearchPage.cs) use the gallery itself as a searchable catalog.
+Use a [MaterialSearchInput](src/Fuju.Material/README.md#search) for a custom hint, icons and affixes.
+The same input works in a page, an app bar, a docked dropdown or a full-screen search.
+
 ## Localisation
 
 Built-in labels, input hints and accessible actions follow the language of the containing page. A calendar

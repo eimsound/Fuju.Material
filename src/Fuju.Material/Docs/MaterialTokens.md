@@ -238,6 +238,19 @@ The tonal filled field has a transparent indicator and uses `SurfaceContainer` a
 `OnPrimary` fill and `OutlineVariant` border at rest. Both use `ErrorContainer` fill in error. The selection uses the
 resolved `Primary` role at 0.4 opacity, including under a generated colour scheme.
 
+## Search
+
+`SearchBar.kt`, `SearchBarDefaults`, `AppBarWithSearchImpl`, `FullScreenSearchBarLayout` and
+`DockedSearchBarLayoutImpl`, with `tokens/SearchBarTokens.kt` and `tokens/SearchViewTokens.kt`.
+
+| Part | Values |
+|---|---|
+| Field | 56 dp high, 28 dp corner, 4 dp icon offset, BodyLarge, OnSurface text and leading icon, OnSurfaceVariant trailing icon |
+| App bar | Surface and SurfaceContainerHigh become SurfaceContainer and SurfaceContainerHighest past 1% overlap. Only the outer surface animates, with DefaultEffects. |
+| Full screen | 8 dp above and below the field, Outline divider, SlowSpatial out and DefaultSpatial back |
+| Contained | SurfaceContainerHigh field over SurfaceContainerLow, 8 dp at the sides, 4 dp above, 8 dp below, FastSpatial both ways |
+| Docked | 240 dp minimum within two thirds of the window height. The separate dropdown uses half the window, a 2 dp gap and a 12 dp corner. |
+
 ## Date picker
 
 The single and range calendar, year selection, localized text entry, docked popup and modal dialog follow the

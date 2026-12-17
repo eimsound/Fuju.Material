@@ -60,7 +60,7 @@ sealed partial class Gallery : Component
         new("chips", "Chips", "Selection", "Compact suggestions, filters, and removable inputs.", () => Icons.FilterList, () => new ChipsPage()),
         new("slider", "Sliders", "Selection", "Choose a continuous value, discrete value or range.", () => Icons.Tune, () => new SlidersPage()),
         new("fields", "Text fields", "Text and search", "Filled and outlined editors with floating labels, supporting text and an exposed dropdown select.", () => Icons.TextFields, () => new FieldsPage()),
-        new("search", "Search bar", "Text and search", "A docked search field with keyboard-navigable suggestions.", () => Icons.Search, () => new SearchPage()),
+        new("search", "Search bar", "Text and search", "Find a component in a full-screen search, a docked list or a scrolling app bar.", () => Icons.Search, () => new SearchPage(), "suggestions contained dropdown input field search results"),
         new("rail", "Navigation rail", "Navigation", "Collapsed, animated, expanded and baseline rails, plus both modal rails.", () => Icons.Menu, () => new RailPage(), "modal expanded rail escape focus"),
         new("navigation-bar", "Navigation bar", "Navigation", "Standard and short bars with keyboard selection, external state, and responsive arrangements.", () => Icons.Tab, () => new NavigationBarPage(), "bottom navigation equal weight centered top start rtl selection indicator"),
         new("navigation-drawer", "Navigation drawer", "Navigation", "Permanent, dismissible and modal drawers with selection and dismissal.", () => Icons.Menu, () => new NavigationDrawerPage(), "modal permanent dismissible scrim escape focus overlay"),
@@ -88,6 +88,8 @@ sealed partial class Gallery : Component
     [State] private partial bool CanGoBack { get; set; }
 
     internal static readonly ContextKey<Func<bool>> ShowCode = new(() => true);
+    internal static readonly ContextKey<Action<string>?> OpenPage = new(null);
+    internal static IReadOnlyList<CatalogPage> ComponentPages => Components;
 
     private readonly Stack<string> _history = new();
     private TextEditorNode _search = null!;
@@ -194,6 +196,7 @@ sealed partial class Gallery : Component
             .Background(MaterialColors.SurfaceContainer)
             .Foreground(MaterialColors.OnSurface)
             .Provide(ShowCode, () => ShowsCode)
+            .Provide(OpenPage, Navigate)
             .Shortcut(new KeyChord(Key.FromCodePoint('f'), KeyModifiers.Primary), () => _search.Focus())
             .Shortcut(new KeyChord(NamedKey.BrowserBack), GoBack)
             .Shortcut(new KeyChord(NamedKey.ArrowLeft, KeyModifiers.Alt), GoBack)
@@ -505,7 +508,7 @@ sealed partial class Gallery : Component
         }
     }
 
-    private sealed record CatalogPage(string Id, string Title, string Group, string Description,
+    internal sealed record CatalogPage(string Id, string Title, string Group, string Description,
         Func<VectorPath> Icon, Func<Node>? Create = null, string Keywords = "")
     {
         public bool Matches(string query) =>
