@@ -10,6 +10,63 @@ namespace Fuju.Material.Tests;
 public sealed class MaterialAppBarAndTabTests
 {
     [TestMethod]
+    public void StandardAppBarsUseTheHeadlineRolesAndCollapseToOneSmallTitle()
+    {
+        foreach (bool large in new[] { false, true })
+        {
+            var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
+            int calls = 0;
+            Node Title() => Text("Archive").TestId("copy-" + ++calls);
+            Node bar = large
+                ? MaterialUI.LargeAppBar(Title, scrollBehavior: behavior)
+                : MaterialUI.MediumAppBar(Title, scrollBehavior: behavior);
+            var list = behavior.Bind(ScrollView(Stack().Height(700)));
+            using var ui = UITest.Mount(() => Column(bar, list.Height(136)).AlignItems(Align.Stretch), new Size(320, 320));
+            float height = large ? 152 : 112;
+            Assert.AreEqual(height, UITest.BoundsOf(bar).Height);
+            Assert.AreEqual(64 - height, behavior.HeightOffsetLimit);
+            Node expanded = ui.FindByTestId("copy-1");
+            Node compact = ui.FindByTestId("copy-2");
+            Assert.AreEqual(large ? 36 : 32, UITest.BoundsOf(expanded).Height, .1f);
+            Assert.AreEqual(28, UITest.BoundsOf(compact).Height, .1f);
+            Assert.AreEqual("Archive", ui.FindAccessible(SemanticRole.Label).Value);
+            Assert.AreSame(expanded, ui.FindAccessible(SemanticRole.Label).Node);
+            ui.Scroll(list, 0, height);
+            Assert.AreEqual(64, UITest.BoundsOf(bar).Height);
+            Assert.AreSame(compact, ui.FindAccessible(SemanticRole.Label).Node);
+            Assert.AreEqual(2, calls, "scrolling must reuse the two title nodes");
+        }
+    }
+
+    [TestMethod]
+    public void CustomAppBarAlignsBothRowsAndKeepsTheCompactTitleClearOfActions()
+    {
+        foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
+        foreach (Align alignment in new[] { Align.Center, Align.End })
+        {
+            var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
+            Node expanded = Text("Saved"), compact = Text("List"), subtitle = Text("12 books");
+            Node actions = Stack().Width(68).Height(48);
+            Node bar = MaterialUI.TwoRowsAppBar(expanded, compact, actions: actions, subtitle: subtitle,
+                compactSubtitle: Text("Today"), titleAlignment: alignment, collapsedHeight: 72, expandedHeight: 168,
+                scrollBehavior: behavior);
+            var list = behavior.Bind(ScrollView(Stack().Height(700)));
+            using var ui = UITest.Mount(() => Column(bar, list.Height(136)).AlignItems(Align.Stretch).Direction(direction),
+                new Size(340, 340));
+            Assert.AreEqual(168, UITest.BoundsOf(bar).Height);
+            Assert.AreEqual(-96, behavior.HeightOffsetLimit);
+            Assert.AreEqual(UITest.BoundsOf(bar).Bottom, UITest.BoundsOf(subtitle).Bottom, .1f);
+            bool rtl = direction == LayoutDirection.RightToLeft;
+            float Position(Rect rect) => alignment == Align.Center ? rect.X + (rect.Width / 2) : rtl ? rect.X : rect.Right;
+            Assert.AreEqual(alignment == Align.Center ? 170 : rtl ? 8 : 332, Position(UITest.BoundsOf(expanded)), .5f);
+            Assert.AreEqual(Position(UITest.BoundsOf(expanded)), Position(UITest.BoundsOf(subtitle)), .5f);
+            ui.Scroll(list, 0, 96);
+            Assert.AreEqual(72, UITest.BoundsOf(bar).Height);
+            Assert.AreEqual(alignment == Align.Center ? 170 : rtl ? 76 : 264, Position(UITest.BoundsOf(compact)), .5f);
+        }
+    }
+
+    [TestMethod]
     public void AppBarVariantsExposeNamedSlotsAndStayWithinNarrowLayout()
     {
         var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();

@@ -16,7 +16,7 @@ public static class MaterialAppBar
     private static readonly Easing ContainerColorEasing = Easing.CubicBezier(0.4f, 0, 1, 1);
 
     /// <summary>The small bar's height, from AppBar.kt's TopAppBarDefaults.TopAppBarExpandedHeight.</summary>
-    public const float CollapsedHeight = 64;
+    public const float CollapsedHeight = MaterialAppBarTokens.SmallHeight;
 
     /// <summary>The bar's own horizontal padding, from AppBar.kt's TopAppBarHorizontalPadding.</summary>
     public const float HorizontalPadding = 4;
@@ -59,6 +59,37 @@ public static class MaterialAppBar
     internal static Node SmallCentered(Node title, Node? navigation = null, Node? actions = null,
         string? accessibleName = null, Node? subtitle = null, MaterialAppBarScrollBehavior? scrollBehavior = null) =>
         SingleRow(title, navigation, actions, null, subtitle, scrollBehavior, accessibleName, centred: true);
+
+    // Source: AppBar.kt, MediumTopAppBar and LargeTopAppBar compose the title twice, with the fonts in
+    // AppBarMediumTokens.TitleFont and AppBarLargeTokens.TitleFont, respectively, and AppBarSmallTokens.TitleFont.
+    internal static Node Standard(Func<Node> title, Node? navigation, Node? actions,
+        MaterialAppBarScrollBehavior? behavior, string? name, float collapsedHeight, float expandedHeight, bool large)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        float height = ExpandedHeight(expandedHeight, large ? MaterialAppBarTokens.LargeHeight : MaterialAppBarTokens.MediumHeight);
+        var spec = large
+            ? new BarSpec(height, LargeTitleBottomPadding, MaterialTypography.HeadlineMedium)
+            : new BarSpec(height, MediumTitleBottomPadding, MaterialTypography.HeadlineSmall);
+        return TwoRows(title(), title(), navigation, actions, null, null, spec, behavior, name, collapsedHeight);
+    }
+
+    // Source: AppBar.kt, TwoRowsTopAppBar uses the medium flexible roles and heights with no bottom padding.
+    internal static Node Custom(Node expandedTitle, Node compactTitle, Node? navigation, Node? actions, Node? subtitle,
+        Node? compactSubtitle, MaterialAppBarScrollBehavior? behavior, string? name, Align titleAlignment,
+        float collapsedHeight, float? expandedHeight)
+    {
+        BarSpec medium = Medium(subtitle is not null);
+        BarSpec spec = medium with
+        {
+            Expanded = ExpandedHeight(expandedHeight ?? medium.Expanded, medium.Expanded),
+            TitleBottomPadding = 0,
+        };
+        return TwoRows(expandedTitle, compactTitle, navigation, actions, subtitle, compactSubtitle,
+            spec, behavior, name, collapsedHeight, titleAlignment);
+    }
+
+    private static float ExpandedHeight(float height, float fallback) =>
+        float.IsNaN(height) || float.IsPositiveInfinity(height) ? fallback : height;
 
     /// <summary>Creates a medium flexible app bar, collapsing from 112 pixels (136 with a subtitle) to the 64-pixel small bar.</summary>
     internal static Node MediumFlexible(Node title, Node? navigation = null, Node? actions = null, Node? subtitle = null,
@@ -190,21 +221,19 @@ public static class MaterialAppBar
 
     // Source: AppBar.kt, MediumFlexibleTopAppBar and LargeFlexibleTopAppBar: the title and subtitle fonts are
     // AppBarMediumFlexibleTokens' and AppBarLargeFlexibleTokens', the heights TopAppBarDefaults' (112/136 and 120/152).
-    private static FlexibleSpec Medium(bool subtitle) => new(subtitle ? 136 : 112, MediumTitleBottomPadding,
-        MaterialTypography.HeadlineMedium, 28, MaterialTypography.LabelLarge, 14);
+    private static BarSpec Medium(bool subtitle) => new(subtitle ? 136 : MaterialAppBarTokens.MediumFlexibleHeight,
+        MediumTitleBottomPadding, MaterialTypography.HeadlineMedium, MaterialTypography.LabelLarge);
 
-    private static FlexibleSpec Large(bool subtitle) => new(subtitle ? 152 : 120, LargeTitleBottomPadding,
-        MaterialTypography.DisplaySmall, 36, MaterialTypography.TitleMedium, 16);
+    private static BarSpec Large(bool subtitle) => new(subtitle ? 152 : MaterialAppBarTokens.LargeFlexibleHeight,
+        LargeTitleBottomPadding, MaterialTypography.DisplaySmall, MaterialTypography.TitleMedium);
 
-    private sealed class FlexibleSpec(float expanded, float titleBottomPadding, TextStyleToken title, float titleSize,
-        TextStyleToken subtitle, float subtitleSize)
+    private readonly struct BarSpec(float expanded, float titleBottomPadding, TextStyleToken title,
+        TextStyleToken subtitle = default)
     {
-        internal float Expanded { get; } = expanded;
-        internal float TitleBottomPadding { get; } = titleBottomPadding;
+        internal float Expanded { get; init; } = expanded;
+        internal float TitleBottomPadding { get; init; } = titleBottomPadding;
         internal TextStyleToken Title { get; } = title;
-        internal float TitleSize { get; } = titleSize;
         internal TextStyleToken Subtitle { get; } = subtitle;
-        internal float SubtitleSize { get; } = subtitleSize;
     }
 
     // Source: AppBar.kt, TopAppBarLayout: each slot is composed under its own content colour, which
@@ -234,9 +263,9 @@ public static class MaterialAppBar
             titleSlot.AlignItems(Align.Stretch);
         var titleBox = new TitleBox(titleSlot,
             subtitle is null || search is not null ? null : SubtitleSlot(subtitle, MaterialTypography.LabelMedium),
-            centred, fill: search is not null);
+            centred ? Align.Center : Align.Start, fill: search is not null);
         var row = new SlotRow(NavigationBox(navigation), titleBox, ActionsBox(actions), CollapsedHeight,
-            behavior is null ? null : () => behavior.HeightOffset, bottom: false, centred, 0, behavior);
+            behavior is null ? null : () => behavior.HeightOffset, bottom: false, 0, behavior);
         // Source: AppBar.kt, SingleRowTopAppBar: the layout is clipped to its bounds, so a bar that leaves slides out.
         row.Clip();
         Node? scrolled = null;
@@ -253,13 +282,24 @@ public static class MaterialAppBar
     }
 
     private static Node TwoRows(Node expandedTitle, Node compactTitle, Node? navigation, Node? actions, Node? subtitle,
-        Node? compactSubtitle, FlexibleSpec spec, MaterialAppBarScrollBehavior? behavior, string? name)
+        Node? compactSubtitle, BarSpec spec, MaterialAppBarScrollBehavior? behavior, string? name,
+        float collapsedHeight = CollapsedHeight, Align titleAlignment = Align.Start)
     {
         ArgumentNullException.ThrowIfNull(expandedTitle);
         ArgumentNullException.ThrowIfNull(compactTitle);
         if (name is not null)
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        behavior?.SetHeightOffsetLimit(CollapsedHeight - spec.Expanded);
+        // Source: AppBar.kt, TwoRowsTopAppBar requires the expanded height to cover the compact row.
+        if (float.IsNaN(collapsedHeight) || float.IsPositiveInfinity(collapsedHeight))
+            collapsedHeight = CollapsedHeight;
+        ArgumentOutOfRangeException.ThrowIfNegative(collapsedHeight);
+        if (spec.Expanded < collapsedHeight)
+            throw new ArgumentOutOfRangeException("expandedHeight", "The expanded bar must be at least as tall as the compact bar.");
+        if (titleAlignment is not (Align.Start or Align.Center or Align.End))
+            throw new ArgumentOutOfRangeException(nameof(titleAlignment));
+        if (ReferenceEquals(expandedTitle, compactTitle))
+            throw new ArgumentException("The two rows need separate title nodes.", nameof(compactTitle));
+        behavior?.SetHeightOffsetLimit(collapsedHeight - spec.Expanded);
         Func<float> fraction = behavior is null ? static () => 0f : () => behavior.CollapsedFraction;
 
         // Source: AppBar.kt, TwoRowsTopAppBar: a Column of two TopAppBarLayouts. The top one is the small bar, with the
@@ -267,16 +307,16 @@ public static class MaterialAppBar
         // fraction; the bottom one holds the large title, arranged to the bottom, fading out as 1 - fraction, and is
         // the part whose height the scroll takes.
         var topTitle = new TitleBox(TitleSlot(compactTitle, MaterialTypography.TitleLarge),
-            compactSubtitle is null ? null : SubtitleSlot(compactSubtitle, MaterialTypography.LabelMedium), false, false);
+            compactSubtitle is null ? null : SubtitleSlot(compactSubtitle, MaterialTypography.LabelMedium), titleAlignment);
         topTitle.Opacity(() => TopTitleAlphaEasing.Evaluate(fraction()));
         var bottomTitle = new TitleBox(TitleSlot(expandedTitle, spec.Title),
-            subtitle is null ? null : SubtitleSlot(subtitle, spec.Subtitle), false, false);
+            subtitle is null ? null : SubtitleSlot(subtitle, spec.Subtitle), titleAlignment);
         bottomTitle.Opacity(() => 1 - fraction());
 
-        var top = new SlotRow(NavigationBox(navigation), topTitle, ActionsBox(actions), CollapsedHeight, null,
-            bottom: false, centred: false, 0, null);
-        var bottom = new SlotRow(NavigationBox(null), bottomTitle, ActionsBox(null), spec.Expanded - CollapsedHeight,
-            behavior is null ? null : () => behavior.HeightOffset, bottom: true, centred: false, spec.TitleBottomPadding,
+        var top = new SlotRow(NavigationBox(navigation), topTitle, ActionsBox(actions), collapsedHeight, null,
+            bottom: false, 0, null);
+        var bottom = new SlotRow(NavigationBox(null), bottomTitle, ActionsBox(null), spec.Expanded - collapsedHeight,
+            behavior is null ? null : () => behavior.HeightOffset, bottom: true, spec.TitleBottomPadding,
             behavior);
         top.Clip();
         bottom.Clip().TestId("appbar-expanded-title-viewport");
@@ -292,7 +332,7 @@ public static class MaterialAppBar
         return Finish(root, behavior, name);
     }
 
-    private static Node Travelling(Node title, Node? navigation, Node? actions, Node? subtitle, FlexibleSpec spec,
+    private static Node Travelling(Node title, Node? navigation, Node? actions, Node? subtitle, BarSpec spec,
         MaterialAppBarScrollBehavior? behavior, string? name)
     {
         ArgumentNullException.ThrowIfNull(title);
@@ -305,12 +345,14 @@ public static class MaterialAppBar
         // two. A Fuju node has one parent, so the one title given here travels from the large title's place to the small
         // title's and its type size goes from the expanded font's to TitleLarge's 22 (the subtitle's to LabelMedium's
         // 12) with the collapsed fraction. The two-title factories lay out what Compose does.
+        float titleSize = MaterialTheme.Light.Get(spec.Title).Size;
+        float subtitleSize = MaterialTheme.Light.Get(spec.Subtitle).Size;
         Node titleSlot = TitleSlot(title, spec.Title)
-            .FontSize(() => spec.TitleSize + ((22 - spec.TitleSize) * fraction()));
+            .FontSize(() => titleSize + ((22 - titleSize) * fraction()));
         Node? subtitleSlot = subtitle is null
             ? null
-            : SubtitleSlot(subtitle, spec.Subtitle).FontSize(() => spec.SubtitleSize + ((12 - spec.SubtitleSize) * fraction()));
-        var titleBox = new TitleBox(titleSlot, subtitleSlot, false, false);
+            : SubtitleSlot(subtitle, spec.Subtitle).FontSize(() => subtitleSize + ((12 - subtitleSize) * fraction()));
+        var titleBox = new TitleBox(titleSlot, subtitleSlot, Align.Start);
         var layout = new TravellingLayout(NavigationBox(navigation), ActionsBox(actions), titleBox, spec, behavior);
         layout.Clip();
         return Finish(new BarRoot(ScrolledLayer(fraction), layout), behavior, name);
@@ -380,11 +422,12 @@ public static class MaterialAppBar
     /// </summary>
     private sealed class TitleBox : Layout
     {
-        private readonly bool _centred, _fill;
+        private readonly Align _alignment;
+        private readonly bool _fill;
 
-        internal TitleBox(Node title, Node? subtitle, bool centred, bool fill)
+        internal TitleBox(Node title, Node? subtitle, Align alignment, bool fill = false)
         {
-            _centred = centred;
+            _alignment = alignment;
             _fill = fill;
             AddChild(title);
             if (subtitle is not null)
@@ -395,6 +438,15 @@ public static class MaterialAppBar
         // Ours: Fuju reports a child's first line only, so a title that wraps is placed by its first line's baseline
         // where Compose uses its last line's.
         internal float LastBaseline { get; private set; }
+
+        // Source: AppBar.kt, TopAppBarLayout uses the same alignment within the title column and across the row.
+        // Fuju mirrors Place in RTL, so the distances here are always measured from the logical start.
+        internal float Offset(float free) => _alignment switch
+        {
+            Align.Center => free / 2,
+            Align.End => free,
+            _ => 0,
+        };
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
@@ -412,7 +464,7 @@ public static class MaterialAppBar
             for (int i = 0; i < children.Count; i++)
             {
                 Size child = children[i].Size;
-                children[i].Place(pad + (_centred ? (width - child.Width) / 2 : 0), y);
+                children[i].Place(pad + Offset(width - child.Width), y);
                 TextLine line = children[i].FirstLine;
                 baseline = line.IsNone ? 0 : y + line.Baseline;
                 y += child.Height;
@@ -430,17 +482,16 @@ public static class MaterialAppBar
         private readonly TitleBox _title;
         private readonly float _height, _titleBottomPadding;
         private readonly Func<float>? _scrolledOffset;
-        private readonly bool _bottom, _centred;
+        private readonly bool _bottom;
         private readonly MaterialAppBarScrollBehavior? _behavior;
 
         internal SlotRow(Node navigation, TitleBox title, Node actions, float height, Func<float>? scrolledOffset,
-            bool bottom, bool centred, float titleBottomPadding, MaterialAppBarScrollBehavior? behavior)
+            bool bottom, float titleBottomPadding, MaterialAppBarScrollBehavior? behavior)
         {
             _title = title;
             _height = height;
             _scrolledOffset = scrolledOffset;
             _bottom = bottom;
-            _centred = centred;
             _titleBottomPadding = titleBottomPadding;
             _behavior = scrolledOffset is null ? null : behavior;
             AddChild(navigation);
@@ -475,7 +526,7 @@ public static class MaterialAppBar
             // Source: AppBar.kt, TopAppBarMeasurePolicy.placeTopAppBar.
             children[NavigationIndex].Place(0, (layoutHeight - navigation.Height) / 2);
 
-            float titleX = _centred ? (width - title.Width) / 2 : 0;
+            float titleX = _title.Offset(width - title.Width);
             if (titleX < start)
                 titleX = start;
             else if (titleX + title.Width > width - actions.Width)
@@ -512,11 +563,11 @@ public static class MaterialAppBar
     {
         private const int NavigationIndex = 0, ActionsIndex = 1, TitleIndex = 2;
         private readonly TitleBox _title;
-        private readonly FlexibleSpec _spec;
+        private readonly BarSpec _spec;
         private readonly MaterialAppBarScrollBehavior? _behavior;
         private float _titleHeight, _titleBottomPadding;
 
-        internal TravellingLayout(Node navigation, Node actions, TitleBox title, FlexibleSpec spec,
+        internal TravellingLayout(Node navigation, Node actions, TitleBox title, BarSpec spec,
             MaterialAppBarScrollBehavior? behavior)
         {
             _title = title;

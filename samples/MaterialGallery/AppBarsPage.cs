@@ -9,8 +9,15 @@ namespace MaterialGallery;
 sealed partial class AppBarsPage : Component
 {
     [State] private partial int Saves { get; set; }
+    [State] private partial int Shelf { get; set; }
     [State] private partial int Folder { get; set; }
     [State] private partial string Query { get; set; } = "";
+    private static readonly (string Name, string[] Books)[] Shelves =
+    [
+        ("Fiction", ["Jane Eyre", "Little Women", "Great Expectations", "Emma", "Wuthering Heights", "Middlemarch"]),
+        ("Adventure", ["Treasure Island", "The Lost World", "The Jungle Book", "Moby-Dick", "The Call of the Wild"]),
+        ("Mystery", ["The Moonstone", "The Hound of the Baskervilles", "The Secret Adversary", "The Woman in White", "The 39 Steps"]),
+    ];
     private static readonly string[] Messages = ["Meeting notes", "Design review", "Release schedule", "Monthly report"];
 
     private static ScrollViewNode MailList(bool archived, params string[] subjects) =>
@@ -33,6 +40,8 @@ sealed partial class AppBarsPage : Component
     protected override Node Build()
     {
         var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
+        var standard = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
+        var custom = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
         var pinned = MaterialAppBarScrollBehavior.Pinned();
         var inbox = pinned.Bind(MailList(false,
             [.. Messages, "Workshop invitation", "New illustrations", "Team lunch", "Studio visit"])).TestId("mail-inbox");
@@ -58,6 +67,31 @@ sealed partial class AppBarsPage : Component
                             MaterialUI.IconButton("More", Icons.MoreVert, () => { }),
                             MaterialUI.IconButton("Save", Icons.Archive, () => Saves++))),
                     Text(() => $"Saved: {Saves}")).Gap(12).AlignItems(Align.Stretch)),
+            Example("Standard medium and large bars",
+                Column(
+                    MaterialUI.MediumAppBar(() => Text("Reading list"),
+                        actions: MaterialUI.IconButton("Save", Icons.Archive, () => Saves++)),
+                    MaterialUI.HorizontalDivider(),
+                    MaterialUI.LargeAppBar(() => Text("Bookmarks"),
+                        navigation: MaterialUI.IconButton("Undo save", Icons.Undo, () => Saves = Math.Max(0, Saves - 1)),
+                        actions: MaterialUI.IconButton("Save bookmark", Icons.Bookmark, () => Saves++),
+                        scrollBehavior: standard),
+                    standard.Bind(ScrollView(Rows("Chapter"))).Height(160).TestId("standard-chapters"),
+                    Text(() => $"Saved: {Saves}"))
+                    .AlignItems(Align.Stretch),
+                "Scroll the chapters to collapse the large bar from 152 to 64 pixels. The medium bar stays at 112."),
+            Example("Custom two-row bar",
+                Column(
+                    MaterialUI.TwoRowsAppBar(Text("Book club"), Text("Library"),
+                        navigation: MaterialUI.IconButton("Previous shelf", Icons.ArrowBack, () => Shelf = (Shelf + Shelves.Length - 1) % Shelves.Length),
+                        actions: MaterialUI.IconButton("Next shelf", Icons.ArrowForward, () => Shelf = (Shelf + 1) % Shelves.Length),
+                        subtitle: Text(() => Shelves[Shelf].Name), compactSubtitle: Text(() => $"{Shelves[Shelf].Books.Length} books"),
+                        titleAlignment: Align.Center, collapsedHeight: 72, expandedHeight: 152, scrollBehavior: custom),
+                    custom.Bind(ScrollView(Dynamic(() => Column(Shelves[Shelf].Books.Select(book =>
+                        MaterialUI.ListItem(Text(book), leading: Icon(Icons.Bookmark).Width(24).Height(24))).ToArray()))))
+                        .Height(180).TestId("custom-books"))
+                    .AlignItems(Align.Stretch),
+                "Use the arrows to change shelves. Scroll the books to collapse the title and see how many are on this shelf."),
             Example("Medium flexible app bar with two title slots",
                 Column(MaterialUI.MediumFlexibleAppBarWithTitles(
                         Text("Library collection"),

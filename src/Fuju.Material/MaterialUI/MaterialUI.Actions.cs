@@ -54,6 +54,56 @@ public static partial class MaterialUI
         MaterialAppBarScrollBehavior? scrollBehavior = null) =>
         MaterialAppBar.SmallCentered(title, navigation, actions, accessibleName, subtitle, scrollBehavior);
 
+    /// <summary>
+    /// A standard medium top bar. The title factory builds two distinct nodes, one in HeadlineSmall in the
+    /// 112-pixel expanded bar and one in TitleLarge in the 64-pixel compact bar. They cross-fade as the bar scrolls.
+    /// </summary>
+    public static Node MediumAppBar(
+        Func<Node> title,
+        Node? navigation = null,
+        Node? actions = null,
+        MaterialAppBarScrollBehavior? scrollBehavior = null,
+        string? accessibleName = null,
+        float collapsedHeight = MaterialAppBarTokens.SmallHeight,
+        float expandedHeight = MaterialAppBarTokens.MediumHeight) =>
+        MaterialAppBar.Standard(title, navigation, actions, scrollBehavior, accessibleName, collapsedHeight,
+            expandedHeight, large: false);
+
+    /// <summary>
+    /// A standard large top bar. The title factory builds two distinct nodes, one in HeadlineMedium in the
+    /// 152-pixel expanded bar and one in TitleLarge in the 64-pixel compact bar. They cross-fade as the bar scrolls.
+    /// </summary>
+    public static Node LargeAppBar(
+        Func<Node> title,
+        Node? navigation = null,
+        Node? actions = null,
+        MaterialAppBarScrollBehavior? scrollBehavior = null,
+        string? accessibleName = null,
+        float collapsedHeight = MaterialAppBarTokens.SmallHeight,
+        float expandedHeight = MaterialAppBarTokens.LargeHeight) =>
+        MaterialAppBar.Standard(title, navigation, actions, scrollBehavior, accessibleName, collapsedHeight,
+            expandedHeight, large: true);
+
+    /// <summary>
+    /// A two-row top bar with independently supplied titles and subtitles. The expanded group sits flush with the
+    /// bottom edge. Both groups align to the start, centre or end of the bar and clear the navigation and actions.
+    /// The expanded height defaults to 112, or 136 with an expanded subtitle. Tall content can enlarge either row.
+    /// </summary>
+    public static Node TwoRowsAppBar(
+        Node expandedTitle,
+        Node compactTitle,
+        Node? navigation = null,
+        Node? actions = null,
+        Node? subtitle = null,
+        Node? compactSubtitle = null,
+        MaterialAppBarScrollBehavior? scrollBehavior = null,
+        string? accessibleName = null,
+        Align titleAlignment = Align.Start,
+        float collapsedHeight = MaterialAppBarTokens.SmallHeight,
+        float? expandedHeight = null) =>
+        MaterialAppBar.Custom(expandedTitle, compactTitle, navigation, actions, subtitle, compactSubtitle,
+            scrollBehavior, accessibleName, titleAlignment, collapsedHeight, expandedHeight);
+
     /// <summary>Creates a medium flexible app bar, collapsing from 112 pixels (136 with a subtitle) to the 64-pixel small bar. Its one title travels between the two rows; the two-title form lays out Compose's two titles.</summary>
     public static Node MediumFlexibleAppBar(
         Node title,
