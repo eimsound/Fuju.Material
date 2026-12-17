@@ -74,7 +74,7 @@ public static class MaterialSwitch
         Node visual = trackFeedback.Wrap(track, target);
         target.Add(visual);
         if (label is not null)
-            target.Add(Text(label).Padding(start: 8));
+            target.Add(SelectionIndication.Label(label));
         return target;
     }
 }

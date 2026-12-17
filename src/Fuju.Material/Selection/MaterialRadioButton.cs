@@ -49,7 +49,7 @@ public static class MaterialRadioButton
         SelectionIndication.FollowPress(ripple, target);
         target.Add(Stack(indication).Width(MaterialRadioButton.TouchTargetSize).Height(MaterialRadioButton.TouchTargetSize).AlignItems(Align.Center));
         if (label is not null)
-            target.Add(Text(label).Padding(start: 8));
+            target.Add(SelectionIndication.Label(label));
         return target;
     }
 

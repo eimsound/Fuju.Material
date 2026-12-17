@@ -237,6 +237,10 @@ A finger or pen flicking across the single picker at 400 logical pixels per seco
 in that direction. A slower drag settles on the nearest month. A wheel or trackpad supplies offsets
 without a release velocity, so the calendar snaps to the nearest page after scrolling stops.
 
+A checkbox, radio button or switch can take a label. The labelled row fills the available width
+and wraps the text beside the indicator. The whole row is one accessible target, including all
+lines of the label. In an unbounded row the control keeps its natural width.
+
 Modal surfaces follow their opening control. When shown through a window alone, they use its focused control,
 then its last focused control or page root.
 

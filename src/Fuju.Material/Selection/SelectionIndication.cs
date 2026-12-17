@@ -2,9 +2,13 @@ using Fuju.Animation;
 
 namespace Fuju.Material;
 
-/// <summary>What the checkbox, the radio button and the switch share: the unbounded ripple and the colour fade.</summary>
+/// <summary>What the checkbox, the radio button and the switch share: the label, unbounded ripple and colour fade.</summary>
 internal static class SelectionIndication
 {
+    // Ours: the optional label and control share one target. In a bounded row, wrap the text in
+    // the space after the indicator. With no width limit, the row keeps its natural width.
+    internal static TextNode Label(string text) => UI.Text(text).Padding(start: 8).Wrap().Grow();
+
     /// <summary>
     /// The ripple of a 40 px state layer around a control drawn inside it, following the row that takes the input.
     /// </summary>

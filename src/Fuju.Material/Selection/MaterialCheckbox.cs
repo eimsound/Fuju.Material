@@ -99,7 +99,7 @@ public static class MaterialCheckbox
         SelectionIndication.FollowPress(ripple, node);
         row.Add(Stack(indication).Width(MaterialCheckbox.TouchTargetSize).Height(MaterialCheckbox.TouchTargetSize).AlignItems(Align.Center));
         if (label is not null)
-            row.Add(Text(label).Padding(start: 8));
+            row.Add(SelectionIndication.Label(label));
         return node;
     }
 

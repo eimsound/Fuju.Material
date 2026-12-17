@@ -26,7 +26,7 @@ sealed partial class ScrollbarsPage : Component
             Example("Scroll position",
                 Column(
                     Wrap(
-                            MaterialUI.Switch(() => Rtl, value => Rtl = value, "Right to left").TestId("scroll-rtl"),
+                            Row(MaterialUI.Switch(() => Rtl, value => Rtl = value, "Right to left").TestId("scroll-rtl")),
                             MaterialUI.TextButton("Start", () => Jump(false)).TestId("scroll-start"),
                             MaterialUI.TextButton("End", () => Jump(true)).TestId("scroll-end"))
                         .Gap(8).AlignItems(Align.Center),
