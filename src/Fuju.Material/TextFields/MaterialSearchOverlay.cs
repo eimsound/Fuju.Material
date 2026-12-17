@@ -46,6 +46,7 @@ internal sealed class MaterialSearchOverlay : Layout
     private readonly Signal<float> _corner = new(0);
     private Effect? _insets;
     private Edges _safe;
+    private Edges _windowButtons;
     private float _raw;
     private bool _contentShown = true;
 
@@ -121,9 +122,16 @@ internal sealed class MaterialSearchOverlay : Layout
         Edges keyboard = window.KeyboardInsets.Resolve(window.Direction);
         var edges = new Edges(Math.Max(safe.Left, keyboard.Left), Math.Max(safe.Top, keyboard.Top),
             Math.Max(safe.Right, keyboard.Right), Math.Max(safe.Bottom, keyboard.Bottom));
-        if (_safe == edges)
+        // Ours: a custom desktop title bar can still have system buttons. Only the expanded header
+        // occupies that strip. Keep the extra width beyond the safe area, on its physical side.
+        Edges controls = _form is MaterialSearchForm.FullScreen or MaterialSearchForm.Contained
+            ? window.TitleBarInsets.Resolve(window.Direction)
+            : default;
+        var extra = new Edges(Math.Max(0, controls.Left - edges.Left), 0, Math.Max(0, controls.Right - edges.Right), 0);
+        if (_safe == edges && _windowButtons == extra)
             return;
         _safe = edges;
+        _windowButtons = extra;
         InvalidateLayout();
     }
 
@@ -218,8 +226,10 @@ internal sealed class MaterialSearchOverlay : Layout
         float bottom = contained
             ? MaterialSearchBarDefaults.VerticalPadding
             : Lerp(0, MaterialSearchBarDefaults.VerticalPadding, progress);
-        children[HeaderIndex].Measure(Constraints.Tight(new Size(Math.Max(0, fieldWidth - _safe.Horizontal), bar.Height)));
-        children[HeaderIndex].Place(centre - (fieldWidth / 2) + start, animatedY + top);
+        float buttons = (IsRightToLeft ? _windowButtons.Right : _windowButtons.Left) * progress;
+        float innerWidth = Math.Max(0, fieldWidth - _safe.Horizontal - _windowButtons.Horizontal * progress);
+        children[HeaderIndex].Measure(Constraints.Tight(new Size(innerWidth, bar.Height)));
+        children[HeaderIndex].Place(centre - (fieldWidth / 2) + start + buttons, animatedY + top);
 
         // Ours: the content is given the height that is left rather than up to it, so the results' own scrolling viewport
         // fills the surface the way a caller's fillMaxSize content does in the reference.

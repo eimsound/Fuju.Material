@@ -793,6 +793,39 @@ public sealed class MaterialSearchBarTests
     }
 
     [TestMethod]
+    public void OnlyTheExpandedFieldLeavesSpaceForSystemWindowButtons()
+    {
+        AppTheme.ReducesMotion = true;
+        var search = MaterialUI.SearchBar(new MaterialSearchInput(static () => "", static _ => { }),
+            () => Text("Match"), expansion: MaterialFullScreenSearch.Expansion.Contained);
+        var size = new Size(600, 440);
+        using var ui = UITest.Mount(new Window("Library", size, () => Column(search))
+        {
+            TitleBar = TitleBarStyle.Custom,
+        });
+        ui.Window.SystemTitleBarControls = new Rect(8, 6, 70, 16);
+        ui.Window.Events.OnResize(size, 1);
+        ui.Window.SetSafeAreaInsets(new Edges(10, 0, 6, 0));
+        ui.RunUntilIdle();
+        search.Expand();
+        ui.RunUntilIdle();
+
+        Rect header = UITest.BoundsOf(search.Field.Parent!);
+        Assert.AreEqual(86f, header.X, "keep the contained margin beyond the system buttons");
+        Assert.AreEqual(586f, header.Right);
+        Assert.AreEqual(10f, UITest.BoundsOf(search.Results).X, "the list below can use the extra width");
+
+        ui.Host.AppWindow.Direction = LayoutDirection.RightToLeft;
+        ui.RunUntilIdle();
+        Assert.AreEqual(header, UITest.BoundsOf(search.Field.Parent!), "the buttons stay physically on the left");
+        ui.Window.SystemTitleBarControls = default;
+        ui.Window.Events.OnStateChanged(WindowState.FullScreen);
+        ui.RunUntilIdle();
+        Assert.AreEqual(18f, UITest.BoundsOf(search.Field.Parent!).X);
+        Assert.AreEqual(586f, UITest.BoundsOf(search.Field.Parent!).Right);
+    }
+
+    [TestMethod]
     public void AContainedAppBarKeepsItsEditorAndSubmitsToTheOwnerOfItsState()
     {
         var query = new Signal<string>("Book");
