@@ -579,6 +579,45 @@ public sealed class MaterialRichTooltipTests
     }
 
     [TestMethod]
+    public void TabAndShiftTabVisitThePopupAndLeaveInTheSameDirection()
+    {
+        Node before = MaterialUI.TextButton("Previous", static () => { });
+        Node anchor = MaterialUI.TextButton("Details", static () => { });
+        Node after = MaterialUI.TextButton("Next", static () => { });
+        var state = new MaterialRichTooltipState();
+        Node first = null!, second = null!;
+        PopupNode popup = MaterialUI.RichTooltip(anchor, state, () => MaterialUI.RichTooltipSurface(Text("Info"),
+            action: Row(first = MaterialUI.TextButton("First", static () => { }),
+                second = MaterialUI.TextButton("Second", static () => { }),
+                Text("Note").Focusable().TabStop(false))));
+        using var ui = UITest.Mount(() => Column(before, anchor, after), new Size(420, 320));
+        ui.Focus(before);
+        ui.Tab();
+        ui.RunAnimations();
+        Assert.IsTrue(state.IsOpen);
+        ui.Press(Key.Tab);
+        Assert.AreSame(first, popup.Popup?.FocusedNode);
+        ui.Press(Key.Tab);
+        Assert.AreSame(second, popup.Popup?.FocusedNode);
+        ui.Press(Key.Tab);
+        Assert.AreSame(after, ui.Host.FocusedNode);
+        ui.RunAnimations();
+        Assert.IsFalse(popup.IsOpen);
+        ui.Window.Press(Key.Tab, KeyModifiers.Shift);
+        ui.RunAnimations();
+        Assert.IsTrue(state.IsOpen);
+        ui.Press(Key.Tab);
+        ui.Press(Key.Tab);
+        Assert.AreSame(second, popup.Popup?.FocusedNode);
+        ui.Window.Press(Key.Tab, KeyModifiers.Shift);
+        Assert.AreSame(first, popup.Popup?.FocusedNode);
+        ui.Window.Press(Key.Tab, KeyModifiers.Shift);
+        ui.RunAnimations();
+        Assert.AreSame(before, ui.Host.FocusedNode);
+        Assert.IsFalse(popup.IsOpen);
+    }
+
+    [TestMethod]
     public void TabLeavesAFocusOpenedRichTooltip()
     {
         Node anchor = null!, other = null!, action = null!;

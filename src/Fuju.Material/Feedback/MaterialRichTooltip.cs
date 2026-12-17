@@ -91,17 +91,17 @@ public static class MaterialRichTooltip
                     return;
                 }
                 Node? focused = popupHost.FocusedNode;
-                Node? edge = EdgeFocusable(host, last: forward);
+                Node? edge = EdgeTabStop(host, last: forward);
                 bool leaves = edge is null || (forward ? ReferenceEquals(focused, edge) : focused is null || ReferenceEquals(focused, edge));
                 if (!leaves)
                 {
-                    popupHost.MoveFocus(forward);
+                    popupHost.MoveFocus(backward: !forward);
                     return;
                 }
                 state.Close();
                 if (anchor.IsFocused)
                 {
-                    anchor.WindowHost?.MoveFocus(forward);
+                    anchor.WindowHost?.MoveFocus(backward: !forward);
                 }
             }
             surface.Shortcut(new KeyChord(Key.Tab, KeyModifiers.None), () => Tab(forward: true));
@@ -285,22 +285,22 @@ public static class MaterialRichTooltip
         }
     }
 
-    /// <summary>The first or the last focusable node of a subtree, in tree order.</summary>
-    private static Node? EdgeFocusable(Node node, bool last)
+    /// <summary>The first or last tab stop of a subtree, in tree order.</summary>
+    private static Node? EdgeTabStop(Node node, bool last)
     {
-        if (!last && node.IsFocusable)
+        if (!last && node.IsTabStop)
         {
             return node;
         }
         int count = node.Children.Length;
         for (int i = 0; i < count; i++)
         {
-            if (EdgeFocusable(node.Children[last ? count - 1 - i : i], last) is { } found)
+            if (EdgeTabStop(node.Children[last ? count - 1 - i : i], last) is { } found)
             {
                 return found;
             }
         }
-        return last && node.IsFocusable ? node : null;
+        return last && node.IsTabStop ? node : null;
     }
 
     private static bool FocusFirstFocusable(Node node)
