@@ -391,17 +391,23 @@ public sealed class MaterialSplitButtonTests
         using var ui = UITest.Mount(() => page, new Size(300, 180));
         Node primary = split.Children[0].Children[0];
         Node trailing = split.Children[1].Children[0];
-        foreach (int width in new[] { 300, 128 })
+        foreach (int width in new[] { 300, 160, 128 })
         {
             ui.Window.Resize(new Size(width, 180), 1);
             ui.RunAnimations();
             Rect a = UITest.BoundsOf(primary), b = UITest.BoundsOf(trailing);
-            Assert.AreEqual(60, a.Height, .1f);
+            // The two 40-pixel lines at 128 fit beside the trailing action without
+            // painting through it. At the other widths there is room for one line.
+            float lineHeight = width == 128 ? 80 : 40;
+            Rect text = UITest.BoundsOf(ui.FindByText("Save"));
+            Assert.AreEqual(lineHeight, text.Height, .1f);
+            Assert.IsTrue(a.Left <= text.Left && text.Right <= a.Right);
+            Assert.AreEqual(lineHeight + 20, a.Height, .1f);
             Assert.AreEqual(a.Height, b.Height, .1f);
             Assert.AreEqual(a.Top, b.Top, .1f);
             Assert.AreEqual(48, b.Width, .1f);
             Assert.AreEqual(2, rtl ? a.Left - b.Right : b.Left - a.Right, .1f);
-            Assert.AreEqual(30, rtl ? primary.CornerRadii.TopRight : primary.CornerRadii.TopLeft, .1f);
+            Assert.AreEqual(a.Height / 2, rtl ? primary.CornerRadii.TopRight : primary.CornerRadii.TopLeft, .1f);
             Assert.AreEqual(4, rtl ? primary.CornerRadii.TopLeft : primary.CornerRadii.TopRight, .1f);
         }
         page.Theme(MaterialTheme.Light);

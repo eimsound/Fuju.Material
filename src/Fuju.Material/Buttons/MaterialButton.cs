@@ -308,7 +308,12 @@ public static class MaterialButton
         morph.Layout(new Size(metrics.Height, metrics.Height));
         float minimumWidth = toggle ? 0 : minimumWidthOverride ?? MaterialButtonMetrics.ButtonMinimumWidth;
         TextNode text = readLabel is null ? UI.Text(label!) : UI.Text(readLabel);
-        RowLayout content = BuildContent(text, leadingIcon, metrics, minimumWidth, customContentPadding);
+        Node content = new ButtonContent(text, leadingIcon, metrics)
+            .Padding(customContentPadding ?? new Insets(metrics.HorizontalInset, metrics.VerticalInset))
+            .MinHeight(metrics.Height)
+            .Disabled(static s => s.Opacity(MaterialStateLayer.Disabled));
+        if (minimumWidth > 0)
+            content.MinWidth(minimumWidth);
 
         var shapeProvider = new Signal<Func<CornerRadii>?>(null);
         var ripple = new MaterialRipple(MaterialButtonStyles.Content(variant, toggle, initialChecked))
@@ -337,22 +342,39 @@ public static class MaterialButton
         return target;
     }
 
-    private static RowLayout BuildContent(
-        TextNode text, VectorPath? leadingIcon, MaterialButtonMetrics metrics,
-        float minimumWidth, Insets? customContentPadding)
+    // Source: Button.kt, Button's Row centres its content and gives the label the
+    // remaining width after its padding, icon and gap. Text.kt, Text has softWrap = true.
+    // Ours: centre the lines in a label that wraps, keeping the whole block clickable.
+    private sealed class ButtonContent : Layout
     {
-        text.TextStyle(metrics.TextStyle);
-        RowLayout row = leadingIcon is null
-            ? UI.Row(text)
-            : UI.Row(UI.Icon(leadingIcon).Width(metrics.IconSize).Height(metrics.IconSize), text).Gap(metrics.IconGap);
-        row.AlignItems(Align.Center)
-            .Justify(Justify.Center)
-            .Padding(customContentPadding ?? new Insets(metrics.HorizontalInset, metrics.VerticalInset))
-            .MinHeight(metrics.Height)
-            .Disabled(static s => s.Opacity(MaterialStateLayer.Disabled));
-        if (minimumWidth > 0)
-            row.MinWidth(minimumWidth);
-        return row;
+        private readonly float _gap;
+
+        public ButtonContent(TextNode text, VectorPath? icon, MaterialButtonMetrics metrics)
+        {
+            if (icon is not null)
+            {
+                AddChild(UI.Icon(icon).Width(metrics.IconSize).Height(metrics.IconSize));
+                _gap = metrics.IconGap;
+            }
+            AddChild(text.TextStyle(metrics.TextStyle).Wrap().TextAlign(TextAlignment.Center));
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            int label = children.Count - 1;
+            Size icon = label == 0 ? default :
+                children[0].Measure(new Constraints(0, constraints.MaxWidth, 0, constraints.MaxHeight));
+            float inset = icon.Width + children.Grid.Round(_gap);
+            Size text = children[label].Measure(new Constraints(0, Math.Max(0, constraints.MaxWidth - inset),
+                0, constraints.MaxHeight));
+            float width = inset + text.Width;
+            Size size = constraints.Constrain(new Size(width, Math.Max(text.Height, icon.Height)));
+            float left = (size.Width - width) / 2;
+            if (label != 0)
+                children[0].Place(left, (size.Height - icon.Height) / 2);
+            children[label].Place(left + inset, (size.Height - text.Height) / 2);
+            return size;
+        }
     }
 
     /// <summary>

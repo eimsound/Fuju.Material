@@ -325,7 +325,8 @@ HoveredOutgoingSpec takes 120 ms: a Fuju style chooses a transition by the state
 FABs, cards and surfaces animate their own shadows and use 120 ms.
 
 A Fuju layout measures each child once and has no intrinsic measurement, so where Compose asks a child its intrinsic size
-first the package works from what one measurement gives. Standard split buttons reserve the trailing icon's width
+first the package works from what one measurement gives. Buttons wrap long labels inside their horizontal padding, leaving room for a leading icon.
+Standard split buttons reserve the trailing icon's width
 and give both surfaces the height of the leading label and its padding, including at larger text sizes. In the
 overload that takes two arbitrary controls, each keeps its own height and the pair is centred.
 A `ButtonGroup` works out a pressed button's bump from the widths its buttons had before the press. A standard bottom sheet in a column that does not bound its height has no stops to move

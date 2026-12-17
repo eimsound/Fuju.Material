@@ -659,6 +659,40 @@ public sealed class MaterialButtonTests
     }
 
     [TestMethod]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    public void ALongButtonLabelWrapsBetweenItsPaddingAndOptionalIcon(bool rtl, bool hasIcon)
+    {
+        int clicks = 0;
+        var label = new Signal<string>("Save");
+        Node button = MaterialUI.TextButton(() => label.Value, () => clicks++, hasIcon ? Glyphs.Checkmark : null);
+        using var ui = UITest.Mount(() => Column(button)
+            .Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight), new Size(208, 280));
+        float natural = button.Bounds.Width;
+        label.Value = "Save changes to the current document";
+        ui.RunUntilIdle();
+        Rect target = UITest.BoundsOf(button);
+        Node text = ui.FindByText(label.Value);
+        Rect lines = UITest.BoundsOf(text);
+        Assert.IsTrue(lines.Height > 20, "the new label spans more than one line");
+        Assert.IsTrue(lines.Left >= target.Left + 16 && lines.Right <= target.Right - 16);
+        if (hasIcon)
+        {
+            Rect icon = UITest.BoundsOf(text.Parent!.Children[0]);
+            Assert.IsTrue(icon.Right + 8 <= lines.Left);
+            Assert.AreEqual(lines.Top + lines.Height / 2, icon.Top + icon.Height / 2, 1);
+        }
+        Assert.IsTrue(target.Height > 48);
+        Assert.AreSame(button, ui.FindAccessible(SemanticRole.Button, label.Value).Node);
+        ui.Window.Click(new Point(lines.Left + 1, lines.Bottom - 2));
+        Assert.AreEqual(1, clicks);
+        label.Value = "Save";
+        ui.RunUntilIdle();
+        Assert.AreEqual(natural, button.Bounds.Width);
+        Assert.AreEqual(48f, button.Bounds.Height);
+    }
+
+    [TestMethod]
     public void APressMorphsTheRoundShapeToCornerSmallAndReleaseReturnsIt()
     {
         int clicks = 0;
