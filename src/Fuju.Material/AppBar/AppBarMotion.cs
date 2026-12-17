@@ -19,7 +19,7 @@ internal sealed class AppBarMotion(IAnimator owner, Spring snap)
     private AnimationClock? _clock;
     private Track _track;
     private Animation _animation;
-    private TimeSpan _lastScroll;
+    private TimeSpan? _lastScroll;
     private bool _trackpad;
 
     private enum Animation : byte { Wheel, Decay, Snap }
@@ -115,7 +115,8 @@ internal sealed class AppBarMotion(IAnimator owner, Spring snap)
     {
         if (_clock is null || Held)
             return;
-        _lastScroll = _clock.Now;
+        // Ours: date the wheel movement on the frame that presents it, even after a long pause.
+        _lastScroll = null;
         if (!_trackpad && !AtRest)
             _clock.Add(owner);
     }
@@ -193,7 +194,8 @@ internal sealed class AppBarMotion(IAnimator owner, Spring snap)
             return false;
         if (scroller is { IsScrollAnimating: true })
             _lastScroll = now;
-        if (now - _lastScroll < WheelPause)
+        _lastScroll ??= now;
+        if (now - _lastScroll.Value < WheelPause)
             return true;
         Settle(0);
         return _track.IsActive;

@@ -208,6 +208,7 @@ public sealed class MaterialAppBarAndTabTests
             (Node bar, ScrollViewNode scroll) = BarOverList(null,
                 b => MaterialUI.MediumFlexibleAppBar(Text("Library"), scrollBehavior: b), behavior, out Func<Node> build);
             using UITest ui = UITest.Mount(build, new Size(360, 360));
+            ui.AdvanceTime(TimeSpan.FromSeconds(5));
             ui.Scroll(scroll, 0, scrolled);
             Assert.AreEqual(scrolled / 48f, behavior.CollapsedFraction, 0.01f);
             ui.AdvanceTime(TimeSpan.FromMilliseconds(48));

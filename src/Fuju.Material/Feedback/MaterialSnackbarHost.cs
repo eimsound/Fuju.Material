@@ -100,9 +100,7 @@ public sealed class MaterialSnackbarHost : Layout
         _window = WindowHost;
         if (_current.Peek() is { } current)
         {
-            if (current.Duration is { } duration && _window is { IsShowing: true } window)
-                window.WakeAt(_timeout, window.Clock.Now + duration);
-            _window?.Announce(current.Message, LiveRegion.Polite);
+            Present(current);
         }
         else
             ShowNext();
@@ -111,8 +109,7 @@ public sealed class MaterialSnackbarHost : Layout
     /// <inheritdoc/>
     protected override void OnUnmount()
     {
-        _window?.CancelWake(_timeout);
-        _window?.Clock.Remove(_timeout);
+        _timeout.Cancel();
         _window = null;
         _current.Peek()?.Completion.TrySetResult(MaterialSnackbarResult.Dismissed);
         _current.Value = null;
@@ -125,9 +122,16 @@ public sealed class MaterialSnackbarHost : Layout
         if (_current.Peek() is not null || !_pending.TryDequeue(out Request? request))
             return;
         _current.Value = request;
-        _window?.Announce(request.Message, LiveRegion.Polite);
-        if (request.Duration is { } duration && _window is { IsShowing: true } window)
-            window.WakeAt(_timeout, window.Clock.Now + duration);
+        Present(request);
+    }
+
+    private void Present(Request request)
+    {
+        if (_window is not { } window)
+            return;
+        window.Announce(request.Message, LiveRegion.Polite);
+        if (request.Duration is { } duration)
+            _timeout.Start(window, duration);
     }
 
     private Node? BuildSurface()
@@ -155,8 +159,7 @@ public sealed class MaterialSnackbarHost : Layout
         Request? done = _current.Peek();
         if (done is null)
             return;
-        _window?.CancelWake(_timeout);
-        _window?.Clock.Remove(_timeout);
+        _timeout.Cancel();
         _current.Value = null;
         try
         {
@@ -176,12 +179,8 @@ public sealed class MaterialSnackbarHost : Layout
         public TaskCompletionSource<MaterialSnackbarResult> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    private sealed class Timeout(MaterialSnackbarHost owner) : IAnimator
+    private sealed class Timeout(MaterialSnackbarHost owner) : MaterialDelay
     {
-        public bool Tick(TimeSpan now, bool reduceMotion)
-        {
-            owner.Finish(MaterialSnackbarResult.Dismissed);
-            return false;
-        }
+        protected override void Elapsed() => owner.Finish(MaterialSnackbarResult.Dismissed);
     }
 }

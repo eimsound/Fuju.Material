@@ -38,22 +38,38 @@ public sealed class MaterialSnackbarTests
         MaterialSnackbarHost host = null!;
         using UITest ui = UITest.Mount(() => Stack(host = new MaterialSnackbarHost()).Theme(MaterialTheme.Light), new Size(420, 240));
 
+        ui.AdvanceTime(TimeSpan.FromSeconds(15));
         Task<MaterialSnackbarResult> first = host.Show("Saved", duration: TimeSpan.FromSeconds(2));
         Task<MaterialSnackbarResult> second = host.Show("Next", duration: TimeSpan.FromSeconds(2));
         ui.RunUntilIdle();
         Assert.IsNotNull(ui.FindByText("Saved"));
         Assert.IsNull(ui.TryFind(node => node is TextNode text && text.Content == "Next"), "only the active request is visible");
 
-        ui.AdvanceTime(TimeSpan.FromSeconds(2));
-        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1999));
+        Assert.IsFalse(first.IsCompleted, "the window's idle time is not part of the display duration");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1));
+        Assert.IsTrue(first.IsCompletedSuccessfully);
         Assert.AreEqual(MaterialSnackbarResult.Dismissed, first.Result);
         Assert.IsNotNull(ui.FindByText("Next"), "the next queued snackbar is mounted");
         Assert.IsFalse(second.IsCompleted);
 
         ui.AdvanceTime(TimeSpan.FromSeconds(2));
         ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
+        Assert.IsTrue(second.IsCompletedSuccessfully);
         Assert.AreEqual(MaterialSnackbarResult.Dismissed, second.Result);
         Assert.AreEqual(0, ui.Host.Clock.RunningCount, "the timeout animator is removed on completion");
+    }
+
+    [TestMethod]
+    public void AQueuedMessageShownOnMountGetsItsFullDuration()
+    {
+        var host = new MaterialSnackbarHost();
+        Task<MaterialSnackbarResult> pending = host.Show("Welcome", duration: TimeSpan.FromSeconds(1));
+        using var ui = UITest.Mount(() => Stack(host), new Size(420, 240));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(999));
+        Assert.IsFalse(pending.IsCompleted);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1));
+        Assert.IsTrue(pending.IsCompletedSuccessfully);
     }
 
     [TestMethod]

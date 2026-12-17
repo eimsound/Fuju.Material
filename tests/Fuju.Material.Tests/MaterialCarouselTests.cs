@@ -137,8 +137,11 @@ public sealed class MaterialCarouselTests
         using var ui = UITest.Mount(() => Column(carousel), new Size(200, 130));
         var scroll = (Fuju.ScrollViewNode)ui.Find<Node>(node => node is Fuju.ScrollViewNode)!;
         Fuju.Point pointer = new(scroll.Bounds.X + 10, scroll.Bounds.Y + 10);
+        ui.AdvanceTime(TimeSpan.FromSeconds(5));
         ui.Window.Scroll(new ScrollEvent(pointer, 60, 0) { IsPrecise = true });
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(160));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Assert.AreEqual(60f, scroll.ScrollOffset.X, .5f, "the first scroll after a pause gets the full quiet interval");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(60));
         float settling = scroll.ScrollOffset.X;
         Assert.IsTrue(settling is > 0 and < 60, "the carousel is on its way back to the first card");
 
@@ -163,9 +166,14 @@ public sealed class MaterialCarouselTests
         scroll.ScrollTo(27, 0);
         ui.Window.Scroll(new ScrollEvent(pointer, 12, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
         ui.Window.Scroll(new ScrollEvent(pointer, 12, 0) { IsPrecise = true, Phase = ScrollPhase.Changed });
-        ui.Window.Scroll(new ScrollEvent(pointer, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
         float between = scroll.ScrollOffset.X;
         Assert.IsGreaterThan(0, between);
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        Assert.IsFalse(ui.Host.Clock.IsRunning, "holding the trackpad still requests no frames");
+        Assert.AreEqual(between, scroll.ScrollOffset.X);
+        ui.Window.Scroll(new ScrollEvent(pointer, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Assert.AreEqual(between, scroll.ScrollOffset.X, "the quiet interval begins on release");
         ui.AdvanceTime(TimeSpan.FromSeconds(2));
         Assert.AreEqual(0, scroll.ScrollOffset.X, 1.1f, "zero-delta horizontal Ended completes the observed gesture");
     }

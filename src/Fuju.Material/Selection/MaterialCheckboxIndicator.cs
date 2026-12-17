@@ -79,6 +79,7 @@ internal sealed class MaterialCheckboxIndicator : Layout
 
     private void Retarget(bool? value)
     {
+        _offSnap.Cancel();
         bool? previous = _shown;
         _shown = value;
         if (previous != value)
@@ -94,7 +95,7 @@ internal sealed class MaterialCheckboxIndicator : Layout
         {
             if (WindowHost is { IsShowing: true } host && !host.Clock.ReducesMotion)
             {
-                host.WakeAt(_offSnap, host.Clock.Now + MaterialCheckbox.UncheckDelay);
+                _offSnap.Start(host, MaterialCheckbox.UncheckDelay);
                 return;
             }
 
@@ -124,12 +125,10 @@ internal sealed class MaterialCheckboxIndicator : Layout
         }
     }
 
-    private sealed class DelayedOffSnap(MaterialCheckboxIndicator owner) : IAnimator
+    protected override void OnUnmount() => _offSnap.Cancel();
+
+    private sealed class DelayedOffSnap(MaterialCheckboxIndicator owner) : MaterialDelay
     {
-        public bool Tick(TimeSpan now, bool reduceMotion)
-        {
-            owner.FinishDelayedOff();
-            return false;
-        }
+        protected override void Elapsed() => owner.FinishDelayedOff();
     }
 }

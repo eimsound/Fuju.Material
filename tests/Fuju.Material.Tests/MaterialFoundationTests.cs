@@ -408,6 +408,7 @@ public sealed class MaterialFoundationTests
         using var ui = UITest.Mount(() => Column(surface).Background(Color.Black), new Size(80, 48));
         var center = new Point(40, 24);
 
+        ui.AdvanceTime(TimeSpan.FromSeconds(5));
         ui.Window.Pointer(new PointerEvent(PointerEventKind.Down, center, PointerButton.Primary) { PointerType = PointerType.Touch, ClickCount = 1 });
         ui.RunUntilIdle();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(100));

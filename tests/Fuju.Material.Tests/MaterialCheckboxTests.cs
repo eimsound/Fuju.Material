@@ -153,6 +153,23 @@ public sealed class MaterialCheckboxTests
     }
 
     [TestMethod]
+    public void AnIdleCheckboxKeepsItsMarkDuringTheUncheckFade()
+    {
+        var value = new Signal<bool?>(null);
+        MaterialCheckboxNode control = MaterialUI.Checkbox(() => value.Value, v => value.Value = v, "Option");
+        using var ui = UITest.Mount(() => Column(control).Theme(MaterialTheme.Light), new Size(200, 100));
+        ui.AdvanceTime(TimeSpan.FromSeconds(5));
+        (int x, int y) = Centre(control);
+        value.Value = false;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        Image early = ui.Capture();
+        Assert.IsTrue(Pixel.Distance(early[x, y], early[x, y + 4]) > 5, "the line fades with the box");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(80));
+        Image late = ui.Capture();
+        Assert.AreEqual(late[x, y], late[x, y + 4], "the delayed snap removes the mark");
+    }
+
+    [TestMethod]
     public void TheBoxFadesInAndAnUncheckedBoxGoesStraightToTheIndeterminateLine()
     {
         var value = new Signal<bool?>(false);

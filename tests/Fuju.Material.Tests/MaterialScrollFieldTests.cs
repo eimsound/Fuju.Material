@@ -484,11 +484,27 @@ public sealed class MaterialScrollFieldTests
     }
 
     [TestMethod]
+    public void APhasedGestureTakesOverAnUnphasedScrollUntilRelease()
+    {
+        var state = new MaterialScrollFieldState(60, 30);
+        using UITest ui = MountInPage(state, out MaterialScrollFieldNode field, out _);
+        ui.Scroll(field, 0, field.ItemSize / 4);
+        Gesture(ui, field, field.ItemSize / 2, ScrollPhase.Began);
+        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(30.75f, state.Position, 0.01f, "the old timeout must not move a held wheel");
+        Assert.IsFalse(ui.Host.Clock.IsRunning);
+        Gesture(ui, field, 0, ScrollPhase.Ended);
+        ui.RunAnimations();
+        Assert.AreEqual(31f, state.Position, 0.01f);
+    }
+
+    [TestMethod]
     public void APhaselessPreciseScrollLandsOnceItStops()
     {
         var state = new MaterialScrollFieldState(60, 30);
         using UITest ui = MountInPage(state, out MaterialScrollFieldNode field, out _);
 
+        ui.AdvanceTime(TimeSpan.FromSeconds(5));
         for (int i = 0; i < 3; i++)
         {
             ui.Scroll(field, 0, field.ItemSize / 4);

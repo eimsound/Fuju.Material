@@ -2,6 +2,7 @@ using System.Globalization;
 using Fuju;
 using Fuju.Graphics;
 using Fuju.Input;
+using Fuju.Platform;
 using Fuju.Testing;
 using static Fuju.UI;
 
@@ -251,15 +252,35 @@ public sealed class MaterialDatePickerTests
     }
 
     [TestMethod]
+    public void ATrackpadGestureTakesOverAPendingCalendarSnap()
+    {
+        var state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Node months = ui.FindByTestId("date-months");
+        Point at = UITest.CenterOf(months);
+        ui.Scroll(months, 70, 0);
+        ui.Window.Scroll(new ScrollEvent(at, 125, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
+        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        Assert.IsFalse(ui.Host.Clock.IsRunning, "the calendar needs no frames while the trackpad is held");
+        Assert.AreEqual(new DateOnly(2024, 3, 1), state.DisplayedMonth);
+        ui.Window.Scroll(new ScrollEvent(at, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth);
+    }
+
+    [TestMethod]
     public void ScrollingSidewaysMovesTheMonthsAndSettlesOnAPage()
     {
         MaterialDatePickerState state = March();
         using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
         Node months = ui.FindByTestId("date-months");
+        ui.AdvanceTime(TimeSpan.FromSeconds(5));
         ui.Scroll(months, 250, 0);
         Rect dragged = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-15"));
         Assert.AreEqual(12f + 5 * 48f - 250f, dragged.X, 0.6f, "the months follow the scroll");
-        ui.Window.Frame(TimeSpan.FromMilliseconds(400));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        Assert.AreEqual(dragged.X, UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-15")).X, .5f,
+            "an idle calendar still waits for the wheel to stop before snapping");
         ui.RunAnimations();
         Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth, "the nearest page is April");
         Assert.AreEqual(12f + 48f, UITest.BoundsOf(ui.FindByTestId("date-day-2024-04-01")).X, 0.1f, "and the months rest on it");

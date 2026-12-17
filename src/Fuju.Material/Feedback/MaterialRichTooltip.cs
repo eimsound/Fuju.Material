@@ -319,15 +319,13 @@ public static class MaterialRichTooltip
         return false;
     }
 
-    private sealed class RichTooltipHover : IAnimator
+    private sealed class RichTooltipHover : MaterialDelay
     {
         private readonly Node anchor;
         private readonly MaterialRichTooltipState state;
         // Ours: use the same half-second rest as a desktop plain tooltip for both opening and crossing to the popup.
         private static readonly TimeSpan Delay = TimeSpan.FromMilliseconds(500);
-        private WindowHost? _window;
         private Node? _popup;
-        private bool _startOnFrame;
         private bool _wasFocusVisible;
         private bool _openedByFocus;
         public Node OwnerObserver { get; }
@@ -348,20 +346,13 @@ public static class MaterialRichTooltip
         {
             _popup = null;
             _openedByFocus = false;
-            CancelWait();
-        }
-        private void CancelWait()
-        {
-            _window?.CancelWake(this);
-            _window?.Clock.Remove(this);
-            _startOnFrame = false;
+            Cancel();
         }
         private bool IsOver => anchor.IsHovered || _popup is { IsHovered: true };
         private bool PopupHasFocus => _popup?.WindowHost?.FocusedNode is not null;
         private void Update()
         {
-            CancelWait();
-            _window = anchor.WindowHost;
+            Cancel();
             // Source: BasicTooltip.kt, keyboardBehavior: the tooltip shows when its anchor takes the keyboard focus, and
             // is dismissed when the anchor loses it. Ours: Fuju tells a focus the keyboard moved from one a press gave,
             // and only the first opens the tooltip; and a tooltip shown this way stays until the focus leaves, where a
@@ -383,42 +374,27 @@ public static class MaterialRichTooltip
                 state.CloseHover();
             }
             _wasFocusVisible = focusVisible;
-            if (_window is null || _openedByFocus || state.ExplicitOpen && state.Mounted.Value ||
+            if (anchor.WindowHost is not { } window || _openedByFocus || state.ExplicitOpen && state.Mounted.Value ||
                 IsOver == state.Requested.Value)
                 return;
 
-            // Ours: a desktop hover waits for the pointer to rest, and the pointer needs time
-            // to cross the gap to an action. Sleep between changes. After an idle spell the
-            // last frame may be old. Use the platform's current time or start on a fresh frame.
             if (IsOver && state.Mounted.Value)
                 state.OpenHover();
-            else if (_window.Window.FrameClockNow is { } now)
-                _window.WakeAt(this, now + Delay);
             else
-            {
-                _startOnFrame = true;
-                _window.Clock.Add(this);
-            }
+                Start(window, Delay);
         }
-        bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
+        protected override void Elapsed()
         {
-            if (_window is null || _openedByFocus || state.ExplicitOpen && state.Mounted.Value)
-                return false;
-            if (_startOnFrame)
-            {
-                _startOnFrame = false;
-                _window.WakeAt(this, now + Delay);
-            }
-            else if (IsOver && !state.Requested.Value)
+            if (_openedByFocus || state.ExplicitOpen && state.Mounted.Value)
+                return;
+            if (IsOver && !state.Requested.Value)
                 state.OpenHover();
             else if (!IsOver && state.Requested.Value)
                 state.CloseHover();
-            return false;
         }
         private void Dispose()
         {
             PopupClosed();
-            _window = null;
             _wasFocusVisible = false;
         }
         private sealed class HoverObserver(Action changed, Action? unmounted = null) : Node

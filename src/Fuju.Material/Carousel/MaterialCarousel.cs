@@ -259,7 +259,7 @@ public static class MaterialCarousel
         private const float SnapPositionalThreshold = .5f;
 
         // Ours: wheel, key and programmatic scrolling settle after a pause. A pan ends on lift.
-        private static readonly long QuietTicks = TimeSpan.FromMilliseconds(120).Ticks;
+        private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(120);
 
         private readonly ScrollViewNode _scroll;
         private readonly CarouselStrip _strip;
@@ -280,7 +280,7 @@ public static class MaterialCarousel
         private bool _gesture;
         private bool _panning;
         private bool _swallowMomentum;
-        private long _quietUntil;
+        private TimeSpan? _quietUntil;
         private int _currentItem;
 
         internal CarouselViewport(CarouselStrip strip, MaterialCarouselFling fling)
@@ -376,7 +376,7 @@ public static class MaterialCarousel
                 _restOffset = previous;
             }
 
-            if (!_panning)
+            if (!_panning && !_gesture)
                 Schedule();
         }
 
@@ -487,7 +487,9 @@ public static class MaterialCarousel
                 return;
             }
 
-            _quietUntil = _clock.Now.Ticks + QuietTicks;
+            // Ours: the fingers may have rested on the trackpad for seconds. Start
+            // the quiet interval on the first frame after release.
+            _quietUntil = null;
             _clock.Add(this);
         }
 
@@ -560,17 +562,18 @@ public static class MaterialCarousel
 
         bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
         {
-            if (_panning || !Snaps || !_moving)
+            if (_gesture || _panning || !Snaps || !_moving)
                 return false;
             if (_approach.IsActive)
                 return AdvanceApproach(now, reduceMotion);
             if (_scroll.IsScrollAnimating)
             {
-                _quietUntil = now.Ticks + QuietTicks;
+                _quietUntil = now + Quiet;
                 return true;
             }
 
-            if (_gesture || now.Ticks < _quietUntil)
+            _quietUntil ??= now + Quiet;
+            if (now < _quietUntil.Value)
             {
                 return true;
             }

@@ -603,7 +603,8 @@ public sealed class MaterialRipple
         press.RadiusPercent.AnimateTo(1, RadiusMotion);
         press.Center.AnimateTo(1, CenterMotion);
         press.Alpha.AnimateTo(1, FadeInMotion);
-        press.StartedAt = press.RadiusPercent.Clock?.Now ?? default;
+        // Ours: start on the same frame as the radius, including after a long idle spell.
+        press.RadiusPercent.Clock?.Add(press);
         _ripples.Add(press);
         // Source: material3-ripple, ripple/CommonRipple.kt, addRipple ends with invalidateDraw(): the new ripple is drawn
         // whether or not the source's state changed with the press, as it does not when a control calls Press alone.
@@ -625,9 +626,8 @@ public sealed class MaterialRipple
     private static void End(PressState press)
     {
         press.Released = true;
-        TimeSpan elapsed = press.RadiusPercent.Clock is { } clock ? clock.Now - press.StartedAt : RadiusMotion.Duration;
-        if (elapsed < TimeSpan.Zero)
-            elapsed = TimeSpan.Zero;
+        TimeSpan elapsed = press.RadiusPercent.Clock is { } clock
+            ? clock.Now - (press.StartedAt ?? clock.Now) : RadiusMotion.Duration;
 
         // RippleAnimation.finish() lets fadeIn() (alpha, radius and centre) run to its end before fadeOut(): a tap keeps
         // its full alpha while the radius finishes growing, then fades over FadeOutDuration. If the press ended before
@@ -875,14 +875,20 @@ public sealed class MaterialRipple
         Focus,
     }
 
-    private sealed class PressState(Point origin, AnimationClock? clock)
+    private sealed class PressState(Point origin, AnimationClock? clock) : IAnimator
     {
         public readonly Animated<float> Alpha = Animated.Create(0, clock);
         public readonly Animated<float> RadiusPercent = Animated.Create(0, clock);
         public readonly Animated<float> Center = Animated.Create(0, clock);
         public Point Origin = origin;
-        public TimeSpan StartedAt;
+        public TimeSpan? StartedAt;
         public bool Released;
+
+        bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
+        {
+            StartedAt = now;
+            return false;
+        }
     }
 
     /// <summary>

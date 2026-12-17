@@ -33,7 +33,7 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
     private bool _gesture;
     private float? _dragPage;
     private int _dragStart;
-    private long _quietUntil;
+    private TimeSpan? _quietUntil;
     private bool _laidOut;
     private DateOnly? _focusAfter;
 
@@ -279,6 +279,9 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
         _focusAfter = null;
         if (e.Phase is ScrollPhase.Began or ScrollPhase.Changed)
         {
+            // A new phased gesture owns the pages until release. It supersedes
+            // a pending wheel snap even if the fingers stay still for a while.
+            _pendingSnap = false;
             _gesture = true;
         }
         if (ended)
@@ -298,9 +301,7 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
         {
             return;
         }
-        // Ours: the published scroller has no scroll-ended notification, so the settling waits for a wheel or a glide
-        // to have been quiet for 120 ms.
-        _quietUntil = _clock.Now.Ticks + TimeSpan.FromMilliseconds(120).Ticks;
+        _quietUntil = null;
         _pendingSnap = true;
         _clock.Add(this);
     }
@@ -311,7 +312,10 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
         {
             return false;
         }
-        if (now.Ticks < _quietUntil || _list.IsScrollAnimating || _gesture)
+        // Ours: wait 120 ms from the frame that presents the wheel movement. The last
+        // frame before the gesture can be arbitrarily old.
+        _quietUntil ??= now + TimeSpan.FromMilliseconds(120);
+        if (now < _quietUntil.Value || _list.IsScrollAnimating)
         {
             return true;
         }

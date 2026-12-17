@@ -397,11 +397,15 @@ public sealed class MaterialScrollFieldNode : Layout
         Sample();
     }
 
+    // Ours: sample the system's scroll events on the live platform clock. A still window
+    // can have an old frame time, and several deltas can arrive between two frames.
+    private TimeSpan InputTime => WindowHost?.Window.FrameClockNow ?? _clock?.Now ?? default;
+
     private void Sample()
     {
         if (_position is null || _clock is null)
             return;
-        _sampleTicks[_sampleHead] = _clock.Now.Ticks;
+        _sampleTicks[_sampleHead] = InputTime.Ticks;
         _samplePositions[_sampleHead] = _position.Value;
         _sampleHead = (_sampleHead + 1) % SampleCapacity;
         _sampleCount = Math.Min(_sampleCount + 1, SampleCapacity);
@@ -547,7 +551,7 @@ public sealed class MaterialScrollFieldNode : Layout
             LetGo(atEvent: true);
             // The system's momentum follows straight after the fingers lift, and it is this gesture's.
             if (_clock is not null)
-                _momentumClaimUntil = _clock.Now + MomentumClaim;
+                _momentumClaimUntil = InputTime + MomentumClaim;
             return;
         }
 
@@ -603,7 +607,7 @@ public sealed class MaterialScrollFieldNode : Layout
         Move(deltaY);
         if (_clock is not null)
         {
-            _quiet.Due = _clock.Now + ScrollProgressTimeout;
+            _quiet.Due = null;
             _clock.Add(_quiet);
         }
     }
@@ -616,7 +620,7 @@ public sealed class MaterialScrollFieldNode : Layout
     {
         if (e.Phase is ScrollPhase.Began or ScrollPhase.MayBegin)
         {
-            _ownsMomentum = _clock is not null && _clock.Now <= _momentumClaimUntil;
+            _ownsMomentum = _momentumClaimUntil != TimeSpan.Zero && InputTime <= _momentumClaimUntil;
             _momentumClaimUntil = TimeSpan.Zero;
         }
 
@@ -629,6 +633,7 @@ public sealed class MaterialScrollFieldNode : Layout
 
     private void Hold()
     {
+        _clock?.Remove(_quiet);
         _position?.Stop();
         _scrolling = true;
         ClearSamples();
@@ -657,13 +662,14 @@ public sealed class MaterialScrollFieldNode : Layout
     /// <summary>Lands a phase-less precise scroll once its events have stopped coming.</summary>
     private sealed class ScrollQuiet(MaterialScrollFieldNode owner) : IAnimator
     {
-        internal TimeSpan Due;
+        internal TimeSpan? Due;
 
         bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
         {
             if (!owner._scrolling)
                 return false;
-            if (now < Due)
+            Due ??= now + ScrollProgressTimeout;
+            if (now < Due.Value)
                 return true;
             owner.LetGo(atEvent: false);
             return false;
