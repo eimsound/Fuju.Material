@@ -20,24 +20,8 @@ public sealed class MaterialVerticalDragHandleTests
             .Background(MaterialColors.Surface).Theme(MaterialTheme.Light),
         new Size(200, 200));
 
-    private static Node Bar(MaterialVerticalDragHandleNode handle)
-    {
-        // The handle's one child is its indication surface, whose content is the bar.
-        Node surface = handle.Children[0];
-        Rect best = default;
-        Node? bar = null;
-        foreach (Node child in surface.Children)
-        {
-            if (child.GetType().Name == "Bar")
-            {
-                bar = child;
-                best = child.Bounds;
-            }
-        }
-
-        Assert.IsNotNull(bar, $"the handle has a bar (found {best})");
-        return bar;
-    }
+    // MaterialRippleSurface puts the bar between its fill and its feedback layer.
+    private static Node Bar(MaterialVerticalDragHandleNode handle) => handle.Children[0].Children[1];
 
     [TestMethod]
     public void AtRestItIsAFourByFortyEightOutlineCapsuleInAFortyEightBox()

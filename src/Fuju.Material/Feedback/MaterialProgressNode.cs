@@ -302,7 +302,7 @@ public sealed class MaterialProgressNode : Node, IAnimator
             _start,
             _now,
             WindowHost?.Clock.ReducesMotion == true,
-            IsIndeterminate ? 1 : _waveAmplitude?.Value ?? WaveAmplitudeTarget(_shown),
+            CurrentAmplitude,
             _strokeCap,
             _gap,
             _stopSize,
@@ -366,6 +366,8 @@ public sealed class MaterialProgressNode : Node, IAnimator
         InvalidatePaint();
         return ShouldAnimate;
     }
+
+    internal float CurrentAmplitude => IsIndeterminate ? 1 : _waveAmplitude?.Value ?? WaveAmplitudeTarget(_shown);
 
     // The circular geometry the painter measured last, kept on the node for tests and diagnostics.
     internal Point[] LastCircularSamples => _painter.CircularSamples;

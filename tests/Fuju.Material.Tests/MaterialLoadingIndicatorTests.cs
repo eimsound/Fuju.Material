@@ -1,4 +1,3 @@
-using System.Reflection;
 using Fuju.Accessibility;
 using Fuju.Testing;
 using Fuju.Graphics;
@@ -315,11 +314,11 @@ public sealed class MaterialLoadingIndicatorTests
         ui.AdvanceTime(TimeSpan.FromMilliseconds(280));
         double near = node.MorphFraction;
         _ = ui.Capture();
-        Point overshot = Diagnostic<Point>(node, "LastFirstPoint");
+        Point overshot = node.LastFirstPoint;
         ui.AdvanceTime(TimeSpan.FromMilliseconds(40));
         double ended = node.MorphFraction;
         _ = ui.Capture();
-        Point settled = Diagnostic<Point>(node, "LastFirstPoint");
+        Point settled = node.LastFirstPoint;
         ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
         Assert.IsLessThan(.2, start);
         Assert.IsGreaterThan(1.05, near, "the spring is past its target just before it ends");
@@ -344,7 +343,7 @@ public sealed class MaterialLoadingIndicatorTests
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
         ui.AdvanceTime(TimeSpan.FromMilliseconds(1300 + 400));
         _ = ui.Capture();
-        Assert.AreEqual(270 + 90, Diagnostic<float>(node, "LastMorphRotation"), .01f,
+        Assert.AreEqual(270 + 90, node.LastMorphRotation, .01f,
             "the third morph ends a quarter turn past 270");
     }
 
@@ -366,9 +365,6 @@ public sealed class MaterialLoadingIndicatorTests
 
         Assert.AreEqual(Draw(unit), Draw(big));
     }
-
-    private static T Diagnostic<T>(MaterialLoadingIndicatorNode node, string name) =>
-        (T)typeof(MaterialLoadingIndicatorNode).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(node)!;
 
     private static (float Left, float Top, float Right, float Bottom) Ink(Image frame, Rect bounds)
     {

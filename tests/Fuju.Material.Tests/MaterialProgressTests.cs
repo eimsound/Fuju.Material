@@ -1,4 +1,3 @@
-using System.Reflection;
 using Fuju.Animation;
 using Fuju.Graphics;
 using Fuju.Accessibility;
@@ -137,7 +136,7 @@ public sealed class MaterialProgressTests
         ui.RunUntilIdle();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
         ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
-        float shift = Diagnostic<float>(node, "LastCircularWaveShiftDegrees");
+        float shift = node.LastCircularWaveShiftDegrees;
 
         Assert.IsGreaterThan(2f, shift, "the wave moves");
         Assert.IsLessThan(90f, shift, "half a second moves half a wavelength, not half the circle");
@@ -146,7 +145,7 @@ public sealed class MaterialProgressTests
     private static float StartAngle(MaterialProgressNode node)
     {
         Size size = node.Bounds.Size;
-        Point point = Diagnostic<Point>(node, "LastCircularActiveStart");
+        Point point = node.LastCircularActiveStart;
         return MathF.Atan2(point.Y - (size.Height / 2), point.X - (size.Width / 2)) * 180 / MathF.PI;
     }
 
@@ -197,8 +196,8 @@ public sealed class MaterialProgressTests
         ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
         Rect bounds = UITest.BoundsOf(node);
         Point center = new(bounds.X + (bounds.Width / 2), bounds.Y + (bounds.Height / 2));
-        Point start = Diagnostic<Point>(node, "LastCircularActiveStart");
-        Point end = Diagnostic<Point>(node, "LastCircularActiveEnd");
+        Point start = node.LastCircularActiveStart;
+        Point end = node.LastCircularActiveEnd;
         float startAngle = Angle(center, start);
         float endAngle = Angle(center, end);
         float span = (endAngle - startAngle + 360) % 360;
@@ -241,18 +240,18 @@ public sealed class MaterialProgressTests
         (float waveMin, float waveMax) = ContourRadii(node);
         Assert.IsTrue(waveMin / waveMax is > 0.75f and < 0.95f,
             $"the normalized star shows a rounded wave (inner share {waveMin / waveMax:0.###})");
-        Point activeStart = Diagnostic<Point>(node, "LastCircularActiveStart");
-        Point activeEnd = Diagnostic<Point>(node, "LastCircularActiveEnd");
-        Point trackStart = Diagnostic<Point>(node, "LastCircularTrackStart");
-        Point trackEnd = Diagnostic<Point>(node, "LastCircularTrackEnd");
-        Assert.AreEqual(8, Diagnostic<float>(node, "LastCircularTrackGapLength"), 0.05f, "track PathMeasure leaves gap plus two round-cap radii");
-        Assert.AreEqual(Diagnostic<float>(node, "LastCircularProgressContourLength") * 0.5f,
-            Diagnostic<float>(node, "LastCircularProgressLength"), 0.08f,
+        Point activeStart = node.LastCircularActiveStart;
+        Point activeEnd = node.LastCircularActiveEnd;
+        Point trackStart = node.LastCircularTrackStart;
+        Point trackEnd = node.LastCircularTrackEnd;
+        Assert.AreEqual(8, node.LastCircularTrackGapLength, 0.05f, "track PathMeasure leaves gap plus two round-cap radii");
+        Assert.AreEqual(node.LastCircularProgressContourLength * 0.5f,
+            node.LastCircularProgressLength, 0.08f,
             "the active endpoint is trimmed at half of the independently measured morph contour");
         float trackLength = MathF.Tau * (bounds.Width - 4) / 2;
-        Assert.AreEqual(8, Diagnostic<float>(node, "LastCircularTrackStartDistance") - trackLength * 0.5f, 0.08f,
+        Assert.AreEqual(8, node.LastCircularTrackStartDistance - trackLength * 0.5f, 0.08f,
             "the leading track omission is measured from half of the circular track plus the cap-inclusive spacing");
-        Assert.AreEqual(8, trackLength - Diagnostic<float>(node, "LastCircularTrackEndDistance"), 0.08f,
+        Assert.AreEqual(8, trackLength - node.LastCircularTrackEndDistance, 0.08f,
             "the closing track omission is measured from the circular track end");
         Assert.AreEqual((bounds.Width - 4) / 2, Distance(trackStart, bounds), 0.03f,
             "the track endpoint lies on the ordinary circular track path");
@@ -267,7 +266,7 @@ public sealed class MaterialProgressTests
 
     private static (float Min, float Max) ContourRadii(MaterialProgressNode node)
     {
-        Point[] points = Diagnostic<Point[]>(node, "LastCircularSamples");
+        Point[] points = node.LastCircularSamples;
         Rect bounds = UITest.BoundsOf(node);
         float cx = bounds.X + bounds.Width / 2, cy = bounds.Y + bounds.Height / 2;
         float min = float.PositiveInfinity, max = 0;
@@ -286,9 +285,6 @@ public sealed class MaterialProgressTests
         float dx = point.X - (bounds.X + bounds.Width / 2), dy = point.Y - (bounds.Y + bounds.Height / 2);
         return MathF.Sqrt(dx * dx + dy * dy);
     }
-
-    private static T Diagnostic<T>(MaterialProgressNode node, string name) =>
-        (T)typeof(MaterialProgressNode).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(node)!;
 
     private static float DistanceBetween(Point a, Point b)
     {
@@ -315,11 +311,11 @@ public sealed class MaterialProgressTests
         float midwayHeight = PrimaryHeight(ui, node!);
         Assert.IsTrue(midwayHeight < fullHeight, $"the 500 ms decrease is in flight (full {fullHeight}, midway {midwayHeight})");
         Assert.IsTrue(midwayHeight > 4, "the intermediate amplitude remains visible");
-        float midwayAmplitude = CurrentAmplitude(node!);
+        float midwayAmplitude = node!.CurrentAmplitude;
 
         model.Progress = 0.5;
         ui.RunUntilIdle();
-        Assert.AreEqual(midwayAmplitude, CurrentAmplitude(node!), 0.001f, "an interrupted transition starts at its current amplitude");
+        Assert.AreEqual(midwayAmplitude, node!.CurrentAmplitude, 0.001f, "an interrupted transition starts at its current amplitude");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
         Assert.IsTrue(PrimaryHeight(ui, node!) > midwayHeight, "the replacement transition animates from the interrupted value");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
@@ -328,19 +324,16 @@ public sealed class MaterialProgressTests
         model.Progress = 0.96;
         ui.RunUntilIdle();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
-        float upperThresholdAmplitude = CurrentAmplitude(node!);
+        float upperThresholdAmplitude = node!.CurrentAmplitude;
         Assert.IsTrue(upperThresholdAmplitude > 0 && upperThresholdAmplitude < 1, "crossing 95% animates the amplitude down");
 
         AppTheme.ReducesMotion = true;
         model.Progress = 0.05;
         ui.RunUntilIdle();
-        Assert.AreEqual(0, CurrentAmplitude(node!), 0.001f, "reduced motion snaps the amplitude to zero");
+        Assert.AreEqual(0, node!.CurrentAmplitude, 0.001f, "reduced motion snaps the amplitude to zero");
         Assert.IsTrue(PrimaryHeight(ui, node!) < midwayHeight, "reduced motion snaps the amplitude to zero");
         Assert.IsFalse(ui.Window.FramePending, "the snapped determinate indicator has no animation frame pending");
     }
-
-    private static float CurrentAmplitude(MaterialProgressNode node) =>
-        ((Animated<float>)typeof(MaterialProgressNode).GetField("_waveAmplitude", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(node)!).Value;
 
     private static float PrimaryHeight(UITest ui, MaterialProgressNode node)
     {
@@ -667,8 +660,8 @@ public sealed class MaterialProgressTests
         Assert.AreEqual(72, StartAngle(node), 2.5f);
 
         ui.AdvanceTime(TimeSpan.FromMilliseconds(1350));
-        float Fraction() => Diagnostic<float>(node, "LastCircularProgressLength") /
-            Diagnostic<float>(node, "LastCircularProgressContourLength");
+        float Fraction() => node.LastCircularProgressLength /
+            node.LastCircularProgressContourLength;
         Assert.AreEqual(.1f + (.77f * .5f), Fraction(), .01f, "half of the way up at 1500 ms");
 
         ui.AdvanceTime(TimeSpan.FromMilliseconds(3000));
@@ -687,8 +680,8 @@ public sealed class MaterialProgressTests
             new Size(100, 100));
         ui.RunUntilIdle();
         _ = ui.Capture();
-        Assert.AreEqual(8 / (MathF.PI * 40) * 360, Diagnostic<float>(node, "LastCircularGapSweep"), .05f);
-        Assert.AreEqual(270 + 180 + 22.92f - 360, Diagnostic<float>(node, "LastCircularTrackStartAngle"), .1f);
+        Assert.AreEqual(8 / (MathF.PI * 40) * 360, node.LastCircularGapSweep, .05f);
+        Assert.AreEqual(270 + 180 + 22.92f - 360, node.LastCircularTrackStartAngle, .1f);
     }
 
     [TestMethod]
@@ -733,11 +726,11 @@ public sealed class MaterialProgressTests
         model.Progress = 0.97;
         ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
         _ = ui.Capture();
-        float first = Diagnostic<float>(node, "LastCircularWaveShiftDegrees");
+        float first = node.LastCircularWaveShiftDegrees;
         ui.AdvanceTime(TimeSpan.FromMilliseconds(120));
         _ = ui.Capture();
-        float second = Diagnostic<float>(node, "LastCircularWaveShiftDegrees");
-        Assert.IsGreaterThan(0f, CurrentAmplitude(node), "the amplitude is on its way down");
+        float second = node.LastCircularWaveShiftDegrees;
+        Assert.IsGreaterThan(0f, node.CurrentAmplitude, "the amplitude is on its way down");
         Assert.AreNotEqual(first, second, .5f, "the wave has moved on");
     }
 }

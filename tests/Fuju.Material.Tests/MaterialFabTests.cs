@@ -2,8 +2,6 @@ using Fuju.Accessibility;
 using Fuju.Graphics;
 using Fuju.Testing;
 using Fuju.Theming;
-using System.Reflection;
-using System.Diagnostics.CodeAnalysis;
 using static Fuju.UI;
 
 namespace Fuju.Material.Tests;
@@ -178,22 +176,22 @@ public sealed class MaterialFabTests
         Node body = fab.Children[0].Children[1];
         Node label = body.Children[0].Children[1];
         float fullWidth = body.Bounds.Width;
-        Assert.AreEqual(1, Opacity(label), .01f);
+        Assert.AreEqual(1, label.GroupOpacity, .01f);
         expansion.Expanded = false;
         ui.Window.Frame();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(8));
         float collapsedMid = body.Bounds.Width;
-        float collapseAlpha = Opacity(label);
+        float collapseAlpha = label.GroupOpacity;
         Assert.IsTrue(collapsedMid < fullWidth && collapsedMid > 56, $"collapse first sample {collapsedMid}");
         Assert.IsTrue(collapseAlpha > 0 && collapseAlpha < 1, $"collapse alpha {collapseAlpha}");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(8));
         float collapsedLater = body.Bounds.Width;
         Assert.IsTrue(collapsedLater < collapsedMid && collapsedLater > 56, $"collapse later sample {collapsedLater}");
         float atReverse = body.Bounds.Width;
-        float alphaAtReverse = Opacity(label);
+        float alphaAtReverse = label.GroupOpacity;
         expansion.Expanded = true;
         Assert.AreEqual(atReverse, body.Bounds.Width, .1f, "reversal begins at current width");
-        Assert.AreEqual(alphaAtReverse, Opacity(label), .01f, "label alpha is continuous at reversal");
+        Assert.AreEqual(alphaAtReverse, label.GroupOpacity, .01f, "label alpha is continuous at reversal");
         ui.Window.Frame();
         List<float> reverseSamples = [];
         List<float> reverseAlphas = [];
@@ -201,14 +199,14 @@ public sealed class MaterialFabTests
         {
             ui.AdvanceTime(TimeSpan.FromMilliseconds(ms));
             reverseSamples.Add(body.Bounds.Width);
-            reverseAlphas.Add(Opacity(label));
+            reverseAlphas.Add(label.GroupOpacity);
         }
         Assert.IsTrue(reverseSamples.Any(w => w > 56 && w < fullWidth), $"reverse samples: {string.Join(",", reverseSamples)}");
         Assert.IsTrue(reverseAlphas.Any(a => a > 0 && a < 1), $"reverse alpha samples: {string.Join(",", reverseAlphas)}");
         Assert.IsTrue(reverseSamples.Skip(4).Any(w => w > collapsedLater), $"reverse should recover after spring inertia: {string.Join(",", reverseSamples)}");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
         Assert.AreEqual(fullWidth, body.Bounds.Width, .1f);
-        Assert.AreEqual(1, Opacity(label), .01f);
+        Assert.AreEqual(1, label.GroupOpacity, .01f);
     }
 
     [TestMethod]
@@ -233,7 +231,7 @@ public sealed class MaterialFabTests
         using var ui = UITest.Mount(() => Column(fab), new Size(220, 100)); Node body = fab.Children[0].Children[1];
         expansion.Expanded = false; ui.RunUntilIdle(); ui.Window.Frame();
         Assert.AreEqual(56, body.Bounds.Width, .1f);
-        Assert.AreEqual(0, Opacity(body.Children[0].Children[1]), .01f);
+        Assert.AreEqual(0, body.Children[0].Children[1].GroupOpacity, .01f);
     }
 
     [TestMethod]
@@ -252,13 +250,13 @@ public sealed class MaterialFabTests
             Assert.IsGreaterThan(0, scroll.ScrollOffset.Y);
             Assert.IsFalse(expansion.Expanded);
             Assert.AreEqual(56, fab.Children[0].Children[1].Bounds.Width, .1f);
-            Assert.AreEqual(0, Opacity(fab.Children[0].Children[1].Children[0].Children[1]), .01f);
+            Assert.AreEqual(0, fab.Children[0].Children[1].Children[0].Children[1].GroupOpacity, .01f);
             Assert.IsTrue(fab.IsFocused);
             ui.Scroll(scroll, 0, -48); ui.RunUntilIdle();
             Assert.AreEqual(0, scroll.ScrollOffset.Y, .1f);
             Assert.IsTrue(expansion.Expanded);
             Assert.AreEqual(expandedWidth, fab.Children[0].Children[1].Bounds.Width, .1f);
-            Assert.AreEqual(1, Opacity(fab.Children[0].Children[1].Children[0].Children[1]), .01f);
+            Assert.AreEqual(1, fab.Children[0].Children[1].Children[0].Children[1].GroupOpacity, .01f);
             Assert.IsTrue(fab.IsFocused);
         }
 
@@ -280,7 +278,7 @@ public sealed class MaterialFabTests
         mounted.Value = true; ui.RunUntilIdle();
         Node body = fab.Children[0].Children[1];
         Assert.AreEqual(56, body.Bounds.Width, .1f);
-        Assert.AreEqual(0, Opacity(body.Children[0].Children[1]), .01f);
+        Assert.AreEqual(0, body.Children[0].Children[1].GroupOpacity, .01f);
     }
 
     [TestMethod]
@@ -296,13 +294,6 @@ public sealed class MaterialFabTests
             Rect b = UITest.BoundsOf(body), t = UITest.BoundsOf(body.Children[0].Children[1]);
             Assert.IsTrue(t.X >= b.X - .1f && t.Right <= b.Right + .1f, $"label bounds {t}, surface {b}, direction {direction}");
         }
-    }
-
-    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The untrimmed headless test inspects Fuju's internal resolved style opacity.")]
-    private static float Opacity(Node node)
-    {
-        object style = typeof(Node).GetMethod("PeekStyle", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(node, null)!;
-        return (float)style.GetType().GetField("Opacity")!.GetValue(style)!;
     }
 
     [TestMethod]

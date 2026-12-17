@@ -18,6 +18,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Fuju.Material.Tests" />
     <PackageReference Include="Fuju" Version="$(FujuVersion)" />
     <FujuStrings Include="Localization/Strings/*.json" ClassName="Fuju.Material.MaterialText"
                  Component="Fuju.Material" DefaultLanguage="en" />

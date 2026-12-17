@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Fuju.Accessibility;
 using Fuju;
 using Fuju.Input;
@@ -363,13 +362,10 @@ public sealed class MaterialTimePickerTests
         Assert.AreEqual(new TimeOnly(9, 45), state.Time);
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The headless test inspects diagnostic properties on the untrimmed internal dial node.")]
     private static (float Index, float Radius, float TargetRadius) DialHand(MaterialTimePickerNode picker)
     {
-        Type dialType = picker.ClockFace.GetType();
-        return ((float)dialType.GetProperty("HandIndex")!.GetValue(picker.ClockFace)!,
-            (float)dialType.GetProperty("HandRadius")!.GetValue(picker.ClockFace)!,
-            (float)dialType.GetProperty("HandTargetRadius")!.GetValue(picker.ClockFace)!);
+        var dial = (MaterialTimePickerDial)picker.ClockFace;
+        return (dial.HandIndex, dial.HandRadius, dial.HandTargetRadius);
     }
 
     [TestMethod]

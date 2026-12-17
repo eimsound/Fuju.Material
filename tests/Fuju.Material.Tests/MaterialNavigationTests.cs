@@ -3,7 +3,6 @@ using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Testing;
 using Fuju.Theming;
-using System.Diagnostics.CodeAnalysis;
 using static Fuju.UI;
 
 namespace Fuju.Material.Tests;
@@ -11,17 +10,11 @@ namespace Fuju.Material.Tests;
 [TestClass]
 public sealed class MaterialNavigationTests
 {
-    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The headless test inspects an internal diagnostic layout node in the untrimmed test assembly.")]
-    private static (float Progress, float Target) IndicatorMotion(Node indicator)
+    private static MaterialNavigationBarItemNode IndicatorItem(Node indicator)
     {
-        for (Node? node = indicator; node is not null; node = node.Parent)
-        {
-            var type = node.GetType();
-            var progress = type.GetProperty("ProgressValue");
-            var target = type.GetProperty("TargetValue");
-            if (progress is not null && target is not null)
-                return ((float)progress.GetValue(node)!, (float)target.GetValue(node)!);
-        }
+        for (Node? node = indicator.Parent; node is not null; node = node.Parent)
+            if (node is MaterialNavigationBarItemNode item)
+                return item;
         throw new InvalidOperationException("Navigation indicator layout node was not found.");
     }
 
@@ -193,15 +186,16 @@ public sealed class MaterialNavigationTests
         Assert.AreEqual(0, UITest.BoundsOf(search).Width, 0.1f, "the new entry begins at its inactive width before the first spring frame");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
         float entering = UITest.BoundsOf(search).Width;
-        var enteringMotion = IndicatorMotion(search);
+        var item = IndicatorItem(search);
+        Assert.AreEqual(1, item.TargetValue, "the new selection targets the active width");
         Assert.IsTrue(entering > 0 && entering < 56,
-            $"external signal should produce an intermediate entry width; width={entering}, progress={enteringMotion.Progress}, target={enteringMotion.Target}");
+            $"external signal should produce an intermediate entry width; width={entering}, progress={item.ProgressValue}, target={item.TargetValue}");
         selected.Value = 0;
         ui.RunUntilIdle();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
         float reversing = UITest.BoundsOf(search).Width;
-        var reverseMotion = IndicatorMotion(search);
-        Assert.AreEqual(0, reverseMotion.Target, 0.001f, "the reverse selection retargets the same spring to its inactive state");
+        Assert.AreSame(item, IndicatorItem(search));
+        Assert.AreEqual(0, item.TargetValue, 0.001f, "the reverse selection retargets the same spring to its inactive state");
         Assert.IsTrue(reversing > 0 && reversing < 56, $"rapid reversal remains continuous between endpoints; entry was {entering}, width is {reversing}");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(500));
         Assert.AreEqual(0, UITest.BoundsOf(search).Width, 0.1f, "the interrupted entry settles at its reverse target");
