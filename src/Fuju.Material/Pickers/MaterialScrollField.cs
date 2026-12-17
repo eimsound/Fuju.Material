@@ -84,6 +84,8 @@ public sealed class MaterialScrollFieldNode : Layout
     private readonly MaterialRipple _itemRipple;
     private readonly MaterialRipple _focusRipple;
     private float _pointerY = float.NaN;
+    private readonly Signal<bool> _pressed = new(false);
+    private Point _pressOrigin;
     private int? _pressedOption;
     private float _itemTop;
     private readonly Spring _flingSnap;
@@ -159,9 +161,11 @@ public sealed class MaterialScrollFieldNode : Layout
         this.Style(Container);
 
         this.AccessibleName(accessibleName).Role(SemanticRole.SpinButton).Focusable();
-        // The drag starts at the press, so that it sees the press's release wherever it lands, and it decides there whether
-        // the press was a click on an option or a turn of the wheel.
-        this.Draggable(OnDrag);
+        // Source: ScrollField.kt, ScrollFieldImpl uses a VerticalPager. A sideways stroke can
+        // scroll the parent. A press still catches a moving wheel before the axis is decided.
+        this.OnPointerPressed(e => _pressOrigin = e.Position);
+        AddInteractionFollower(new PressObserver(this));
+        this.Draggable(OnDrag, axis: Orientation.Vertical);
         // The wheel of a mouse turns this field where the pointer is over it, before the page it sits in scrolls: a reader
         // turning the wheel over a time picker means the time, not the page.
         this.OnScroll(OnWheel);
@@ -293,17 +297,32 @@ public sealed class MaterialScrollFieldNode : Layout
         _clock?.Remove(_quiet);
         _clock = null;
         _dragging = _scrolling = _ownsGesture = _ownsMomentum = _pastSlop = false;
+        _pressed.Value = false;
+        _pressedOption = null;
         _momentumClaimUntil = TimeSpan.Zero;
     }
 
     /// <summary>Whether a finger or a scroll gesture holds the wheel, which then goes where it is moved and nowhere else.</summary>
-    private bool Held => _dragging || _scrolling;
+    private bool Held => _pressedOption is not null || _dragging || _scrolling;
 
     /// <summary>Follows the animated position into the drawn one, and keeps the wheel from resting between two options.</summary>
     private void OnFrame()
     {
         if (_position is null || !IsMounted)
             return;
+        // Ours: Fuju releases the pressed state before delivering the tap or final drag.
+        // A press still pending after input dispatch was cancelled or taken by the parent.
+        if (!_pressed.Value && !_dragging && _pressedOption is not null)
+        {
+            EndPress(cancel: true);
+            if (MathF.Abs(_position.Value - State.TargetPosition) > .001f)
+            {
+                Release(0);
+                if (_position is null)
+                    return;
+            }
+        }
+
         // A selection on its way in or out changes its label's size, which the layout sets.
         bool selecting = false;
         for (int i = 0; i < _selection.Length; i++)
@@ -428,36 +447,54 @@ public sealed class MaterialScrollFieldNode : Layout
         return 0;
     }
 
+    private sealed class PressObserver(MaterialScrollFieldNode owner) : Node
+    {
+        protected override void OnStateSourceChanged()
+        {
+            bool pressed = owner.IsEffectivelyEnabled && owner.GetInteraction().IsPressed;
+            if (owner._pressed.Value == pressed)
+                return;
+            owner._pressed.Value = pressed;
+            if (pressed && !owner._dragging)
+                owner.BeginPress(owner._pressOrigin);
+        }
+    }
+
+    private void BeginPress(Point point)
+    {
+        if (_position is null)
+            return;
+        // Source: ScrollField.kt's VerticalPager interrupts an ongoing scroll at contact.
+        _position.Stop();
+        _clock?.Remove(_quiet);
+        _scrolling = _ownsGesture = false;
+        float centre = Bounds.Height / 2;
+        _pressedOption = (int)MathF.Round(_shown + ((point.Y - centre) / ItemSize));
+        float slotTop = centre + ((_pressedOption.Value - _shown) * ItemSize) - (ItemSize / 2);
+        _itemRipple.Press(new Point(point.X, point.Y - slotTop));
+        InvalidateLayout();
+    }
+
     private void OnDrag(DragEventArgs e)
     {
         if (_position is null)
             return;
-        // Source: ScrollFieldImpl turns off userScrollEnabled and the pages' clicks when the field is disabled.
-        if (e.Phase == DragPhase.Started && !IsEffectivelyEnabled)
-            return;
         if (e.Phase == DragPhase.Started)
         {
-            // Source: ScrollField.kt's VerticalPager uses foundation's scrollable, where a new touch
-            // interrupts an ongoing scroll. A trackpad's outstanding quiet timer must not land this drag.
-            _position.Stop();
-            _clock?.Remove(_quiet);
-            _scrolling = _ownsGesture = false;
+            if (!IsEffectivelyEnabled)
+                return;
+            if (_pressedOption is null)
+                BeginPress(e.StartPosition);
             _dragging = true;
             _pastSlop = false;
             _dragBase = _position.Value;
-            // The press lands on the option under it, which takes the press ripple and keeps it as the wheel moves.
-            float centre = Bounds.Height / 2;
-            _pressedOption = (int)MathF.Round(_shown + ((e.StartPosition.Y - centre) / ItemSize));
-            InvalidateLayout();
-            float slotTop = centre + ((_pressedOption.Value - _shown) * ItemSize) - (ItemSize / 2);
-            _itemRipple.Press(new Point(e.StartPosition.X, e.StartPosition.Y - slotTop));
-            return;
         }
 
         if (!_dragging)
             return;
 
-        if (e.Phase == DragPhase.Moved)
+        // Ours: the first touch or pen event already carries the motion that won the axis.
+        if (e.Phase is DragPhase.Started or DragPhase.Moved)
         {
             // Source: DragGestureDetector.kt, TouchSlopDetector measures along the pager's axis alone
             // (finalChange.mainAxis().absoluteValue), so a press that drifts sideways is still a click.
@@ -552,7 +589,7 @@ public sealed class MaterialScrollFieldNode : Layout
 
         // A wheel turned with Control or Meta asks for a zoom, which is for whoever is above this field.
         bool zoom = (e.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 && (e.Modifiers & KeyModifiers.Alt) == 0;
-        if (zoom || _dragging)
+        if (zoom || _dragging || _pressedOption is not null)
             return;
 
         switch (e.Phase)

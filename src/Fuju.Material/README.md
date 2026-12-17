@@ -385,7 +385,8 @@ between: its panel keeps its own height under the content.
 the pager scrolls a notch's pixels and lets its fling land them. The landing spring starts at rest, because Fuju's
 `Animated` cannot be given the fling's velocity. A clicked option is the one under the pointer, where
 `animateScrollToOption` may turn the long way round to it. A finger or pen uses the same 8-pixel drag threshold as a Fuju scroll view.
-The mouse uses Compose's smaller fraction of that threshold. Only travel past it turns the wheel.
+The mouse uses Compose's smaller fraction of that threshold. Only vertical travel past it turns the wheel.
+A press stops a moving wheel immediately. A sideways drag can still scroll the surrounding page.
 A field stretched by its parent past the height it was built with learns its height
 only in layout, so the options past that height draw one frame later.
 

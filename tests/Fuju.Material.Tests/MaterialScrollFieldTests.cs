@@ -574,6 +574,44 @@ public sealed class MaterialScrollFieldTests
     }
 
     [TestMethod]
+    [DataRow(PointerType.Touch)]
+    [DataRow(PointerType.Pen)]
+    public void AHorizontalStrokeOnAnOptionMovesItsStripWithoutTurningOrSelecting(PointerType pointer)
+    {
+        // Source: ScrollField.kt uses a VerticalPager. Its scrollable takes only its own axis.
+        var state = new MaterialScrollFieldState(60, 30);
+        int changes = 0;
+        state.SelectedChanged += _ => changes++;
+        var field = MaterialUI.ScrollField(state, i => $"{i:00}", "Minute").Width(120);
+        var strip = ScrollView(Row(field, Stack().Width(600)), ScrollAxes.Horizontal);
+        using var ui = UITest.Mount(() => strip, new Size(300, 300));
+        Point middle = UITest.CenterOf(field);
+        void Send(PointerEventKind kind, float x, float y) =>
+            ui.Window.Pointer(new PointerEvent(kind, new Point(x, y),
+                kind == PointerEventKind.Move ? PointerButton.None : PointerButton.Primary)
+                { PointerType = pointer, PointerId = 2 });
+
+        Send(PointerEventKind.Down, middle.X, middle.Y + field.ItemSize);
+        ui.RunUntilIdle();
+        Send(PointerEventKind.Move, middle.X - 40, middle.Y + field.ItemSize - 5);
+        Send(PointerEventKind.Up, middle.X - 40, middle.Y + field.ItemSize - 5);
+        ui.RunAnimations();
+        Assert.AreEqual(40, strip.ScrollOffset.X, .01f);
+        Assert.AreEqual(30, state.SelectedIndex);
+        Assert.IsFalse(state.IsScrollInProgress);
+        Assert.AreEqual(0, changes, "leaving the wheel to scroll sideways cannot click its option");
+
+        middle = UITest.CenterOf(field);
+        Send(PointerEventKind.Down, middle.X, middle.Y);
+        Send(PointerEventKind.Move, middle.X + 3, middle.Y - field.ItemSize - 8);
+        Send(PointerEventKind.Up, middle.X + 3, middle.Y - field.ItemSize - 8);
+        ui.RunAnimations();
+        Assert.AreEqual(31, state.SelectedIndex);
+        Assert.AreEqual(1, changes);
+        Assert.AreEqual(40, strip.ScrollOffset.X, .01f);
+    }
+
+    [TestMethod]
     public void ASidewaysGestureOverTheFieldScrollsWhateverScrollsSideways()
     {
         var state = new MaterialScrollFieldState(60, 30);
