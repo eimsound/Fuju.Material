@@ -59,6 +59,7 @@ content, continuous and segmented groups, selectable and disabled states, and a 
 
 Pass `MaterialFabMenuSize.Medium` or `MaterialFabMenuSize.Large` after the two icons in `MaterialUI.FabMenu` to
 start with an 80 or 96 px toggle. It shrinks to a 56 px close button as the actions appear.
+Pressing outside the menu closes it, even on a blank surface. A control under the press still receives it.
 
 On a clock face, activate the hour or minute selector to focus its number. Move with the arrow keys, choose with
 Enter or Space, then use Tab to move on or Shift+Tab to return to the selector.

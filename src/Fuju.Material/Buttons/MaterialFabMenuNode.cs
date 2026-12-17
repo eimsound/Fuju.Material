@@ -24,6 +24,7 @@ public sealed class MaterialFabMenuNode : Layout
     // not wait for the spring to settle.
     private static readonly Spring StaggerSpring =
         new(MaterialMotion.EffectsSlow.Stiffness, MaterialMotion.EffectsSlow.DampingRatio, 1);
+    private static readonly WindowExtensionSlot<OpenMenus> Menus = new();
     private readonly Signal<bool> _expanded;
     private readonly Func<bool> _readExpanded;
     private readonly Action<bool> _changed;
@@ -114,6 +115,7 @@ public sealed class MaterialFabMenuNode : Layout
         Node? focused = WindowHost?.FocusedNode;
         bool returnFocus = !expanded && focused is not null && IsWithinThisMenu(focused);
         _expanded.Value = expanded;
+        ObservePresses(expanded);
         bool animate = WindowHost is { IsShowing: true } host && !host.Clock.ReducesMotion;
 
         // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButton: checkedProgress is animateFloatAsState
@@ -213,9 +215,44 @@ public sealed class MaterialFabMenuNode : Layout
         RemoveItems();
     }
 
+    // Ours: a press on a non-focusable surface may leave focus where it is. Observe it in the window
+    // before dispatch so that the original target still gets the press, even if it handles it itself.
+    private void ObservePresses(bool open)
+    {
+        if (WindowHost is not { } window)
+            return;
+        if (open)
+            window.GetOrCreateExtension(Menus, static host => new OpenMenus(host)).Active.Add(this);
+        else if (window.GetExtension(Menus) is { } menus && menus.Active.Remove(this) && menus.Active.Count == 0)
+            window.SetExtension(Menus, null);
+    }
+
+    private sealed class OpenMenus(WindowHost window) : WindowExtension
+    {
+        internal readonly List<MaterialFabMenuNode> Active = [];
+
+        public override void OnPointerPressed(in PointerEvent pointerEvent)
+        {
+            Node? hit = window.HitTest(pointerEvent.Position);
+            // A callback may open or remove other menus. Snapshot only when there is more than one.
+            if (Active.Count == 1)
+                DismissOutside(Active[0], hit);
+            else
+                foreach (MaterialFabMenuNode menu in Active.ToArray())
+                    DismissOutside(menu, hit);
+        }
+
+        private void DismissOutside(MaterialFabMenuNode menu, Node? hit)
+        {
+            if (menu.WindowHost == window && menu.IsEffectivelyVisible && (hit is null || !menu.IsWithinThisMenu(hit)))
+                menu.SetExpanded(false);
+        }
+    }
+
     /// <inheritdoc/>
     protected override void OnMount()
     {
+        ObservePresses(IsExpanded);
         AnimationClock? clock = WindowHost?.Clock;
         Animated<float> spring = Animated.Create(IsExpanded ? 1f : 0f, clock);
         _checkedSpring = spring;
@@ -247,6 +284,7 @@ public sealed class MaterialFabMenuNode : Layout
     /// <inheritdoc/>
     protected override void OnUnmount()
     {
+        ObservePresses(false);
         _checkedEffect?.Dispose();
         _checkedEffect = null;
         _checkedSpring?.Stop();

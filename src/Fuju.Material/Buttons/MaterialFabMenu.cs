@@ -22,12 +22,12 @@ public enum MaterialFabMenuSize
 }
 
 /// <summary>Builds a Material 3 expressive FAB menu whose action nodes are rebuilt on each expansion.</summary>
-/// <remarks>Item sizes, ordering and motion follow Compose Material 3 1.5.0 FloatingActionButtonMenu.kt and FabMenuBaselineTokens at AndroidX revision 919e948eaa351c590e7e6fc89d4014fad7a6e78c. As there, an item that is fading out can still be focused and activated until it is gone. Outside dismissal observes focus changes from the toggle; Fuju exposes no public window-wide pointer observer or pass-through overlay, so a click on a nonfocusable background cannot dismiss the menu without intercepting that click.</remarks>
+/// <remarks>Item sizes, ordering and motion follow Compose Material 3 1.5.0 FloatingActionButtonMenu.kt and FabMenuBaselineTokens at AndroidX revision 919e948eaa351c590e7e6fc89d4014fad7a6e78c. As there, an item that is fading out can still be focused and activated until it is gone. A press outside dismisses the menu and continues to the pressed control.</remarks>
 public static class MaterialFabMenu
 {
     /// <summary>Creates a caller-controlled FAB menu bound to a tracked expanded-state getter.</summary>
     /// <param name="expanded">A getter that reads reactive Fuju state. External changes update the menu without invoking <paramref name="onExpandedChange"/>.</param>
-    /// <param name="onExpandedChange">Receives toggle, selection and Escape state changes; write the reactive state read by <paramref name="expanded"/>.</param>
+    /// <param name="onExpandedChange">Receives changes from the toggle, selection, Escape and outside dismissal; write the reactive state read by <paramref name="expanded"/>.</param>
     /// <param name="toggleName">Accessible name of the FAB toggle.</param>
     /// <param name="openIcon">Icon shown while collapsed.</param>
     /// <param name="closeIcon">Icon shown while expanded.</param>

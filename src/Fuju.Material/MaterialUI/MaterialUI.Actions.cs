@@ -504,7 +504,7 @@ public static partial class MaterialUI
 
     /// <summary>Creates a caller-controlled FAB menu bound to a tracked expanded-state getter.</summary>
     /// <param name="expanded">A getter that reads reactive Fuju state. External changes update the menu without invoking <paramref name="onExpandedChange"/>.</param>
-    /// <param name="onExpandedChange">Receives toggle, selection and Escape state changes; write the reactive state read by <paramref name="expanded"/>.</param>
+    /// <param name="onExpandedChange">Receives changes from the toggle, selection, Escape and outside dismissal; write the reactive state read by <paramref name="expanded"/>.</param>
     /// <param name="toggleName">Accessible name of the FAB toggle.</param>
     /// <param name="openIcon">Icon shown while collapsed.</param>
     /// <param name="closeIcon">Icon shown while expanded.</param>
@@ -520,7 +520,7 @@ public static partial class MaterialUI
 
     /// <summary>Creates a caller-controlled FAB menu whose toggle is of the size given while the menu is closed.</summary>
     /// <param name="expanded">A getter that reads reactive Fuju state. External changes update the menu without invoking <paramref name="onExpandedChange"/>.</param>
-    /// <param name="onExpandedChange">Receives toggle, selection and Escape state changes; write the reactive state read by <paramref name="expanded"/>.</param>
+    /// <param name="onExpandedChange">Receives changes from the toggle, selection, Escape and outside dismissal; write the reactive state read by <paramref name="expanded"/>.</param>
     /// <param name="toggleName">Accessible name of the FAB toggle.</param>
     /// <param name="openIcon">Icon shown while collapsed.</param>
     /// <param name="closeIcon">Icon shown while expanded.</param>

@@ -245,6 +245,51 @@ public sealed class MaterialFloatingToolbarTests
     }
 
     [TestMethod]
+    public void FabMenuDismissesOnOutsidePressEvenWhenFocusNeverChanges()
+    {
+        var expanded = new Signal<bool>(true);
+        int changes = 0;
+        MaterialFabMenuNode menu = MaterialUI.FabMenu(() => expanded.Value,
+            value => { changes++; expanded.Value = value; }, "More", Glyphs.Add, Glyphs.Close,
+            MaterialUI.FabMenuItem("Action", Glyphs.Add, static () => { }));
+        Node blank = Stack().Width(100).Height(240);
+        using var ui = UITest.Mount(() => Row(blank, menu), new Size(400, 280));
+        var point = new Point(40, 40);
+        ui.Window.TouchDown(point);
+        Assert.IsFalse(menu.IsExpanded, "an initially open menu can have no focus to lose");
+        ui.Window.TouchUp(point);
+        Assert.AreEqual(1, changes);
+
+        expanded.Value = true;
+        ui.RunAnimations();
+        menu.Toggle.Focus();
+        Assert.IsTrue(ui.Press(Key.ArrowDown));
+        ui.Window.Down(point);
+        Assert.IsFalse(menu.IsExpanded, "a blank press also dismisses from a focused item");
+        ui.Window.Up(point);
+        Assert.AreEqual(2, changes, "the focus and pointer paths dismiss only once per opening");
+    }
+
+    [TestMethod]
+    public void FabMenuKeepsThePressedMenuAndDismissesItsNeighbour()
+    {
+        int actions = 0;
+        MaterialFabMenuNode Menu(string name) => MaterialUI.FabMenu(() => true, static _ => { },
+            name, Glyphs.Add, Glyphs.Close, MaterialUI.FabMenuItem(name + " item", Glyphs.Add, () => actions++));
+        MaterialFabMenuNode left = Menu("Left"), right = Menu("Right");
+        using var ui = UITest.Mount(() => Row(left, right), new Size(500, 300));
+        Node action = ui.FindAccessible(SemanticRole.Button, "Right item").Node!;
+        Rect bounds = UITest.BoundsOf(action);
+        var point = new Point(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
+        ui.Window.Down(point);
+        Assert.IsFalse(left.IsExpanded);
+        Assert.IsTrue(right.IsExpanded);
+        ui.Window.Up(point);
+        Assert.IsFalse(right.IsExpanded);
+        Assert.AreEqual(1, actions);
+    }
+
+    [TestMethod]
     public void FabMenuTracksExternalReactiveStateWithoutCallbacksAndKeepsFocusBehavior()
     {
         var expanded = new Signal<bool>(false);

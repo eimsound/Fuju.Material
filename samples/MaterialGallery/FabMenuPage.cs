@@ -23,7 +23,7 @@ sealed partial class FabMenuPage : Component
                     MaterialUI.FabMenuItem("Copy link", Icons.ContentCopy, () => LastAction = "Copied a link"),
                     MaterialUI.FabMenuItem("Archive", Icons.Archive, () => LastAction = "Archived item")),
                 Text(() => LastAction)).Gap(12).AlignItems(Align.End),
-            "The large toggle shrinks to a round close button at the top end of its original box."),
+            "Open the menu, then press an action or tap outside it to close it."),
         Example("Controlled open state",
             Column(MaterialUI.OutlinedButton("Open menu", () => Expanded = true),
                 Text(() => Expanded ? "Menu is open" : "Menu is closed")).Gap(12).AlignItems(Align.Start)));
