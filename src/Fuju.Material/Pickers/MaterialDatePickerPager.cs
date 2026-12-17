@@ -11,10 +11,9 @@ namespace Fuju.Material;
 /// DatePickerDefaults.rememberSnapFlingBehavior.
 /// </summary>
 /// <remarks>
-/// The pages are a lazy list with a fixed extent, so only the months near the one shown exist. The list's own wheel,
-/// trackpad and touch scrolling moves the pages; when it rests, the page nearest is brought in on the reference's snap
-/// spring. Ours: the published scroller reports neither a fling's velocity nor its end, so the settling starts after a
-/// short quiet and goes to the nearest page, where the reference's fling goes to the page in the fling's direction.
+/// Only the months near the one shown exist. A finger or pen decides the final page by release
+/// velocity and position. Ours: wheel and trackpad scroll events carry no release velocity, so
+/// after a short quiet the nearest page is brought in on the reference's snap spring.
 /// </remarks>
 internal sealed class MaterialDatePickerPager : Layout, IAnimator
 {
@@ -32,6 +31,8 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
     private bool _driving;
     private bool _pendingSnap;
     private bool _gesture;
+    private float? _dragPage;
+    private int _dragStart;
     private long _quietUntil;
     private bool _laidOut;
     private DateOnly? _focusAfter;
@@ -52,6 +53,10 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
             Orientation.Horizontal).ScrollBars(false);
         // Runs after the list's own handler, which has by then moved the pages.
         _list.OnScroll(OnScroll);
+        // Source: DatePicker.kt, HorizontalMonthsList. Ours: handle direct horizontal drags on
+        // the list itself so a free scroller fling cannot carry the calendar past its snap target.
+        _list.Draggable(OnDrag, threshold: DragSlop, axis: Orientation.Horizontal,
+            pointers: DragPointers.Touch | DragPointers.Pen);
         AddChild(_list);
         context.Reveal = Reveal;
         context.Page = Page;
@@ -66,7 +71,7 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
         ? MaterialDatePickerFormat.MonthIndex(_source.DisplayedMonth, _source.FirstYear)
         : Math.Clamp((int)MathF.Floor((_list.ScrollOffset.X + 0.5f) / _pageWidth), 0, _count - 1);
 
-    private bool Busy => _driving || _pendingSnap || _list.IsScrollAnimating;
+    private bool Busy => _dragPage.HasValue || _driving || _pendingSnap || _list.IsScrollAnimating;
 
     /// <summary>Whether a later month exists. Source: DatePickerContent, nextAvailable = monthIndex &lt; totalMonths - 1.</summary>
     public bool NextAvailable => MaterialDatePickerFormat.MonthIndex(_source.DisplayedMonth, _source.FirstYear) < _count - 1;
@@ -87,6 +92,7 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
     /// <summary>Shows a month at once. Source: the year picker's onYearSelected calls scrollToItem.</summary>
     public void JumpTo(DateOnly month)
     {
+        _dragPage = null;
         StopDriving();
         _pendingSnap = false;
         _list.ScrollToIndex(Math.Clamp(MaterialDatePickerFormat.MonthIndex(month, _source.FirstYear), 0, _count - 1));
@@ -108,6 +114,7 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
     private void AnimateTo(int index, DateOnly? focusAfter, Spring spring)
     {
         index = Math.Clamp(index, 0, _count - 1);
+        _dragPage = null;
         _pendingSnap = false;
         _focusAfter = focusAfter;
         if (_scroll is null || _clock is null || _clock.ReducesMotion || _pageWidth <= 0)
@@ -188,6 +195,7 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
         _scroll?.Stop();
         _scroll = null;
         _clock = null;
+        _dragPage = null;
         _driving = _pendingSnap = _gesture = _laidOut = false;
     }
 
@@ -215,6 +223,47 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
         _source.DisplayedMonth = MaterialDatePickerFormat.MonthAt(CurrentIndex, _source.FirstYear);
     }
 
+    // Ours: the first event includes Fuju's eight logical pixels of touch slop.
+    private const float DragSlop = 8;
+
+    private void OnDrag(DragEventArgs e)
+    {
+        if (!_laidOut || _pageWidth <= 0)
+            return;
+        float delta = e.Delta.X;
+        if (e.Phase == DragPhase.Started)
+        {
+            StopDriving();
+            _focusAfter = null;
+            _pendingSnap = _gesture = false;
+            _dragPage = _list.ScrollOffset.X / _pageWidth;
+            _dragStart = (int)MathF.Floor(_dragPage.Value + .5f);
+            delta -= Math.Clamp(delta, -DragSlop, DragSlop);
+        }
+        if (_dragPage is not { } page)
+            return;
+        // X is physical. The lazy list counts months from logical start in either direction.
+        float sign = IsRightToLeft ? 1 : -1;
+        page = Math.Clamp(page + sign * delta / _pageWidth, 0, _count - 1);
+        if (e.Phase is DragPhase.Started or DragPhase.Moved)
+        {
+            _dragPage = page;
+            _list.ScrollTo(page * _pageWidth, 0);
+            return;
+        }
+
+        // Source: DatePickerDefaults.rememberSnapFlingBehavior uses zero approach. In
+        // LazyListSnapLayoutInfoProvider.kt, calculateFinalSnappingItem uses MinFlingVelocityDp
+        // (400 dp/s, SnapFlingBehavior.kt). A fast release chooses the next edge in that direction.
+        float velocity = sign * e.Velocity.X;
+        // Ours: a cancelled gesture restores the page under the initial press.
+        int index = e.Phase == DragPhase.Cancelled ? _dragStart :
+            velocity >= 400 ? (int)MathF.Ceiling(page) :
+            velocity <= -400 ? (int)MathF.Floor(page) :
+            (int)MathF.Floor(page + .5f);
+        AnimateTo(index, null, MaterialMotion.EffectsDefault);
+    }
+
     private void OnScroll(ScrollEventArgs e)
     {
         bool shift = (e.Modifiers & KeyModifiers.Shift) != 0;
@@ -225,6 +274,7 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
             return;
         }
         // The list has replaced the settling with this movement.
+        _dragPage = null;
         StopDriving();
         _focusAfter = null;
         if (e.Phase is ScrollPhase.Began or ScrollPhase.Changed)
@@ -269,7 +319,8 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
         if (_pageWidth > 0)
         {
             float offset = _list.ScrollOffset.X;
-            int nearest = Math.Clamp((int)MathF.Round(offset / _pageWidth), 0, _count - 1);
+            // Source: SnapFlingBehavior.kt, calculateFinalOffset chooses the upper bound on a tie.
+            int nearest = Math.Clamp((int)MathF.Floor(offset / _pageWidth + .5f), 0, _count - 1);
             if (MathF.Abs(offset - nearest * _pageWidth) >= .5f)
             {
                 // Source: DatePickerDefaults.rememberSnapFlingBehavior, snapAnimationSpec = MotionSchemeKeyTokens.DefaultEffects.

@@ -238,6 +238,87 @@ public sealed class MaterialDatePickerTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ATouchDragWaitsForReleaseThenSnapsToTheNearerMonth(bool rtl)
+    {
+        var state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state))
+            .Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight), Window);
+        ui.Host.Clock.ReducesMotion = false;
+        Node day = ui.FindByTestId("date-day-2024-03-15");
+        float initial = UITest.BoundsOf(day).X;
+        int direction = rtl ? 1 : -1;
+        Point start = new(initial + 24, UITest.BoundsOf(day).Y + 24);
+        Point move = new(start.X + direction * 212, start.Y);
+        ui.Window.TouchDown(start);
+        ui.Window.TouchMove(move);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(450));
+        float moved = (UITest.BoundsOf(day).X - initial) * direction;
+        Assert.IsTrue(moved is > 200 and <= 212, "no snap while the finger pauses on a day");
+        ui.Window.TouchUp(move);
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth);
+        Rect april = UITest.BoundsOf(ui.FindByTestId("date-day-2024-04-01"));
+        Assert.AreEqual(rtl ? 252 : 60, april.X, .1f, "April settles with Monday in column two");
+        Assert.IsNull(state.SelectedDate, "a drag is not a day click");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AShortFlickAdvancesOneMonthAndATapStillSelectsADay(bool rtl)
+    {
+        // Source: DatePickerDefaults.rememberSnapFlingBehavior, zero approach distance, and
+        // LazyListSnapLayoutInfoProvider.kt, calculateFinalSnappingItem.
+        var state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state))
+            .Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight), Window);
+        ui.Host.Clock.ReducesMotion = true;
+        int direction = rtl ? 1 : -1;
+        ui.Window.TouchDown(new Point(180, 300));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(12));
+        ui.Window.TouchMove(new Point(180 + direction * 18, 300));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(20));
+        ui.Window.TouchMove(new Point(180 + direction * 75, 300));
+        ui.Window.TouchUp(new Point(180 + direction * 75, 300));
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth);
+        Assert.IsNull(state.SelectedDate);
+        Rect day = UITest.BoundsOf(ui.FindByTestId("date-day-2024-04-10"));
+        Point tap = new(day.X + 24, day.Y + 24);
+        ui.Window.TouchDown(tap);
+        ui.Window.TouchUp(tap);
+        ui.RunUntilIdle();
+        Assert.AreEqual(new DateOnly(2024, 4, 10), state.SelectedDate);
+    }
+
+    [TestMethod]
+    public void CancellingATouchPageRestoresTheMonthAndVerticalDragsStillScrollTheParent()
+    {
+        var state = March();
+        var view = ScrollView(Column(MaterialUI.DatePicker(state), Stack().Height(800)));
+        using var ui = UITest.Mount(() => view, Window);
+        Rect day = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-15"));
+        Point start = new(day.X + 24, day.Y + 24);
+        var left = new Point(start.X - 208, start.Y);
+        ui.Window.TouchDown(start);
+        ui.Window.TouchMove(left);
+        ui.RunUntilIdle();
+        ui.Window.TouchCancel(left);
+        ui.RunAnimations();
+        Assert.AreEqual(day, UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-15")));
+        var up = new Point(start.X, start.Y - 96);
+        ui.Window.TouchDown(start);
+        ui.Window.TouchMove(up);
+        ui.Window.TouchUp(up);
+        ui.RunUntilIdle();
+        Assert.AreEqual(96, view.ScrollOffset.Y, .1f);
+        Assert.IsNull(state.SelectedDate);
+        Assert.AreEqual(new DateOnly(2024, 3, 1), state.DisplayedMonth);
+    }
+
+    [TestMethod]
     public void YearsOpenAsAGridOfThreeColumnsAtTheDisplayedYear()
     {
         MaterialDatePickerState state = March();

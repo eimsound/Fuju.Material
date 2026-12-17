@@ -233,6 +233,9 @@ width of 360. If constrained more tightly, both pickers divide the available wid
 seven columns and keep the 48-pixel row height. Day circles shrink only when a column is narrower
 than 40. Resizing during a month change keeps the destination month and keyboard focus. In a range
 headline, the end date moves to a second line if the two dates would crowd the mode switch.
+A finger or pen flicking across the single picker at 400 logical pixels per second or faster settles
+in that direction. A slower drag settles on the nearest month. A wheel or trackpad supplies offsets
+without a release velocity, so the calendar snaps to the nearest page after scrolling stops.
 
 Modal surfaces follow their opening control. When shown through a window alone, they use its focused control,
 then its last focused control or page root.
