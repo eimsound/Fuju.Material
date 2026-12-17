@@ -308,9 +308,16 @@ Modal surfaces follow their opening control. When shown through a window alone, 
 then its last focused control or page root.
 
 `MaterialTypography` sets size, line height, weight and letter spacing for each role, including its emphasized variant.
-Material text fields use the core's caret and selection colors and placeholder renderer. The floating label changes between the two public text-style
-roles when the float state changes, rather than interpolating their glyph metrics. Their editing, binding, selection
-operations and IME are still the core editor's.
+
+A floating label follows one spring for position, size, line height, weight and letter spacing between
+`BodyLarge` and `BodySmall`. A field reserves the minimized line from its own theme at the system's
+text scale, so changing focus keeps the editing row in place. An outlined label gains the space over
+the icons as it rises. The editor and its affixes determine the width, so a long label shrinking into
+the outline cannot move neighbouring controls. Inside labels and affixes ellipsise on one line.
+A label above the field wraps.
+
+Fuju's editor handles editing, binding, selection, the caret and IME. It draws the placeholder at full
+opacity once the label clears the editing row. Compose fades the placeholder on a separate spring.
 
 `RichTooltip` prefers the space above its anchor, with a four-pixel gap. Choose a side with
 `MaterialTooltipAnchorPosition`. Start and end follow changes in reading direction. A popup that

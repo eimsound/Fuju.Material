@@ -47,8 +47,8 @@ namespace Fuju.Material;
 /// outlined field looks as before. <c>.Prefix(...)</c> and <c>.Suffix(...)</c> add the pinned field's auxiliary text.
 /// </para>
 /// <para>
-/// <b>Transition.</b> The label leaves the input row and returns on Compose's fast spatial spring. Its text role switches
-/// between body large and body small when the float state changes, while the outline cutout follows its animated position;
+/// <b>Transition.</b> The label leaves the input row and returns on Compose's fast spatial spring. Its font size, weight,
+/// letter spacing and line height move between body large and body small with the label and the outline cutout;
 /// the placeholder appears when the label is minimized, and the label foreground follows focus, error and rest. The
 /// indicator's or outline's colour and the container's colour change on the fast effects spring and its thickness on the
 /// fast spatial spring. An interrupted transition keeps its velocity and turns back from where it was, and reduced motion
@@ -83,11 +83,14 @@ public sealed partial class MaterialTextFieldNode : Layout
     private bool _alwaysMinimized;
     private string _labelText = "";
     private string _placeholder = "";
+    private bool _labelClear = true;
     private bool _rounded;
     private Node? _leading;
     private Node? _trailing;
     private bool _leadingInteractive;
     private bool _trailingInteractive;
+    private int _labelWeight;
+    private float _labelSpacing = float.NaN;
     private float _labelWidth;
     private float _labelHeight;
     private bool _hasLabel;
@@ -116,19 +119,20 @@ public sealed partial class MaterialTextFieldNode : Layout
             _editor.Semantics(DescribeFieldSemantics);
         }
 
-        _decoration = new CanvasNode(PaintDecoration);
+        // The outline reserves the minimized label's line even when the visible label is still body large.
+        _decoration = new CanvasNode(PaintDecoration).TextStyle(MaterialTypography.BodySmall);
         _decoration.InteractionStateFrom(_focusTarget);
-        _label = new TextNode { Wrapping = TextWrapping.NoWrap };
+        _label = new TextNode { LineLimit = 1 };
         _label.Style(() => PickLabelStyle());
         _label.InteractionStateFrom(_focusTarget);
         _label.IsVisible = false;
         _label.AccessibilityHidden(); // The editor carries the label's text as its accessible name.
-        _prefix = new TextNode { Wrapping = TextWrapping.NoWrap };
+        _prefix = new TextNode { LineLimit = 1 };
         _prefix.Style(() => PickAffixStyle());
         _prefix.InteractionStateFrom(_focusTarget);
         _prefix.AccessibilityHidden();
         _prefix.IsVisible = false;
-        _suffix = new TextNode { Wrapping = TextWrapping.NoWrap };
+        _suffix = new TextNode { LineLimit = 1 };
         _suffix.Style(() => PickAffixStyle());
         _suffix.InteractionStateFrom(_focusTarget);
         _suffix.AccessibilityHidden();
@@ -168,6 +172,9 @@ public sealed partial class MaterialTextFieldNode : Layout
             if (_labelPosition.Value == (int)value)
                 return;
             _labelPosition.Value = (int)value;
+            bool above = value == MaterialTextFieldLabelPosition.Above;
+            _label.Wrapping = above ? TextWrapping.Wrap : TextWrapping.NoWrap;
+            _label.LineLimit = above ? 0 : 1;
             UpdateFloatState();
             _decoration.Invalidate();
             InvalidateLayout();
@@ -321,7 +328,7 @@ public sealed partial class MaterialTextFieldNode : Layout
             if (string.Equals(value, _placeholder, StringComparison.Ordinal))
                 return;
             _placeholder = value;
-            _editor.PlaceholderText = _floats.Value ? value : "";
+            UpdatePlaceholder();
         }
     }
 
@@ -457,6 +464,8 @@ public sealed partial class MaterialTextFieldNode : Layout
     /// <inheritdoc/>
     protected override void OnMount()
     {
+        // A retained field may have changed while it was off the page.
+        UpdateFloatState();
         _labelAnimation = Animated.Create(_labelProgressTarget, WindowHost?.Clock);
         _affixAnimation = Animated.Create(_affixTarget, WindowHost?.Clock);
         _focusAnimation = Animated.Create(_focusTarget.IsFocused ? 1 : 0, WindowHost?.Clock);
@@ -469,16 +478,15 @@ public sealed partial class MaterialTextFieldNode : Layout
     /// <inheritdoc/>
     protected override void OnUnmount()
     {
-        float progress = LabelProgress;
         _fieldEffect?.Dispose();
         _fieldEffect = null;
+        // Ours: the old clock cannot finish a detached field's transition. Resume at the target.
+        _labelProgressTarget = _labelAnimation?.Target ?? _labelProgressTarget;
+        _affixTarget = _affixAnimation?.Target ?? _affixTarget;
         _labelAnimation?.Stop();
         _labelAnimation = null;
-        _labelProgressTarget = progress;
-        float affix = AffixProgress;
         _affixAnimation?.Stop();
         _affixAnimation = null;
-        _affixTarget = affix;
         _decorationEffect?.Dispose();
         _decorationEffect = null;
         _focusAnimation?.Stop();
@@ -524,6 +532,9 @@ public sealed partial class MaterialTextFieldNode : Layout
             animation.SnapTo(value);
     }
 
+    private void UpdatePlaceholder() =>
+        _editor.PlaceholderText = _floats.Value && _labelClear ? _placeholder : "";
+
     private void OnFieldFocusChanged(bool focused)
     {
         UpdateFloatState();
@@ -545,11 +556,11 @@ public sealed partial class MaterialTextFieldNode : Layout
         // unfocused field.
         bool showsExpandedLabel = _labelText.Length > 0 && LabelIsInside && !_alwaysMinimized;
         bool floats = !showsExpandedLabel || _focusTarget.IsFocused || _editor.Text.Length > 0 || _editor.IsComposing;
-        _editor.PlaceholderText = floats ? _placeholder : "";
         if (_floats.Value == floats)
             return;
 
         _floats.Value = floats;
+        UpdatePlaceholder();
         // Source: androidx.compose.material3 1.5.0, internal/TextFieldImpl.kt labelProgress uses FastSpatial.
         SetLabelProgress(floats ? 1 : 0, animate: _labelText.Length > 0);
         UpdateAffixState();

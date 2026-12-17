@@ -21,7 +21,9 @@ Search for **search bar** to filter the gallery's component pages. Use the filte
 Down and Up to browse matches, and Enter on a result to open its page. Try the contained and docked forms,
 then scroll the list under the search app bar. On **App bars**, the pinned search field changes colour with its row.
 
-Search for **autocomplete** to open **Text fields**. In the editable dropdown type `mt` to see the matching
+Search for **autocomplete** to open **Text fields**. Under **Adjustable type**, focus the exercise goal
+to see how a custom pair of text styles moves the label above the icon and leaves room for minutes.
+In the editable dropdown type `mt` to see the matching
 letters underlined. Choose a destination, or press Escape to keep the draft. The read-only Repeat field on
 the same page limits the choice to the options in its list. Under **Expressive exposed dropdowns**, choose a
 frequency in the standard field and open the vibrant one. Both show the same selection.

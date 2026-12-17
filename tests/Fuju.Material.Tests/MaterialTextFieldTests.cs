@@ -509,18 +509,20 @@ public sealed class MaterialTextFieldTests
 
         Assert.IsTrue(ui.Focus(field.Editor));
         Rect atStart = UITest.BoundsOf(ui.FindByText("Email"));
-        Assert.AreEqual(16f, atStart.Height, 0.01f, "the public text-style API switches to body small when the label floats");
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(resting, atStart, "moving focus starts at the resting label size and position");
+        // When both height and centre move, their first 16 ms can round to the original top pixel.
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
         Rect middle = UITest.BoundsOf(ui.FindByText("Email"));
         Assert.IsTrue(middle.Y < resting.Y && middle.Y >= bounds.Y + 8f, $"the label is between its places ({bounds.Y} -> {resting.Y}, now {middle.Y})");
-        Assert.AreEqual(16f, middle.Height, "the label keeps body small while its position animates");
+        Assert.IsTrue(middle.Height > 16 && middle.Height < 24, $"the label scales as it moves ({middle.Height})");
+        Assert.IsTrue(ui.FindByText("Email").TextSize is > 12 and < 16, "the glyph size follows the same transition");
         Assert.AreEqual(editor, UITest.BoundsOf(field.Editor), "the input does not move while the label floats");
         Assert.AreEqual(bounds.Height, UITest.BoundsOf(field).Height, 0.01f, "the field does not grow while the label floats");
 
         Assert.IsTrue(ui.Focus(other)); // Interrupts the float, as moving to another field does.
         Rect interrupted = UITest.BoundsOf(ui.FindByText("Email"));
         Assert.AreEqual(middle.Y, interrupted.Y, 1f, "an interrupted transition keeps its place rather than jumping");
-        Assert.AreEqual(24f, interrupted.Height, "the role returns to body large when the field unfocuses");
+        Assert.AreEqual(middle.Height, interrupted.Height, "reversing the animation preserves the current type size");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(40));
         Rect stillMoving = UITest.BoundsOf(ui.FindByText("Email"));
         ui.AdvanceTime(TimeSpan.FromMilliseconds(120));
@@ -531,6 +533,76 @@ public sealed class MaterialTextFieldTests
         Rect settled = UITest.BoundsOf(ui.FindByText("Email"));
         Assert.AreEqual(bounds.Y + 16f, settled.Y, 0.01f, "it comes back to the resting place");
         Assert.AreEqual(24f, settled.Height, 0.01f);
+    }
+
+    [TestMethod]
+    public void CustomBodyRolesKeepTheSameEditorRowWhenFocusAndTextScaleChange()
+    {
+        Theme theme = MaterialTheme.Light.With(b => b
+            .Set(MaterialTypography.BodyLarge, new TextStyle(null, 20, 32, 400, LetterSpacing: 0.01f))
+            .Set(MaterialTypography.BodySmall, new TextStyle(null, 14, 24, 600, LetterSpacing: 0.05f)));
+        MaterialTextFieldNode filled = MaterialUI.FilledTextField().Label("Name");
+        MaterialTextFieldNode outlined = MaterialUI.OutlinedTextField().Label("Nickname");
+        using UITest ui = Show(Column(filled, outlined).Theme(theme), new Size(420, 360));
+        foreach (float scale in new[] { 1.5f, 1f })
+        {
+            ui.Appearance = ui.Appearance with { TextScale = scale };
+            ui.RunUntilIdle();
+            Rect filledEditor = UITest.BoundsOf(filled.Editor);
+            Rect outlinedEditor = UITest.BoundsOf(outlined.Editor);
+            Assert.AreEqual(8 + (24 * scale), filled.Editor.ContentPadding.Top, 0.01f);
+            Assert.AreEqual(12 * scale, outlinedEditor.Y - UITest.BoundsOf(outlined).Y, 0.01f);
+            Assert.IsTrue(ui.Focus(filled.Editor));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(40));
+            TextNode label = ui.FindByText("Name");
+            InheritedFont font = label.ResolveInheritedFont(ui.Host.TextSystem);
+            Assert.IsTrue(font.Weight is > 400 and < 600, "weight follows the theme's two roles");
+            Assert.IsTrue(label.TextSize is > 14 and < 20, "the system scale applies once");
+            Assert.AreEqual(filledEditor, UITest.BoundsOf(filled.Editor));
+            ui.RunAnimations();
+            Rect line = UITest.BoundsOf(label);
+            Assert.AreEqual(24 * scale, line.Height, 0.01f);
+            Assert.AreEqual(filledEditor.Y + filled.Editor.ContentPadding.Top, line.Bottom, 0.01f);
+            Assert.AreEqual(filledEditor, UITest.BoundsOf(filled.Editor));
+            Assert.IsTrue(ui.Focus(outlined.Editor));
+            ui.RunAnimations();
+            Assert.AreEqual(outlinedEditor, UITest.BoundsOf(outlined.Editor));
+            Assert.AreEqual(UITest.BoundsOf(outlined).Y, UITest.BoundsOf(ui.FindByText("Nickname")).Y);
+        }
+    }
+
+    [TestMethod]
+    public void AnOutlinedLabelUsesTheWholeCutoutAboveTheIconsAndAffixes()
+    {
+        VectorPath icon = new PathBuilder().AddCircle(new Point(12, 12), 8).ToPath();
+        const string name = "Monthly subscription amount including tax";
+        MaterialTextFieldNode field = MaterialUI.OutlinedTextField().Label(name)
+            .LeadingIcon(icon).TrailingIcon(icon).Prefix("$").Suffix("USD");
+        using UITest ui = Show(field, new Size(260, 160));
+        Rect bounds = UITest.BoundsOf(field);
+        TextNode label = ui.FindByText(name);
+        Rect resting = UITest.BoundsOf(label);
+        Assert.AreEqual(bounds.X + 52, resting.X);
+        Assert.IsTrue(resting.Right <= bounds.Right - 52);
+        Assert.IsGreaterThan(bounds.Right - 72, resting.Right, "hidden affixes leave their space to the resting label");
+        ui.Click(field);
+        ui.RunAnimations();
+        Rect floated = UITest.BoundsOf(label);
+        Assert.AreEqual(bounds.X + 16, floated.X);
+        Assert.IsTrue(floated.Right > bounds.Right - 52 && floated.Right <= bounds.Right - 16,
+            "the text in the outline can extend over the trailing icon, up to the end padding");
+        Assert.AreEqual(bounds, UITest.BoundsOf(field));
+    }
+
+    [TestMethod]
+    public void TheEditorWaitsForAnInsideLabelToMoveBeforeDrawingThePlaceholder()
+    {
+        MaterialTextFieldNode field = MaterialUI.OutlinedTextField().Label("Enter a destination").Placeholder("Berlin");
+        using UITest ui = Show(field);
+        Assert.IsTrue(ui.Focus(field.Editor));
+        Assert.AreEqual("", field.Editor.PlaceholderText, "the label still occupies the input row on the first frame");
+        ui.RunAnimations();
+        Assert.AreEqual("Berlin", field.Editor.PlaceholderText);
     }
 
     [TestMethod]
@@ -849,6 +921,61 @@ public sealed class MaterialTextFieldTests
     }
 
     [TestMethod]
+    public void ReturningToAFieldDoesNotLeaveItsLabelAndAffixesHalfwayThroughAFocusChange()
+    {
+        var visible = new Signal<bool>(true);
+        MaterialTextFieldNode field = MaterialUI.OutlinedTextField().Label("Duration").Suffix("hours");
+        using UITest ui = Show(Dynamic(() => visible.Value ? field : Text("Away")));
+        field.Editor.Text = "3";
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        Rect moving = UITest.BoundsOf(ui.FindByText("Duration"));
+        Assert.IsTrue(moving.Height is > 16 and < 24);
+        visible.Value = false;
+        ui.RunUntilIdle();
+        visible.Value = true;
+        ui.RunAnimations();
+        Assert.AreEqual(16f, UITest.BoundsOf(ui.FindByText("Duration")).Height);
+        Assert.AreEqual(1f, ui.FindByText("hours").GroupOpacity);
+        Assert.AreEqual("3", field.Editor.Text);
+    }
+
+    [TestMethod]
+    public void AnUnstretchedFieldKeepsItsWidthAndInputSpaceWhileTheLabelShrinks()
+    {
+        MaterialTextFieldNode name = MaterialUI.OutlinedTextField()
+            .Label("Full account display name as it will appear on your public profile");
+        MaterialTextFieldNode amount = MaterialUI.FilledTextField()
+            .Prefix("The account balance in Canadian dollars").Suffix("CAD");
+        using UITest ui = Show(Column(name, amount).AlignItems(Align.Start), new Size(700, 260));
+        Rect row = UITest.BoundsOf(name.Editor);
+        ui.Click(name);
+        ui.RunAnimations();
+        Assert.AreEqual(row, UITest.BoundsOf(name.Editor), "the label's changing width cannot move the caret or neighbouring controls");
+        Insets padding = amount.Editor.ContentPadding;
+        Assert.IsGreaterThanOrEqualTo(48f, UITest.BoundsOf(amount.Editor).Width - padding.Start - padding.End);
+    }
+
+    [TestMethod]
+    public void LongAffixesDoNotDrawOverTheEditingArea()
+    {
+        const string prefix = "a deliberately long prefix";
+        const string suffix = "a deliberately long suffix";
+        foreach (bool leading in new[] { true, false })
+        {
+            MaterialTextFieldNode field = leading
+                ? MaterialUI.OutlinedTextField().Prefix(prefix)
+                : MaterialUI.FilledTextField().Suffix(suffix);
+            using UITest ui = Show(field, new Size(215, 160));
+            Rect area = UITest.BoundsOf(ui.FindByText(leading ? prefix : suffix));
+            Assert.IsGreaterThan(0, ui.Scene.MonoSprites.Length);
+            foreach (MonoSprite glyph in ui.Scene.MonoSprites)
+                Assert.IsTrue(glyph.Bounds.X >= area.X - 1 && glyph.Bounds.Right <= area.Right + 1,
+                    "the affix ends with an ellipsis inside its own lane");
+        }
+    }
+
+    [TestMethod]
     public void ALabelAboveTheContainerSitsInItsOwnRowAndDoesNotMove()
     {
         MaterialTextFieldNode field = MaterialUI.OutlinedTextField("").Label("Full name", MaterialTextFieldLabelPosition.Above)
@@ -937,6 +1064,10 @@ public sealed class MaterialTextFieldTests
 
         Assert.AreEqual(320f, container.Width, 0.01f, "the field keeps the width it was given");
         Assert.IsTrue(label.Width <= container.Width, "the label wraps inside that width rather than widening the field");
+        Assert.IsGreaterThan(16f, label.Height, "a long label above occupies multiple lines");
+        field.LabelPosition = MaterialTextFieldLabelPosition.Inside;
+        ui.RunAnimations();
+        Assert.AreEqual(24f, UITest.BoundsOf(ui.FindByText(field.LabelText)).Height, "an inside label goes back to one line");
     }
 
     [TestMethod]

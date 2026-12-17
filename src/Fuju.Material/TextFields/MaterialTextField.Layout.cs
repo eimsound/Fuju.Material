@@ -1,4 +1,5 @@
-using Fuju.Theming;
+using Fuju.Typography;
+
 namespace Fuju.Material;
 
 // The field's layout: the decoration under the editor, the label over the top of it, the editor itself, and the icons at
@@ -24,12 +25,12 @@ public sealed partial class MaterialTextFieldNode
         float baseEnd = _trailing is not null
             ? MaterialTextFieldTokens.IconSlot + IconInset
             : MaterialTextFieldTokens.HorizontalPadding;
-        float labelRestX = _leading is not null ? MaterialTextFieldTokens.IconSlot + IconInset : MaterialTextFieldTokens.HorizontalPadding;
-        // Keep a useful editing area even when both 48 px icon targets and long affixes are present: 48 px are kept for
-        // the editor (and the Compose 2 px gaps). Source: TextFieldMeasurePolicy measures the prefix in the room the icons
+        // Source: internal/TextFieldImpl.kt, TextFieldMeasurePolicy measures the prefix in the room the icons
         // leave and the suffix in what the prefix leaves, each once.
+        // Ours: keep at least a touch target for text entry whenever the field has room.
+        const float minimumInput = 48;
         float affixBudget = float.IsFinite(available)
-            ? MathF.Max(0, available - baseStart - baseEnd - 48 - 2 * MaterialTextFieldTokens.AffixGap)
+            ? MathF.Max(0, available - baseStart - baseEnd - minimumInput - 2 * MaterialTextFieldTokens.AffixGap)
             : float.PositiveInfinity;
         bool hasPrefix = _prefix.IsVisible;
         bool hasSuffix = _suffix.IsVisible;
@@ -42,18 +43,24 @@ public sealed partial class MaterialTextFieldNode
         float startInset = baseStart + prefixBlock;
         float endInset = baseEnd + suffixBlock;
 
+        // Ours: size the field from the editor. Even in a non-stretching row a long label shrinking
+        // into its cutout must not change the width of the input and move the controls beside it.
+        float width = constraints.Constrain(new Size(startInset + minimumInput + endInset, 0)).Width;
         _hasLabel = _label.IsVisible;
         bool labelAbove = _hasLabel && LabelPosition == MaterialTextFieldLabelPosition.Above;
         Size labelSize = default;
-        float progress = Math.Clamp(LabelProgress, 0, 1);
-        float floatedHeight = 0;
+        float progress = labelAbove ? 1 : Math.Clamp(LabelProgress, 0, 1);
+        float floatedHeight = _hasLabel ? SetLabelMetrics(children.Grid, progress) : 0;
         if (_hasLabel && !labelAbove)
         {
-            // Main has no public resolved-style API for custom layout. Switch roles at the transition midpoint and
-            // derive Body Small's fixed 16/24 height ratio from the measured role, preserving system text scaling.
-            float labelMax = float.IsFinite(available) ? MathF.Max(0, available - labelRestX - endInset - prefixBlock) : float.PositiveInfinity;
+            // Source: internal/TextFieldImpl.kt, showAffix omits hidden affixes. In the outline,
+            // OutlinedTextFieldMeasurePolicy.labelHorizontalConstraintOffset releases the icons' space.
+            // Ours: keep the editor's affix padding stable and let the label use the row above the affixes.
+            float labelInsets = baseStart + baseEnd;
+            if (Variant == MaterialTextFieldVariant.Outlined)
+                labelInsets = MaterialMath.Lerp(labelInsets, 2 * MaterialTextFieldTokens.HorizontalPadding, progress);
+            float labelMax = MathF.Max(0, width - labelInsets);
             labelSize = Measure(children, _label, new Constraints(0, labelMax, 0, float.PositiveInfinity));
-            floatedHeight = _floats.Value ? labelSize.Height : labelSize.Height * (16f / 24f);
         }
 
         // Source: internal/TextFieldImpl.kt, topPaddingForLabelCutout and minimizedLabelHalfHeight: a field whose label
@@ -72,9 +79,6 @@ public sealed partial class MaterialTextFieldNode
         if (_editor.ContentPadding != editorPadding)
             _editor.Padding(editorPadding);
 
-        float labelBlock = _hasLabel && !labelAbove ? labelRestX + labelSize.Width + endInset : 0;
-        float affixBlock = baseStart + prefixBlock + suffixBlock + baseEnd;
-        float width = constraints.Constrain(new Size(MathF.Max(labelBlock, affixBlock), 0)).Width;
         // A label above the container has its own row: it wraps to the field's width instead of widening it.
         float labelRow = 0;
         if (labelAbove)
@@ -129,36 +133,43 @@ public sealed partial class MaterialTextFieldNode
                 top + ((fieldHeight - MaterialTextFieldTokens.IconSlot) / 2));
         }
 
+        float editorY = _editor.IsMultiline ? 0 : MathF.Max(0, (fieldHeight - editorSize.Height) / 2);
+        bool labelClear = true;
         if (labelAbove)
         {
             Place(children, _label, MaterialTextFieldTokens.AboveLabelInset, 0);
         }
         else if (_hasLabel)
         {
-            float restingY = Variant == MaterialTextFieldVariant.Filled
-                ? MaterialTextFieldTokens.FilledLabelTop + (floatedHeight / 2)
-                : MaterialTextFieldTokens.HorizontalPadding;
+            // Source: internal/TextFieldImpl.kt, labelStartY and placeOutlinedTextField. A single-line
+            // field centres the expanded label. Multiline content starts at the top padding.
+            float restingY = !_editor.IsMultiline
+                ? (fieldHeight - labelSize.Height) / 2
+                : Variant == MaterialTextFieldVariant.Filled
+                    ? MaterialTextFieldTokens.FilledLabelTop + (floatedHeight / 2)
+                    : MaterialTextFieldTokens.HorizontalPadding;
             float floatedY = Variant == MaterialTextFieldVariant.Filled
                 ? MaterialTextFieldTokens.FilledLabelTop
                 : -labelSize.Height / 2;
-            float restingX = labelRestX;
-            float floatedX = Variant == MaterialTextFieldVariant.Outlined ? MaterialTextFieldTokens.HorizontalPadding : labelRestX;
-            Place(children, _label, restingX + ((floatedX - restingX) * progress),
-                top + restingY + ((floatedY - restingY) * progress));
-        }
-        else
-        {
-            Place(children, _label, 0, 0);
+            float floatedX = Variant == MaterialTextFieldVariant.Outlined ? MaterialTextFieldTokens.HorizontalPadding : baseStart;
+            float labelY = MaterialMath.Lerp(restingY, floatedY, progress);
+            Place(children, _label, MaterialMath.Lerp(baseStart, floatedX, progress), top + labelY);
+            labelClear = children.Grid.Round(labelY + labelSize.Height) <= children.Grid.Round(editorY + editorTop);
         }
 
-        float editorY = _editor.IsMultiline
-            ? 0
-            : MathF.Max(0, (fieldHeight - editorSize.Height) / 2);
+        // Ours: the editor draws its own placeholder at full opacity. Keep it out of the label's row
+        // until the two lines separate, including on an interrupted transition.
+        if (_labelClear != labelClear)
+        {
+            _labelClear = labelClear;
+            UpdatePlaceholder();
+        }
+
         Place(children, _editor, 0, top + editorY);
         if (prefixSize.Width > 0)
-            Place(children, _prefix, baseStart, top + editorTop);
+            Place(children, _prefix, baseStart, top + editorY + editorTop);
         if (suffixSize.Width > 0)
-            Place(children, _suffix, width - baseEnd - suffixSize.Width, top + editorTop);
+            Place(children, _suffix, width - baseEnd - suffixSize.Width, top + editorY + editorTop);
         float supportingY = top + fieldHeight + MaterialTextFieldTokens.SupportingGap;
         if (_error.IsVisible)
         {
@@ -180,6 +191,44 @@ public sealed partial class MaterialTextFieldNode
         if (DropdownWidth is { } dropdown)
             dropdown.Value = measured.Width;
         return measured;
+    }
+
+    // Source: internal/TextFieldImpl.kt, DecoratedLabel interpolates bodyLarge and bodySmall by labelProgress.
+    // The editor and the decoration carry the two roles in the field's own subtree theme. Resolve them
+    // independently of the animated label so neither its size nor focus changes the input's reserved space.
+    private float SetLabelMetrics(PixelGrid grid, float progress)
+    {
+        if (WindowHost is not { } host)
+            return 0;
+
+        ITextSystem text = host.TextSystem;
+        InheritedFont large = _editor.ResolveInheritedFont(text);
+        InheritedFont small = _decoration.ResolveInheritedFont(text);
+        float largeHeight = LineHeight(large);
+        float smallHeight = LineHeight(small);
+        float size = MaterialMath.Lerp(large.Size, small.Size, progress);
+        // Resolved fonts include the system's scale. A TextNode applies it when measuring its own settings.
+        float scale = host.SystemAppearance.TextScale;
+        if (!(scale > 0) || !float.IsFinite(scale))
+            scale = 1;
+        _label.TextSize = size / scale;
+        _label.TextLineHeight = MaterialMath.Lerp(largeHeight, smallHeight, progress) / scale;
+        int weight = (int)MathF.Round(MaterialMath.Lerp(large.Weight, small.Weight, progress));
+        float spacing = MaterialMath.Lerp(large.LetterSpacing, small.LetterSpacing, progress) / size;
+        if (weight != _labelWeight)
+            _label.FontWeight(_labelWeight = weight);
+        if (spacing != _labelSpacing)
+            _label.LetterSpacing(_labelSpacing = spacing);
+
+        return grid.Round(smallHeight);
+
+        float LineHeight(in InheritedFont font)
+        {
+            if (font.LineHeight > 0)
+                return font.LineHeight;
+            FontMetrics metrics = text.GetFontMetrics(font.Font, font.Size);
+            return grid.Round(metrics.Ascent) + grid.Round(metrics.Descent);
+        }
     }
 
     /// <summary>The inset beside a 48 px icon slot: 16 px less the slot's own 12 px padding.</summary>

@@ -225,10 +225,11 @@ cutout padding on either side of the label. `FilledTextFieldTokens.kt` and `Outl
 resting and focused boundary widths, label styles and colour roles. The default filled colour resolver uses
 `SurfaceContainerHighest` for the disabled container as well as the enabled container.
 
-The label interpolates from Body Large to Body Small using the Expressive fast spatial spring. The placeholder enters
-with slow effects and exits with fast effects, following `TextFieldImpl.kt`. The label colour and
-the prefix and suffix opacity use fast effects. The editor and its text remain in place while the label and cutout
-animate. The field reserves the prefix and suffix space in both label positions so the caret stays in place when the
+The label interpolates from Body Large to Body Small using the Expressive fast spatial spring.
+In `TextFieldImpl.kt` the placeholder enters with slow effects and exits with fast effects. Fuju's editor
+shows its placeholder as soon as the floating label clears the input row and hides it on blur if the label
+will expand. The label colour and the prefix and suffix opacity use fast effects.
+The editor and its text remain in place while the label and cutout animate. The field reserves the prefix and suffix space in both label positions so the caret stays in place when the
 affixes fade.
 
 `TextFieldDefaults.kt` supplies the optional rounded shape with 12 logical pixel corners and the tonal colours.

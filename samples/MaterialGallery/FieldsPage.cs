@@ -29,6 +29,16 @@ sealed partial class FieldsPage : Component
         Example("Outlined with adornments",
             MaterialUI.OutlinedTextField("").InputPurpose(TextInputPurpose.Url).Label("Website")
                 .Placeholder("example.com").Prefix("https://").Suffix("↗").Rounded().Tonal().MaxWidth(480)),
+        Example("Adjustable type",
+            MaterialUI.OutlinedTextField("").InputPurpose(TextInputPurpose.Number)
+                .Label("Weekly exercise goal").LeadingIcon(Icons.Schedule)
+                .Suffix("minutes").Placeholder("150").MaxWidth(480)
+                .Theme(theme => theme.With(b => b
+                    .Set(MaterialTypography.BodyLarge, theme.Get(MaterialTypography.BodyLarge) with
+                        { Size = 20, LineHeight = 32 })
+                    .Set(MaterialTypography.BodySmall, theme.Get(MaterialTypography.BodySmall) with
+                        { Size = 14, LineHeight = 24, Weight = 600 }))),
+            "Focus the field to move its label above the icon. The text and its unit stay on the same line."),
         Example("Editable exposed dropdown",
             MaterialUI.FilledExposedDropdownMenu(() => Destination, value => Destination = value,
                 ["Amsterdam", "Berlin", "Kyoto", "London", "Melbourne", "Mexico City", "Montréal",
