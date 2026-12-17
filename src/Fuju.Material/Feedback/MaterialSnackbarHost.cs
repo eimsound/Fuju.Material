@@ -65,6 +65,11 @@ public sealed class MaterialSnackbarHost : Layout
     private const float Inset = 12;
 
     /// <inheritdoc/>
+    // Ours: the host fills the page to align its children. Only the message surface and its
+    // controls take input. The space around them must leave the underlying page interactive.
+    protected override bool HitsContent(float x, float y) => false;
+
+    /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         var childConstraints = new Constraints(0, Math.Max(0, constraints.MaxWidth - (2 * Inset)), 0,

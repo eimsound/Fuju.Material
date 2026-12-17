@@ -32,8 +32,8 @@ namespace Fuju.Material;
 /// <para>
 /// <b>What it draws.</b> As Compose's <c>RippleNode.draw</c> does, the content first, then the press ripples, then the
 /// state layer, then the focus ring. All three indications are drawn over the content, so an opaque label or icon is
-/// tinted by a hover, press or focus layer just as it is in Material. Main has no public hit-test-transparent overlay;
-/// place the ripple around content without independently interactive descendants.
+/// tinted by a hover, press or focus layer just as it is in Material. The indication itself takes no input, so
+/// buttons and other interactive content inside the ripple remain usable.
 /// </para>
 /// <para>
 /// <b>The ripple.</b> A press starts a <c>RippleAnimation</c>: its origin is the press point and moves to the centre

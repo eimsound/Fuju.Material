@@ -11,6 +11,28 @@ namespace Fuju.Material.Tests;
 public sealed class MaterialSnackbarTests
 {
     [TestMethod]
+    public void OnlyTheSnackbarSurfaceInterceptsClicksOverThePage()
+    {
+        var host = new MaterialSnackbarHost();
+        int visits = 0;
+        Node visit = MaterialUI.FilledButton("View inbox", () => visits++);
+        using var ui = UITest.Mount(() => Stack(Column(visit), host).AlignItems(Align.Stretch), new Size(420, 300));
+        ui.Click(visit);
+        Assert.AreEqual(1, visits, "a host with no message is transparent to input");
+        Task<MaterialSnackbarResult> result = host.Show("Saved", "Undo");
+        ui.RunAnimations();
+        ui.Click(visit);
+        Assert.AreEqual(2, visits);
+        ui.Click(ui.FindAccessible(SemanticRole.Button, "Undo").Node!);
+        Assert.IsTrue(result.IsCompletedSuccessfully);
+        Assert.AreEqual(MaterialSnackbarResult.ActionPerformed, result.Result);
+        ui.Click(visit);
+        ui.RunAnimations();
+        ui.Click(visit);
+        Assert.AreEqual(4, visits, "the exiting surface never captures the page");
+    }
+
+    [TestMethod]
     public void FiniteTimeoutAdvancesQueuedRequestsAndCompletesEachOnce()
     {
         MaterialSnackbarHost host = null!;
