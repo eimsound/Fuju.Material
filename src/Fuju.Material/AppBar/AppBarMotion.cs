@@ -67,6 +67,15 @@ internal sealed class AppBarMotion(IAnimator owner, Spring snap)
         return Settle(velocity);
     }
 
+    // Ours: the old page may disappear before the trackpad reports its end phase.
+    internal void EndInput()
+    {
+        if (!Held && !_trackpad)
+            return;
+        Held = _trackpad = false;
+        Settle(0);
+    }
+
     internal void Wheel(ScrollEventArgs e, AnimationClock? clock)
     {
         UseClock(clock);

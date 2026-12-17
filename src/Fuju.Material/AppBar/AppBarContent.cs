@@ -3,29 +3,20 @@ using Fuju.Input;
 namespace Fuju.Material;
 
 /// <summary>The scroll under an app bar, including movement consumed inside its bound viewport.</summary>
-internal class AppBarContent : NestedScrollConnection
+internal class AppBarContent(Scroller scroller) : NestedScrollConnection
 {
-    private readonly Signal<Scroller?> _bound = new(null);
     private readonly Signal<float> _nested = new(0);
     private float _before;
 
-    internal Scroller? Scroller => _bound.Peek();
+    internal Scroller Scroller { get; } = scroller;
 
     // Ours: use the viewport's real position for keys, wheels, scrollbar and programmatic changes.
     // The nested pass supplies any distance scrolled inside that viewport by a child.
-    internal float ContentOffset => _nested.Value - (_bound.Value?.ScrollOffset.Y ?? 0);
-
-    internal void Use(Scroller scroller)
-    {
-        if (ReferenceEquals(scroller, Scroller))
-            return;
-        _nested.Value = 0;
-        _bound.Value = scroller;
-    }
+    internal float ContentOffset => _nested.Value - Scroller.ScrollOffset.Y;
 
     public override Point OnPreScroll(Point available, NestedScrollSource source)
     {
-        _before = Scroller!.ScrollOffset.Y;
+        _before = Scroller.ScrollOffset.Y;
         return default;
     }
 
@@ -34,9 +25,11 @@ internal class AppBarContent : NestedScrollConnection
     // publishes its estimated offset only at layout, so let that offset report its movement.
     public override Point OnPostScroll(Point consumed, Point available, NestedScrollSource source)
     {
-        if (Scroller is { } view and not ListNode)
+        if (Scroller is not ListNode)
         {
-            float child = consumed.Y - (_before - view.ScrollOffset.Y);
+            // Match the viewport's single addition. Subtracting its two rounded offsets
+            // first would accumulate a fictitious child scroll on every fractional step.
+            float child = Scroller.ScrollOffset.Y - (_before - consumed.Y);
             if (child != 0)
             {
                 _nested.Value = _nested.Peek() + child;

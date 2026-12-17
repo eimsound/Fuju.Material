@@ -215,6 +215,78 @@ public sealed class MaterialAppBarAndTabTests
     }
 
     [TestMethod]
+    public void ReturningToABoundPageKeepsItsOwnNestedOffsetAndCountsEachMoveOnce()
+    {
+        var behavior = MaterialAppBarScrollBehavior.Pinned();
+        var inner = ScrollView(Stack().Height(900)).Height(200);
+        var first = behavior.Bind(ScrollView(Column(inner, Stack().Height(600)).AlignItems(Align.Stretch)));
+        var second = ScrollView(Stack().Height(700));
+        Node bar = MaterialUI.SmallAppBar(Text("Inbox"), scrollBehavior: behavior);
+        using var ui = UITest.Mount(() => Column(bar, first.Grow()).AlignItems(Align.Stretch), new Size(320, 400));
+
+        void Scroll()
+        {
+            ui.Window.TouchDown(new Point(100, 180));
+            ui.Window.TouchMove(new Point(100, 150));
+            ui.Window.TouchUp(new Point(100, 150));
+            ui.RunUntilIdle();
+        }
+
+        Scroll();
+        Assert.AreEqual(-30f, behavior.ContentOffset);
+        behavior.Bind(second);
+        Assert.AreEqual(0f, behavior.ContentOffset);
+        behavior.Bind(first);
+        Assert.AreEqual(-30f, behavior.ContentOffset, "the first page kept its nested offset");
+        Scroll();
+        Assert.AreEqual(60f, inner.ScrollOffset.Y);
+        Assert.AreEqual(-60f, behavior.ContentOffset);
+        Scroll();
+        Assert.AreEqual(-90f, behavior.ContentOffset, "returning must not install a second observer");
+    }
+
+    [TestMethod]
+    public void APreviousPagesFlingCannotTakeTheAppBarBack()
+    {
+        var behavior = MaterialAppBarScrollBehavior.Pinned();
+        var first = behavior.Bind(ScrollView(Stack().Height(2000)));
+        var second = ScrollView(Stack().Height(1200));
+        Node bar = MaterialUI.SmallAppBar(Text("Inbox"), scrollBehavior: behavior);
+        using var ui = UITest.Mount(() => Column(bar, Row(first.Grow(), second.Grow()).Grow().AlignItems(Align.Stretch))
+            .AlignItems(Align.Stretch), new Size(400, 360));
+        ui.Swipe(first, 0, -80, steps: 3);
+        float atLift = first.ScrollOffset.Y;
+        behavior.Bind(second);
+        second.ScrollTo(0, 15);
+        ui.RunAnimations();
+
+        Assert.IsGreaterThan(atLift, first.ScrollOffset.Y, "the first pane coasted");
+        Assert.AreEqual(-15f, behavior.ContentOffset);
+        var point = UITest.CenterOf(first);
+        ui.Window.Scroll(new ScrollEvent(point, 0, 32) { IsPrecise = true, IsMomentum = true, Phase = ScrollPhase.Began });
+        ui.Window.Scroll(new ScrollEvent(point, 0, 0) { IsPrecise = true, IsMomentum = true, Phase = ScrollPhase.Ended });
+        Assert.AreEqual(-15f, behavior.ContentOffset, "old trackpad momentum must not switch the active page either");
+        ui.Scroll(first, 0, 20);
+        Assert.AreEqual(-first.ScrollOffset.Y, behavior.ContentOffset, "a new user scroll selects the pane again");
+    }
+
+    [TestMethod]
+    public void SwitchingPagesSettlesAPartialTrackpadScrollWithoutItsEndEvent()
+    {
+        var behavior = MaterialAppBarScrollBehavior.EnterAlways();
+        var first = behavior.Bind(ScrollView(Stack().Height(1000)));
+        var second = ScrollView(Stack().Height(1000));
+        Node bar = MaterialUI.SmallAppBar(Text("Inbox"), scrollBehavior: behavior);
+        using var ui = UITest.Mount(() => Column(bar, first.Grow()).AlignItems(Align.Stretch), new Size(320, 400));
+        ui.Window.Scroll(new ScrollEvent(UITest.CenterOf(first), 0, 18) { IsPrecise = true, Phase = ScrollPhase.Began });
+        Assert.AreEqual(-18f, behavior.HeightOffset);
+        behavior.Bind(second);
+        ui.RunAnimations();
+        Assert.AreEqual(0f, behavior.HeightOffset);
+        Assert.IsFalse(ui.Window.FramePending);
+    }
+
+    [TestMethod]
     public void ChangingDirectionUnderACollapsingHeaderAllocatesNothingWhenWarm()
     {
         var behavior = MaterialAppBarScrollBehavior.EnterAlways();

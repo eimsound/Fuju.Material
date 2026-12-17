@@ -108,8 +108,7 @@ public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
                 throw new InvalidOperationException("This toolbar is already bound to a scroll host.");
             return;
         }
-        var content = new AppBarContent();
-        content.Use(scroller);
+        var content = new AppBarContent(scroller);
         scroller.NestedScroll(content);
         _scrollHost = content;
         _lastScrollOffset = -content.ContentOffset;

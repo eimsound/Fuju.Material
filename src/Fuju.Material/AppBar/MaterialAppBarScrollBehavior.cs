@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Fuju.Animation;
 using Fuju.Input;
 using Fuju.Platform;
@@ -32,7 +33,8 @@ public enum MaterialAppBarScrollKind : byte
 public sealed class MaterialAppBarScrollBehavior : IAnimator
 {
     private readonly AppBarMotion _motion;
-    private readonly AppBarContent _content = new();
+    private readonly Signal<ScrollBinding?> _active = new(null);
+    private ConditionalWeakTable<Scroller, ScrollBinding>? _pages;
 
     private MaterialAppBarScrollBehavior(MaterialAppBarScrollKind kind)
     {
@@ -76,7 +78,7 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
     /// How far the content has scrolled, as a negative number of logical pixels: <c>TopAppBarState.contentOffset</c>.
     /// Tracked.
     /// </summary>
-    public float ContentOffset => _content.ContentOffset;
+    public float ContentOffset => _active.Value?.ContentOffset ?? 0;
 
     /// <summary>
     /// How much of the bar the content has gone under, from 0 to 1: <c>TopAppBarState.overlappedFraction</c>. Tracked.
@@ -97,17 +99,30 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
     internal bool IsOverlapped => OverlappedFraction > 0.01f;
 
     /// <summary>Binds the behaviour to the scroller whose content the bar sits over, and returns the scroller.</summary>
+    /// <remarks>When pages share a bar, binding a page or scrolling it directly selects it.
+    /// Each page keeps its own nested content offset. A previous page's inertia does not select it.</remarks>
     /// <param name="scroller">A vertically scrolling container: a <c>ScrollView</c> or a list.</param>
     public T Bind<T>(T scroller) where T : Scroller
     {
         ArgumentNullException.ThrowIfNull(scroller);
-        if (ReferenceEquals(scroller, _content.Scroller))
-            return scroller;
-        _content.Use(scroller);
-        var link = new ScrollBinding(scroller, new WeakReference<MaterialAppBarScrollBehavior>(this));
-        scroller.NestedScroll(link);
-        scroller.OnScroll(link.Wheel, first: true);
+        if (_active.Peek() is not { } current)
+            _active.Value = new ScrollBinding(scroller, this);
+        else if (current.Scroller != scroller)
+        {
+            // Ours: only a shared bar needs a lookup. Keep one connection per pane without
+            // retaining old pages when the application discards them.
+            _pages ??= new() { { current.Scroller, current } };
+            Select(_pages.GetOrAdd(scroller, static (view, bar) => new ScrollBinding(view, bar), this));
+        }
         return scroller;
+    }
+
+    private void Select(ScrollBinding binding)
+    {
+        if (_active.Peek() == binding)
+            return;
+        _motion.EndInput();
+        _active.Value = binding;
     }
 
     internal void SetHeightOffsetLimit(float limit) => _motion.Limit = limit;
@@ -127,24 +142,33 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
     // Source: AppBar.kt, EnterAlwaysScrollBehavior and ExitUntilCollapsedScrollBehavior.
     // A move that changes the bar in pre-scroll consumes that entire vertical step.
     // Only exit-until-collapsed waits for unused downward motion after scrolling.
-    private sealed class ScrollBinding(Scroller scroller, WeakReference<MaterialAppBarScrollBehavior> owner)
-        : NestedScrollConnection
+    private sealed class ScrollBinding : AppBarContent
     {
-        internal void Wheel(ScrollEventArgs e)
+        private readonly WeakReference<MaterialAppBarScrollBehavior> _owner;
+
+        internal ScrollBinding(Scroller scroller, MaterialAppBarScrollBehavior bar) : base(scroller)
         {
-            if (owner.TryGetTarget(out var bar))
-                bar.OnScroll(scroller, e);
+            _owner = new(bar);
+            scroller.NestedScroll(this);
+            scroller.OnScroll(Wheel, first: true);
+        }
+
+        private void Wheel(ScrollEventArgs e)
+        {
+            if (_owner.TryGetTarget(out var bar))
+                bar.OnScroll(this, e);
         }
 
         public override Point OnPreScroll(Point available, NestedScrollSource source)
         {
-            if (!owner.TryGetTarget(out var bar) || (scroller.Axes & ScrollAxes.Vertical) == 0)
+            if (!_owner.TryGetTarget(out var bar) || (Scroller.Axes & ScrollAxes.Vertical) == 0)
                 return default;
-            bar._content.Use(scroller);
-            bar._content.OnPreScroll(available, source);
-            if (bar.IsPinned || available.Y == 0)
+            base.OnPreScroll(available, source);
+            if (source == NestedScrollSource.Drag && available.Y != 0)
+                bar.Select(this);
+            if (bar._active.Peek() != this || bar.IsPinned || available.Y == 0)
                 return default;
-            bar._motion.Hold(scroller.WindowHost?.Clock);
+            bar._motion.Hold(Scroller.WindowHost?.Clock);
             if (available.Y > 0 && bar.Kind == MaterialAppBarScrollKind.ExitUntilCollapsed)
                 return default;
             return bar._motion.MoveBy(available.Y) != 0 ? new Point(0, available.Y) : default;
@@ -152,10 +176,10 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
 
         public override Point OnPostScroll(Point consumed, Point available, NestedScrollSource source)
         {
-            if (!owner.TryGetTarget(out var bar) || !ReferenceEquals(bar._content.Scroller, scroller))
+            if (!_owner.TryGetTarget(out var bar) || (Scroller.Axes & ScrollAxes.Vertical) == 0)
                 return default;
-            bar._content.OnPostScroll(consumed, available, source);
-            if (bar.Kind != MaterialAppBarScrollKind.ExitUntilCollapsed || available.Y <= 0)
+            base.OnPostScroll(consumed, available, source);
+            if (bar._active.Peek() != this || bar.Kind != MaterialAppBarScrollKind.ExitUntilCollapsed || available.Y <= 0)
                 return default;
             return new Point(0, bar._motion.MoveBy(available.Y));
         }
@@ -165,14 +189,14 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
         public override void OnCancel() => End(0);
 
         private Point End(float velocity) =>
-            owner.TryGetTarget(out var bar) && ReferenceEquals(bar._content.Scroller, scroller)
+            _owner.TryGetTarget(out var bar) && bar._active.Peek() == this
                 ? new Point(0, bar._motion.Release(velocity)) : default;
     }
 
-    private void OnScroll(Scroller scroller, ScrollEventArgs e)
+    private void OnScroll(ScrollBinding binding, ScrollEventArgs e)
     {
-        _content.Use(scroller);
-        if (IsPinned || e.Handled || (scroller.Axes & ScrollAxes.Vertical) == 0)
+        Scroller scroller = binding.Scroller;
+        if (e.Handled || (scroller.Axes & ScrollAxes.Vertical) == 0)
             return;
         // Ignore zoom and a wheel shifted onto the other axis.
         if ((e.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
@@ -180,6 +204,10 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
         if ((e.Modifiers & KeyModifiers.Shift) != 0 && !e.IsPrecise && (scroller.Axes & ScrollAxes.Horizontal) != 0)
             return;
 
+        if (!e.IsMomentum && e.DeltaY != 0)
+            Select(binding);
+        if (IsPinned || _active.Peek() != binding)
+            return;
         _motion.Wheel(e, scroller.WindowHost?.Clock);
         // Ours: wheel events precede a scroll and report no remainder. Expand on the next
         // notch at the top. DeltaY points towards the content's end, opposite a finger.
@@ -193,5 +221,5 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
         _motion.WheelTo(to, glide: !e.IsPrecise && e.Phase == ScrollPhase.None && !e.IsMomentum);
     }
 
-    bool IAnimator.Tick(TimeSpan now, bool reduceMotion) => _motion.Tick(now, reduceMotion, _content.Scroller);
+    bool IAnimator.Tick(TimeSpan now, bool reduceMotion) => _motion.Tick(now, reduceMotion, _active.Peek()?.Scroller);
 }

@@ -5,12 +5,13 @@ using Fuju.Input;
 namespace Fuju.Material;
 
 /// <summary>Bottom bars and floating toolbars follow the movement the content actually consumed.</summary>
-internal sealed class ExitAlwaysScrollState : AppBarContent, IAnimator
+internal sealed class ExitAlwaysScrollState : IAnimator
 {
     // Source: foundation Draggable.kt. Start past the platform slop so a press on an action stays a click.
     // Ours: 8 where the system reports none.
     internal const float DragThreshold = 8;
 
+    private readonly Signal<ScrollBinding?> _bound = new(null);
     private readonly AppBarMotion _motion;
     private float _lastContent;
 
@@ -30,7 +31,8 @@ internal sealed class ExitAlwaysScrollState : AppBarContent, IAnimator
 
     internal float Offset => _motion.Offset;
     internal float CollapsedFraction => _motion.Fraction;
-
+    internal float ContentOffset => _bound.Value?.ContentOffset ?? 0;
+    private Scroller? Scroller => _bound.Peek()?.Scroller;
 
     internal T Bind<T>(T scroller) where T : Scroller
     {
@@ -41,9 +43,10 @@ internal sealed class ExitAlwaysScrollState : AppBarContent, IAnimator
                 throw new InvalidOperationException("This scroll behaviour is already bound to a scroller.");
             return scroller;
         }
-        Use(scroller);
+        var binding = new ScrollBinding(scroller, this);
+        _bound.Value = binding;
         _lastContent = scroller.ScrollOffset.Y;
-        scroller.NestedScroll(this);
+        scroller.NestedScroll(binding);
         scroller.OnScroll(e => _motion.Wheel(e, scroller.WindowHost?.Clock), first: true);
         // Ours: follow the bound viewport once for all inputs, including the delayed layout
         // of a virtual list, keys, the scrollbar and scrolls the application requests.
@@ -65,28 +68,31 @@ internal sealed class ExitAlwaysScrollState : AppBarContent, IAnimator
         _motion.Follow(delta, Scroller?.WindowHost?.Clock);
     }
 
-    public override Point OnPreScroll(Point available, NestedScrollSource source)
+    private sealed class ScrollBinding(Scroller scroller, ExitAlwaysScrollState owner) : AppBarContent(scroller)
     {
-        base.OnPreScroll(available, source);
-        if (available.Y != 0 && CanScroll?.Invoke() != false)
+        public override Point OnPreScroll(Point available, NestedScrollSource source)
         {
-            RefreshLimit();
-            _motion.Hold(Scroller?.WindowHost?.Clock);
+            base.OnPreScroll(available, source);
+            if (available.Y != 0 && owner.CanScroll?.Invoke() != false)
+            {
+                owner.RefreshLimit();
+                owner._motion.Hold(Scroller.WindowHost?.Clock);
+            }
+            return default;
         }
-        return default;
+
+        // Source: AppBar.kt, ExitAlwaysScrollBehavior.onPostScroll and FloatingToolbar.kt,
+        // ExitAlwaysFloatingToolbarScrollBehavior.onPostScroll. Follow the content without taking its scroll.
+        protected override void OnChildMoved(float delta)
+        {
+            if (owner._motion.Held)
+                owner._motion.MoveBy(delta);
+        }
+
+        public override Point OnPostFling(Point consumed, Point available) => new(0, owner._motion.Release(available.Y));
+
+        public override void OnCancel() => owner._motion.Release(0);
     }
-
-    // Source: AppBar.kt, ExitAlwaysScrollBehavior.onPostScroll and FloatingToolbar.kt,
-    // ExitAlwaysFloatingToolbarScrollBehavior.onPostScroll. Follow the content without taking its scroll.
-    protected override void OnChildMoved(float delta)
-    {
-        if (_motion.Held)
-            _motion.MoveBy(delta);
-    }
-
-    public override Point OnPostFling(Point consumed, Point available) => new(0, _motion.Release(available.Y));
-
-    public override void OnCancel() => _motion.Release(0);
 
     internal void Drag(DragEventArgs e, AnimationClock? clock, bool horizontal, bool reverse)
     {
