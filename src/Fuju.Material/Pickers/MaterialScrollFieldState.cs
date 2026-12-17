@@ -62,6 +62,9 @@ public sealed class MaterialScrollFieldState
     /// </summary>
     internal float TargetPosition => _targetPosition;
 
+    /// <summary>The requested option, even while other options pass through the centre.</summary>
+    internal int TargetIndex => Nearest(_targetPosition);
+
     /// <summary>Asks the field to move to an option, which it animates to.</summary>
     /// <param name="index">The option; one outside the list is taken as its first or its last.</param>
     // Source: ScrollField.kt, ScrollFieldState.scrollToOption and animateScrollToOption: option.coerceIn(0, itemCount - 1).

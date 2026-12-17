@@ -358,7 +358,11 @@ public sealed class MaterialScrollFieldNode : Layout
     }
 
     /// <summary>Animates to the option the state was asked for, whether that came from a drag, the wheel, a key or the caller.</summary>
-    private void OnTargetChanged(float target) => SettleTo(target);
+    private void OnTargetChanged(float target)
+    {
+        if (!Held)
+            SettleTo(target);
+    }
 
     private void SettleTo(float target)
     {

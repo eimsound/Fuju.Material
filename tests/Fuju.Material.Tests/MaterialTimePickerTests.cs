@@ -1420,6 +1420,56 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ChangingTheOtherWheelWhileTheFirstIsMovingKeepsBothChoices(bool hourFirst)
+    {
+        AppTheme.ReducesMotion = false;
+        var state = new MaterialTimePickerState(new TimeOnly(22, 20), use24HourClock: false)
+        {
+            Mode = MaterialTimePickerDisplayMode.Scroll,
+        };
+        using var ui = UITest.Mount(() => MaterialUI.TimePicker(state).Theme(MaterialTheme.Light), new Size(420, 420));
+        ui.RunUntilIdle();
+        var hours = ui.FindByTestId<MaterialScrollFieldNode>("time-picker-scroll-hour");
+        var minutes = ui.FindByTestId<MaterialScrollFieldNode>("time-picker-scroll-minute");
+        (hourFirst ? hours : minutes).Focus();
+        ui.Press(NamedKey.ArrowDown);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.IsTrue((hourFirst ? hours : minutes).State.IsScrollInProgress);
+        (hourFirst ? minutes : hours).Focus();
+        ui.Press(NamedKey.ArrowDown);
+        Assert.AreEqual(new TimeOnly(23, 21), state.Time);
+        ui.RunAnimations();
+        Assert.AreEqual(10, hours.State.SelectedIndex);
+        Assert.AreEqual(21, minutes.State.SelectedIndex);
+    }
+
+    [TestMethod]
+    public void AnExternalTimeChangeRetargetsBothMovingWheels()
+    {
+        AppTheme.ReducesMotion = false;
+        var state = new MaterialTimePickerState(new TimeOnly(8, 20), use24HourClock: true)
+        {
+            Mode = MaterialTimePickerDisplayMode.Scroll,
+        };
+        using var ui = UITest.Mount(() => MaterialUI.TimePicker(state).Theme(MaterialTheme.Light), new Size(420, 420));
+        ui.RunUntilIdle();
+        var hours = ui.FindByTestId<MaterialScrollFieldNode>("time-picker-scroll-hour");
+        var minutes = ui.FindByTestId<MaterialScrollFieldNode>("time-picker-scroll-minute");
+        state.Time = new TimeOnly(16, 40);
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        Assert.IsTrue(hours.State.IsScrollInProgress && minutes.State.IsScrollInProgress);
+        state.Time = new TimeOnly(11, 15);
+        ui.RunUntilIdle();
+        ui.RunAnimations();
+        Assert.AreEqual(11, hours.State.SelectedIndex);
+        Assert.AreEqual(15, minutes.State.SelectedIndex);
+        Assert.AreEqual(new TimeOnly(11, 15), state.Time);
+    }
+
+    [TestMethod]
     public void ATimeSetOnTheClockReachesTheWheels()
     {
         AppTheme.ReducesMotion = true;

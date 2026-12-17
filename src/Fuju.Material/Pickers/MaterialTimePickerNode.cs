@@ -710,18 +710,8 @@ public sealed class MaterialTimePickerNode : Layout
     {
         _hourScroll = new MaterialScrollFieldState(_24 ? 24 : 12, HourWheelIndex(_get()));
         _minuteScroll = new MaterialScrollFieldState(60, _get().Minute);
-        _hourScroll.SelectedChanged += index =>
-        {
-            if (_syncingScroll)
-                return;
-            CommitWheelTime(index, _minuteScroll!.SelectedIndex);
-        };
-        _minuteScroll.SelectedChanged += index =>
-        {
-            if (_syncingScroll)
-                return;
-            CommitWheelTime(_hourScroll!.SelectedIndex, index);
-        };
+        _hourScroll.SelectedChanged += index => CommitWheelTime(MaterialTimePickerPart.Hour, index);
+        _minuteScroll.SelectedChanged += index => CommitWheelTime(MaterialTimePickerPart.Minute, index);
         // Source: TimeScrollImpl: beside a side control column the fields are UncontainedTimeFieldHeight, 136, with
         // 60-pixel options; on their own, as in the dialog, VibrantTimeFieldHeight, 120, with ScrollFieldDefaults' 52.
         float fieldHeight = _inlineToggles ? MaterialTimePickerTokens.ScrollFieldHeight
@@ -775,37 +765,43 @@ public sealed class MaterialTimePickerNode : Layout
     // Source: TimeScrollImpl draws each hour with ScrollFieldDefaults.Item, which formats it with two digits on either clock.
     private string HourWheelLabel(int index) => FormatDigits(_24 ? index : index + 1, 2);
 
-    /// <summary>Writes a wheel pair back as the picker's time, keeping the period the wheels do not show.</summary>
-    private void CommitWheelTime(int hourIndex, int minute)
+    // Source: TimePicker.kt, TimeScrollImpl writes only the part the user changed. The other
+    // wheel may be turning past an option that was never selected.
+    private void CommitWheelTime(MaterialTimePickerPart part, int index)
     {
-        int hour24 = _24 ? hourIndex : ((hourIndex + 1) % 12) + (_get().Hour >= 12 ? 12 : 0);
-        SetTime(new TimeOnly(hour24, Math.Clamp(minute, 0, 59)));
+        if (_syncingScroll)
+            return;
+        TimeOnly time = _get();
+        if (part == MaterialTimePickerPart.Minute)
+            SetTime(new TimeOnly(time.Hour, index));
+        else
+        {
+            int hour = _24 ? index : ((index + 1) % 12) + (time.Hour >= 12 ? 12 : 0);
+            SetTime(new TimeOnly(hour, time.Minute));
+        }
     }
 
-    /// <summary>
-    /// Moves the wheels to the time the picker now holds, when a clock, a field or a caller changed it. A wheel that is away
-    /// keeps the option it is asked for, so it comes back on that one rather than on where it was left.
-    /// </summary>
+    /// <summary>Moves the wheels to a time supplied by the dial, the text fields or the caller.</summary>
     private void SyncScrollFields()
     {
         if (_hourScroll is null || _minuteScroll is null)
             return;
         TimeOnly time = _get();
+        // Ours: retarget either spring immediately. The minute guard in TimeScrollImpl would
+        // lose the caller's last change if it arrived while the first one was animating.
         _syncingScroll = true;
-        int hour = HourWheelIndex(time);
-        if (!_hourScroll.IsScrollInProgress &&
-            MathF.Abs(_hourScroll.TargetPosition - _hourScroll.TargetOf(hour)) > 0.001f)
+        try
         {
-            _hourScroll.ScrollToOption(hour);
+            int hour = HourWheelIndex(time);
+            if (_hourScroll.TargetIndex != hour)
+                _hourScroll.ScrollToOption(hour);
+            if (_minuteScroll.TargetIndex != time.Minute)
+                _minuteScroll.ScrollToOption(time.Minute);
         }
-
-        if (!_minuteScroll.IsScrollInProgress &&
-            MathF.Abs(_minuteScroll.TargetPosition - _minuteScroll.TargetOf(time.Minute)) > 0.001f)
+        finally
         {
-            _minuteScroll.ScrollToOption(time.Minute);
+            _syncingScroll = false;
         }
-
-        _syncingScroll = false;
     }
 
     /// <summary>
