@@ -241,7 +241,7 @@ internal static class MaterialTooltipBox
             {
                 _openedByFocus = false;
             }
-            if (focusVisible && !_wasFocusVisible && !state.Requested.Value)
+            if (focusVisible && !_wasFocusVisible && !state.Requested.Value && !state.RestoringFocus)
             {
                 _openedByFocus = true;
                 state.OpenFocus();
@@ -250,8 +250,8 @@ internal static class MaterialTooltipBox
             bool over = IsOver;
             bool crossed = over != _wasOver;
             _wasOver = over;
-            if (anchor.WindowHost is not { } window || _openedByFocus || state.ExplicitOpen && state.Mounted.Value ||
-                over == state.Requested.Value)
+            if (anchor.WindowHost is not { } window || _openedByFocus || state.RestoringFocus ||
+                (state.ExplicitOpen && state.Mounted.Value) || over == state.Requested.Value)
                 return;
 
             // Source: internal/BasicTooltip.kt, handleGestures. Enter shows a tooltip immediately.
@@ -378,8 +378,7 @@ internal static class MaterialTooltipBox
                 return;
             }
             _state.Mounted.Value = false;
-            if (_state.ExplicitFocusRequested && _state.PopupHadFocus && _state.Anchor.IsMounted && _state.Anchor.IsFocusable)
-                _state.Anchor.Focus();
+            _state.RestoreFocus();
         }
 
         protected override void OnUnmount()

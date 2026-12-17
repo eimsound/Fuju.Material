@@ -16,6 +16,7 @@ public class MaterialTooltipState
     internal bool ExplicitOpen { get; private set; }
     internal bool ExplicitFocusRequested { get; private set; }
     internal bool PopupHadFocus { get; set; }
+    internal bool RestoringFocus { get; private set; }
 
     /// <summary>Creates a state for one tooltip.</summary>
     /// <param name="initiallyOpen">Whether it opens when mounted.</param>
@@ -58,6 +59,18 @@ public class MaterialTooltipState
     {
         ExplicitFocusRequested = false;
         Close();
+    }
+
+    internal void RestoreFocus()
+    {
+        if (!ExplicitFocusRequested || !PopupHadFocus || !Anchor.IsMounted || !Anchor.IsFocusable)
+            return;
+
+        // Ours: a desktop popup returns focus synchronously. Its own restoration can make the
+        // anchor keyboard-focused for the first time. That must not start another tooltip.
+        RestoringFocus = true;
+        try { Anchor.Focus(); }
+        finally { RestoringFocus = false; }
     }
 
     internal void NativeDismiss()

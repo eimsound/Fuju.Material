@@ -685,6 +685,34 @@ public sealed class MaterialRichTooltipTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ReturningKeyboardFocusToAnExplicitTooltipAnchorDoesNotReopenIt(bool reducedMotion)
+    {
+        var state = new MaterialRichTooltipState();
+        TextEditorNode editor = TextField("");
+        Node anchor = MaterialUI.TextButton("More", state.Open);
+        PopupNode popup = MaterialUI.RichTooltip(anchor, state, () =>
+            MaterialUI.RichTooltipSurface(Text("More details"), action: MaterialUI.TextButton("OK", state.Close)));
+        using var ui = UITest.Mount(() => Column(editor, anchor).Theme(MaterialTheme.Light), new Size(380, 260));
+        ui.Appearance = ui.Appearance with { ReducesMotion = reducedMotion };
+        Assert.IsTrue(ui.Tab());
+        Assert.AreSame(editor, ui.Host.FocusedNode);
+        state.Open();
+        ui.RunAnimations();
+        Assert.IsNotNull(popup.Popup?.FocusedNode);
+        ui.Press(Key.Escape);
+        ui.RunAnimations();
+        Assert.AreSame(anchor, ui.Host.FocusedNode);
+        Assert.IsFalse(state.IsOpen, "restoring focus after Escape is not another request to show a hint");
+        Assert.IsEmpty(ui.Window.Popups);
+        Assert.IsTrue(ui.Tab());
+        Assert.AreSame(editor, ui.Host.FocusedNode);
+        Assert.IsTrue(ui.Tab());
+        Assert.IsTrue(state.IsOpen, "returning by keyboard later still shows the hint");
+    }
+
+    [TestMethod]
     public void HoverStillOpensTheRichTooltipAfterAFocusOpenedOneWasDismissed()
     {
         Node anchor = null!, other = null!;
