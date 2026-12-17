@@ -200,6 +200,10 @@ window. Its surface casts the basic dialog's shadow besides its tonal colour.
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.
 
+Menu surfaces scale from the edge nearest their anchor, following the final position even when the platform
+flips or slides a popup. Fuju's enter and exit animations use the theme's timed motions for both scale and
+opacity. Compose uses separate fast spatial and effects springs.
+
 Single-line fields accept keyboard hints, for example
 `MaterialUI.OutlinedTextField("").InputPurpose(TextInputPurpose.Email)` with `using Fuju.Platform`.
 The hint leaves validation to the application. Search bars request a search keyboard, date and time

@@ -1,3 +1,6 @@
+// The menu transform origin is adapted from androidx.compose.material3 1.5.0, Copyright (C) 2021 The Android Open
+// Source Project, licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+
 using Fuju.Controls;
 using Fuju.Styling;
 using Fuju.Theming;
@@ -40,12 +43,29 @@ public class MaterialPopupPresenter : PopupPresenter
         // Source: Menu.kt DropdownMenuContent and DropdownMenuPopupContent: scale 0.8 -> 1 on FastSpatial and alpha 0 -> 1
         // on FastEffects as the menu opens, and the reverse as it closes, about the transform origin
         // calculateTransformOrigin gives: the menu's corner or edge nearest its anchor.
-        // Ours: Fuju 0.1.0-preview.16's Enter and Exit take a timed motion, not a spring, and its Scale is about the
-        // node's centre (TransformOrigin is not in that release; PopupNode.Side already gives the side the origin needs).
-        // So the same two targets run over ThemeMotion.Enter (250 ms) and ThemeMotion.Exit (167 ms) about the centre.
+        // Ours: Fuju's Enter and Exit take timed motions, so the same targets run over ThemeMotion.Enter and Exit.
         return surface
+            .TransformOrigin(() => MenuOrigin(popup.AnchorBounds(), popup.Placement))
             .Enter(static s => s.Opacity(0).Scale(0.8f))
             .Exit(static s => s.Opacity(0).Scale(0.8f));
+    }
+
+    // Source: Menu.kt, calculateTransformOrigin. Read both rectangles in the owner's coordinates, after any flip
+    // or slide. On an axis where they overlap, keep the middle of the intersection fixed through the scale.
+    private static Point MenuOrigin(Rect anchor, Rect menu) =>
+        new(Pivot(anchor.X, anchor.Right, menu.X, menu.Width),
+            Pivot(anchor.Y, anchor.Bottom, menu.Y, menu.Height));
+
+    private static float Pivot(float start, float end, float offset, float length)
+    {
+        if (offset >= end)
+            return 0;
+        if (offset + length <= start)
+            return 1;
+        if (length == 0)
+            return 0;
+        float centre = (Math.Max(start, offset) + Math.Min(end, offset + length)) / 2;
+        return (centre - offset) / length;
     }
 
     /// <inheritdoc/>

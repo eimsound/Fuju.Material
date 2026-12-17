@@ -11,6 +11,47 @@ namespace Fuju.Material.Tests;
 public sealed class MaterialMenusTests
 {
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void MenuScalesFromTheAnchorAfterPlacement(bool flip)
+    {
+        Design previous = AppTheme.Design;
+        bool? reduced = AppTheme.ReducesMotion;
+        try
+        {
+            MaterialDesign.Install();
+            AppTheme.ReducesMotion = false;
+            var screen = new Rect(0, 0, 480, 360);
+            Node anchor = Stack(Text("Menu")).Width(80).Height(40);
+            MaterialMenus.Attach(anchor, () => [MaterialUI.MenuItem("A wider menu", static () => { })]);
+            using var ui = UITest.Mount(() => Column(Spacer().Height(flip ? 300 : 40), anchor)
+                .AlignItems(Align.Start).Padding(40, 0), new Size(480, 360));
+            ui.Window.Origin = default;
+            ui.Platform.Screens.Add(new TestScreen(screen, screen, 1));
+            ui.Click(anchor);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+
+            PopupNode popup = MenuBehaviour.Of(anchor)!.Popup;
+            Node surface = popup.Popup!.Root!;
+            Rect menu = popup.Placement;
+            Rect target = popup.AnchorBounds();
+            Rect shown = surface.BoundsInWindow;
+            Rect final = surface.SettledBoundsInWindow;
+            Assert.AreEqual(flip ? target.Y : target.Bottom, flip ? menu.Bottom : menu.Y, 0.01f);
+            Assert.IsLessThan(final.Width, shown.Width, "the menu is still scaling in");
+            // Source: Menu.kt, calculateTransformOrigin. The near edge and the middle of the overlap stay fixed.
+            Assert.AreEqual(flip ? final.Bottom : final.Y, flip ? shown.Bottom : shown.Y, 0.01f);
+            float pivot = target.X + target.Width / 2 - menu.X;
+            Assert.AreEqual(final.X + pivot, shown.X + pivot * shown.Width / final.Width, 0.01f);
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = reduced;
+            AppTheme.Design = previous;
+        }
+    }
+
+    [TestMethod]
     public void ReducedMotionPopupPaintsMaterialSurfaceOnItsFirstFrame()
     {
         Design previousDesign = AppTheme.Design;
