@@ -94,28 +94,26 @@ dynamic scheme does not change `MaterialColors`.
 
 `tokens/TypeScaleTokens.kt` and `tokens/TypefaceTokens.kt`. Every role uses the platform's interface sans
 (`FontFamily.System`), as Compose's `FontFamily.SansSerif` is the platform's sans. Sizes and line heights are in logical
-pixels; weights are `FontWeight` values.
+pixels. Weights are `FontWeight` values. The last two columns give the tracking in sp from `TypeScaleTokens.kt`.
+Each role divides its tracking by its size to set `TextStyle.LetterSpacing` in ems.
 
-| Role | Size | Line height | Weight | Emphasized weight |
-|---|---|---|---|---|
-| displayLarge | 57 | 64 | 400 | 500 |
-| displayMedium | 45 | 52 | 400 | 500 |
-| displaySmall | 36 | 44 | 400 | 500 |
-| headlineLarge | 32 | 40 | 400 | 500 |
-| headlineMedium | 28 | 36 | 400 | 500 |
-| headlineSmall | 24 | 32 | 400 | 500 |
-| titleLarge | 22 | 28 | 400 | 500 |
-| titleMedium | 16 | 24 | 500 | 700 |
-| titleSmall | 14 | 20 | 500 | 700 |
-| bodyLarge | 16 | 24 | 400 | 500 |
-| bodyMedium | 14 | 20 | 400 | 500 |
-| bodySmall | 12 | 16 | 400 | 500 |
-| labelLarge | 14 | 20 | 500 | 700 |
-| labelMedium | 12 | 16 | 500 | 700 |
-| labelSmall | 11 | 16 | 500 | 700 |
-
-`TypeScaleTokens.kt` also provides tracking for each role; Fuju main exposes no public text-style tracking API, so MaterialTypography does not apply those tracking values.
-This is a documented typography parity gap in the package-only integration.
+| Role | Size | Line height | Weight | Emphasized weight | Tracking | Emphasized tracking |
+|---|---|---|---|---|---|---|
+| displayLarge | 57 | 64 | 400 | 500 | -0.2 | 0 |
+| displayMedium | 45 | 52 | 400 | 500 | 0 | 0 |
+| displaySmall | 36 | 44 | 400 | 500 | 0 | 0 |
+| headlineLarge | 32 | 40 | 400 | 500 | 0 | 0 |
+| headlineMedium | 28 | 36 | 400 | 500 | 0 | 0 |
+| headlineSmall | 24 | 32 | 400 | 500 | 0 | 0 |
+| titleLarge | 22 | 28 | 400 | 500 | 0 | 0 |
+| titleMedium | 16 | 24 | 500 | 700 | 0.2 | 0.15 |
+| titleSmall | 14 | 20 | 500 | 700 | 0.1 | 0.1 |
+| bodyLarge | 16 | 24 | 400 | 500 | 0.5 | 0.15 |
+| bodyMedium | 14 | 20 | 400 | 500 | 0.2 | 0.25 |
+| bodySmall | 12 | 16 | 400 | 500 | 0.4 | 0.4 |
+| labelLarge | 14 | 20 | 500 | 700 | 0.1 | 0.1 |
+| labelMedium | 12 | 16 | 500 | 700 | 0.5 | 0.5 |
+| labelSmall | 11 | 16 | 500 | 700 | 0.5 | 0.5 |
 
 ## Shape
 

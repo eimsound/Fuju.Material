@@ -26,23 +26,23 @@ sealed partial class FoundationsPage : Component
         ("Inverse surface", MaterialColors.InverseSurface),
     ];
 
-    private static readonly (string Name, TextStyleToken Style)[] Type =
+    private static readonly (string Name, TextStyleToken Style, TextStyleToken Emphasized)[] Type =
     [
-        ("Display large", MaterialTypography.DisplayLarge),
-        ("Display medium", MaterialTypography.DisplayMedium),
-        ("Display small", MaterialTypography.DisplaySmall),
-        ("Headline large", MaterialTypography.HeadlineLarge),
-        ("Headline medium", MaterialTypography.HeadlineMedium),
-        ("Headline small", MaterialTypography.HeadlineSmall),
-        ("Title large", MaterialTypography.TitleLarge),
-        ("Title medium", MaterialTypography.TitleMedium),
-        ("Title small", MaterialTypography.TitleSmall),
-        ("Body large", MaterialTypography.BodyLarge),
-        ("Body medium", MaterialTypography.BodyMedium),
-        ("Body small", MaterialTypography.BodySmall),
-        ("Label large", MaterialTypography.LabelLarge),
-        ("Label medium", MaterialTypography.LabelMedium),
-        ("Label small", MaterialTypography.LabelSmall),
+        ("Display large", MaterialTypography.DisplayLarge, MaterialTypography.DisplayLargeEmphasized),
+        ("Display medium", MaterialTypography.DisplayMedium, MaterialTypography.DisplayMediumEmphasized),
+        ("Display small", MaterialTypography.DisplaySmall, MaterialTypography.DisplaySmallEmphasized),
+        ("Headline large", MaterialTypography.HeadlineLarge, MaterialTypography.HeadlineLargeEmphasized),
+        ("Headline medium", MaterialTypography.HeadlineMedium, MaterialTypography.HeadlineMediumEmphasized),
+        ("Headline small", MaterialTypography.HeadlineSmall, MaterialTypography.HeadlineSmallEmphasized),
+        ("Title large", MaterialTypography.TitleLarge, MaterialTypography.TitleLargeEmphasized),
+        ("Title medium", MaterialTypography.TitleMedium, MaterialTypography.TitleMediumEmphasized),
+        ("Title small", MaterialTypography.TitleSmall, MaterialTypography.TitleSmallEmphasized),
+        ("Body large", MaterialTypography.BodyLarge, MaterialTypography.BodyLargeEmphasized),
+        ("Body medium", MaterialTypography.BodyMedium, MaterialTypography.BodyMediumEmphasized),
+        ("Body small", MaterialTypography.BodySmall, MaterialTypography.BodySmallEmphasized),
+        ("Label large", MaterialTypography.LabelLarge, MaterialTypography.LabelLargeEmphasized),
+        ("Label medium", MaterialTypography.LabelMedium, MaterialTypography.LabelMediumEmphasized),
+        ("Label small", MaterialTypography.LabelSmall, MaterialTypography.LabelSmallEmphasized),
     ];
 
     private static readonly (string Name, VectorPath Icon)[] Glyphs =
@@ -74,11 +74,12 @@ sealed partial class FoundationsPage : Component
         Example("Type scale",
             Column(Type.Select(type => Row(
                     Text(type.Name).TextStyle(MaterialTypography.LabelMedium)
-                        .Color(MaterialColors.OnSurfaceVariant).Width(150),
-                    Text("Aa").TextStyle(type.Style))
-                .Gap(16).AlignItems(Align.Start)).ToArray()).Gap(10),
-            "The five families, from display to label. Size, line height and weight are Material's; Fuju keeps the "
-                + "layout metrics and leaves tracking to the caller."),
+                        .Color(MaterialColors.OnSurfaceVariant).Wrap().Grow(),
+                    Text("Aa").TextStyle(type.Style).Width(76),
+                    Text("Aa").TextStyle(type.Emphasized).Width(76))
+                .Gap(8).AlignItems(Align.Center)).ToArray()).Gap(10),
+            "Each sample pairs the standard and emphasized styles. Both use the same size and line height. "
+                + "Each has its own weight and letter spacing."),
 
         Example("Icons",
             Wrap(Glyphs.Select(glyph => IconTile(glyph.Name, glyph.Icon)).ToArray()).Gap(10, 10),

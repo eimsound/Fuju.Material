@@ -268,7 +268,7 @@ lines of the label. In an unbounded row the control keeps its natural width.
 Modal surfaces follow their opening control. When shown through a window alone, they use its focused control,
 then its last focused control or page root.
 
-`MaterialTypography` sets size, line height and weight for each role and leaves letter spacing to the application.
+`MaterialTypography` sets size, line height, weight and letter spacing for each role, including its emphasized variant.
 Material text fields use the core's caret and selection colors and placeholder renderer. The floating label changes between the two public text-style
 roles when the float state changes, rather than interpolating their glyph metrics. Their editing, binding, selection
 operations and IME are still the core editor's.

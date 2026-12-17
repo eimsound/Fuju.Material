@@ -17,6 +17,28 @@ public sealed class MaterialFoundationTests
 
     private static readonly Action Noop = static () => { };
 
+    [TestMethod]
+    public void TrackingScalesWithTheRoleAndItsOwnEmphasizedVariant()
+    {
+        // Source: TypeScaleTokens.kt. The tracking in sp is the extra advance at the role's design size.
+        Check(MaterialTypography.DisplayLarge, -0.2f);
+        Check(MaterialTypography.DisplayLargeEmphasized, 0);
+        Check(MaterialTypography.TitleMedium, 0.2f);
+        Check(MaterialTypography.TitleMediumEmphasized, 0.15f);
+        Check(MaterialTypography.BodyLarge, 0.5f);
+        Check(MaterialTypography.BodyLargeEmphasized, 0.15f);
+        Check(MaterialTypography.BodyMedium, 0.2f);
+        Check(MaterialTypography.BodyMediumEmphasized, 0.25f);
+        Check(MaterialTypography.LabelSmall, 0.5f);
+
+        static void Check(TextStyleToken token, float tracking)
+        {
+            TextStyle role = MaterialTheme.Light.Get(token);
+            Assert.AreEqual(tracking, role.LetterSpacing * role.Size, 0.0001f);
+            Assert.AreEqual(role, MaterialTheme.Dark.Get(token));
+        }
+    }
+
     private static Node Button(out MaterialRipple ripple, Action? onClick = null)
     {
         ripple = new MaterialRipple(Red);
