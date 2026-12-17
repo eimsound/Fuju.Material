@@ -31,7 +31,7 @@ public static class MaterialDatePicker
         Node title = Text(() => state.DisplayMode == MaterialDatePickerDisplayMode.Picker
                 ? MaterialText.DatePickerTitle
                 : MaterialText.DateInputTitle)
-            .TextStyle(MaterialTypography.LabelLarge)
+            .TextStyle(MaterialTypography.LabelLarge).Wrap()
             .Foreground(MaterialColors.OnSurfaceVariant)
             .TestId("date-title");
         title = Stack(title).AlignItems(Align.Start).Padding(start: 24, top: 16, end: 12, bottom: 0);
@@ -48,7 +48,8 @@ public static class MaterialDatePicker
             })
             .TextStyle(MaterialTypography.HeadlineLarge)
             .Foreground(MaterialColors.OnSurfaceVariant)
-            .MaxLines(1)
+            // Ours: let even a date longer than the entire row wrap in a narrow window.
+            .Wrap()
             .LiveRegion()
             .AccessibleName(() =>
             {
@@ -63,9 +64,8 @@ public static class MaterialDatePicker
             })
             .TestId("date-headline");
         headline = Stack(headline).AlignItems(Align.Start).Padding(start: 24, top: 0, end: 12, bottom: 12);
-        Node row = MaterialDatePickerParts.HeadlineRow(headline,
-            showModeToggle ? MaterialDatePickerParts.ModeToggle(source, "date") : null);
-        return new MaterialDatePickerHeader(title, row, MaterialDatePickerTokens.HeaderMinHeight);
+        Node? toggle = showModeToggle ? MaterialDatePickerParts.ModeToggle(source, "date") : null;
+        return new MaterialDatePickerHeader(title, headline, toggle, range: false);
     }
 
     /// <summary>Source: DatePicker.kt, DatePickerContent: the navigation row over the weekdays and the months, with the years over those.</summary>

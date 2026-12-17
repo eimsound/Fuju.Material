@@ -24,6 +24,39 @@ public sealed class MaterialDatePickerTests
     };
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ANarrowDateHeadlineKeepsEveryDigitAndMovesTheToggleBesideTheTitle(bool rtl)
+    {
+        var state = new MaterialDatePickerState(new DateOnly(2026, 12, 15), dateFormat: UnitedStates());
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state))
+            .Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight), new Size(560, 680));
+        Node headline = ui.FindByTestId("date-headline");
+        Node toggle = ui.FindByTestId("date-mode-toggle");
+        Rect natural = UITest.BoundsOf(headline);
+        Assert.IsTrue(ui.Focus(toggle));
+        // The full date fits with 24 dp at the start and 12 at the end but not with another 60 for the toggle.
+        int narrow = (int)MathF.Ceiling(natural.Width) + 48;
+        ui.Window.Resize(new Size(narrow, 680), 1);
+        ui.RunAnimations();
+        Rect date = UITest.BoundsOf(headline);
+        Rect button = UITest.BoundsOf(toggle);
+        Rect title = UITest.BoundsOf(ui.FindByTestId("date-title"));
+        Assert.AreEqual(natural.Width, date.Width, .1f);
+        Assert.AreEqual(natural.Height, date.Height, .1f);
+        Assert.IsTrue(button.Bottom <= date.Top);
+        Assert.IsTrue(rtl ? button.Right <= title.Left : button.Left >= title.Right);
+        Assert.AreEqual(12, rtl ? button.Left : narrow - button.Right, .1f);
+        Assert.AreSame(toggle, ui.FocusedNode);
+        ui.Window.Resize(new Size(560, 680), 1);
+        ui.RunAnimations();
+        Assert.AreEqual(natural, UITest.BoundsOf(headline));
+        Assert.IsTrue(UITest.BoundsOf(toggle).Bottom > natural.Top);
+        ui.Click(toggle);
+        Assert.AreEqual(MaterialDatePickerDisplayMode.Input, state.DisplayMode);
+    }
+
+    [TestMethod]
     public void HeaderHasTheTitleTheHeadlineTheModeToggleAndTheDivider()
     {
         MaterialDatePickerState state = March();

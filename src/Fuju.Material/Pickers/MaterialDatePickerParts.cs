@@ -46,13 +46,17 @@ internal sealed class MaterialDatePickerContainer : Layout
 /// </summary>
 internal sealed class MaterialDatePickerHeader : Layout
 {
-    private readonly float _minHeight;
+    private readonly bool _range;
+    private readonly bool _hasToggle;
 
-    public MaterialDatePickerHeader(Node title, Node headlineRow, float minHeight)
+    public MaterialDatePickerHeader(Node title, Node headline, Node? toggle, bool range)
     {
-        _minHeight = minHeight;
+        _range = range;
         AddChild(title);
-        AddChild(headlineRow);
+        AddChild(headline);
+        if (toggle is not null)
+            AddChild(toggle);
+        _hasToggle = toggle is not null;
         // Source: DateEntryContainer, HorizontalDivider(color = colors.dividerColor).
         AddChild(MaterialDivider.Horizontal());
     }
@@ -60,14 +64,28 @@ internal sealed class MaterialDatePickerHeader : Layout
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         float width = constraints.MaxWidth;
-        var loose = new Constraints(width, width, 0, float.PositiveInfinity);
-        Size title = children[0].Measure(loose);
-        Size row = children[1].Measure(loose);
-        Size divider = children[2].Measure(loose);
-        float height = MathF.Max(_minHeight, title.Height + row.Height + divider.Height);
+        var full = new Constraints(width, width, 0, float.PositiveInfinity);
+        Size toggle = _hasToggle ? children[2].Measure(new Constraints(0, width, 0, float.PositiveInfinity)) : default;
+        float beforeToggle = MathF.Max(0, width - toggle.Width);
+        // Source: DatePicker.kt, DateEntryContainer places the toggle beside the headline.
+        // Ours: keep every digit of the selected day. If the single date needs the full row,
+        // put the toggle at the end of the title instead. A range already breaks between dates.
+        Size headline = children[1].Measure(new Constraints(0, _range ? beforeToggle : width, 0, float.PositiveInfinity));
+        bool besideTitle = _hasToggle && !_range && headline.Width > beforeToggle;
+        float titleWidth = besideTitle ? beforeToggle : width;
+        Size title = children[0].Measure(new Constraints(titleWidth, titleWidth, 0, float.PositiveInfinity));
+        LayoutChild rule = children[children.Count - 1];
+        Size divider = rule.Measure(full);
+        float first = besideTitle ? MathF.Max(title.Height, toggle.Height) : title.Height;
+        float last = besideTitle ? headline.Height : MathF.Max(headline.Height, toggle.Height);
+        float minimum = _range ? MaterialDatePickerTokens.RangeHeaderMinHeight : MaterialDatePickerTokens.HeaderMinHeight;
+        float height = MathF.Max(minimum, first + last + divider.Height);
+        float y = height - divider.Height - last;
         children[0].Place(0, 0);
-        children[1].Place(0, height - divider.Height - row.Height);
-        children[2].Place(0, height - divider.Height);
+        children[1].Place(0, y + (last - headline.Height) / 2);
+        if (_hasToggle)
+            children[2].Place(beforeToggle, besideTitle ? 0 : y + (last - toggle.Height) / 2);
+        rule.Place(0, height - divider.Height);
         return new Size(width, height);
     }
 }
@@ -247,13 +265,6 @@ internal static class MaterialDatePickerParts
                 () => Button(static () => MaterialText.DatePickerSwitchToInputMode, MaterialDatePickerIcons.Edit, MaterialDatePickerDisplayMode.Input),
                 () => Button(static () => MaterialText.DatePickerSwitchToCalendarMode, MaterialDatePickerIcons.DateRange, MaterialDatePickerDisplayMode.Picker)))
             .Padding(start: 0, top: 0, end: 12, bottom: 12);
-    }
-
-    /// <summary>The headline's row: the headline taking the room, the toggle after it, centred. Source: DateEntryContainer.</summary>
-    public static Node HeadlineRow(Node headline, Node? toggle)
-    {
-        Node box = Stack(headline).Grow().AlignItems(Align.Start);
-        return (toggle is null ? Row(box) : Row(box, toggle)).AlignItems(Align.Center);
     }
 
     /// <summary>What a typed date is refused for, or an empty string. Source: DateInput.kt, DateInputValidator.validate.</summary>

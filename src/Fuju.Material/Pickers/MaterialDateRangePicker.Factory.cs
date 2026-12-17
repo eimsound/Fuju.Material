@@ -25,7 +25,7 @@ public static class MaterialDateRangePicker
         Node title = Text(() => state.DisplayMode == MaterialDatePickerDisplayMode.Picker
                 ? MaterialText.DateRangePickerTitle
                 : MaterialText.DateRangeInputTitle)
-            .TextStyle(MaterialTypography.LabelLarge)
+            .TextStyle(MaterialTypography.LabelLarge).Wrap()
             .Foreground(MaterialColors.OnSurfaceVariant)
             .TestId("range-title");
         title = Stack(title).AlignItems(Align.Start).Padding(start: 64, top: 0, end: 12, bottom: 0);
@@ -67,9 +67,8 @@ public static class MaterialDateRangePicker
             })
             .TestId("range-headline");
         headline = Stack(headline).AlignItems(Align.Start).Padding(start: 64, top: 0, end: 12, bottom: 12);
-        Node row = MaterialDatePickerParts.HeadlineRow(headline,
-            showModeToggle ? MaterialDatePickerParts.ModeToggle(source, "range") : null);
-        return new MaterialDatePickerHeader(title, row, MaterialDatePickerTokens.RangeHeaderMinHeight);
+        Node? toggle = showModeToggle ? MaterialDatePickerParts.ModeToggle(source, "range") : null;
+        return new MaterialDatePickerHeader(title, headline, toggle, range: true);
     }
 
     /// <summary>
