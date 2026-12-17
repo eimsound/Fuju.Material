@@ -48,7 +48,7 @@ core's popups, menus and text-field frame use Material's presenters when `Materi
 | Text and search | `FilledTextField`, `OutlinedTextField`, `FilledPasswordTextField`, `OutlinedPasswordTextField`, `ExposedDropdownMenu`, `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, `FullScreenSearch` |
 | Navigation and layout | `Scaffold`, `NavigationBar`, `ShortNavigationBar`, `NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `PermanentNavigationDrawer`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, `SmallAppBar`, `MediumAppBar`, `LargeAppBar`, `TwoRowsAppBar`, the flexible and search bars, `BottomAppBar`, `TabRow`, `HorizontalDivider`, `VerticalDivider` |
 | Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `PullToRefreshBox`, `NonInteractiveScrollbar`, `Snackbar`, `RichTooltip` |
-| Overlays and pickers | `Dialog`, `FullScreenDialog`, `BottomSheet`, `BottomSheetScaffold`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `VibrantTimePickerDialog`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
+| Overlays and pickers | `Dialog`, `AlertDialog`, `BasicAlertDialog`, `FullScreenDialog`, `BottomSheet`, `BottomSheetScaffold`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `VibrantTimePickerDialog`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
 
 The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Foundations page
 shows the colour roles, the type scale and the icon set against the live theme, and each family page follows the same
@@ -292,6 +292,17 @@ without a release velocity, so the calendar snaps to the nearest page after scro
 A checkbox, radio button or switch can take a label. The labelled row fills the available width
 and wraps the text beside the indicator. The whole row is one accessible target, including all
 lines of the label. In an unbounded row the control keeps its natural width.
+
+Use `Dialog` for a string title with a message and actions. `AlertDialog` takes nodes for the
+optional title, text and icon. Its accessible name is independent of the visible heading.
+`BasicAlertDialog` leaves the entire surface to the caller and passes the available width to the
+content, normally between 280 and 560 logical pixels. All three keep focus in the dialog and
+return it to the opener on close. In a short window an alert can reduce its vertical padding
+from 24 to 16 logical pixels and the gap after the text from 24 to 8. Long content scrolls
+above the actions.
+If the actions themselves cannot fit, they scroll separately. In both alert APIs the caller
+can disable Escape or outside dismissal, or supply `onDismissRequest` and call `Dismiss()` to
+accept the request. `Close()` finishes without a dismissal notification.
 
 Modal surfaces follow their opening control. When shown through a window alone, they use its focused control,
 then its last focused control or page root.

@@ -172,6 +172,46 @@ public static partial class MaterialUI
         bool dismissOnClickOutside = true) =>
         MaterialDialog.Show(host, title, content, confirmButton, dismissButton, icon, initialFocus, onDismiss, dismissOnClickOutside);
 
+    /// <summary>Shows the caller's own surface with the width, modal focus and motion of a Material dialog.</summary>
+    /// <remarks>
+    /// The name is for accessibility only. Content supplies its own background, padding, shape and controls.
+    /// By default the first tab stop takes focus. Supply <paramref name="onDismissRequest"/> to handle an
+    /// outside press or Escape yourself. Call <see cref="MaterialDialogSession.Dismiss"/> to accept the request.
+    /// <paramref name="onDismiss"/> runs after an accepted dismissal.
+    /// </remarks>
+    public static MaterialDialogSession BasicAlertDialog(
+        WindowHost host,
+        string accessibleName,
+        Node content,
+        Node? initialFocus = null,
+        Action? onDismiss = null,
+        bool dismissOnClickOutside = true,
+        bool dismissOnEscape = true,
+        Action? onDismissRequest = null) =>
+        MaterialDialog.ShowBasic(host, accessibleName, content, initialFocus, onDismiss, dismissOnClickOutside,
+            dismissOnEscape, onDismissRequest);
+
+    /// <summary>Shows a Material alert with optional icon, title, supporting text and dismissal action.</summary>
+    /// <remarks>
+    /// Give the dialog an accessible name even when it has no visible title. The primary action takes
+    /// initial focus unless another control is requested. The actions stay below scrolling content.
+    /// </remarks>
+    public static MaterialDialogSession AlertDialog(
+        WindowHost host,
+        string accessibleName,
+        Node confirmButton,
+        Node? title = null,
+        Node? text = null,
+        Node? dismissButton = null,
+        Node? icon = null,
+        Node? initialFocus = null,
+        Action? onDismiss = null,
+        bool dismissOnClickOutside = true,
+        bool dismissOnEscape = true,
+        Action? onDismissRequest = null) =>
+        MaterialDialog.ShowAlert(host, accessibleName, confirmButton, title, text, dismissButton, icon, initialFocus,
+            onDismiss, dismissOnClickOutside, dismissOnEscape, onDismissRequest);
+
     /// <summary>Shows a full-screen dialog with a pinned title and action bar. Dismissal is explicit or via Escape.</summary>
     public static MaterialDialogSession FullScreenDialog(
         WindowHost host,

@@ -286,6 +286,192 @@ public sealed class MaterialDialogTests
     }
 
     [TestMethod]
+    public void BasicAlertDialogKeepsTheCallersSurfaceAndPassesItsWidthLimitsToTheContent()
+    {
+        var color = Color.Hex(0x034740);
+        Node opener = MaterialUI.TextButton("Open", static () => { });
+        using var ui = UITest.Mount(() => Column(opener), new Size(720, 540));
+        ui.Focus(opener);
+        Node skip = MaterialUI.TextButton("Unavailable", static () => { }).Enabled(false);
+        Node first = MaterialUI.TextButton("Listen", static () => { });
+        Node second = MaterialUI.TextButton("Later", static () => { });
+        Node custom = Column(skip, first, second).Background(color);
+        using var session = MaterialUI.BasicAlertDialog(ui.Host, "Voice note", custom);
+        ui.RunUntilIdle();
+        Node dialog = ui.FindAccessible(SemanticRole.Dialog, "Voice note").Node!;
+        Assert.AreSame(first, ui.Host.FocusedNode);
+        Assert.IsNull(ui.TryFind(node => node is TextNode label && label.Content == "Voice note"));
+        Assert.AreEqual(280, custom.Bounds.Width);
+        Assert.AreEqual(UITest.BoundsOf(dialog), UITest.BoundsOf(custom));
+        Rect bounds = UITest.BoundsOf(custom);
+        Assert.AreEqual(Pixel.Of(color), ui.Capture()[(int)bounds.Right - 1, (int)bounds.Top + 1]);
+        ui.Tab();
+        Assert.IsTrue(second.IsFocused);
+        ui.Tab();
+        Assert.IsTrue(first.IsFocused);
+        custom.Width(650);
+        ui.RunUntilIdle();
+        Assert.AreEqual(560f, custom.Bounds.Width);
+        ui.Window.Resize(new Size(252, 420), 1);
+        ui.RunUntilIdle();
+        Assert.AreEqual(252f, custom.Bounds.Width);
+        ui.Press(Key.Escape);
+        Assert.IsFalse(session.IsOpen);
+        Assert.IsTrue(opener.IsFocused);
+    }
+
+    [TestMethod]
+    public void ABasicDialogCanKeepARequestedDismissalPendingEvenWithoutTabStops()
+    {
+        int requests = 0, closes = 0;
+        Node opener = MaterialUI.TextButton("Open", static () => { });
+        using var ui = UITest.Mount(() => Column(opener), new Size(720, 540));
+        ui.Focus(opener);
+        using var session = MaterialUI.BasicAlertDialog(ui.Host, "Downloading", Stack(Text("Preparing")).Padding(20),
+            onDismiss: () => closes++, onDismissRequest: () => requests++);
+        ui.RunUntilIdle();
+        Node dialog = ui.FindAccessible(SemanticRole.Dialog, "Downloading").Node!;
+        Assert.AreSame(dialog, ui.Host.FocusedNode);
+        ui.Press(Key.Escape);
+        Assert.AreEqual(1, requests);
+        Assert.IsTrue(session.IsOpen);
+        ui.Window.Click(new Point(20, 20));
+        Assert.AreEqual(2, requests);
+        Assert.AreEqual(0, closes);
+        session.Dismiss();
+        Assert.AreEqual(1, closes);
+        Assert.IsTrue(opener.IsFocused);
+    }
+
+    [TestMethod]
+    public void AnAlertWithoutATitleNeedsOnlyItsSupportingTextAndConfirmation()
+    {
+        using var ui = UITest.Mount(() => Stack(), new Size(640, 440));
+        Node confirm = MaterialUI.TextButton("OK", static () => { });
+        Node message = Text("Sending complete");
+        using var session = MaterialUI.AlertDialog(ui.Host, "Status", confirm, text: message,
+            dismissOnClickOutside: false, dismissOnEscape: false);
+        ui.RunUntilIdle();
+        Rect panel = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Dialog, "Status").Node!);
+        Assert.IsTrue(confirm.IsFocused);
+        Assert.AreEqual(panel.Top + 24, UITest.BoundsOf(message).Top, .5f, "there is no title padding");
+        Assert.AreEqual(UITest.BoundsOf(message).Bottom + 24, UITest.BoundsOf(confirm).Top, .5f);
+        ui.Window.Click(new Point(8, 8));
+        ui.Press(Key.Escape);
+        Assert.IsTrue(session.IsOpen);
+        session.Close();
+        Assert.IsFalse(session.IsOpen);
+    }
+
+    [TestMethod]
+    public void AnAlertCanPutALiveHeadingImmediatelyBeforeItsActions()
+    {
+        using var ui = UITest.Mount(() => Stack(), new Size(640, 440));
+        var name = new Signal<string>("Ready?");
+        Node title = Text(() => name.Value).Wrap();
+        Node confirm = MaterialUI.TextButton("Go", static () => { });
+        using var session = MaterialUI.AlertDialog(ui.Host, "Run", confirm, title: title);
+        ui.RunUntilIdle();
+        Assert.IsTrue(title.IsMounted);
+        Assert.AreEqual(UITest.BoundsOf(title).Bottom + 16, UITest.BoundsOf(confirm).Top, 1);
+        name.Value = "Ready to start downloading the next volume in this collection?";
+        ui.RunUntilIdle();
+        Assert.IsTrue(title.Bounds.Height > 32);
+        Assert.AreEqual(UITest.BoundsOf(title).Bottom + 16, UITest.BoundsOf(confirm).Top, 1);
+        Assert.IsTrue(confirm.IsFocused);
+    }
+
+    [TestMethod]
+    public void AnAlertWithDisabledConfirmationStartsOnTheNextEnabledAction()
+    {
+        Node opener = MaterialUI.TextButton("Open", static () => { });
+        using var ui = UITest.Mount(() => Column(opener), new Size(640, 440));
+        ui.Focus(opener);
+        Node confirm = MaterialUI.TextButton("Delete", static () => { }).Enabled(false);
+        Node cancel = MaterialUI.TextButton("Close", static () => { });
+        using var session = MaterialUI.AlertDialog(ui.Host, "Details", confirm, dismissButton: cancel);
+        ui.RunUntilIdle();
+        Assert.IsTrue(cancel.IsFocused);
+        ui.Press(Key.Escape);
+        Assert.IsFalse(session.IsOpen);
+        Assert.IsTrue(opener.IsFocused);
+    }
+
+    [TestMethod]
+    public void ATwoLineAlertAndTwoWrappedActionsFitInAShortWindow()
+    {
+        using var ui = UITest.Mount(() => Stack(), new Size(320, 250));
+        Node message = Text("First line\nSecond line");
+        Node confirm = MaterialUI.TextButton("Allow a more accurate location for this device", static () => { });
+        Node cancel = MaterialUI.TextButton("Keep using the current location settings", static () => { });
+        using var session = MaterialUI.Dialog(ui.Host, "Location", message, confirm, cancel);
+        ui.RunUntilIdle();
+        var scroll = (ScrollViewNode)ui.FindByTestId("material-dialog-scroll");
+        Assert.AreEqual(0f, scroll.MaxScrollOffset.Y, "shorten the gaps before scrolling two lines");
+        Assert.IsTrue(UITest.BoundsOf(message).Bottom + 8 <= UITest.BoundsOf(confirm).Top);
+        Assert.IsTrue(UITest.BoundsOf(cancel).Bottom <= 234);
+        Assert.IsTrue(UITest.BoundsOf(confirm).Bottom <= UITest.BoundsOf(cancel).Top);
+    }
+
+    [TestMethod]
+    public void AFullScreenEditorWrapsLongActionsAboveTheWindowEdge()
+    {
+        using var ui = UITest.Mount(() => Stack(), new Size(320, 360));
+        Node confirm = MaterialUI.TextButton("Save these changes to this device", static () => { });
+        Node dismiss = MaterialUI.TextButton("Discard the changes and keep editing", static () => { });
+        using var session = MaterialUI.FullScreenDialog(ui.Host, "Edit profile",
+            Column(Text("Name"), Spacer().Height(720)), confirm, dismiss);
+        ui.RunUntilIdle();
+        Rect actions = UITest.BoundsOf(confirm), other = UITest.BoundsOf(dismiss);
+        Rect scroller = UITest.BoundsOf(ui.FindByTestId("material-dialog-scroll"));
+        Assert.IsTrue(actions.Left >= 24 && actions.Right <= 296);
+        Assert.IsTrue(other.Left >= 24 && other.Right <= 296);
+        Assert.IsTrue(actions.Top >= scroller.Bottom && actions.Bottom <= other.Top && other.Bottom <= 336);
+        ui.Window.Resize(new Size(880, 1200), 1);
+        ui.RunUntilIdle();
+        float end = Math.Max(UITest.BoundsOf(confirm).Bottom, UITest.BoundsOf(dismiss).Bottom);
+        Assert.IsTrue(end is >= 1160 and <= 1176, $"the action group stays at the bottom of the window: {end}");
+        Assert.IsTrue(confirm.IsFocused);
+    }
+
+    [TestMethod]
+    public void AShortDialogKeepsItsActionsReachableAsLongContentScrolls()
+    {
+        Node last = Text("End of details");
+        Node content = Column(Text("First"), Spacer().Height(420), last);
+        int clicks = 0;
+        Node accept = MaterialUI.TextButton("Save changes to this document", () => clicks++);
+        Node decline = MaterialUI.TextButton("Keep the original document instead", () => { });
+        using var ui = UITest.Mount(() => Stack(), new Size(296, 260));
+        using var session = MaterialUI.Dialog(ui.Host, "Save changes?", content, accept, decline);
+        ui.RunAnimations();
+        Rect panel = UITest.BoundsOf(ui.FindByTestId("material-dialog-surface"));
+        Rect first = UITest.BoundsOf(accept), second = UITest.BoundsOf(decline);
+        Assert.IsTrue(first.Bottom <= second.Top && second.Bottom <= panel.Bottom - 16,
+            "the buttons fit above the bottom padding");
+        Assert.IsTrue(UITest.BoundsOf(last).Bottom > first.Top);
+        var article = (ScrollViewNode)ui.FindByTestId("material-dialog-scroll");
+        ui.Tab(backward: true);
+        Assert.AreSame(article, ui.Host.FocusedNode);
+        ui.Press(Key.PageDown);
+        ui.RunAnimations();
+        Assert.IsTrue(article.ScrollOffset.Y > 0);
+        ui.Scroll(article, 0, 1000);
+        ui.RunAnimations();
+        Assert.IsTrue(UITest.BoundsOf(last).Bottom <= first.Top);
+        Assert.AreEqual(first, UITest.BoundsOf(accept));
+        Assert.AreEqual(second, UITest.BoundsOf(decline));
+        ui.Click(accept);
+        Assert.AreEqual(1, clicks);
+        ui.Window.Resize(new Size(820, 800), 1);
+        ui.RunUntilIdle();
+        Assert.AreEqual(UITest.BoundsOf(ui.FindByTestId("material-dialog-surface")).Bottom - 24,
+            Math.Max(UITest.BoundsOf(accept).Bottom, UITest.BoundsOf(decline).Bottom), 1);
+        Assert.IsFalse(article.IsTabStop);
+        Assert.IsTrue(UITest.BoundsOf(content).Top >= UITest.BoundsOf(ui.FindByTestId("material-dialog-title")).Bottom);
+    }
+
+    [TestMethod]
     public void BasicDialogWithoutAnIconStartsItsTitleAndStacksButtonsThatDoNotFit()
     {
         MaterialDialogSession? session = null;

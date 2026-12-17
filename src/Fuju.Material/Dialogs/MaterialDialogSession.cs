@@ -14,6 +14,7 @@ public sealed class MaterialDialogSession : IDisposable
 {
     private readonly WindowHost _host;
     private readonly Node _overlay;
+    private readonly Node _surface;
     private readonly Animated<float> _progress;
     private readonly Signal<float> _motion = new(0);
     private readonly Effect _effect;
@@ -27,13 +28,6 @@ public sealed class MaterialDialogSession : IDisposable
     private bool _notifyOnFinish;
     private int _generation;
 
-    internal MaterialDialogSession(WindowHost host, string title, Node content, Node confirm, Node? dismiss, Node? icon,
-        Node? initialFocus, Action? onDismiss, bool dismissOnClickOutside, bool fullScreen)
-        : this(host, Body(title, content, confirm, dismiss, icon, fullScreen), () => title,
-            () => (initialFocus ?? confirm).Focus(), onDismiss, dismissOnClickOutside, fullScreen, dismissRequest: null)
-    {
-    }
-
     /// <summary>
     /// Shows a surface built elsewhere, with its own title, padding, shape and elevation, on the dialog's scrim, motion and
     /// focus handling. <paramref name="dismissRequest"/>, when given, is what the scrim and Escape ask for in place of
@@ -41,7 +35,8 @@ public sealed class MaterialDialogSession : IDisposable
     /// </summary>
     internal MaterialDialogSession(WindowHost host, Node body, Func<string> title, Func<bool> focusInitial,
         Action? onDismiss, bool dismissOnClickOutside, bool fullScreen, Action? dismissRequest,
-        string surfaceTestId = "material-dialog-surface", ColorToken? containerColor = null)
+        string surfaceTestId = "material-dialog-surface", ColorToken? containerColor = null,
+        bool dismissOnEscape = true, bool customSurface = false)
     {
         _host = host;
         _previousFocus = host.FocusedNode ?? host.LastFocused;
@@ -54,8 +49,9 @@ public sealed class MaterialDialogSession : IDisposable
         // Ours: the reference shows a dialog in a platform window, which brings its own entrance, exit and dimming. Here
         // the surface fades and grows from 96 % (a full-screen dialog rises from the bottom edge instead) on the default
         // spatial spring, over the scrim the package's other modal surfaces use.
-        Node surface = body
-            .Background(containerColor ?? MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
+        if (!customSurface)
+            body.Background(containerColor ?? MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface);
+        _surface = body
             .Opacity(() => Math.Clamp(_motion.Value, 0, 1))
             .Scale(() => fullScreen ? 1 : .96f + .04f * Math.Clamp(_motion.Value, 0, 1))
             .Translate(() => new Point(0, fullScreen ? (1 - Math.Clamp(_motion.Value, 0, 1)) * host.Size.Height : 0))
@@ -65,7 +61,7 @@ public sealed class MaterialDialogSession : IDisposable
             .Background(MaterialColors.Scrim).Opacity(() => MaterialColors.ScrimOpacity * Math.Clamp(_motion.Value, 0, 1))
             .Focusable(false).TabStop(false).AccessibilityHidden()
             .TestId("material-dialog-backdrop");
-        _overlay = Grid([Star], [Star], backdrop, (fullScreen ? surface.Cell(0, 0).AlignSelf(Align.Stretch) : surface.Cell(0, 0).AlignSelf(Align.Center)))
+        _overlay = Grid([Star], [Star], backdrop, _surface.Cell(0, 0).AlignSelf(fullScreen ? Align.Stretch : Align.Center))
             .FocusScope(contain: true).TestId("material-dialog");
         backdrop.Clickable(DismissFromBackdrop);
         _overlay.OnControlKeyDown(e =>
@@ -74,7 +70,7 @@ public sealed class MaterialDialogSession : IDisposable
             {
                 return;
             }
-            if (e.Key.Named == NamedKey.Escape)
+            if (dismissOnEscape && e.Key.Named == NamedKey.Escape)
             {
                 RequestDismiss();
                 e.Handled = true;
@@ -83,14 +79,10 @@ public sealed class MaterialDialogSession : IDisposable
         _effect = Effect.Start(() => _motion.Value = _progress.Value);
     }
 
-    private static Node Body(string title, Node content, Node confirm, Node? dismiss, Node? icon, bool fullScreen)
+    internal static Node AlertBody(Node? title, Node? content, Node confirm, Node? dismiss, Node? icon)
     {
-        if (fullScreen)
-            return FullScreenBody(title, content, confirm, dismiss);
-
-        // Source: AlertDialog.kt, AlertDialogContent: a Column inside AlertDialogDefaults.dialogPadding (24 dp with touch
-        // sizing) of the icon, the title, the text and the buttons.
-        var parts = new List<Node>(4);
+        // Source: AlertDialog.kt, AlertDialogContent puts the icon, title and message in a column above the buttons.
+        var parts = new List<Node>(3);
         if (icon is not null)
         {
             // Source: AlertDialog.kt, AlertDialogContent: the icon is centred with IconPadding (16 dp) below it, in
@@ -101,40 +93,38 @@ public sealed class MaterialDialogSession : IDisposable
 
         // Source: AlertDialog.kt, AlertDialogContent: DialogTokens.HeadlineFont (HeadlineSmall) in HeadlineColor
         // (OnSurface), TitlePadding (16 dp) below, at the start, or centred when there is an icon.
-        parts.Add(Text(title).TextStyle(MaterialTypography.HeadlineSmall).Foreground(MaterialColors.OnSurface).Wrap()
-            .Padding(new Insets(0, 0, 0, 16))
-            .AlignSelf(icon is null ? Align.Start : Align.Center).TestId("material-dialog-title"));
-        // Source: AlertDialog.kt, AlertDialogContent: DialogTokens.SupportingTextFont (BodyMedium) in SupportingTextColor
-        // (OnSurfaceVariant), AlertDialogDefaults.textPadding (24 dp with touch sizing) below, at the start.
-        parts.Add(Stack(content).TextStyle(MaterialTypography.BodyMedium).Foreground(MaterialColors.OnSurfaceVariant)
-            .Padding(new Insets(0, 0, 0, 24))
-            .AlignSelf(Align.Start).TestId("material-dialog-text"));
-        // Source: AlertDialog.kt, AlertDialogContent: the buttons at the end.
-        parts.Add(new MaterialDialogButtons(confirm, dismiss).AlignSelf(Align.End).TestId("material-dialog-buttons"));
-        // Source: AlertDialog.kt, DialogMinWidth (280 dp) and DialogMaxWidth (560 dp); DialogTokens.ContainerShape
-        // (CornerExtraLarge, 28 dp).
-        return Column(parts.ToArray()).Padding(24)
-            .MinWidth(280).MaxWidth(560).CornerRadius(28)
-            .Elevation(MaterialDialog.ContainerElevation);
+        if (title is not null)
+            parts.Add(Stack(title).TextStyle(MaterialTypography.HeadlineSmall).Foreground(MaterialColors.OnSurface)
+                .Padding(new Insets(0, 0, 0, 16))
+                .AlignSelf(icon is null ? Align.Start : Align.Center).TestId("material-dialog-title"));
+        // Source: AlertDialogContent, DialogTokens.SupportingTextFont and SupportingTextColor,
+        // AlertDialogDefaults.textPadding (24 dp with touch sizing).
+        if (content is not null)
+            parts.Add(Stack(content).TextStyle(MaterialTypography.BodyMedium).Foreground(MaterialColors.OnSurfaceVariant)
+                .AlignSelf(Align.Start).TestId("material-dialog-text"));
+        Node actions = new MaterialDialogButtons(confirm, dismiss)
+            .TextStyle(MaterialTypography.LabelLarge).Foreground(MaterialColors.Primary)
+            .TestId("material-dialog-buttons");
+        return new MaterialAlertLayout(parts.Count == 0 ? null : Column(parts.ToArray()), actions, content is not null)
+            .Padding(MaterialAlertLayout.Inset, 0).MinWidth(MaterialDialog.MinWidth).MaxWidth(MaterialDialog.MaxWidth)
+            .CornerRadius(MaterialCorners.ExtraLarge).Elevation(MaterialDialog.ContainerElevation);
     }
 
     /// <summary>The full-screen dialog's surface: its title, its content in a scrolling column, and its actions.</summary>
-    // Ours: androidx.compose.material3 has no full-screen dialog, so nothing here is taken from it. The title bar and the
-    // action bar are 56 dp rows pinned above and below a content column that scrolls between them; the column and both
-    // bars are at most 560 dp wide and centred, so a wide window does not stretch a form across itself. The title is
-    // TitleLarge, the style the reference gives a top app bar's title, and the actions are the caller's, dismiss before
-    // confirm, at the end.
-    private static Node FullScreenBody(string title, Node content, Node confirm, Node? dismiss)
+    // Ours: keep a full-screen form, its title and its actions in a column up to 560 dp wide.
+    // The title and actions grow past 56 dp when a longer translation needs more space.
+    internal static Node FullScreenBody(string title, Node content, Node confirm, Node? dismiss)
     {
-        Node header = Text(title).TextStyle(MaterialTypography.TitleLarge);
-        Node actions = dismiss is null
-            ? Row(Spacer(), confirm).AlignItems(Align.Center)
-            : Row(Spacer(), dismiss, confirm).Gap(8).AlignItems(Align.Center);
+        Node header = Stack(Text(title).TextStyle(MaterialTypography.TitleLarge).Wrap())
+            .AlignItems(Align.Center).MinHeight(56);
+        Node actions = Stack(new MaterialDialogButtons(confirm, dismiss, dismissFirst: true))
+            .AlignItems(Align.Center).MinHeight(56);
+        ScrollViewNode form = ScrollView(content, ScrollAxes.Vertical);
         return Column(
-            header.MaxWidth(560).Height(56).Padding(new Insets(24, 0, 24, 0)).AlignSelf(Align.Center),
-            ScrollView(content, ScrollAxes.Vertical).Grow().MaxWidth(560).MaxHeight(560)
-                .AlignSelf(Align.Center).TestId("material-dialog-scroll"),
-            actions.MaxWidth(560).Height(56).Padding(new Insets(24, 0, 24, 0)).AlignSelf(Align.Center))
+            header.MaxWidth(MaterialDialog.MaxWidth).AlignSelf(Align.Center),
+            form.Grow().MaxWidth(MaterialDialog.MaxWidth).AlignSelf(Align.Center)
+                .TabStop(() => form.MaxScrollOffset.Y > 0).TestId("material-dialog-scroll"),
+            actions.MaxWidth(MaterialDialog.MaxWidth).AlignSelf(Align.Center))
             .Gap(8).Padding(24).AlignItems(Align.Stretch);
     }
 
@@ -146,9 +136,19 @@ public sealed class MaterialDialogSession : IDisposable
         if (_host.Clock.ReducesMotion)
             _progress.SnapTo(1);
         MaterialOverlay.Show(_host, _overlay);
-        _focusInitial();
+        FocusInitial();
         if (!_host.Clock.ReducesMotion)
             _ = _progress.AnimateTo(1, MaterialMotion.SpatialDefault);
+    }
+
+    private void FocusInitial()
+    {
+        if (_focusInitial())
+            return;
+        // Ours: an alert can have disabled actions, and custom content may have no
+        // controls at all. Keep Escape in the modal layer even when Tab has no stop.
+        _surface.Focusable().TabStop(false).Focus();
+        _host.MoveFocus();
     }
 
     /// <summary>Starts closing the dialog without invoking its dismiss callback.</summary>
@@ -164,6 +164,8 @@ public sealed class MaterialDialogSession : IDisposable
     }
     private void RequestDismiss()
     {
+        if (!IsOpen)
+            return;
         if (_dismissRequest is { } request)
             request();
         else
@@ -185,7 +187,7 @@ public sealed class MaterialDialogSession : IDisposable
         _notifyOnFinish = false;
         _generation++;
         _ = _progress.AnimateTo(1, MaterialMotion.SpatialDefault);
-        _focusInitial();
+        FocusInitial();
     }
 
     private void BeginClose(bool notify)
