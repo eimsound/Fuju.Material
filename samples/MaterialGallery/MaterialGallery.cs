@@ -208,9 +208,19 @@ sealed partial class Gallery : Component
             .TestId("gallery-shell");
     }
 
+    private const float CaptionButtonWidth = 38;
+
     private Node AppBar()
     {
         AppWindow window = AppWindow.Current;
+        // Ours: allow for the platform's reserved strip or our own three caption buttons. Leave
+        // room for the search field even with the rail expanded. Settings also offers the theme.
+        // A rail already keeps the start of the bar clear of the window controls above it.
+        float StartInset() => Compact() ? window.TitleBarInsets.Start
+            : MathF.Max(0, window.TitleBarInsets.Start - MaterialNavigationRail.CollapsedWidth);
+        float AvailableWidth() => window.Size.Width - StartInset() - window.TitleBarInsets.End
+            - (window.SystemDrawsWindowButtons ? 0 : 3 * CaptionButtonWidth);
+
         Node navigation = Row(
                 MaterialUI.IconButton("Back", Icons.ArrowBack, GoBack).Enabled(() => CanGoBack),
                 Show(() => WindowWidth() < WideRailBreakpoint, CompactMenu,
@@ -219,20 +229,17 @@ sealed partial class Gallery : Component
         Node wordmark = Row(
                 Icon(Icons.Widgets).Width(22).Height(22).Color(MaterialColors.Primary),
                 Text("Material Gallery").TextStyle(MaterialTypography.TitleMedium).MaxLines(1))
-            .Gap(8).AlignItems(Align.Center);
+            .Gap(8).AlignItems(Align.Center).MaxWidth(180);
         Node title = Row(
-                Show(() => WindowWidth() >= WideRailBreakpoint, () => wordmark),
-                Show(() => !Compact(), static () => Spacer().MinWidth(8).Grow()),
-                SearchPill(),
-                Show(() => !Compact(), static () => Spacer().MinWidth(8).Grow()))
-            .Gap(4).AlignItems(Align.Center);
+                wordmark.Visible(() => AvailableWidth() >= 800),
+                Stack(SearchPill()).AlignItems(Align.Center).Grow())
+            .Gap(12).AlignItems(Align.Center);
         Node actions = Row(
-                Show(() => AppWindow.Current.Theme.IsDark,
+                Show(() => AvailableWidth() >= 320, () => Show(() => window.Theme.IsDark,
                     () => MaterialUI.IconButton("Use light theme", Icons.LightMode, ToggleTheme)
-                        .ToolTip("Use light theme")),
-                Show(() => !AppWindow.Current.Theme.IsDark,
+                        .ToolTip("Use light theme"),
                     () => MaterialUI.IconButton("Use dark theme", Icons.DarkMode, ToggleTheme)
-                        .ToolTip("Use dark theme")),
+                        .ToolTip("Use dark theme"))),
                 Show(() => !window.SystemDrawsWindowButtons, () => Row(
                     CaptionButton(() => Icons.Minimize, "Minimize", FrameHit.MinimizeButton),
                     CaptionButton(() => window.State == WindowState.Maximized ? Icons.CloseFullscreen : Icons.OpenInFull,
@@ -243,7 +250,7 @@ sealed partial class Gallery : Component
         return Row(
                 MaterialUI.SmallAppBar(title, navigation, actions, accessibleName: "Material Gallery")
                     .WindowDrag().Background(MaterialColors.SurfaceContainer).Grow())
-            .Padding(() => new Insets(window.TitleBarInsets.Start, 0, window.TitleBarInsets.End, 0))
+            .Padding(() => new Insets(StartInset(), 0, window.TitleBarInsets.End, 0))
             .Grow()
             .TestId("title-bar");
     }
@@ -252,14 +259,14 @@ sealed partial class Gallery : Component
         MaterialUI.Surface(
                 Row(
                         Icon(Icons.Search).Width(18).Height(18).Color(MaterialColors.OnSurfaceVariant),
-                        _search.Grow())
+                        _search.MinWidth(0).Grow())
                     .Gap(8).Padding(new Insets(14, 0, 10, 0)).AlignItems(Align.Center))
             .Fill(MaterialColors.SurfaceContainerHighest)
             .Corner(MaterialCorners.Full)
-            .Height(44).MinWidth(96).MaxWidth(340).Grow();
+            .Height(44).MaxWidth(340);
 
     private static Node CaptionButton(Func<VectorPath> icon, string label, FrameHit role) =>
-        Stack(Icon(icon).Width(17).Height(17)).Width(38).Height(40)
+        Stack(Icon(icon).Width(17).Height(17)).Width(CaptionButtonWidth).Height(40)
             .AlignItems(Align.Center).CornerRadius(MaterialCorners.Medium)
             .Hover(s => s.Background(MaterialColors.SurfaceContainerHighest))
             .WindowButton(role).AccessibleName(label);
