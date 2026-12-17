@@ -508,6 +508,79 @@ public sealed class MaterialFabTests
     }
 
     [TestMethod]
+    public void AnimatedFabKeepsItsSlotThroughExitThenReleasesFocusLayoutAndInput()
+    {
+        var visible = new Signal<bool>(true);
+        int activations = 0;
+        Node fab = MaterialUI.Fab("New", Glyphs.Add, () => activations++);
+        Node animated = MaterialUI.AnimatedFab(fab, () => visible.Value);
+        Node next = Text("Next");
+        using var ui = UITest.Mount(() => Column(animated, next).AlignItems(Align.Start), new Size(240, 200));
+        Assert.IsTrue(ui.Focus(fab));
+        Rect full = UITest.BoundsOf(fab);
+        visible.Value = false;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        Rect leaving = UITest.BoundsOf(fab);
+        Assert.IsTrue(leaving.Width > 0 && leaving.Width < full.Width);
+        Assert.AreEqual(full.Right, leaving.Right, 1);
+        Assert.AreEqual(full.Bottom, leaving.Bottom, 1);
+        Assert.AreEqual(full.Bottom, UITest.BoundsOf(next).Y);
+        ui.RunAnimations();
+        Assert.AreEqual(0, UITest.BoundsOf(animated).Height);
+        Assert.AreEqual(0, UITest.BoundsOf(next).Y);
+        Assert.IsFalse(fab.IsFocused);
+        Assert.ThrowsExactly<UITestException>(() => ui.FindAccessible(SemanticRole.Button, "New"));
+        ui.Window.Click(new Point(28, 28));
+        Assert.AreEqual(0, activations);
+
+        visible.Value = true;
+        ui.RunAnimations();
+        Assert.AreEqual(full, UITest.BoundsOf(fab));
+        ui.Click(fab);
+        Assert.AreEqual(1, activations);
+    }
+
+    [TestMethod]
+    public void AnimatedFabReversesFromItsCurrentTransformAndMirrorsTheEndPivot()
+    {
+        var visible = new Signal<bool>(false);
+        Node fab = MaterialUI.LargeFab("Add", Glyphs.Add, static () => { });
+        Node slot = MaterialUI.AnimatedFab(fab, () => visible.Value, verticalAlignment: Align.Start, targetScale: .4f);
+        using var ui = UITest.Mount(() => Column(slot).AlignItems(Align.Start).Direction(LayoutDirection.RightToLeft),
+            new Size(240, 180));
+        Assert.AreEqual(0, UITest.BoundsOf(slot).Height);
+        visible.Value = true;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        Rect entering = UITest.BoundsOf(fab);
+        Assert.IsTrue(entering.Width > 96 * .4f && entering.Width < 96);
+        Assert.AreEqual(UITest.BoundsOf(slot).Left, entering.Left, 1);
+        Assert.AreEqual(UITest.BoundsOf(slot).Top, entering.Top, 1);
+        visible.Value = false;
+        ui.RunUntilIdle();
+        Assert.AreEqual(entering.Width, UITest.BoundsOf(fab).Width, .1f);
+        ui.RunAnimations();
+        Assert.AreEqual(0, UITest.BoundsOf(slot).Height);
+    }
+
+    [TestMethod]
+    public void AnimatedFabSnapsAndPreservesTheCallersEnabledStateUnderReducedMotion()
+    {
+        AppTheme.ReducesMotion = true;
+        var visible = new Signal<bool>(false);
+        Node fab = MaterialUI.Fab("Save", Glyphs.Add, static () => { }).Enabled(false);
+        Node slot = MaterialUI.AnimatedFab(fab, () => visible.Value);
+        using var ui = UITest.Mount(() => Column(slot), new Size(240, 180));
+        Assert.AreEqual(0, UITest.BoundsOf(slot).Height);
+        visible.Value = true;
+        ui.RunUntilIdle();
+        Assert.AreEqual(56, UITest.BoundsOf(slot).Height);
+        Assert.IsFalse(fab.IsEffectivelyEnabled);
+        visible.Value = false;
+        ui.RunUntilIdle();
+        Assert.AreEqual(0, UITest.BoundsOf(slot).Height);
+    }
+
+    [TestMethod]
     public void StandaloneToggleFabKeepsOneAccessibleButtonAndRespondsToExternalChanges()
     {
         var selected = new Signal<bool>(false);

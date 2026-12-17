@@ -553,6 +553,21 @@ public static partial class MaterialUI
         MaterialFab.Shaped(name, icon, onClick, shape, side, iconSide, preset);
 
     /// <summary>
+    /// Shows and hides a floating button with separate scale and opacity springs. Its slot keeps its measured size
+    /// while the button fades and takes no space once hidden. Alignment selects the point it scales towards.
+    /// </summary>
+    public static Node AnimatedFab(
+        Node fab,
+        Func<bool> visible,
+        Align horizontalAlignment = Align.End,
+        Align verticalAlignment = Align.End,
+        float targetScale = 0.2f,
+        Spring? scaleSpring = null,
+        Spring? alphaSpring = null) =>
+        new MaterialAnimatedFab(fab, visible, horizontalAlignment, verticalAlignment, targetScale,
+            scaleSpring ?? MaterialMotion.SpatialFast, alphaSpring ?? MaterialMotion.EffectsFast);
+
+    /// <summary>
     /// A floating toggle. The getter supplies the checked state. Activation requests a change through the callback.
     /// The two icons switch halfway through the morph and take their colours from the container roles.
     /// The button keeps its unchecked space and shrinks towards the top end by default.

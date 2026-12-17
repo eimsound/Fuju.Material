@@ -12,6 +12,7 @@ namespace MaterialGallery;
 
 sealed partial class FabPage : Component
 {
+    [State] private partial bool ShowAdd { get; set; } = true;
     [State] private partial bool Editing { get; set; }
     [State] private partial int Count { get; set; }
     [State] private partial bool Extended { get; set; } = true;
@@ -38,6 +39,16 @@ sealed partial class FabPage : Component
                 Text(() => Editing ? "Editing the note" : "Reading the note").TextStyle(MaterialTypography.BodyMedium))
                 .Gap(12).AlignItems(Align.Start),
             "Tap any pencil to edit. All three sizes show the same state and keep their original space."),
+        Example("Show and hide a FAB",
+            Column(
+                MaterialUI.Switch(() => ShowAdd, value => ShowAdd = value, "Show add button"),
+                Row(
+                    Text(() => $"Items added: {Count}").TextStyle(MaterialTypography.TitleMedium).Wrap().Grow(),
+                    MaterialUI.AnimatedFab(MaterialUI.Fab("Add item", Icons.Add, () => Count++), () => ShowAdd))
+                    .AlignItems(Align.Center).Gap(16).Padding(16)
+                    .Background(MaterialColors.SurfaceContainerLow).CornerRadius(MaterialCorners.Large))
+                .AlignItems(Align.Stretch).Gap(12),
+            "The button scales towards the bottom end. The row shrinks when the button finishes fading."),
         Example("Medium and preset FABs", Wrap(
             MaterialUI.MediumFab("Add (medium)", Icons.Add, () => Count++),
             MaterialUI.Fab("Secondary", Icons.Add, () => Count++, MaterialFab.ColorPreset.Secondary),
