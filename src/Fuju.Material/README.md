@@ -318,8 +318,9 @@ between: its panel keeps its own height under the content.
 `MaterialScrollFieldNode` turns as ScrollField's pager does, except as follows. A wheel notch moves one option, where
 the pager scrolls a notch's pixels and lets its fling land them. The landing spring starts at rest, because Fuju's
 `Animated` cannot be given the fling's velocity. A clicked option is the one under the pointer, where
-`animateScrollToOption` may turn the long way round to it. A drag starts past the mouse's slop whatever the pointer,
-where a finger's slop is larger. A field stretched by its parent past the height it was built with learns its height
+`animateScrollToOption` may turn the long way round to it. A finger or pen uses the same 8-pixel drag threshold as a Fuju scroll view.
+The mouse uses Compose's smaller fraction of that threshold. Only travel past it turns the wheel.
+A field stretched by its parent past the height it was built with learns its height
 only in layout, so the options past that height draw one frame later.
 
 Every modal surface dims what is behind it with the `Scrim` role at 0.32, ScrimDefaults.color, which Compose's modal

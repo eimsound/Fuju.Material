@@ -673,7 +673,7 @@ public sealed class MaterialScrollFieldTests
         ui.RunUntilIdle();
         Assert.AreEqual(31f, state.Position, 0.01f, "the option clicked comes to the centre");
 
-        // A mouse press that moves before it lifts is a drag, as a mouse's slop is an eighth of a point: it turns the wheel by
+        // A mouse press that moves before it lifts is a drag, with the smaller mouse slop: it turns the wheel by
         // what it moved and lands on the nearest option, rather than selecting the option it began on.
         Point above = new(UITest.CenterOf(field).X, UITest.CenterOf(field).Y - field.ItemSize);
         ui.Window.Move(above);
@@ -696,6 +696,65 @@ public sealed class MaterialScrollFieldTests
         ui.RunAnimations();
         ui.RunUntilIdle();
         Assert.AreEqual(31f, state.Position, 0.01f);
+    }
+
+    [TestMethod]
+    public void APressCatchesAMovingWheelAndCancellingLandsItOnTheNearestOption()
+    {
+        var state = new MaterialScrollFieldState(60, 30);
+        using UITest ui = MountInPage(state, out MaterialScrollFieldNode field, out _);
+        ui.Window.Scroll(UITest.CenterOf(field), 0, 40, precise: false);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        float caught = state.Position;
+        Assert.IsTrue(caught is > 30 and < 31);
+        Point point = UITest.CenterOf(field);
+        ui.Window.TouchDown(point);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+        Assert.AreEqual(caught, state.Position, .001f, "the numbers stay under the finger until it moves");
+        ui.Window.TouchCancel(point);
+        ui.RunAnimations();
+        Assert.AreEqual(MathF.Round(caught), state.Position, .001f);
+        Assert.AreEqual((int)MathF.Round(caught), state.SelectedIndex);
+        Assert.IsFalse(state.IsScrollInProgress);
+    }
+
+    [TestMethod]
+    public void ADriftingFingerStillSelectsTheOptionItTouched()
+    {
+        var state = new MaterialScrollFieldState(60, 30);
+        using UITest ui = MountInPage(state, out MaterialScrollFieldNode field, out _);
+        Point centre = UITest.CenterOf(field);
+        Point below = new(centre.X, centre.Y + field.ItemSize);
+        Point drift = new(below.X, below.Y - 5);
+        ui.Window.TouchDown(below);
+        ui.Window.TouchMove(drift);
+        ui.Window.TouchUp(drift);
+        ui.RunAnimations();
+        Assert.AreEqual(31, state.SelectedIndex);
+    }
+
+    [TestMethod]
+    public void AScrollFieldTakesOnlyTouchTravelPastSlopAndDoesNotFlingACancellation()
+    {
+        var state = new MaterialScrollFieldState(60, 30);
+        using UITest ui = MountInPage(state, out MaterialScrollFieldNode field, out _);
+        Point start = UITest.CenterOf(field);
+        Point end = new(start.X, start.Y - 20);
+        for (int i = 0; i < 2; i++)
+        {
+            ui.Window.TouchDown(start);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(20));
+            ui.Window.TouchMove(end);
+            ui.RunUntilIdle();
+            Assert.AreEqual(30 + (12 / field.ItemSize), state.Position, .002f,
+                "the first eight pixels keep an unsteady tap from moving the wheel");
+            if (i == 0)
+                ui.Window.TouchCancel(end);
+            else
+                ui.Window.TouchUp(end);
+            ui.RunAnimations();
+            Assert.AreEqual(30 + i, state.SelectedIndex, "only a released flick carries the wheel to the next item");
+        }
     }
 
     [TestMethod]

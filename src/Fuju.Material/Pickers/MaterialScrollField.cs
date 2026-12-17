@@ -75,7 +75,10 @@ public sealed class MaterialScrollFieldNode : Layout
     private const long VelocityHorizonTicks = 100 * TimeSpan.TicksPerMillisecond;
     private const int SampleCapacity = 8;
 
-    private const float MouseSlop = 0.125f;
+    // Ours: use the 8 logical pixels of a Fuju scroll view for fingers and pens (Scroller.Touch.cs, TouchSlop).
+    private const float TouchSlop = 8;
+    // Source: DragGestureDetector.kt, ViewConfiguration.pointerSlop scales touchSlop by mouseSlop / defaultTouchSlop.
+    private const float MouseSlop = TouchSlop * (0.125f / 18);
 
     private readonly Func<int, string> _label;
     private TextNode[] _labels;
@@ -435,10 +438,14 @@ public sealed class MaterialScrollFieldNode : Layout
             return;
         if (e.Phase == DragPhase.Started)
         {
+            // Source: ScrollField.kt's VerticalPager uses foundation's scrollable, where a new touch
+            // interrupts an ongoing scroll. A trackpad's outstanding quiet timer must not land this drag.
+            _position.Stop();
+            _clock?.Remove(_quiet);
+            _scrolling = _ownsGesture = false;
             _dragging = true;
             _pastSlop = false;
             _dragBase = _position.Value;
-            ClearSamples();
             // The press lands on the option under it, which takes the press ripple and keeps it as the wheel moves.
             float centre = Bounds.Height / 2;
             _pressedOption = (int)MathF.Round(_shown + ((e.StartPosition.Y - centre) / ItemSize));
@@ -453,25 +460,23 @@ public sealed class MaterialScrollFieldNode : Layout
 
         if (e.Phase == DragPhase.Moved)
         {
-            // Source: DragGestureDetector.kt, pointerSlop: a mouse's slop is mouseSlop, 0.125 dp; a press that moves further is a
-            // drag and no longer a click. TouchSlopDetector measures it along the pager's axis alone
+            // Source: DragGestureDetector.kt, TouchSlopDetector measures along the pager's axis alone
             // (finalChange.mainAxis().absoluteValue), so a press that drifts sideways is still a click.
-            // Ours: a finger gets the same slop, as Fuju's draggable takes one for every pointer.
             if (!_pastSlop)
             {
-                if (MathF.Abs(e.Total.Y) <= MouseSlop)
+                float slop = e.PointerType == PointerType.Mouse ? MouseSlop : TouchSlop;
+                if (MathF.Abs(e.Total.Y) < slop)
                     return;
                 _pastSlop = true;
                 // A press that turns into a drag is no longer a click on the option: its ripple is cancelled.
                 EndPress(cancel: true);
                 // Source: TouchSlopDetector.getPostSlopOffset: the drag hands on the movement past the slop, so the wheel
                 // starts from where the slop ran out.
-                _dragOrigin = MathF.Sign(e.Total.Y) * MathF.Min(MouseSlop, MathF.Abs(e.Total.Y));
+                _dragOrigin = MathF.CopySign(slop, e.Total.Y);
             }
 
             // One option per item height, so the wheel follows the pointer exactly.
             _position.SnapTo(_dragBase - ((e.Total.Y - _dragOrigin) / ItemSize));
-            Sample();
             return;
         }
 
@@ -479,7 +484,9 @@ public sealed class MaterialScrollFieldNode : Layout
         if (_pastSlop)
         {
             _pastSlop = false;
-            Release(Velocity(atEvent: true));
+            // Ours: use the window's timestamped pointer velocity, as the date pager does. A cancelled
+            // gesture has no release velocity. The sample buffer is for trackpad deltas only.
+            Release(e.Phase == DragPhase.Ended ? -e.Velocity.Y / ItemSize : 0);
             return;
         }
 
@@ -491,7 +498,12 @@ public sealed class MaterialScrollFieldNode : Layout
         // to an option shown next to it.
         if (e.Phase != DragPhase.Ended || e.Position.Y < 0 || e.Position.Y > Bounds.Height || e.Position.X < 0 ||
             e.Position.X > Bounds.Width)
+        {
+            // A press may have stopped an animation between two options. A cancelled tap cannot select its item.
+            if (State.IsScrollInProgress)
+                Release(0);
             return;
+        }
         float offset = (e.StartPosition.Y - (Bounds.Height / 2)) / ItemSize;
         Select(MathF.Round(_shown + offset), fling: false);
     }
