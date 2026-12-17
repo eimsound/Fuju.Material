@@ -1,7 +1,6 @@
 // The values transcribed here are from androidx.compose.material3 1.5.0, Copyright (C) 2021 The Android Open
 // Source Project, licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
 
-using System.Runtime.CompilerServices;
 using Fuju.Styling;
 using Fuju.Theming;
 using static Fuju.Material.MaterialStyle;
@@ -11,17 +10,9 @@ namespace Fuju.Material;
 /// <summary>The shared styles of the Material menus: the classic <c>DropdownMenu</c> and the expressive menu group.</summary>
 internal static class MaterialMenuStyles
 {
-    private static readonly ConditionalWeakTable<PopupNode, object> s_anchorWidth = new();
-    private static readonly object s_marker = new();
     private static readonly Dictionary<int, Style> s_items = [];
     private static Style? s_classic, s_standard, s_vibrant, s_classicRow, s_classicIcon, s_separator;
     private static Style? s_content, s_vibrantContent;
-
-    /// <summary>Has a menu's popup take its anchor's width, as <c>exposedDropdownSize(matchAnchorWidth = true)</c> does.</summary>
-    internal static void MatchAnchorWidth(PopupNode popup) => s_anchorWidth.AddOrUpdate(popup, s_marker);
-
-    /// <summary>Whether a popup's menu takes its anchor's width.</summary>
-    internal static bool MatchesAnchorWidth(PopupNode popup) => s_anchorWidth.TryGetValue(popup, out _);
 
     /// <summary>The container of a menu.</summary>
     internal static Style Container(MaterialMenuKind kind) => kind switch

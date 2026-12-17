@@ -37,8 +37,16 @@ public class MaterialPopupPresenter : PopupPresenter
         ArgumentNullException.ThrowIfNull(surface);
         ArgumentNullException.ThrowIfNull(popup);
         // Source: ExposedDropdownMenu.kt, exposedDropdownSize(matchAnchorWidth = true): the menu is as wide as its anchor.
-        if (MaterialMenuStyles.MatchesAnchorWidth(popup) && popup.AnchorBounds().Width is > 0 and var width)
-            surface.Width(width);
+        if (popup.Behaviour is MenuBehaviour { Target: MaterialTextFieldNode field } &&
+            field.DropdownWidth is { } width && MenuBehaviour.Of(field)?.Popup == popup)
+        {
+            surface.Width(() =>
+            {
+                // Track the field's layout and keep the outer padding and transforms of the actual anchor.
+                _ = width.Value;
+                return popup.AnchorBounds().Width;
+            });
+        }
 
         // Source: Menu.kt DropdownMenuContent and DropdownMenuPopupContent: scale 0.8 -> 1 on FastSpatial and alpha 0 -> 1
         // on FastEffects as the menu opens, and the reverse as it closes, about the transform origin

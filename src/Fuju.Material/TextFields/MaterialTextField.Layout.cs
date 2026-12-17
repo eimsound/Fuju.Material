@@ -6,6 +6,10 @@ namespace Fuju.Material;
 // the caret, the text and the input method's candidate window stay where they are while the decoration changes.
 public sealed partial class MaterialTextFieldNode
 {
+    // Source: ExposedDropdownMenu.kt, ExposedDropdownMenuBox tracks the field width as it is laid out.
+    // Only a read-only dropdown uses this. An editable dropdown asks the popup for MatchesAnchorWidth.
+    internal Signal<float>? DropdownWidth { get; set; }
+
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
@@ -172,7 +176,10 @@ public sealed partial class MaterialTextFieldNode
             Place(children, _error, 0, 0);
         }
 
-        return constraints.Constrain(new Size(width, top + fieldHeight + supportingBlock));
+        Size measured = constraints.Constrain(new Size(width, top + fieldHeight + supportingBlock));
+        if (DropdownWidth is { } dropdown)
+            dropdown.Value = measured.Width;
+        return measured;
     }
 
     /// <summary>The inset beside a 48 px icon slot: 16 px less the slot's own 12 px padding.</summary>

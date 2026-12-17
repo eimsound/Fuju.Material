@@ -84,19 +84,17 @@ public static class MaterialExposedDropdownMenu
 
         field.SetSlot(leading: false, chevron, accessibleName: null, onClick: null);
 
-        Node? anchor = null;
-        anchor = field.MenuFlyout(() => MaterialMenuItemText.Tag(
-            Entries(selectedIndex, onSelected, options, anchor!), MaterialMenuKind.ExposedDropdown));
-        if (MenuBehaviour.Of(anchor)?.Popup is { } popup)
-            MaterialMenuStyles.MatchAnchorWidth(popup);
+        field.DropdownWidth = new Signal<float>(0);
+        field.MenuFlyout(() => MaterialMenuItemText.Tag(
+            Entries(selectedIndex, onSelected, options, field), MaterialMenuKind.ExposedDropdown));
         // One control to assistive technology: the field is the combo box, and its value is the selected option. A
         // describe action is not tracked, so the value comes from a behaviour, whose Describe is read again when the
         // state it read changes — which is what keeps the value fresh after a selection.
         field.Role(SemanticRole.ComboBox)
             .DefaultName(() => name ?? label ?? MaterialText.Option)
             .Semantics(new SelectedOptionSemantics(() => Label(selectedIndex, options)));
-        chevron.Bind(() => MenuBehaviour.Of(anchor)?.IsOpen == true);
-        return anchor;
+        chevron.Bind(() => MenuBehaviour.Of(field)?.IsOpen == true);
+        return field;
     }
 
     /// <summary>

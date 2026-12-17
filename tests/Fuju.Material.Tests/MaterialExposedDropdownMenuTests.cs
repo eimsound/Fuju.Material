@@ -177,6 +177,13 @@ public sealed class MaterialExposedDropdownMenuTests
             Assert.AreEqual(300, row.Width, "the menu, and so each item, takes the field's width");
             Assert.AreEqual(16, label.X - row.X, "an option starts ItemContentPadding in, with no room kept for a mark");
             Assert.AreEqual(48, row.Height, "an option is a classic item, MenuListItemContainerHeight high");
+
+            field.Width(340);
+            ui.RunAnimations();
+            Assert.AreEqual(340f, UITest.BoundsOf(item).Width, "the same open row grows with the field");
+            field.Width(280);
+            ui.RunAnimations();
+            Assert.AreEqual(280f, UITest.BoundsOf(item).Width, "it can shrink again without reopening");
         }
         finally
         {
