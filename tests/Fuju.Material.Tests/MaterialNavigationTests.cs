@@ -972,22 +972,23 @@ public sealed class MaterialNavigationTests
     [TestMethod]
     public void BarItemsCentreTheirIconAndLabelInTheirShareOfTheBar()
     {
-        Node bar = MaterialUI.NavigationBar(() => 0, _ => { },
-            [MaterialNavigationEntry.Destination("Home"), MaterialNavigationEntry.Destination("Search")])
-            .Width(400);
-        using UITest ui = UITest.Mount(() => Column(bar).Padding(20), new Size(440, 200));
-        ui.RunUntilIdle();
+        foreach (float scale in new[] { 1f, 2f })
+        {
+            Node bar = MaterialUI.NavigationBar(() => 0, _ => { },
+                [MaterialNavigationEntry.Destination("Home"), MaterialNavigationEntry.Destination("Search")])
+                .Width(400);
+            using UITest ui = UITest.Mount(() => Column(bar).Padding(20), new Size(440, 200), new TestOptions { Scale = scale });
+            Rect bounds = UITest.BoundsOf(bar);
+            // Source: NavigationBar.kt: the items share the row less its 8 dp spacing.
+            float share = (bounds.Width - 8) / 2;
+            Rect home = UITest.BoundsOf(ui.FindByText("Home"));
+            Rect search = UITest.BoundsOf(ui.FindByText("Search"));
 
-        Rect bounds = UITest.BoundsOf(bar);
-        // Source: NavigationBar.kt: the items share the row less its 8 dp spacing.
-        float share = (bounds.Width - 8) / 2;
-        Rect home = UITest.BoundsOf(ui.FindByText("Home"));
-        Rect search = UITest.BoundsOf(ui.FindByText("Search"));
-
-        Assert.AreEqual(bounds.X + (share / 2), home.X + (home.Width / 2), 0.01f,
-            "the first destination's label is centred in its share of the bar");
-        Assert.AreEqual(bounds.X + share + 8 + (share / 2), search.X + (search.Width / 2), 0.01f,
-            "and the second's in its own");
+            // LayoutChild.Place snaps the origin to a device pixel, including for an odd-width label.
+            var grid = new PixelGrid(scale);
+            Assert.AreEqual(bounds.X + grid.Round((share - home.Width) / 2), home.X, 0.01f);
+            Assert.AreEqual(bounds.X + share + 8 + grid.Round((share - search.Width) / 2), search.X, 0.01f);
+        }
     }
 
     [TestMethod]

@@ -105,12 +105,24 @@ public sealed class MaterialListItemTests
         Assert.AreEqual(1, supporting.LineCount);
         Assert.AreEqual(MaterialListTokens.TwoLineHeight, UITest.BoundsOf(item).Height, 0.1f);
 
-        width.Value = 240;
+        width.Value = 288;
         ui.RunUntilIdle();
-        Assert.AreEqual(240, UITest.BoundsOf(item).Width, 0.1f);
+        Assert.AreEqual(288, UITest.BoundsOf(item).Width, 0.1f);
         Assert.AreEqual(2, supporting.LineCount);
         Assert.AreEqual(MaterialListTokens.ThreeLineHeight, UITest.BoundsOf(item).Height, 0.1f,
             "the line count read is the one of the layout that is running");
+
+        // BodyMedium tracking takes the last word onto a third supporting line here.
+        width.Value = 240;
+        ui.RunUntilIdle();
+        Assert.AreEqual(3, supporting.LineCount);
+        Assert.IsTrue(UITest.BoundsOf(item).Height > MaterialListTokens.ThreeLineHeight);
+        Assert.IsTrue(UITest.BoundsOf(supporting).Bottom <= UITest.BoundsOf(item).Bottom);
+
+        width.Value = 600;
+        ui.RunUntilIdle();
+        Assert.AreEqual(1, supporting.LineCount);
+        Assert.AreEqual(MaterialListTokens.TwoLineHeight, UITest.BoundsOf(item).Height, 0.1f);
     }
 
     [TestMethod]
