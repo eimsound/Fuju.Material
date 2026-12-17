@@ -111,7 +111,7 @@ sealed partial class BottomSheetPage : Component
             _session = MaterialUI.ModalBottomSheet(WindowHost.Current!, content, "Example bottom sheet", () => Result = "Bottom sheet dismissed.");
             Result = "Bottom sheet opened.";
         }).TestId("open-bottom-sheet"),
-        Text("The sheet opens showing half the window's height of itself. Drag it up, or press its handle, to open it fully; drag it down 56 dp to step back. Escape steps a fully open sheet back to half and dismisses it from there, and the scrim dismisses it at once. A sheet that wants a visible close action puts one in its own content.").Wrap(),
+        Text("Swipe up to open the sheet and keep going to scroll its contents. Pull down past the first row to move the sheet back. A quick flick can move it one stop. Escape steps back and the scrim closes it.").Wrap(),
         MaterialUI.OutlinedButton("Open without the half stop", () =>
         {
             Node content = Column(Enumerable.Range(1, 24).Select(i =>

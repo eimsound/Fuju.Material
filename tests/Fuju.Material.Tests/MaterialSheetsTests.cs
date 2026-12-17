@@ -516,6 +516,64 @@ public sealed class MaterialSheetsTests
     }
 
     [TestMethod]
+    public void AFastShortDragPicksTheNextStopWhileAnInterruptedDragDoesNotDismiss()
+    {
+        (UITest ui, Func<MaterialSheetSession> sheet) = OpenTallModalSheet();
+        using var _ = ui;
+        var start = new Point(240, 480);
+        ui.Window.TouchDown(start);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.Window.TouchMove(start.Offset(0, -18));
+        ui.Window.TouchUp(start.Offset(0, -18));
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.Expanded, sheet().CurrentValue, "a short fling can open the sheet");
+
+        ui.Window.TouchDown(start);
+        ui.Window.TouchMove(start.Offset(0, 90));
+        ui.Window.TouchCancel(start.Offset(0, 90));
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.Expanded, sheet().CurrentValue, "cancellation returns to the nearer anchor");
+        Assert.IsTrue(sheet().IsOpen);
+
+        ui.Window.Down(start);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        ui.Window.Move(start.Offset(0, 24));
+        ui.Window.Up(start.Offset(0, 24));
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, sheet().CurrentValue, "the panel also receives the mouse release speed");
+    }
+
+    [TestMethod]
+    public void TheSheetAndItsListShareTheMoveThatCrossesEachEdge()
+    {
+        (UITest ui, Func<MaterialSheetSession> sheet) = OpenTallModalSheet();
+        using var _ = ui;
+        Node panel = ui.FindByTestId("material-bottom-sheet");
+        var list = ui.FindAll<ScrollViewNode>().Single();
+        ui.Window.TouchDown(new Point(240, 540));
+        ui.Window.TouchMove(new Point(240, 420));
+        ui.RunUntilIdle();
+        Assert.AreEqual(200f, UITest.BoundsOf(panel).Y, .5f, "open the sheet first");
+        Assert.AreEqual(0f, list.ScrollOffset.Y);
+        ui.Window.TouchMove(new Point(240, 150));
+        ui.RunUntilIdle();
+        Assert.AreEqual(0f, UITest.BoundsOf(panel).Y, .5f);
+        Assert.AreEqual(70f, list.ScrollOffset.Y, "the rest of that move scrolls the list");
+
+        ui.Window.TouchMove(new Point(240, 195));
+        ui.RunUntilIdle();
+        Assert.AreEqual(25f, list.ScrollOffset.Y);
+        Assert.AreEqual(0f, UITest.BoundsOf(panel).Y, .5f);
+        ui.Window.TouchMove(new Point(240, 308));
+        ui.RunUntilIdle();
+        Assert.AreEqual(0f, list.ScrollOffset.Y);
+        Assert.AreEqual(88f, UITest.BoundsOf(panel).Y, .5f, "the list runs out of room 25 pixels into the move");
+        ui.Window.TouchUp(new Point(240, 308));
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, sheet().CurrentValue);
+    }
+
+    [TestMethod]
     public void AReleasedModalSheetSettlesOnAnAnchor()
     {
         (UITest ui, Func<MaterialSheetSession> sheet) = OpenTallModalSheet();
@@ -587,6 +645,31 @@ public sealed class MaterialSheetsTests
         ui.Press(Key.Enter);
         ui.RunAnimations();
         Assert.IsFalse(sheet().IsOpen, "and a press on the handle of a fully open sheet dismisses it");
+    }
+
+    [TestMethod]
+    public void AStandardSheetReturnsTheDragToItsBodyAsSoonAsItOpensAgain()
+    {
+        var state = new MaterialBottomSheetState(MaterialSheetValue.Expanded);
+        using var ui = UITest.Mount(() => MaterialUI.BottomSheet(Stack(), Stack().Height(1100), state),
+            new Size(360, 480));
+        var list = ui.FindByTestId<ScrollViewNode>("material-standard-sheet-scroll");
+        Node panel = ui.FindByTestId("material-sheet-surface");
+        list.ScrollTo(0, 35);
+        ui.RunUntilIdle();
+        float open = UITest.BoundsOf(panel).Y;
+
+        ui.Window.TouchDown(new Point(120, 150));
+        ui.Window.TouchMove(new Point(120, 262));
+        ui.RunUntilIdle();
+        Assert.AreEqual(0f, list.ScrollOffset.Y);
+        Assert.AreEqual(open + 77, UITest.BoundsOf(panel).Y, .5f);
+        ui.Window.TouchMove(new Point(120, 142));
+        ui.Window.TouchUp(new Point(120, 142));
+        ui.RunAnimations();
+        Assert.AreEqual(open, UITest.BoundsOf(panel).Y, .5f);
+        Assert.AreEqual(MaterialSheetValue.Expanded, state.CurrentValue);
+        Assert.AreEqual(43f, list.ScrollOffset.Y);
     }
 
     [TestMethod]

@@ -21,6 +21,9 @@ public sealed class MaterialBottomSheetState
 {
     // Source: SheetDefaults.kt, BottomSheetDefaults.PositionalThreshold: 56.dp.
     internal const float PositionalThreshold = 56;
+    // Source: SheetDefaults.kt, BottomSheetDefaults.VelocityThreshold and AnchoredDraggable.kt,
+    // AnchoredDraggableMinFlingVelocity, in density-independent pixels per second.
+    private const float VelocityThreshold = 125;
 
     private readonly bool _skipPartiallyExpanded;
     private readonly bool _skipHiddenState;
@@ -219,6 +222,10 @@ public sealed class MaterialBottomSheetState
         ValueChanged?.Invoke();
     }
 
+    internal bool FullyOpen => Visible >= MaxAnchor;
+
+    internal bool CanDragBy(float opening) => opening > 0 ? !FullyOpen : opening < 0 && Visible > MinAnchor;
+
     /// <summary>Takes hold of the sheet where it is.</summary>
     internal void BeginDrag()
     {
@@ -233,27 +240,32 @@ public sealed class MaterialBottomSheetState
 
     /// <summary>Moves a held sheet.</summary>
     /// <param name="opening">How far the pointer moved, in logical pixels, positive towards the open side.</param>
-    internal void DragBy(float opening)
+    /// <returns>The movement used by the sheet, leaving the rest for its content.</returns>
+    internal float DragBy(float opening)
     {
         if (!_dragging || opening == 0)
-            return;
-        MaterialSheetValue before = Nearest(_dragAt);
+            return 0;
         // Source: SheetDefaults.kt, SheetState.newOffsetForDelta: a drag stays between the outermost anchors.
-        _dragAt = Math.Clamp(_dragAt + opening, MinAnchor, MaxAnchor);
-        _dragDirection = opening > 0 ? 1 : -1;
+        float before = _dragAt;
+        _dragAt = Math.Clamp(before + opening, MinAnchor, MaxAnchor);
+        float moved = _dragAt - before;
+        if (moved == 0)
+            return 0;
+        _dragDirection = MathF.Sign(moved);
         _invalidate?.Invoke();
-        if (Nearest(_dragAt) != before)
+        if (Nearest(_dragAt) != Nearest(before))
             ValueChanged?.Invoke();
+        return moved;
     }
 
-    /// <summary>Lets go of the sheet, which settles on the anchor its position and direction pick.</summary>
+    /// <summary>Lets go of the sheet at a velocity positive towards the open side.</summary>
     // Source: BottomSheet.kt, BottomSheetImpl: AnchoredDraggableDefaults.flingBehavior(animationSpec = spatialFlingSpec),
     // which is defaultSpatialSpec.
-    internal void EndDrag()
+    internal void EndDrag(float velocity)
     {
         if (!_dragging)
             return;
-        AnimateTo(ComputeTarget(_dragAt, _dragDirection), MaterialMotion.SpatialDefault);
+        AnimateTo(ComputeTarget(_dragAt, velocity), MaterialMotion.SpatialDefault);
     }
 
     /// <summary>Ends a drag that was cancelled: the sheet settles on the nearest anchor.</summary>
@@ -378,23 +390,19 @@ public sealed class MaterialBottomSheetState
         }
     }
 
-    /// <summary>
-    /// Where a released sheet settles. Source: AnchoredDraggable.kt, computeTarget, in its branch for a release slower than
-    /// the velocity threshold: the sheet goes on to the next anchor in the direction it was moving once it is the
-    /// positional threshold away from the anchor behind it, and back to that anchor otherwise; a release that never
-    /// moved takes the nearest anchor.
-    /// </summary>
-    /// <remarks>
-    /// Ours: the reference also sends a release faster than BottomSheetDefaults.VelocityThreshold (125 dp/s) on to the
-    /// next anchor whatever its distance. Fuju's drag reports no release velocity, so only the distance decides here.
-    /// </remarks>
-    private MaterialSheetValue ComputeTarget(float at, int direction)
+    // Source: AnchoredDraggable.kt, computeTarget. A fling goes to the next anchor in its direction.
+    // Slower movement must clear the positional threshold measured from the anchor behind it.
+    private MaterialSheetValue ComputeTarget(float at, float velocity)
     {
+        if (MathF.Abs(velocity) >= VelocityThreshold)
+            return NearestToward(at, velocity > 0);
+        // Ours: a slow pan can report zero velocity. Keep its last direction so a deliberate
+        // pull past the threshold still steps the sheet, even when the anchors are far apart.
+        int direction = velocity == 0 ? _dragDirection : MathF.Sign(velocity);
         if (direction == 0)
             return Nearest(at);
         bool opening = direction > 0;
-        MaterialSheetValue ahead = NearestToward(at, opening);
         MaterialSheetValue behind = NearestToward(at, !opening);
-        return MathF.Abs(at - AnchorOf(behind)) >= PositionalThreshold ? ahead : behind;
+        return MathF.Abs(at - AnchorOf(behind)) >= PositionalThreshold ? NearestToward(at, opening) : behind;
     }
 }

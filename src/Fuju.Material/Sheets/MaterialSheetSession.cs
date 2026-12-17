@@ -311,35 +311,77 @@ public sealed class MaterialSheetSession : IDisposable
         // Ours: a press that moves less than this stays a click on whatever is under it, the handle included. The
         // reference takes its touch slop from the platform's view configuration.
         const float Slop = 4;
-        float last = 0;
+        if (edge == SheetEdge.Bottom)
+            surface.NestedScroll(new SheetConnection(state));
+        // Ours: the handle, non-scrolling content and a mouse still drag the surface directly.
         surface.Draggable(e =>
         {
-            bool mirrored = rightToLeft ?? surface.IsRightToLeft;
-            // Measured towards the open side: up for a bottom sheet, and towards the page for a side sheet, whose edge
-            // is the window's left in a right-to-left layout.
-            // The distance since the press, so the movement that crossed the slop is not lost.
-            float position = edge == SheetEdge.Bottom
-                ? -e.Total.Y
-                : mirrored ? e.Total.X : -e.Total.X;
-            switch (e.Phase)
+            if (e.Phase == DragPhase.Started)
+                state.BeginDrag();
+            if (e.Phase != DragPhase.Cancelled)
+                state.DragBy(Opening(e.Delta));
+            if (e.Phase == DragPhase.Ended)
+                state.EndDrag(Opening(e.Velocity));
+            else if (e.Phase == DragPhase.Cancelled)
+                state.CancelDrag();
+        }, threshold: Slop, axis: edge == SheetEdge.Bottom ? Orientation.Vertical : Orientation.Horizontal);
+
+        // Up opens a bottom sheet. A side sheet opens towards the page, even in a mirrored layout.
+        float Opening(Point movement) => edge == SheetEdge.Bottom ? -movement.Y
+            : (rightToLeft ?? surface.IsRightToLeft) ? movement.X : -movement.X;
+    }
+
+    // Source: SheetDefaults.kt, ConsumeSwipeWithinBottomSheetBoundsNestedScrollConnection.
+    // Lift the sheet before its list, then follow a downward pull only after the list reaches its start.
+    private sealed class SheetConnection(MaterialBottomSheetState state) : NestedScrollConnection
+    {
+        private bool _dragging;
+
+        public override Point OnPreScroll(Point available, NestedScrollSource source) =>
+            source == NestedScrollSource.Drag && available.Y < 0 ? Move(available.Y) : default;
+
+        public override Point OnPostScroll(Point consumed, Point available, NestedScrollSource source) =>
+            source == NestedScrollSource.Drag ? Move(available.Y) : default;
+
+        private Point Move(float delta)
+        {
+            if (!state.CanDragBy(-delta))
+                return default;
+            if (!_dragging)
             {
-                case DragPhase.Started:
-                    last = 0;
-                    state.BeginDrag();
-                    state.DragBy(position);
-                    last = position;
-                    break;
-                case DragPhase.Moved:
-                    state.DragBy(position - last);
-                    last = position;
-                    break;
-                case DragPhase.Ended:
-                    state.EndDrag();
-                    break;
-                case DragPhase.Cancelled:
-                    state.CancelDrag();
-                    break;
+                state.BeginDrag();
+                _dragging = true;
             }
-        }, threshold: Slop);
+            return new Point(0, -state.DragBy(-delta));
+        }
+
+        public override Point OnPreFling(Point available)
+        {
+            if (!_dragging)
+                return default;
+            if (available.Y < 0 && state.CanDragBy(-available.Y))
+                return Finish(available.Y);
+            if (state.FullyOpen)
+                Finish(0); // Fully open. Let the list coast with the whole velocity.
+            return default;
+        }
+
+        public override Point OnPostFling(Point consumed, Point available) =>
+            _dragging ? Finish(available.Y) : default;
+
+        private Point Finish(float velocity)
+        {
+            _dragging = false;
+            state.EndDrag(-velocity);
+            return new Point(0, velocity);
+        }
+
+        public override void OnCancel()
+        {
+            if (!_dragging)
+                return;
+            _dragging = false;
+            state.CancelDrag();
+        }
     }
 }

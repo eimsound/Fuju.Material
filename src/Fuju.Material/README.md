@@ -328,6 +328,11 @@ Pull to refresh shares a touch or pen drag with the list. Only the distance pull
 A mouse can pull from the top or over content without a scroller. The wheel and list inertia never
 request a refresh.
 
+Standard and modal bottom sheets open before their contents scroll. Dragging back past the first item
+moves the sheet down. A release at 125 logical pixels per second or faster selects the next stop in
+that direction. Slower drags use a 56 pixel threshold. When Fuju reports zero velocity we keep the
+last drag direction for that threshold. The settling spring starts at rest.
+
 The visual scrollbar is a separate drawing layer over a Fuju scroller. It leaves the scroller's own
 bar settings alone. When the track is just long enough to fit the minimum thumb, the minimum takes
 precedence over the fractional cap. Reduced motion keeps the idle delay and omits the fade.
