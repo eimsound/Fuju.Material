@@ -427,7 +427,6 @@ public sealed class MaterialSearchBarTests
         Assert.AreEqual(MaterialSearchBarValue.Collapsed, free.CurrentValue);
         free.SnapTo(1f);
         Assert.AreEqual(MaterialSearchBarValue.Expanded, free.TargetValue);
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => free.SnapTo(float.NaN));
 
         var state = new MaterialSearchBarState();
         var search = MaterialUI.SearchBar(static () => string.Empty, static _ => { }, "Search", static _ => { },
@@ -452,6 +451,25 @@ public sealed class MaterialSearchBarTests
         ui.RunUntilIdle();
         Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
         Assert.AreEqual(0f, state.Progress, 0.0001f);
+    }
+
+    [TestMethod]
+    [DataRow(float.NaN)]
+    [DataRow(float.NegativeInfinity)]
+    [DataRow(float.PositiveInfinity)]
+    public void ARejectedSnapLeavesTheSearchStateWhereItWas(float fraction)
+    {
+        // Ours: a non-finite fraction cannot describe a position for the search surface.
+        var state = new MaterialSearchBarState();
+        state.SnapTo(0.25f);
+
+        var error = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => state.SnapTo(fraction));
+
+        Assert.AreEqual("fraction", error.ParamName);
+        Assert.AreEqual(0.25f, state.Progress);
+        Assert.AreEqual(MaterialSearchBarValue.Expanded, state.CurrentValue);
+        Assert.AreEqual(MaterialSearchBarValue.Collapsed, state.TargetValue);
+        Assert.IsFalse(state.IsAnimating);
     }
 
     [TestMethod]
