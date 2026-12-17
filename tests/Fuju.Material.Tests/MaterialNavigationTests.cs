@@ -368,6 +368,112 @@ public sealed class MaterialNavigationTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void VerticalDragsScrollThePageAndTheLongDrawerWithoutChangingItsOpenState(bool modal)
+    {
+        // Source: NavigationDrawer.kt, both drawers use anchoredDraggable only in Orientation.Horizontal.
+        var open = new Signal<bool>(false);
+        var page = ScrollView(Stack().Height(900));
+        var entries = Enumerable.Range(0, 24).Select(i => MaterialNavigationEntry.Destination($"Route {i}")).ToArray();
+        Node drawer = modal
+            ? MaterialUI.ModalNavigationDrawer(() => open.Value, value => open.Value = value,
+                () => 0, static _ => { }, entries, page)
+            : MaterialUI.DismissibleNavigationDrawer(() => open.Value, value => open.Value = value,
+                () => 0, static _ => { }, entries, page);
+        using var ui = UITest.Mount(() => drawer, new Size(480, 400));
+        ui.Host.Clock.ReducesMotion = true;
+        PanUp();
+        Assert.AreEqual(110, page.ScrollOffset.Y, 1f);
+        Assert.IsFalse(open.Value);
+
+        open.Value = true;
+        ui.RunUntilIdle();
+        Node entry = ui.FindByTestId("navigation-drawer-entry-3");
+        float before = UITest.BoundsOf(entry).Y;
+        PanUp();
+        Assert.IsTrue(open.Value, "the vertical drag leaves the sheet open");
+        Assert.AreEqual(before - 110, UITest.BoundsOf(entry).Y, 1f);
+        Assert.AreEqual(110, page.ScrollOffset.Y, 1f, "only the drawer scrolled");
+
+        void PanUp()
+        {
+            ui.Window.TouchDown(new Point(80, 240));
+            ui.Window.TouchMove(new Point(80, 210));
+            ui.Window.TouchMove(new Point(80, 130));
+            ui.Window.TouchUp(new Point(80, 130));
+            ui.RunUntilIdle();
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void AShortFlickOpensOrClosesADrawerByItsLogicalVelocity(bool modal, bool rtl)
+    {
+        // Source: NavigationDrawer.kt, DrawerVelocityThreshold. These 60 px flicks are short
+        // of half a drawer but move at more than 400 dp/s, in both reading directions.
+        var open = new Signal<bool>(false);
+        Node drawer = modal
+            ? MaterialUI.ModalNavigationDrawer(() => open.Value, value => open.Value = value,
+                () => 0, static _ => { }, Entries(), Stack().Width(720).Height(480))
+            : MaterialUI.DismissibleNavigationDrawer(() => open.Value, value => open.Value = value,
+                () => 0, static _ => { }, Entries(), Stack().Width(720).Height(480));
+        using var ui = UITest.Mount(() => drawer.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight),
+            new Size(720, 480));
+        ui.Host.Clock.ReducesMotion = true;
+        Flick(rtl ? -1 : 1);
+        Assert.IsTrue(open.Value, "towards the end opens");
+        Flick(rtl ? 1 : -1);
+        Assert.IsFalse(open.Value, "towards the start closes");
+
+        void Flick(int sign)
+        {
+            float start = rtl ? 580 : 140;
+            ui.Window.Down(new Point(start, 320));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(12));
+            ui.Window.Move(new Point(start + sign * 12, 320));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(36));
+            ui.Window.Move(new Point(start + sign * 60, 320));
+            ui.Window.Up(new Point(start + sign * 60, 320));
+            ui.RunUntilIdle();
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ADrawerTracksMotionBeyondSlopEvenWhenThePlatformCoalescesMoves(bool modal)
+    {
+        var open = new Signal<bool>(false);
+        Node page = Stack().Width(800).Height(480);
+        Node drawer = modal
+            ? MaterialUI.ModalNavigationDrawer(() => open.Value, value => open.Value = value,
+                () => 0, static _ => { }, Entries(), page)
+            : MaterialUI.DismissibleNavigationDrawer(() => open.Value, value => open.Value = value,
+                () => 0, static _ => { }, Entries(), page);
+        using var ui = UITest.Mount(() => drawer, new Size(800, 480));
+        ui.Host.Clock.ReducesMotion = true;
+        ui.Window.Down(new Point(100, 320));
+        ui.Window.Move(new Point(348, 320));
+        ui.RunUntilIdle();
+        Assert.AreEqual(240, VisibleWidth(), 1, "only the 8 px of slop are lost on the first move");
+        ui.Window.Move(new Point(600, 320));
+        ui.Window.Move(new Point(550, 320));
+        ui.RunUntilIdle();
+        Assert.AreEqual(310, VisibleWidth(), 1, "the sheet follows the reversal from the open anchor immediately");
+        ui.Window.Up(new Point(260, 320));
+        ui.RunUntilIdle();
+        Assert.IsFalse(open.Value, "the final position on release counts too");
+
+        float VisibleWidth() => drawer is MaterialModalNavigationDrawerNode overlay
+            ? UITest.BoundsOf(overlay.DrawerSurface!).Right
+            : UITest.BoundsOf(page).X;
+    }
+
+    [TestMethod]
     public void DraggingAModalDrawerOpensAndClosesItByPositionInBothDirections()
     {
         foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
@@ -390,9 +496,9 @@ public sealed class MaterialNavigationTests
             Assert.IsNotNull(drawer.DrawerSurface, "the sheet follows the drag before the drawer is open");
             Rect dragged = UITest.BoundsOf(drawer.DrawerSurface!);
             float visible = direction == LayoutDirection.LeftToRight ? dragged.Right : 900 - dragged.X;
-            Assert.AreEqual(100, visible, 1f, $"{direction}: the sheet has come out as far as the pointer moved");
+            Assert.AreEqual(102, visible, 1f, $"{direction}: the sheet follows the pointer past the 8 px slop");
             ui.Window.Up(new Point(450 + (sign * 110), 250));
-            Assert.IsFalse(open.Value, "100 of 360 is short of the 0.5 positional threshold");
+            Assert.IsFalse(open.Value, "102 of 360 is short of the 0.5 positional threshold");
             ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
             Assert.IsNull(drawer.DrawerSurface, "and the sheet has settled closed and left");
 
@@ -401,7 +507,7 @@ public sealed class MaterialNavigationTests
             ui.Window.Move(new Point(450 + (sign * 10), 250));
             ui.Window.Move(new Point(450 + (sign * 210), 250));
             ui.Window.Up(new Point(450 + (sign * 210), 250));
-            Assert.IsTrue(open.Value, "200 of 360 is past the threshold");
+            Assert.IsTrue(open.Value, "202 of 360 is past the threshold");
             ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
             Rect opened = UITest.BoundsOf(drawer.DrawerSurface!);
             Assert.AreEqual(direction == LayoutDirection.LeftToRight ? 0 : 540, opened.X, 0.5f);
@@ -454,7 +560,7 @@ public sealed class MaterialNavigationTests
         ui.Window.Move(new Point(460, 250));
         ui.Window.Move(new Point(560, 250));
         ui.RunUntilIdle();
-        Assert.AreEqual(100, UITest.BoundsOf(page).X, 1f, "the page follows the drag");
+        Assert.AreEqual(102, UITest.BoundsOf(page).X, 1f, "the page follows the drag past the 8 px slop");
         ui.Window.Up(new Point(560, 250));
         Assert.IsFalse(open.Value);
         ui.AdvanceTime(TimeSpan.FromMilliseconds(400));

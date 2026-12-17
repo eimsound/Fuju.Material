@@ -38,7 +38,7 @@ internal sealed class MaterialNavigationDrawerOverlay : Layout
             this.Focusable();
         this.OnControlKeyDown(OnKeyDown, first: true);
         if (owner.GesturesEnabled)
-            this.Draggable(owner.OnDrag, MaterialNavigationDrawerStyles.DragSlop);
+            this.Draggable(owner.OnDrag, MaterialNavigationDrawerStyles.DragSlop, axis: Orientation.Horizontal);
         Binding<float>.Start(this, () => Progress.Value,
             static (node, _) => ((MaterialNavigationDrawerOverlay)node).InvalidateLayout());
         this.FocusScope(contain: true).TestId("modal-navigation-overlay")

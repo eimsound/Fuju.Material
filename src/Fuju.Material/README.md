@@ -271,6 +271,10 @@ Button groups lay the supplied actions out inline;
 A segmented button row keeps equal widths when space is tight. Each segment ellipsises its label on
 one line and keeps the full accessible name.
 
+Modal and dismissible navigation drawers use Fuju's horizontal drag with 8 logical pixels of slop.
+Vertical drags scroll the page or the destinations. A release at 400 logical pixels per second or
+faster follows the flick, including in right-to-left layouts. A slower drag settles at the nearer edge.
+
 A swipe-to-dismiss row follows horizontal drags. The release uses Fuju's pointer velocity over the last
 150 ms. A row released at rest goes to the nearest anchor. When all events have the same timestamp, the
 last direction and positional threshold decide. The row settles on the snap tween even after a fling.

@@ -40,7 +40,7 @@ sealed partial class NavigationDrawerPage : Component
             header: Headline())),
         Example("Dismissible drawer", Column(
             MaterialUI.FilledTonalToggleButton("Drawer open", () => DismissibleOpen, value => DismissibleOpen = value),
-            Text("A horizontal drag on the page or the sheet moves the drawer; released, it goes to the nearer side.").Wrap(),
+            Text("Drag sideways on the page or drawer. It settles on the nearer side. A quick flick sends it in the direction of the flick.").Wrap(),
             MaterialUI.DismissibleNavigationDrawer(() => DismissibleOpen, value => DismissibleOpen = value,
                 () => Selection, value => Selection = value, Entries,
                 Column(Text(() => "Current page: " + Entries[Selection].Label),

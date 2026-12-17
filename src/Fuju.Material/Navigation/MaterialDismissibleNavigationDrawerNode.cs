@@ -9,9 +9,8 @@ namespace Fuju.Material;
 /// <summary>A non-modal, caller-controlled standard drawer. Compose 1.5.0 uses a 360dp maximum drawer width.</summary>
 /// <remarks>
 /// Source: NavigationDrawer.kt, DismissibleNavigationDrawer: the whole box is an <c>anchoredDraggable</c>, so a horizontal
-/// drag on the page or the sheet moves the drawer and a release sends it to the nearer anchor (DrawerPositionalThreshold,
-/// 0.5) over AnchoredDraggableDefaultAnimationSpec. Ours: the reference's 400 dp/s velocity threshold is not applied,
-/// since Fuju's drag reports no velocity.
+/// drag on the page or the sheet moves the drawer. A release at 400 dp/s or faster goes in the
+/// direction of the flick. A slower one goes to the nearer anchor (DrawerPositionalThreshold, 0.5).
 /// </remarks>
 public sealed class MaterialDismissibleNavigationDrawerNode : Layout
 {
@@ -27,8 +26,6 @@ public sealed class MaterialDismissibleNavigationDrawerNode : Layout
     private bool _isOpen;
     private bool _dragging;
     private bool _settleAfterDrag;
-    private float _dragBase;
-    private float _dragOrigin;
     private float _sheetWidth = MaterialNavigationDrawer.ContainerWidth;
 
     internal MaterialDismissibleNavigationDrawerNode(Func<bool> open, Action<bool> change, Func<int> selected,
@@ -48,7 +45,7 @@ public sealed class MaterialDismissibleNavigationDrawerNode : Layout
         ApplyInteractivity();
         Binding<bool>.Start(this, open, static (n, _) => ((MaterialDismissibleNavigationDrawerNode)n).Update());
         if (gesturesEnabled)
-            this.Draggable(OnDrag, MaterialNavigationDrawerStyles.DragSlop);
+            this.Draggable(OnDrag, MaterialNavigationDrawerStyles.DragSlop, axis: Orientation.Horizontal);
         // Ours: the reference closes on Escape's release (KeyEventType.KeyUp); a desktop window acts on the press.
         this.OnControlKeyDown(e =>
         {
@@ -95,6 +92,7 @@ public sealed class MaterialDismissibleNavigationDrawerNode : Layout
         _progress?.Stop();
         _progress = null;
         _opener = null;
+        _dragging = false;
     }
 
     private void Update()
@@ -147,29 +145,20 @@ public sealed class MaterialDismissibleNavigationDrawerNode : Layout
         {
             _dragging = true;
             progress.Stop();
-            _dragBase = Math.Clamp(progress.Value, 0, 1);
-            // The drag is measured from where it began, past the slop, as a Compose drag's first delta is.
-            _dragOrigin = e.Total.X;
-            return;
         }
 
         if (!_dragging)
             return;
-        if (e.Phase == DragPhase.Moved)
-        {
-            // x is physical: it grows towards the end only in left-to-right layout.
-            float moved = e.Total.X - _dragOrigin;
-            float towardsEnd = IsRightToLeft ? -moved : moved;
-            progress.SnapTo(Math.Clamp(_dragBase + (towardsEnd / Math.Max(1, _sheetWidth)), 0, 1));
+        if (e.Phase != DragPhase.Cancelled)
+            progress.SnapTo(MaterialNavigationDrawer.DragProgress(progress.Value, e, _sheetWidth, IsRightToLeft));
+        if (e.Phase is DragPhase.Started or DragPhase.Moved)
             return;
-        }
 
         _dragging = false;
-        // Source: NavigationDrawer.kt, DrawerPositionalThreshold: half the distance between the anchors decides. A
-        // cancelled drag goes back to the state the caller holds.
+        // A cancelled drag goes back to the state the caller holds.
         bool target = e.Phase == DragPhase.Cancelled
             ? _open()
-            : progress.Value >= MaterialNavigationDrawerStyles.PositionalThreshold;
+            : MaterialNavigationDrawer.SettlesOpen(progress.Value, e.Velocity.X, IsRightToLeft);
         if (target != _open())
             _change(target);
         if (_open() == _isOpen)

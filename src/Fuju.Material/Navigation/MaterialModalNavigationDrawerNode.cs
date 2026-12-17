@@ -9,10 +9,8 @@ namespace Fuju.Material;
 /// <summary>A caller-controlled modal drawer over a page, with a dismissible scrim, Escape handling and a drag to open or close.</summary>
 /// <remarks>
 /// Source: NavigationDrawer.kt, ModalNavigationDrawer: the whole box is an <c>anchoredDraggable</c> between the closed
-/// and the open anchor, so a horizontal drag anywhere on the page opens the drawer and one on the scrim or the sheet
-/// closes it; a released drawer goes to the anchor it is nearer (DrawerPositionalThreshold, 0.5) over
-/// AnchoredDraggableDefaultAnimationSpec. Ours: the reference also opens or closes on a release faster than 400 dp/s;
-/// Fuju's drag reports no velocity, so the position alone decides.
+/// and the open anchor. A horizontal drag moves the drawer. A release at 400 dp/s or faster goes in
+/// the direction of the flick. A slower one goes to the nearer anchor (DrawerPositionalThreshold, 0.5).
 /// </remarks>
 public sealed class MaterialModalNavigationDrawerNode : Layout
 {
@@ -31,8 +29,6 @@ public sealed class MaterialModalNavigationDrawerNode : Layout
     private bool _closing;
     private bool _dragging;
     private bool? _applied;
-    private float _dragBase;
-    private float _dragOrigin;
 
     internal MaterialModalNavigationDrawerNode(Func<bool> isOpen, Action<bool> onOpenChanged, Func<int> selected, Action<int> select,
         MaterialNavigationEntry[] entries, Node content, Node? header, string? name, bool gesturesEnabled = true)
@@ -58,7 +54,7 @@ public sealed class MaterialModalNavigationDrawerNode : Layout
         AddChild(content);
         GesturesEnabled = gesturesEnabled;
         if (gesturesEnabled)
-            this.Draggable(OnDrag, MaterialNavigationDrawerStyles.DragSlop);
+            this.Draggable(OnDrag, MaterialNavigationDrawerStyles.DragSlop, axis: Orientation.Horizontal);
     }
 
     /// <summary>Whether a drag opens and closes the drawer, and whether the scrim dismisses it: the reference's <c>gesturesEnabled</c>.</summary>
@@ -213,36 +209,29 @@ public sealed class MaterialModalNavigationDrawerNode : Layout
             return;
         if (e.Phase == DragPhase.Started)
         {
-            MaterialNavigationDrawerOverlay shown = ShowOverlay(host);
+            ShowOverlay(host);
             _dragging = true;
             _closing = false;
-            _dragBase = Math.Clamp(shown.Progress.Value, 0, 1);
-            // The drag is measured from where it began, past the slop, as a Compose drag's first delta is.
-            _dragOrigin = e.Total.X;
-            return;
         }
 
         if (!_dragging || _overlay is not { } overlay)
             return;
-        if (e.Phase == DragPhase.Moved)
+        bool rtl = ResolvedDirection == LayoutDirection.RightToLeft;
+        if (e.Phase != DragPhase.Cancelled)
         {
-            // The drawer's anchors are its own width apart, and x is physical: it grows towards the end only in
-            // left-to-right layout.
             float width = overlay.DrawerWidth > 0
                 ? overlay.DrawerWidth
-                : Math.Max(1, Math.Min(MaterialNavigationDrawer.ContainerWidth, host.Size.Width));
-            float moved = e.Total.X - _dragOrigin;
-            float towardsEnd = ResolvedDirection == LayoutDirection.RightToLeft ? -moved : moved;
-            overlay.Progress.SnapTo(Math.Clamp(_dragBase + (towardsEnd / width), 0, 1));
-            return;
+                : Math.Min(MaterialNavigationDrawer.ContainerWidth, host.Size.Width);
+            overlay.Progress.SnapTo(MaterialNavigationDrawer.DragProgress(overlay.Progress.Value, e, width, rtl));
         }
+        if (e.Phase is DragPhase.Started or DragPhase.Moved)
+            return;
 
         _dragging = false;
-        // Source: NavigationDrawer.kt, DrawerPositionalThreshold: half the distance between the anchors decides. A
-        // cancelled drag goes back to the state the caller holds.
+        // A cancelled drag goes back to the state the caller holds.
         bool target = e.Phase == DragPhase.Cancelled
             ? _isOpen()
-            : overlay.Progress.Value >= MaterialNavigationDrawerStyles.PositionalThreshold;
+            : MaterialNavigationDrawer.SettlesOpen(overlay.Progress.Value, e.Velocity.X, rtl);
         if (target != _isOpen())
             _onOpenChanged(target);
         // A caller that kept its state, or a drawer released nearer the state it was in, settles back there.

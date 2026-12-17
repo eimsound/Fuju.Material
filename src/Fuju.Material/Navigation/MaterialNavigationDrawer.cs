@@ -42,6 +42,22 @@ public static class MaterialNavigationDrawer
         Node? header = null, string? accessibleName = null, bool gesturesEnabled = true) =>
         new(isOpen, onOpenChanged, selectedIndex, onSelected, entries, content, header, accessibleName, gesturesEnabled);
 
+    // Source: DragGestureDetector.kt, detectHorizontalDragGestures, and AnchoredDraggable.kt,
+    // newOffsetForDelta. The first event includes motion past slop. Discard overshoot at either
+    // anchor so a drag reversing direction starts moving the drawer at once.
+    internal static float DragProgress(float progress, DragEventArgs e, float width, bool rtl)
+    {
+        float delta = e.Delta.X;
+        if (e.Phase == DragPhase.Started)
+            delta -= Math.Clamp(delta, -MaterialNavigationDrawerStyles.DragSlop, MaterialNavigationDrawerStyles.DragSlop);
+        return Math.Clamp(Math.Clamp(progress, 0, 1) + (rtl ? -delta : delta) / Math.Max(1, width), 0, 1);
+    }
+
+    // Source: NavigationDrawer.kt, DrawerState, DrawerVelocityThreshold and DrawerPositionalThreshold.
+    internal static bool SettlesOpen(float progress, float velocity, bool rtl) =>
+        MathF.Abs(velocity) >= 400 ? (rtl ? velocity < 0 : velocity > 0)
+            : progress >= MaterialNavigationDrawerStyles.PositionalThreshold;
+
     internal static Node Sheet(Func<int> selected, Action<int> select, MaterialNavigationEntry[] entries,
         Node? header, bool modal, string? name, List<Node>? destinations = null)
     {
@@ -70,7 +86,9 @@ public static class MaterialNavigationDrawer
         }
         ScrollViewNode scroll = ScrollView(body, ScrollAxes.Vertical).ScrollBars(false);
         scroll.Focusable(false);
-        Node sheet = Column(scroll).AlignItems(Align.Stretch).Width(MaterialNavigationDrawer.ContainerWidth)
+        // Ours: give the scroller the drawer's bounded height. A fixed column child can measure
+        // as tall as every destination together and never get a scroll range.
+        Node sheet = Column(scroll.Grow()).AlignItems(Align.Stretch).Width(MaterialNavigationDrawer.ContainerWidth)
             .Background(modal ? MaterialNavigationDrawerStyles.ModalContainer : MaterialNavigationDrawerStyles.PermanentContainer)
             .Foreground(MaterialNavigationDrawerStyles.Content)
             .Role(SemanticRole.Navigation).DefaultName(() => name ?? MaterialText.PrimaryNavigation);
