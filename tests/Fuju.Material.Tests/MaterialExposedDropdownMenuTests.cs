@@ -37,6 +37,8 @@ public sealed class MaterialExposedDropdownMenuTests
 
         AccessibleElement combo = ui.FindAccessible(SemanticRole.ComboBox, "Repeat");
         Assert.AreEqual("Weekly", combo.Value, "the field shows the selected option as its value");
+        Assert.IsFalse(combo.DescendantsAndSelf().Any(e => e.Role == SemanticRole.TextInput),
+            "the selected value is not a second text input");
 
         ui.Click(field);
         ui.RunUntilIdle();
@@ -64,6 +66,26 @@ public sealed class MaterialExposedDropdownMenuTests
         Assert.AreEqual(0, ui.Window.Popups.Count, "the menu closes on selection");
         Assert.IsTrue(field.IsFocused, "focus returns to the field");
         Assert.AreEqual("Monthly", ui.FindAccessible(SemanticRole.ComboBox, "Repeat").Value, "the field shows the new option");
+    }
+
+    [TestMethod]
+    public void TabStopsOnceAtTheReadOnlyDropdown()
+    {
+        Node field = Field(static () => -1);
+        Node next = MaterialUI.TextButton("Next", static () => { });
+        using UITest ui = UITest.Mount(() => Column(field, next).Theme(MaterialTheme.Light), new Size(360, 320));
+        ui.RunUntilIdle();
+
+        TextNode label = ui.FindByText("Repeat");
+        float resting = UITest.BoundsOf(label).Y;
+        ui.Tab();
+        ui.RunAnimations();
+        Assert.IsTrue(field.IsFocused, "the field owns the menu and handles Enter");
+        Assert.IsTrue(UITest.BoundsOf(label).Y < resting, "the empty field floats its label on focus");
+        ui.Tab();
+        Assert.IsTrue(next.IsFocused, "the read-only editor is part of the same tab stop");
+        ui.RunAnimations();
+        Assert.AreEqual(resting, UITest.BoundsOf(label).Y, 0.01f);
     }
 
     [TestMethod]

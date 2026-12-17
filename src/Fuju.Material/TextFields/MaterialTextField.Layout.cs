@@ -8,7 +8,7 @@ public sealed partial class MaterialTextFieldNode
 {
     // Source: ExposedDropdownMenu.kt, ExposedDropdownMenuBox tracks the field width as it is laid out.
     // Only a read-only dropdown uses this. An editable dropdown asks the popup for MatchesAnchorWidth.
-    internal Signal<float>? DropdownWidth { get; set; }
+    internal Signal<float>? DropdownWidth { get; }
 
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)

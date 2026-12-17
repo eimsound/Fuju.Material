@@ -58,6 +58,7 @@ namespace Fuju.Material;
 public sealed partial class MaterialTextFieldNode : Layout
 {
     private readonly TextEditorNode _editor;
+    private readonly Node _focusTarget;
     private readonly CanvasNode _decoration;
     private readonly TextNode _label;
     private readonly TextNode _supporting;
@@ -92,7 +93,7 @@ public sealed partial class MaterialTextFieldNode : Layout
     private bool _hasLabel;
     private Signal<int> _labelPosition = new((int)MaterialTextFieldLabelPosition.Inside);
 
-    internal MaterialTextFieldNode(MaterialTextFieldVariant variant, TextEditorNode editor)
+    internal MaterialTextFieldNode(MaterialTextFieldVariant variant, TextEditorNode editor, bool readOnlyDropdown = false)
     {
         Variant = variant;
         _editor = editor;
@@ -100,24 +101,36 @@ public sealed partial class MaterialTextFieldNode : Layout
         // The Fluent clear button is not Material's; a field adds one with TrailingIcon. A secure field keeps its reveal
         // button, which the core shows while the box is focused and holds a password: holding it shows the text.
         _editor.ShowsInnerButton = _editor.IsPassword;
-        _editor.OnFocusChanged(OnEditorFocusChanged);
-        _editor.Semantics(DescribeFieldSemantics);
+        // Source: ExposedDropdownMenu.kt, expandable gives the primary anchor Role.DropdownList.
+        // Ours: the read-only anchor owns focus, its label and the menu. The editor only draws the selection.
+        _focusTarget = readOnlyDropdown ? this : editor;
+        _focusTarget.OnFocusChanged(OnFieldFocusChanged);
+        if (readOnlyDropdown)
+        {
+            DropdownWidth = new Signal<float>(0);
+            _editor.IsReadOnly = true;
+            _editor.Focusable(false).AccessibilityHidden();
+        }
+        else
+        {
+            _editor.Semantics(DescribeFieldSemantics);
+        }
 
         _decoration = new CanvasNode(PaintDecoration);
-        _decoration.InteractionStateFrom(_editor);
+        _decoration.InteractionStateFrom(_focusTarget);
         _label = new TextNode { Wrapping = TextWrapping.NoWrap };
         _label.Style(() => PickLabelStyle());
-        _label.InteractionStateFrom(_editor);
+        _label.InteractionStateFrom(_focusTarget);
         _label.IsVisible = false;
         _label.AccessibilityHidden(); // The editor carries the label's text as its accessible name.
         _prefix = new TextNode { Wrapping = TextWrapping.NoWrap };
         _prefix.Style(() => PickAffixStyle());
-        _prefix.InteractionStateFrom(_editor);
+        _prefix.InteractionStateFrom(_focusTarget);
         _prefix.AccessibilityHidden();
         _prefix.IsVisible = false;
         _suffix = new TextNode { Wrapping = TextWrapping.NoWrap };
         _suffix.Style(() => PickAffixStyle());
-        _suffix.InteractionStateFrom(_editor);
+        _suffix.InteractionStateFrom(_focusTarget);
         _suffix.AccessibilityHidden();
         _suffix.IsVisible = false;
         _supporting = new TextNode { Wrapping = TextWrapping.Wrap };
@@ -359,7 +372,7 @@ public sealed partial class MaterialTextFieldNode : Layout
     private bool LabelIsInside => LabelPosition == MaterialTextFieldLabelPosition.Inside;
 
     /// <summary>How far the indicator and the container are from the unfocused colour (0) to the focused one (1).</summary>
-    private float FocusProgress => _focusAnimation?.Value ?? (_editor.IsFocused ? 1 : 0);
+    private float FocusProgress => _focusAnimation?.Value ?? (_focusTarget.IsFocused ? 1 : 0);
 
     /// <summary>How far the indicator and the container are from the state's colour (0) to the error colour (1).</summary>
     private float ErrorProgress => _errorAnimation?.Value ?? (IsError ? 1 : 0);
@@ -367,7 +380,7 @@ public sealed partial class MaterialTextFieldNode : Layout
     /// <summary>The indicator's or outline's thickness: 1 px unfocused, 2 px focused, or between them.</summary>
     private float StrokeWidth => _strokeAnimation?.Value ?? TargetStroke;
 
-    private float TargetStroke => _editor.IsFocused ? MaterialTextFieldTokens.FocusedStroke : MaterialTextFieldTokens.RestingStroke;
+    private float TargetStroke => _focusTarget.IsFocused ? MaterialTextFieldTokens.FocusedStroke : MaterialTextFieldTokens.RestingStroke;
 
     /// <summary>
     /// Moves the indicator, outline and container to the field's focus and error state.
@@ -380,7 +393,7 @@ public sealed partial class MaterialTextFieldNode : Layout
     /// </summary>
     private void UpdateDecorationState(bool animate)
     {
-        float focus = _editor.IsFocused ? 1 : 0;
+        float focus = _focusTarget.IsFocused ? 1 : 0;
         float error = IsError ? 1 : 0;
         float stroke = TargetStroke;
         if (_focusAnimation is null || _errorAnimation is null || _strokeAnimation is null)
@@ -408,7 +421,7 @@ public sealed partial class MaterialTextFieldNode : Layout
     private void UpdateEditorTextColor()
     {
         ColorToken color = MaterialColors.OnSurface;
-        if (_tonal.Value && (IsError || _editor.IsFocused))
+        if (_tonal.Value && (IsError || _focusTarget.IsFocused))
             color = MaterialColors.OnBackground;
         _editor.Foreground(color);
     }
@@ -446,7 +459,7 @@ public sealed partial class MaterialTextFieldNode : Layout
     {
         _labelAnimation = Animated.Create(_labelProgressTarget, WindowHost?.Clock);
         _affixAnimation = Animated.Create(_affixTarget, WindowHost?.Clock);
-        _focusAnimation = Animated.Create(_editor.IsFocused ? 1 : 0, WindowHost?.Clock);
+        _focusAnimation = Animated.Create(_focusTarget.IsFocused ? 1 : 0, WindowHost?.Clock);
         _errorAnimation = Animated.Create(IsError ? 1 : 0, WindowHost?.Clock);
         _strokeAnimation = Animated.Create(TargetStroke, WindowHost?.Clock);
         _fieldEffect = Effect.Start(OnFieldProgressChanged);
@@ -511,7 +524,7 @@ public sealed partial class MaterialTextFieldNode : Layout
             animation.SnapTo(value);
     }
 
-    private void OnEditorFocusChanged(bool focused)
+    private void OnFieldFocusChanged(bool focused)
     {
         UpdateFloatState();
         UpdateEditorTextColor();
@@ -531,7 +544,7 @@ public sealed partial class MaterialTextFieldNode : Layout
         // are 1 in every InputPhase, so the label is body small and the placeholder and affixes show in an empty,
         // unfocused field.
         bool showsExpandedLabel = _labelText.Length > 0 && LabelIsInside && !_alwaysMinimized;
-        bool floats = !showsExpandedLabel || _editor.IsFocused || _editor.Text.Length > 0 || _editor.IsComposing;
+        bool floats = !showsExpandedLabel || _focusTarget.IsFocused || _editor.Text.Length > 0 || _editor.IsComposing;
         _editor.PlaceholderText = floats ? _placeholder : "";
         if (_floats.Value == floats)
             return;

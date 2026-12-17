@@ -68,10 +68,8 @@ public static class MaterialExposedDropdownMenu
         if ((uint)variant > (uint)MaterialTextFieldVariant.Outlined)
             throw new ArgumentOutOfRangeException(nameof(variant));
 
-        MaterialTextFieldNode field = variant == MaterialTextFieldVariant.Filled
-            ? MaterialTextField.Filled(() => Label(selectedIndex, options), static _ => { })
-            : MaterialTextField.Outlined(() => Label(selectedIndex, options), static _ => { });
-        field.ReadOnly(true);
+        var field = new MaterialTextFieldNode(variant,
+            TextField(() => Label(selectedIndex, options), static _ => { }), readOnlyDropdown: true);
         if (!string.IsNullOrWhiteSpace(label))
             field.Label(label);
 
@@ -84,7 +82,6 @@ public static class MaterialExposedDropdownMenu
 
         field.SetSlot(leading: false, chevron, accessibleName: null, onClick: null);
 
-        field.DropdownWidth = new Signal<float>(0);
         field.MenuFlyout(() => MaterialMenuItemText.Tag(
             Entries(selectedIndex, onSelected, options, field), MaterialMenuKind.ExposedDropdown));
         // One control to assistive technology: the field is the combo box, and its value is the selected option. A
