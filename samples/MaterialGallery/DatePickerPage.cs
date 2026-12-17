@@ -67,7 +67,7 @@ sealed partial class DatePickerPage : Component
     // dialog's 360 by 568.
     private Node Sized(Node picker, float? height = null)
     {
-        Node box = Stack(picker).Width(360)
+        Node box = Stack(picker).Width(360).AlignSelf(Align.Center)
             .Direction(() => RightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.Inherit);
         return height is { } value ? box.Height(value) : box;
     }
@@ -85,34 +85,35 @@ sealed partial class DatePickerPage : Component
                     MaterialUI.FilledTonalToggleButton("English", () => PickerLanguage == "en", _ => PickerLanguage = "en"),
                     MaterialUI.FilledTonalToggleButton("中文", () => PickerLanguage == "zh-Hans", _ => PickerLanguage = "zh-Hans"),
                     MaterialUI.FilledTonalToggleButton("Right to left", () => RightToLeft, value => RightToLeft = value))
-                    .Gap(8, 8),
+                    .Gap(8, 8).Padding(20, 0),
                 Wrap(
                     MaterialUI.FilledTonalToggleButton("System dates", () => PickerRegion is null, _ => PickerRegion = null),
                     MaterialUI.FilledTonalToggleButton("UK dates", () => PickerRegion == "en-GB", _ => PickerRegion = "en-GB"),
                     MaterialUI.FilledTonalToggleButton("US dates", () => PickerRegion == "en-US", _ => PickerRegion = "en-US"))
-                    .Gap(8, 8),
+                    .Gap(8, 8).Padding(20, 0),
                 Sized(MaterialUI.DatePicker(_single)),
                 Text(() => "Selected: " + Long(SingleSelection))
-                    .TextStyle(MaterialTypography.BodyLarge).TestId("date-single-selection"))
-                .Gap(8).AlignItems(Align.Start)),
+                    .TextStyle(MaterialTypography.BodyLarge).Wrap().Padding(20, 0).TestId("date-single-selection"))
+                .Gap(8).AlignItems(Align.Stretch), edgeToEdge: true),
             // A newly mounted input requests focus. Wait until the reader reaches this example.
             Example("Opening in the text input form", Column(
-                MaterialUI.FilledTonalToggleButton("Show date input", () => InputOpen, value => InputOpen = value),
+                Stack(MaterialUI.FilledTonalToggleButton("Show date input", () => InputOpen, value => InputOpen = value))
+                    .Padding(20, 0),
                 Show(() => InputOpen, () => Sized(MaterialUI.DatePicker(_input))))
-                .Gap(8).AlignItems(Align.Start)),
+                .Gap(8).AlignItems(Align.Stretch), edgeToEdge: true),
             Example("Date range", Column(
                 Sized(MaterialUI.DateRangePicker(_range), 568),
                 Text(() => $"Range: {Short(RangeStart)} – {Short(RangeEnd, "choose end")}")
-                    .TextStyle(MaterialTypography.BodyLarge).TestId("date-range-selection"))
-                .Gap(8).AlignItems(Align.Start)),
+                    .TextStyle(MaterialTypography.BodyLarge).Wrap().Padding(20, 0).TestId("date-range-selection"))
+                .Gap(8).AlignItems(Align.Stretch), edgeToEdge: true),
             Example("Docked picker with commit or cancel", Column(anchor,
-                Text(() => _result.Value()).TestId("date-docked-result")).Gap(8).AlignItems(Align.Start)),
+                Text(() => _result.Value()).Wrap().TestId("date-docked-result")).Gap(8).AlignItems(Align.Start)),
             Example("Modal picker draft", Column(
                 MaterialUI.FilledTonalButton("Open date picker dialog", OpenModal, Icons.CalendarToday)
                     .TestId("open-date-picker-dialog"),
                 MaterialUI.FilledTonalButton("Open date range picker dialog", OpenRangeModal, Icons.DateRange)
                     .TestId("open-date-range-picker-dialog"),
-                Text(() => _result.Value()).TestId("date-picker-dialog-result"))
+                Text(() => _result.Value()).Wrap().TestId("date-picker-dialog-result"))
                 .Gap(8).AlignItems(Align.Start)))
             .Provide(UiLocale.Key, () => UiLocale.System.WithLanguage(PickerLanguage).WithRegion(PickerRegion));
     }

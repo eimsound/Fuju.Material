@@ -30,14 +30,17 @@ sealed partial class NavigationDrawerPage : Component
 
     private Node CurrentContent() => Column(
         Text(() => Entries[Selection].Label).TextStyle(MaterialTypography.TitleLarge).Heading(3),
-        Text("This page changes when you select a destination.").Wrap(),
-        MaterialUI.OutlinedButton("Close drawer", () => Open = false).AlignSelf(Align.Start))
+        Text("This page changes when you select a destination.").Wrap())
         .Gap(12).Padding(16).AlignItems(Align.Start);
 
     protected override Node Build() => Sections(
-        Example("Permanent drawer", MaterialUI.PermanentNavigationDrawer(
-            () => Selection, value => Selection = value, Entries, CurrentContent(),
-            header: Headline())),
+        // Ours: give the permanent layout the width of a two-pane view even in a narrow gallery.
+        Example("Permanent drawer",
+            ScrollView(MaterialUI.PermanentNavigationDrawer(
+                    () => Selection, value => Selection = value, Entries, CurrentContent(),
+                    header: Headline()).Width(640),
+                ScrollAxes.Horizontal).TestId("permanent-viewport"),
+            "The drawer and page share a row. In a narrow window, scroll sideways to see the page.", edgeToEdge: true),
         Example("Dismissible drawer", Column(
             MaterialUI.FilledTonalToggleButton("Drawer open", () => DismissibleOpen, value => DismissibleOpen = value),
             Text("Drag sideways on the page or drawer. It settles on the nearer side. A quick flick sends it in the direction of the flick.").Wrap(),

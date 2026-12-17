@@ -31,8 +31,9 @@ static class Examples
     /// <param name="demo">The demo node.</param>
     /// <param name="description">An optional sentence under the title.</param>
     /// <param name="source">The call site's own expression, captured by the compiler.</param>
+    /// <param name="edgeToEdge">Use the full card width for examples with a preferred width of 360 dp.</param>
     public static Node Example(string title, Node demo, string? description = null,
-        [CallerArgumentExpression(nameof(demo))] string source = "")
+        [CallerArgumentExpression(nameof(demo))] string source = "", bool edgeToEdge = false)
     {
         source = FormatSource(source);
         var showSource = new Signal<bool>(Gallery.ShowCode.Get()());
@@ -48,7 +49,7 @@ static class Examples
                     () => Text(description!).TextStyle(MaterialTypography.BodyMedium).Wrap()
                         .Color(MaterialColors.OnSurfaceVariant)))
             .Gap(4).AlignItems(Align.Stretch);
-        Node demoBlock = Stack(demo).AlignItems(Align.Stretch).Padding(20)
+        Node demoBlock = Stack(demo).AlignItems(Align.Stretch).Padding(edgeToEdge ? 0 : 20, 20)
             .Background(MaterialColors.SurfaceContainerLowest);
         Node codeBlock = Column(
                 Row(
