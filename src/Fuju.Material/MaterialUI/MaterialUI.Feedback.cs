@@ -12,6 +12,27 @@ namespace Fuju.Material;
 
 public static partial class MaterialUI
 {
+    /// <summary>Places a refresh indicator over scrollable content when pulled down at its start.</summary>
+    /// <param name="isRefreshing">The application's current refresh state, read again when it changes.</param>
+    /// <param name="onRefresh">Requests a refresh once on release past the threshold.</param>
+    /// <param name="content">The page or list to refresh.</param>
+    /// <param name="state">The pull state to follow or drive. A new one when omitted.</param>
+    /// <param name="indicator">Builds the top-centred indicator. The default is a circular arrow and spinner.
+    /// Pass <see cref="MaterialPullToRefreshDefaults.LoadingIndicator"/> for the Expressive form.</param>
+    /// <param name="enabled">Whether pulling can request a refresh. External refreshes still show.</param>
+    /// <param name="threshold">The distance to exceed after resistance, half the distance dragged.</param>
+    /// <param name="maxDistance">How far the indicator's bottom sits below the top while refreshing.</param>
+    public static MaterialPullToRefreshBoxNode PullToRefreshBox(
+        Func<bool> isRefreshing,
+        Action onRefresh,
+        Node content,
+        MaterialPullToRefreshState? state = null,
+        Func<MaterialPullToRefreshState, Node>? indicator = null,
+        bool enabled = true,
+        float threshold = MaterialPullToRefreshDefaults.PositionalThreshold,
+        float maxDistance = MaterialPullToRefreshDefaults.IndicatorMaxDistance) =>
+        new(isRefreshing, onRefresh, content, state, indicator, enabled, threshold, maxDistance);
+
     /// <summary>An uncontained shape-morphing indicator driven by progress from zero to one.</summary>
     /// <param name="progress">The progress to show, from 0 to 1.</param>
     /// <param name="name">An empty string follows the localised default. Pass <see langword="null"/> for none.</param>

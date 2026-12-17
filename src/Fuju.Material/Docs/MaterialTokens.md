@@ -282,6 +282,13 @@ rotation, shape order and spring timing. The polygon profiles are based on Andro
 fixed polygon path for allocation-free desktop frames, so a few intermediate contours differ from Compose's
 continuous rounded-polygon rendering.
 
+## Pull to refresh
+
+`PullToRefresh.kt` supplies the 80 logical pixel threshold, 0.5 drag multiplier and overpull tension.
+The classic indicator draws a 16 pixel arrow or spinner with a 2.5 pixel stroke in a 40 pixel circle
+at elevation level 2. The Expressive indicator uses the 48 pixel contained loading indicator, with
+up to a half turn of extra rotation beyond the threshold. Both crossfade on the default effects spring.
+
 ## Time picker
 
 `tokens/TimePickerTokens.kt` defines a 256 logical pixel clock face, 48 pixel selector handle, 2 pixel selector track,

@@ -43,6 +43,12 @@ types, or the index overload for a read-only selection. The read-only field offe
 and two Expressive menus with a check on the selected option. Try them on the gallery's
 [Text fields page](samples/MaterialGallery/FieldsPage.cs).
 
+## Pull to refresh
+
+Wrap a list in [`MaterialUI.PullToRefreshBox`](src/Fuju.Material/README.md#pull-to-refresh) to request an
+update when the user pulls down at the top. The [inbox example](samples/MaterialGallery/PullToRefreshPage.cs)
+shows the classic and Expressive indicators and a Refresh button that shares the same state.
+
 ## Localisation
 
 Built-in labels, input hints and accessible actions follow the language of the containing page. A calendar

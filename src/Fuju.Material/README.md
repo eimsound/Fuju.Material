@@ -47,7 +47,7 @@ core's popups, menus and text-field frame use Material's presenters when `Materi
 | Selection | `Checkbox`, `RadioButton`, `Switch`, `AssistChip`/`FilterChip`/`InputChip`/`SuggestionChip` and their elevated forms, `SingleChoiceSegmentedButton`, `MultiChoiceSegmentedButton`, `Slider`/`CenteredSlider`/`VerticalSlider`/`RangeSlider`, `ListItem`, `SelectableListItem`, `RadioListItem`, `ListGroup`, `ListHeading` |
 | Text and search | `FilledTextField`, `OutlinedTextField`, `FilledPasswordTextField`, `OutlinedPasswordTextField`, `ExposedDropdownMenu`, `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, `FullScreenSearch` |
 | Navigation and layout | `Scaffold`, `NavigationBar`, `ShortNavigationBar`, `NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `PermanentNavigationDrawer`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, the app bar forms, `TabRow`, `HorizontalDivider`, `VerticalDivider` |
-| Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `Snackbar`, `RichTooltip` |
+| Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `PullToRefreshBox`, `Snackbar`, `RichTooltip` |
 | Overlays and pickers | `Dialog`, `FullScreenDialog`, `BottomSheet`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
 
 The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Foundations page
@@ -140,6 +140,30 @@ A trailing icon replaces the clear button. A leading icon replaces the collapsed
 `ExpandedLeadingIcon` to supply an alternative to Back. Keep an input with node slots to one bar.
 Give `TopSearchBar` or `SearchAppBar` a `scrollBehavior` and use its `Bind` on the page's scroller
 to change the bar and field colours together. See the [search examples](https://github.com/eimsound/Fuju.Material/blob/main/samples/MaterialGallery/SearchPage.cs).
+
+## Pull to refresh
+
+Wrap the list in `PullToRefreshBox`. Pull down from the top and release past the threshold to request a
+refresh. The application owns the busy flag. Set it when loading starts and clear it when the operation
+completes, including on failure. A button can use the same action so keyboard and assistive technology
+users can also refresh.
+
+```csharp
+var refreshing = new Signal<bool>(false);
+void Refresh() => refreshing.Value = true;
+
+var list = UI.ScrollView(UI.Text("Inbox"));
+var box = MaterialUI.PullToRefreshBox(() => refreshing.Value, Refresh, list,
+    indicator: MaterialPullToRefreshDefaults.LoadingIndicator);
+var button = MaterialUI.TextButton("Refresh", Refresh).Enabled(() => !refreshing.Value);
+// After loading the new items, set refreshing.Value = false.
+```
+
+Omit `indicator` for a circular arrow that becomes a spinner. The Expressive form above morphs as the
+user pulls. A custom indicator can read `state.DistanceFraction` and `state.IsRefreshing`. The fraction
+is zero when hidden, one at the threshold and up to two on an overpull. `threshold` measures the pull
+after resistance has halved the distance. `maxDistance` sets the indicator's resting position during a
+refresh. Both default to 80 logical pixels. See the [inbox example](https://github.com/eimsound/Fuju.Material/blob/main/samples/MaterialGallery/PullToRefreshPage.cs).
 
 ## Localisation
 
@@ -270,6 +294,11 @@ Button groups lay the supplied actions out inline;
 
 A segmented button row keeps equal widths when space is tight. Each segment ellipsises its label on
 one line and keeps the full accessible name.
+
+A pull to refresh starts with a downward drag at the top of a list. Fuju chooses the drag target
+when the gesture starts. A finger scrolling back to the top needs a new pull there. Compose can hand
+off the remaining movement during a gesture through nested scrolling. A mouse or pen can also pull.
+The wheel scrolls the list without requesting a refresh.
 
 Modal and dismissible navigation drawers use Fuju's horizontal drag with 8 logical pixels of slop.
 Vertical drags scroll the page or the destinations. A release at 400 logical pixels per second or
