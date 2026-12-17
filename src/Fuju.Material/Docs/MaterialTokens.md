@@ -282,6 +282,13 @@ rotation, shape order and spring timing. The polygon profiles are based on Andro
 fixed polygon path for allocation-free desktop frames, so a few intermediate contours differ from Compose's
 continuous rounded-polygon rendering.
 
+## Scrollbars
+
+`Scrollbar.kt` supplies the non-interactive scrollbar. The default thumb uses Outline at 70 percent
+opacity over a transparent track. The track is 4 logical pixels wide with a 2 pixel inset at either
+end. The thumb spans at least 24 pixels and normally at most 90 percent of the track. After 400 ms
+without movement the bar fades over 250 ms on the legacy easing curve.
+
 ## Pull to refresh
 
 `PullToRefresh.kt` supplies the 80 logical pixel threshold, 0.5 drag multiplier and overpull tension.

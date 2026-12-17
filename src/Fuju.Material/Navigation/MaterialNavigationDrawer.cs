@@ -88,7 +88,9 @@ public static class MaterialNavigationDrawer
         scroll.Focusable(false);
         // Ours: give the scroller the drawer's bounded height. A fixed column child can measure
         // as tall as every destination together and never get a scroll range.
-        Node sheet = Column(scroll.Grow()).AlignItems(Align.Stretch).Width(MaterialNavigationDrawer.ContainerWidth)
+        // Ours: a long list of destinations gets a passive position cue while it scrolls.
+        Node sheet = Stack(scroll, MaterialUI.NonInteractiveScrollbar(scroll, crossAxisTrackInset: 4))
+            .AlignItems(Align.Stretch).Width(MaterialNavigationDrawer.ContainerWidth)
             .Background(modal ? MaterialNavigationDrawerStyles.ModalContainer : MaterialNavigationDrawerStyles.PermanentContainer)
             .Foreground(MaterialNavigationDrawerStyles.Content)
             .Role(SemanticRole.Navigation).DefaultName(() => name ?? MaterialText.PrimaryNavigation);

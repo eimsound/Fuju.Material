@@ -47,7 +47,7 @@ core's popups, menus and text-field frame use Material's presenters when `Materi
 | Selection | `Checkbox`, `RadioButton`, `Switch`, `AssistChip`/`FilterChip`/`InputChip`/`SuggestionChip` and their elevated forms, `SingleChoiceSegmentedButton`, `MultiChoiceSegmentedButton`, `Slider`/`CenteredSlider`/`VerticalSlider`/`RangeSlider`, `ListItem`, `SelectableListItem`, `RadioListItem`, `ListGroup`, `ListHeading` |
 | Text and search | `FilledTextField`, `OutlinedTextField`, `FilledPasswordTextField`, `OutlinedPasswordTextField`, `ExposedDropdownMenu`, `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, `FullScreenSearch` |
 | Navigation and layout | `Scaffold`, `NavigationBar`, `ShortNavigationBar`, `NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `PermanentNavigationDrawer`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, the app bar forms, `TabRow`, `HorizontalDivider`, `VerticalDivider` |
-| Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `PullToRefreshBox`, `Snackbar`, `RichTooltip` |
+| Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `PullToRefreshBox`, `NonInteractiveScrollbar`, `Snackbar`, `RichTooltip` |
 | Overlays and pickers | `Dialog`, `FullScreenDialog`, `BottomSheet`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
 
 The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Foundations page
@@ -140,6 +140,21 @@ A trailing icon replaces the clear button. A leading icon replaces the collapsed
 `ExpandedLeadingIcon` to supply an alternative to Back. Keep an input with node slots to one bar.
 Give `TopSearchBar` or `SearchAppBar` a `scrollBehavior` and use its `Bind` on the page's scroller
 to change the bar and field colours together. See the [search examples](https://github.com/eimsound/Fuju.Material/blob/main/samples/MaterialGallery/SearchPage.cs).
+
+## Scrollbars
+
+To show a position cue over a scroll view or a virtual list, put the bar after the scroller in a
+bounded stack. Leave scrolling and input to the scroller. Turn off its built-in bar on the same axis.
+
+```csharp
+var list = UI.ScrollView(UI.Column(UI.Text("First"), UI.Text("Last")).Gap(600)).ScrollBars(false);
+var panel = UI.Stack(list, MaterialUI.NonInteractiveScrollbar(list))
+    .AlignItems(Align.Stretch).Height(280);
+```
+
+The bar appears on movement and fades out after a pause. Set `isFadeEnabled: false` for a persistent
+bar or pass `Orientation.Horizontal` for a bar along the bottom. Both axes follow the reading direction.
+See the [palette and virtual list](https://github.com/eimsound/Fuju.Material/blob/main/samples/MaterialGallery/ScrollbarsPage.cs).
 
 ## Pull to refresh
 
@@ -300,8 +315,12 @@ when the gesture starts. A finger scrolling back to the top needs a new pull the
 off the remaining movement during a gesture through nested scrolling. A mouse or pen can also pull.
 The wheel scrolls the list without requesting a refresh.
 
+The visual scrollbar is a separate drawing layer over a Fuju scroller. It leaves the scroller's own
+bar settings alone. When the track is just long enough to fit the minimum thumb, the minimum takes
+precedence over the fractional cap. Reduced motion keeps the idle delay and omits the fade.
+
 Modal and dismissible navigation drawers use Fuju's horizontal drag with 8 logical pixels of slop.
-Vertical drags scroll the page or the destinations. A release at 400 logical pixels per second or
+Vertical drags scroll the page or the destinations. Long drawers show a fading position cue. A release at 400 logical pixels per second or
 faster follows the flick, including in right-to-left layouts. A slower drag settles at the nearer edge.
 
 A swipe-to-dismiss row follows horizontal drags. The release uses Fuju's pointer velocity over the last

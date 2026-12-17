@@ -12,6 +12,34 @@ namespace Fuju.Material;
 
 public static partial class MaterialUI
 {
+    /// <summary>Draws the position of a scroller without intercepting input. Stack this over the scroller
+    /// and turn off its own bar on that axis.</summary>
+    /// <param name="state">The scroll view or virtual list whose position to follow.</param>
+    /// <param name="orientation">Vertical along the end edge, horizontal along the bottom.</param>
+    /// <param name="thumbColor">The thumb's colour role. Defaults to outline at 70 percent opacity.</param>
+    /// <param name="trackColor">The track's colour role. Transparent when omitted.</param>
+    /// <param name="thickness">Thickness of the track and thumb in logical pixels.</param>
+    /// <param name="thumbMinLength">Minimum length of the thumb. Shorter tracks stay hidden.</param>
+    /// <param name="thumbMaxLengthFraction">Maximum fraction of the track occupied by the thumb, from zero to one.</param>
+    /// <param name="isFadeEnabled">Whether to hide the bar after scrolling stops.</param>
+    /// <param name="fadeDurationMillis">How long the fade takes, in milliseconds.</param>
+    /// <param name="fadeDelayMillis">How long to wait after the last scroll, in milliseconds.</param>
+    /// <param name="mainAxisTrackInset">Space at both ends of the track.</param>
+    /// <param name="crossAxisTrackInset">Space from the end or bottom edge.</param>
+    public static MaterialScrollbarNode NonInteractiveScrollbar(
+        Scroller state, Orientation orientation = Orientation.Vertical,
+        ColorToken? thumbColor = null, ColorToken? trackColor = null,
+        float thickness = MaterialScrollbarDefaults.Thickness,
+        float thumbMinLength = MaterialScrollbarDefaults.ThumbMinLength,
+        float thumbMaxLengthFraction = MaterialScrollbarDefaults.ThumbMaxLengthFraction,
+        bool isFadeEnabled = true,
+        int fadeDurationMillis = MaterialScrollbarDefaults.ThumbFadeDurationMillis,
+        int fadeDelayMillis = MaterialScrollbarDefaults.ThumbFadeDelayMillis,
+        float mainAxisTrackInset = MaterialScrollbarDefaults.MainAxisTrackInset,
+        float crossAxisTrackInset = MaterialScrollbarDefaults.CrossAxisTrackInset) =>
+        new(state, orientation, thumbColor, trackColor, thickness, thumbMinLength, thumbMaxLengthFraction,
+            isFadeEnabled, fadeDurationMillis, fadeDelayMillis, mainAxisTrackInset, crossAxisTrackInset);
+
     /// <summary>Places a refresh indicator over scrollable content when pulled down at its start.</summary>
     /// <param name="isRefreshing">The application's current refresh state, read again when it changes.</param>
     /// <param name="onRefresh">Requests a refresh once on release past the threshold.</param>
