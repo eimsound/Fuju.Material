@@ -304,6 +304,27 @@ public sealed class MaterialEditableDropdownMenuTests
     }
 
     [TestMethod]
+    public void AnOpenListShrinksToItsMatchesAndGrowsAgainWhenTheQueryClears()
+    {
+        var query = new Signal<string>("");
+        string[] options = ["Amsterdam", "Berlin", "Kyoto", "London", "Melbourne", "Mexico City",
+            "Montréal", "Mountain View", "Oslo", "Paris", "Singapore", "Tokyo", "Zürich"];
+        var menu = MaterialUI.FilledExposedDropdownMenu(() => query.Value, s => query.Value = s, options, "City");
+        using var ui = UITest.Mount(() => Column(menu).Padding(20), Window);
+        ui.Click(menu.Editor);
+        ui.RunAnimations();
+        float full = menu.Popup.Placement.Height;
+        ui.Type("mt");
+        ui.RunAnimations();
+        // Source: Menu.kt, MenuListItemContainerHeight and DropdownMenuVerticalPadding.
+        Assert.AreEqual(4 * 48 + 16, menu.Popup.Placement.Height, 0.01f, "only the matching rows and menu padding");
+        ui.Press(Key.Backspace);
+        ui.Press(Key.Backspace);
+        ui.RunAnimations();
+        Assert.AreEqual(full, menu.Popup.Placement.Height, 0.01f, "the full list fills the available space again");
+    }
+
+    [TestMethod]
     public void TheOptionSourceCanLoadAndChangeWhileOpenButStopsFilteringOnDismissal()
     {
         var options = new StateList<string>();

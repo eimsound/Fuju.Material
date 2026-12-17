@@ -53,7 +53,13 @@ internal sealed class MaterialDropdownList : Layout
             _mounted.Value = null;
     }
 
-    internal void Update(List<MaterialDropdownMatch> items) => _items.Value = items;
+    internal void Update(List<MaterialDropdownMatch> items)
+    {
+        _items.Value = items;
+        // Ours: the positioned viewport has tight bounds. A change inside it can lay out just the
+        // scroll view, so ask the popup to measure the new rows at their natural height as well.
+        InvalidateLayout();
+    }
 
     internal Node? Row(int index) => (uint)index < (uint)_rows.Count ? _rows[index] : null;
 
