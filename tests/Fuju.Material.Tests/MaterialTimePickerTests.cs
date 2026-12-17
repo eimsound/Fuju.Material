@@ -1137,6 +1137,22 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void TimeDialogTabOrderFollowsTheActionsFromDismissToConfirm(bool vibrant)
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30));
+        using var ui = UITest.Mount(() => Column(Text("Open")), new Size(360, 640));
+        using var session = vibrant
+            ? MaterialUI.VibrantTimePickerDialog(ui.Host, state)
+            : MaterialUI.TimePickerDialog(ui.Host, state);
+        ui.RunAnimations();
+        Assert.IsTrue(ui.Focus(ui.FindAccessible(SemanticRole.Button, "Cancel").Node!));
+        ui.Press(Key.Tab);
+        Assert.AreSame(ui.FindAccessible(SemanticRole.Button, "OK").Node, ui.FocusedNode);
+    }
+
+    [TestMethod]
     public void VibrantWheelsKeepTheirHeightInAShortLandscapeWindow()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 30), false) { Mode = MaterialTimePickerDisplayMode.Scroll };

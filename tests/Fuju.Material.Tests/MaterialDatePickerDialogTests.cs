@@ -1,6 +1,7 @@
 using Fuju;
 using Fuju.Accessibility;
 using Fuju.Graphics;
+using Fuju.Input;
 using Fuju.Testing;
 using static Fuju.UI;
 
@@ -57,6 +58,65 @@ public sealed class MaterialDatePickerDialogTests
         session.Cancel();
         ui.RunAnimations();
         Assert.AreEqual(MaterialDatePickerDisplayMode.Picker, state.DisplayMode, "cancelling restores the form the dialog opened in");
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void NarrowDateDialogsKeepAllSevenColumnsAndBothActionsInsideTheSurface(bool rtl, bool range)
+    {
+        using var ui = UITest.Mount(() => Column(Text("Calendar"))
+            .Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight), new Size(480, 650));
+        var start = new DateOnly(2024, 3, 3);
+        DateOnly? confirmed = null;
+        var dates = new MaterialDateRangePickerState(start, dateFormat: MaterialDatePickerTests.UnitedStates());
+        var session = range
+            ? MaterialUI.DateRangePickerDialog(ui.Host, dates, (_, end) => confirmed = end)
+            : MaterialUI.DatePickerDialog(ui.Host, State(), day => confirmed = day);
+        ui.RunAnimations();
+        ui.Window.Resize(new Size(320, 650), 1);
+        ui.RunAnimations();
+        Rect surface = UITest.BoundsOf(ui.FindByTestId("date-dialog-surface"));
+        Node ok = ui.FindByTestId("date-dialog-confirm");
+        Rect confirm = UITest.BoundsOf(ok);
+        Rect cancel = UITest.BoundsOf(ui.FindByTestId("date-dialog-cancel"));
+        Assert.AreEqual(320, surface.Width, .1f);
+        Assert.AreEqual(6, rtl ? confirm.Left - surface.Left : surface.Right - confirm.Right, .1f);
+        Assert.AreEqual(8, rtl ? cancel.Left - confirm.Right : confirm.Left - cancel.Right, .1f);
+        string prefix = range ? "range" : "date";
+        for (int day = 3; day <= 9; day++)
+        {
+            Rect cell = UITest.BoundsOf(ui.FindByTestId($"{prefix}-day-2024-03-0{day}"));
+            Assert.IsTrue(cell.Left >= surface.Left && cell.Right <= surface.Right);
+        }
+        Assert.IsTrue(ui.Focus(ui.FindByTestId("date-dialog-cancel")));
+        ui.Press(Key.Tab);
+        Assert.AreSame(ok, ui.FocusedNode);
+        ui.Click(ui.FindByTestId($"{prefix}-day-2024-03-09"));
+        ui.Click(ok);
+        Assert.IsFalse(session.IsOpen);
+        Assert.AreEqual(new DateOnly(2024, 3, 9), confirmed);
+    }
+
+    [TestMethod]
+    public void AShortDateDialogScrollsToTheSixthWeekWithoutMovingTheActions()
+    {
+        using var ui = UITest.Mount(() => Column(Text("Calendar")), new Size(480, 340));
+        DateOnly? confirmed = null;
+        MaterialUI.DatePickerDialog(ui.Host, State(), day => confirmed = day);
+        ui.RunAnimations();
+        Node ok = ui.FindByTestId("date-dialog-confirm");
+        Rect initial = UITest.BoundsOf(ok);
+        ui.Scroll(ui.FindByTestId("date-weekdays"), 0, 300);
+        ui.RunAnimations();
+        Node last = ui.FindByTestId("date-day-2024-03-31");
+        Assert.IsTrue(UITest.BoundsOf(last).Bottom <= initial.Top, "the last Sunday scrolls above the actions");
+        Assert.AreEqual(initial, UITest.BoundsOf(ok));
+        ui.Click(last);
+        ui.Click(ok);
+        Assert.AreEqual(new DateOnly(2024, 3, 31), confirmed);
     }
 
     [TestMethod]

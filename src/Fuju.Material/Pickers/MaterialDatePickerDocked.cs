@@ -26,7 +26,7 @@ public static class MaterialDatePickerDocked
             originalMode = state.DisplayMode;
             Node cancel = ActionButton(static () => MaterialText.DialogDismiss, () => { state.SelectedDate = original; state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; close(); });
             Node confirm = ActionButton(static () => MaterialText.DialogConfirm, () => { onConfirm(state.SelectedDate); close(); });
-            return Panel(MaterialDatePicker.Create(state), cancel, confirm, "date-picker-docked");
+            return Panel(MaterialDatePicker.DialogContent(state), cancel, confirm, "date-picker-docked");
         }, new PopupOptions
         {
             Anchor = anchor, Direction = PopupDirection.Below, Align = PopupAlign.Start,
@@ -74,7 +74,7 @@ public static class MaterialDatePickerDocked
     }
 
     // Ours: androidx.compose.material3 1.5.0 has no docked date picker and no DatePickerDockedTokens. The popup is the
-    // dialog's surface (the picker over its end-aligned actions, 360 wide and at most 568 tall) anchored to a field, in
+    // dialog's surface (the picker over its end-aligned actions, at most 360 wide and 568 tall) anchored to a field, in
     // the large corner the Material 3 guidelines give a docked picker's container.
     private static Node Panel(Node picker, Node cancel, Node confirm, string testId) =>
         new MaterialDatePickerDialogSurface(picker, cancel, confirm)

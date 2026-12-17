@@ -25,7 +25,7 @@ public static class MaterialDatePickerDialog
         DateOnly? original = state.SelectedDate;
         DateOnly originalMonth = state.DisplayedMonth;
         MaterialDatePickerDisplayMode originalMode = state.DisplayMode;
-        return ShowCore(host, MaterialDatePicker.Create(state), () => { onConfirm(state.SelectedDate); return true; },
+        return ShowCore(host, MaterialDatePicker.DialogContent(state), () => { onConfirm(state.SelectedDate); return true; },
             () => { state.SelectedDate = original; state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; },
             onDismiss, static () => MaterialText.DatePickerTitle, dismissOnClickOutside);
     }
@@ -175,20 +175,25 @@ internal sealed class MaterialDatePickerDialogSurface : Layout
     {
         _maxHeight = maxHeight;
         AddChild(picker);
-        AddChild(Fuju.UI.Row(dismiss, confirm).Gap(MaterialDatePickerTokens.DialogButtonsSpacing));
+        // Source: DatePickerDialog.android.kt, DatePickerDialog: AlertDialogFlowRow with
+        // DialogButtonsMainAxisSpacing and DialogButtonsCrossAxisSpacing, both 8 dp.
+        AddChild(new MaterialDialogButtons(confirm, dismiss, dismissFirst: true));
     }
 
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        float width = MaterialDatePickerTokens.ContainerWidth;
+        // Ours: a Fuju overlay or anchored popup shares the window. Its last column and
+        // confirm button must remain reachable when there is less room than requiredWidth.
+        float width = MathF.Min(MaterialDatePickerTokens.ContainerWidth, constraints.MaxWidth);
         float maxHeight = MathF.Min(_maxHeight, constraints.MaxHeight);
         LayoutChild picker = children[0];
         LayoutChild actions = children[1];
-        Size actionsSize = actions.Measure(new Constraints(0, width, 0, float.PositiveInfinity));
+        float actionsWidth = MathF.Max(0, width - MaterialDatePickerTokens.DialogButtonsEnd);
+        Size actionsSize = actions.Measure(new Constraints(0, actionsWidth, 0, float.PositiveInfinity));
         float actionsHeight = actionsSize.Height + MaterialDatePickerTokens.DialogButtonsBottom;
         Size pickerSize = picker.Measure(new Constraints(width, width, 0, MathF.Max(0, maxHeight - actionsHeight)));
         picker.Place(0, 0);
-        actions.Place(width - MaterialDatePickerTokens.DialogButtonsEnd - actionsSize.Width, pickerSize.Height);
+        actions.Place(actionsWidth - actionsSize.Width, pickerSize.Height);
         return new Size(width, pickerSize.Height + actionsHeight);
     }
 }

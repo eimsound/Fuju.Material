@@ -280,7 +280,9 @@ particular to Fuju.Material.
 A date picker uses seven 48-pixel targets with 12 pixels of padding on each side at its preferred
 width of 360. If constrained more tightly, both pickers divide the available width between the
 seven columns and keep the 48-pixel row height. Day circles shrink only when a column is narrower
-than 40. Resizing during a month change keeps the destination month and keyboard focus. In a range
+than 40. Modal and docked surfaces prefer 360 but fit narrower windows, including their action buttons.
+In a short window the single picker scrolls vertically above the actions so all six weeks remain reachable.
+Resizing during a month change keeps the destination month and keyboard focus. In a range
 headline, the end date moves to a second line if the two dates would crowd the mode switch.
 A finger or pen flicking across the single picker at 400 logical pixels per second or faster settles
 in that direction. A slower drag settles on the nearest month. A wheel or trackpad supplies offsets

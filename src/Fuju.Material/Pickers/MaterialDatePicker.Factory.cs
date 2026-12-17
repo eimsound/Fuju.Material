@@ -17,6 +17,11 @@ public static class MaterialDatePicker
         return new MaterialDatePickerContainer(Header(state, showModeToggle), content).TestId("date-picker-inline");
     }
 
+    // Ours: the six calendar rows keep their touch targets. Allow the single picker to
+    // scroll above the actions when the window is short. A range already scrolls its months.
+    internal static Node DialogContent(MaterialDatePickerState state) =>
+        ScrollView(Create(state), ScrollAxes.Vertical).ScrollBars(false);
+
     /// <summary>Source: DatePicker's title, headline and mode toggle, in DateEntryContainer's header.</summary>
     private static Node Header(MaterialDatePickerState state, bool showModeToggle)
     {

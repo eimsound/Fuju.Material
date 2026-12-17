@@ -52,10 +52,9 @@ internal static class MaterialDatePickerTokens
     public const float RangeInputSpacing = 8;
     // Source: DatePicker.kt, SwitchableDateEntryContent's parallaxTarget, -48 dp.
     public const float ModeParallax = 48;
-    // Source: DatePickerDialog.android.kt, DialogButtonsPadding (bottom 8, end 6) and DialogButtonsMainAxisSpacing.
+    // Source: DatePickerDialog.android.kt, DialogButtonsPadding (bottom 8, end 6).
     public const float DialogButtonsBottom = 8;
     public const float DialogButtonsEnd = 6;
-    public const float DialogButtonsSpacing = 8;
     // Source: tokens/MotionTokens.kt, DurationMedium2: DateInputTextField waits this long before it takes focus.
     public const double InputFocusDelayMilliseconds = 300;
 }

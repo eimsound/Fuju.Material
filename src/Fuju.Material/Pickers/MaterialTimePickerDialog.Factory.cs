@@ -69,7 +69,7 @@ public static class MaterialTimePickerDialog
         Node dismissButton = MaterialUI.TextButton(static () => MaterialText.DialogDismiss, cancel);
         Node confirmButton = MaterialUI.TextButton(static () => MaterialText.DialogConfirm, confirm).Enabled(() => picker.IsInputValid);
         // Ours: stack translated buttons that cannot share a row with the mode toggle.
-        Node buttons = new MaterialDialogSession.MaterialDialogButtons(confirmButton, dismissButton);
+        Node buttons = new MaterialDialogButtons(confirmButton, dismissButton, dismissFirst: true);
         Node surface = new MaterialTimePickerDialogLayout(heading, picker, picker.BuildDialogModeToggle(), buttons)
             .CornerRadius(MaterialCorners.ExtraLarge);
         // Source: TimePickerDialogDefaults.vibrantShape and shape both give CornerExtraLarge. Tonal

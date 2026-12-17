@@ -138,61 +138,6 @@ public sealed class MaterialDialogSession : IDisposable
             .Gap(8).Padding(24).AlignItems(Align.Stretch);
     }
 
-    /// <summary>
-    /// A basic dialog's buttons, from AlertDialog.kt's <c>AlertDialogFlowRow</c>: side by side with the confirm button
-    /// last, or, when they do not fit, one under the other with the confirm button first, at the end either way.
-    /// </summary>
-    internal sealed class MaterialDialogButtons : Layout
-    {
-        // Source: AlertDialog.kt, ButtonsMainAxisSpacing: 8.dp.
-        private const float MainAxisSpacing = 8;
-
-        // Source: AlertDialog.kt, AlertDialogImpl: crossAxisSpacing = (ButtonsCrossAxisSpacing - buttonPaddingFromMICS)
-        // .coerceIn(0.dp, ButtonsCrossAxisSpacing), where ButtonsCrossAxisSpacing is 8 dp and buttonPaddingFromMICS is
-        // the 48 dp minimum interactive size less ButtonDefaults.MinHeight (40 dp): nothing is added between stacked
-        // buttons, because their 48 dp targets already leave 8 dp between their 40 dp containers. A Material button
-        // here is laid out as its 48 dp target too.
-        private const float CrossAxisSpacing = 0;
-
-        public MaterialDialogButtons(Node confirm, Node? dismiss)
-        {
-            // The confirm button is the first child, as in the reference, so focus reaches it first.
-            AddChild(confirm);
-            if (dismiss is not null)
-                AddChild(dismiss);
-        }
-
-        /// <inheritdoc/>
-        protected override Size Arrange(LayoutChildren children, Constraints constraints)
-        {
-            // Each button is measured once, at its own width up to the row's.
-            var loose = new Constraints(0, constraints.MaxWidth, 0, float.PositiveInfinity);
-            Size confirm = children[0].Measure(loose);
-            if (children.Count == 1)
-            {
-                children[0].Place(0, 0);
-                return constraints.Constrain(confirm);
-            }
-
-            Size dismiss = children[1].Measure(loose);
-            if (confirm.Width + MainAxisSpacing + dismiss.Width <= constraints.MaxWidth)
-            {
-                // Source: AlertDialogFlowRow: the row runs against the layout direction, so the first child, confirm,
-                // is at the end and dismiss before it. FlowRow aligns a line's children to its top.
-                children[1].Place(0, 0);
-                children[0].Place(dismiss.Width + MainAxisSpacing, 0);
-                return constraints.Constrain(new Size(confirm.Width + MainAxisSpacing + dismiss.Width,
-                    Math.Max(confirm.Height, dismiss.Height)));
-            }
-
-            // Stacked: confirm above dismiss, each line starting at the end edge.
-            float width = Math.Max(confirm.Width, dismiss.Width);
-            children[0].Place(width - confirm.Width, 0);
-            children[1].Place(width - dismiss.Width, confirm.Height + CrossAxisSpacing);
-            return constraints.Constrain(new Size(width, confirm.Height + CrossAxisSpacing + dismiss.Height));
-        }
-    }
-
     /// <summary>True until closing begins. The dialog remains modal until its exit finishes.</summary>
     public bool IsOpen => !_closed && !_closing;
 
