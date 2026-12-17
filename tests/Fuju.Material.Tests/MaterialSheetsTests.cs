@@ -598,6 +598,28 @@ public sealed class MaterialSheetsTests
     }
 
     [TestMethod]
+    public void ResizingDuringTheDragHandsTheNextMoveToTheListAtTheNewBoundary()
+    {
+        (UITest ui, Func<MaterialSheetSession> sheet) = OpenTallModalSheet();
+        using var _ = ui;
+        Node panel = ui.FindByTestId("material-bottom-sheet");
+        var list = ui.FindAll<ScrollViewNode>().Single();
+        ui.Window.TouchDown(new Point(240, 540));
+        ui.Window.TouchMove(new Point(240, 300));
+        ui.RunUntilIdle();
+        Assert.AreEqual(80f, UITest.BoundsOf(panel).Y, .5f);
+
+        ui.Window.Resize(new Size(480, 400), 1);
+        ui.RunUntilIdle();
+        Assert.AreEqual(0f, UITest.BoundsOf(panel).Y, .5f, "the open anchor cannot pass the top of the new viewport");
+        ui.Window.TouchMove(new Point(240, 265));
+        ui.Window.TouchUp(new Point(240, 265));
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.Expanded, sheet().CurrentValue);
+        Assert.AreEqual(35f, list.ScrollOffset.Y, .1f);
+    }
+
+    [TestMethod]
     public void AReleasedModalSheetSettlesOnAnAnchor()
     {
         (UITest ui, Func<MaterialSheetSession> sheet) = OpenTallModalSheet();

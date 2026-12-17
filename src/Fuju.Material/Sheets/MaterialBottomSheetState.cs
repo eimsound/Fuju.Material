@@ -194,9 +194,14 @@ public sealed class MaterialBottomSheetState
         // Source: BottomSheet.kt, shouldPromoteToExpanded: a sheet whose partial and expanded anchors coincided follows
         // the expanded one when they part.
         bool converged = _anchored && !float.IsNaN(_partialAt) && !float.IsNaN(_expandedAt) && _partialAt == _expandedAt;
+        MaterialSheetValue previous = TargetValue;
         _partialAt = partialAt;
         _expandedAt = expandedAt;
         _anchored = true;
+        // Ours: the window or the content can shrink under a held pointer. Constrain the
+        // live position now so the next move sees the new boundary and reaches the list.
+        if (_dragging)
+            _dragAt = Math.Clamp(_dragAt, MinAnchor, MaxAnchor);
 
         MaterialSheetValue target = _target;
         if (target == MaterialSheetValue.PartiallyExpanded)
@@ -212,7 +217,11 @@ public sealed class MaterialBottomSheetState
         }
 
         if (target == _target)
+        {
+            if (previous != TargetValue)
+                ValueChanged?.Invoke();
             return;
+        }
         bool settled = _current == _target;
         _target = target;
         if (settled)
