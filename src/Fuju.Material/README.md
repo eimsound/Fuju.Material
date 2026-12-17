@@ -48,7 +48,7 @@ core's popups, menus and text-field frame use Material's presenters when `Materi
 | Text and search | `FilledTextField`, `OutlinedTextField`, `FilledPasswordTextField`, `OutlinedPasswordTextField`, `ExposedDropdownMenu`, `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, `FullScreenSearch` |
 | Navigation and layout | `Scaffold`, `NavigationBar`, `ShortNavigationBar`, `NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `PermanentNavigationDrawer`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, `SmallAppBar`, `MediumAppBar`, `LargeAppBar`, `TwoRowsAppBar`, the flexible and search bars, `BottomAppBar`, `TabRow`, `HorizontalDivider`, `VerticalDivider` |
 | Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `PullToRefreshBox`, `NonInteractiveScrollbar`, `Snackbar`, `RichTooltip` |
-| Overlays and pickers | `Dialog`, `FullScreenDialog`, `BottomSheet`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
+| Overlays and pickers | `Dialog`, `FullScreenDialog`, `BottomSheet`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `VibrantTimePickerDialog`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
 
 The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Foundations page
 shows the colour roles, the type scale and the icon set against the live theme, and each family page follows the same
@@ -334,6 +334,12 @@ Compose's does. A page too narrow for the readout's row puts the period under th
 the start of its actions. The picker is offered the room the portrait form leaves after the dialog's padding, title and
 actions, where Compose offers it the window's, and the landscape surface is as tall as landMaxDialogHeight rather than the
 window. Its surface casts the basic dialog's shadow besides its tonal colour.
+
+`VibrantTimePickerDialog` omits the visible heading and uses the SurfaceContainer role. It keeps the
+dialog's accessible name, private draft and mode switch. The clock in landscape centres the picker
+and actions in the available height, with 24 logical pixels between them. In portrait and for the
+wheels and text input, the padding and gap are 12. In both dialog variants, long translated actions
+can stack beside the switch. Use `VibrantTimePickerDialogBody` to host the surface yourself.
 
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.

@@ -291,6 +291,32 @@ public sealed class MaterialLocalizationTests
     }
 
     [TestMethod]
+    public void AnOpenVibrantTimeDialogKeepsItsDraftAsTheLanguageAndActionWidthsChange()
+    {
+        var locale = new Signal<UiLocale>(new UiLocale("en", "en-GB", true));
+        var state = new MaterialTimePickerState(new TimeOnly(8, 30)) { Mode = MaterialTimePickerDisplayMode.Scroll };
+        using var ui = UITest.Mount(() => Column(Text("Alarm")).Provide(UiLocale.Key, locale), new Size(260, 520));
+        using var session = MaterialUI.VibrantTimePickerDialog(ui.Host, state);
+        ui.RunAnimations();
+        Node surface = ui.FindAccessible(SemanticRole.Dialog, "Select Time").Node!;
+        Node ok = ui.FindAccessible(SemanticRole.Button, "OK").Node!;
+        session.Picker.SetTime(new TimeOnly(11, 45));
+        locale.Value = new UiLocale("ky", "ky-KG", true);
+        ui.RunUntilIdle();
+        Rect confirm = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Жарайт").Node!);
+        Rect cancel = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Жокко чыгаруу").Node!);
+        Assert.IsTrue(confirm.Bottom <= cancel.Top, "the longer labels put the confirm action on its own row");
+        Assert.IsTrue(UITest.BoundsOf(surface).Bottom >= cancel.Bottom);
+        locale.Value = new UiLocale("zh-Hans", "zh-CN", true);
+        ui.RunUntilIdle();
+        Assert.AreSame(surface, ui.FindAccessible(SemanticRole.Dialog, "选择时间").Node);
+        Assert.AreSame(ok, ui.FindAccessible(SemanticRole.Button, "确定").Node);
+        Assert.AreEqual(new TimeOnly(8, 30), state.Time);
+        ui.Click(ok);
+        Assert.AreEqual(new TimeOnly(11, 45), state.Time);
+    }
+
+    [TestMethod]
     public void AnOpenSideSheetFollowsTheDirectionOfItsTriggerAndPreservesAnExplicitEdge()
     {
         var locale = new Signal<UiLocale>(UiLocale.System);

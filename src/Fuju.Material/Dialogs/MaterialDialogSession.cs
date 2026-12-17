@@ -41,7 +41,7 @@ public sealed class MaterialDialogSession : IDisposable
     /// </summary>
     internal MaterialDialogSession(WindowHost host, Node body, Func<string> title, Func<bool> focusInitial,
         Action? onDismiss, bool dismissOnClickOutside, bool fullScreen, Action? dismissRequest,
-        string surfaceTestId = "material-dialog-surface")
+        string surfaceTestId = "material-dialog-surface", ColorToken? containerColor = null)
     {
         _host = host;
         _previousFocus = host.FocusedNode ?? host.LastFocused;
@@ -55,7 +55,7 @@ public sealed class MaterialDialogSession : IDisposable
         // the surface fades and grows from 96 % (a full-screen dialog rises from the bottom edge instead) on the default
         // spatial spring, over the scrim the package's other modal surfaces use.
         Node surface = body
-            .Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
+            .Background(containerColor ?? MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
             .Opacity(() => Math.Clamp(_motion.Value, 0, 1))
             .Scale(() => fullScreen ? 1 : .96f + .04f * Math.Clamp(_motion.Value, 0, 1))
             .Translate(() => new Point(0, fullScreen ? (1 - Math.Clamp(_motion.Value, 0, 1)) * host.Size.Height : 0))
@@ -142,7 +142,7 @@ public sealed class MaterialDialogSession : IDisposable
     /// A basic dialog's buttons, from AlertDialog.kt's <c>AlertDialogFlowRow</c>: side by side with the confirm button
     /// last, or, when they do not fit, one under the other with the confirm button first, at the end either way.
     /// </summary>
-    private sealed class MaterialDialogButtons : Layout
+    internal sealed class MaterialDialogButtons : Layout
     {
         // Source: AlertDialog.kt, ButtonsMainAxisSpacing: 8.dp.
         private const float MainAxisSpacing = 8;

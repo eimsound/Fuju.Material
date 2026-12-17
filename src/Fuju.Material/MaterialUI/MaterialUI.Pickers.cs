@@ -123,6 +123,30 @@ public static partial class MaterialUI
         bool dismissOnClickOutside = true) =>
         MaterialTimePickerDialog.Show(host, state, onConfirm, onCancel, title, dismissOnClickOutside);
 
+    /// <summary>
+    /// Builds the titleless vibrant time picker surface for a custom host. The dialog keeps its accessible name.
+    /// Confirm commits a valid draft. Cancel leaves the original time alone.
+    /// </summary>
+    public static Node VibrantTimePickerDialogBody(
+        MaterialTimePickerState state,
+        Action<TimeOnly> onConfirm,
+        Action onCancel,
+        string? accessibleName = null) =>
+        MaterialTimePickerDialog.Create(state, onConfirm, onCancel, accessibleName, vibrant: true);
+
+    /// <summary>
+    /// Shows a vibrant time picker with a private draft, compact padding and no visible heading. The accessible name
+    /// follows the active form unless supplied. Escape and, by default, a press outside cancel the draft.
+    /// </summary>
+    public static MaterialTimePickerDialogSession VibrantTimePickerDialog(
+        WindowHost host,
+        MaterialTimePickerState state,
+        Action<TimeOnly>? onConfirm = null,
+        Action? onCancel = null,
+        string? accessibleName = null,
+        bool dismissOnClickOutside = true) =>
+        MaterialTimePickerDialog.Show(host, state, onConfirm, onCancel, accessibleName, dismissOnClickOutside, vibrant: true);
+
     /// <summary>Creates an action item with an optional leading icon and a tracked enabled state.</summary>
     /// <param name="label">The item's label.</param>
     /// <param name="onClick">What invoking it does; the menu then closes.</param>

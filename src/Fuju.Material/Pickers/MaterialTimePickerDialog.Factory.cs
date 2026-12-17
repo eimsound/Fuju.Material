@@ -32,7 +32,8 @@ public static class MaterialTimePickerDialog
     /// state's. The surface is as large as its content: a host centres it over its own scrim, as
     /// <see cref="Show"/> does.
     /// </summary>
-    internal static Node Create(MaterialTimePickerState state, Action<TimeOnly> onConfirm, Action onCancel, string? title = null)
+    internal static Node Create(MaterialTimePickerState state, Action<TimeOnly> onConfirm, Action onCancel,
+        string? title = null, bool vibrant = false)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(onConfirm);
@@ -45,41 +46,45 @@ public static class MaterialTimePickerDialog
                 return;
             state.SetTime(draft.Time);
             onConfirm(draft.Time);
-        });
-        return body.Background(MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface)
+        }, vibrant);
+        return body.Background(ContainerColor(vibrant)).Foreground(MaterialColors.OnSurface)
             .Role(SemanticRole.Dialog).Semantics(s => s.Name(title ?? TitleFor(draft.Mode)).Modal(true))
             .TestId("material-time-picker-dialog");
     }
 
-    /// <summary>
-    /// TimePickerDialogLayout's surface without its colours: the title, the picker and a row of a Cancel and a Confirm
-    /// text button, on TimePickerDialogDefaults.shape and the basic dialog's elevation.
-    /// </summary>
+    // Source: TimePickerDialog.kt, TimePickerDialogDefaults.containerColor and vibrantContainerColor.
+    internal static ColorToken ContainerColor(bool vibrant) =>
+        vibrant ? MaterialColors.SurfaceContainer : MaterialColors.SurfaceContainerHigh;
+
     internal static Node Layout(MaterialTimePickerState draft, MaterialTimePickerNode picker, string? title, Action cancel,
-        Action confirm)
+        Action confirm, bool vibrant)
     {
         // Source: TimePickerDialogDefaults.Title is labelMedium with 20 dp under it, and its text follows the form shown.
-        Node heading = Text(() => title ?? TitleFor(draft.Mode)).TextStyle(MaterialTypography.LabelMedium)
+        // Source: TimePickerDialog.kt, VibrantTimePickerDialogLayout omits the title row.
+        Node? heading = vibrant ? null : Text(() => title ?? TitleFor(draft.Mode)).TextStyle(MaterialTypography.LabelMedium)
             .Padding(new Insets(0, 0, 0, 20));
         // Source: the samples pass TextButtons; TimePickerDialogLayout spaces the actions 8 dp apart, after a weighted
         // spacer, so they sit at the end, and puts the form toggle before the spacer.
         // The buttons are named by their text, as the samples' TextButton { Text("Cancel") } and { Text("OK") } are.
         Node dismissButton = MaterialUI.TextButton(static () => MaterialText.DialogDismiss, cancel);
         Node confirmButton = MaterialUI.TextButton(static () => MaterialText.DialogConfirm, confirm).Enabled(() => picker.IsInputValid);
-        Node buttons = Row(dismissButton, confirmButton).Gap(8).AlignItems(Align.Center);
-        // Source: TimePickerDialogDefaults.shape is DialogTokens.ContainerShape, CornerExtraLarge. The surface has tonal
-        // elevation only; the shadow is the one MaterialDialog's basic dialog draws (Ours).
-        return new MaterialTimePickerDialogLayout(heading, picker, picker.BuildDialogModeToggle(), buttons)
-            .CornerRadius(MaterialCorners.ExtraLarge).Elevation(MaterialDialog.ContainerElevation);
+        // Ours: stack translated buttons that cannot share a row with the mode toggle.
+        Node buttons = new MaterialDialogSession.MaterialDialogButtons(confirmButton, dismissButton);
+        Node surface = new MaterialTimePickerDialogLayout(heading, picker, picker.BuildDialogModeToggle(), buttons)
+            .CornerRadius(MaterialCorners.ExtraLarge);
+        // Source: TimePickerDialogDefaults.vibrantShape and shape both give CornerExtraLarge. Tonal
+        // elevation leaves SurfaceContainer unchanged. Ours: the standard dialog also casts a shadow.
+        return vibrant ? surface : surface.Elevation(MaterialDialog.ContainerElevation);
     }
 
     /// <summary>Shows a modal picker with an isolated draft, committing only when Confirm is invoked.</summary>
     internal static MaterialTimePickerDialogSession Show(WindowHost host, MaterialTimePickerState state,
-        Action<TimeOnly>? onConfirm = null, Action? onCancel = null, string? title = null, bool dismissOnClickOutside = true)
+        Action<TimeOnly>? onConfirm = null, Action? onCancel = null, string? title = null, bool dismissOnClickOutside = true,
+        bool vibrant = false)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(state);
-        var session = new MaterialTimePickerDialogSession(host, state, onConfirm, onCancel, title, dismissOnClickOutside);
+        var session = new MaterialTimePickerDialogSession(host, state, onConfirm, onCancel, title, dismissOnClickOutside, vibrant);
         session.Show();
         return session;
     }

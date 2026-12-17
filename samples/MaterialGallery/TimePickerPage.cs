@@ -12,6 +12,7 @@ sealed partial class TimePickerPage : Component
     [State] private partial TimeOnly? Confirmed { get; set; }
     [State] private partial bool Cancelled { get; set; }
     private readonly MaterialTimePickerState _time = new(new TimeOnly(21, 30)) { Mode = MaterialTimePickerDisplayMode.Input };
+    private readonly MaterialTimePickerState _alarm = new(new TimeOnly(7, 15));
     private readonly MaterialTimePickerState _scroll = new(new TimeOnly(21, 30)) { Mode = MaterialTimePickerDisplayMode.Scroll };
 
     private static string Format(TimeOnly time)
@@ -30,6 +31,13 @@ sealed partial class TimePickerPage : Component
         }, () => Cancelled = true);
     }
 
+    private void OpenAlarm(MaterialTimePickerDisplayMode mode)
+    {
+        WindowHost host = WindowHost.Current ?? throw new InvalidOperationException("The picker needs an active window.");
+        _alarm.Mode = mode;
+        MaterialUI.VibrantTimePickerDialog(host, _alarm);
+    }
+
     protected override Node Build() => Sections(
         Example("Clock and keyboard input", Column(
             Wrap(
@@ -46,6 +54,15 @@ sealed partial class TimePickerPage : Component
             MaterialUI.TimePicker(_scroll).AlignSelf(Align.Center).TestId("time-picker-scroll"),
             Text(() => "Wheel: " + Format(_scroll.Time)).TextStyle(MaterialTypography.BodyLarge))
             .Gap(12).AlignItems(Align.Start)),
+        Example("Vibrant time picker dialog", Column(
+            Text(() => "Alarm set for " + Format(_alarm.Time)).TextStyle(MaterialTypography.TitleLarge),
+            Wrap(
+                MaterialUI.FilledButton("Use dial", () => OpenAlarm(MaterialTimePickerDisplayMode.Picker), Icons.Schedule)
+                    .TestId("vibrant-clock"),
+                MaterialUI.FilledTonalButton("Use wheels", () => OpenAlarm(MaterialTimePickerDisplayMode.Scroll))
+                    .TestId("vibrant-wheels"))
+                .Gap(8, 8)).Gap(16).AlignItems(Align.Start),
+            "Set the alarm on a clock or scroll the numbers. Switch to text input in either dialog."),
         Example("Confirm or cancel a dialog draft", Column(
             MaterialUI.FilledTonalButton("Open time picker dialog", OpenDialog, Icons.Schedule),
             Text(() => Cancelled ? "Cancelled" : Confirmed is { } time ? "Confirmed: " + Format(time) : "No time confirmed")

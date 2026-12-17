@@ -10,19 +10,20 @@ public sealed class MaterialTimePickerDialogSession : IDisposable
     private bool _closed;
 
     internal MaterialTimePickerDialogSession(WindowHost host, MaterialTimePickerState target,
-        Action<TimeOnly>? onConfirm, Action? onCancel, string? title, bool dismissOnClickOutside)
+        Action<TimeOnly>? onConfirm, Action? onCancel, string? title, bool dismissOnClickOutside, bool vibrant)
     {
         _target = target;
         _onConfirm = onConfirm;
         _onCancel = onCancel;
         Draft = target.Draft();
         Picker = MaterialTimePicker.CreateForDialog(Draft);
-        Node body = MaterialTimePickerDialog.Layout(Draft, Picker, title, Cancel, Confirm);
+        Node body = MaterialTimePickerDialog.Layout(Draft, Picker, title, Cancel, Confirm, vibrant);
         // Source: TimePickerDialog is a Dialog, whose onDismissRequest a click outside it or Back (Escape here) calls;
         // the dialog treats that as Cancel.
         _dialog = new MaterialDialogSession(host, body, () => title ?? MaterialTimePickerDialog.TitleFor(Draft.Mode),
             Picker.FocusInitialControl, onDismiss: null, dismissOnClickOutside, fullScreen: false,
-            dismissRequest: Cancel, surfaceTestId: "material-time-picker-dialog");
+            dismissRequest: Cancel, surfaceTestId: "material-time-picker-dialog",
+            containerColor: MaterialTimePickerDialog.ContainerColor(vibrant));
     }
 
     /// <summary>Private editable time, kept separate from the caller's selected value until confirmation.</summary>

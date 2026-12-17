@@ -1106,6 +1106,75 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    public void VibrantTimeDialogUsesTheCompactSurfaceButKeepsADialogNameAndAPrivateDraft()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30), false) { Mode = MaterialTimePickerDisplayMode.Scroll };
+        TimeOnly? confirmed = null;
+        using var ui = UITest.Mount(() => Column(Text("Open")).Theme(MaterialTheme.Light), new Size(360, 640));
+        using var session = MaterialUI.VibrantTimePickerDialog(ui.Host, state, value => confirmed = value,
+            accessibleName: "Alarm");
+        ui.RunAnimations();
+        Node dialog = ui.FindAccessible(SemanticRole.Dialog, "Alarm").Node!;
+        Assert.ThrowsExactly<UITestException>(() => ui.FindByText("Alarm"), "there is no visible title row");
+        Rect surface = UITest.BoundsOf(dialog);
+        Rect picker = UITest.BoundsOf(session.Picker);
+        Rect confirm = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "OK").Node!);
+        Assert.AreEqual(12, picker.Top - surface.Top, .5f);
+        Assert.AreEqual(12, picker.Left - surface.Left, .5f);
+        Assert.AreEqual(12, surface.Bottom - confirm.Bottom, .5f);
+        Assert.AreEqual(12, confirm.Top - picker.Bottom, .5f);
+        Pixel fill = ui.Capture()[(int)surface.X + 6, (int)(surface.Top + surface.Height / 2)];
+        Assert.IsTrue(Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainer)), fill) < 3);
+        ui.Click(ui.FindAccessible(SemanticRole.Button, "Switch to text input mode").Node!);
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialTimePickerDisplayMode.Input, session.Picker.Mode);
+        Assert.IsNotNull(ui.FindAccessible(SemanticRole.Dialog, "Alarm"));
+        session.Picker.SetTime(new TimeOnly(7, 45));
+        Assert.AreEqual(new TimeOnly(9, 30), state.Time);
+        ui.Click(ui.FindAccessible(SemanticRole.Button, "OK").Node!);
+        Assert.AreEqual(new TimeOnly(7, 45), state.Time);
+        Assert.AreEqual(state.Time, confirmed);
+    }
+
+    [TestMethod]
+    public void VibrantWheelsKeepTheirHeightInAShortLandscapeWindow()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 30), false) { Mode = MaterialTimePickerDisplayMode.Scroll };
+        using var ui = UITest.Mount(() => Column(Text("Open")), new Size(360, 204));
+        using var session = MaterialUI.VibrantTimePickerDialog(ui.Host, state);
+        ui.RunAnimations();
+        Rect picker = UITest.BoundsOf(session.Picker);
+        Rect confirm = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "OK").Node!);
+        Assert.AreEqual(120, picker.Height, .5f);
+        Assert.AreEqual(12, confirm.Top - picker.Bottom, .5f);
+        Assert.IsTrue(confirm.Bottom <= 204);
+    }
+
+    [TestMethod]
+    public void VibrantClockDialogCentresItsContentAndActionsInALandscapeWindow()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(21, 30), false);
+        using var ui = UITest.Mount(() => Column(Text("Open")).Direction(LayoutDirection.RightToLeft), new Size(720, 420));
+        using var session = MaterialUI.VibrantTimePickerDialog(ui.Host, state);
+        ui.RunAnimations();
+        Rect surface = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Dialog, "Select Time").Node!);
+        Rect content = UITest.BoundsOf(session.Picker);
+        Rect toggle = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Switch to text input mode").Node!);
+        Rect confirm = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "OK").Node!);
+        Assert.AreEqual(420, surface.Height, .5f);
+        Assert.AreEqual(24, content.Left - surface.Left, .5f);
+        Assert.AreEqual(24, surface.Right - toggle.Right, .5f);
+        Assert.AreEqual(24, confirm.Left - surface.Left, .5f);
+        Assert.AreEqual(24, confirm.Top - content.Bottom, .5f);
+        Assert.AreEqual(content.Top - surface.Top, surface.Bottom - confirm.Bottom, 1f);
+        session.Picker.SetTime(new TimeOnly(5, 45));
+        ui.Press(Key.Escape);
+        ui.RunAnimations();
+        Assert.IsTrue(session.IsClosed);
+        Assert.AreEqual(new TimeOnly(21, 30), state.Time);
+    }
+
+    [TestMethod]
     public void EveryFormPutsItsOneToggleAtTheStartOfTheDialogsActions()
     {
         var state = new MaterialTimePickerState(new TimeOnly(9, 30), use24HourClock: false);
