@@ -158,25 +158,43 @@ public sealed class MaterialDateRangePickerTests
     [DataRow(true)]
     public void TheHeadlineKeepsClearOfTheModeToggle(bool rightToLeft)
     {
-        // Two long dates: more than the header's row has beside the toggle at 360.
-        MaterialDateRangePickerState state = March(new DateOnly(2024, 9, 25), new DateOnly(2024, 11, 28));
-        using var ui = UITest.Mount(() => Picker(state).Direction(rightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight), Window);
+        var state = March(new DateOnly(2024, 9, 25), new DateOnly(2024, 11, 28));
+        using var ui = UITest.Mount(() => Picker(state)
+            .Direction(rightToLeft ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight), new Size(600, 568));
+        Rect Start() => UITest.BoundsOf(ui.FindByTestId("range-headline-start"));
+        Rect End() => UITest.BoundsOf(ui.FindByTestId("range-headline-end"));
+        Rect first = Start(), last = End();
+        // Source: DateRangePickerDefaults.DateRangePickerHeadline, the dates sit in a row with a delimiter.
+        Assert.AreEqual(first.Y, last.Y, .1f);
+        Assert.IsTrue(rightToLeft ? last.Right <= first.X : last.X >= first.Right);
+        // Ours: once there is no room for the pair, preserve each date at its natural width
+        // on a separate line. Measuring just the bounds of the old compressed label missed its
+        // ink painting across the toggle.
+        ui.Window.Resize(Window, 1);
+        ui.RunUntilIdle();
         Rect toggle = UITest.BoundsOf(ui.FindByTestId("range-mode-toggle"));
-        Rect start = UITest.BoundsOf(ui.FindByTestId("range-headline-start"));
-        Rect end = UITest.BoundsOf(ui.FindByTestId("range-headline-end"));
-        // Source: DateEntryContainer puts the headline in a weighted box beside the toggle.
-        if (rightToLeft)
+        Rect start = Start(), end = End();
+        Assert.AreEqual(first.Width, start.Width, .1f);
+        Assert.AreEqual(last.Width, end.Width, .1f);
+        Assert.IsTrue(end.Y >= start.Bottom, "the whole end date is on a fresh line");
+        foreach (Rect date in new[] { start, end })
         {
-            Assert.AreEqual(360f - 64f, start.Right, 0.1f);
-            Assert.IsTrue(end.X >= toggle.Right - 0.1f, $"the end date stops at the toggle: {end.X} and {toggle.Right}");
-            Assert.IsTrue(end.Right <= start.X);
+            if (rightToLeft)
+            {
+                Assert.AreEqual(360f - 64f, date.Right, .1f);
+                Assert.IsTrue(date.X >= toggle.Right);
+            }
+            else
+            {
+                Assert.AreEqual(64f, date.X, .1f);
+                Assert.IsTrue(date.Right <= toggle.X);
+            }
         }
-        else
-        {
-            Assert.AreEqual(64f, start.X, 0.1f);
-            Assert.IsTrue(end.Right <= toggle.X + 0.1f, $"the end date stops at the toggle: {end.Right} and {toggle.X}");
-            Assert.IsTrue(end.X >= start.Right);
-        }
+        Assert.IsTrue(end.Bottom <= UITest.BoundsOf(ui.FindByTestId("date-weekdays")).Y);
+        ui.Window.Resize(new Size(600, 568), 1);
+        ui.RunUntilIdle();
+        Assert.AreEqual(first, Start());
+        Assert.AreEqual(last, End());
     }
 
     [TestMethod]

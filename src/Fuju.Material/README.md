@@ -231,7 +231,8 @@ particular to Fuju.Material.
 A date picker uses seven 48-pixel targets with 12 pixels of padding on each side at its preferred
 width of 360. If constrained more tightly, both pickers divide the available width between the
 seven columns and keep the 48-pixel row height. Day circles shrink only when a column is narrower
-than 40. Resizing during a month change keeps the destination month and keyboard focus.
+than 40. Resizing during a month change keeps the destination month and keyboard focus. In a range
+headline, the end date moves to a second line if the two dates would crowd the mode switch.
 
 Modal surfaces follow their opening control. When shown through a window alone, they use its focused control,
 then its last focused control or page root.

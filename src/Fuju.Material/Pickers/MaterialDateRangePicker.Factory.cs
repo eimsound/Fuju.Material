@@ -54,9 +54,9 @@ public static class MaterialDateRangePicker
         // bottom 12): the start, "-" and the end, 4 apart; RangeSelectionHeaderHeadlineFont (TitleLarge); a polite live
         // region described with both dates in full.
         Node headline = new MaterialDateRangeHeadline(
-                Text(Start).TextStyle(MaterialTypography.TitleLarge).AccessibilityHidden().TestId("range-headline-start"),
+                Text(Start).Wrap().TextStyle(MaterialTypography.TitleLarge).AccessibilityHidden().TestId("range-headline-start"),
                 Text("-").TextStyle(MaterialTypography.TitleLarge).AccessibilityHidden(),
-                Text(End).TextStyle(MaterialTypography.TitleLarge).AccessibilityHidden().TestId("range-headline-end"))
+                Text(End).Wrap().TextStyle(MaterialTypography.TitleLarge).AccessibilityHidden().TestId("range-headline-end"))
             .Foreground(MaterialColors.OnSurfaceVariant)
             .LiveRegion()
             .AccessibleName(() =>
@@ -104,44 +104,44 @@ public static class MaterialDateRangePicker
     }
 }
 
-/// <summary>
-/// The range headline's row: each text is offered the width the ones before it left, so a headline too long for the
-/// header wraps its last text and never reaches the mode toggle. Source: DateRangePickerDefaults.DateRangePickerHeadline,
-/// a Row centred vertically and spaced by 4, inside DateEntryContainer's weighted box.
-/// </summary>
+/// <summary>The two dates and their separator beside the range picker's mode toggle.</summary>
 internal sealed class MaterialDateRangeHeadline : Layout
 {
+    // Source: DateRangePicker.kt, DateRangePickerDefaults.DateRangePickerHeadline, a centred row spaced by 4.
     private const float Spacing = 4;
 
-    public MaterialDateRangeHeadline(params Node[] texts)
+    public MaterialDateRangeHeadline(Node start, Node separator, Node end)
     {
-        foreach (Node text in texts)
-        {
-            AddChild(text);
-        }
+        AddChild(start);
+        AddChild(separator);
+        AddChild(end);
     }
 
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        float remaining = constraints.MaxWidth;
-        float used = 0, height = 0;
-        Span<float> heights = stackalloc float[children.Count];
-        Span<float> starts = stackalloc float[children.Count];
-        for (int i = 0; i < children.Count; i++)
+        // Ours: a long localised end date can otherwise draw across the edit button in the
+        // few pixels left after the start. Measure each once, giving the end a whole line if needed.
+        var loose = new Constraints(0, constraints.MaxWidth, 0, float.PositiveInfinity);
+        Size separator = children[1].Measure(loose);
+        float gap = Math.Min(Spacing, Math.Max(0, constraints.MaxWidth - separator.Width));
+        float reserved = gap + separator.Width;
+        Size start = children[0].Measure(new Constraints(0, Math.Max(0, constraints.MaxWidth - reserved), 0, float.PositiveInfinity));
+        Size end = children[2].Measure(loose);
+        float first = start.Width + reserved;
+        float total = first + Spacing + end.Width;
+        bool stacked = total > constraints.MaxWidth;
+        float line = Math.Max(start.Height, separator.Height);
+        if (!stacked)
+            line = Math.Max(line, end.Height);
+        children[0].Place(0, (line - start.Height) / 2);
+        children[1].Place(start.Width + gap, (line - separator.Height) / 2);
+        if (stacked)
         {
-            Size size = children[i].Measure(new Constraints(0, MathF.Max(0, remaining), 0, float.PositiveInfinity));
-            starts[i] = used;
-            heights[i] = size.Height;
-            height = MathF.Max(height, size.Height);
-            used += size.Width + Spacing;
-            remaining -= size.Width + Spacing;
+            children[2].Place(0, line);
+            return new Size(Math.Max(first, end.Width), line + end.Height);
         }
-        for (int i = 0; i < children.Count; i++)
-        {
-            children[i].Place(starts[i], (height - heights[i]) / 2);
-        }
-        float width = MathF.Max(0, used - Spacing);
-        return new Size(float.IsFinite(constraints.MaxWidth) ? MathF.Min(width, constraints.MaxWidth) : width, height);
+        children[2].Place(first + Spacing, (line - end.Height) / 2);
+        return new Size(total, line);
     }
 }
 
