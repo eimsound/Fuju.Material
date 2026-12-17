@@ -229,23 +229,40 @@ public static partial class MaterialUI
         MaterialDivider.Vertical(thickness, topInset, bottomInset);
 
     /// <summary>
+    /// A full-width bottom bar with configurable spacing, logical padding, height and colours. Its actions remain
+    /// reachable by scrolling sideways when they do not fit. Fixed spacing applies to
+    /// <see cref="MaterialDockedToolbarArrangement.Fixed"/>. The container's paired content role is used by default.
+    /// </summary>
+    public static Node FlexibleBottomAppBar(
+        Node[] actions,
+        MaterialDockedToolbarArrangement arrangement = MaterialDockedToolbarArrangement.SpaceBetween,
+        MaterialBottomAppBarScrollBehavior? scrollBehavior = null,
+        float expandedHeight = MaterialDockedToolbar.Height,
+        Insets? contentPadding = null,
+        float fixedSpacing = MaterialDockedToolbar.FixedSpacing,
+        ColorToken? containerColor = null,
+        ColorToken? contentColor = null) =>
+        MaterialDockedToolbar.Create(actions, arrangement, scrollBehavior, expandedHeight, contentPadding,
+            fixedSpacing, containerColor, contentColor);
+
+    /// <summary>
     /// A docked toolbar: a full-width bar 64 high with its actions spaced between its padded ends. Actions that do not
     /// fit scroll sideways.
     /// </summary>
     public static Node DockedToolbar(params Node[] actions) =>
-        MaterialDockedToolbar.Standard(MaterialDockedToolbarArrangement.SpaceBetween, actions);
+        FlexibleBottomAppBar(actions, MaterialDockedToolbarArrangement.SpaceBetween);
 
     /// <summary>A docked toolbar with its actions arranged as <paramref name="arrangement"/> says.</summary>
     public static Node DockedToolbar(MaterialDockedToolbarArrangement arrangement, params Node[] actions) =>
-        MaterialDockedToolbar.Standard(arrangement, actions);
+        FlexibleBottomAppBar(actions, arrangement);
 
     /// <summary>A docked toolbar in the vibrant colours: a primary container.</summary>
     public static Node VibrantDockedToolbar(params Node[] actions) =>
-        MaterialDockedToolbar.Vibrant(MaterialDockedToolbarArrangement.SpaceBetween, actions);
+        FlexibleBottomAppBar(actions, MaterialDockedToolbarArrangement.SpaceBetween, containerColor: MaterialColors.PrimaryContainer);
 
     /// <summary>A vibrant docked toolbar with its actions arranged as <paramref name="arrangement"/> says.</summary>
     public static Node VibrantDockedToolbar(MaterialDockedToolbarArrangement arrangement, params Node[] actions) =>
-        MaterialDockedToolbar.Vibrant(arrangement, actions);
+        FlexibleBottomAppBar(actions, arrangement, containerColor: MaterialColors.PrimaryContainer);
 
     /// <summary>
     /// A docked toolbar that <paramref name="scrollBehavior"/> slides away as the content it is bound to scrolls:
@@ -254,14 +271,14 @@ public static partial class MaterialUI
     public static Node DockedToolbar(Node[] actions, MaterialDockedToolbarArrangement arrangement, MaterialBottomAppBarScrollBehavior scrollBehavior)
     {
         ArgumentNullException.ThrowIfNull(scrollBehavior);
-        return MaterialDockedToolbar.Create(actions, arrangement, vibrant: false, scrollBehavior);
+        return FlexibleBottomAppBar(actions, arrangement, scrollBehavior);
     }
 
     /// <summary>A vibrant docked toolbar that <paramref name="scrollBehavior"/> slides away as the content it is bound to scrolls.</summary>
     public static Node VibrantDockedToolbar(Node[] actions, MaterialDockedToolbarArrangement arrangement, MaterialBottomAppBarScrollBehavior scrollBehavior)
     {
         ArgumentNullException.ThrowIfNull(scrollBehavior);
-        return MaterialDockedToolbar.Create(actions, arrangement, vibrant: true, scrollBehavior);
+        return FlexibleBottomAppBar(actions, arrangement, scrollBehavior, containerColor: MaterialColors.PrimaryContainer);
     }
 
     /// <summary>A horizontal floating toolbar: a pill at least 64 high with 8 of padding around its actions.</summary>

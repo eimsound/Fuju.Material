@@ -44,13 +44,14 @@ public sealed class MaterialDockedToolbarTests
     }
 
     [TestMethod]
-    public void DockedToolbarArrowsMirrorInRtlAndSkipDisabledActions()
+    public void DockedToolbarArrowsMirrorInRtlAndSkipHiddenAndDisabledActions()
     {
         int lastCalls = 0;
         Node first = MaterialUI.FilledButton("First", static () => { });
         Node disabled = MaterialUI.FilledButton("Disabled", static () => { }).Enabled(false);
         Node last = MaterialUI.FilledButton("Last", () => lastCalls++);
-        Node bar = MaterialUI.DockedToolbar(first, disabled, last);
+        Node hidden = MaterialUI.FilledButton("Hidden", static () => { }).Visible(false);
+        Node bar = MaterialUI.DockedToolbar(first, disabled, hidden, last);
         var toolbar = (ScrollViewNode)bar.Children[0];
         using var ui = UITest.Mount(() => Column(bar).Direction(LayoutDirection.RightToLeft), new Size(180, 80));
         ui.Press(Key.Tab);
@@ -126,6 +127,47 @@ public sealed class MaterialDockedToolbarTests
         c = UITest.BoundsOf(actions[2]);
         Assert.AreEqual(520f, all.Width, .01f);
         Assert.AreEqual(16f, all.Right - c.Right, .01f, "the actions follow the bar's new width");
+    }
+
+    [TestMethod]
+    public void FlexibleBottomBarCentresFixedGapsInsideLogicalPaddingAndScrollsItsFullHeight()
+    {
+        foreach (LayoutDirection direction in new[] { LayoutDirection.LeftToRight, LayoutDirection.RightToLeft })
+        {
+            var behavior = MaterialBottomAppBarScrollBehavior.ExitAlways();
+            Node first = Stack().Width(40).Height(24), last = Stack().Width(24).Height(24);
+            Node bar = MaterialUI.FlexibleBottomAppBar([first, last], MaterialDockedToolbarArrangement.Fixed,
+                scrollBehavior: behavior, expandedHeight: 88, contentPadding: new Insets(12, 8, 28, 16), fixedSpacing: 14);
+            var list = behavior.Bind(ScrollView(Stack().Height(700)));
+            using var ui = UITest.Mount(() => Column(list.Grow(), bar).AlignItems(Align.Stretch).Direction(direction),
+                new Size(300, 340));
+            Rect a = UITest.BoundsOf(first), b = UITest.BoundsOf(last);
+            bool rtl = direction == LayoutDirection.RightToLeft;
+            Assert.AreEqual(103, rtl ? 300 - a.Right : a.Left, .01f);
+            Assert.AreEqual(14, rtl ? a.Left - b.Right : b.Left - a.Right, .01f);
+            Assert.AreEqual(28, a.Top - UITest.BoundsOf(bar).Top, .01f);
+            Assert.AreEqual(-88, behavior.HeightOffsetLimit);
+            ui.Scroll(list, 0, 48);
+            Assert.AreEqual(40, UITest.BoundsOf(bar).Height, .01f);
+        }
+    }
+
+    [TestMethod]
+    public void FlexibleBottomBarPairsItsContainerWithContentAndHonoursAnExplicitOverride()
+    {
+        foreach (ColorToken? content in new ColorToken?[] { null, MaterialColors.Error })
+        {
+            Node icon = Icon(Glyphs.Add).Width(24).Height(24);
+            Node bar = MaterialUI.FlexibleBottomAppBar([icon], containerColor: MaterialColors.TertiaryContainer,
+                contentColor: content, expandedHeight: float.PositiveInfinity);
+            using var ui = UITest.Mount(() => Column(bar).Theme(MaterialTheme.Light), new Size(200, 100));
+            Assert.AreEqual(64, UITest.BoundsOf(bar).Height);
+            Rect bounds = UITest.BoundsOf(icon);
+            var pixels = ui.Capture();
+            Assert.IsTrue(Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.TertiaryContainer)), pixels[4, 4]) <= 2);
+            Pixel expected = Pixel.Of(MaterialTheme.Light.Get(content ?? MaterialColors.OnTertiaryContainer));
+            Assert.IsTrue(Pixel.Distance(expected, pixels[(int)bounds.X + 12, (int)bounds.Y + 12]) <= 2);
+        }
     }
 
     [TestMethod]

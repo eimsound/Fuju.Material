@@ -43,7 +43,7 @@ core's popups, menus and text-field frame use Material's presenters when `Materi
 
 | Area | `MaterialUI` factories |
 | --- | --- |
-| Actions | `FilledButton`, `ElevatedButton`, `FilledTonalButton`, `OutlinedButton`, `TextButton`, the `…ToggleButton` forms, `IconButton` and its filled/tonal/outlined forms, `ToggleIconButton`, `Fab`/`SmallFab`/`MediumFab`/`LargeFab`/`ExtendedFab`/`ShapedFab`, `FabMenu`, `ButtonGroup`, `ConnectedButtonGroup`, `SplitButton`, `FloatingToolbar`, `DockedToolbar` |
+| Actions | `FilledButton`, `ElevatedButton`, `FilledTonalButton`, `OutlinedButton`, `TextButton`, the `…ToggleButton` forms, `IconButton` and its filled/tonal/outlined forms, `ToggleIconButton`, `Fab`/`SmallFab`/`MediumFab`/`LargeFab`/`ExtendedFab`/`ShapedFab`, `FabMenu`, `ButtonGroup`, `ConnectedButtonGroup`, `SplitButton`, `FloatingToolbar`, `DockedToolbar`, `FlexibleBottomAppBar` |
 | Selection | `Checkbox`, `RadioButton`, `Switch`, `AssistChip`/`FilterChip`/`InputChip`/`SuggestionChip` and their elevated forms, `SingleChoiceSegmentedButton`, `MultiChoiceSegmentedButton`, `Slider`/`CenteredSlider`/`VerticalSlider`/`RangeSlider`, `ListItem`, `SelectableListItem`, `RadioListItem`, `ListGroup`, `ListHeading` |
 | Text and search | `FilledTextField`, `OutlinedTextField`, `FilledPasswordTextField`, `OutlinedPasswordTextField`, `ExposedDropdownMenu`, `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, `FullScreenSearch` |
 | Navigation and layout | `Scaffold`, `NavigationBar`, `ShortNavigationBar`, `NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `PermanentNavigationDrawer`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, `SmallAppBar`, `MediumAppBar`, `LargeAppBar`, `TwoRowsAppBar`, the flexible and search bars, `BottomAppBar`, `TabRow`, `HorizontalDivider`, `VerticalDivider` |
@@ -68,6 +68,11 @@ The Time Picker page demonstrates controlled 12 and 24 hour clock, input and scr
 commits its draft on confirmation or discards it on cancellation. The Date Picker page demonstrates single dates and ranges,
 localized text entry, docked and modal surfaces, and explicit commit/cancel. Loading Indicators demonstrates contained
 and uncontained shape morphing with determinate progress and reduced-motion-aware indeterminate animation.
+
+`FlexibleBottomAppBar` uses the same layout as `DockedToolbar`. Set `expandedHeight`, `contentPadding`
+and the container and content colour roles, or use `MaterialDockedToolbarArrangement.Fixed` with
+`fixedSpacing` to centre a group of actions. The default height is 64. The bar scrolls horizontally
+when its actions need more room, keeping the keyboard and touch targets reachable.
 
 `MaterialFloatingToolbar` names the Compose with-FAB overloads `HorizontalWithFab` and `VerticalWithFab`; Compose does
 not define a separate docked toolbar form. The FAB sits beside the toolbar surface in those variants.

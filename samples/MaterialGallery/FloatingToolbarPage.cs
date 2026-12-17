@@ -13,6 +13,7 @@ namespace MaterialGallery;
 sealed partial class FloatingToolbarPage : Component
 {
     [State] private partial bool Expanded { get; set; } = true;
+    [State] private partial string BarAction { get; set; } = "Choose an action";
     [State] private partial string LastAction { get; set; } = "Scroll the document to try the toolbar behavior.";
 
     protected override Node Build()
@@ -34,6 +35,20 @@ sealed partial class FloatingToolbarPage : Component
             Example("Docked standard toolbar", MaterialUI.DockedToolbar(
                 Enumerable.Range(1, 4).Select(i => MaterialUI.IconButton($"Action {i}", i == 1 ? Icons.Add : Icons.ContentCopy,
                     () => LastAction = $"Standard action {i}")).ToArray()).Width(360)),
+            Example("Flexible bottom app bar",
+                Column(
+                    MaterialUI.FlexibleBottomAppBar(
+                        [
+                            MaterialUI.IconButton("Undo", Icons.Undo, () => BarAction = "Undo"),
+                            MaterialUI.IconButton("Copy", Icons.ContentCopy, () => BarAction = "Copied"),
+                            MaterialUI.IconButton("Add", Icons.Add, () => BarAction = "Added item"),
+                            MaterialUI.IconButton("Archive", Icons.Archive, () => BarAction = "Archived"),
+                        ],
+                        MaterialDockedToolbarArrangement.Fixed, expandedHeight: 80, fixedSpacing: 16,
+                        contentPadding: new Insets(20, 8), containerColor: MaterialColors.TertiaryContainer),
+                    Text(() => BarAction).TextStyle(MaterialTypography.BodyMedium).Wrap())
+                    .Gap(12).AlignItems(Align.Stretch),
+                "Four actions sit 16 pixels apart in a taller bar. Scroll sideways if they do not fit."),
             Example("Docked vibrant toolbar (scroll to more actions)", MaterialUI.VibrantDockedToolbar(
                 Enumerable.Range(1, 8).Select(i => MaterialUI.IconButton($"Action {i}", i == 1 ? Icons.Add : Icons.ContentCopy,
                     () => LastAction = $"Vibrant action {i}")).ToArray()).Width(260)),
