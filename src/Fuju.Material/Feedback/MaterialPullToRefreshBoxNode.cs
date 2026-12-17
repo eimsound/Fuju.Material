@@ -1,11 +1,13 @@
 // Adapted from PullToRefresh.kt, Copyright 2023 The Android Open Source Project,
 // licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+using Fuju.Input;
 using static Fuju.UI;
 
 namespace Fuju.Material;
 
 /// <summary>
 /// A pull-to-refresh box. A downward pull at the top of its content requests a refresh on release.
+/// With touch or pen, the same drag can scroll the list to the top and pull the indicator.
 /// The caller owns the refreshing flag, so a toolbar action can start the same refresh.
 /// </summary>
 public sealed class MaterialPullToRefreshBoxNode : Layout
@@ -14,7 +16,9 @@ public sealed class MaterialPullToRefreshBoxNode : Layout
     private readonly Action _onRefresh;
     private Effect? _watch;
     private float _pulled;
-    private bool _dragging;
+    private Gesture _gesture;
+
+    private enum Gesture : byte { Idle, Pulling, Blocked }
 
     internal MaterialPullToRefreshBoxNode(Func<bool> isRefreshing, Action onRefresh, Node content,
         MaterialPullToRefreshState? state, Func<MaterialPullToRefreshState, Node>? indicator,
@@ -38,9 +42,9 @@ public sealed class MaterialPullToRefreshBoxNode : Layout
         AddChild(new IndicatorLayer(State, indicator ?? MaterialPullToRefreshDefaults.Indicator, maxDistance));
         if (enabled)
         {
-            // Source: PullToRefreshModifierNode.onPostScroll consumes downward motion left by the list.
-            // Ours: Fuju gives a finger's first drag to the inner scroller if it can move that way.
-            // Use the sheet's mouse slop to keep clicks on the content.
+            this.NestedScroll(new PullConnection(this));
+            // Ours: keep direct drags for a mouse or content without a scroller. Use the sheet's
+            // mouse slop so a small movement still clicks the item under the pointer.
             this.Draggable(Drag, threshold: 4, axis: Orientation.Vertical, direction: DragDirection.Forward);
         }
     }
@@ -61,8 +65,12 @@ public sealed class MaterialPullToRefreshBoxNode : Layout
         _watch = Effect.Start(() =>
         {
             bool refreshing = _isRefreshing();
-            if (refreshing)
-                _dragging = false;
+            if (refreshing && _gesture == Gesture.Pulling)
+            {
+                // Ours: a refresh from the toolbar ends this pull, even if it finishes before lift.
+                _gesture = Gesture.Blocked;
+                _pulled = 0;
+            }
             State.SetRefreshing(refreshing);
         });
     }
@@ -72,7 +80,8 @@ public sealed class MaterialPullToRefreshBoxNode : Layout
     {
         _watch?.Dispose();
         _watch = null;
-        _dragging = false;
+        _pulled = 0;
+        _gesture = Gesture.Idle;
         State.Detach();
     }
 
@@ -80,32 +89,71 @@ public sealed class MaterialPullToRefreshBoxNode : Layout
     {
         if (e.Phase == DragPhase.Started)
         {
-            _dragging = !State.IsAnimating && !State.IsRefreshing && IsEffectivelyEnabled &&
-                Content is not Scroller { ScrollOffset.Y: > 0 };
-            _pulled = 0;
+            // Ours: a mouse has no scroll pass to tell us how much the list used.
+            _gesture = Content is Scroller { ScrollOffset.Y: > 0 } || !CanPull ? Gesture.Blocked : Gesture.Pulling;
         }
-        if (!_dragging)
-            return;
+        if (e.Phase != DragPhase.Cancelled)
+            PullBy(e.Delta.Y);
+        if (e.Phase is DragPhase.Ended or DragPhase.Cancelled)
+            Release(e.Phase == DragPhase.Ended);
+    }
 
-        // Source: PullToRefresh.kt, consumeAvailableOffset, DragMultiplier and calculateVerticalOffset.
-        // Backtracking takes the pull away before the content can move.
-        _pulled = MathF.Max(0, _pulled + e.Delta.Y);
+    private bool CanPull => IsEffectivelyEnabled && !State.IsAnimating && !State.IsRefreshing;
+
+    // Source: PullToRefresh.kt, consumeAvailableOffset, DragMultiplier and calculateVerticalOffset.
+    // Count the full drag for consumption, applying resistance only to the visual distance.
+    private float PullBy(float delta)
+    {
+        if (_gesture == Gesture.Blocked || delta == 0 || !CanPull)
+            return 0;
+        float next = MathF.Max(0, _pulled + delta);
+        float used = next - _pulled;
+        if (used == 0)
+            return 0;
+
+        _gesture = Gesture.Pulling;
+        _pulled = next;
         float progress = _pulled * .5f / Threshold;
-        if (e.Phase is DragPhase.Started or DragPhase.Moved)
-        {
-            State.SnapTo(progress <= 1 ? progress : 1 + MaterialPullToRefreshDefaults.Tension(progress));
-            return;
-        }
+        State.SnapTo(progress <= 1 ? progress : 1 + MaterialPullToRefreshDefaults.Tension(progress));
+        return used;
+    }
+
+    private bool Release(bool commit)
+    {
+        float pulled = _pulled;
+        _pulled = 0;
+        _gesture = Gesture.Idle;
+        if (pulled == 0)
+            return false;
 
         // Source: PullToRefresh.kt, onRelease tests the adjusted distance strictly past the threshold.
-        _dragging = false;
-        if (e.Phase == DragPhase.Ended && progress > 1 && IsEffectivelyEnabled && !Reactive.Untracked(_isRefreshing))
+        if (commit && pulled * .5f > Threshold && IsEffectivelyEnabled && !Reactive.Untracked(_isRefreshing))
             _onRefresh();
-        if (!IsMounted)
-            return;
-        State.SetRefreshing(Reactive.Untracked(_isRefreshing));
-        if (!State.IsRefreshing)
-            State.AnimateToHidden();
+        if (IsMounted)
+        {
+            State.SetRefreshing(Reactive.Untracked(_isRefreshing));
+            if (!State.IsRefreshing)
+                State.AnimateToHidden();
+        }
+        return true;
+    }
+
+    // Source: PullToRefresh.kt, PullToRefreshModifierNode. Unwind a pull before the list moves,
+    // take a new one only at its top and never start a refresh from the list's inertia.
+    private sealed class PullConnection(MaterialPullToRefreshBoxNode box) : NestedScrollConnection
+    {
+        public override Point OnPreScroll(Point available, NestedScrollSource source) =>
+            source == NestedScrollSource.Drag && available.Y < 0 && box._pulled > 0
+                ? new Point(0, box.PullBy(available.Y)) : default;
+
+        public override Point OnPostScroll(Point consumed, Point available, NestedScrollSource source) =>
+            source == NestedScrollSource.Drag && available.Y > 0
+                ? new Point(0, box.PullBy(available.Y)) : default;
+
+        public override Point OnPreFling(Point available) =>
+            box.Release(commit: true) && available.Y > 0 ? new Point(0, available.Y) : default;
+
+        public override void OnCancel() => box.Release(commit: false);
     }
 
     /// <inheritdoc/>

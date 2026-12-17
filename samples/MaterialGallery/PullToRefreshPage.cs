@@ -35,7 +35,7 @@ sealed partial class PullToRefreshPage : Component, IAnimator
                     .TextStyle(MaterialTypography.BodyMedium).Color(MaterialColors.OnSurfaceVariant)
                     .TestId("refresh-status"))
                 .Gap(12).AlignItems(Align.Stretch),
-            "Pull down at the top of the inbox, then release. You can also use Refresh. Both actions update the same list."));
+            "Scroll down the inbox. In one swipe, pull back past the first message and release to refresh. You can also use Refresh."));
 
     private Node Messages() => Column(
         Dynamic(() =>

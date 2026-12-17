@@ -88,6 +88,72 @@ public sealed class MaterialPullToRefreshTests
     }
 
     [TestMethod]
+    public void OnePullCanReachTheTopAndRefreshOrReverseIntoTheList()
+    {
+        int requests = 0;
+        var list = ScrollView(Stack().Height(1000));
+        var box = MaterialUI.PullToRefreshBox(() => false, () => requests++, list);
+        var page = ScrollView(Column(box.Height(340), Stack().Height(700)).AlignItems(Align.Stretch));
+        using var ui = UITest.Mount(() => page, new Size(320, 400));
+        page.ScrollTo(0, 40);
+        list.ScrollTo(0, 60);
+        ui.RunUntilIdle();
+
+        ui.Window.TouchDown(new Point(80, 30));
+        ui.Window.TouchMove(new Point(80, 70));
+        ui.Window.TouchMove(new Point(80, 170));
+        Assert.AreEqual(0f, list.ScrollOffset.Y);
+        Assert.AreEqual(.5f, box.State.DistanceFraction, .001f, "only the 80 pixels left after scrolling count");
+        Assert.AreEqual(40f, page.ScrollOffset.Y);
+        ui.Window.TouchMove(new Point(80, 130));
+        Assert.AreEqual(.25f, box.State.DistanceFraction, .001f);
+        Assert.AreEqual(0f, list.ScrollOffset.Y, "a reversal hides the indicator before the list moves");
+        ui.Window.TouchMove(new Point(80, 65));
+        Assert.AreEqual(0f, box.State.DistanceFraction);
+        Assert.AreEqual(25f, list.ScrollOffset.Y);
+        ui.Window.TouchMove(new Point(80, 255));
+        Assert.IsGreaterThan(1f, box.State.DistanceFraction);
+        Assert.AreEqual(0, requests);
+        ui.Window.TouchUp(new Point(80, 255));
+        ui.RunUntilIdle();
+        Assert.AreEqual(1, requests);
+        Assert.AreEqual(40f, page.ScrollOffset.Y, "the outer page did not also take the pull");
+    }
+
+    [TestMethod]
+    public void ACancelledPenPullAndAListFlingThroughTheTopLeaveNoRefreshPending()
+    {
+        AppTheme.ReducesMotion = false;
+        int requests = 0;
+        var list = ScrollView(Stack().Height(1000));
+        var box = MaterialUI.PullToRefreshBox(() => false, () => requests++, list);
+        using var ui = UITest.Mount(() => box, new Size(320, 400));
+        list.ScrollTo(0, 40);
+        ui.RunUntilIdle();
+        void Pen(PointerEventKind kind, float y) =>
+            ui.Window.Pointer(new PointerEvent(kind, new Point(80, y), kind == PointerEventKind.Move ? PointerButton.None : PointerButton.Primary)
+                { PointerType = PointerType.Pen, PointerId = 5 });
+
+        Pen(PointerEventKind.Down, 40);
+        Pen(PointerEventKind.Move, 80);
+        Pen(PointerEventKind.Move, 270);
+        Assert.IsGreaterThan(1f, box.State.DistanceFraction);
+        Pen(PointerEventKind.Cancel, 270);
+        ui.RunAnimations();
+        Assert.AreEqual(0, requests);
+        Assert.AreEqual(0f, box.State.DistanceFraction);
+
+        list.ScrollTo(0, 120);
+        ui.RunUntilIdle();
+        ui.Swipe(list, 0, 80, steps: 3);
+        Assert.IsGreaterThan(0f, list.ScrollOffset.Y, "the finger lifted before reaching the top");
+        ui.RunAnimations();
+        Assert.AreEqual(0f, list.ScrollOffset.Y);
+        Assert.AreEqual(0f, box.State.DistanceFraction, "only a direct drag can pull the indicator");
+        Assert.AreEqual(0, requests);
+    }
+
+    [TestMethod]
     public void ASwipeRowListAndRefreshBoxEachTakeOnlyTheirOwnDrag()
     {
         var swipe = new MaterialSwipeToDismissBoxState();
@@ -302,8 +368,8 @@ public sealed class MaterialPullToRefreshTests
         Assert.AreEqual(1, box.State.DistanceFraction);
         busy.Value = false;
         ui.RunUntilIdle();
-        ui.Window.TouchMove(new Point(80, 310));
-        ui.Window.TouchUp(new Point(80, 310));
+        ui.Window.TouchMove(new Point(80, 420));
+        ui.Window.TouchUp(new Point(80, 420));
         ui.RunUntilIdle();
         Assert.AreEqual(0, requests);
         Assert.AreEqual(0, box.State.DistanceFraction);

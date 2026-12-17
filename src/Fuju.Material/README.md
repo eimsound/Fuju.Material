@@ -158,10 +158,11 @@ See the [palette and virtual list](https://github.com/eimsound/Fuju.Material/blo
 
 ## Pull to refresh
 
-Wrap the list in `PullToRefreshBox`. Pull down from the top and release past the threshold to request a
-refresh. The application owns the busy flag. Set it when loading starts and clear it when the operation
-completes, including on failure. A button can use the same action so keyboard and assistive technology
-users can also refresh.
+Wrap the list in `PullToRefreshBox`. Pull down until the list reaches the top, keep pulling past the
+threshold and release to request a refresh. Moving back up hides the indicator before scrolling the list.
+The application owns the busy flag. Set it when loading starts and clear it when the operation completes,
+including on failure. A button can use the same action so keyboard and assistive technology users can
+also refresh.
 
 ```csharp
 var refreshing = new Signal<bool>(false);
@@ -323,10 +324,9 @@ Button groups lay the supplied actions out inline;
 A segmented button row keeps equal widths when space is tight. Each segment ellipsises its label on
 one line and keeps the full accessible name.
 
-A pull to refresh starts with a downward drag at the top of a list. Fuju chooses the drag target
-when the gesture starts. A finger scrolling back to the top needs a new pull there. Compose can hand
-off the remaining movement during a gesture through nested scrolling. A mouse or pen can also pull.
-The wheel scrolls the list without requesting a refresh.
+Pull to refresh shares a touch or pen drag with the list. Only the distance pulled past the top counts.
+A mouse can pull from the top or over content without a scroller. The wheel and list inertia never
+request a refresh.
 
 The visual scrollbar is a separate drawing layer over a Fuju scroller. It leaves the scroller's own
 bar settings alone. When the track is just long enough to fit the minimum thumb, the minimum takes

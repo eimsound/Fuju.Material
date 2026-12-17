@@ -52,8 +52,9 @@ pointer and keyboard input to the scroller.
 ## Pull to refresh
 
 Wrap a list in [`MaterialUI.PullToRefreshBox`](src/Fuju.Material/README.md#pull-to-refresh) to request an
-update when the user pulls down at the top. The [inbox example](samples/MaterialGallery/PullToRefreshPage.cs)
-shows the classic and Expressive indicators and a Refresh button that shares the same state.
+update. A single swipe can bring the list back to the top and pull the indicator into view.
+The [inbox example](samples/MaterialGallery/PullToRefreshPage.cs) shows the classic and Expressive
+indicators and a Refresh button that shares the same state.
 
 ## Localisation
 
