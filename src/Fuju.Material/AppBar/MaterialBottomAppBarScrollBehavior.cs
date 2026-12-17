@@ -10,15 +10,12 @@ namespace Fuju.Material;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Compose's behaviour is a <c>NestedScrollConnection</c> whose <c>onPostScroll</c> moves the bar by what the content
-/// consumed and consumes nothing itself. Fuju has no such connection, so the behaviour follows the bound scroller's
-/// offset, which is what the content consumed: a wheel, a trackpad, a touch drag, a key and the scroll bar all move the
-/// bar, and so does a scroll the application makes.
+/// The bar follows the movement the content consumed, including nested touch and pen drags.
+/// The bar settles when the drag and its inertia end. Wheel, keyboard, scrollbar and
+/// programmatic changes settle after a pause of 100 ms.
 /// </para>
 /// <para>
-/// Ours: Fuju reports neither the end of a scroll nor its velocity, so a bar left partly out settles 100 ms after the
-/// content last moved, and a fling's left-over velocity is not carried into the bar. Fuju has no signal that a screen
-/// reader is running, so the behaviour is not switched off for one as Compose switches it off under touch exploration.
+/// Ours: the behaviour cannot detect touch exploration. The application can omit it when appropriate.
 /// </para>
 /// </remarks>
 public sealed class MaterialBottomAppBarScrollBehavior
@@ -75,13 +72,8 @@ public sealed class MaterialBottomAppBarScrollBehavior
             Binding<float>.Start(this, () => state.Offset, static (node, _) => ((BarHost)node).InvalidateLayout());
             // Source: AppBar.kt, BottomAppBarLayout, appBarDragModifier: a vertical drag on the bar moves it,
             // `heightOffset -= delta`, and it settles when the drag stops.
-            this.Draggable(e =>
-            {
-                if (e.Phase == DragPhase.Moved)
-                    _state.DragBy(-e.Delta.Y, WindowHost?.Clock);
-                else if (e.Phase is DragPhase.Ended or DragPhase.Cancelled)
-                    _state.DragEnded(WindowHost?.Clock);
-            }, ExitAlwaysScrollState.DragThreshold, systemMultiple: 1);
+            this.Draggable(e => _state.Drag(e, WindowHost?.Clock, horizontal: false, reverse: true),
+                ExitAlwaysScrollState.DragThreshold, systemMultiple: 1, axis: Orientation.Vertical);
         }
 
         // Source: AppBar.kt, BottomAppBarLayout: `heightOffsetLimit = -placeable.height`, the layout's height is

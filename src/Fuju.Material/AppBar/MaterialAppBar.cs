@@ -329,13 +329,7 @@ public static class MaterialAppBar
         {
             // Source: AppBar.kt, appBarDragModifier: a bar whose behaviour is not pinned is resized by a vertical drag
             // on it and settles when the drag stops.
-            root.Draggable(e =>
-            {
-                if (e.Phase == DragPhase.Moved)
-                    behavior.DragBy(e.Delta.Y, root.WindowHost?.Clock);
-                else if (e.Phase is DragPhase.Ended or DragPhase.Cancelled)
-                    behavior.DragEnded(root.WindowHost?.Clock);
-            }, DragThreshold);
+            root.Draggable(e => behavior.Drag(e, root.WindowHost?.Clock), DragThreshold, axis: Orientation.Vertical);
         }
 
         // Source: AppBar.kt, TopAppBarDefaults.topAppBarColors: AppBarTokens.ContainerColor is Surface.

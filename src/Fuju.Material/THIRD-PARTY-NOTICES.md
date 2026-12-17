@@ -15,6 +15,16 @@ focus ring in this package are transcribed from the Compose Material 3 design-to
 interaction adapt `Menu.kt`, `ExposedDropdownMenu.kt` and `ExposedDropdownMenuSamples.kt`, copyright
 The Android Open Source Project, licensed under the Apache License 2.0.
 
+## Scrolling and motion
+
+The scroll connections, gesture handling and settling logic adapt Compose Material 3 1.5.0
+(`AppBar.kt`, `FloatingToolbar.kt`, `PullToRefresh.kt`, `BottomSheet.kt` and `SheetDefaults.kt`)
+and [Compose Foundation](https://github.com/androidx/androidx/tree/androidx-main/compose/foundation) 1.12.0
+(`AnchoredDraggable.kt`). The app bar decay adapts `FlingCalculator.kt` and `SplineBasedDecay.kt`
+from [Compose Animation](https://github.com/androidx/androidx/tree/androidx-main/compose/animation) 1.12.0.
+The C# implementation works in logical pixels and evaluates the spline directly using Fuju's easing.
+Copyright The Android Open Source Project, licensed under the Apache License 2.0.
+
 ## Localised control text
 
 The tables in `Localization/Strings` adapt AndroidX Compose Material 3 1.5.0 (`material3-android`) and

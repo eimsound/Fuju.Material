@@ -580,6 +580,32 @@ public sealed class MaterialFloatingToolbarTests
     }
 
     [TestMethod]
+    public void ExpansionCountsAnInnerListAndItsParentOnceEach()
+    {
+        var expanded = new Signal<bool>(true);
+        MaterialFloatingToolbarNode toolbar = MaterialUI.FloatingToolbar(() => expanded.Value, value => expanded.Value = value,
+            "More", Glyphs.Add, Glyphs.Close, vertical: true, vibrant: false,
+            after => MaterialUI.IconButton("First", Glyphs.Add, after));
+        var inner = ScrollView(Stack().Height(230)).Height(200);
+        var page = ScrollView(Column(inner, Stack().Height(500)).AlignItems(Align.Stretch));
+        toolbar.BindScrollHost(page);
+        using var ui = UITest.Mount(() => Row(page.Width(200).Height(220), toolbar).Gap(8), new Size(400, 260));
+        ui.Window.TouchDown(new Point(120, 160));
+        ui.Window.TouchMove(new Point(120, 125));
+        ui.RunUntilIdle();
+        Assert.AreEqual(30f, inner.ScrollOffset.Y);
+        Assert.AreEqual(5f, page.ScrollOffset.Y);
+        Assert.IsTrue(toolbar.IsExpanded, "the five pixels in the page count once");
+        ui.Window.TouchMove(new Point(120, 120));
+        ui.RunUntilIdle();
+        Assert.IsFalse(toolbar.IsExpanded, "the combined distance has reached forty");
+        ui.Window.TouchMove(new Point(120, 160));
+        ui.Window.TouchUp(new Point(120, 160));
+        ui.RunAnimations();
+        Assert.IsTrue(toolbar.IsExpanded);
+    }
+
+    [TestMethod]
     public void ABoundToolbarCollapsesAndExpandsAfterFortyOfScrollFromTheFurthestPoint()
     {
         var expanded = new Signal<bool>(true);

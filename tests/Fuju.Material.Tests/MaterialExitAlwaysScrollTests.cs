@@ -71,6 +71,69 @@ public sealed class MaterialExitAlwaysScrollTests
     }
 
     [TestMethod]
+    public void ABottomBarWaitsForTheFingerEvenWhenTheListStopsMoving()
+    {
+        var behavior = MaterialBottomAppBarScrollBehavior.ExitAlways();
+        ScrollViewNode list = behavior.Bind(Lines());
+        Node bar = MaterialUI.BottomAppBar(null, [MaterialUI.IconButton("Only", Glyphs.Add, static () => { })], behavior);
+        using var ui = UITest.Mount(() => Column(list.Grow(), bar).AlignItems(Align.Stretch), new Size(360, 400));
+
+        ui.Window.TouchDown(new Point(120, 210));
+        ui.Window.TouchMove(new Point(120, 180));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+        Assert.AreEqual(30f, list.ScrollOffset.Y);
+        Assert.AreEqual(-30f, behavior.HeightOffset, .01f, "a pause in a drag is not the end of a wheel gesture");
+        ui.Window.TouchMove(new Point(120, 155));
+        ui.RunUntilIdle();
+        Assert.AreEqual(-55f, behavior.HeightOffset, .01f, "count what the list used once");
+        ui.Window.TouchUp(new Point(120, 155));
+        ui.RunAnimations();
+        Assert.AreEqual(1f, behavior.CollapsedFraction);
+    }
+
+    [TestMethod]
+    public void ADownwardFlickOnTheBarCarriesItOutEvenShortOfHalfWay()
+    {
+        AppTheme.ReducesMotion = false;
+        var behavior = MaterialBottomAppBarScrollBehavior.ExitAlways();
+        Node bar = MaterialUI.BottomAppBar(null, [MaterialUI.IconButton("Only", Glyphs.Add, static () => { })], behavior);
+        using var ui = UITest.Mount(() => Column(behavior.Bind(Lines()).Grow(), bar).AlignItems(Align.Stretch),
+            new Size(360, 400));
+        var start = new Point(190, 335);
+        ui.Window.Down(start);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.Window.Move(start.Offset(0, 12));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.Window.Move(start.Offset(0, 30));
+        Assert.IsTrue(behavior.CollapsedFraction is > 0 and < .5f);
+        ui.Window.Up(start.Offset(0, 30));
+        ui.RunAnimations();
+        Assert.AreEqual(1f, behavior.CollapsedFraction);
+        Assert.AreEqual(0f, behavior.ContentOffset);
+    }
+
+    [TestMethod]
+    public void AToolbarTracksNestedContentUntilTheFingerLifts()
+    {
+        var behavior = MaterialFloatingToolbarScrollBehavior.ExitAlways(MaterialFloatingToolbarExitDirection.Top);
+        var inner = Lines().Height(220);
+        var outer = behavior.Bind(ScrollView(Column(inner, Stack().Height(600)).AlignItems(Align.Stretch)));
+        Node toolbar = MaterialUI.HorizontalFloatingToolbar(static () => true,
+            [MaterialUI.IconButton("Only", Glyphs.Add, static () => { })], scrollBehavior: behavior);
+        using var ui = UITest.Mount(() => Stack(outer.Width(320).Height(330), toolbar), new Size(320, 330));
+        ui.Window.TouchDown(new Point(150, 120));
+        ui.Window.TouchMove(new Point(150, 98));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+        Assert.AreEqual(22f, inner.ScrollOffset.Y);
+        Assert.AreEqual(0f, outer.ScrollOffset.Y);
+        Assert.AreEqual(-22f, behavior.Offset, .01f, "onPostScroll sees the movement inside the child");
+        ui.Window.TouchUp(new Point(150, 98));
+        ui.RunAnimations();
+        Assert.AreEqual(0f, behavior.Offset);
+    }
+
+    [TestMethod]
     public void ABottomBarLeftPartlyOutSettlesOnTheNearerEndOnceTheContentStops()
     {
         foreach ((float scrolled, float settled) in new[] { (20f, 0f), (50f, 1f) })

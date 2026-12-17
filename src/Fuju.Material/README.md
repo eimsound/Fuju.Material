@@ -141,6 +141,25 @@ A trailing icon replaces the clear button. A leading icon replaces the collapsed
 Give `TopSearchBar` or `SearchAppBar` a `scrollBehavior` and use its `Bind` on the page's scroller
 to change the bar and field colours together. See the [search examples](https://github.com/eimsound/Fuju.Material/blob/main/samples/MaterialGallery/SearchPage.cs).
 
+## Sharing a drag with the app bar
+
+Bind the behaviour to the scroller that owns the rows. Wrap that scroller in a refresh box if the
+list can reload. With `ExitUntilCollapsed`, one downward drag can reach the first row, expand the
+title and pull the indicator. `EnterAlways` brings the bar back as soon as the drag changes direction.
+`Pinned` keeps its height and changes the surface colour as the content moves beneath it.
+
+```csharp
+var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
+var title = MaterialUI.MediumFlexibleAppBar(UI.Text("Inbox"), scrollBehavior: behavior);
+var items = new[] { "Design review", "Release notes", "Invitations" };
+var list = behavior.Bind(UI.List(() => items, item => item, item => MaterialUI.ListItem(UI.Text(item))));
+var page = UI.Column(title, list.Grow()).AlignItems(Align.Stretch);
+```
+
+The [build history example](https://github.com/eimsound/Fuju.Material/blob/main/samples/MaterialGallery/PullToRefreshPage.cs)
+adds a refresh action and a virtual list. A bottom bar or floating toolbar can bind to the same
+scroller to follow the distance the content actually travels.
+
 ## Scrollbars
 
 To show a position cue over a scroll view or a virtual list, put the bar after the scroller in a
@@ -323,6 +342,12 @@ Button groups lay the supplied actions out inline;
 
 A segmented button row keeps equal widths when space is tight. Each segment ellipsises its label on
 one line and keeps the full accessible name.
+
+App bars, search bars and floating toolbars follow nested touch and pen scrolling. A partly hidden bar
+uses any remaining release speed before it snaps. Fuju reports the velocity synchronously, so a bar
+that starts coasting takes that axis for the rest of the fling. The decay evaluates the Android cubic
+directly. Wheel input has no remaining delta to pass along when the list reaches the top. Another notch
+then expands an `ExitUntilCollapsed` bar. Unphased input settles after a 100 ms pause.
 
 Pull to refresh shares a touch or pen drag with the list. Only the distance pulled past the top counts.
 A mouse can pull from the top or over content without a scroller. The wheel and list inertia never

@@ -31,15 +31,12 @@ public enum MaterialFloatingToolbarExitDirection : byte
 /// Whatever the direction, it is the content's vertical scrolling that moves it.
 /// </para>
 /// <para>
-/// Compose's behaviour is a <c>NestedScrollConnection</c> whose <c>onPostScroll</c> moves the toolbar by what the
-/// content consumed and consumes nothing itself. Fuju has no such connection, so the behaviour follows the bound
-/// scroller's offset, which is what the content consumed: a wheel, a trackpad, a touch drag, a key and the scroll bar
-/// all move the toolbar, and so does a scroll the application makes.
+/// The toolbar follows the movement the content consumed, including nested touch and pen drags.
+/// The toolbar settles when the drag and its inertia end. Wheel, keyboard, scrollbar and
+/// programmatic changes settle after a pause of 100 ms.
 /// </para>
 /// <para>
-/// Ours: Fuju reports neither the end of a scroll nor its velocity, so a toolbar left partly out settles 100 ms after
-/// the content last moved, and a fling's left-over velocity is not carried into it. Fuju has no signal that a screen
-/// reader is running, so the behaviour is not switched off for one as Compose switches it off under touch exploration.
+/// Ours: the behaviour cannot detect touch exploration. The application can omit it when appropriate.
 /// </para>
 /// </remarks>
 public sealed class MaterialFloatingToolbarScrollBehavior
@@ -120,19 +117,9 @@ public sealed class MaterialFloatingToolbarScrollBehavior
         // stops.
         owner.Draggable(e =>
         {
-            if (e.Phase == DragPhase.Moved)
-            {
-                float delta = IsHorizontal ? e.Delta.X : e.Delta.Y;
-                if (IsHorizontal && owner.IsRightToLeft)
-                    delta = -delta;
-                bool toward = ExitDirection is MaterialFloatingToolbarExitDirection.Start or MaterialFloatingToolbarExitDirection.Top;
-                _state.DragBy(toward ? delta : -delta, owner.WindowHost?.Clock);
-            }
-            else if (e.Phase is DragPhase.Ended or DragPhase.Cancelled)
-            {
-                _state.DragEnded(owner.WindowHost?.Clock);
-            }
-        }, ExitAlwaysScrollState.DragThreshold, systemMultiple: 1);
+            bool reverse = ExitDirection is MaterialFloatingToolbarExitDirection.Bottom or MaterialFloatingToolbarExitDirection.End;
+            _state.Drag(e, owner.WindowHost?.Clock, IsHorizontal, reverse ^ (IsHorizontal && owner.IsRightToLeft));
+        }, ExitAlwaysScrollState.DragThreshold, systemMultiple: 1, axis: IsHorizontal ? Orientation.Horizontal : Orientation.Vertical);
     }
 
     // Source: FloatingToolbar.kt, floatingScrollBehaviorModifier, onGloballyPositioned: the limit is the toolbar's

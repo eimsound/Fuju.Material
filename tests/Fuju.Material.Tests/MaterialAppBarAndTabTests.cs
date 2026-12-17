@@ -116,6 +116,33 @@ public sealed class MaterialAppBarAndTabTests
     }
 
     [TestMethod]
+    public void ADragCollapsesTheHeaderFirstAndReturnsWhatTheListLeavesAtTheTop()
+    {
+        var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
+        (Node bar, ScrollViewNode scroll) = BarOverList(null,
+            b => MaterialUI.MediumFlexibleAppBar(Text("Library"), scrollBehavior: b), behavior, out Func<Node> build);
+        using UITest ui = UITest.Mount(build, new Size(360, 360));
+        ui.Window.TouchDown(new Point(120, 270));
+        ui.Window.TouchMove(new Point(120, 246));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+        Assert.AreEqual(88f, UITest.BoundsOf(bar).Height, .5f, "holding the drag cannot trigger the wheel settle timer");
+        Assert.AreEqual(0f, scroll.ScrollOffset.Y);
+        ui.Window.TouchMove(new Point(120, 222));
+        ui.Window.TouchMove(new Point(120, 152));
+        Assert.AreEqual(-48f, behavior.HeightOffset);
+        Assert.AreEqual(70f, scroll.ScrollOffset.Y);
+        ui.Window.TouchMove(new Point(120, 192));
+        Assert.AreEqual(-48f, behavior.HeightOffset);
+        ui.Window.TouchMove(new Point(120, 254));
+        Assert.AreEqual(0f, scroll.ScrollOffset.Y);
+        Assert.AreEqual(-16f, behavior.HeightOffset, "the last 32 pixels of this move expand the header");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(200));
+        ui.Window.TouchUp(new Point(120, 254));
+        ui.RunAnimations();
+        Assert.AreEqual(0f, behavior.HeightOffset);
+    }
+
+    [TestMethod]
     public void ABarLeftPartlyCollapsedSettlesToTheNearerEndOnceScrollingStops()
     {
         foreach ((float scrolled, float settled) in new[] { (10f, 0f), (40f, 1f) })
@@ -133,6 +160,99 @@ public sealed class MaterialAppBarAndTabTests
                 $"a bar {scrolled} dp into its 48 settles as settleAppBar does, below or above one half");
             Assert.AreEqual(settled == 0 ? 112f : 64f, UITest.BoundsOf(bar).Height, 0.5f);
         }
+    }
+
+    [TestMethod]
+    public void EnterAlwaysTakesTheFirstReversedMoveEvenInTheMiddleOfAList()
+    {
+        var behavior = MaterialAppBarScrollBehavior.EnterAlways();
+        (_, ScrollViewNode scroll) = BarOverList(null, b => MaterialUI.SmallAppBar(Text("Inbox"), scrollBehavior: b),
+            behavior, out Func<Node> build);
+        using var ui = UITest.Mount(build, new Size(360, 360));
+        ui.Window.TouchDown(new Point(120, 260));
+        ui.Window.TouchMove(new Point(120, 196));
+        ui.Window.TouchMove(new Point(120, 146));
+        ui.Window.TouchMove(new Point(120, 186));
+        Assert.AreEqual(-24f, behavior.HeightOffset);
+        Assert.AreEqual(50f, scroll.ScrollOffset.Y, "the content has yet to turn");
+        ui.Window.TouchCancel(new Point(120, 186));
+        ui.RunAnimations();
+        Assert.AreEqual(0f, behavior.HeightOffset);
+    }
+
+    [TestMethod]
+    public void AContinuousDragReturnsTheVirtualListThenTheTitleThenPullsToRefresh()
+    {
+        int requests = 0;
+        int[] rows = Enumerable.Range(0, 40).ToArray();
+        var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
+        ListNode list = behavior.Bind(List(() => rows, static i => i, static _ => Stack().Height(40)));
+        var box = MaterialUI.PullToRefreshBox(() => false, () => requests++, list);
+        Node bar = MaterialUI.MediumFlexibleAppBar(Text("Inbox"), scrollBehavior: behavior);
+        using var ui = UITest.Mount(() => Column(bar, box.Grow()).AlignItems(Align.Stretch), new Size(340, 520));
+
+        ui.Window.TouchDown(new Point(120, 240));
+        ui.Window.TouchMove(new Point(120, 192));
+        ui.Window.TouchMove(new Point(120, 132));
+        ui.RunUntilIdle();
+        Assert.AreEqual(-48f, behavior.HeightOffset);
+        Assert.AreEqual(-60f, behavior.ContentOffset);
+        ui.Window.TouchMove(new Point(120, 152));
+        ui.Window.TouchMove(new Point(120, 320));
+        ui.RunUntilIdle();
+        Assert.AreEqual(0f, list.ScrollOffset.Y);
+        Assert.AreEqual(0f, behavior.ContentOffset);
+        Assert.AreEqual(0f, behavior.HeightOffset);
+        Assert.AreEqual(.5f, box.State.DistanceFraction, .001f, "188 pixels pay back 60 of list and 48 of bar first");
+        ui.Window.TouchMove(new Point(120, 408));
+        Assert.IsGreaterThan(1f, box.State.DistanceFraction);
+        Assert.AreEqual(0, requests);
+        ui.Window.TouchUp(new Point(120, 408));
+        ui.RunAnimations();
+        Assert.AreEqual(1, requests);
+        Assert.AreEqual(0f, box.State.DistanceFraction);
+        Assert.IsFalse(ui.Window.FramePending);
+    }
+
+    [TestMethod]
+    public void ChangingDirectionUnderACollapsingHeaderAllocatesNothingWhenWarm()
+    {
+        var behavior = MaterialAppBarScrollBehavior.EnterAlways();
+        var list = behavior.Bind(ScrollView(Stack().Height(900)));
+        Node bar = MaterialUI.SmallAppBar(Text("Inbox"), scrollBehavior: behavior);
+        using var ui = UITest.Mount(() => Column(bar, list.Grow()).AlignItems(Align.Stretch), new Size(320, 400));
+        ui.Window.TouchDown(new Point(100, 200));
+        ui.Window.TouchMove(new Point(100, 170));
+        ui.RunUntilIdle();
+        Allocations.AssertNone(8, _ =>
+        {
+            ui.Window.TouchMove(new Point(100, 160));
+            ui.Window.TouchMove(new Point(100, 170));
+            ui.RunUntilIdle();
+        }, "nested app bar drag");
+        Assert.AreEqual(-30f, behavior.HeightOffset);
+        ui.Window.TouchCancel(new Point(100, 170));
+        ui.RunAnimations();
+        Assert.AreEqual(0f, behavior.HeightOffset);
+    }
+
+    [TestMethod]
+    public void ABarOverShortContentUsesTheSpeedTheListCannotTake()
+    {
+        var behavior = MaterialAppBarScrollBehavior.EnterAlways();
+        var list = behavior.Bind(ScrollView(Stack().Height(30)));
+        Node bar = MaterialUI.SmallAppBar(Text("Inbox"), scrollBehavior: behavior);
+        using var ui = UITest.Mount(() => Column(bar, list.Grow()).AlignItems(Align.Stretch), new Size(320, 400));
+        ui.Window.TouchDown(new Point(100, 190));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.Window.TouchMove(new Point(100, 172));
+        ui.Window.TouchUp(new Point(100, 172));
+        Assert.AreEqual(-18f, behavior.HeightOffset);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        Assert.IsLessThan(-18f, behavior.HeightOffset, "the bar carries on with the fling before snapping");
+        ui.RunAnimations();
+        Assert.AreEqual(1f, behavior.CollapsedFraction);
+        Assert.AreEqual(0f, list.ScrollOffset.Y);
     }
 
     [TestMethod]

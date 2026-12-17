@@ -32,7 +32,7 @@ public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
     private readonly Scope _bindingScope;
     private Track _progress;
     private AnimationClock? _clock;
-    private Scroller? _scroller;
+    private AppBarContent? _scrollHost;
     private float _lastScrollOffset, _contentOffset, _threshold;
 
     internal MaterialFloatingToolbarNode(Func<bool> expanded, Action<bool> changed, Node strip, Node fab, bool vertical, bool vibrant)
@@ -102,17 +102,21 @@ public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
     public void BindScrollHost(Scroller scroller)
     {
         ArgumentNullException.ThrowIfNull(scroller);
-        if (_scroller is not null && !ReferenceEquals(_scroller, scroller))
-            throw new InvalidOperationException("This toolbar is already bound to a scroll host.");
-        if (_scroller is not null)
+        if (_scrollHost is { } bound)
+        {
+            if (!ReferenceEquals(bound.Scroller, scroller))
+                throw new InvalidOperationException("This toolbar is already bound to a scroll host.");
             return;
-        _scroller = scroller;
-        _lastScrollOffset = scroller.ScrollOffset.Y;
+        }
+        var content = new AppBarContent();
+        content.Use(scroller);
+        scroller.NestedScroll(content);
+        _scrollHost = content;
+        _lastScrollOffset = -content.ContentOffset;
         UpdateThreshold();
-        // Ours: Compose counts the distance the content consumed in each nested-scroll step. Fuju's scroll events carry
-        // what was asked for, not what was consumed, and a touch drag, a key or the scroll bar sends none, so the
-        // distance is read from the container's offset instead. A scroll the application makes counts too.
-        Binding<float>.Start(this, () => scroller.ScrollOffset.Y, static (node, offset) => ((MaterialFloatingToolbarNode)node).OnContentScrolled(offset));
+        // Ours: keys, the scrollbar and programmatic changes count towards the same
+        // expansion threshold as touch, pen and wheel scrolling.
+        Binding<float>.Start(this, () => -content.ContentOffset, static (node, offset) => ((MaterialFloatingToolbarNode)node).OnContentScrolled(offset));
     }
 
     /// <summary>Asks the caller to expand or collapse the toolbar, then shows the state the caller holds.</summary>
