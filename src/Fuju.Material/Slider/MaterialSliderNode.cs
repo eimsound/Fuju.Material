@@ -43,7 +43,7 @@ public sealed class MaterialSliderNode : Layout
     private Func<string>? _valueFormat;
 
     private float _travel;
-    private double _dragFraction;
+    private float _dragOrigin;
     private double _pressFraction;
     private bool _dragged;
     private double _intermediate = double.NaN;
@@ -102,7 +102,9 @@ public sealed class MaterialSliderNode : Layout
         });
         AddChild(_track);
         AddChild(_thumb);
-        this.Style(MaterialSliderStyles.Root).Cursor(CursorShape.PointingHand).Draggable(OnDrag);
+        // Source: Slider.kt, SliderImpl gives draggable the track's orientation so a swipe
+        // across it can pan the page. Fuju reports the first touch displacement in Started.
+        this.Style(MaterialSliderStyles.Root).Cursor(CursorShape.PointingHand).Draggable(OnDrag, axis: orientation);
         Binding<double>.Start(this, value, static (node, _) => ((MaterialSliderNode)node).Changed());
     }
 
@@ -268,32 +270,32 @@ public sealed class MaterialSliderNode : Layout
     {
         if (e.Phase == DragPhase.Started)
         {
-            // A press only notes where it landed: a drag follows the pointer from there, and a click takes the handle
-            // over to it once the button comes up.
             _pressFraction = PointFraction(e.StartPosition);
             _dragged = false;
             SetHeld(true);
-            return;
         }
 
-        if (e.Phase == DragPhase.Moved)
+        if (e.Phase is DragPhase.Started or DragPhase.Moved)
         {
+            float delta = IsVertical ? e.Total.Y * (_topToBottom ? 1 : -1) : IsRightToLeft ? -e.Total.X : e.Total.X;
             if (!_dragged)
             {
+                // Source: Draggable.kt, sendDragEvent and TouchSlopDetector.getPostSlopOffset.
+                // A slider starts at the press and gets only motion past the threshold.
+                float slop = MaterialPointerSlop.For(e.PointerType);
+                if (MathF.Abs(delta) < slop)
+                    return;
                 _dragged = true;
-                _dragFraction = _pressFraction;
-                Move(_dragFraction);
+                _dragOrigin = MathF.CopySign(slop, delta);
             }
 
-            float delta = _orientation == Orientation.Vertical
-                ? e.Total.Y * (_topToBottom ? 1 : -1)
-                : (IsRightToLeft ? -e.Total.X : e.Total.X);
-            Move(_dragFraction + (delta / MathF.Max(_travel, 1)));
+            SetFraction(_pressFraction + ((delta - _dragOrigin) / MathF.Max(_travel, 1)));
             return;
         }
 
-        if (!_dragged)
-            Click();
+        // Source: Slider.kt, sliderTapModifier invokes onTap only on a successful release.
+        if (!_dragged && MaterialSlider.IsTapRelease(e))
+            SetFraction(_pressFraction);
 
         _intermediate = double.NaN;
         SetHeld(false);
@@ -313,14 +315,6 @@ public sealed class MaterialSliderNode : Layout
         _track.InvalidatePaint();
     }
 
-    // Source: Slider.kt, sliderTapModifier: a tap sets the value where the press landed, and the handle is drawn there
-    // with no animation.
-    private void Click()
-    {
-        double fraction = Math.Clamp(_pressFraction, 0, 1);
-        _set(Snap(_minimum + (fraction * (_maximum - _minimum))));
-    }
-
     private double PointFraction(Point position)
     {
         bool vertical = _orientation == Orientation.Vertical;
@@ -332,12 +326,15 @@ public sealed class MaterialSliderNode : Layout
         return IsRightToLeft ? 1 - fraction : fraction;
     }
 
-    private void Move(double fraction)
+    private void SetFraction(double fraction)
     {
-        // Source: Slider.kt, SliderState.dispatchRawDeltaInternal: every drag delta goes through calculateSnappedValue, so
-        // a discrete slider's handle steps from stop to stop under the pointer.
-        _intermediate = Snap(_minimum + (Math.Clamp(fraction, 0, 1) * (_maximum - _minimum)));
-        _set(_intermediate);
+        // Source: Slider.kt, SliderState.dispatchRawDeltaInternal snaps first and reports only
+        // a change of value, even if several positions inside one tick were visited.
+        double target = Snap(_minimum + (Math.Clamp(fraction, 0, 1) * (_maximum - _minimum)));
+        if (_dragged)
+            _intermediate = target;
+        if (target != Reactive.Untracked(_value))
+            _set(target);
         InvalidateOwnLayout();
         _track.InvalidatePaint();
     }

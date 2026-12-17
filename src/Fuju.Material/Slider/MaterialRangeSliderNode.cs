@@ -27,16 +27,9 @@ public sealed class MaterialRangeSliderNode : Layout
 
     private float _travel;
     private bool _dragStart;
-    private bool _dragging;
-    private double _dragFraction;
     private double _pressFraction;
     private bool _dragged;
     private bool _undecided;
-
-    // Ours: Slider.kt takes the pointer's slop here, which for a mouse is 0.125 dp (DragGestureDetector.kt, mouseSlop):
-    // too little for a press to land on two handles that have met. A press inside both drawn handles, half their width
-    // from each centre, is on both.
-    private const float CaptureSlop = MaterialSliderMetrics.HandleWidth / 2;
 
     internal MaterialRangeSliderNode(Func<double> start, Action<double> setStart, Func<double> end, Action<double> setEnd,
         double minimum, double maximum, int steps, string? startName, string? endName, MaterialSliderMetrics metrics)
@@ -76,8 +69,8 @@ public sealed class MaterialRangeSliderNode : Layout
         {
             PaintsFirst = true,
             PaintsSecond = true,
-            FirstNarrowed = () => MaterialSlider.IsNarrowed(this, _startThumb, _dragging && _dragStart),
-            SecondNarrowed = () => MaterialSlider.IsNarrowed(this, _endThumb, _dragging && !_dragStart),
+            FirstNarrowed = () => _dragged ? _dragStart : MaterialSlider.IsNarrowed(this, _startThumb, _dragStart),
+            SecondNarrowed = () => _dragged ? !_dragStart : MaterialSlider.IsNarrowed(this, _endThumb, !_dragStart),
             FirstRinged = () => insetRing && _startThumb.IsFocusVisible,
             SecondRinged = () => insetRing && _endThumb.IsFocusVisible,
         };
@@ -91,7 +84,14 @@ public sealed class MaterialRangeSliderNode : Layout
         AddChild(_track);
         AddChild(_startThumb);
         AddChild(_endThumb);
-        this.Cursor(CursorShape.PointingHand).Draggable(OnDrag);
+        // Source: Slider.kt, rangeSliderPressDragModifier shows the nearest thumb pressed
+        // before the gesture chooses between a horizontal drag and a vertical scroll.
+        this.OnPointerPressed(e =>
+        {
+            if (!_dragged && e.Button == PointerButton.Primary)
+                SelectThumb(e.Position.X, e.PointerType);
+        });
+        this.Cursor(CursorShape.PointingHand).Draggable(OnDrag, axis: Orientation.Horizontal);
         Binding<double>.Start(this, start, static (node, _) => ((MaterialRangeSliderNode)node).Changed());
         Binding<double>.Start(this, end, static (node, _) => ((MaterialRangeSliderNode)node).Changed());
     }
@@ -115,9 +115,19 @@ public sealed class MaterialRangeSliderNode : Layout
 
     // Source: Slider.kt, RangeSliderState.startValue and endValue: each value is kept on its own side of the other, and
     // the two may be equal.
-    private void SetStart(double value) => _setStart(Math.Clamp(value, _minimum, High));
+    private void SetStart(double value)
+    {
+        double next = Math.Clamp(value, _minimum, High);
+        if (next != Low)
+            _setStart(next);
+    }
 
-    private void SetEnd(double value) => _setEnd(Math.Clamp(value, Low, _maximum));
+    private void SetEnd(double value)
+    {
+        double next = Math.Clamp(value, Low, _maximum);
+        if (next != High)
+            _setEnd(next);
+    }
 
     private void OnKey(KeyEventArgs e, bool start)
     {
@@ -181,53 +191,53 @@ public sealed class MaterialRangeSliderNode : Layout
         return own;
     }
 
+    private void SelectThumb(float x, PointerType pointer)
+    {
+        if (IsRightToLeft)
+            x = Bounds.Width - x;
+        float a = (MaterialSliderMetrics.HandleWidth / 2) + Axis(LowFraction);
+        float b = (MaterialSliderMetrics.HandleWidth / 2) + Axis(HighFraction);
+        float toStart = MathF.Abs(x - a);
+        float toEnd = MathF.Abs(x - b);
+
+        // Source: Slider.kt, rangeSliderPressDragModifier selects the nearer thumb, then uses
+        // the direction of the first drag if both are within the pointer's slop.
+        _dragStart = toStart != toEnd ? toStart < toEnd : a > x;
+        // Ours: count a mouse press inside both drawn handles as a press on both.
+        float slop = MathF.Max(MaterialPointerSlop.For(pointer), MaterialSliderMetrics.HandleWidth / 2);
+        _undecided = toStart <= slop && toEnd <= slop;
+    }
+
     private void OnDrag(DragEventArgs e)
     {
         if (e.Phase == DragPhase.Started)
         {
-            float x = e.StartPosition.X;
-            float a = (MaterialSliderMetrics.HandleWidth / 2) + Axis(LowFraction);
-            float b = (MaterialSliderMetrics.HandleWidth / 2) + Axis(HighFraction);
-            if (IsRightToLeft)
-            {
-                a = Bounds.Size.Width - a;
-                b = Bounds.Size.Width - b;
-            }
-
-            // Source: Slider.kt, rangeSliderPressDragModifier: the nearer handle takes the press; at equal distances the
-            // start handle takes one before it and the end handle one on or after it.
-            float toStart = MathF.Abs(x - a);
-            float toEnd = MathF.Abs(x - b);
-            _dragStart = toStart != toEnd ? toStart < toEnd : (IsRightToLeft ? a < x : a > x);
-            _undecided = toStart <= CaptureSlop && toEnd <= CaptureSlop;
-            _dragging = true;
-            _dragged = false;
-            _pressFraction = PointFraction(x);
-            return;
+            SelectThumb(e.StartPosition.X, e.PointerType);
+            _pressFraction = PointFraction(e.StartPosition.X);
         }
 
-        if (e.Phase == DragPhase.Moved)
+        if (e.Phase is DragPhase.Started or DragPhase.Moved)
         {
+            float delta = IsRightToLeft ? -e.Total.X : e.Total.X;
             if (!_dragged)
             {
-                // Source: Slider.kt, rangeSliderPressDragModifier, shouldUpdateCapturedThumb: when the press was within
-                // the slop of both handles, the direction of the drag picks the one that can move that way.
+                if (delta == 0)
+                    return;
                 if (_undecided)
-                    _dragStart = IsRightToLeft ? e.Total.X >= 0 : e.Total.X < 0;
+                    _dragStart = delta < 0;
                 _dragged = true;
-                _dragFraction = _pressFraction;
-                Move(_dragFraction);
             }
 
-            Move(_dragFraction + ((IsRightToLeft ? -e.Total.X : e.Total.X) / MathF.Max(_travel, 1)));
+            // Source: Slider.kt, rangeSliderPressDragModifier includes the entire initial
+            // offset in totalDragOffset, including the part that crossed the threshold.
+            SetFraction(_pressFraction + (delta / MathF.Max(_travel, 1)));
             return;
         }
 
-        if (!_dragged)
-            Click(_dragStart);
-
-        _dragging = false;
-        InvalidateOwnLayout();
+        if (!_dragged && MaterialSlider.IsTapRelease(e))
+            SetFraction(_pressFraction);
+        _dragged = false;
+        _track.InvalidatePaint();
     }
 
     private double PointFraction(float x)
@@ -237,24 +247,16 @@ public sealed class MaterialRangeSliderNode : Layout
         return IsRightToLeft ? 1 - fraction : fraction;
     }
 
-    // Source: Slider.kt, rangeSliderPressDragModifier: a tap takes the nearer handle to the value under it at once.
-    private void Click(bool start)
+    private void SetFraction(double fraction)
     {
-        double fraction = Math.Clamp(_pressFraction, 0, 1);
-        double value = SliderMath.Snap(_minimum + (fraction * (_maximum - _minimum)), _minimum, _maximum, _steps);
-        if (start)
-            SetStart(value);
-        else
-            SetEnd(value);
-    }
-
-    private void Move(double fraction)
-    {
+        // Source: Slider.kt, RangeSliderState.onDrag keeps the handles ordered and only
+        // reports a change if snapping and bounding the result gave a new range.
         double value = _minimum + (Math.Clamp(fraction, 0, 1) * (_maximum - _minimum));
+        double snapped = SliderMath.Snap(value, _minimum, _maximum, _steps);
         if (_dragStart)
-            SetStart(SliderMath.Snap(value, _minimum, _maximum, _steps));
+            SetStart(snapped);
         else
-            SetEnd(SliderMath.Snap(value, _minimum, _maximum, _steps));
+            SetEnd(snapped);
         InvalidateOwnLayout();
         _track.InvalidatePaint();
     }

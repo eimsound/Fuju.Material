@@ -79,6 +79,12 @@ public static class MaterialSlider
         MaterialSliderMetrics? metrics = null) =>
         new(start, setStart, end, setEnd, minimum, maximum, steps, startName, endName, metrics ?? MaterialSliderMetrics.For(size));
 
+    // Source: Slider.kt, sliderTapModifier and TapGestureDetector.kt, waitForUpOrCancellation.
+    // Ours: both sliders keep capture beyond their edges. A press released outside is not a tap.
+    internal static bool IsTapRelease(DragEventArgs e) =>
+        e.Phase == DragPhase.Ended && e.Position.X >= 0 && e.Position.X < e.Node.Bounds.Width &&
+        e.Position.Y >= 0 && e.Position.Y < e.Node.Bounds.Height;
+
     /// <summary>
     /// Whether a handle draws its narrow form: its own press, held key or visible focus, or the drag of the slider it
     /// belongs to, which the core reports on the control rather than on the part. A single slider takes the keyboard

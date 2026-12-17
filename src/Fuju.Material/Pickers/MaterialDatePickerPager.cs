@@ -224,7 +224,7 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
     }
 
     // Ours: the first event includes Fuju's eight logical pixels of touch slop.
-    private const float DragSlop = 8;
+    private const float DragSlop = MaterialPointerSlop.Touch;
 
     private void OnDrag(DragEventArgs e)
     {

@@ -319,7 +319,12 @@ A label above the field wraps.
 Fuju's editor handles editing, binding, selection, the caret and IME. It draws the placeholder at full
 opacity once the label clears the editing row. Compose fades the placeholder on a separate spring.
 
-A `VerticalDragHandle` resizes panes horizontally. With an `onDrag` handler, it accepts a sideways
+Sliders share touch and pen input with a surrounding scroll view. Swiping across the track
+scrolls the page. A single thumb moves by the distance past the drag threshold. A range slider
+includes the full movement and uses its direction when a finger covers both thumbs. A tap uses
+the press location. A cancelled press leaves the current value alone.
+
+A `VerticalDragHandle` reports horizontal drags for a pane divider. With an `onDrag` handler, it accepts a sideways
 drag and leaves a vertical stroke to the surrounding scroll view. The starting event includes the
 displacement from the press in `Total.X`. Pass only `isDragged` when a parent owns the gesture.
 The Gallery's Drag handle example adds keyboard and accessibility support with `Adjustable` and

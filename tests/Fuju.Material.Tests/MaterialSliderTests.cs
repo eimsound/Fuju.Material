@@ -422,6 +422,158 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void APageCanPanAcrossASliderWithoutSettingAValue(bool range)
+    {
+        // Source: Slider.kt, SliderImpl uses the slider's orientation. A vertical motion in
+        // rangeSliderPressDragModifier cancels the press before it captures a thumb.
+        var writes = new List<double>();
+        Node slider = range
+            ? MaterialUI.RangeSlider(() => .2, writes.Add, () => .9, writes.Add)
+            : MaterialUI.Slider(() => .2, writes.Add).ValueLabel(() => "20%");
+        var page = ScrollView(Column(Stack().Height(90), slider, Stack().Height(600)).AlignItems(Align.Stretch));
+        using var ui = UITest.Mount(() => page, new Size(204, 240));
+        float y = UITest.CenterOf(slider).Y;
+        ui.Window.TouchDown(new Point(62, y));
+        ui.Window.TouchMove(new Point(65, y - 60));
+        ui.Window.TouchUp(new Point(65, y - 60));
+        ui.RunUntilIdle();
+        Assert.AreEqual(60, page.ScrollOffset.Y, 1f);
+        Assert.AreEqual(0, writes.Count);
+        Assert.AreEqual(0, ui.Window.Popups.Count);
+
+        page.ScrollTo(0, 0);
+        ui.RunUntilIdle();
+        ui.Window.TouchDown(new Point(62, y));
+        ui.Window.TouchMove(new Point(65, y + 1));
+        Assert.AreEqual(0, writes.Count, "small jitters are still a press");
+        ui.Window.TouchMove(new Point(92, y + 1));
+        Assert.AreEqual(1, writes.Count, "the first movement publishes only its destination");
+        // Source: Draggable.kt sends the motion past the threshold. In Slider.kt the range
+        // variant includes the whole initial displacement (totalDragOffset).
+        Assert.AreEqual(range ? .45 : .41, writes[0], .001);
+        ui.Window.TouchUp(new Point(92, y + 1));
+        Assert.AreEqual(1, writes.Count, "release does not also tap the press location");
+        ui.Window.TouchDown(new Point(32, y));
+        ui.Window.TouchUp(new Point(34, y + 1));
+        Assert.AreEqual(.15, writes[1], .001, "a tap uses the press location");
+    }
+
+    [TestMethod]
+    public void AVerticalSliderLeavesHorizontalPenMovementToItsScroller()
+    {
+        var writes = new List<double>();
+        var slider = MaterialUI.VerticalSlider(() => .2, writes.Add).Height(204);
+        var page = ScrollView(Row(Stack().Width(90), slider, Stack().Width(600)), ScrollAxes.Horizontal);
+        using var ui = UITest.Mount(() => page, new Size(240, 204));
+        float x = UITest.CenterOf(slider).X;
+        void Pen(PointerEventKind kind, float dx, float y) =>
+            ui.Window.Pointer(new PointerEvent(kind, new Point(x + dx, y),
+                kind == PointerEventKind.Move ? PointerButton.None : PointerButton.Primary)
+                { PointerType = PointerType.Pen, PointerId = 2 });
+
+        Pen(PointerEventKind.Down, 0, 62);
+        Pen(PointerEventKind.Move, -55, 63);
+        Pen(PointerEventKind.Up, -55, 63);
+        ui.RunUntilIdle();
+        Assert.AreEqual(55, page.ScrollOffset.X, 1f);
+        Assert.AreEqual(0, writes.Count);
+        x = UITest.CenterOf(slider).X;
+        Pen(PointerEventKind.Down, 0, 62);
+        Pen(PointerEventKind.Move, 1, 122);
+        Assert.AreEqual(1, writes.Count);
+        Assert.AreEqual(.56, writes[0], .001, "52 pixels past the pen threshold");
+        Pen(PointerEventKind.Cancel, 1, 122);
+        Assert.AreEqual(1, writes.Count, "a cancellation cannot add a tap");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ACancelledPressDoesNotTapTheTrack(bool range)
+    {
+        var writes = new List<double>();
+        Node slider = range
+            ? MaterialUI.RangeSlider(() => .2, writes.Add, () => .8, writes.Add)
+            : MaterialUI.Slider(() => .2, writes.Add).ValueLabel(() => "20%");
+        using var ui = UITest.Mount(() => Column(slider), new Size(204, 120));
+        Point at = UITest.CenterOf(slider);
+        ui.Window.Down(at);
+        ui.Window.Pointer(new PointerEvent(PointerEventKind.Cancel, at, PointerButton.Primary));
+        ui.RunUntilIdle();
+        Assert.AreEqual(0, writes.Count);
+        Assert.AreEqual(0, ui.Window.Popups.Count);
+    }
+
+    [TestMethod]
+    [DataRow(LayoutDirection.LeftToRight)]
+    [DataRow(LayoutDirection.RightToLeft)]
+    public void TouchDirectionPicksBetweenTwoNearbyHandlesWithinFingerSlop(LayoutDirection direction)
+    {
+        // Source: Slider.kt, rangeSliderPressDragModifier, shouldUpdateCapturedThumb.
+        var low = new Signal<double>(.48);
+        var high = new Signal<double>(.52);
+        int writes = 0;
+        var slider = MaterialUI.RangeSlider(() => low.Value, v => { low.Value = v; writes++; },
+            () => high.Value, v => { high.Value = v; writes++; });
+        using var ui = UITest.Mount(() => Column(slider).Direction(direction), new Size(204, 150));
+
+        float sign = slider.IsRightToLeft ? -1 : 1;
+        Point mid = UITest.CenterOf(slider);
+        ui.Window.TouchDown(new Point(mid.X + sign, mid.Y));
+        ui.Window.TouchMove(new Point(mid.X - (40 * sign), mid.Y));
+        Assert.AreEqual(.3, low.Value, .001, "the drag moves away from the nearer end handle");
+        Assert.AreEqual(.52, high.Value, .001);
+        Assert.AreEqual(1, writes, "the press itself does not publish a spurious value");
+        ui.Window.TouchUp(new Point(mid.X - (40 * sign), mid.Y));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void SteppingAcrossTheSameTickPublishesOnlyActualChanges(bool range)
+    {
+        // Source: Slider.kt, SliderState.dispatchRawDeltaInternal and RangeSliderState.onDrag.
+        var value = new Signal<double>(.25);
+        var writes = new List<double>();
+        void Set(double v) { writes.Add(v); value.Value = v; }
+        Node slider = range
+            ? MaterialUI.RangeSlider(() => value.Value, Set, () => 1, writes.Add, steps: 3)
+            : MaterialUI.Slider(() => value.Value, Set, steps: 3);
+        using var ui = UITest.Mount(() => Column(slider), new Size(204, 100));
+        float y = UITest.CenterOf(slider).Y;
+        ui.Window.Click(new Point(52, y));
+        ui.Window.Down(new Point(52, y));
+        ui.Window.Move(new Point(54, y));
+        ui.Window.Move(new Point(85, y));
+        ui.Window.Move(new Point(91, y));
+        ui.Window.Move(new Point(101, y));
+        ui.Window.Up(new Point(101, y));
+        CollectionAssert.AreEqual(new[] { .5 }, writes);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ReleasingAMousePressAcrossTheTrackOutsideTheSliderDoesNotTap(bool range)
+    {
+        // Source: TapGestureDetector.kt, waitForUpOrCancellation cancels a tap outside
+        // the bounds. Slider.kt cancels the range press on a vertical movement.
+        var writes = new List<double>();
+        Node slider = range
+            ? MaterialUI.RangeSlider(() => .2, writes.Add, () => .8, writes.Add)
+            : MaterialUI.Slider(() => .2, writes.Add);
+        using var ui = UITest.Mount(() => Column(slider), new Size(204, 150));
+        Point start = UITest.CenterOf(slider);
+        Point outside = new(start.X, start.Y + 80);
+        ui.Window.Down(start);
+        ui.Window.Move(outside);
+        ui.Window.Up(outside);
+        Assert.AreEqual(0, writes.Count);
+    }
+
+    [TestMethod]
     public void ADragFollowsThePointerFromWhereItWasPressed()
     {
         Signal<double> value = new(0.9);

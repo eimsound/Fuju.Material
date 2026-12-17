@@ -75,11 +75,6 @@ public sealed class MaterialScrollFieldNode : Layout
     private const long VelocityHorizonTicks = 100 * TimeSpan.TicksPerMillisecond;
     private const int SampleCapacity = 8;
 
-    // Ours: use the 8 logical pixels of a Fuju scroll view for fingers and pens (Scroller.Touch.cs, TouchSlop).
-    private const float TouchSlop = 8;
-    // Source: DragGestureDetector.kt, ViewConfiguration.pointerSlop scales touchSlop by mouseSlop / defaultTouchSlop.
-    private const float MouseSlop = TouchSlop * (0.125f / 18);
-
     private readonly Func<int, string> _label;
     private TextNode[] _labels;
     private int[] _labelOptions;
@@ -468,7 +463,7 @@ public sealed class MaterialScrollFieldNode : Layout
             // (finalChange.mainAxis().absoluteValue), so a press that drifts sideways is still a click.
             if (!_pastSlop)
             {
-                float slop = e.PointerType == PointerType.Mouse ? MouseSlop : TouchSlop;
+                float slop = MaterialPointerSlop.For(e.PointerType);
                 if (MathF.Abs(e.Total.Y) < slop)
                     return;
                 _pastSlop = true;

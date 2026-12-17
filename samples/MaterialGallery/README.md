@@ -18,7 +18,9 @@ Search for **navigation bar** to switch between standard and short bars, choose 
 Search for **drag handle** to resize the mail panes. Drag horizontally to see the inbox percentage
 above the handle. A vertical swipe scrolls the page. Tab to the handle to try the arrow keys, Home and End.
 
-Search for **sliders** to try continuous, discrete, range and vertical sliders. Clicking the track takes the value at once and moves the handle over to it; dragging follows the pointer, and the vertical examples share one value, upright and inverted.
+Search for **sliders** to try continuous, discrete, range and vertical sliders. Tap the track to set
+the value or drag along it. Swipe up over a horizontal slider to scroll the page. The two vertical
+sliders share one value and show it in opposite directions.
 
 Search for **search bar** to filter the gallery's component pages. Use the filter icon for selection controls,
 Down and Up to browse matches, and Enter on a result to open its page. Try the contained and docked forms,

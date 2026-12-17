@@ -48,7 +48,7 @@ public static class MaterialNavigationDrawerStyles
 
     // Ours: how far a press moves before it is a drag, so that a press that slips a few pixels is still a click. 8 is
     // the touch slop Compose's draggable waits for on a touch screen.
-    internal const float DragSlop = 8;
+    internal const float DragSlop = MaterialPointerSlop.Touch;
 
     private static Style? s_indicator;
     private static Style? s_activeItem, s_item, s_container;
