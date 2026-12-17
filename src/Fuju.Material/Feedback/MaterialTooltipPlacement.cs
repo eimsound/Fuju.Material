@@ -20,7 +20,7 @@ public enum MaterialTooltipAnchorPosition
 
 /// <summary>Places a tooltip inside its declaring window, even on a desktop with a larger screen work area.</summary>
 internal sealed class MaterialTooltipPlacement(Node anchor, MaterialTooltipAnchorPosition position, float gap,
-    MaterialRichTooltipState state)
+    MaterialTooltipState state)
 {
     private static readonly WindowExtensionSlot<ActiveTooltips> Open = new();
     private readonly Signal<bool> _alternate = new(false);
@@ -43,7 +43,7 @@ internal sealed class MaterialTooltipPlacement(Node anchor, MaterialTooltipAncho
     private sealed class ActiveTooltips : WindowExtension
     {
         internal readonly List<MaterialTooltipPlacement> Items = [];
-        internal MaterialRichTooltipState? Current;
+        internal MaterialTooltipState? Current;
 
         public override void OnAfterLayout()
         {
@@ -69,7 +69,7 @@ internal sealed class MaterialTooltipPlacement(Node anchor, MaterialTooltipAncho
             return;
         var previous = active.Current;
         active.Current = state;
-        previous?.CloseHover();
+        previous?.CloseWithoutRestoringFocus();
     }
 
     internal void Detach()

@@ -28,6 +28,10 @@ letters underlined. Choose a destination, or press Escape to keep the draft. The
 the same page limits the choice to the options in its list. Under **Expressive exposed dropdowns**, choose a
 frequency in the standard field and open the vibrant one. Both show the same selection.
 
+On **Tooltips**, compare the desktop tooltip with **Anchored plain tooltip**. Hover over **Reading time**
+for a hint, then move away. Click it for a timed hint. In **Rich tooltip**, press Tab to reach the action
+and Escape to close the popup.
+
 Search for **time picker** to switch between 12 and 24 hour clock and text input modes. The dialog example edits an isolated draft; Confirm applies it and Cancel discards it.
 
 Search for **date picker** to choose a single date or range, enter dates as text, and try docked and modal pickers. The popup and dialog examples expose commit and cancel behavior.

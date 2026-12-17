@@ -1,6 +1,5 @@
 using Fuju.Styling;
 using Fuju.Theming;
-using static Fuju.UI;
 
 namespace Fuju.Material;
 
@@ -20,11 +19,43 @@ internal static class MaterialTooltipStyles
         return style;
     }
 
-    internal static Node Plain(Node content) => UI.Stack(content)
-        .Padding(8, 4, 8, 4)
-        .Style(s_plain)
-        .MinWidth(40)
-        .MinHeight(24)
-        // Source: androidx.compose.material3 TooltipDefaults.plainTooltipMaxWidth (Tooltip.kt), 200.dp.
-        .MaxWidth(200);
+    // Source: Tooltip.kt, PlainTooltip, TooltipMinWidth and TooltipMinHeight, PlainTooltipContentPadding
+    // and TooltipDefaults.plainTooltipMaxWidth. The core presenter and a TooltipBox share the same tokens.
+    private const float MinWidth = 40;
+    internal const float MaxWidth = 200;
+
+    internal static Node Plain(Node content) => Decorate(UI.Stack(content), MaxWidth);
+
+    internal static Node Anchored(Node content, bool showCaret, float maxWidth, ColorToken? container, ColorToken? ink)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (!float.IsFinite(maxWidth) || maxWidth < MinWidth)
+            throw new ArgumentOutOfRangeException(nameof(maxWidth));
+
+        Node surface = Decorate(new PlainLayout(content, showCaret, container ?? MaterialColors.InverseSurface), maxWidth);
+        if (container is { } background)
+            surface.Background(background);
+        if (ink is { } foreground)
+            surface.Foreground(foreground);
+        return surface.TestId("material-plain-tooltip");
+    }
+
+    private static Node Decorate(Node node, float maxWidth) =>
+        node.Padding(8, 4, 8, 4).Style(s_plain).MinWidth(MinWidth).MinHeight(24).MaxWidth(maxWidth);
+
+    private sealed class PlainLayout : MaterialTooltipSurface
+    {
+        public PlainLayout(Node content, bool showCaret, ColorToken container)
+            : base(showCaret, container, MaterialCorners.ExtraSmall)
+        {
+            AddChild(UI.Stack(content));
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            Size size = children[0].Measure(constraints);
+            children[0].Place(0, 0);
+            return size;
+        }
+    }
 }

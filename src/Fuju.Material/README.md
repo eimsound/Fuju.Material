@@ -47,7 +47,7 @@ core's popups, menus and text-field frame use Material's presenters when `Materi
 | Selection | `Checkbox`, `RadioButton`, `Switch`, `AssistChip`/`FilterChip`/`InputChip`/`SuggestionChip` and their elevated forms, `SingleChoiceSegmentedButton`, `MultiChoiceSegmentedButton`, `Slider`/`CenteredSlider`/`VerticalSlider`/`RangeSlider`, `ListItem`, `SelectableListItem`, `RadioListItem`, `ListGroup`, `ListHeading` |
 | Text and search | `FilledTextField`, `OutlinedTextField`, `FilledPasswordTextField`, `OutlinedPasswordTextField`, `ExposedDropdownMenu`, `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, `FullScreenSearch` |
 | Navigation and layout | `Scaffold`, `NavigationBar`, `ShortNavigationBar`, `NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `PermanentNavigationDrawer`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, `SmallAppBar`, `MediumAppBar`, `LargeAppBar`, `TwoRowsAppBar`, the flexible and search bars, `BottomAppBar`, `TabRow`, `HorizontalDivider`, `VerticalDivider` |
-| Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `PullToRefreshBox`, `NonInteractiveScrollbar`, `Snackbar`, `RichTooltip` |
+| Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `PullToRefreshBox`, `NonInteractiveScrollbar`, `Snackbar`, `TooltipBox`, `PlainTooltipSurface`, `RichTooltip`, `RichTooltipSurface` |
 | Overlays and pickers | `Dialog`, `AlertDialog`, `BasicAlertDialog`, `FullScreenDialog`, `BottomSheet`, `BottomSheetScaffold`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `VibrantTimePickerDialog`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
 
 The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Foundations page
@@ -319,14 +319,34 @@ A label above the field wraps.
 Fuju's editor handles editing, binding, selection, the caret and IME. It draws the placeholder at full
 opacity once the label clears the editing row. Compose fades the placeholder on a separate spring.
 
-`RichTooltip` prefers the space above its anchor, with a four-pixel gap. Choose a side with
+A control's `.ToolTip("Save")` uses Fuju's desktop hover timing and pointer placement with the
+Material plain surface. Use `TooltipBox` to place a tooltip relative to the control, to show it
+programmatically or to add a caret. A plain tooltip leaves typing, IME and Tab with the window.
+
+```csharp
+var hint = new MaterialTooltipState();
+Node estimate = MaterialUI.OutlinedButton("Reading time", hint.Open);
+MaterialUI.TooltipBox(estimate, hint,
+    () => MaterialUI.PlainTooltipSurface(Text("About 6 minutes").Wrap(), showCaret: true),
+    MaterialTooltipAnchorPosition.Below, spacing: 12);
+```
+
+Mouse entry shows the hint until the mouse leaves. Keyboard focus, a touch or pen hold, or
+`Open()` shows it for 1.5 seconds. Calling `Open()` again restarts the timer. For a tooltip with
+actions, use `new MaterialTooltipState(isPersistent: true)` and pass `hasAction: true` to
+`TooltipBox` so Tab can reach them. A new anchored tooltip dismisses the previous one in the same
+window. Each window keeps its own active tooltip. Assistive technology can request a hint or hide
+it without activating the underlying control.
+
+`TooltipBox` and `RichTooltip` prefer the space above the anchor, with a four-pixel gap. Choose a side with
 `MaterialTooltipAnchorPosition`. Start and end follow changes in reading direction. A popup that
 would cross the window edge tries the opposite side and then stays within the window. Return
-`RichTooltipSurface` directly from the factory to add a caret with `showCaret: true`. It extends eight
+`PlainTooltipSurface` or `RichTooltipSurface` directly from the factory to add a caret with
+`showCaret: true`. It extends eight
 pixels into the gap, so use `spacing: 12` to leave four pixels between its tip and the anchor.
 Pass `MaterialRichTooltipColors` to choose the container, title, content and action roles.
 
-A rich tooltip opens on keyboard focus or a touch or pen hold. A mouse waits half a second on
+The `RichTooltip` shortcut opens on keyboard focus or a touch or pen hold. A mouse waits half a second on
 entry and has the same time to cross to an action. A hold leaves the tooltip open without taking
 focus. A keyboard opening lasts until focus leaves or the user dismisses it. Set
 `enableUserInput: false` to open only through `MaterialRichTooltipState.Open()`.

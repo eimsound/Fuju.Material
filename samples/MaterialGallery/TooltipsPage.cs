@@ -13,6 +13,7 @@ namespace MaterialGallery;
 /// <summary>Plain and rich tooltips, the two forms the tooltip family provides.</summary>
 sealed partial class TooltipsPage : Component
 {
+    private readonly MaterialTooltipState _estimate = new();
     private readonly MaterialRichTooltipState _rich = new();
     private readonly MaterialRichTooltipState _textOnly = new();
 
@@ -33,6 +34,12 @@ sealed partial class TooltipsPage : Component
         Node textOnly = MaterialUI.OutlinedButton("Rich tooltip with text only", static () => { }, Icons.Info);
         MaterialUI.RichTooltip(textOnly, _textOnly, () => MaterialUI.RichTooltipSurface(
             Text("Without a title or an action the rich form is its supporting text on the container.").Wrap()));
+
+        Node estimate = MaterialUI.OutlinedButton("Reading time", _estimate.Open, Icons.Schedule)
+            .TestId("show-plain-tooltip");
+        MaterialUI.TooltipBox(estimate, _estimate,
+            () => MaterialUI.PlainTooltipSurface(Text("About 6 minutes").Wrap(), showCaret: true),
+            MaterialTooltipAnchorPosition.Below, spacing: 12);
 
         return Sections(
             Example("Plain tooltip", Column(
@@ -57,6 +64,15 @@ sealed partial class TooltipsPage : Component
                     MaterialUI.RichTooltip(button, hint, () =>
                         MaterialUI.RichTooltipSurface(Text("Next item"), showCaret: true),
                         MaterialTooltipAnchorPosition.End, spacing: 12);
+                    """),
+            Example("Anchored plain tooltip", estimate.AlignSelf(Align.Start),
+                "Hover to keep the estimate visible. Click, tab to the button or hold it for a brief hint.",
+                source: """
+                    var hint = new MaterialTooltipState();
+                    Node button = MaterialUI.OutlinedButton("Reading time", hint.Open, Icons.Schedule);
+                    MaterialUI.TooltipBox(button, hint,
+                        () => MaterialUI.PlainTooltipSurface(Text("About 6 minutes").Wrap(), showCaret: true),
+                        MaterialTooltipAnchorPosition.Below, spacing: 12);
                     """));
     }
 

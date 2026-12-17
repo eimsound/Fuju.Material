@@ -112,12 +112,37 @@ public static partial class MaterialUI
     /// <summary>A wavy circular indicator, 48 by 48 logical pixels, or indeterminate when <paramref name="progress"/> is null.</summary>
     public static MaterialProgressNode WavyCircularProgress(Func<double>? progress = null) => MaterialProgress.CircularWavy(progress);
 
+    /// <summary>Attaches a Material tooltip to its anchor, using a fresh surface for each opening.</summary>
+    /// <param name="anchor">The node described by the tooltip.</param>
+    /// <param name="state">Controls whether this tooltip is open.</param>
+    /// <param name="contentFactory">Creates the content, usually a plain or rich tooltip surface.</param>
+    /// <param name="position">The preferred side. Start and end follow the anchor's reading direction.</param>
+    /// <param name="spacing">The gap in logical pixels. Allow another eight for an optional caret.</param>
+    /// <param name="enableUserInput">Whether hover, keyboard focus and touch or pen holds can open the tooltip.</param>
+    /// <param name="hasAction">Whether the tooltip contains actions reachable with the keyboard.</param>
+    public static PopupNode TooltipBox(Node anchor, MaterialTooltipState state, Func<Node> contentFactory,
+        MaterialTooltipAnchorPosition position = MaterialTooltipAnchorPosition.Above,
+        float spacing = MaterialLabel.Gap, bool enableUserInput = true, bool hasAction = false) =>
+        MaterialTooltipBox.Create(anchor, state, contentFactory, position, spacing, enableUserInput, hasAction);
+
+    /// <summary>Builds a plain tooltip for a <see cref="TooltipBox"/>.</summary>
+    /// <param name="content">The hint, usually a wrapping text node.</param>
+    /// <param name="showCaret">Draw an arrow pointing to the anchor.</param>
+    /// <param name="maxWidth">The maximum surface width, including padding, in logical pixels.</param>
+    /// <param name="containerColor">The background and caret colour. Defaults to the inverse surface.</param>
+    /// <param name="contentColor">The foreground colour. Defaults to the text role on the inverse surface.</param>
+    public static Node PlainTooltipSurface(Node content, bool showCaret = false,
+        float maxWidth = MaterialTooltipStyles.MaxWidth,
+        ColorToken? containerColor = null, ColorToken? contentColor = null) =>
+        MaterialTooltipStyles.Anchored(content, showCaret, maxWidth, containerColor, contentColor);
+
     /// <summary>
     /// Attaches an anchored, nonmodal rich tooltip to <paramref name="anchor"/>. It opens when the pointer rests on the
     /// anchor, on a touch or pen hold, when the anchor takes keyboard focus, or when <paramref name="state"/>
     /// is opened. The tooltip prefers the space above the anchor.
     /// </summary>
-    public static PopupNode RichTooltip(Node anchor, MaterialRichTooltipState state, Func<Node> contentFactory) => MaterialRichTooltip.Create(anchor, state, contentFactory);
+    public static PopupNode RichTooltip(Node anchor, MaterialRichTooltipState state, Func<Node> contentFactory) =>
+        MaterialTooltipBox.Create(anchor, state, contentFactory, hasAction: true, richShortcut: true);
 
     /// <summary>Attaches a rich tooltip on a preferred side, flipping at the window edge.</summary>
     /// <param name="anchor">The control described by the tooltip.</param>
@@ -128,7 +153,8 @@ public static partial class MaterialUI
     /// <param name="enableUserInput">Whether hover, touch or pen holds and keyboard focus open the tooltip. The caller can always open it.</param>
     public static PopupNode RichTooltip(Node anchor, MaterialRichTooltipState state, Func<Node> contentFactory,
         MaterialTooltipAnchorPosition position, float spacing = MaterialLabel.Gap, bool enableUserInput = true) =>
-        MaterialRichTooltip.Create(anchor, state, contentFactory, position, spacing, enableUserInput);
+        MaterialTooltipBox.Create(anchor, state, contentFactory, position, spacing, enableUserInput,
+            hasAction: true, richShortcut: true);
 
     /// <summary>
     /// Builds one rich tooltip surface: its supporting <paramref name="text"/>, under an optional
