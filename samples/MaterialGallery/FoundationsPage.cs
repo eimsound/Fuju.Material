@@ -60,7 +60,7 @@ sealed partial class FoundationsPage : Component
 
     protected override Node Build() => Sections(
         Example("Colour roles",
-            Wrap(Roles.Select(role => Pair(role.Name, role.Fill)).ToArray()).Gap(12, 12),
+            Wrap(ColourCards()).Gap(12, 12),
             "Every role carries the content colour it pairs with. The page's theme is dynamic, so these change with the "
                 + "system accent; the same roles resolve to the baseline palette when dynamic colour is off."),
 
@@ -99,6 +99,8 @@ sealed partial class FoundationsPage : Component
                 .Clickable(static () => { })
                 .AccessibleName("Unbounded ripple"))
             .Width(48).Height(48).AlignItems(Align.Center);
+
+    internal static Node[] ColourCards() => Roles.Select(role => Pair(role.Name, role.Fill)).ToArray();
 
     private static Node Pair(string name, ColorToken fill) =>
         MaterialUI.Surface(

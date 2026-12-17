@@ -30,6 +30,9 @@ Search for **time picker** to switch between 12 and 24 hour clock and text input
 
 Search for **date picker** to choose a single date or range, enter dates as text, and try docked and modal pickers. The popup and dialog examples expose commit and cancel behavior.
 
+Search for **scrollbars** to compare a persistent horizontal scrollbar and a fading vertical one.
+Use **Start** and **End** to move both views, then switch to **Right to left** to mirror the example.
+
 Search for **pull to refresh** to try both indicators in a local inbox. Pull down at the top of
 the list and release, or use **Refresh**. The inbox simulates a response and keeps the latest three
 updates. On **Lists**, swipe a message sideways to reveal its action or scroll vertically past it.

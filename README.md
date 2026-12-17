@@ -43,6 +43,12 @@ types, or the index overload for a read-only selection. The read-only field offe
 and two Expressive menus with a check on the selected option. Try them on the gallery's
 [Text fields page](samples/MaterialGallery/FieldsPage.cs).
 
+## Scrollbars
+
+The [scrollbar example](samples/MaterialGallery/ScrollbarsPage.cs) pairs a horizontal palette with
+a virtual list. Both use a [visual scrollbar](src/Fuju.Material/README.md#scrollbars) that leaves
+pointer and keyboard input to the scroller.
+
 ## Pull to refresh
 
 Wrap a list in [`MaterialUI.PullToRefreshBox`](src/Fuju.Material/README.md#pull-to-refresh) to request an
