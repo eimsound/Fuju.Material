@@ -347,9 +347,14 @@ public sealed class MaterialSearchBarTests
     {
         AppTheme.ReducesMotion = true;
         string query = string.Empty;
+        int clears = 0;
         MaterialSearchBarNode search = null!;
         using UITest ui = UITest.Mount(() => Column(
-                search = MaterialUI.DockedSearchBarWithGap(() => query, value => query = value, "Gallery search",
+                search = MaterialUI.DockedSearchBarWithGap(() => query, value =>
+                {
+                    query = value;
+                    if (value.Length == 0) clears++;
+                }, "Gallery search",
                     static _ => { }, () => Text("Search results")))
             .Padding(16)
             .Theme(MaterialTheme.Light), new Size(480, 320));
@@ -367,6 +372,7 @@ public sealed class MaterialSearchBarTests
         ui.Type("again");
         search.ClearQuery();
         Assert.AreEqual(string.Empty, query, "and so does ClearQuery");
+        Assert.AreEqual(2, clears, "one change per clear action");
         Assert.AreEqual(string.Empty, search.Field.Text);
 
         search.Collapse();

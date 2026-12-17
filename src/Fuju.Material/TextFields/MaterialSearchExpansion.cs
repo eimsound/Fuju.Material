@@ -513,6 +513,10 @@ internal sealed class MaterialSearchExpansion : IAnimator
 
     private void OnFieldChanged(string value)
     {
+        // Ours: only a new query is an edit. Synchronising the editor with the owner's query must
+        // neither submit another change nor expand a collapsed search.
+        if (value == Reactive.Untracked(_options.Query))
+            return;
         int previous = _boundQuery.Peek().Length;
         _options.OnQueryChanged(value);
         // Ours: the application may reject or transform the edit, as with Fuju's TextField.
