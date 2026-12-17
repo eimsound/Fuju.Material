@@ -381,6 +381,38 @@ public sealed class MaterialPullToRefreshTests
     }
 
     [TestMethod]
+    public void AMousePullChecksTheScrolledPaneUnderThePressInsideTheBox()
+    {
+        int requests = 0;
+        var list = ScrollView(Stack().Height(1000)).Height(160);
+        var box = MaterialUI.PullToRefreshBox(() => false, () => requests++,
+            Column(list, Stack().Grow()).AlignItems(Align.Stretch)).Height(400);
+        var page = ScrollView(Column(box, Stack().Height(700)).AlignItems(Align.Stretch));
+        using var ui = UITest.Mount(() => page, new Size(320, 400));
+        page.ScrollTo(0, 40);
+        list.ScrollTo(0, 60);
+        ui.RunUntilIdle();
+
+        // The first move already leaves the list. Use the press, not the new pointer position.
+        void Pull()
+        {
+            ui.Window.Down(new Point(80, 30));
+            ui.Window.Move(new Point(80, 240));
+            ui.Window.Up(new Point(80, 240));
+            ui.RunUntilIdle();
+        }
+
+        Pull();
+        Assert.AreEqual(0, requests, "the wrapped list is away from its start");
+        Assert.AreEqual(60f, list.ScrollOffset.Y);
+        list.ScrollTo(0, 0);
+        ui.RunUntilIdle();
+        Pull();
+        Assert.AreEqual(1, requests, "the scrolled page outside the box must not block a refresh");
+        Assert.AreEqual(40f, page.ScrollOffset.Y);
+    }
+
+    [TestMethod]
     public void TheIndicatorCanBeDrivenIndependentlyOfTheRefreshHandler()
     {
         var state = new MaterialPullToRefreshState();

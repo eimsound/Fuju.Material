@@ -350,8 +350,8 @@ directly. Wheel input has no remaining delta to pass along when the list reaches
 then expands an `ExitUntilCollapsed` bar. Unphased input settles after a 100 ms pause.
 
 Pull to refresh shares a touch or pen drag with the list. Only the distance pulled past the top counts.
-A mouse can pull from the top or over content without a scroller. The wheel and list inertia never
-request a refresh.
+A mouse can pull when the scrollers under the press inside the box are at the top, or over content
+without a scroller. The wheel and list inertia never request a refresh.
 
 Standard and modal bottom sheets open before their contents scroll. Dragging back past the first item
 moves the sheet down. A release at 125 logical pixels per second or faster selects the next stop in

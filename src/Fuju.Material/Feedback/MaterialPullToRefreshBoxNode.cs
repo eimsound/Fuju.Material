@@ -89,13 +89,27 @@ public sealed class MaterialPullToRefreshBoxNode : Layout
     {
         if (e.Phase == DragPhase.Started)
         {
-            // Ours: a mouse has no scroll pass to tell us how much the list used.
-            _gesture = Content is Scroller { ScrollOffset.Y: > 0 } || !CanPull ? Gesture.Blocked : Gesture.Pulling;
+            Point start = e.WindowPosition.Offset(-e.Total.X, -e.Total.Y);
+            _gesture = CanPull && AtStart(start) ? Gesture.Pulling : Gesture.Blocked;
         }
         if (e.Phase != DragPhase.Cancelled)
             PullBy(e.Delta.Y);
         if (e.Phase is DragPhase.Ended or DragPhase.Cancelled)
             Release(e.Phase == DragPhase.Ended);
+    }
+
+    // Ours: direct drags have no nested scroll pass. Check the panes under the original
+    // press once, ignoring siblings and any page that contains this refresh box.
+    private bool AtStart(Point press)
+    {
+        for (Node? node = WindowHost?.HitTest(press); node is not null; node = node.Parent)
+        {
+            if (node == this)
+                return true;
+            if (node is Scroller { ScrollOffset.Y: > 0 })
+                return false;
+        }
+        return false;
     }
 
     private bool CanPull => IsEffectivelyEnabled && !State.IsAnimating && !State.IsRefreshing;
