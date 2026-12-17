@@ -69,31 +69,32 @@ sealed partial class ListsPage : Component
                         trailing: Text("Top"), onClick: () => Clicks++))
                 .AlignItems(Align.Stretch).MaxWidth(360)),
         Example("Swipe to dismiss", Column(
-            Text("A row dismisses past 56 dp, or on a flick faster than 125 dp per second; the background shows the action "
-                    + "the swipe performs.").Wrap().Foreground(MaterialColors.OnSurfaceVariant),
-            Row(
-                    SwipeRow(_swipeInbox, "Inbox message", Icons.Delete, () => LastDismissed = "Deleted an inbox message"),
-                    SwipeRow(_swipeArchive, "Archived thread", Icons.Archive, () => LastDismissed = "Archived a thread"))
+            Text("Swipe a row sideways or flick to dismiss it. Pause before releasing to settle at the nearest position.")
+                .Wrap().Foreground(MaterialColors.OnSurfaceVariant),
+            Wrap(
+                    SwipeRow(_swipeInbox, "Inbox message", Icons.Delete, "swipe-inbox", () => LastDismissed = "Deleted an inbox message"),
+                    SwipeRow(_swipeArchive, "Archived thread", Icons.Archive, "swipe-archive", () => LastDismissed = "Archived a thread"))
                 .Gap(16).AlignItems(Align.Start),
-            Row(
+            Wrap(
                     MaterialUI.TextButton("Reset", () =>
                     {
                         _swipeInbox.Reset();
                         _swipeArchive.Reset();
                         LastDismissed = "";
                     }),
-                    Text(() => LastDismissed.Length == 0 ? "Swipe a row, or drag it." : LastDismissed))
+                    Text(() => LastDismissed.Length == 0 ? "Both rows return after dismissal." : LastDismissed).Wrap())
                 .Gap(12).AlignItems(Align.Center))
             .Gap(12).AlignItems(Align.Stretch)));
 
     /// <summary>A row that dismisses either way, with the action it performs showing under it.</summary>
-    private Node SwipeRow(MaterialSwipeToDismissBoxState state, string label, VectorPath icon, Action dismissed)
+    private Node SwipeRow(MaterialSwipeToDismissBoxState state, string label, VectorPath icon, string id, Action dismissed)
     {
-        Node background = Row(Spacer().Grow(), Icon(icon).Width(24).Height(24)).Padding(16)
+        Node background = Row(Icon(icon).Width(24).Height(24), Spacer().Grow(), Icon(icon).Width(24).Height(24))
+            .AlignItems(Align.Center).Padding(16)
             .Background(MaterialColors.SecondaryContainer).Foreground(MaterialColors.OnSecondaryContainer);
         return MaterialUI.SwipeToDismissBox(state,
             MaterialUI.ListItem(Text(label), supporting: Text("Swipe either way")).Background(MaterialColors.Surface)
-                .TestId("swipe-row"),
+                .TestId(id),
             background,
             _ =>
             {
@@ -101,7 +102,7 @@ sealed partial class ListsPage : Component
                 // A dismissed row is put back, since the page is a demonstration rather than a real list.
                 state.Reset();
             },
-            enableStartToEnd: true, enableEndToStart: true).Width(320);
+            enableStartToEnd: true, enableEndToStart: true).Width(320).Clip();
     }
 }
 
