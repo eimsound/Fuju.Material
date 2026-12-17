@@ -268,7 +268,7 @@ sealed partial class Gallery : Component
     {
         string filter = query.Trim();
         bool isSearching = filter.Length != 0;
-        CatalogPage[] pages = isSearching ? Matches(filter) : [Home, .. Components];
+        CatalogPage[] pages = isSearching ? [.. Matches(filter, includeHomeAndSettings: true)] : [Home, .. Components];
         var entries = new List<MaterialNavigationRailEntry>();
         foreach (CatalogPage page in pages)
             entries.Add(MaterialNavigationRailEntry.Destination(page.Title, page.Icon()));
@@ -465,8 +465,18 @@ sealed partial class Gallery : Component
     private static CatalogPage FindPage(string id) =>
         id == Settings.Id ? Settings : Components.FirstOrDefault(page => page.Id == id) ?? Home;
 
-    private static CatalogPage[] Matches(string query) =>
-        [.. Components.Prepend(Home).Append(Settings).Where(page => page.Matches(query))];
+    // Ours: the first result is also the destination of Enter. Rank a title above a category
+    // or keyword, while keeping catalog order among equally good matches.
+    internal static IEnumerable<CatalogPage> Matches(string query, bool includeHomeAndSettings = false)
+    {
+        IEnumerable<CatalogPage> pages = includeHomeAndSettings ? Components.Prepend(Home).Append(Settings) : Components;
+        if (query.Length == 0)
+            return pages;
+        return pages.Where(page => page.Matches(query))
+            .OrderByDescending(page => page.Title.Equals(query, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(page => page.Title.StartsWith(query, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(page => page.Title.Contains(query, StringComparison.OrdinalIgnoreCase));
+    }
 
     private void ToggleTheme()
     {
@@ -480,7 +490,8 @@ sealed partial class Gallery : Component
             return;
         if (e.Key == Key.Escape)
             Query = "";
-        else if (e.Key == Key.Enter && Matches(Query.Trim()).FirstOrDefault() is { } first)
+        else if (e.Key == Key.Enter && Query.Trim() is { Length: > 0 } term &&
+            Matches(term, includeHomeAndSettings: true).FirstOrDefault() is { } first)
             Navigate(first.Id);
         else
             return;

@@ -24,8 +24,8 @@ sealed partial class SearchPage : Component
     private Node Results(Action close, bool selectionOnly = false)
     {
         string term = Query.Trim();
-        Node[] rows = Gallery.ComponentPages
-            .Where(page => (!selectionOnly || page.Group == "Selection") && page.Matches(term))
+        Node[] rows = Gallery.Matches(term)
+            .Where(page => !selectionOnly || page.Group == "Selection")
             .Select(page => MaterialUI.ListItem(Text(page.Title),
                 leading: Icon(page.Icon()).Width(24).Height(24), supporting: Text(page.Group),
                 trailing: Icon(Icons.ArrowForward).Width(20).Height(20),
