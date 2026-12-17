@@ -27,16 +27,16 @@ public sealed class MaterialSearchBarState
     // A flag rather than the enum: a Signal of an enum boxes it (FUJU0204).
     private readonly Signal<bool> _expanding;
     private readonly Signal<float> _progress;
-    private float _rest;
+    private readonly Signal<float> _rest;
 
     /// <summary>Creates a state.</summary>
     /// <param name="initialValue">The value the bar starts at.</param>
     public MaterialSearchBarState(MaterialSearchBarValue initialValue = MaterialSearchBarValue.Collapsed)
     {
         Validate(initialValue);
-        _rest = initialValue == MaterialSearchBarValue.Expanded ? 1 : 0;
+        _rest = new Signal<float>(initialValue == MaterialSearchBarValue.Expanded ? 1 : 0);
         _expanding = new Signal<bool>(initialValue == MaterialSearchBarValue.Expanded);
-        _progress = new Signal<float>(_rest);
+        _progress = new Signal<float>(_rest.Peek());
     }
 
     /// <summary>The value the bar is heading for.</summary>
@@ -55,7 +55,7 @@ public sealed class MaterialSearchBarState
     public float Progress => Math.Clamp(_progress.Value, 0, 1);
 
     /// <summary>Whether the bar is still on its way to where it was last sent.</summary>
-    public bool IsAnimating => _progress.Value != _rest;
+    public bool IsAnimating => _progress.Value != _rest.Value;
 
     /// <summary>Whether the target is expanded, read without tracking.</summary>
     internal bool TargetsExpanded => _expanding.Peek();
@@ -96,7 +96,7 @@ public sealed class MaterialSearchBarState
         if (!float.IsFinite(fraction))
             throw new ArgumentOutOfRangeException(nameof(fraction), fraction, "The fraction must be a finite number.");
         fraction = Math.Clamp(fraction, 0, 1);
-        _rest = fraction;
+        _rest.Value = fraction;
         // Source: SearchBar.kt, SearchBarState.targetValue: expanded only when the animation's target is exactly 1.
         _expanding.Value = fraction >= 1;
         if (Snap is { } bar)
@@ -109,14 +109,23 @@ public sealed class MaterialSearchBarState
     /// <param name="progress">The bar's own progress, as its spring has it.</param>
     internal void Advance(float progress) => _progress.Value = progress;
 
+    // Ours: the window owns the springs. When the bar leaves mid-animation no clock will
+    // advance this value again. Keep its destination, including a caller's fractional snap.
+    internal void Detach()
+    {
+        Animate = null;
+        Snap = null;
+        _progress.Value = _rest.Peek();
+    }
+
     private void AnimateTo(MaterialSearchBarValue value)
     {
-        _rest = value == MaterialSearchBarValue.Expanded ? 1 : 0;
+        _rest.Value = value == MaterialSearchBarValue.Expanded ? 1 : 0;
         _expanding.Value = value == MaterialSearchBarValue.Expanded;
         if (Animate is { } bar)
             bar(value == MaterialSearchBarValue.Expanded);
         else
-            _progress.Value = _rest;
+            _progress.Value = _rest.Peek();
     }
 
     private static void Validate(MaterialSearchBarValue value)

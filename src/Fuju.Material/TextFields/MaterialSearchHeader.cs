@@ -8,29 +8,22 @@ namespace Fuju.Material;
 /// them out so nothing jumps as the field moves from one to the other.
 /// </summary>
 /// <remarks>
-/// Ours: the leading slot. The reference's <c>SearchBarDefaults.InputField</c> takes whatever leading icon its caller
-/// passes; this package has no slot for one, so it shows what the reference's samples pass: the search glyph while the bar
-/// is collapsing or collapsed, and a Back button, which collapses it, while it is expanded.
+/// Ours: SearchBarDefaults.InputField accepts a caller's leading icon. When none is supplied
+/// for the expanded view, show the samples' Back button and return to the glyph on collapse.
 /// </remarks>
-internal sealed class MaterialSearchHeader : Layout
+internal sealed class MaterialSearchHeader : MaterialSearchLayout
 {
-    private readonly Node _lead;
     private readonly bool _paintsContainer;
-    private Node? _field;
 
-    /// <summary>Creates the row.</summary>
-    /// <param name="expanded">Whether the search is heading for expanded; tracked.</param>
-    /// <param name="onBack">What Back does.</param>
-    /// <param name="paintsContainer">
-    /// Whether the row draws the field's own container, as it does where the expanded surface is not the field's
-    /// background: over a contained search's lower surface, and above a dropdown.
-    /// </param>
-    internal MaterialSearchHeader(Func<bool> expanded, Action onBack, bool paintsContainer)
+    internal MaterialSearchHeader(Node? expandedIcon, Func<bool> expanded, Action onBack, bool paintsContainer)
+        : base(expandedIcon is null ? DefaultLead(expanded, onBack)
+            : Stack(expandedIcon).AlignItems(Align.Center).Foreground(MaterialSearchBarDefaults.LeadingIconColor))
     {
-        ArgumentNullException.ThrowIfNull(expanded);
-        ArgumentNullException.ThrowIfNull(onBack);
         _paintsContainer = paintsContainer;
+    }
 
+    private static Node DefaultLead(Func<bool> expanded, Action onBack)
+    {
         Node search = Stack(Icon(Glyphs.Search).Width(24).Height(24)).Width(MaterialSearchBarDefaults.IconSlot)
             .AlignItems(Align.Center).AlignSelf(Align.Stretch)
             .Foreground(MaterialSearchBarDefaults.LeadingIconColor).AccessibilityHidden();
@@ -45,29 +38,7 @@ internal sealed class MaterialSearchHeader : Layout
             stack.Children[0].IsVisible = !open;
             stack.Children[1].IsVisible = open;
         });
-        _lead = lead;
-        AddChild(lead);
-    }
-
-    /// <summary>Takes the field into the row.</summary>
-    internal void Take(Node field)
-    {
-        if (ReferenceEquals(_field, field))
-            return;
-        _field = field;
-        AddChild(field);
-        InvalidateLayout();
-    }
-
-    /// <summary>Lets the field go, so the collapsed bar can have it back.</summary>
-    internal void Release()
-    {
-        if (_field is not { } field)
-            return;
-        _field = null;
-        if (field.Parent == this)
-            Detach(field);
-        ReplaceChildren([_lead]);
+        return lead;
     }
 
     /// <inheritdoc/>
@@ -88,7 +59,7 @@ internal sealed class MaterialSearchHeader : Layout
         Size size = constraints.Constrain(new Size(
             constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSearchBarDefaults.MinWidth,
             MaterialSearchBarDefaults.InputFieldHeight));
-        MaterialSearchLayout.Place(children, size, _lead);
+        PlaceInput(children, size);
         return size;
     }
 }

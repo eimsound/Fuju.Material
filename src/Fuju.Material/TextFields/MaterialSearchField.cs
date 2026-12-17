@@ -7,42 +7,51 @@ namespace Fuju.Material;
 /// <summary>
 /// The parts every search builds the same way: its editor, and the walk that moves through its results.
 /// </summary>
-internal static class MaterialSearchField
+internal sealed class MaterialSearchField
 {
-    /// <summary>
-    /// The editable field of a search: the search input role, the input's text colour, a clear button and the 56 dp
-    /// height. It has no surface of its own (no pill, no outline) because every search in this package puts it inside
-    /// one: the collapsed bar, or the expanded surface's field row.
-    /// </summary>
-    /// <remarks>
-    /// Ours: the "Search" placeholder and the clear button. The reference's <c>SearchBarDefaults.InputField</c> has neither
-    /// unless its caller passes a placeholder and a trailing icon; this package has no slots for them.
-    /// </remarks>
-    internal static TextEditorNode CreateFlat(Func<string> query, Action<string> onChanged, string? name)
+    internal MaterialSearchField(MaterialSearchInput input, Action<string> onChanged)
     {
-        TextEditorNode field = TextField(query, onChanged)
-            // Source: SearchBar.kt, SearchBarDefaults.InputField requests ImeAction.Search.
+        // Source: SearchBar.kt, SearchBarDefaults.InputField and inputFieldColors. A caller's
+        // trailing slot takes the clear button's place, with its own padding outside the editor.
+        Editor = TextField(input.Query, onChanged)
             .InputPurpose(TextInputPurpose.Search)
             .Role(SemanticRole.SearchInput)
-            .DefaultName(() => name ?? MaterialText.SearchBarSearch)
-            .ClearButton(true)
+            .DefaultName(() => input.AccessibleName ?? MaterialText.SearchBarSearch)
+            .ClearButton(input.TrailingIcon is null && !input.ReadOnly)
             .TextStyle(MaterialTypography.BodyLarge)
             .Foreground(MaterialSearchBarDefaults.InputTextColor)
             .Background(Color.Transparent)
             .CornerRadius(0)
-            // A search field has no outline: its surface is its shape, where the core field's frame draws one.
             .Border(0, Color.Transparent)
-            .Padding(MaterialSearchBarDefaults.FlatPadding)
+            .Padding(input.TrailingIcon is null ? MaterialSearchBarDefaults.FlatPadding : default(Insets))
             .MinHeight(MaterialSearchBarDefaults.InputFieldHeight);
-        Binding<string>.Start(field, static () => MaterialText.SearchBarSearch,
+        Editor.IsReadOnly = input.ReadOnly;
+        Binding<string>.Start(Editor, input.Placeholder ?? DefaultHint,
             static (node, text) => ((TextEditorNode)node).PlaceholderText = text);
-        return field;
+
+        // Source: TextFieldImpl.kt, CommonDecorationBox. Affixes on a field with no label are
+        // always in place. Wrapping each slot leaves the caller's own styles and bindings intact.
+        if (input.Prefix is { } prefix)
+            Prefix = Stack(prefix).Style(MaterialTextFieldStyles.StandardAffix).Clip();
+        if (input.Suffix is { } suffix)
+            Suffix = Stack(suffix).Style(MaterialTextFieldStyles.StandardAffix).Clip();
+        if (input.TrailingIcon is { } icon)
+            Trailing = Stack(icon).AlignItems(Align.Center).Foreground(MaterialColors.OnSurfaceVariant);
     }
+
+    internal TextEditorNode Editor { get; }
+    internal Node? Prefix { get; }
+    internal Node? Suffix { get; }
+    internal Node? Trailing { get; }
+
+    private static string DefaultHint() => MaterialText.SearchBarSearch;
 
     /// <summary>Gathers the mounted, enabled tab stops under a node, in tree order.</summary>
     internal static void Collect(Node node, List<Node> candidates)
     {
-        if (node.IsMounted && node.IsEffectivelyEnabled && node.IsTabStop)
+        if (!node.IsMounted || !node.IsEffectivelyVisible || !node.IsEffectivelyEnabled)
+            return;
+        if (node.IsTabStop)
             candidates.Add(node);
         foreach (Node child in node.Children)
             Collect(child, candidates);

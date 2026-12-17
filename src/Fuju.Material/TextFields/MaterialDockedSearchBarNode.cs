@@ -23,13 +23,11 @@ public sealed class MaterialDockedSearchBarNode : Layout
 {
     private readonly MaterialSearchExpansion _search;
 
-    internal MaterialDockedSearchBarNode(Func<string> query, Action<string> onQueryChanged, string name,
-        Action<string> onSubmit, Func<Node> results, MaterialSearchBarState? state = null)
+    internal MaterialDockedSearchBarNode(MaterialSearchInput input, Func<Node> results,
+        MaterialSearchBarState? state)
     {
-        ArgumentNullException.ThrowIfNull(onSubmit);
-        ArgumentNullException.ThrowIfNull(results);
-        _search = new MaterialSearchExpansion(MaterialSearchForm.Docked, query, onQueryChanged, name, onSubmit,
-            results(), state, hasBar: true, "material-docked-search-results");
+        _search = new MaterialSearchExpansion(MaterialSearchForm.Docked, input, results, state, hasBar: true,
+            "material-docked-search-results");
         AddChild(_search.Pill!);
     }
 

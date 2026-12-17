@@ -31,8 +31,8 @@ internal sealed class MaterialSearchExpansion : IAnimator
     private static readonly Motion ContentFadeOut = new(MaterialMotion.Short2, MaterialMotion.StandardDecelerate);
 
     private readonly MaterialSearchForm _form;
-    private readonly Action<string> _onQueryChanged;
-    private readonly Action<string>? _onSubmit;
+    private readonly MaterialSearchField _input;
+    private readonly MaterialSearchInput _options;
     private readonly Signal<string> _boundQuery;
     private readonly Signal<bool> _open;
     private readonly MaterialSearchHeader _header;
@@ -43,10 +43,8 @@ internal sealed class MaterialSearchExpansion : IAnimator
     private Animated<float>? _slide;
     private Effect? _effect;
     private Node? _returnFocus;
-    private int _length;
     private bool _shown;
     private bool _slidIn;
-    private bool _pushing;
     private bool _pressed;
     private bool _focusing;
     private bool _focusPending;
@@ -58,30 +56,23 @@ internal sealed class MaterialSearchExpansion : IAnimator
 
     /// <summary>Creates a search.</summary>
     /// <param name="form">Which expanded surface it has.</param>
-    /// <param name="query">The current query; tracked.</param>
-    /// <param name="onQueryChanged">Receives each edited query.</param>
-    /// <param name="name">The field's accessible name.</param>
-    /// <param name="onSubmit">Receives the query when Enter is pressed, or <see langword="null"/>.</param>
+    /// <param name="input">The query, actions and slots of the field.</param>
     /// <param name="results">What the expanded surface shows.</param>
     /// <param name="state">The expansion, if the caller drives it.</param>
     /// <param name="hasBar">Whether there is a collapsed bar in the page for it to grow from.</param>
     /// <param name="resultsTestId">The results viewport's test identifier.</param>
-    internal MaterialSearchExpansion(MaterialSearchForm form, Func<string> query, Action<string> onQueryChanged,
-        string? name, Action<string>? onSubmit, Node results, MaterialSearchBarState? state, bool hasBar,
-        string resultsTestId)
+    internal MaterialSearchExpansion(MaterialSearchForm form, MaterialSearchInput input, Func<Node> results,
+        MaterialSearchBarState? state, bool hasBar, string resultsTestId)
     {
-        ArgumentNullException.ThrowIfNull(query);
-        ArgumentNullException.ThrowIfNull(onQueryChanged);
-        if (name is not null)
-            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(results);
         _form = form;
-        _onQueryChanged = onQueryChanged;
-        _onSubmit = onSubmit;
+        _options = input;
         State = state ?? new MaterialSearchBarState();
         _open = new Signal<bool>(State.TargetsExpanded);
-
-        Field = MaterialSearchField.CreateFlat(query, OnFieldChanged, name);
+        _boundQuery = new Signal<string>(input.Query() ?? string.Empty);
+        _input = new MaterialSearchField(input, OnFieldChanged);
+        Field = _input.Editor;
         Field.OnControlKeyDown(OnFieldKey, first: true);
         Field.OnFocusChanged(OnFieldFocusChanged);
         // Source: SearchBar.kt, SearchBarDefaults.InputField, semantics: stateDescription is
@@ -89,11 +80,11 @@ internal sealed class MaterialSearchExpansion : IAnimator
         // material3's res/values/strings.xml.
         Field.Semantics(semantics =>
         {
-            if (_open.Value)
+            if (State.CurrentValue == MaterialSearchBarValue.Expanded)
                 semantics.StateDescription(MaterialText.SuggestionsAvailable);
         });
 
-        Results = ScrollView(Column(results)
+        Results = ScrollView(Column(new Suggestions(_boundQuery, results))
                 .Padding(MaterialSearchBarDefaults.ResultsInset)
                 .AlignItems(Align.Stretch))
             .ScrollBars(true)
@@ -110,16 +101,27 @@ internal sealed class MaterialSearchExpansion : IAnimator
 
         if (hasBar)
         {
-            Pill = new MaterialSearchPill(MaterialSearchPill.CreateLead(), Field) { Arranged = OnBarArranged };
+            Pill = new MaterialSearchPill(input.LeadingIcon, _input) { Arranged = OnBarArranged };
+            if (form is MaterialSearchForm.FullScreen or MaterialSearchForm.Contained)
+            {
+                // Source: SearchBar.kt, AppBarWithSearchImpl. Hide the collapsed copy on
+                // the way back. Ours: a page bar also leaves a glyph behind when the editor moves.
+                Pill.Opacity(() => State.CurrentValue == MaterialSearchBarValue.Expanded &&
+                    State.TargetValue == MaterialSearchBarValue.Collapsed ? 0f : 1f);
+            }
             // Source: SearchBar.kt, DetectClickFromInteractionSource: the bar expands on PressInteraction.Release, the
             // text field's own press; a trailing icon's click is not one. Ours: Fuju does not say whether a press landed
             // on the field's built-in clear button, so the release is acted on a tick later, once a click has done what
             // it does, and one that emptied the query is taken to be that button's and expands nothing.
-            Pill.OnPointerPressed(_ =>
+            Pill.OnPointerPressed(e =>
             {
-                _pressed = true;
-                _lengthAtPress = _length;
+                // A caller's icon button has its own action, independent of the editor.
+                _pressed = e.Target is not { } target || ReferenceEquals(target, Pill)
+                    || MaterialSearchField.IsDescendantOf(target, Field)
+                    || (input.LeadingIcon is null && MaterialSearchField.IsDescendantOf(target, Pill.Lead));
+                _lengthAtPress = _boundQuery.Peek().Length;
             });
+            Pill.OnPointerCanceled(_ => _pressed = false);
             Pill.OnPointerReleased(_ =>
             {
                 if (!_pressed || _host is not { } host)
@@ -130,10 +132,10 @@ internal sealed class MaterialSearchExpansion : IAnimator
             });
         }
 
-        _header = new MaterialSearchHeader(() => _open.Value, Collapse,
+        _header = new MaterialSearchHeader(input.ExpandedLeadingIcon, () => _open.Value, Collapse,
             paintsContainer: form is MaterialSearchForm.Contained or MaterialSearchForm.DockedWithGap);
         if (!hasBar)
-            _header.Take(Field);
+            _header.Take(_input);
         _overlay = new MaterialSearchOverlay(form, () => Pill is { IsMounted: true } bar ? bar.BoundsInWindow : null,
             _header, new MaterialSearchContent(Divider, Results), Collapse);
         _overlay.FocusScope(contain: true).OnControlKeyDown(OnOverlayKey, first: true);
@@ -143,9 +145,22 @@ internal sealed class MaterialSearchExpansion : IAnimator
             _overlay.Role(SemanticRole.Dialog).Semantics(static s => s.Name(MaterialText.SearchBarSearch).Modal(true));
         }
 
-        _length = (query() ?? string.Empty).Length;
-        _boundQuery = new Signal<string>(query() ?? string.Empty);
-        Binding<string>.Start(Field, query, (_, value) => SetBoundQuery(value));
+        // Ours: the Fuju editor already follows the external binding and protects composition.
+        // Mirror only the accepted query for the suggestions, never write a draft back into it.
+        Binding<string>.Start(_boundQuery, input.Query, static (signal, value) =>
+            ((Signal<string>)signal).Value = value ?? string.Empty);
+    }
+
+    // Source: SearchBar.kt, ExpandedFullScreenSearchBarImpl and ExpandedDockedSearchBarImpl
+    // compose the content only while expanded. The component scope drops all subscriptions
+    // on unmount, and Dynamic releases a replaced result's bindings on the next query.
+    private sealed class Suggestions(Signal<string> query, Func<Node> results) : Component
+    {
+        protected override Node Build() => Dynamic(() =>
+        {
+            _ = query.Value; // Follow edits even if results reads the query from a plain variable.
+            return results();
+        });
     }
 
     /// <summary>The search editor, the same node whether the search is collapsed or expanded.</summary>
@@ -236,16 +251,18 @@ internal sealed class MaterialSearchExpansion : IAnimator
         _content?.Stop();
         _slide?.Stop();
         _progress = _content = _slide = null;
-        State.Animate = null;
-        State.Snap = null;
+        _host.Clock.Remove(this);
+        State.Detach();
         _host = null;
-        _showPending = _focusPending = _anchorPending = _typedPending = _releasePending = false;
+        _showPending = _focusPending = _anchorPending = _typedPending = _releasePending = _pressed = false;
     }
 
     /// <summary>Expands the search, if it is enabled and in a window.</summary>
     internal void Expand()
     {
-        if (_host is null || !Field.IsEffectivelyEnabled || Pill is { IsMounted: false })
+        // Ours: another composition can begin after a commit but before its scheduled
+        // expansion. Reparenting a focused editor would end that new draft.
+        if (_host is null || !Field.IsEffectivelyEnabled || Field.IsComposing || Pill is { IsMounted: false })
             return;
         State.Expand();
     }
@@ -256,12 +273,8 @@ internal sealed class MaterialSearchExpansion : IAnimator
     /// <summary>Empties the query, telling the caller.</summary>
     internal void ClearQuery()
     {
-        _boundQuery.Value = string.Empty;
-        _length = 0;
-        _onQueryChanged(string.Empty);
-        _pushing = true;
-        Field.Text = string.Empty;
-        _pushing = false;
+        _options.OnQueryChanged(string.Empty);
+        Field.Text = _boundQuery.Value = Reactive.Untracked(_options.Query) ?? string.Empty;
     }
 
     private void OnAnimate(bool expanded)
@@ -369,8 +382,8 @@ internal sealed class MaterialSearchExpansion : IAnimator
         _shown = true;
         if (Pill is { } bar)
         {
-            bar.ReleaseField();
-            _header.Take(Field);
+            bar.Release();
+            _header.Take(_input);
         }
         else
         {
@@ -395,7 +408,7 @@ internal sealed class MaterialSearchExpansion : IAnimator
         {
             _header.Release();
             MaterialOverlay.Remove(host, _overlay);
-            bar.RestoreField();
+            bar.Take(_input);
             // Ours: the reference clears the focus after a collapse in touch mode and leaves it on the collapsed field
             // otherwise; Fuju has no public way to clear focus, so the field keeps it whenever the search held it.
             if (restoreFocus && held && bar.IsMounted)
@@ -424,9 +437,15 @@ internal sealed class MaterialSearchExpansion : IAnimator
         // replace what was typed before the field moved.
         var selection = Field.Selection;
         _focusing = true;
-        Field.Focus();
-        _focusing = false;
-        Field.Select(selection.Anchor, selection.Caret);
+        try
+        {
+            Field.Focus(FocusOrigin.Program, preventScroll: true);
+            Field.Select(selection.Anchor, selection.Caret);
+        }
+        finally
+        {
+            _focusing = false;
+        }
     }
 
     private void OnBarArranged()
@@ -460,7 +479,7 @@ internal sealed class MaterialSearchExpansion : IAnimator
         if (_releasePending)
         {
             _releasePending = false;
-            if (!_shown && _length >= _lengthAtPress)
+            if (!_shown && _boundQuery.Peek().Length >= _lengthAtPress)
                 Expand();
         }
 
@@ -494,37 +513,20 @@ internal sealed class MaterialSearchExpansion : IAnimator
 
     private void OnFieldChanged(string value)
     {
-        if (_pushing)
-            return;
-        int previous = _length;
-        _length = value.Length;
-        _boundQuery.Value = value;
-        _onQueryChanged(value);
+        int previous = _boundQuery.Peek().Length;
+        _options.OnQueryChanged(value);
+        // Ours: the application may reject or transform the edit, as with Fuju's TextField.
+        string accepted = Reactive.Untracked(_options.Query) ?? string.Empty;
+        _boundQuery.Value = accepted;
         // Source: SearchBar.kt, SearchBarDefaults.InputField, "Expand search bar if the user starts typing": the text
         // grew while the field was focused and the bar was not expanded. Ours: not in the middle of an input-method
         // composition, which moving the field to the expanded surface would interrupt; the commit expands it.
-        if (_length > previous && !_shown && Field.IsFocused && !Field.IsComposing && _host is { } host)
+        if (accepted.Length > previous && !_shown && Field.IsFocused && !Field.IsComposing && _host is { } host)
         {
             // On the next tick: the editor is in the middle of this very edit, and is not moved until it has finished it.
             _typedPending = true;
             Wake(host);
         }
-    }
-
-    private void SetBoundQuery(string? value)
-    {
-        string next = value ?? string.Empty;
-        if (string.Equals(next, _boundQuery.Peek(), StringComparison.Ordinal) &&
-            string.Equals(next, Field.Text, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        _boundQuery.Value = next;
-        _length = next.Length;
-        _pushing = true;
-        Field.Text = next;
-        _pushing = false;
     }
 
     // Source: SearchBar.kt, SearchBarDefaults.InputField, onPreviewKeyEvent and onKeyboardAction.
@@ -541,7 +543,7 @@ internal sealed class MaterialSearchExpansion : IAnimator
                 MoveFocus(1);
             e.Handled = true;
         }
-        else if (e.Key.Named == NamedKey.Enter && _onSubmit is { } submit)
+        else if (e.Key.Named == NamedKey.Enter && _options.OnSubmit is { } submit)
         {
             // onSearch only: the reference leaves collapsing to the caller.
             submit(Field.Text);
@@ -551,7 +553,7 @@ internal sealed class MaterialSearchExpansion : IAnimator
 
     private void OnOverlayKey(KeyEventArgs e)
     {
-        if (e.Kind != KeyEventKind.Down || e.Handled)
+        if (e.Kind != KeyEventKind.Down || e.Handled || Field.IsComposing)
             return;
         if (e.Key.Named == NamedKey.Escape)
         {

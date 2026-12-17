@@ -2,7 +2,7 @@ using static Fuju.UI;
 
 namespace Fuju.Material;
 
-/// <summary>Shows a search over the window on its own, without a bar in the page.</summary>
+/// <summary>The two ways a search can expand over the window, from a bar or on its own.</summary>
 public static class MaterialFullScreenSearch
 {
     /// <summary>Which of the reference's two full-screen surfaces a shown search takes.</summary>
@@ -38,19 +38,10 @@ public static class MaterialFullScreenSearch
     /// </summary>
     public const float ContainedCorner = 28;
 
-    /// <summary>Shows a full-window search editor and scrollable results. Escape closes and restores prior focus.</summary>
-    /// <param name="host">The window to show it in.</param>
-    /// <param name="query">The current query.</param>
-    /// <param name="onQueryChanged">Receives each edited query.</param>
-    /// <param name="results">Builds the results, in the search's own scrolling viewport.</param>
-    /// <param name="expansion">Whether the search covers the window or keeps its margins.</param>
-    internal static MaterialFullScreenSearchSession Show(WindowHost host, Func<string> query,
-        Action<string> onQueryChanged, Func<Node> results, Expansion expansion = Expansion.FullScreen)
+    internal static MaterialSearchForm Form(Expansion expansion) => expansion switch
     {
-        ArgumentNullException.ThrowIfNull(host);
-        ArgumentNullException.ThrowIfNull(query);
-        ArgumentNullException.ThrowIfNull(onQueryChanged);
-        ArgumentNullException.ThrowIfNull(results);
-        return new MaterialFullScreenSearchSession(host, query, onQueryChanged, results, expansion);
-    }
+        Expansion.FullScreen => MaterialSearchForm.FullScreen,
+        Expansion.Contained => MaterialSearchForm.Contained,
+        _ => throw new ArgumentOutOfRangeException(nameof(expansion)),
+    };
 }

@@ -129,6 +129,28 @@ public sealed class MaterialFullScreenSearchTests
     }
 
     [TestMethod]
+    public void AClosedSearchStopsFollowingTheApplicationQueryAndHint()
+    {
+        AppTheme.ReducesMotion = true;
+        var query = new Signal<string>("Library");
+        var hint = new Signal<string>("Topic");
+        using UITest ui = UITest.Mount(() => Column(Text("Application")));
+        using var session = MaterialUI.FullScreenSearch(ui.Host, new MaterialSearchInput(() => query.Value,
+            value => query.Value = value) { Placeholder = () => hint.Value }, () => Text(() => query.Value));
+        ui.RunUntilIdle();
+        query.Value = "Cards";
+        ui.RunUntilIdle();
+        Assert.AreEqual("Cards", session.Field.Text);
+        session.Close();
+        ui.RunUntilIdle();
+        query.Value = "Buttons";
+        hint.Value = "Component";
+        ui.RunUntilIdle();
+        Assert.AreEqual("Cards", session.Field.Text);
+        Assert.AreEqual("Topic", session.Field.PlaceholderText);
+    }
+
+    [TestMethod]
     public void ArrowNavigationActivatesResultsAndReducedMotionCloseReturnsFocusImmediately()
     {
         AppTheme.ReducesMotion = false;

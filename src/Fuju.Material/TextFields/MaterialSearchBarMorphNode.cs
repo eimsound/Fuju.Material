@@ -14,6 +14,10 @@ namespace Fuju.Material;
 /// The expansion runs on the springs of <c>rememberSearchBarState</c>: the slow spatial one out, the default one back.
 /// </para>
 /// <para>
+/// In the contained form the field keeps its rounded container and the surface behind it fades in.
+/// Source: SearchBar.kt, ExpandedFullScreenContainedSearchBar.
+/// </para>
+/// <para>
 /// The bar expands when it is pressed, when Down is pressed in it, when text is typed in it, and when focus reaches it
 /// other than by keyboard; Escape, Back and the state collapse it. Enter hands the query to the caller and leaves the
 /// expansion alone, as the reference's <c>onSearch</c> does.
@@ -23,13 +27,11 @@ public sealed class MaterialSearchBarMorphNode : Layout
 {
     private readonly MaterialSearchExpansion _search;
 
-    internal MaterialSearchBarMorphNode(Func<string> query, Action<string> onQueryChanged, string name,
-        Action<string> onSubmit, Func<Node> results, MaterialSearchBarState? state)
+    internal MaterialSearchBarMorphNode(MaterialSearchInput input, Func<Node> results,
+        MaterialSearchBarState? state, MaterialSearchForm form)
     {
-        ArgumentNullException.ThrowIfNull(onSubmit);
-        ArgumentNullException.ThrowIfNull(results);
-        _search = new MaterialSearchExpansion(MaterialSearchForm.FullScreen, query, onQueryChanged, name, onSubmit,
-            results(), state, hasBar: true, "material-search-results");
+        _search = new MaterialSearchExpansion(form, input, results, state, hasBar: true,
+            "material-search-results");
         AddChild(_search.Pill!);
     }
 
@@ -53,6 +55,9 @@ public sealed class MaterialSearchBarMorphNode : Layout
 
     /// <summary>Collapses it, returning the field to the page.</summary>
     public void Collapse() => _search.Collapse();
+
+    /// <summary>Empties the query and notifies its owner.</summary>
+    public void ClearQuery() => _search.ClearQuery();
 
     /// <inheritdoc/>
     protected override void OnMount()

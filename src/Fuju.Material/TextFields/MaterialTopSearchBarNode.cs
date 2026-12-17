@@ -9,21 +9,22 @@ namespace Fuju.Material;
 /// </summary>
 /// <remarks>
 /// The bar in the row behaves as every collapsed search bar does: a press, Down, typing, or focus that did not arrive by
-/// keyboard expands it. Ours: the row is this package's search app bar, which has no scroll behaviour of its own.
+/// keyboard expands it. The row follows the scroll behaviour shared with the content below it.
 /// </remarks>
 public sealed class MaterialTopSearchBarNode : Layout
 {
     private readonly MaterialSearchExpansion _search;
 
-    internal MaterialTopSearchBarNode(Func<string> query, Action<string> onQueryChanged, string accessibleName,
-        Func<Node> results, Node? navigation, Node? actions)
+    internal MaterialTopSearchBarNode(MaterialSearchInput input, Func<Node> results,
+        Node? navigation, Node? actions, MaterialSearchBarState? state,
+        MaterialAppBarScrollBehavior? scrollBehavior, MaterialSearchForm form)
     {
-        ArgumentNullException.ThrowIfNull(results);
-        _search = new MaterialSearchExpansion(MaterialSearchForm.FullScreen, query, onQueryChanged, accessibleName,
-            onSubmit: null, new MaterialSearchResults(query, results), state: null, hasBar: true,
+        _search = new MaterialSearchExpansion(form, input, results, state, hasBar: true,
             "material-full-screen-search-results");
-        _search.Overlay.TestId("material-full-screen-search");
-        AddChild(MaterialAppBar.Search(_search.Pill!, navigation, actions, accessibleName + " app bar"));
+        _search.Overlay.TestId(form == MaterialSearchForm.Contained
+            ? "material-contained-search"
+            : "material-full-screen-search");
+        AddChild(MaterialAppBar.Search(_search.Pill!, navigation, actions, scrollBehavior: scrollBehavior));
     }
 
     /// <summary>The search editor, the same node in the app bar's row and in the expanded search.</summary>
@@ -43,6 +44,9 @@ public sealed class MaterialTopSearchBarNode : Layout
 
     /// <summary>Collapses it, returning the page.</summary>
     public void Collapse() => _search.Collapse();
+
+    /// <summary>Empties the query and notifies its owner.</summary>
+    public void ClearQuery() => _search.ClearQuery();
 
     /// <inheritdoc/>
     protected override void OnMount()

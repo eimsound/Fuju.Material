@@ -167,6 +167,34 @@ public sealed class MaterialSearchBarTests
     }
 
     [TestMethod]
+    public void ASearchExpandsAfterTheNextCompositionCommitsWithoutMovingItsDraft()
+    {
+        AppTheme.ReducesMotion = true;
+        var query = new Signal<string>("");
+        var search = MaterialUI.SearchBar(() => query.Value, value => query.Value = value, "Library",
+            static _ => { }, () => Text(() => query.Value));
+        using UITest ui = UITest.Mount(() => Column(MaterialUI.TextButton("Start", static () => { }), search));
+
+        ui.Focus(ui.FindAccessible(SemanticRole.Button, "Start").Node!);
+        ui.Tab();
+        ui.Window.Type("中");
+        ui.Window.CompositionStart();
+        ui.Window.CompositionUpdate("wen", 3, 0);
+        ui.RunUntilIdle();
+        Assert.IsTrue(search.Field.IsComposing);
+        Assert.AreEqual("中wen", search.Field.Text);
+        Assert.IsFalse(search.IsExpanded, "moving the field now would interrupt the next composition");
+
+        ui.Window.Type("文");
+        ui.Window.CompositionEnd();
+        ui.RunUntilIdle();
+        Assert.IsTrue(search.IsExpanded);
+        Assert.AreEqual("中文", query.Value);
+        Assert.AreEqual(query.Value, search.Field.Text);
+        Assert.IsTrue(search.Field.IsFocused);
+    }
+
+    [TestMethod]
     public void FocusThatDidNotComeFromTheKeyboardExpandsABar()
     {
         AppTheme.ReducesMotion = true;
@@ -418,6 +446,30 @@ public sealed class MaterialSearchBarTests
         ui.RunUntilIdle();
         Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
         Assert.AreEqual(0f, state.Progress, 0.0001f);
+    }
+
+    [TestMethod]
+    public void ReusingAStateAfterItsBarLeavesDuringCollapseDoesNotResurrectTheOverlay()
+    {
+        AppTheme.ReducesMotion = false;
+        var state = new MaterialSearchBarState();
+        var showing = new Signal<bool>(true);
+        using UITest ui = UITest.Mount(() => Column(
+            Show(() => showing.Value, () => MaterialUI.SearchBar(
+                new MaterialSearchInput(static () => "", static _ => { }), static () => Text("Result"), state))));
+        state.SnapTo(MaterialSearchBarValue.Expanded);
+        ui.RunUntilIdle();
+        state.Collapse();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        Assert.IsTrue(state.IsAnimating);
+        showing.Value = false;
+        ui.RunUntilIdle();
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
+        showing.Value = true;
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSearchBarValue.Collapsed, state.CurrentValue);
+        Assert.IsFalse(state.IsAnimating);
+        Assert.AreEqual(0, ui.Host.OverlayRoots.Length);
     }
 
     [TestMethod]
@@ -732,6 +784,144 @@ public sealed class MaterialSearchBarTests
         ui.Window.SetKeyboardInsets(default);
         ui.RunUntilIdle();
         Assert.AreEqual(402f, UITest.BoundsOf(search.Results).Bottom);
+    }
+
+    [TestMethod]
+    public void AContainedAppBarKeepsItsEditorAndSubmitsToTheOwnerOfItsState()
+    {
+        var query = new Signal<string>("Book");
+        var state = new MaterialSearchBarState();
+        var behavior = MaterialAppBarScrollBehavior.EnterAlways();
+        var submit = new List<string>();
+        var scroll = behavior.Bind(ScrollView(Stack().Height(800)));
+        var top = MaterialUI.TopSearchBar(
+            new MaterialSearchInput(() => query.Value, value => query.Value = value, "Library", submit.Add),
+            () => Text(() => query.Value), state: state, scrollBehavior: behavior,
+            expansion: MaterialFullScreenSearch.Expansion.Contained);
+        using UITest ui = UITest.Mount(() => Column(top, scroll.Grow()).AlignItems(Align.Stretch),
+            new Size(600, 420));
+        ui.Scroll(scroll, 0, 18);
+        Assert.AreEqual(46f, UITest.BoundsOf(top).Height);
+        ui.Scroll(scroll, 0, -18);
+        TextEditorNode field = top.Field;
+        Rect anchor = UITest.BoundsOf(field.Parent!);
+        field.Select(1, 3);
+        state.SnapTo(0.5f);
+        ui.RunUntilIdle();
+        Rect row = UITest.BoundsOf(field.Parent!);
+        Assert.AreEqual(new Rect(0, 0, 600, 420), UITest.BoundsOf(Surface(ui)));
+        Assert.AreEqual((anchor.Width + 584) / 2, row.Width, 1f);
+        Assert.AreEqual((anchor.Y + 4) / 2, row.Y, 1f);
+        state.Expand();
+        ui.RunAnimations();
+        Assert.AreEqual(new Rect(8, 4, 584, 56), UITest.BoundsOf(field.Parent!));
+        Assert.AreEqual(68f, UITest.BoundsOf(top.Results).Y, "a contained search omits the divider");
+        Assert.IsTrue(field.IsFocused);
+        ui.Type("ac");
+        ui.Press(Key.Enter);
+        CollectionAssert.AreEqual(new[] { "Back" }, submit);
+        Assert.IsTrue(top.IsExpanded, "the owner decides when to collapse");
+        state.Collapse();
+        ui.RunAnimations();
+        Assert.AreEqual(anchor, UITest.BoundsOf(field.Parent!));
+        Assert.IsTrue(field.IsFocused);
+        Assert.AreEqual("Back", field.Text);
+    }
+
+    [TestMethod]
+    public void SearchSlotsKeepTheirActionsAndLogicalOrderAsTheEditorMoves()
+    {
+        AppTheme.ReducesMotion = true;
+        int filters = 0, pins = 0;
+        var hint = new Signal<string>("Title");
+        var query = new Signal<string>("");
+        var state = new MaterialSearchBarState();
+        Node start = MaterialUI.IconButton("Filter", Glyphs.Search, () => filters++);
+        Node end = MaterialUI.IconButton("Pin", Glyphs.Checkmark, () => pins++);
+        var input = new MaterialSearchInput(() => query.Value, value => query.Value = value, "Library")
+        {
+            LeadingIcon = start,
+            ExpandedLeadingIcon = MaterialUI.IconButton("Return", Glyphs.Back, state.Collapse),
+            Prefix = Text("in:").TestId("prefix"),
+            Suffix = Text("books").TestId("suffix"),
+            TrailingIcon = end,
+            Placeholder = () => hint.Value,
+        };
+        var search = MaterialUI.SearchBar(input, () => Text(() => query.Value), state,
+            MaterialFullScreenSearch.Expansion.Contained);
+        using UITest ui = UITest.Mount(() => Column(search).Padding(20).Direction(LayoutDirection.RightToLeft),
+            new Size(480, 360));
+
+        ui.Click(start);
+        ui.Click(end);
+        Assert.AreEqual(1, filters);
+        Assert.AreEqual(1, pins);
+        Assert.IsFalse(search.IsExpanded, "neither icon opens the search");
+        CheckOrder();
+        ui.Click(search.Field);
+        ui.RunUntilIdle();
+        Assert.IsTrue(search.IsExpanded);
+        hint.Value = "Author";
+        ui.RunUntilIdle();
+        Assert.AreEqual("Author", search.Field.PlaceholderText);
+        CheckOrder();
+        ui.Type("s");
+        ui.Click(end);
+        Assert.AreEqual(2, pins);
+        Assert.AreEqual("s", query.Value);
+        Assert.IsTrue(search.IsExpanded);
+        ui.Click(ui.FindAccessible(SemanticRole.Button, "Return").Node!);
+        ui.RunUntilIdle();
+        Assert.IsFalse(search.IsExpanded);
+        CheckOrder();
+        ui.Click(end);
+        Assert.AreEqual(3, pins);
+
+        void CheckOrder()
+        {
+            Rect row = UITest.BoundsOf(search.Field.Parent!);
+            Rect field = UITest.BoundsOf(search.Field);
+            Rect prefix = UITest.BoundsOf(ui.FindByTestId("prefix"));
+            Rect suffix = UITest.BoundsOf(ui.FindByTestId("suffix"));
+            Assert.AreEqual(row.X + 4, UITest.BoundsOf(end).X, 0.5f);
+            Assert.IsTrue(UITest.BoundsOf(end).Right <= suffix.X && suffix.Right < field.X);
+            Assert.IsTrue(field.Right < prefix.X && prefix.Right <= row.Right - 52);
+        }
+    }
+
+    [TestMethod]
+    public void SuggestionsTrackEditsOnlyWhileOpenAndSkipHiddenRowsOnDown()
+    {
+        AppTheme.ReducesMotion = true;
+        int built = 0;
+        string query = "";
+        var search = MaterialUI.DockedSearchBar(
+            new MaterialSearchInput(() => query, value => query = value), () =>
+            {
+                built++;
+                return Column(
+                    MaterialUI.TextButton("Hidden", static () => { }).Visible(false),
+                    MaterialUI.TextButton("Unavailable", static () => { }).Enabled(false),
+                    MaterialUI.TextButton("Find " + query, static () => { }).TestId("find"));
+            });
+        using UITest ui = UITest.Mount(() => Column(search), new Size(420, 400));
+        Assert.AreEqual(0, built);
+        search.Expand();
+        ui.RunUntilIdle();
+        Assert.AreEqual(1, built);
+        ui.Type("x");
+        ui.Expect("find").ContainsText("Find x");
+        Assert.AreEqual(2, built);
+        ui.Press(Key.ArrowDown);
+        Assert.IsTrue(ui.FindByTestId("find").IsFocused);
+        ui.Press(Key.Escape);
+        search.ClearQuery();
+        ui.RunUntilIdle();
+        Assert.AreEqual(2, built, "closed suggestions no longer subscribe to edits");
+        search.Expand();
+        ui.RunUntilIdle();
+        Assert.AreEqual(3, built);
+        ui.Expect("find").ContainsText("Find ");
     }
 
     [TestMethod]

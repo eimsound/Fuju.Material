@@ -17,13 +17,11 @@ public sealed class MaterialSearchBarNode : Layout
 {
     private readonly MaterialSearchExpansion _search;
 
-    internal MaterialSearchBarNode(Func<string> query, Action<string> onQueryChanged, string name, Action<string> onSubmit,
-        Func<Node> results, MaterialSearchBarState? state = null)
+    internal MaterialSearchBarNode(MaterialSearchInput input, Func<Node> results,
+        MaterialSearchBarState? state)
     {
-        ArgumentNullException.ThrowIfNull(onSubmit);
-        ArgumentNullException.ThrowIfNull(results);
-        _search = new MaterialSearchExpansion(MaterialSearchForm.DockedWithGap, query, onQueryChanged, name, onSubmit,
-            results(), state, hasBar: true, "material-search-dropdown-results");
+        _search = new MaterialSearchExpansion(MaterialSearchForm.DockedWithGap, input, results, state, hasBar: true,
+            "material-search-dropdown-results");
         Positional = _search.Pill!.TestId("material-search-field");
         AddChild(Positional);
     }

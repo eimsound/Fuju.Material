@@ -119,7 +119,19 @@ public static partial class MaterialUI
         Action<string> onSubmit,
         Func<Node> results,
         MaterialSearchBarState? state = null) =>
-        MaterialSearchBar.SearchBar(query, onQueryChanged, accessibleName, onSubmit, results, state);
+        SearchBar(MaterialSearchBar.Input(query, onQueryChanged, accessibleName, onSubmit), results, state);
+
+    /// <summary>Expands the field over the window, optionally keeping it in a rounded container.</summary>
+    /// <param name="input">The query, actions and slots of the field.</param>
+    /// <param name="results">Builds the suggestions. Reads of state are tracked.</param>
+    /// <param name="state">The expansion, if the caller drives it.</param>
+    /// <param name="expansion">Whether the field keeps its own container when expanded.</param>
+    public static MaterialSearchBarMorphNode SearchBar(
+        MaterialSearchInput input,
+        Func<Node> results,
+        MaterialSearchBarState? state = null,
+        MaterialFullScreenSearch.Expansion expansion = MaterialFullScreenSearch.Expansion.FullScreen) =>
+        new(input, results, state, MaterialFullScreenSearch.Form(expansion));
 
     /// <summary>
     /// Creates the reference's <c>SearchBar</c> with an <c>ExpandedDockedSearchBar</c>: a bar that stays where it is and
@@ -138,7 +150,17 @@ public static partial class MaterialUI
         Action<string> onSubmit,
         Func<Node> results,
         MaterialSearchBarState? state = null) =>
-        MaterialSearchBar.DockedSearchBar(query, onQueryChanged, accessibleName, onSubmit, results, state);
+        DockedSearchBar(MaterialSearchBar.Input(query, onQueryChanged, accessibleName, onSubmit), results, state);
+
+    /// <summary>Expands the field and its results in one surface over the page.</summary>
+    /// <param name="input">The query, actions and slots of the field.</param>
+    /// <param name="results">Builds the suggestions. Reads of state are tracked.</param>
+    /// <param name="state">The expansion, if the caller drives it.</param>
+    public static MaterialDockedSearchBarNode DockedSearchBar(
+        MaterialSearchInput input,
+        Func<Node> results,
+        MaterialSearchBarState? state = null) =>
+        new(input, results, state);
 
     /// <summary>
     /// Creates the reference's <c>SearchBar</c> with an <c>ExpandedDockedSearchBarWithGap</c>: a bar that stays where it
@@ -157,7 +179,17 @@ public static partial class MaterialUI
         Action<string> onSubmit,
         Func<Node> results,
         MaterialSearchBarState? state = null) =>
-        MaterialSearchBar.DockedSearchBarWithGap(query, onQueryChanged, accessibleName, onSubmit, results, state);
+        DockedSearchBarWithGap(MaterialSearchBar.Input(query, onQueryChanged, accessibleName, onSubmit), results, state);
+
+    /// <summary>Opens a separate results dropdown under the field, over a scrim.</summary>
+    /// <param name="input">The query, actions and slots of the field.</param>
+    /// <param name="results">Builds the suggestions. Reads of state are tracked.</param>
+    /// <param name="state">The expansion, if the caller drives it.</param>
+    public static MaterialSearchBarNode DockedSearchBarWithGap(
+        MaterialSearchInput input,
+        Func<Node> results,
+        MaterialSearchBarState? state = null) =>
+        new(input, results, state);
 
     /// <summary>
     /// Creates the reference's <c>AppBarWithSearch</c> (<c>TopSearchBar</c> is its deprecated name) with an
@@ -177,7 +209,25 @@ public static partial class MaterialUI
         Func<Node> results,
         Node? navigation = null,
         Node? actions = null) =>
-        MaterialSearchBar.TopSearchBar(query, onQueryChanged, accessibleName, results, navigation, actions);
+        TopSearchBar(new MaterialSearchInput(query, onQueryChanged, accessibleName), results, navigation, actions);
+
+    /// <summary>Places a full-screen or contained search between the app bar's navigation and actions.</summary>
+    /// <param name="input">The query, actions and slots of the field.</param>
+    /// <param name="results">Builds the suggestions. Reads of state are tracked.</param>
+    /// <param name="navigation">The app bar's leading slot.</param>
+    /// <param name="actions">The app bar's trailing slot.</param>
+    /// <param name="state">The expansion, if the caller drives it.</param>
+    /// <param name="scrollBehavior">The behaviour shared with the content's scroller.</param>
+    /// <param name="expansion">Whether the field keeps its own container when expanded.</param>
+    public static MaterialTopSearchBarNode TopSearchBar(
+        MaterialSearchInput input,
+        Func<Node> results,
+        Node? navigation = null,
+        Node? actions = null,
+        MaterialSearchBarState? state = null,
+        MaterialAppBarScrollBehavior? scrollBehavior = null,
+        MaterialFullScreenSearch.Expansion expansion = MaterialFullScreenSearch.Expansion.FullScreen) =>
+        new(input, results, navigation, actions, state, scrollBehavior, MaterialFullScreenSearch.Form(expansion));
 
     /// <summary>
     /// Shows a search over the window on its own, without a bar in the page, laid out as the reference's expanded
@@ -194,5 +244,20 @@ public static partial class MaterialUI
         Action<string> onQueryChanged,
         Func<Node> results,
         MaterialFullScreenSearch.Expansion expansion = MaterialFullScreenSearch.Expansion.FullScreen) =>
-        MaterialFullScreenSearch.Show(host, query, onQueryChanged, results, expansion);
+        FullScreenSearch(host, new MaterialSearchInput(query, onQueryChanged), results, expansion);
+
+    /// <summary>Shows the field and a scrolling list of suggestions over a window, without a bar on the page.</summary>
+    /// <param name="host">The window to show it in.</param>
+    /// <param name="input">The query, actions and slots of the field.</param>
+    /// <param name="results">Builds the suggestions. Reads of state are tracked.</param>
+    /// <param name="expansion">Whether the field has its own rounded container.</param>
+    public static MaterialFullScreenSearchSession FullScreenSearch(
+        WindowHost host,
+        MaterialSearchInput input,
+        Func<Node> results,
+        MaterialFullScreenSearch.Expansion expansion = MaterialFullScreenSearch.Expansion.FullScreen)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        return new MaterialFullScreenSearchSession(host, input, results, MaterialFullScreenSearch.Form(expansion));
+    }
 }

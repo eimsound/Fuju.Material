@@ -11,22 +11,18 @@ namespace Fuju.Material;
 /// </remarks>
 public sealed class MaterialFullScreenSearchSession : IDisposable
 {
+    // Ours: the session owns the field's bindings. In particular they must not follow a
+    // long-lived query after the user has dismissed this search.
+    private readonly Scope _lifetime = new();
     private readonly MaterialSearchExpansion _search;
     private bool _closed;
 
-    internal MaterialFullScreenSearchSession(WindowHost host, Func<string> query, Action<string> onQueryChanged,
-        Func<Node> results, MaterialFullScreenSearch.Expansion expansion = MaterialFullScreenSearch.Expansion.FullScreen)
+    internal MaterialFullScreenSearchSession(WindowHost host, MaterialSearchInput input, Func<Node> results,
+        MaterialSearchForm form)
     {
-        _search = new MaterialSearchExpansion(
-            expansion == MaterialFullScreenSearch.Expansion.Contained
-                ? MaterialSearchForm.Contained
-                : MaterialSearchForm.FullScreen,
-            query, onQueryChanged, null, onSubmit: null, new MaterialSearchResults(query, results), state: null,
-            hasBar: false, "material-full-screen-search-results")
-        {
-            Hidden = OnHidden,
-        };
-        _search.Overlay.TestId(expansion == MaterialFullScreenSearch.Expansion.Contained
+        _search = _lifetime.Run(() => new MaterialSearchExpansion(form, input, results, state: null, hasBar: false,
+            "material-full-screen-search-results") { Hidden = OnHidden });
+        _search.Overlay.TestId(form == MaterialSearchForm.Contained
             ? "material-contained-search"
             : "material-full-screen-search");
         _search.Attach(host);
@@ -74,6 +70,7 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
             _closed = true;
             _search.Hidden = null;
             _search.Detach(restoreFocus: true);
+            _lifetime.Dispose();
         }
     }
 
@@ -82,5 +79,6 @@ public sealed class MaterialFullScreenSearchSession : IDisposable
         _closed = true;
         _search.Hidden = null;
         _search.Detach(restoreFocus: false);
+        _lifetime.Dispose();
     }
 }
