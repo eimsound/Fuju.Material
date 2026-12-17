@@ -1,6 +1,11 @@
 # Material Gallery
 
-A native catalog for Fuju's Material 3 Expressive controls. The app bar carries Back, the navigation toggle, the wordmark, search, the theme switch and the window buttons. The full-height navigation rail lists the pages and filters as you type; the home page groups them by category. Settings decides whether the Gallery follows the system's light or dark appearance, whether its colour roles are generated from the system accent (dynamic colour) or stay on the baseline palette, and whether the source of each example starts visible.
+A native catalog for Fuju's Material 3 Expressive controls. The app bar carries Back, the navigation toggle, the wordmark, search, the theme switch and the window buttons. The full-height navigation rail lists the pages and filters as you type. The home page groups them by category. Settings decides whether the Gallery follows the system's light or dark appearance, whether its colour roles are generated from the system accent (dynamic colour) or stay on the baseline palette, and whether the source of each example starts visible.
+
+Below 720 logical pixels, the menu button opens a scrolling drawer. Below 600, the page takes
+the full width and typing in the app bar shows results in place of the page. Use Down to enter
+the results, Up to return to the field, Enter to open the focused item and Escape to clear the
+query. Widening the window keeps the search text and the current page's draft.
 
 The Foundations page shows the live colour roles, the type scale and the icon set. Each control page pairs a live example with the C# expression that builds it. Use **Code** to show or hide the expression and **Copy** to copy it. Press **Ctrl+F** (**Cmd+F** on macOS) to focus search, **Enter** to open the first match and **Escape** to clear the filter. Titles come first, so typing **search** opens Search bar and **menu** opens Menus. Category names and keywords also find components.
 
@@ -24,6 +29,10 @@ frequency in the standard field and open the vibrant one. Both show the same sel
 Search for **time picker** to switch between 12 and 24 hour clock and text input modes. The dialog example edits an isolated draft; Confirm applies it and Cancel discards it.
 
 Search for **date picker** to choose a single date or range, enter dates as text, and try docked and modal pickers. The popup and dialog examples expose commit and cancel behavior.
+
+Search for **pull to refresh** to try both indicators in a local inbox. Pull down at the top of
+the list and release, or use **Refresh**. The inbox simulates a response and keeps the latest three
+updates. On **Lists**, swipe a message sideways to reveal its action or scroll vertically past it.
 
 Search for **loading indicators** to compare contained and uncontained shape morphing. Adjust determinate progress with the percentage buttons; indeterminate examples rotate and morph continuously. The animations stop when the host enables reduced motion.
 

@@ -23,7 +23,7 @@ sealed class MaterialGalleryApp : App
         return new Window("Material Gallery", new Size(1160, 780), () => new Gallery())
         {
             TitleBar = TitleBarStyle.Custom,
-            MinSize = new Size(640, 480),
+            MinSize = new Size(392, 480),
         };
     }
 }
@@ -73,6 +73,7 @@ sealed partial class Gallery : Component
         new("shapes", "Shapes", "Surfaces", "The thirty-five rounded polygons, morphing between two of them, and a surface drawn as one.", () => Icons.Category, () => new ShapesPage(), "shape polygon morph cookie burst heart pill clover"),
         new("cards", "Cards", "Surfaces", "Elevated, filled, outlined and interactive surfaces.", () => Icons.ViewAgenda, () => new CardsPage()),
         new("progress", "Progress indicators", "Feedback", "Linear and circular progress in straight and wavy styles.", () => Icons.LinearScale, () => new ProgressPage()),
+        new("pull-to-refresh", "Pull to refresh", "Feedback", "Pull down to refresh a scrollable list with a circular arrow or an Expressive loading indicator.", () => Icons.Refresh, () => new PullToRefreshPage(), "pull-to-refresh drag refresh inbox"),
         new("loading-indicator", "Loading indicators", "Feedback", "Contained and uncontained shape-morphing indicators with determinate progress or continuous motion.", () => Icons.Refresh, () => new LoadingIndicatorPage(), "loading progress indeterminate determinate shape morph rotate"),
         new("tooltips", "Tooltips", "Feedback", "Plain labels for icon actions and rich tooltips with context and one action.", () => Icons.Info, () => new TooltipsPage(), "tooltip plain rich hover escape dismiss"),
         new("snackbar", "Snackbar", "Feedback", "Temporary messages with an optional action and dismiss button.", () => Icons.Notifications, () => new SnackbarPage()),
@@ -93,6 +94,7 @@ sealed partial class Gallery : Component
 
     private readonly Stack<string> _history = new();
     private TextEditorNode _search = null!;
+    private Node[] _compactMatches = [];
 
     /// <summary>
     /// Material 3's baseline primary, carried as the installed themes' accent: a desktop whose system publishes no accent
@@ -153,6 +155,7 @@ sealed partial class Gallery : Component
 
     protected override void OnUnmount()
     {
+        _compactMatches = [];
         _themeScope?.Dispose();
         _themeScope = null;
         base.OnUnmount();
@@ -175,22 +178,23 @@ sealed partial class Gallery : Component
             .TestId("search");
         _search.OnControlKeyDown(OnSearchKey, first: true);
 
+        Node page = _pageHost.Grow().AlignItems(Align.Stretch).Clip().TestId("page-host")
+            .Visible(() => !SearchingCompact());
         Node scaffold = MaterialUI.Scaffold(
-                _pageHost.Grow().AlignItems(Align.Stretch).Clip().TestId("page-host"))
+                Stack(page, Dynamic(CompactResults))
+                    .AlignItems(Align.Stretch).Grow())
             .WithTopBar(AppBar())
             .Background(MaterialColors.SurfaceContainer)
             .Grow();
 
         return Row(
-                // Composed keeps a permanent rail at expanded widths and collapses it on compact windows: a 256 px
-                // rail beside a page leaves too little room for the examples below about 720 px.
-                // Build the rail for a new search query only: the rail itself owns its expand/collapse animation and
-                // tracks that state in its own effect, so reading it here would rebuild (and snap) the rail.
-                Dynamic(() =>
+                // Ours: a compact window gives the page the whole width. Keep the scaffold and its
+                // editor mounted across a resize. The rail owns its own expand/collapse animation.
+                Show(() => !Compact(), () => Dynamic(() =>
                 {
                     string query = Query;
                     return Reactive.Untracked(() => Navigation(query));
-                }),
+                })),
                 scaffold)
             .AlignItems(Align.Stretch).Grow()
             .Background(MaterialColors.SurfaceContainer)
@@ -208,17 +212,18 @@ sealed partial class Gallery : Component
         AppWindow window = AppWindow.Current;
         Node navigation = Row(
                 MaterialUI.IconButton("Back", Icons.ArrowBack, GoBack).Enabled(() => CanGoBack),
-                MaterialUI.IconButton("Toggle navigation", Icons.Menu, () => Expanded = !Expanded))
+                Show(() => WindowWidth() < WideRailBreakpoint, CompactMenu,
+                    () => MaterialUI.IconButton("Toggle navigation", Icons.Menu, () => Expanded = !Expanded)))
             .Gap(4);
         Node wordmark = Row(
                 Icon(Icons.Widgets).Width(22).Height(22).Color(MaterialColors.Primary),
                 Text("Material Gallery").TextStyle(MaterialTypography.TitleMedium).MaxLines(1))
             .Gap(8).AlignItems(Align.Center);
         Node title = Row(
-                Show(() => WindowWidth() >= CompactBreakpoint, () => wordmark),
-                Spacer().MinWidth(8).Grow(),
+                Show(() => WindowWidth() >= WideRailBreakpoint, () => wordmark),
+                Show(() => !Compact(), static () => Spacer().MinWidth(8).Grow()),
                 SearchPill(),
-                Spacer().MinWidth(8).Grow())
+                Show(() => !Compact(), static () => Spacer().MinWidth(8).Grow()))
             .Gap(4).AlignItems(Align.Center);
         Node actions = Row(
                 Show(() => AppWindow.Current.Theme.IsDark,
@@ -258,11 +263,83 @@ sealed partial class Gallery : Component
             .Hover(s => s.Background(MaterialColors.SurfaceContainerHighest))
             .WindowButton(role).AccessibleName(label);
 
-    /// <summary>The width below which the gallery collapses its navigation, from the compact breakpoint.</summary>
-    private const float CompactBreakpoint = 720;
+    // Source: Material 3 window size classes, compact width is below 600 dp.
+    private static bool Compact() => WindowWidth() < 600;
+
+    private bool SearchingCompact() => Compact() && !string.IsNullOrWhiteSpace(Query);
+
+    // Ours: a 256 px rail beside a page leaves too little room for examples below 720 px.
+    private const float WideRailBreakpoint = 720;
 
     /// <summary>The window's content width, tracked: a resize lays the navigation out again.</summary>
     private static float WindowWidth() => AppWindow.Current.Size.Width;
+
+    // Ours: the catalog has many destinations. Keep them in a scrolling modal drawer, close it on
+    // selection and leave the page's own horizontal drag gestures to its examples.
+    private Node CompactMenu()
+    {
+        var open = new Signal<bool>(false);
+        CatalogPage[] pages = [Home, .. Components, Settings];
+        var entries = pages.Select(page => MaterialNavigationEntry.Destination(page.Title, page.Icon())).ToArray();
+        Node trigger = MaterialUI.IconButton("Open navigation", Icons.Menu, () => open.Value = true)
+            .TestId("open-catalog");
+        Node heading = Row(
+                Text("Gallery pages").TextStyle(MaterialTypography.TitleMedium).Grow(),
+                MaterialUI.IconButton("Close navigation", Icons.Close, () => open.Value = false))
+            .AlignItems(Align.Center);
+        return MaterialUI.ModalNavigationDrawer(() => open.Value, value => open.Value = value,
+            () => Array.FindIndex(pages, page => page.Id == Current),
+            index =>
+            {
+                open.Value = false;
+                Navigate(pages[index].Id);
+            }, entries, trigger, header: heading, accessibleName: "Gallery pages")
+            .Width(48).Height(48).TestId("catalog-drawer");
+    }
+
+    private Node? CompactResults()
+    {
+        _compactMatches = [];
+        if (!SearchingCompact())
+            return null;
+        string term = Query.Trim();
+        Node[] matches = Matches(term, includeHomeAndSettings: true)
+            .Select(page => MaterialUI.ListItem(Text(page.Title),
+                leading: Icon(page.Icon()).Width(24).Height(24), supporting: Text(page.Group),
+                onClick: () => Navigate(page.Id)).AccessibleName(page.Title))
+            .ToArray();
+        _compactMatches = matches;
+        return ScrollView(matches.Length != 0
+                ? Column(matches).AlignItems(Align.Stretch).Role(SemanticRole.List)
+                : Text($"No components match “{term}”.").Wrap().Padding(16))
+            .OnControlKeyDown(OnResultKey, first: true).TestId("catalog-results");
+    }
+
+    // Source: SearchBar.kt, SearchBarDefaults.InputField. Down enters the list and Up can return
+    // to the editor without changing the query. Enter belongs to the focused row.
+    private void OnResultKey(KeyEventArgs e)
+    {
+        if (e.Handled || _search.IsComposing || e.Kind != KeyEventKind.Down)
+            return;
+        if (e.Key.Named == NamedKey.Escape)
+        {
+            _search.Focus();
+            Query = "";
+            e.Handled = true;
+            return;
+        }
+        if (e.Key.Named is not (NamedKey.ArrowDown or NamedKey.ArrowUp))
+            return;
+        int index = Array.FindIndex(_compactMatches, static row => row.IsFocused);
+        if (index < 0)
+            return;
+        int next = index + (e.Key.Named == NamedKey.ArrowUp ? -1 : 1);
+        if (next < 0)
+            _search.Focus();
+        else if (next < _compactMatches.Length)
+            _compactMatches[next].Focus();
+        e.Handled = true;
+    }
 
     private Node Navigation(string query)
     {
@@ -273,7 +350,7 @@ sealed partial class Gallery : Component
         foreach (CatalogPage page in pages)
             entries.Add(MaterialNavigationRailEntry.Destination(page.Title, page.Icon()));
 
-        bool Wide() => Expanded && AppWindow.Of(this).Size.Width >= CompactBreakpoint;
+        bool Wide() => Expanded && AppWindow.Of(this).Size.Width >= WideRailBreakpoint;
         Node footer = MaterialUI.IconButton("Settings", Icons.Settings, () => Navigate(Settings.Id))
             .ToolTip("Settings");
         return MaterialUI.AnimatedNavigationRail(
@@ -321,7 +398,8 @@ sealed partial class Gallery : Component
                 .Gap(24).AlignItems(Align.Stretch),
         };
         return ScrollView(Column(body)
-                .Gap(24).Padding(new Insets(28, 28, 32, 32)).MaxWidth(1110).AlignItems(Align.Stretch))
+                .Gap(24).Padding(() => Compact() ? new Insets(16, 16) : new Insets(28, 28, 32, 32))
+            .MaxWidth(1110).AlignItems(Align.Stretch))
             .ScrollBars(true).TestId("page:" + page.Id);
     }
 
@@ -389,9 +467,10 @@ sealed partial class Gallery : Component
                         MaterialUI.OutlinedButton("Foundations", () => Navigate("foundations"), Icons.Palette),
                         MaterialUI.TextButton("Settings", () => Navigate("settings"), Icons.Settings))
                     .Gap(8))
-            .Gap(12).MinWidth(360).MaxWidth(480);
+            .Gap(12).MaxWidth(480);
         return MaterialUI.Surface(
-                Wrap(text, ShapeCluster()).Gap(24, 24).AlignItems(Align.Center).Padding(28))
+                Wrap(text, ShapeCluster()).Gap(24, 24).AlignItems(Align.Center)
+                    .Padding(() => Compact() ? new Insets(16, 16) : new Insets(28, 28)))
             .Fill(MaterialColors.SurfaceContainerLow)
             .Border(1, MaterialColors.OutlineVariant)
             .Corner(MaterialCorners.ExtraLarge);
@@ -488,7 +567,9 @@ sealed partial class Gallery : Component
     {
         if (_search.IsComposing || Query.Length == 0)
             return;
-        if (e.Key == Key.Escape)
+        if (e.Key.Named == NamedKey.ArrowDown && _compactMatches.Length != 0)
+            _compactMatches[0].Focus();
+        else if (e.Key == Key.Escape)
             Query = "";
         else if (e.Key == Key.Enter && Query.Trim() is { Length: > 0 } term &&
             Matches(term, includeHomeAndSettings: true).FirstOrDefault() is { } first)
