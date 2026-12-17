@@ -27,7 +27,8 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
     private Effect? _driveEffect;
     private Effect? _offsetEffect;
     private float _pageWidth;
-    private float _target;
+    private int _targetIndex;
+    private float _motionWidth;
     private bool _driving;
     private bool _pendingSnap;
     private bool _gesture;
@@ -117,10 +118,16 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
             FocusAfter();
             return;
         }
-        _target = index * _pageWidth;
-        _scroll.SnapTo(_list.ScrollOffset.X);
+        // Ours: animate the remaining distance in the original pixels, relative to a month.
+        // A resize changes every page's extent but never the month or the focus destination.
+        _targetIndex = index;
+        _motionWidth = _pageWidth;
+        _scroll.SnapTo(_list.ScrollOffset.X - index * _motionWidth);
         _driving = true;
-        _ = _scroll.AnimateTo(_target, spring);
+        if (_scroll.Value == 0)
+            Drive(0);
+        else
+            _ = _scroll.AnimateTo(0, spring);
     }
 
     private void FocusAfter()
@@ -190,8 +197,8 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
         {
             return;
         }
-        _list.ScrollTo(value, 0);
-        if (value == _target)
+        _list.ScrollTo(_targetIndex * _pageWidth + value * (_pageWidth / _motionWidth), 0);
+        if (value == 0)
         {
             _driving = false;
             FollowOffset();

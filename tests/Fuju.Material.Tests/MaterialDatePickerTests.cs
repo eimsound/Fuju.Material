@@ -79,6 +79,59 @@ public sealed class MaterialDatePickerTests
     }
 
     [TestMethod]
+    [DataRow(false, 320)]
+    [DataRow(true, 320)]
+    [DataRow(false, 288)]
+    public void ANarrowCalendarKeepsSevenDistinctDaysUnderTheirWeekdays(bool rtl, int width)
+    {
+        var state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state))
+            .Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight), new Size(width, 620));
+        Node labels = ui.FindByTestId("date-weekdays");
+        Rect week = UITest.BoundsOf(labels);
+        // March 3 to 9 is a whole Sunday-first week. Hit the centre of each column from the
+        // outside, including the last one which otherwise runs into the neighbouring month.
+        for (int i = 0; i < 7; i++)
+        {
+            float centre = week.X + (rtl ? 6.5f - i : i + .5f) * week.Width / 7;
+            Rect label = UITest.BoundsOf(labels.Children[i]);
+            Assert.AreEqual(centre, label.X + label.Width / 2, 1, "weekday");
+            Node day = ui.FindByTestId($"date-day-2024-03-0{i + 3}");
+            Rect hit = UITest.BoundsOf(day);
+            Assert.AreEqual(centre, hit.X + hit.Width / 2, 1, "day");
+            Assert.AreEqual(48, hit.Height, .1f, "row height is independent of the width");
+            Assert.IsTrue(hit.X >= week.X - .5f && hit.Right <= week.Right + .5f);
+            Rect circle = UITest.BoundsOf(day.Children[0]);
+            Assert.IsTrue(circle.Width <= hit.Width + .5f);
+            Assert.AreEqual(circle.Width, circle.Height, .5f);
+            ui.Window.Click(new Point(centre, hit.Y + 24));
+            ui.RunUntilIdle();
+            Assert.AreEqual(new DateOnly(2024, 3, 3 + i), state.SelectedDate);
+        }
+        ui.Window.Resize(new Size(360, 620), 1);
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, 3, 1), state.DisplayedMonth);
+        Assert.AreEqual(48, UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-09")).Width, .1f);
+    }
+
+    [TestMethod]
+    public void ResizingDuringKeyboardPagingKeepsTheDestinationMonthAndItsFocus()
+    {
+        var state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        ui.Host.Clock.ReducesMotion = false;
+        Assert.IsTrue(ui.Focus(ui.FindByTestId("date-day-2024-03-31")));
+        ui.Press(Key.ArrowRight);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(34));
+        ui.Window.Resize(new Size(320, 620), 1);
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth);
+        Assert.IsTrue(ui.FindByTestId("date-day-2024-04-01").IsFocused);
+        ui.Press(Key.Enter);
+        Assert.AreEqual(new DateOnly(2024, 4, 1), state.SelectedDate);
+    }
+
+    [TestMethod]
     public void NavigationRowHasTheYearMenuButtonAndTheMonthArrowsOnly()
     {
         MaterialDatePickerState state = March();

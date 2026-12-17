@@ -96,6 +96,27 @@ public sealed class MaterialDateRangePickerTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ANarrowRangeCanStartInTheLastColumnAndEndInTheFirst(bool rtl)
+    {
+        var state = March();
+        using var ui = UITest.Mount(() => Picker(state)
+            .Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight), new Size(320, 568));
+        Rect month = UITest.BoundsOf(ui.FindByTestId("range-month-2024-03"));
+        Rect saturday = UITest.BoundsOf(ui.FindByTestId("range-day-2024-03-09"));
+        Rect sunday = UITest.BoundsOf(ui.FindByTestId("range-day-2024-03-10"));
+        float left = month.X + month.Width / 14;
+        float right = month.Right - month.Width / 14;
+        ui.Window.Click(new Point(rtl ? left : right, saturday.Y + 24));
+        ui.Window.Click(new Point(rtl ? right : left, sunday.Y + 24));
+        ui.RunUntilIdle();
+        Assert.AreEqual(new DateOnly(2024, 3, 9), state.SelectedStartDate);
+        Assert.AreEqual(new DateOnly(2024, 3, 10), state.SelectedEndDate);
+        Assert.AreEqual(saturday.Bottom, sunday.Y, .5f);
+    }
+
+    [TestMethod]
     public void TwoClicksSelectARangeAndTheHeadlineShowsBothDates()
     {
         MaterialDateRangePickerState state = March();

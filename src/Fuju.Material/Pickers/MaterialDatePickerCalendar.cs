@@ -165,13 +165,13 @@ internal sealed class MaterialDatePickerWeekDays : Layout
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         float width = MaterialDatePickerMonth.WidthFor(constraints);
-        float gap = MaterialDatePickerMonth.GapFor(width);
         float cell = MaterialDatePickerTokens.CellSize;
         for (int i = 0; i < children.Count; i++)
         {
             LayoutChild child = children[i];
-            Size size = child.Measure(new Constraints(0, cell, 0, cell));
-            child.Place(gap + i * (cell + gap) + (cell - size.Width) / 2, (cell - size.Height) / 2);
+            var (x, column) = MaterialDatePickerMonth.ColumnFor(i, width, children.Grid);
+            Size size = child.Measure(new Constraints(0, column, 0, cell));
+            child.Place(x + (column - size.Width) / 2, (cell - size.Height) / 2);
         }
         return new Size(width, cell);
     }
@@ -216,21 +216,33 @@ internal sealed class MaterialDatePickerMonth : Layout
         ? constraints.MaxWidth
         : MathF.Max(constraints.MinWidth, MaterialDatePickerTokens.CellSize * MaterialDatePickerTokens.DaysInWeek);
 
-    /// <summary>Source: Month's and WeekDays' rows are arranged SpaceEvenly: one gap before, between and after the cells.</summary>
-    public static float GapFor(float width) => MathF.Max(0,
-        (width - MaterialDatePickerTokens.CellSize * MaterialDatePickerTokens.DaysInWeek) / (MaterialDatePickerTokens.DaysInWeek + 1));
+    // Source: DatePicker.kt, Month and WeekDays use SpaceEvenly with 48 dp targets.
+    // Ours: a parent may constrain the picker below 360. Share its inner width across the seven
+    // columns, rounding their shared edges once so headings, hit targets and adjacent months agree.
+    internal static (float X, float Width) ColumnFor(int index, float width, PixelGrid grid)
+    {
+        const int days = MaterialDatePickerTokens.DaysInWeek;
+        const float cell = MaterialDatePickerTokens.CellSize;
+        if (width >= cell * days)
+        {
+            float gap = (width - cell * days) / (days + 1);
+            return (gap + index * (cell + gap), cell);
+        }
+        float left = grid.Round(index * width / days);
+        return (left, grid.Round((index + 1) * width / days) - left);
+    }
 
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         float width = WidthFor(constraints);
-        float gap = GapFor(width);
         float cell = MaterialDatePickerTokens.CellSize;
         for (int i = 0; i < children.Count; i++)
         {
             LayoutChild child = children[i];
             int index = _offset + i;
-            child.Measure(new Constraints(cell, cell, cell, cell));
-            child.Place(gap + index % MaterialDatePickerTokens.DaysInWeek * (cell + gap), index / MaterialDatePickerTokens.DaysInWeek * cell);
+            var (x, column) = ColumnFor(index % MaterialDatePickerTokens.DaysInWeek, width, children.Grid);
+            child.Measure(new Constraints(column, column, cell, cell));
+            child.Place(x, index / MaterialDatePickerTokens.DaysInWeek * cell);
         }
         return new Size(width, MaterialDatePickerTokens.MonthHeight);
     }
@@ -256,14 +268,15 @@ internal sealed class MaterialDatePickerMonth : Layout
         int x2 = endItem % MaterialDatePickerTokens.DaysInWeek, y2 = endItem / MaterialDatePickerTokens.DaysInWeek;
 
         float width = Bounds.Size.Width;
-        float item = MaterialDatePickerTokens.CellSize;
-        float layer = MaterialDatePickerTokens.DaySize;
-        float verticalPadding = (item - layer) / 2;
+        const float row = MaterialDatePickerTokens.CellSize;
+        float item = Math.Min(row, width / MaterialDatePickerTokens.DaysInWeek);
+        float layer = Math.Min(item, MaterialDatePickerTokens.DaySize);
+        float verticalPadding = (row - layer) / 2;
         float space = (width - MaterialDatePickerTokens.DaysInWeek * item) / MaterialDatePickerTokens.DaysInWeek;
         float startX = x1 * (item + space) + (firstIsSelectionStart ? item / 2 : 0) + space / 2;
-        float startY = y1 * item + verticalPadding;
+        float startY = y1 * row + verticalPadding;
         float endX = x2 * (item + space) + (lastIsSelectionEnd ? item / 2 : item) + space / 2;
-        float endY = y2 * item + verticalPadding;
+        float endY = y2 * row + verticalPadding;
         bool rtl = IsRightToLeft;
         if (rtl)
         {
@@ -278,7 +291,7 @@ internal sealed class MaterialDatePickerMonth : Layout
         {
             for (int y = y2 - y1 - 1; y >= 1; y--)
             {
-                Fill(context, 0, startY + y * item, width, layer, color);
+                Fill(context, 0, startY + y * row, width, layer, color);
             }
             Fill(context, rtl ? width : 0, endY, rtl ? endX - width : endX, layer, color);
         }
@@ -298,7 +311,7 @@ internal sealed class MaterialDatePickerMonth : Layout
     }
 }
 
-/// <summary>One day: a 48 by 48 target around a 40 by 40 circle. Source: DatePicker.kt, Day.</summary>
+/// <summary>One day: a 48 by 48 target around a 40 by 40 circle where space permits. Source: DatePicker.kt, Day.</summary>
 internal sealed class MaterialDatePickerDay : Layout
 {
     private readonly MaterialDatePickerCalendarContext _context;
@@ -428,7 +441,7 @@ internal sealed class MaterialDatePickerDay : Layout
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         LayoutChild visual = children[0];
-        float day = MaterialDatePickerTokens.DaySize;
+        float day = Math.Min(MaterialDatePickerTokens.DaySize, constraints.MaxWidth);
         Size size = visual.Measure(new Constraints(day, day, day, day));
         Size own = constraints.Constrain(new Size(MaterialDatePickerTokens.CellSize, MaterialDatePickerTokens.CellSize));
         visual.Place((own.Width - size.Width) / 2, (own.Height - size.Height) / 2);
