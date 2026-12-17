@@ -258,7 +258,7 @@ public static class MaterialCarousel
         // Source: foundation gestures/snapping/PagerSnapLayoutInfoProvider.kt, snapPositionalThreshold.
         private const float SnapPositionalThreshold = .5f;
 
-        // Ours: Fuju reports no end of scrolling, so a scroll that has not moved for this long has ended.
+        // Ours: wheel, key and programmatic scrolling settle after a pause. A pan ends on lift.
         private static readonly long QuietTicks = TimeSpan.FromMilliseconds(120).Ticks;
 
         private readonly ScrollViewNode _scroll;
@@ -273,10 +273,12 @@ public static class MaterialCarousel
         private float _lastSet = float.NaN;
         private float _lastOffset;
         private float _restOffset;
-        private float _direction;
+        private readonly Func<float> _readOffset;
+        private Track _approach;
+        private float _approachEnd;
         private bool _moving;
         private bool _gesture;
-        private bool _wheel;
+        private bool _panning;
         private bool _swallowMomentum;
         private long _quietUntil;
         private int _currentItem;
@@ -286,6 +288,9 @@ public static class MaterialCarousel
             _strip = strip;
             _fling = fling;
             _scroll = ScrollView(strip, ScrollAxes.Horizontal).ScrollBars(false).Clip();
+            _readOffset = () => _scroll.ScrollOffset.X;
+            if (Snaps)
+                _scroll.NestedScroll(new CarouselConnection(this));
             _scroll.OnScroll(BeforeScroll, first: true);
             // Runs after the scroll view's own handler, which has by then moved the content.
             _scroll.OnScroll(AfterScroll);
@@ -304,7 +309,7 @@ public static class MaterialCarousel
             StartSettle(_strip.SnapOffset(index));
         }
 
-        private float CurrentOffset() => Reactive.Untracked(() => _scroll.ScrollOffset.X);
+        private float CurrentOffset() => Reactive.Untracked(_readOffset);
 
         private float MaxOffset() => Reactive.Untracked(() => _scroll.MaxScrollOffset.X);
 
@@ -334,7 +339,8 @@ public static class MaterialCarousel
             _offsetEffect = _settleEffect = null;
             _settle = null;
             _clock = null;
-            _settling = _moving = _gesture = _wheel = _swallowMomentum = false;
+            _approach.Stop();
+            _settling = _moving = _gesture = _panning = _swallowMomentum = false;
         }
 
         /// <summary>Scrolls as the settling's own move, which <see cref="OnOffset"/> then does not take for the
@@ -356,7 +362,7 @@ public static class MaterialCarousel
 
             // Something else moved the content: a wheel, a trackpad, a finger, a key or the application.
             float previous = _lastOffset;
-            _direction = MathF.Sign(offset - previous);
+            _approach.Stop();
             _lastOffset = offset;
             _lastSet = float.NaN;
             if (_settling)
@@ -370,7 +376,108 @@ public static class MaterialCarousel
                 _restOffset = previous;
             }
 
-            Schedule();
+            if (!_panning)
+                Schedule();
+        }
+
+        // Source: Carousel.kt, CarouselDefaults.singleAdvanceFlingBehavior and
+        // multiBrowseFlingBehavior. The content follows the finger. Only release starts a snap.
+        private sealed class CarouselConnection(CarouselViewport viewport) : NestedScrollConnection
+        {
+            public override Point OnPreScroll(Point available, NestedScrollSource source)
+            {
+                if (source == NestedScrollSource.Drag && available.X != 0 && !viewport._panning)
+                {
+                    viewport._panning = true;
+                    viewport._approach.Stop();
+                    viewport.StopSettle();
+                    // Ours: a finger can catch a previous fling between two cards.
+                    // Measure this drag from where it caught the carousel.
+                    viewport._restOffset = viewport.CurrentOffset();
+                }
+                return default;
+            }
+
+            public override Point OnPostScroll(Point consumed, Point available, NestedScrollSource source)
+            {
+                // Ours: a release can arrive before the next reactive layout. Read the
+                // scroller's actual position now, including a partial move at the edge.
+                if (viewport._panning && consumed.X != 0)
+                    viewport.OnOffset(viewport._scroll.ScrollOffset.X);
+                return default;
+            }
+
+            public override Point OnPreFling(Point available) => new(viewport.EndPan(available.X), 0);
+
+            public override void OnCancel() => viewport.EndPan(0);
+        }
+
+        private float EndPan(float speed)
+        {
+            if (!_panning)
+                return 0;
+            _panning = false;
+            if (!_moving)
+                return 0;
+
+            // Source: PagerSnapLayoutInfoProvider.kt, searchForSnappingBounds and
+            // calculateFinalSnappingBound. A positive velocity in page order advances.
+            float velocity = IsRightToLeft ? speed : -speed;
+            float from = CurrentOffset();
+            if ((velocity < 0 && from <= 0) || (velocity > 0 && from >= MaxOffset()))
+            {
+                // Ours: a fling through an edge is still available to an enclosing scroller.
+                _moving = false;
+                Rest();
+                return 0;
+            }
+            if (MathF.Abs(velocity) < MaterialFling.PagerVelocity)
+                Release(0);
+            else if (_fling == MaterialCarouselFling.SingleAdvance || !StartApproach(from, velocity))
+                Release(MathF.Sign(velocity));
+            return speed;
+        }
+
+        // Source: PagerSnapLayoutInfoProvider.kt, calculateApproachOffset. Count whole
+        // pages including spacing. Coast through all but the last one, then snap.
+        private bool StartApproach(float from, float velocity)
+        {
+            float stride = _strip.PageStride;
+            if (stride <= 0 || _clock is null)
+                return false;
+            float distance = MaterialFling.Start(ref _approach, from, velocity);
+            int pages = (int)MathF.Min(_strip.Items.Length, MathF.Abs(distance) / stride);
+            if (pages <= 1)
+            {
+                _approach.Stop();
+                return false;
+            }
+
+            _approachEnd = Math.Clamp(from + (MathF.Sign(velocity) * (pages - 1) * stride), 0, MaxOffset());
+            if (_clock.ReducesMotion)
+            {
+                _approach.Stop();
+                MoveTo(_approachEnd);
+                return false;
+            }
+            _clock.Add(this);
+            return true;
+        }
+
+        private bool AdvanceApproach(TimeSpan now, bool reduceMotion)
+        {
+            bool forward = _approach.Target.X > _approachEnd;
+            bool running = _approach.Advance(now, reduceMotion);
+            float next = _approach.Value.X;
+            if (running && (forward ? next < _approachEnd : next > _approachEnd))
+            {
+                MoveTo(next);
+                return true;
+            }
+            _approach.Stop();
+            MoveTo(_approachEnd);
+            Release(forward ? 1 : -1);
+            return false;
         }
 
         private void Schedule()
@@ -385,7 +492,7 @@ public static class MaterialCarousel
         }
 
         /// <summary>Takes a trackpad's momentum away from the scroll view when one fling may advance one item.</summary>
-        // Ours: Fuju reports no fling velocity. The system's momentum after the fingers lift stands for a fling
+        // Ours: trackpad events carry deltas. System momentum after the fingers lift stands for a fling
         // faster than the source's minimum, and its direction for the fling's; the momentum itself is not applied,
         // as the source's single advance has no decay to run (PagerSnapLayoutInfoProvider.calculateApproachOffset
         // is zero within one page).
@@ -448,29 +555,17 @@ public static class MaterialCarousel
 
                     Schedule();
                     break;
-                case ScrollPhase.None when horizontal && !e.IsPrecise:
-                    _wheel = true;
-                    break;
             }
         }
 
         bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
         {
-            if (!Snaps || !_moving)
-            {
+            if (_panning || !Snaps || !_moving)
                 return false;
-            }
-
+            if (_approach.IsActive)
+                return AdvanceApproach(now, reduceMotion);
             if (_scroll.IsScrollAnimating)
             {
-                if (!_wheel && _fling == MaterialCarouselFling.SingleAdvance)
-                {
-                    // Ours: the scroll view began a fling of its own, which only a finger's release does. It
-                    // stands for the fling velocity Fuju does not report: one item on in its direction.
-                    Release(_direction);
-                    return false;
-                }
-
                 _quietUntil = now.Ticks + QuietTicks;
                 return true;
             }
@@ -488,7 +583,7 @@ public static class MaterialCarousel
         /// <param name="flingDirection">The direction of a fling, or zero when the content was let go at rest.</param>
         private void Release(float flingDirection)
         {
-            _moving = _wheel = false;
+            _moving = false;
             float offset = CurrentOffset();
             float max = MaxOffset();
             // Source: PagerSnapLayoutInfoProvider.searchForSnappingBounds: the nearest rest positions at and on
@@ -547,6 +642,7 @@ public static class MaterialCarousel
 
         private void StartSettle(float target)
         {
+            _approach.Stop();
             _moving = false;
             target = Math.Clamp(target, 0, MaxOffset());
             float from = CurrentOffset();
@@ -640,6 +736,9 @@ public static class MaterialCarousel
         /// <summary>The size of a page: the distance the travel of a scroll is measured against.</summary>
         internal abstract float PageSize { get; }
 
+        /// <summary>The distance from the start of a page to the start of the next.</summary>
+        internal abstract float PageStride { get; }
+
         /// <summary>Takes the width the carousel is given; true when it changed what the strip lays out.</summary>
         internal abstract bool SetViewportWidth(float width);
 
@@ -701,6 +800,7 @@ public static class MaterialCarousel
         }
 
         internal override float PageSize => Strategy().ItemMainAxisSize;
+        internal override float PageStride => PageSize + _spacing;
 
         internal override bool SetViewportWidth(float width)
         {
@@ -863,8 +963,9 @@ public static class MaterialCarousel
         }
 
         internal override float PageSize => _cardWidth;
+        internal override float PageStride => _cardWidth + _spacing;
 
-        internal override float SnapOffset(int index) => index * (_cardWidth + _spacing);
+        internal override float SnapOffset(int index) => index * PageStride;
 
         internal override bool IsWhollyShown(int index, float offset, float viewport)
         {

@@ -265,6 +265,80 @@ public sealed class MaterialCarouselKeylineTests
     }
 
     [TestMethod]
+    public void HoldingACardDoesNotSettleItWhileTheFingerIsStillDown()
+    {
+        Node carousel = MaterialUI.MultiBrowseCarousel(Items(6), preferredItemWidth: 186).Width(412);
+        using var ui = UITest.Mount(() => Column(carousel), new Size(500, 160));
+        ScrollViewNode scroll = ScrollOf(ui);
+        Point p = UITest.CenterOf(scroll);
+        ui.Window.TouchDown(p);
+        ui.Window.TouchMove(p.Offset(-80, 0));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(620));
+        Assert.AreEqual(80f, scroll.ScrollOffset.X, .1f, "only the wheel uses an idle timer");
+        ui.Window.TouchUp(p.Offset(-80, 0));
+        ui.RunAnimations();
+        Assert.AreEqual(0f, scroll.ScrollOffset.X, .1f);
+        Assert.IsFalse(ui.Window.FramePending);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void SingleAdvanceMeasuresTheFlickInReadingOrderEvenWithReducedMotion(bool mirrored)
+    {
+        AppTheme.ReducesMotion = true;
+        Node carousel = MaterialUI.MultiBrowseCarousel(Items(6), preferredItemWidth: 186).Width(412)
+            .Direction(mirrored ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
+        using var ui = UITest.Mount(() => Column(carousel), new Size(500, 160));
+        ScrollViewNode scroll = ScrollOf(ui);
+        Point p = UITest.CenterOf(scroll);
+        int forward = mirrored ? 1 : -1;
+        void Flick(int dx, int ms, bool cancel = false)
+        {
+            var end = p.Offset(dx * forward, 0);
+            ui.Window.TouchDown(p);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(ms));
+            ui.Window.TouchMove(end);
+            if (cancel)
+                ui.Window.TouchCancel(end);
+            else
+                ui.Window.TouchUp(end);
+            ui.RunAnimations();
+        }
+
+        Flick(30, 100);
+        Assert.AreEqual(0f, scroll.ScrollOffset.X, .1f, "300 pixels per second is below the fling threshold");
+        Flick(32, 16, cancel: true);
+        Assert.AreEqual(0f, scroll.ScrollOffset.X, .1f, "cancellation cannot advance from a flick");
+        Flick(32, 16);
+        Assert.AreEqual(186f, scroll.ScrollOffset.X, .1f, "a fast release advances one page");
+        Flick(-20, 50);
+        Assert.AreEqual(0f, scroll.ScrollOffset.X, .1f, "400 pixels per second counts as a fling");
+    }
+
+    [TestMethod]
+    public void ALongFlingCoastsAcrossWholePagesAndSnapsTheLastOne()
+    {
+        Node carousel = MaterialUI.MultiBrowseCarousel(Items(12), preferredItemWidth: 186,
+            fling: MaterialCarouselFling.MultiBrowse).Width(412);
+        using var ui = UITest.Mount(() => Column(carousel), new Size(500, 160));
+        ScrollViewNode scroll = ScrollOf(ui);
+        Point p = UITest.CenterOf(scroll);
+        ui.Window.TouchDown(p);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.Window.TouchMove(p.Offset(-40, 0));
+        ui.Window.TouchUp(p.Offset(-40, 0));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(96));
+        Assert.IsTrue(scroll.ScrollOffset.X is > 40 and < 930, "the approach takes time");
+        ui.RunAnimations();
+        // Source: FlingCalculator.kt and PagerSnapLayoutInfoProvider.kt. At 2500 dp/s the
+        // projected 953.7 dp spans five pages of 186 dp. Approach four, then snap forward.
+        Assert.AreEqual(930f, scroll.ScrollOffset.X, .1f);
+        Assert.IsFalse(ui.Window.FramePending);
+    }
+
+    [TestMethod]
     public void AFlingAdvancesOneItemAndItsMomentumIsNotApplied()
     {
         Node[] items = Items(6);

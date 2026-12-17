@@ -21,12 +21,24 @@ sealed class CarouselPage : Component
                 Text($"Distinct item {index} of {count}").MaxLines(1)).Gap(8).Padding(16)).MinHeight(160);
             return sized ? card.Width(width) : card;
         }
-        // A keyline carousel sizes its items itself: a tile fills what it is given.
-        Node[] Tiles(string prefix, int count) => Enumerable.Range(1, count).Select(i => (Node)Stack(
-                Column(Text($"{prefix} {i}").TextStyle(MaterialTypography.TitleMedium).MaxLines(1),
-                    Text($"Item {i} of {count}").MaxLines(1)).Gap(4).Padding(16))
-            .AlignItems(Align.Start).Height(200)
-            .Background(new[] { MaterialColors.PrimaryContainer, MaterialColors.SecondaryContainer, MaterialColors.TertiaryContainer }[(i - 1) % 3])).ToArray();
+        // Ours: the mask shrinks around the tile's centre. Keep its number there and let
+        // the shape run past the mask, so the smallest cards still show a complete label.
+        MaterialPolygon[] shapes = [MaterialShapes.Sunny, MaterialShapes.Clover4Leaf, MaterialShapes.Cookie7Sided,
+            MaterialShapes.PuffyDiamond, MaterialShapes.Flower, MaterialShapes.SoftBurst, MaterialShapes.Gem, MaterialShapes.Bun];
+        Node[] Tiles(string prefix, int count) => Enumerable.Range(1, count).Select(i =>
+        {
+            var (background, fill, ink) = (i % 3) switch
+            {
+                1 => (MaterialColors.PrimaryContainer, MaterialColors.Primary, MaterialColors.OnPrimary),
+                2 => (MaterialColors.TertiaryContainer, MaterialColors.Tertiary, MaterialColors.OnTertiary),
+                _ => (MaterialColors.SecondaryContainer, MaterialColors.Secondary, MaterialColors.OnSecondary),
+            };
+            return (Node)Stack(
+                MaterialUI.Surface(Stack()).Width(118).Height(118).Fill(fill).Shape(shapes[i - 1]),
+                Text(i.ToString(CultureInfo.InvariantCulture)).TextStyle(MaterialTypography.HeadlineLarge)
+                    .Color(ink).AccessibleName($"{prefix} {i} of {count}"))
+                .AlignItems(Align.Center).Height(200).Background(background);
+        }).ToArray();
         Node[] Cards(string prefix, int count, float width) =>
             Enumerable.Range(1, count).Select(i => Card(prefix, i, count, width)).ToArray();
         return Column(
@@ -34,12 +46,12 @@ sealed class CarouselPage : Component
                 Text("Not one of the reference's carousels: equal-width cards that settle on a card. Use the horizontal scroll area or arrow keys to reach the last card; the next card peeks into view when space allows.").Wrap(),
                 MaterialUI.HorizontalCarousel(Cards("Collection", 6, 210), 210, "Gallery cards", 12).TestId("gallery-carousel")).Gap(12)),
             Example("Multi-browse", Column(
-                Text("Large items, then a medium and a small one. Every item is laid out once at the large size and shown through a mask, so its content does not reflow as it scrolls; a fling moves one item.").Wrap(),
+                Text("Drag a card and hold it in place. Release slowly to snap to the nearest card, or flick to advance one card.").Wrap(),
                 MaterialUI.MultiBrowseCarousel(Tiles("Browse", 8), 186, "Browse cards", itemSpacing: 8,
                         itemCornerRadius: 28)
                     .TestId("gallery-carousel-browse")).Gap(12)),
             Example("Multi-browse with content padding and a free fling", Column(
-                Text("16 of padding before the first item and after the last; a fling runs on and then settles on an item.").Wrap(),
+                Text("Flick to move through several cards. The row has 16 dp of padding at both ends.").Wrap(),
                 MaterialUI.MultiBrowseCarousel(Tiles("Padded", 8), 150, "Padded cards", itemSpacing: 8,
                         contentPadding: new Insets(16, 0), itemCornerRadius: 28,
                         fling: MaterialCarouselFling.MultiBrowse)
