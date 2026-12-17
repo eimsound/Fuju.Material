@@ -13,12 +13,11 @@ namespace Fuju.Material;
 /// that filters its options as the user types, see <see cref="MaterialEditableDropdownMenuNode"/>.
 /// </summary>
 /// <remarks>
-/// The field is the anchor, so the menu keeps the field's focus, arrow-key movement, type-ahead, Escape and outside
-/// dismissal — all of it the core flyout's. The menu is ExposedDropdownMenu.kt's: the classic menu container at the
-/// field's width (<c>exposedDropdownSize(matchAnchorWidth = true)</c>), directly under the field, with items padded by
-/// <c>ExposedDropdownMenuDefaults.ItemContentPadding</c> and no mark on the chosen one, which the field shows. The
-/// options are radio items to assistive technology. Ours: the trailing chevron turns over on a spring; the reference's
-/// <c>TrailingIcon</c> rotates by 180 degrees at once.
+/// The core flyout handles focus, arrow keys, type-ahead, Escape and outside dismissal. The menu matches the
+/// field's width and uses <c>ExposedDropdownMenuDefaults.ItemContentPadding</c>. The classic menu shows the choice
+/// in the field alone. With a <see cref="MaterialMenus.Variant"/>, the menu also marks the selected row, as in
+/// Compose's <c>ExposedDropdownMenuSample</c>. Both forms expose radio items to assistive technology.
+/// The chevron turns over on a spring. Compose's <c>TrailingIcon</c> rotates by 180 degrees at once.
 /// </remarks>
 /// <example>
 /// <code>
@@ -57,8 +56,10 @@ public static class MaterialExposedDropdownMenu
     /// <param name="label">The field's label, shown in the floating position like any text field's.</param>
     /// <param name="name">The accessible name; the label when omitted.</param>
     /// <param name="testId">A test identifier for the field; the chevron takes it with a <c>-chevron</c> suffix.</param>
+    /// <param name="kind">The treatment of the menu items.</param>
     internal static Node Create(MaterialTextFieldVariant variant, Func<int> selectedIndex, Action<int> onSelected,
-        IReadOnlyList<string> options, string? label = null, string? name = null, string? testId = null)
+        IReadOnlyList<string> options, string? label = null, string? name = null, string? testId = null,
+        MaterialMenuKind kind = MaterialMenuKind.Classic)
     {
         ArgumentNullException.ThrowIfNull(selectedIndex);
         ArgumentNullException.ThrowIfNull(onSelected);
@@ -83,7 +84,7 @@ public static class MaterialExposedDropdownMenu
         field.SetSlot(leading: false, chevron, accessibleName: null, onClick: null);
 
         field.MenuFlyout(() => MaterialMenuItemText.Tag(
-            Entries(selectedIndex, onSelected, options, field), MaterialMenuKind.ExposedDropdown));
+            Entries(selectedIndex, onSelected, options, field), kind, exposedDropdown: true));
         // One control to assistive technology: the field is the combo box, and its value is the selected option. A
         // describe action is not tracked, so the value comes from a behaviour, whose Describe is read again when the
         // state it read changes — which is what keeps the value fresh after a selection.

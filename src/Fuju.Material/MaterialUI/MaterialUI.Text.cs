@@ -68,6 +68,24 @@ public static partial class MaterialUI
         string? testId = null) =>
         MaterialExposedDropdownMenu.Filled(selectedIndex, onSelected, options, label, name, testId);
 
+    /// <summary>Creates a read-only dropdown with selectable Material 3 Expressive items.</summary>
+    /// <param name="menuVariant">The colours of the menu and its selected option.</param>
+    /// <param name="selectedIndex">Reads the selected option's index; tracked.</param>
+    /// <param name="onSelected">Called with the chosen index when an option is activated.</param>
+    /// <param name="options">The option labels, in display order.</param>
+    /// <param name="label">The field's label, shown in the floating position like any text field's.</param>
+    /// <param name="name">The accessible name; the label when omitted.</param>
+    /// <param name="testId">A test identifier for the field; the chevron takes it with a <c>-chevron</c> suffix.</param>
+    public static Node FilledExposedDropdownMenu(
+        MaterialMenus.Variant menuVariant,
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        IReadOnlyList<string> options,
+        string? label = null,
+        string? name = null,
+        string? testId = null) =>
+        ExposedDropdownMenu(MaterialTextFieldVariant.Filled, menuVariant, selectedIndex, onSelected, options, label, name, testId);
+
     /// <summary>Creates an outlined exposed dropdown, the default treatment.</summary>
     /// <param name="selectedIndex">Reads the selected option's index; tracked.</param>
     /// <param name="onSelected">Called with the chosen index when an option is activated.</param>
@@ -83,6 +101,24 @@ public static partial class MaterialUI
         string? name = null,
         string? testId = null) =>
         MaterialExposedDropdownMenu.Outlined(selectedIndex, onSelected, options, label, name, testId);
+
+    /// <summary>Creates a read-only dropdown with selectable Material 3 Expressive items.</summary>
+    /// <param name="menuVariant">The colours of the menu and its selected option.</param>
+    /// <param name="selectedIndex">Reads the selected option's index; tracked.</param>
+    /// <param name="onSelected">Called with the chosen index when an option is activated.</param>
+    /// <param name="options">The option labels, in display order.</param>
+    /// <param name="label">The field's label, shown in the floating position like any text field's.</param>
+    /// <param name="name">The accessible name; the label when omitted.</param>
+    /// <param name="testId">A test identifier for the field; the chevron takes it with a <c>-chevron</c> suffix.</param>
+    public static Node OutlinedExposedDropdownMenu(
+        MaterialMenus.Variant menuVariant,
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        IReadOnlyList<string> options,
+        string? label = null,
+        string? name = null,
+        string? testId = null) =>
+        ExposedDropdownMenu(MaterialTextFieldVariant.Outlined, menuVariant, selectedIndex, onSelected, options, label, name, testId);
 
     /// <summary>Creates an exposed dropdown in the treatment named.</summary>
     /// <param name="variant">The text-field treatment.</param>
@@ -101,6 +137,27 @@ public static partial class MaterialUI
         string? name = null,
         string? testId = null) =>
         MaterialExposedDropdownMenu.Create(variant, selectedIndex, onSelected, options, label, name, testId);
+
+    /// <summary>Creates a read-only dropdown with selectable Material 3 Expressive items.</summary>
+    /// <param name="variant">The text-field treatment.</param>
+    /// <param name="menuVariant">The colours of the menu and its selected option.</param>
+    /// <param name="selectedIndex">Reads the selected option's index; tracked.</param>
+    /// <param name="onSelected">Called with the chosen index when an option is activated.</param>
+    /// <param name="options">The option labels, in display order.</param>
+    /// <param name="label">The field's label, shown in the floating position like any text field's.</param>
+    /// <param name="name">The accessible name; the label when omitted.</param>
+    /// <param name="testId">A test identifier for the field; the chevron takes it with a <c>-chevron</c> suffix.</param>
+    public static Node ExposedDropdownMenu(
+        MaterialTextFieldVariant variant,
+        MaterialMenus.Variant menuVariant,
+        Func<int> selectedIndex,
+        Action<int> onSelected,
+        IReadOnlyList<string> options,
+        string? label = null,
+        string? name = null,
+        string? testId = null) =>
+        MaterialExposedDropdownMenu.Create(variant, selectedIndex, onSelected, options, label, name, testId,
+            MaterialMenus.Kind(menuVariant));
 
     /// <summary>An editable filled exposed dropdown. The editor keeps focus while the user filters options.</summary>
     /// <param name="text">The tracked value shown by the field.</param>

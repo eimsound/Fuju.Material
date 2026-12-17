@@ -6,9 +6,6 @@ internal enum MaterialMenuKind : byte
     /// <summary><c>DropdownMenu</c> with <c>DropdownMenuItem(text, onClick, …)</c>: the menu every core menu flyout takes.</summary>
     Classic,
 
-    /// <summary><c>ExposedDropdownMenu</c>: the classic menu at its anchor's width, its items padded as the field is.</summary>
-    ExposedDropdown,
-
     /// <summary><c>DropdownMenuPopup</c> with one <c>DropdownMenuGroup</c> in the standard colours.</summary>
     Standard,
 
@@ -27,6 +24,9 @@ internal sealed class MaterialMenuItemContent
 
     /// <summary>The menu the entry is drawn for.</summary>
     internal MaterialMenuKind Kind { get; set; }
+
+    /// <summary>Whether the menu follows a dropdown field's width and item padding.</summary>
+    internal bool ExposedDropdown { get; set; }
 
     /// <summary>The entry's place among its menu's items, which an expressive item's shape follows.</summary>
     internal int Index { get; set; }

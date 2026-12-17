@@ -47,12 +47,12 @@ public class MaterialMenuPresenter : MenuPresenter
 
     // The menu whose entries are being built: the core builds a menu's items and then asks for its surface, which takes
     // no entry to tell it which menu it is for.
-    private MaterialMenuKind _building;
+    private MaterialMenuItemContent? _building;
     private readonly List<Node> _separators = [];
 
     /// <summary>
-    /// A menu's surface: Menu.kt's DropdownMenuContent (the container, with DropdownMenuVerticalPadding above and below
-    /// the items) or, for an expressive menu, a DropdownMenuGroup.
+    /// Classic menus and exposed dropdowns use Menu.kt's DropdownMenuContent, with DropdownMenuVerticalPadding
+    /// above and below the items. A standalone expressive menu uses a DropdownMenuGroup.
     /// </summary>
     /// <param name="scroll">The scroll view around the entries.</param>
     /// <param name="entries">The column of entries.</param>
@@ -60,21 +60,23 @@ public class MaterialMenuPresenter : MenuPresenter
     {
         ArgumentNullException.ThrowIfNull(scroll);
         ArgumentNullException.ThrowIfNull(entries);
-        MaterialMenuKind kind = _building;
-        _building = MaterialMenuKind.Classic;
-        bool expressive = kind is MaterialMenuKind.Standard or MaterialMenuKind.Vibrant;
-        float vertical = expressive ? GroupVerticalPadding : ClassicVerticalPadding;
+        // Source: ExposedDropdownMenu.kt, ExposedDropdownMenu uses DropdownMenuContent even when its
+        // selectable items use a group's colours and standaloneGroupShape (ExposedDropdownMenuSample).
+        MaterialMenuKind kind = _building?.Kind ?? MaterialMenuKind.Classic;
+        bool grouped = kind != MaterialMenuKind.Classic && _building?.ExposedDropdown != true;
+        _building = null;
+        float vertical = grouped ? GroupVerticalPadding : ClassicVerticalPadding;
         entries.Padding(0, vertical, 0, vertical);
         foreach (Node separator in _separators)
         {
             // Source: MenuDefaults.HorizontalDividerPadding (12 dp at each side, 2 dp above and below) for a divider in a
             // group; a classic menu's HorizontalDivider takes the menu's width with no padding.
-            if (expressive)
+            if (grouped)
                 separator.Padding(12, 2, 12, 2);
         }
 
         _separators.Clear();
-        return expressive
+        return grouped
             ? new MaterialMenuGroupSurface(scroll, kind)
             : Stack(scroll).Style(MaterialMenuStyles.Container(kind));
     }
@@ -123,10 +125,10 @@ public class MaterialMenuPresenter : MenuPresenter
         ArgumentNullException.ThrowIfNull(entry);
         MaterialMenuItemContent? content = MaterialMenuItemText.TryGet(entry);
         MaterialMenuKind kind = content?.Kind ?? MaterialMenuKind.Classic;
-        _building = kind;
+        _building = content;
         return kind is MaterialMenuKind.Standard or MaterialMenuKind.Vibrant
             ? ExpressiveItem(entry, content!, kind == MaterialMenuKind.Vibrant)
-            : ClassicItem(entry, content, checkColumn, kind == MaterialMenuKind.ExposedDropdown);
+            : ClassicItem(entry, content, checkColumn, content?.ExposedDropdown == true);
     }
 
     private static MenuFlyoutItemNodes ClassicItem(MenuEntry entry, MaterialMenuItemContent? content, bool checkColumn,
@@ -139,7 +141,7 @@ public class MaterialMenuPresenter : MenuPresenter
         {
             // Ours: Menu.kt's classic item has no checked state, so a checkable entry's mark takes a leading icon's box,
             // and every item of a menu with a checkable entry keeps that box so the labels line up. An exposed dropdown
-            // draws no mark: its field shows the choice, as ExposedDropdownMenu.kt's items do.
+            // in the classic treatment shows the choice in its field alone.
             leading.Add(Stack(ClassicMark(entry)).Width(ClassicIconBox).Height(ClassicIconBox));
             hasLeading = true;
         }
@@ -234,8 +236,13 @@ public class MaterialMenuPresenter : MenuPresenter
         // Source: Menu.kt DropdownMenuItemContent: Row(sizeIn(minWidth, maxWidth, SegmentedMenuTokens.Item)
         // .padding(contentPadding)) arranged by MenuArrangement, the leading box first, the text 8 dp after it and the
         // trailing box at the end.
-        var row = new MaterialMenuItemRow(leading, Colored(Label(entry, content.Supporting), vibrant, selected, icon: false),
-            trailing, horizontalPadding: ExpressiveContentPadding, verticalPadding: ExpressiveContentPadding,
+        // Source: ExposedDropdownMenuSamples.kt, ExposedDropdownMenuSample passes bodyLarge and
+        // ExposedDropdownMenuDefaults.ItemContentPadding to SelectableDropdownMenuItem.
+        bool exposed = content.ExposedDropdown;
+        Node label = exposed ? Text(entry.Text).TextStyle(MaterialTypography.BodyLarge).Wrap() : Label(entry, content.Supporting);
+        var row = new MaterialMenuItemRow(leading, Colored(label, vibrant, selected, icon: false),
+            trailing, horizontalPadding: exposed ? ExposedItemHorizontalPadding : ExpressiveContentPadding,
+            verticalPadding: exposed ? 0 : ExpressiveContentPadding,
             leadingGap: ExpressiveSpacing, trailingGap: ExpressiveSpacing,
             minWidth: ItemMinWidth, maxWidth: ItemMaxWidth, minHeight: ExpressiveItemHeight);
         row.Style(MaterialMenuStyles.ExpressiveContent(vibrant));
@@ -274,8 +281,7 @@ public class MaterialMenuPresenter : MenuPresenter
     /// </summary>
     /// <remarks>
     /// Ours: Menu.kt takes the checked icon from its caller (<c>checkedLeadingIcon</c>); a core entry has none, so the
-    /// check mark is it. Menu.kt expands and fades the mark of an item with no icon of its own (AnimatedVisibility on
-    /// FastSpatial and FastEffects); here it appears and goes at once.
+    /// check mark is it. When there is no other icon, the mark expands and fades inside its leading box.
     /// </remarks>
     private static Node? ExpressiveLeading(MenuEntry entry, Func<bool>? selected)
     {
@@ -288,7 +294,7 @@ public class MaterialMenuPresenter : MenuPresenter
 
         IconNode check = Icon(Glyphs.Checkmark).Width(ExpressiveIconBox).Height(ExpressiveIconBox);
         if (entry.Icon is not { } icon)
-            return Stack(check).MinWidth(ExpressiveIconBox).Visible(selected);
+            return new MaterialMenuCheck(check, selected, ExpressiveIconBox);
 
         IconNode own = Icon(icon).Width(ExpressiveIconBox).Height(ExpressiveIconBox);
         check.Opacity(() => selected() ? 1 : 0);

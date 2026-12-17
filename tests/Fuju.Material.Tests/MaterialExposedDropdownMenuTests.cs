@@ -178,6 +178,59 @@ public sealed class MaterialExposedDropdownMenuTests
     }
 
     [TestMethod]
+    public void ExpressiveOptionsKeepTheExposedMenuInsetsAndMoveTheCheckWithSelection()
+    {
+        Design previous = AppTheme.Design;
+        try
+        {
+            MaterialDesign.Install();
+            foreach (MaterialMenus.Variant variant in new[] { MaterialMenus.Variant.Standard, MaterialMenus.Variant.Vibrant })
+            {
+                var selection = new Signal<int>(1);
+                Node field = MaterialUI.FilledExposedDropdownMenu(variant, () => selection.Value,
+                    index => selection.Value = index, Options, "Repeat");
+                using UITest ui = UITest.Mount(() => Column(field.Width(320)).AlignItems(Align.Start)
+                    .Padding(20).Theme(MaterialTheme.Light), new Size(400, 400));
+                ui.Click(field);
+                ui.RunAnimations();
+
+                // Source: ExposedDropdownMenuSamples.kt, ExposedDropdownMenuSample uses selectable items in
+                // DropdownMenuContent, so the menu keeps its 8 dp padding and each item its 48 dp touch target.
+                Rect popup = ui.Window.Popups[0].Placement.Bounds;
+                Assert.AreEqual(320, popup.Width);
+                Assert.AreEqual(2 * 8 + 3 * 48, popup.Height);
+                Rect Item(string text) => UITest.BoundsOf(ui.FindAccessible(SemanticRole.MenuItemRadio, text).Node!);
+                float Inset(string text) => UITest.BoundsOf(ui.FindAllContainingText(text)[^1]).X - Item(text).X;
+                // Source: Menu.kt, DropdownMenuSelectableItemPadding and MenuArrangement. The leading box
+                // expands to 20 dp for the selected icon, followed by the 8 dp gap and the label.
+                Assert.AreEqual(320 - 2 * 4, Item("Weekly").Width);
+                Assert.AreEqual(44, Item("Weekly").Height);
+                Assert.AreEqual(16 + 8 + 20, Inset("Weekly"));
+                Assert.AreEqual(16 + 8, Inset("Daily"));
+                selection.Value = 0;
+                ui.RunUntilIdle();
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+                float moving = Inset("Daily");
+                Assert.IsTrue(moving > 24 && moving < 44, $"the check expands into place ({moving})");
+                ui.RunAnimations();
+                Assert.AreEqual(16 + 8, Inset("Weekly"));
+                Assert.AreEqual(16 + 8 + 20, Inset("Daily"));
+                Assert.AreEqual(true, ui.FindAccessible(SemanticRole.MenuItemRadio, "Daily").Toggled);
+                AppTheme.ReducesMotion = true;
+                ui.RunUntilIdle();
+                selection.Value = 2;
+                ui.RunUntilIdle();
+                Assert.AreEqual(16 + 8 + 20, Inset("Monthly"), "reduced motion places the check at once");
+                AppTheme.ReducesMotion = false;
+            }
+        }
+        finally
+        {
+            AppTheme.Design = previous;
+        }
+    }
+
+    [TestMethod]
     public void TheMenuIsAsWideAsTheFieldAndItsItemsArePaddedAsTheFieldIs()
     {
         Design previous = AppTheme.Design;

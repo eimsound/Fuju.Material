@@ -21,7 +21,7 @@ internal sealed class MaterialDropdownList : Layout
     {
         _mounted = mounted;
         _items = new(items);
-        this.Style(MaterialMenuStyles.Container(MaterialMenuKind.ExposedDropdown)).Role(SemanticRole.ListBox);
+        this.Style(MaterialMenuStyles.Container(MaterialMenuKind.Classic)).Role(SemanticRole.ListBox);
         this.MaxHeight(() =>
         {
             _ = popup.Placement; // The anchor may have moved within the owner.

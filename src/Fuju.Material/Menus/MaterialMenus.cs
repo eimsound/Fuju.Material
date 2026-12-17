@@ -39,12 +39,16 @@ public static class MaterialMenus
     {
         ArgumentNullException.ThrowIfNull(anchor);
         ArgumentNullException.ThrowIfNull(entries);
-        // Not Enum.IsDefined: it boxes the enum, which a Native AOT binary pays for (FUJU0204).
-        if (variant is not (Variant.Standard or Variant.Vibrant))
-            throw new ArgumentOutOfRangeException(nameof(variant), "Unknown Material menu variant.");
-        MaterialMenuKind kind = variant == Variant.Vibrant ? MaterialMenuKind.Vibrant : MaterialMenuKind.Standard;
+        MaterialMenuKind kind = Kind(variant);
         return anchor.MenuFlyout(() => MaterialMenuItemText.Tag(entries(), kind));
     }
+
+    internal static MaterialMenuKind Kind(Variant variant) => variant switch
+    {
+        Variant.Standard => MaterialMenuKind.Standard,
+        Variant.Vibrant => MaterialMenuKind.Vibrant,
+        _ => throw new ArgumentOutOfRangeException(nameof(variant), "Unknown Material menu variant."),
+    };
 
     /// <summary>Creates an action item with an optional leading icon and a tracked enabled state.</summary>
     /// <param name="label">The item's label.</param>

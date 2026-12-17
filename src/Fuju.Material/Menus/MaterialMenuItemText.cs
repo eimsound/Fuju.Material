@@ -23,7 +23,7 @@ internal static class MaterialMenuItemText
     /// Marks the entries of one menu, and of its submenus, with the menu they are drawn for and each item's place in it,
     /// as <c>MenuDefaults.itemShape(index, count)</c> takes them.
     /// </summary>
-    internal static MenuEntry[] Tag(MenuEntry[] entries, MaterialMenuKind kind)
+    internal static MenuEntry[] Tag(MenuEntry[] entries, MaterialMenuKind kind, bool exposedDropdown = false)
     {
         ArgumentNullException.ThrowIfNull(entries);
         int count = 0;
@@ -40,6 +40,7 @@ internal static class MaterialMenuItemText
                 continue;
             MaterialMenuItemContent content = s_content.GetOrCreateValue(entry);
             content.Kind = kind;
+            content.ExposedDropdown = exposedDropdown;
             content.Index = index++;
             content.Count = count;
             if (entry is MenuFlyoutSubItemEntry sub)
