@@ -113,16 +113,16 @@ public static class MaterialIconButton
                 }).AccessibilityHidden());
             }
             // The correction follows the shape as it morphs between its rest, pressed and checked corners.
-            Binding<float>.Start(this, Correction, static (node, _) => ((SplitTrailingContent)node).InvalidateLayout());
+            Binding<CornerRadii>.Start(this, shape, static (node, _) => ((SplitTrailingContent)node).InvalidateOwnLayout());
         }
 
         // Source: HorizontalCenterOptically.kt, Modifier.horizontalCenterOptically(CornerBasedShape, ...):
         // CenterOpticallyCoefficient * (avgStart - avgEnd), kept within the content padding, as TrailingButton passes
         // its start and end padding for maxStartOffset and maxEndOffset.
-        private float Correction()
+        private float Correction(Size size)
         {
             CornerRadii radii = _shape();
-            float limit = MathF.Min(_tokens.TrailingWidth, _tokens.Height) / 2;
+            float limit = MathF.Min(size.Width, size.Height) / 2;
             float left = (MathF.Min(radii.TopLeft, limit) + MathF.Min(radii.BottomLeft, limit)) / 2;
             float right = (MathF.Min(radii.TopRight, limit) + MathF.Min(radii.BottomRight, limit)) / 2;
             bool rtl = IsRightToLeft;
@@ -136,7 +136,7 @@ public static class MaterialIconButton
             Size size = constraints.Constrain(new Size(_tokens.TrailingWidth, _tokens.Height));
             Size icon = children[0].Measure(Constraints.Tight(new Size(_tokens.TrailingIcon, _tokens.TrailingIcon)));
             // LayoutChild.Place takes start-relative coordinates, as placeRelative does.
-            children[0].Place(((size.Width - icon.Width) / 2) + Correction(), (size.Height - icon.Height) / 2);
+            children[0].Place(((size.Width - icon.Width) / 2) + Correction(size), (size.Height - icon.Height) / 2);
             if (children.Count > 1)
             {
                 children[1].Measure(Constraints.Tight(size));

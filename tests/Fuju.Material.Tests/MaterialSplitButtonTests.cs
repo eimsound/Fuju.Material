@@ -371,6 +371,48 @@ public sealed class MaterialSplitButtonTests
     }
 
     [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void AScaledSplitButtonGivesBothSurfacesTheFullLabelHeight(bool rtl, bool menu)
+    {
+        // Source: SplitButton.kt, SplitButtonLayout evens out the two visual heights after reserving
+        // the trailing width. Neither the hit target nor the icon's token height limits the label.
+        var large = MaterialTheme.Light.With(b => b.Set(MaterialTypography.LabelLarge,
+            new TextStyle(FontFamily.System, 28, 40, 500)));
+        Node split = menu
+            ? MaterialUI.MenuSplitButton(MaterialButtonVariant.Filled, "Save", static () => { },
+                "Options", Glyphs.More, [MenuFlyoutItem("Export", static () => { })])
+            : MaterialUI.ControlledSplitButton(MaterialButtonVariant.Filled, "Save", static () => { },
+                "Options", Glyphs.More, static () => false, static _ => { });
+        Node page = Column(split).AlignItems(Align.Start).Theme(large)
+            .Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
+        using var ui = UITest.Mount(() => page, new Size(300, 180));
+        Node primary = split.Children[0].Children[0];
+        Node trailing = split.Children[1].Children[0];
+        foreach (int width in new[] { 300, 128 })
+        {
+            ui.Window.Resize(new Size(width, 180), 1);
+            ui.RunAnimations();
+            Rect a = UITest.BoundsOf(primary), b = UITest.BoundsOf(trailing);
+            Assert.AreEqual(60, a.Height, .1f);
+            Assert.AreEqual(a.Height, b.Height, .1f);
+            Assert.AreEqual(a.Top, b.Top, .1f);
+            Assert.AreEqual(48, b.Width, .1f);
+            Assert.AreEqual(2, rtl ? a.Left - b.Right : b.Left - a.Right, .1f);
+            Assert.AreEqual(30, rtl ? primary.CornerRadii.TopRight : primary.CornerRadii.TopLeft, .1f);
+            Assert.AreEqual(4, rtl ? primary.CornerRadii.TopLeft : primary.CornerRadii.TopRight, .1f);
+        }
+        page.Theme(MaterialTheme.Light);
+        ui.RunAnimations();
+        Assert.AreEqual(40, primary.Bounds.Height, .1f);
+        Assert.AreEqual(40, trailing.Bounds.Height, .1f);
+        Assert.AreEqual(48, split.Children[1].Bounds.Height, .1f);
+        Assert.AreEqual(20, rtl ? primary.CornerRadii.TopRight : primary.CornerRadii.TopLeft, .1f);
+    }
+
+    [TestMethod]
     public void SplitFactoriesCoverFourTreatmentsAndAllFiveTokenSizes()
     {
         MaterialButtonVariant[] variants =

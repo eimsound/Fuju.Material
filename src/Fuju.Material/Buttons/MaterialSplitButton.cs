@@ -62,7 +62,7 @@ public static class MaterialSplitButton
         Node primary = MaterialButton.CreateSplitLeading(variant, label, onPrimary, leadingIcon, size, tokens);
         Node trailing = MaterialIconButton.CreateSplitTrailing(variant, trailingName, trailingIcon,
             () => onExpandedChange(!isExpanded()), isExpanded, exposesToggleState: true, size, tokens);
-        return new SplitRow(primary, trailing, MaterialButtonMetrics.For(size), size, isExpanded);
+        return new SplitRow(primary, trailing, tokens, isExpanded, standardPair: true);
     }
 
     /// <summary>Builds a split button whose trailing button reports controlled external popup state.</summary>
@@ -73,23 +73,8 @@ public static class MaterialSplitButton
     /// </remarks>
     internal static Node CreateControlledTrigger(MaterialButtonVariant variant, string label, Action onPrimary,
         string trailingName, VectorPath trailingIcon, Func<bool> isExpanded, Action<bool> onExpandedChange,
-        MaterialButtonSize size = MaterialButtonSize.Small, VectorPath? leadingIcon = null)
-    {
-        ArgumentNullException.ThrowIfNull(onPrimary);
-        ArgumentNullException.ThrowIfNull(isExpanded);
-        ArgumentNullException.ThrowIfNull(onExpandedChange);
-        if (variant == MaterialButtonVariant.Text || (uint)variant > (uint)MaterialButtonVariant.Outlined)
-            throw new ArgumentOutOfRangeException(nameof(variant));
-        if ((uint)size > (uint)MaterialButtonSize.XLarge)
-        {
-            throw new ArgumentOutOfRangeException(nameof(size));
-        }
-        MaterialSplitButtonMetrics tokens = MaterialSplitButtonMetrics.For(size);
-        Node primary = MaterialButton.CreateSplitLeading(variant, label, onPrimary, leadingIcon, size, tokens);
-        Node trailing = MaterialIconButton.CreateSplitTrailing(variant, trailingName, trailingIcon,
-            () => onExpandedChange(!isExpanded()), isExpanded, exposesToggleState: true, size, tokens);
-        return new SplitRow(primary, trailing, MaterialButtonMetrics.For(size), size, isExpanded);
-    }
+        MaterialButtonSize size = MaterialButtonSize.Small, VectorPath? leadingIcon = null) =>
+        Create(variant, label, onPrimary, trailingName, trailingIcon, isExpanded, onExpandedChange, size, leadingIcon);
 
     /// <summary>Builds the split layout with Fuju's menu popup attached to the trailing control.</summary>
     /// <remarks>The standard Fuju menu host owns expanded state, arrow-key navigation, Escape and outside dismissal.</remarks>
@@ -115,7 +100,7 @@ public static class MaterialSplitButton
         Node trailing = MaterialIconButton.CreateSplitTrailing(variant, trailingName, trailingIcon, static () => { },
             isOpen, exposesToggleState: false, size, tokens).MenuFlyout(menuItems);
         menu = MenuBehaviour.Of(trailing);
-        return new SplitRow(primary, trailing, MaterialButtonMetrics.For(size), size, menu is null ? null : isOpen);
+        return new SplitRow(primary, trailing, tokens, isOpen, standardPair: true);
     }
 
     /// <summary>Combines existing action controls with split-button shape geometry at the specified size.</summary>
@@ -127,17 +112,16 @@ public static class MaterialSplitButton
         {
             throw new ArgumentOutOfRangeException(nameof(size));
         }
-        var metrics = MaterialButtonMetrics.For(size);
-        return new SplitRow(primaryAction, trailingAction, metrics, size, null);
+        return new SplitRow(primaryAction, trailingAction, MaterialSplitButtonMetrics.For(size), null, standardPair: false);
     }
 
     private sealed class SplitRow : Layout
     {
         private readonly Node _primary;
         private readonly Node _trailing;
-        private readonly MaterialButtonMetrics _metrics;
-        private readonly MaterialButtonSize _size;
-        private readonly float _gap;
+        private readonly MaterialSplitButtonMetrics _tokens;
+        private readonly Node? _leadingVisual;
+        private float _visualHeight;
         private bool _expandedState;
         private readonly Animated<CornerRadii> _primaryRadii;
         private readonly Animated<CornerRadii> _trailingRadii;
@@ -145,7 +129,8 @@ public static class MaterialSplitButton
         private bool _primaryRtl;
         private bool _trailingRtl;
 
-        public SplitRow(Node primary, Node trailing, MaterialButtonMetrics metrics, MaterialButtonSize size, Func<bool>? isExpanded)
+        public SplitRow(Node primary, Node trailing, MaterialSplitButtonMetrics tokens, Func<bool>? isExpanded,
+            bool standardPair)
         {
             _primary = primary;
             _trailing = trailing;
@@ -153,13 +138,12 @@ public static class MaterialSplitButton
             {
                 primaryTarget.UseSplitButtonTargetConstraints();
             }
-            if (trailing is IMaterialSplitButtonTarget trailingTarget)
-            {
+            if (standardPair)
+                _leadingVisual = ((IMaterialMinimumInteractiveTarget)primary).MinimumInteractiveVisual;
+            else if (trailing is IMaterialSplitButtonTarget trailingTarget)
                 trailingTarget.UseSplitButtonTargetConstraints();
-            }
-            _metrics = metrics;
-            _size = size;
-            _gap = MaterialSplitButtonMetrics.For(size).Gap;
+            _tokens = tokens;
+            _visualHeight = tokens.Height;
             _expandedState = isExpanded?.Invoke() ?? false;
             _isExpanded = isExpanded;
             AddChild(primary);
@@ -234,20 +218,20 @@ public static class MaterialSplitButton
 
         private CornerRadii Profile(Node node, bool leading, bool pressed)
         {
-            float height = _metrics.Height;
-            float outer = height / 2;
-            MaterialSplitButtonMetrics tokens = MaterialSplitButtonMetrics.For(_size);
-            float inner = tokens.InnerCorner;
+            // Source: SplitButton.kt, leadingButtonShapes and trailingButtonShapesInternal.
+            // A full corner follows the drawn surface, excluding the larger touch target.
+            float outer = (leading ? _visualHeight : MathF.Min(_tokens.TrailingWidth, _visualHeight)) / 2;
+            float inner = _tokens.InnerCorner;
             // Source: SplitButton.kt shapeByInteraction: pressedShape first, else checkedShape (CircleShape), else shape.
             // trailingButtonShapesInternal uses the rest and pressed inner corners; the pinned source never reads
             // InnerHoveredCornerCornerSize, so hovering must not move the shape.
             if (pressed)
             {
-                inner = tokens.PressedInnerCorner;
+                inner = _tokens.PressedInnerCorner;
             }
             else if (!leading && (_isExpanded?.Invoke() ?? _expandedState))
             {
-                inner = height / 2;
+                inner = outer;
             }
             bool startIsLeft = !node.IsRightToLeft;
             bool leftOuter = leading == startIsLeft;
@@ -258,21 +242,37 @@ public static class MaterialSplitButton
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
-            // Keep the child roots' interactive envelope (48 px for the standard button factories).
-            // Their own layout centres the token-sized visual inside that target. A custom Node may
-            // still choose its own size, so only impose the split control's minimum target here.
-            float targetHeight = MathF.Min(MaterialButton.TouchTargetSize, constraints.MaxHeight);
-            var buttonConstraints = new Constraints(0, constraints.MaxWidth, targetHeight, constraints.MaxHeight);
-            // Source: SplitButtonLayout measures the trailing button first, which gives it priority for width, and the
-            // leading one in what is left. It evens their heights through intrinsic measurement, which a Fuju layout does
-            // not have, so each keeps its own and both are centred.
-            Size b = children[1].Measure(buttonConstraints);
-            Size a = children[0].Measure(new Constraints(0, MathF.Max(0, constraints.MaxWidth - b.Width - _gap), targetHeight,
-                constraints.MaxHeight));
+            // Source: SplitButton.kt, SplitButtonLayout reserves the trailing width, then
+            // gives both surfaces the greater intrinsic height. The standard icon has a
+            // known width and its token height is already the minimum of the leading button.
+            float target = MathF.Min(MaterialButton.TouchTargetSize, constraints.MaxHeight);
+            Size a, b;
+            if (_leadingVisual is not null)
+            {
+                float reserved = MathF.Min(_tokens.TrailingWidth, constraints.MaxWidth);
+                a = children[0].Measure(new Constraints(0, MathF.Max(0, constraints.MaxWidth - reserved - _tokens.Gap),
+                    target, constraints.MaxHeight));
+                float measured = MathF.Min(_leadingVisual.Bounds.Height, constraints.MaxHeight);
+                if (measured != _visualHeight)
+                {
+                    _visualHeight = measured;
+                    _primaryRadii.SnapTo(Profile(_primary, true, _primary.IsPressed));
+                    _trailingRadii.SnapTo(Profile(_trailing, false, _trailing.IsPressed));
+                }
+                b = children[1].Measure(new Constraints(0, reserved, measured, constraints.MaxHeight));
+            }
+            else
+            {
+                // Ours: arbitrary children expose no intrinsic size. Give the trailing
+                // control priority for width and centre each at its own measured height.
+                b = children[1].Measure(new Constraints(0, constraints.MaxWidth, target, constraints.MaxHeight));
+                a = children[0].Measure(new Constraints(0, MathF.Max(0, constraints.MaxWidth - b.Width - _tokens.Gap),
+                    target, constraints.MaxHeight));
+            }
             float height = MathF.Max(a.Height, b.Height);
             children[0].Place(0, (height - a.Height) / 2);
-            children[1].Place(a.Width + _gap, (height - b.Height) / 2);
-            return constraints.Constrain(new Size(a.Width + b.Width + _gap, height));
+            children[1].Place(a.Width + _tokens.Gap, (height - b.Height) / 2);
+            return constraints.Constrain(new Size(a.Width + b.Width + _tokens.Gap, height));
         }
 
         private sealed class StateObserver(Action changed) : Node

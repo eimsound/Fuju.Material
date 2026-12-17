@@ -42,6 +42,21 @@ sealed partial class SplitButtonsPage : Component
             Column(MaterialUI.OutlinedSplitButton("Share", () => LastAction = "Shared",
                     "Share options", Icons.ExpandMore, () => Expanded, value => Expanded = value),
                 Show(() => Expanded, () => Text("Share options are open"))).Gap(12)),
+        Example("Larger labels",
+            Column(
+                MaterialUI.MenuSplitButton(MaterialButtonVariant.Filled, "Send", () => LastAction = "Sent",
+                    "Send options", Icons.ExpandMore, [MenuFlyoutItem("Send later", () => LastAction = "Scheduled")]),
+                MaterialUI.MenuSplitButton(MaterialButtonVariant.Filled, "Send", () => LastAction = "Sent",
+                    "Large send options", Icons.ExpandMore, [MenuFlyoutItem("Send later", () => LastAction = "Scheduled")])
+                    .Theme(theme =>
+                    {
+                        TextStyle label = theme.Get(MaterialTypography.LabelLarge);
+                        return theme.With(b => b.Set(MaterialTypography.LabelLarge,
+                            label with { Size = label.Size * 2, LineHeight = label.LineHeight * 2 }));
+                    }),
+                Text(() => LastAction).TextStyle(MaterialTypography.BodyMedium))
+                .AlignItems(Align.Start).Gap(16),
+            "The second label is twice as large. The menu button follows its height and keeps the same icon."),
         Example("Disabled",
             MaterialUI.MenuSplitButton(MaterialButtonVariant.Filled, "Disabled", static () => { },
                 "Disabled options", Icons.ExpandMore, [MenuFlyoutItem("Option", static () => { })])
