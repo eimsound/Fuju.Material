@@ -39,7 +39,8 @@ The same input works in a page, an app bar, a docked dropdown or a full-screen s
 ## Exposed dropdowns
 
 Use the [string overload](src/Fuju.Material/README.md#exposed-dropdowns) to filter options as the user
-types, or the index overload for a read-only selection. Try both on the gallery's
+types, or the index overload for a read-only selection. The read-only field offers classic rows
+and two Expressive menus with a check on the selected option. Try them on the gallery's
 [Text fields page](samples/MaterialGallery/FieldsPage.cs).
 
 ## Localisation

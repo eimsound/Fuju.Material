@@ -18,7 +18,8 @@ then scroll the list under the search app bar. On **App bars**, the pinned searc
 
 Search for **autocomplete** to open **Text fields**. In the editable dropdown type `mt` to see the matching
 letters underlined. Choose a destination, or press Escape to keep the draft. The read-only Repeat field on
-the same page limits the choice to the options in its list.
+the same page limits the choice to the options in its list. Under **Expressive exposed dropdowns**, choose a
+frequency in the standard field and open the vibrant one. Both show the same selection.
 
 Search for **time picker** to switch between 12 and 24 hour clock and text input modes. The dialog example edits an isolated draft; Confirm applies it and Cancel discards it.
 

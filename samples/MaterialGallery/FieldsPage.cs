@@ -64,5 +64,13 @@ sealed partial class FieldsPage : Component
                 MaterialUI.OutlinedExposedDropdownMenu(() => Repeat, value => Repeat = value, RepeatOptions, "Repeat")
                     .MaxWidth(480).TestId("fields-exposed-dropdown"),
                 Text(() => "Repeats " + RepeatOptions[Repeat].ToLowerInvariant()).TextStyle(MaterialTypography.BodyMedium))
-                .Gap(8).AlignItems(Align.Start)));
+                .Gap(8).AlignItems(Align.Start)),
+        Example("Expressive exposed dropdowns",
+            Wrap(
+                MaterialUI.FilledExposedDropdownMenu(MaterialMenus.Variant.Standard,
+                    () => Repeat, index => Repeat = index, RepeatOptions, "Repeat · Standard", testId: "repeat-standard"),
+                MaterialUI.OutlinedExposedDropdownMenu(MaterialMenus.Variant.Vibrant,
+                    () => Repeat, index => Repeat = index, RepeatOptions, "Repeat · Vibrant", testId: "repeat-vibrant"))
+                .Gap(16).AlignItems(Align.End),
+            "Choose a frequency in either field. Both menus mark the same choice with a check."));
 }

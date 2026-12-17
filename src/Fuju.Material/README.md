@@ -76,6 +76,18 @@ not define a separate docked toolbar form. The FAB sits beside the toolbar surfa
 `FilledExposedDropdownMenu` and `OutlinedExposedDropdownMenu` take either a selected index for a read-only
 choice or text for an editable field. The `ExposedDropdownMenu` overloads take the field variant first.
 
+A read-only dropdown has one tab stop and announces the selected option as its value. Pass
+`MaterialMenus.Variant.Standard` or `MaterialMenus.Variant.Vibrant` before the index to add a check
+and a selected background to the menu. Omit the menu variant for classic rows.
+
+```csharp
+var repeat = new Signal<int>(1);
+Node frequency = MaterialUI.FilledExposedDropdownMenu(MaterialMenus.Variant.Standard,
+    () => repeat.Value, index => repeat.Value = index, ["Daily", "Weekly", "Monthly"], "Repeat");
+```
+
+An editable dropdown filters its options as you type.
+
 ```csharp
 var destination = new Signal<string>("");
 var menu = MaterialUI.OutlinedExposedDropdownMenu(
@@ -239,7 +251,9 @@ build the secure field: the text is drawn as bullets, it is a password to assist
 reveal button shows it while held — a desktop adaptation, since this package cannot reach the core editor's reveal
 state.
 
-The read-only exposed dropdown uses the core flyout with radio items. The editable form follows
+The read-only exposed dropdown uses the core flyout with radio items. Its standard treatment follows
+Compose's `ExposedDropdownMenuSample`. The vibrant treatment uses the same layout with
+`selectableItemVibrantColors`. The editable form follows
 Compose's `EditableExposedDropdownMenuSample` for matching and selection. It keeps keyboard focus on
 the editor during navigation and reports the highlighted option as its active descendant. The trailing
 arrow has its own accessible action and turns on a spring. The reference rotates it at once. A match
