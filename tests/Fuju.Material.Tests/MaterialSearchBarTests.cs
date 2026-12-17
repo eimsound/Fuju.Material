@@ -683,6 +683,58 @@ public sealed class MaterialSearchBarTests
     }
 
     [TestMethod]
+    public void OnlyTheSearchInThePinnedAppBarFollowsTheContentUnderIt()
+    {
+        var behavior = MaterialAppBarScrollBehavior.Pinned();
+        var scroll = behavior.Bind(ScrollView(Stack().Height(900)));
+        var inline = MaterialUI.DockedSearchBarWithGap(static () => "", static _ => { }, "Page",
+            static _ => { }, static () => Text("Result"));
+        var search = MaterialUI.SearchBar(static () => "", static _ => { }, "Library",
+            static _ => { }, static () => Text("Result"));
+        using UITest ui = UITest.Mount(() => Column(
+                MaterialUI.SearchAppBar(search, scrollBehavior: behavior), inline, scroll.Grow())
+            .AlignItems(Align.Stretch).Theme(MaterialTheme.Light), new Size(480, 400));
+
+        Node pill = search.Field.Parent!;
+        Rect home = UITest.BoundsOf(pill);
+        ui.Scroll(scroll, 0, 24);
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHighest), pill.ResolvedColors.Background);
+        Assert.AreEqual(home, UITest.BoundsOf(pill));
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHigh), inline.Positional.ResolvedColors.Background);
+        ui.Scroll(scroll, 0, -24);
+        Assert.AreEqual(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHigh), pill.ResolvedColors.Background);
+    }
+
+    [TestMethod]
+    public void AnExpandedSearchKeepsItsFieldAndSuggestionsClearOfTheWindowInsets()
+    {
+        AppTheme.ReducesMotion = true;
+        var search = MaterialUI.SearchBar(static () => "", static _ => { }, "Library", static _ => { },
+            () => Column(Enumerable.Range(1, 14).Select(i => MaterialUI.TextButton($"Item {i}", static () => { })).ToArray()));
+        using UITest ui = UITest.Mount(() => Column(search).Direction(LayoutDirection.RightToLeft),
+            new Size(480, 420));
+        ui.Window.SetSafeAreaInsets(new Edges(34, 28, 12, 18));
+        ui.RunUntilIdle();
+        search.Expand();
+        ui.RunUntilIdle();
+        Assert.AreEqual(new Rect(34, 36, 434, 56), UITest.BoundsOf(search.Field.Parent!));
+        Assert.AreEqual(new Rect(0, 0, 480, 420), UITest.BoundsOf(Surface(ui)), "the background still fills the window");
+        Assert.AreEqual(402f, UITest.BoundsOf(search.Results).Bottom);
+
+        ui.Window.SetKeyboardInsets(new Edges(0, 0, 0, 190));
+        ui.RunUntilIdle();
+        Assert.AreEqual(230f, UITest.BoundsOf(search.Results).Bottom);
+        for (int i = 0; i < 8; i++)
+            ui.Press(Key.ArrowDown);
+        ui.RunAnimations();
+        Rect focused = UITest.BoundsOf(ui.FindAccessible(SemanticRole.Button, "Item 8").Node!);
+        Assert.IsTrue(focused.Bottom <= 230 && focused.Y >= UITest.BoundsOf(search.Results).Y);
+        ui.Window.SetKeyboardInsets(default);
+        ui.RunUntilIdle();
+        Assert.AreEqual(402f, UITest.BoundsOf(search.Results).Bottom);
+    }
+
+    [TestMethod]
     public void TheTopSearchBarIsAnAppBarWhoseBarGrowsOverTheWindow()
     {
         AppTheme.ReducesMotion = true;
@@ -879,6 +931,27 @@ public sealed class MaterialSearchBarTests
         ui.Click(ui.FindAccessible(SemanticRole.Button, "Open result").Node!);
         Assert.IsTrue(activated);
         Assert.IsTrue(search.IsExpanded, "activating a caller's result does not collapse the search by itself");
+    }
+
+    [TestMethod]
+    public void TheDropdownMovesOnlyAsFarAsNeededToKeepTheResultsAboveTheKeyboard()
+    {
+        AppTheme.ReducesMotion = true;
+        var search = MaterialUI.DockedSearchBarWithGap(static () => "", static _ => { }, "Titles", static _ => { },
+            static () => Stack().Height(70));
+        using UITest ui = UITest.Mount(() => Column(Stack().Height(180), search), new Size(480, 480));
+        search.Expand();
+        ui.RunUntilIdle();
+        Rect bar = UITest.BoundsOf(search);
+        Assert.AreEqual(bar, UITest.BoundsOf(search.Field.Parent!));
+        ui.Window.SetKeyboardInsets(new Edges(0, 0, 0, 240));
+        ui.RunUntilIdle();
+        Rect results = UITest.BoundsOf(search.Results);
+        Assert.AreEqual(240f, results.Bottom);
+        Assert.AreEqual(UITest.BoundsOf(search.Field.Parent!).Bottom + MaterialSearchBarDefaults.DropdownGap, results.Y);
+        ui.Window.SetKeyboardInsets(default);
+        ui.RunUntilIdle();
+        Assert.AreEqual(bar, UITest.BoundsOf(search.Field.Parent!));
     }
 
     [TestMethod]

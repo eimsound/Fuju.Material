@@ -45,7 +45,7 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
     private static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(100);
 
     private readonly Signal<float> _heightOffset = new(0);
-    private float _limit;
+    private readonly Signal<float> _limit = new(0);
     private Track _track;
     private float _target;
     private bool _animating;
@@ -75,15 +75,15 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
 
     /// <summary>
     /// How far the bar may collapse, as a negative number of logical pixels: <c>TopAppBarState.heightOffsetLimit</c>.
-    /// The bar sets it when it is laid out.
+    /// Tracked, so the overlap of content already scrolled is updated when the row is measured or resized.
     /// </summary>
-    public float HeightOffsetLimit => _limit;
+    public float HeightOffsetLimit => _limit.Value;
 
     /// <summary>
     /// How far the bar has collapsed, from 0 to <see cref="HeightOffsetLimit"/>: <c>TopAppBarState.heightOffset</c>.
     /// Tracked.
     /// </summary>
-    public float HeightOffset => Math.Clamp(_heightOffset.Value, _limit, 0);
+    public float HeightOffset => Math.Clamp(_heightOffset.Value, HeightOffsetLimit, 0);
 
     /// <summary>From 0, expanded, to 1, collapsed: <c>TopAppBarState.collapsedFraction</c>. Tracked.</summary>
     // Source: AppBar.kt, TopAppBarState.collapsedFraction.
@@ -91,9 +91,8 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
     {
         get
         {
-            // The offset is read first so that a reader is tracked even before the bar's layout has set the limit.
-            float offset = HeightOffset;
-            return _limit != 0 ? offset / _limit : 0;
+            float limit = HeightOffsetLimit;
+            return limit != 0 ? HeightOffset / limit : 0;
         }
     }
 
@@ -113,10 +112,14 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
     {
         get
         {
-            float content = MathF.Abs(ContentOffset);
-            return _limit != 0 ? 1 - (Math.Clamp(_limit + content, _limit, 0) / _limit) : 0;
+            float limit = HeightOffsetLimit;
+            return limit != 0 ? 1 - (Math.Clamp(limit - ContentOffset, limit, 0) / limit) : 0;
         }
     }
+
+    // Source: SearchBar.kt, AppBarWithSearchImpl and AppBar.kt, SingleRowTopAppBar. The two
+    // surfaces change roles at the same point, even if the row itself stays pinned.
+    internal bool IsOverlapped => OverlappedFraction > 0.01f;
 
     /// <summary>Binds the behaviour to the scroller whose content the bar sits over, and returns the scroller.</summary>
     /// <param name="scroller">A vertically scrolling container: a <c>ScrollView</c> or a list.</param>
@@ -134,7 +137,7 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
         return scroller;
     }
 
-    internal void SetHeightOffsetLimit(float limit) => _limit = MathF.Min(0, limit);
+    internal void SetHeightOffsetLimit(float limit) => _limit.Value = MathF.Min(0, limit);
 
     /// <summary>
     /// Moves the bar by a drag on the bar itself, as AppBar.kt's <c>appBarDragModifier</c> does; a pinned bar does not
@@ -146,7 +149,7 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
             return;
         _clock ??= clock;
         StopAnimation();
-        _heightOffset.Value = Math.Clamp(HeightOffset + delta, _limit, 0);
+        _heightOffset.Value = Math.Clamp(HeightOffset + delta, HeightOffsetLimit, 0);
         _target = _heightOffset.Peek();
     }
 
@@ -198,13 +201,13 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
             if (Kind == MaterialAppBarScrollKind.EnterAlways)
             {
                 // Source: AppBar.kt, EnterAlwaysScrollBehavior.onPreScroll: the bar takes every scroll it can move by.
-                to = Math.Clamp(from - dy, _limit, 0);
+                to = Math.Clamp(from - dy, HeightOffsetLimit, 0);
             }
             else if (dy > 0)
             {
                 // Source: AppBar.kt, ExitUntilCollapsedScrollBehavior.onPreScroll: the bar collapses before the content
                 // scrolls.
-                to = Math.Clamp(from - dy, _limit, 0);
+                to = Math.Clamp(from - dy, HeightOffsetLimit, 0);
             }
             else if (scroller.ScrollOffset.Y <= 0)
             {
@@ -212,7 +215,7 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
                 // content left over, which is all of it once the content is at its start.
                 // Ours: Fuju does not report what a scroller left of a delta, so the scroll that brings the content to
                 // its start expands nothing; the next one does.
-                to = Math.Clamp(from - dy, _limit, 0);
+                to = Math.Clamp(from - dy, HeightOffsetLimit, 0);
             }
 
             if (to != from)
@@ -259,21 +262,22 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
     // "due to float precision with the collapsedFraction calculation".
     private bool IsSettled()
     {
-        float fraction = _limit != 0 ? Math.Clamp(_target, _limit, 0) / _limit : 0;
+        float limit = HeightOffsetLimit;
+        float fraction = limit != 0 ? Math.Clamp(_target, limit, 0) / limit : 0;
         return fraction < 0.01f || fraction == 1f;
     }
 
     private void Settle()
     {
         float offset = HeightOffset;
-        float fraction = _limit != 0 ? offset / _limit : 0;
+        float fraction = CollapsedFraction;
         if (fraction < 0.01f || fraction == 1f)
             return;
         // Source: AppBar.kt, settleAppBar: `if (state.collapsedFraction < 0.5f) 0f else state.heightOffsetLimit`, with
         // TopAppBarDefaults.snapAnimationSpec, which is MotionSchemeKeyTokens.DefaultEffects.
         // Ours: the decay that carries a fling's left-over velocity into the bar first is not done; Fuju reports no
         // velocity.
-        float to = fraction < 0.5f ? 0 : _limit;
+        float to = fraction < 0.5f ? 0 : HeightOffsetLimit;
         _target = to;
         if (_clock is not { ReducesMotion: false } clock)
         {
@@ -302,7 +306,7 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
         if (_animating)
         {
             bool running = _track.Advance(now, reduceMotion);
-            _heightOffset.Value = Math.Clamp(_track.Value.X, _limit, 0);
+            _heightOffset.Value = Math.Clamp(_track.Value.X, HeightOffsetLimit, 0);
             if (running)
                 return true;
             _animating = false;

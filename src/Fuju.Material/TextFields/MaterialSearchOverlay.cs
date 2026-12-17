@@ -44,6 +44,8 @@ internal sealed class MaterialSearchOverlay : Layout
     private readonly MaterialSearchContent _content;
     private readonly Signal<float> _contentAlpha = new(0);
     private readonly Signal<float> _corner = new(0);
+    private Effect? _insets;
+    private Edges _safe;
     private float _raw;
     private bool _contentShown = true;
 
@@ -94,6 +96,35 @@ internal sealed class MaterialSearchOverlay : Layout
                     .Opacity(() => _contentAlpha.Value);
                 break;
         }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnMount()
+    {
+        if (WindowHost?.AppWindow is { } window)
+            _insets = Effect.Start(() => UpdateInsets(window));
+    }
+
+    /// <inheritdoc/>
+    protected override void OnUnmount()
+    {
+        _insets?.Dispose();
+        _insets = null;
+    }
+
+    // Source: SearchBar.kt, fullScreenWindowInsets (safeDrawing) and DockedSearchBarLayoutImpl
+    // (imePadding). Ours: overlays fill the Fuju window even when the page has already shrunk.
+    // Keep physical edges because the search can run in a different direction from the window.
+    private void UpdateInsets(AppWindow window)
+    {
+        Edges safe = window.SafeAreaInsets.Resolve(window.Direction);
+        Edges keyboard = window.KeyboardInsets.Resolve(window.Direction);
+        var edges = new Edges(Math.Max(safe.Left, keyboard.Left), Math.Max(safe.Top, keyboard.Top),
+            Math.Max(safe.Right, keyboard.Right), Math.Max(safe.Bottom, keyboard.Bottom));
+        if (_safe == edges)
+            return;
+        _safe = edges;
+        InvalidateLayout();
     }
 
     /// <summary>Runs once, on the first layout after it is set, when the field has bounds to be focused with.</summary>
@@ -180,20 +211,22 @@ internal sealed class MaterialSearchOverlay : Layout
         float inset = contained ? MaterialSearchBarDefaults.FullScreenContainedHorizontalPadding : 0;
         float fieldWidth = Math.Max(0, Lerp(bar.Width, width - (2 * inset), _raw));
         float centre = Lerp(bar.X + (bar.Width / 2), x + (width / 2), _raw);
-        float top = Lerp(0, contained
+        float start = IsRightToLeft ? _safe.Right : _safe.Left;
+        float top = Lerp(0, _safe.Top + (contained
             ? MaterialSearchBarDefaults.ContainedVerticalPadding
-            : MaterialSearchBarDefaults.VerticalPadding, progress);
+            : MaterialSearchBarDefaults.VerticalPadding), progress);
         float bottom = contained
             ? MaterialSearchBarDefaults.VerticalPadding
             : Lerp(0, MaterialSearchBarDefaults.VerticalPadding, progress);
-        children[HeaderIndex].Measure(Constraints.Tight(new Size(fieldWidth, bar.Height)));
-        children[HeaderIndex].Place(centre - (fieldWidth / 2), animatedY + top);
+        children[HeaderIndex].Measure(Constraints.Tight(new Size(Math.Max(0, fieldWidth - _safe.Horizontal), bar.Height)));
+        children[HeaderIndex].Place(centre - (fieldWidth / 2) + start, animatedY + top);
 
         // Ours: the content is given the height that is left rather than up to it, so the results' own scrolling viewport
         // fills the surface the way a caller's fillMaxSize content does in the reference.
         float header = bar.Height + top + bottom;
-        children[ContentIndex].Measure(Constraints.Tight(new Size(width, Math.Max(0, height - header))));
-        children[ContentIndex].Place(x, animatedY + header);
+        children[ContentIndex].Measure(Constraints.Tight(new Size(Math.Max(0, width - _safe.Horizontal),
+            Math.Max(0, height - header - _safe.Bottom))));
+        children[ContentIndex].Place(x + start, animatedY + header);
     }
 
     // Source: SearchBar.kt, DockedSearchBarLayoutImpl, and ExpandedDockedSearchBarImpl for where the popup stands.
@@ -203,21 +236,28 @@ internal sealed class MaterialSearchOverlay : Layout
         float maxHeight = window.Height * (gap
             ? MaterialSearchBarDefaults.DropdownResultsMaxRatio
             : MaterialSearchBarDefaults.DockedResultsMaxRatio);
-        float limit = Lerp(bar.Height, maxHeight, Math.Max(0, _raw));
+        float available = Math.Max(0, window.Height - _safe.Vertical);
+        float width = Math.Min(bar.Width, Math.Max(0, window.Width - _safe.Horizontal));
+        float limit = Math.Min(available, Lerp(bar.Height, maxHeight, Math.Max(0, _raw)));
         float minHeight = Math.Min(Math.Min(MaterialSearchBarDefaults.ResultsMinHeight, maxHeight), limit);
-
-        children[HeaderIndex].Measure(Constraints.Tight(new Size(bar.Width, bar.Height)));
-        children[HeaderIndex].Place(bar.X, bar.Y);
+        children[HeaderIndex].Measure(Constraints.Tight(new Size(width, bar.Height)));
 
         // The dropdown hangs dockedDropdownGapSize under the field, inside the same height limit.
         float offset = gap ? MaterialSearchBarDefaults.DropdownGap : 0;
         float room = _contentShown ? Math.Max(0, limit - bar.Height - offset) : 0;
-        Size content = children[ContentIndex].Measure(new Constraints(bar.Width, bar.Width, 0, room));
-        children[ContentIndex].Place(bar.X, bar.Y + bar.Height + offset);
+        Size content = children[ContentIndex].Measure(new Constraints(width, width, 0, room));
+        float occupied = bar.Height + offset + content.Height;
+        float height = Math.Clamp(occupied, minHeight, limit);
+        children[PaneIndex].Measure(Constraints.Tight(new Size(width, height)));
 
-        float height = Math.Clamp(bar.Height + offset + content.Height, minHeight, Math.Max(minHeight, limit));
-        children[PaneIndex].Measure(Constraints.Tight(new Size(bar.Width, height)));
-        children[PaneIndex].Place(bar.X, bar.Y);
+        // Ours: a Fuju overlay has no popup window to keep it on screen. Move only as far as
+        // needed for the visible surface to fit, ignoring a dropdown's transparent minimum height.
+        float start = IsRightToLeft ? _safe.Right : _safe.Left;
+        float x = Math.Clamp(bar.X, start, start + Math.Max(0, window.Width - _safe.Horizontal - width));
+        float y = Math.Clamp(bar.Y, _safe.Top, _safe.Top + Math.Max(0, available - (gap ? occupied : height)));
+        children[HeaderIndex].Place(x, y);
+        children[ContentIndex].Place(x, y + bar.Height + offset);
+        children[PaneIndex].Place(x, y);
     }
 
     /// <summary>The expanded surface itself: a fill in the container's colour and shape, and nothing else.</summary>

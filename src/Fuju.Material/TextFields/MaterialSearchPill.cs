@@ -1,4 +1,3 @@
-using Fuju.Graphics;
 using static Fuju.UI;
 
 namespace Fuju.Material;
@@ -15,8 +14,13 @@ namespace Fuju.Material;
 /// </remarks>
 internal sealed class MaterialSearchPill : Layout
 {
+    internal static readonly ContextKey<MaterialAppBarScrollBehavior?> AppBarScroll = new(null);
+    private Effect? _scroll;
+    private bool _scrolled;
+
     internal MaterialSearchPill(Node lead, Node field)
     {
+        this.Background(MaterialSearchBarDefaults.ContainerColor).CornerRadius(MaterialSearchBarDefaults.DockedCorner);
         Lead = lead;
         Field = field;
         AddChild(lead);
@@ -57,13 +61,29 @@ internal sealed class MaterialSearchPill : Layout
     }
 
     /// <inheritdoc/>
-    protected override void PaintContent(PaintContext context)
+    protected override void OnMount()
     {
-        if (Bounds.Width <= 0 || Bounds.Height <= 0)
+        if (AppBarScroll.Get(this) is { } behavior)
+            _scroll = Effect.Start(() => SetScrolled(behavior.IsOverlapped));
+        else
+            SetScrolled(false);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnUnmount()
+    {
+        _scroll?.Dispose();
+        _scroll = null;
+    }
+
+    // Source: SearchBar.kt, AppBarWithSearchImpl. The pill changes tokens immediately. Only the
+    // surrounding app bar animates its container with DefaultEffects.
+    private void SetScrolled(bool scrolled)
+    {
+        if (_scrolled == scrolled)
             return;
-        context.FillQuad(new Rect(0, 0, Bounds.Width, Bounds.Height),
-            context.Theme.Get(MaterialSearchBarDefaults.ContainerColor), default, default,
-            new CornerRadii(MaterialSearchBarDefaults.DockedCorner));
+        _scrolled = scrolled;
+        this.Background(scrolled ? MaterialSearchBarDefaults.ScrolledContainerColor : MaterialSearchBarDefaults.ContainerColor);
     }
 
     /// <inheritdoc/>

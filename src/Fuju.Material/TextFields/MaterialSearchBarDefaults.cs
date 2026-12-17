@@ -126,6 +126,9 @@ public static class MaterialSearchBarDefaults
     /// <summary>The search surface's role, from SearchBarTokens.ContainerColor.</summary>
     public static readonly ColorToken ContainerColor = MaterialColors.SurfaceContainerHigh;
 
+    /// <summary>The search bar over scrolled content, from SearchBar.kt, SearchBarDefaults.appBarWithSearchColors.</summary>
+    public static readonly ColorToken ScrolledContainerColor = MaterialColors.SurfaceContainerHighest;
+
     /// <summary>
     /// The surface behind a contained full-screen search, from SearchBarDefaults.fullScreenContainedSearchBarColor. Its
     /// field keeps <see cref="ContainerColor"/> (collapsedContainedSearchBarColor).

@@ -99,7 +99,9 @@ public static class MaterialAppBar
         var slots = new List<Node>(3);
         if (navigation is not null)
             slots.Add(Stack(navigation).Padding(start: HorizontalPadding).Foreground(MaterialColors.OnSurface));
-        slots.Add(new SearchSlot(searchField).Grow());
+        // Ours: the caller owns the field. Supply the overlap to just this slot, including a
+        // Material search bar wrapped in a layout, without changing other fields or overlay surfaces.
+        slots.Add(new SearchSlot(searchField).Provide(MaterialSearchPill.AppBarScroll, scrollBehavior).Grow());
         if (actions is not null)
             slots.Add(Stack(actions).Padding(end: HorizontalPadding).Foreground(MaterialColors.OnSurfaceVariant));
         Node row = Row([.. slots]).AlignItems(Align.Center);
@@ -110,7 +112,7 @@ public static class MaterialAppBar
             // (AppBarTokens.OnScrollContainerColor) once overlappedFraction passes 0.01, animated with
             // MotionSchemeKeyTokens.DefaultEffects.
             scrolled = Stack().Background(MaterialColors.SurfaceContainer)
-                .Opacity(() => scrollBehavior.OverlappedFraction > 0.01f ? 1f : 0f)
+                .Opacity(() => scrollBehavior.IsOverlapped ? 1f : 0f)
                 .Transition(StyleProperties.Opacity, MaterialMotion.EffectsDefault);
         }
 
@@ -158,10 +160,10 @@ public static class MaterialAppBar
 
         internal SearchRow(Node row, MaterialAppBarScrollBehavior? behavior)
         {
-            _behavior = behavior is { IsPinned: false } ? behavior : null;
+            _behavior = behavior;
             AddChild(row);
             ClipsContent = true;
-            if (_behavior is { } moving)
+            if (_behavior is { IsPinned: false } moving)
                 Binding<float>.Start(this, () => moving.HeightOffset, static (node, _) => ((SearchRow)node).InvalidateLayout());
         }
 
@@ -180,7 +182,7 @@ public static class MaterialAppBar
             // `scrollOffsetLimit = -size.height`, `scrolledHeight = (placeable.height + scrollOffset).coerceAtLeast(0)`
             // and `placeable.placeWithLayer(0, scrollOffset)`.
             _behavior.SetHeightOffsetLimit(-row.Height);
-            float offset = _behavior.HeightOffset;
+            float offset = _behavior.IsPinned ? 0 : _behavior.HeightOffset;
             children[0].Place(0, offset);
             return new Size(row.Width, MathF.Max(0, row.Height + offset));
         }
@@ -243,7 +245,7 @@ public static class MaterialAppBar
             // Source: AppBar.kt, SingleRowTopAppBar: the container is the scrolled colour once overlappedFraction passes
             // 0.01, animated with MotionSchemeKeyTokens.DefaultEffects.
             scrolled = Stack().Background(MaterialColors.SurfaceContainer)
-                .Opacity(() => behavior.OverlappedFraction > 0.01f ? 1f : 0f)
+                .Opacity(() => behavior.IsOverlapped ? 1f : 0f)
                 .Transition(StyleProperties.Opacity, MaterialMotion.EffectsDefault);
         }
 
