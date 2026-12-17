@@ -46,8 +46,8 @@ core's popups, menus and text-field frame use Material's presenters when `Materi
 | Actions | `FilledButton`, `ElevatedButton`, `FilledTonalButton`, `OutlinedButton`, `TextButton`, the `…ToggleButton` forms, `IconButton` and its filled/tonal/outlined forms, `ToggleIconButton`, `Fab`/`SmallFab`/`MediumFab`/`LargeFab`/`ExtendedFab`/`ShapedFab`, `AnimatedFab`, `ToggleFab`, `FabMenu`, `ButtonGroup`, `ConnectedButtonGroup`, `SplitButton`, `FloatingToolbar`, `DockedToolbar`, `FlexibleBottomAppBar` |
 | Selection | `Checkbox`, `RadioButton`, `Switch`, `AssistChip`/`FilterChip`/`InputChip`/`SuggestionChip` and their elevated forms, `SingleChoiceSegmentedButton`, `MultiChoiceSegmentedButton`, `Slider`/`CenteredSlider`/`VerticalSlider`/`RangeSlider`, `ListItem`, `SelectableListItem`, `RadioListItem`, `ListGroup`, `ListHeading` |
 | Text and search | `FilledTextField`, `OutlinedTextField`, `FilledPasswordTextField`, `OutlinedPasswordTextField`, `ExposedDropdownMenu`, `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, `FullScreenSearch` |
-| Navigation and layout | `Scaffold`, `NavigationBar`, `ShortNavigationBar`, `NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `PermanentNavigationDrawer`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, `SmallAppBar`, `MediumAppBar`, `LargeAppBar`, `TwoRowsAppBar`, the flexible and search bars, `BottomAppBar`, `TabRow`, `HorizontalDivider`, `VerticalDivider` |
-| Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `PullToRefreshBox`, `NonInteractiveScrollbar`, `Snackbar`, `TooltipBox`, `PlainTooltipSurface`, `RichTooltip`, `RichTooltipSurface` |
+| Navigation and layout | `Scaffold`, `NavigationBar`, `ShortNavigationBar`, `NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `PermanentNavigationDrawer`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, `SmallAppBar`, `MediumAppBar`, `LargeAppBar`, `TwoRowsAppBar`, the flexible and search bars, `BottomAppBar`, `TabRow`, `HorizontalDivider`, `VerticalDivider`, `VerticalDragHandle` |
+| Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `PullToRefreshBox`, `NonInteractiveScrollbar`, `Snackbar`, `Label`, `LabelSurface`, `TooltipBox`, `PlainTooltipSurface`, `RichTooltip`, `RichTooltipSurface` |
 | Overlays and pickers | `Dialog`, `AlertDialog`, `BasicAlertDialog`, `FullScreenDialog`, `BottomSheet`, `BottomSheetScaffold`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `VibrantTimePickerDialog`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
 
 The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Foundations page
@@ -318,6 +318,12 @@ A label above the field wraps.
 
 Fuju's editor handles editing, binding, selection, the caret and IME. It draws the placeholder at full
 opacity once the label clears the editing row. Compose fades the placeholder on a separate spring.
+
+A `VerticalDragHandle` resizes panes horizontally. With an `onDrag` handler, it accepts a sideways
+drag and leaves a vertical stroke to the surrounding scroll view. The starting event includes the
+displacement from the press in `Total.X`. Pass only `isDragged` when a parent owns the gesture.
+The Gallery's Drag handle example adds keyboard and accessibility support with `Adjustable` and
+uses `Label` to show the width while dragging.
 
 A control's `.ToolTip("Save")` uses Fuju's desktop hover timing and pointer placement with the
 Material plain surface. Use `TooltipBox` to place a tooltip relative to the control, to show it
