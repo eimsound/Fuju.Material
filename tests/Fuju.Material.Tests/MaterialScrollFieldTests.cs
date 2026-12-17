@@ -1,3 +1,4 @@
+using Fuju.Accessibility;
 using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Testing;
@@ -12,6 +13,59 @@ public sealed class MaterialScrollFieldTests
 {
     [TestCleanup]
     public void Cleanup() => AppTheme.ReducesMotion = null;
+
+    [TestMethod]
+    public void AnAccessibleWheelReportsOnlyTheRequestedOptionAndStepsAcrossTheSeam()
+    {
+        AppTheme.ReducesMotion = false;
+        string[] labels = ["North", "East", "South", "West"];
+        var state = new MaterialScrollFieldState(labels.Length);
+        var changes = new List<int>();
+        state.SelectedChanged += changes.Add;
+        using var ui = UITest.Mount(() => MaterialUI.ScrollField(state, i => labels[i], "Direction"), new Size(120, 160));
+        AccessibleElement Wheel() => ui.FindAccessible(SemanticRole.SpinButton, "Direction");
+        bool Set(double value) => ui.PerformAccessibilityAction(Wheel(),
+            new SemanticActionRequest(SemanticAction.SetValue) { Number = value });
+
+        Assert.AreEqual("North", Wheel().Value);
+        Assert.IsEmpty(Wheel().Children, "the repeated neighbouring labels are decorative");
+        Assert.AreEqual(Orientation.Vertical, Wheel().Orientation);
+        Assert.AreEqual((0d, 0d, 3d, 1d), (Wheel().Number, Wheel().Minimum, Wheel().Maximum, Wheel().Step));
+        Assert.IsTrue(Set(1.5));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Assert.IsTrue(state.IsScrollInProgress);
+        Assert.AreEqual("South", Wheel().Value, "announce the target even while the wheel is turning");
+        Assert.IsFalse(Set(2));
+        Assert.IsFalse(Set(double.NaN));
+        Assert.IsFalse(Set(double.PositiveInfinity));
+        Assert.IsTrue(Set(20));
+        Assert.AreEqual(3d, Wheel().Number);
+        Assert.IsTrue(ui.PerformAccessibilityAction(Wheel(), SemanticAction.Increment));
+        Assert.AreEqual("North", Wheel().Value);
+        Assert.IsTrue(ui.PerformAccessibilityAction(Wheel(), SemanticAction.Decrement));
+        Assert.AreEqual("West", Wheel().Value);
+        Assert.IsTrue(Set(-1));
+        ui.RunAnimations();
+        Assert.AreEqual(0, state.SelectedIndex);
+        CollectionAssert.AreEqual(new[] { 2, 3, 0, 3, 0 }, changes);
+    }
+
+    [TestMethod]
+    [DataRow(false, 3)]
+    [DataRow(true, 1)]
+    public void ADisabledOrSingleOptionWheelIsReadableButCannotBeAdjusted(bool enabled, int count)
+    {
+        var state = new MaterialScrollFieldState(count);
+        using var ui = UITest.Mount(() => Column(MaterialUI.ScrollField(state, i => $"{i:00}", "Minute"))
+            .Enabled(enabled), new Size(120, 160));
+        var wheel = ui.FindAccessible(SemanticRole.SpinButton, "Minute");
+        Assert.AreEqual("00", wheel.Value);
+        Assert.IsTrue(wheel.IsReadOnly);
+        Assert.AreEqual(SemanticActions.None, wheel.Actions &
+            (SemanticActions.SetValue | SemanticActions.Increment | SemanticActions.Decrement));
+        Assert.IsFalse(ui.PerformAccessibilityAction(wheel, SemanticAction.Increment));
+        Assert.AreEqual(0, state.SelectedIndex);
+    }
 
     [TestMethod]
     public void ADragOfOneOptionSelectsTheNextAndSnaps()

@@ -48,7 +48,7 @@ core's popups, menus and text-field frame use Material's presenters when `Materi
 | Text and search | `FilledTextField`, `OutlinedTextField`, `FilledPasswordTextField`, `OutlinedPasswordTextField`, `ExposedDropdownMenu`, `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, `FullScreenSearch` |
 | Navigation and layout | `Scaffold`, `NavigationBar`, `ShortNavigationBar`, `NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `PermanentNavigationDrawer`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, `SmallAppBar`, `MediumAppBar`, `LargeAppBar`, `TwoRowsAppBar`, the flexible and search bars, `BottomAppBar`, `TabRow`, `HorizontalDivider`, `VerticalDivider`, `VerticalDragHandle` |
 | Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `PullToRefreshBox`, `NonInteractiveScrollbar`, `Snackbar`, `Label`, `LabelSurface`, `TooltipBox`, `PlainTooltipSurface`, `RichTooltip`, `RichTooltipSurface` |
-| Overlays and pickers | `Dialog`, `AlertDialog`, `BasicAlertDialog`, `FullScreenDialog`, `BottomSheet`, `BottomSheetScaffold`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `VibrantTimePickerDialog`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
+| Overlays and pickers | `Dialog`, `AlertDialog`, `BasicAlertDialog`, `FullScreenDialog`, `BottomSheet`, `BottomSheetScaffold`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `VibrantTimePickerDialog`, `ScrollField`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
 
 The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Foundations page
 shows the colour roles, the type scale and the icon set against the live theme, and each family page follows the same
@@ -387,6 +387,9 @@ the pager scrolls a notch's pixels and lets its fling land them. The landing spr
 `animateScrollToOption` may turn the long way round to it. A finger or pen uses the same 8-pixel drag threshold as a Fuju scroll view.
 The mouse uses Compose's smaller fraction of that threshold. Only vertical travel past it turns the wheel.
 A press stops a moving wheel immediately. A sideways drag can still scroll the surrounding page.
+Assistive technology gets one spin button per wheel. It announces the requested option and
+accepts its zero-based index, or the actual hour or minute in a time picker. Stepping wraps.
+Setting a specific value clamps to the options, independent of the pager's virtual page count.
 A field stretched by its parent past the height it was built with learns its height
 only in layout, so the options past that height draw one frame later.
 

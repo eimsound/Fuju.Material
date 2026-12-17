@@ -189,6 +189,41 @@ public sealed class MaterialLocalizationTests
     }
 
     [TestMethod]
+    public void AccessibleWheelValuesFollowTheClockLanguageAndPeriod()
+    {
+        var locale = new Signal<UiLocale>(new UiLocale("en", "en-US", false));
+        var state = new MaterialTimePickerState(new TimeOnly(23, 59)) { Mode = MaterialTimePickerDisplayMode.Scroll };
+        using var ui = UITest.Mount(() => Column(MaterialUI.TimePicker(state)).Provide(UiLocale.Key, locale), Window);
+        AccessibleElement Wheel(string name) => ui.FindAccessible(SemanticRole.SpinButton, name);
+        var hour = Wheel("Select hour");
+        Assert.AreEqual((1d, 11d, 12d), (hour.Minimum, hour.Number, hour.Maximum));
+        Assert.IsTrue(ui.PerformAccessibilityAction(hour, SemanticAction.Increment));
+        Assert.AreEqual("12 o'clock", Wheel("Select hour").Value);
+        Assert.IsTrue(ui.PerformAccessibilityAction(Wheel("Select minutes"), SemanticAction.Increment));
+        Assert.AreEqual(new TimeOnly(12, 0), state.Time);
+        ui.RunAnimations();
+
+        locale.Value = new UiLocale("zh-Hans", "zh-CN", true);
+        ui.RunUntilIdle();
+        hour = Wheel("选择小时");
+        Assert.AreEqual((0d, 12d, 23d), (hour.Minimum, hour.Number, hour.Maximum));
+        Assert.IsTrue(ui.PerformAccessibilityAction(hour, new SemanticActionRequest(SemanticAction.SetValue) { Number = 18 }));
+        Assert.IsTrue(ui.PerformAccessibilityAction(Wheel("选择分钟"), SemanticAction.Decrement));
+        Assert.AreEqual(new TimeOnly(18, 59), state.Time);
+        Assert.AreEqual("18 小时", Wheel("选择小时").Value);
+        Assert.AreEqual("59 分钟", Wheel("选择分钟").Value);
+
+        locale.Value = new UiLocale("en", "en-US", false);
+        ui.RunUntilIdle();
+        hour = Wheel("Select hour");
+        Assert.AreEqual((1d, 6d, 12d), (hour.Minimum, hour.Number, hour.Maximum));
+        Assert.IsTrue(ui.PerformAccessibilityAction(hour, new SemanticActionRequest(SemanticAction.SetValue) { Number = 1 }));
+        ui.RunAnimations();
+        Assert.AreEqual(new TimeOnly(13, 59), state.Time);
+        Assert.AreEqual("1 o'clock", Wheel("Select hour").Value);
+    }
+
+    [TestMethod]
     public void APartialHourKeepsItsPeriodAndTheCompletedEditUsesTheNewClock()
     {
         var locale = new Signal<UiLocale>(new UiLocale("en", "en-US", false));

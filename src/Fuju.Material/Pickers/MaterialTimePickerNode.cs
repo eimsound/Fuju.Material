@@ -159,7 +159,11 @@ public sealed class MaterialTimePickerNode : Layout
         TimeOnly time = _get();
         if (changed)
         {
-            _hourScrollField?.ChangeOptions(_24 ? 24 : 12, HourWheelIndex(time));
+            if (_hourScrollField is { } hours)
+            {
+                hours.FirstOptionValue = _24 ? 0 : 1;
+                hours.ChangeOptions(_24 ? 24 : 12, HourWheelIndex(time));
+            }
             if (dialIndex >= 0)
             {
                 // Keep the hour reached with the arrow keys, even if it has not been selected yet.
@@ -723,6 +727,7 @@ public sealed class MaterialTimePickerNode : Layout
             .AccessibleName(static () => SelectionName(MaterialTimePickerPart.Hour))
             .Semantics(s => s.Value(NumberDescription(MaterialTimePickerPart.Hour, DisplayedValue(MaterialTimePickerPart.Hour))))
             .Width(MaterialTimePickerTokens.ScrollFieldWidth).TestId("time-picker-scroll-hour");
+        hours.FirstOptionValue = _24 ? 0 : 1;
         MaterialScrollFieldNode minutes = _minuteScrollField =
             MaterialUI.ScrollField(_minuteScroll, index => FormatDigits(index, 2),
                 SelectionName(MaterialTimePickerPart.Minute), itemHeight, fieldHeight)

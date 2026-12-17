@@ -176,6 +176,50 @@ public sealed class MaterialScrollFieldNode : Layout
     /// <summary>The field's position.</summary>
     public MaterialScrollFieldState State { get; }
 
+    // Ours: a twelve-hour clock starts at one. Other wheels report zero-based option indices.
+    internal int FirstOptionValue { get; set; }
+
+    /// <inheritdoc/>
+    protected override void DescribeSemantics(SemanticsBuilder semantics)
+    {
+        // Source: ScrollField.kt, ScrollFieldImpl.clearAndSetSemantics describes only the target
+        // option. Ours: expose one cycle of meaningful values instead of the pager's page numbers.
+        int index = State.TargetIndex;
+        semantics.Orientation(Orientation.Vertical).Value(_label(index))
+            .Range(FirstOptionValue + index, FirstOptionValue, FirstOptionValue + State.ItemCount - 1, 1);
+        if (IsEffectivelyEnabled && State.ItemCount > 1)
+            semantics.Actions(SemanticActions.SetValue | SemanticActions.Increment | SemanticActions.Decrement);
+        else
+            semantics.ReadOnly();
+    }
+
+    /// <inheritdoc/>
+    protected override bool PerformSemanticAction(in SemanticActionRequest request)
+    {
+        if (!IsEffectivelyEnabled || State.ItemCount == 1)
+            return false;
+        int index = State.TargetIndex;
+        switch (request.Action)
+        {
+            case SemanticAction.Increment:
+                State.Select(index + 1);
+                return true;
+            case SemanticAction.Decrement:
+                State.Select(index - 1);
+                return true;
+            case SemanticAction.SetValue when double.IsFinite(request.Number):
+                // Source: ScrollFieldImpl.setProgress rounds to a page and skips an unchanged target.
+                double option = Math.Clamp(request.Number - FirstOptionValue, 0, State.ItemCount - 1);
+                int target = (int)Math.Round(option, MidpointRounding.AwayFromZero);
+                if (index == target)
+                    return false;
+                State.Select(target);
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /// <summary>How tall one option is.</summary>
     public float ItemSize { get; }
 
@@ -212,7 +256,8 @@ public sealed class MaterialScrollFieldNode : Layout
             _labelOptions[i] = int.MinValue;
             if (i < had)
                 continue;
-            _labels[i] = Text(string.Empty).TextStyle(MaterialTypography.DisplayMedium).MaxLines(1).Style(UnselectedLabel);
+            _labels[i] = Text(string.Empty).TextStyle(MaterialTypography.DisplayMedium).MaxLines(1)
+                .Style(UnselectedLabel).AccessibilityHidden();
             InsertChild(i, _labels[i]);
             if (_clock is not null)
                 _selection[i] = Animated.Create(0f, _clock);
@@ -362,6 +407,7 @@ public sealed class MaterialScrollFieldNode : Layout
     {
         if (!Held)
             SettleTo(target);
+        InvalidateSemantics();
     }
 
     private void SettleTo(float target)
