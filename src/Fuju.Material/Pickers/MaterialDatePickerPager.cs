@@ -258,8 +258,8 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
         float velocity = sign * e.Velocity.X;
         // Ours: a cancelled gesture restores the page under the initial press.
         int index = e.Phase == DragPhase.Cancelled ? _dragStart :
-            velocity >= 400 ? (int)MathF.Ceiling(page) :
-            velocity <= -400 ? (int)MathF.Floor(page) :
+            velocity >= MaterialFling.PagerVelocity ? (int)MathF.Ceiling(page) :
+            velocity <= -MaterialFling.PagerVelocity ? (int)MathF.Floor(page) :
             (int)MathF.Floor(page + .5f);
         AnimateTo(index, null, MaterialMotion.EffectsDefault);
     }

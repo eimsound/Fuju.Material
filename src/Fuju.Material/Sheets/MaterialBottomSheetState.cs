@@ -21,9 +21,6 @@ public sealed class MaterialBottomSheetState
 {
     // Source: SheetDefaults.kt, BottomSheetDefaults.PositionalThreshold: 56.dp.
     internal const float PositionalThreshold = 56;
-    // Source: SheetDefaults.kt, BottomSheetDefaults.VelocityThreshold and AnchoredDraggable.kt,
-    // AnchoredDraggableMinFlingVelocity, in density-independent pixels per second.
-    private const float VelocityThreshold = 125;
 
     private readonly bool _skipPartiallyExpanded;
     private readonly bool _skipHiddenState;
@@ -403,7 +400,7 @@ public sealed class MaterialBottomSheetState
         if (direction == 0)
             return Nearest(at);
         bool opening = direction > 0;
-        if (MathF.Abs(velocity) >= VelocityThreshold)
+        if (MathF.Abs(velocity) >= MaterialFling.AnchorVelocity)
             return NearestToward(at, opening);
         MaterialSheetValue behind = NearestToward(at, !opening);
         return MathF.Abs(at - AnchorOf(behind)) >= PositionalThreshold ? NearestToward(at, opening) : behind;

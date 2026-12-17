@@ -256,6 +256,24 @@ public sealed class MaterialAppBarAndTabTests
     }
 
     [TestMethod]
+    public void ReducedMotionKeepsTheFlingDestinationWithoutAnimating()
+    {
+        var behavior = MaterialAppBarScrollBehavior.EnterAlways();
+        var list = behavior.Bind(ScrollView(Stack().Height(30)));
+        Node bar = MaterialUI.SmallAppBar(Text("Inbox"), scrollBehavior: behavior);
+        using var ui = UITest.Mount(() => Column(bar, list.Grow()).AlignItems(Align.Stretch), new Size(320, 400));
+        ui.Host.Clock.ReducesMotion = true;
+        var start = new Point(100, 190);
+        ui.Window.TouchDown(start);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.Window.TouchMove(start.Offset(0, -18));
+        ui.Window.TouchUp(start.Offset(0, -18));
+        ui.RunUntilIdle();
+        Assert.AreEqual(1f, behavior.CollapsedFraction);
+        Assert.IsFalse(ui.Window.FramePending);
+    }
+
+    [TestMethod]
     public void AnEnterAlwaysBarLeavesWithTheScrollAndReturnsAsSoonAsItTurns()
     {
         var behavior = MaterialAppBarScrollBehavior.EnterAlways();

@@ -65,9 +65,6 @@ public sealed class MaterialScrollFieldNode : Layout
         .CornerRadius(MaterialCorners.Large)
         .Disabled(static s => s.Background(Color.Transparent)));
 
-    // Source: SnapFlingBehavior.kt, MinFlingVelocityDp: 400 dp/s; slower, the pager lands on the closest page.
-    private const float MinFlingVelocity = 400;
-
     // Source: MouseWheelScrollingLogic.kt, ScrollProgressTimeout: 50 ms without a scroll event ends a scroll that has no phases.
     private static readonly TimeSpan ScrollProgressTimeout = TimeSpan.FromMilliseconds(50);
 
@@ -374,7 +371,7 @@ public sealed class MaterialScrollFieldNode : Layout
         float position = _position.Value;
         // Source: calculateFinalSnappingBound in PagerSnapLayoutInfoProvider.kt. A slow release lands on the closest page; a
         // quick one on the next page in its direction, and PagerSnapDistance.atMost(1) keeps it from going further.
-        float target = MathF.Abs(velocity) * ItemSize < MinFlingVelocity ? MathF.Round(position)
+        float target = MathF.Abs(velocity) * ItemSize < MaterialFling.PagerVelocity ? MathF.Round(position)
             : velocity > 0 ? MathF.Ceiling(position) : MathF.Floor(position);
         Select(target, fling: true);
     }

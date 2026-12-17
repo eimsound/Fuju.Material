@@ -1,4 +1,4 @@
-// Adapted from AppBar.kt, FloatingToolbar.kt, FlingCalculator.kt and SplineBasedDecay.kt,
+// Adapted from AppBar.kt and FloatingToolbar.kt,
 // Copyright 2020-2024 The Android Open Source Project,
 // licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
 using System.Numerics;
@@ -120,53 +120,35 @@ internal sealed class AppBarMotion(IAnimator owner, Spring snap)
     {
         if (AtRest)
             return 0;
-        if (_clock is not { ReducesMotion: false } clock)
+        bool coast = MathF.Abs(velocity) > 1 && MaterialFling.Start(ref _track, Offset, velocity) != 0;
+        if (_clock is { ReducesMotion: false } clock)
         {
-            _offset.Value = Fraction < .5f ? 0 : Limit;
-            return 0;
+            if (coast)
+                _animation = Animation.Decay;
+            else
+                StartSnap();
+            clock.Add(owner);
+        }
+        else
+        {
+            // Ours: reduced motion skips the frames but keeps the destination of a flick.
+            _offset.Value = SnapTarget(coast ? _track.Target.X : Offset);
+            _track.Stop();
         }
 
-        if (MathF.Abs(velocity) > 1 && StartDecay(velocity))
-        {
-            // Ours: the velocity pass is synchronous. Reserve the speed here so the same
-            // release does not also start the scroller's overscroll animation.
-            clock.Add(owner);
-            return velocity;
-        }
-        StartSnap();
-        clock.Add(owner);
-        return 0;
+        // Ours: the velocity pass is synchronous. Reserve the speed here so the same
+        // release does not also start the scroller's overscroll animation.
+        return coast ? velocity : 0;
     }
 
     private static Vector4 At(float offset) => new(offset, 0, 0, 0);
 
+    private float SnapTarget(float offset) => offset > Limit * .5f ? 0 : Limit;
+
     private void StartSnap()
     {
         _animation = Animation.Snap;
-        _track.StartSpring(At(Offset), At(Fraction < .5f ? 0 : Limit), snap);
-    }
-
-    // Source: SplineBasedDecay.kt, computeSplineInfo. Ours: evaluate the same cubic directly
-    // with Fuju's easing instead of interpolating between a hundred tabulated samples.
-    private const float Inflection = .35f;
-    // Source: SplineBasedDecay.kt, P1, StartTension, P2 and EndTension.
-    private static readonly Easing Spline = Easing.CubicBezier(.5f * Inflection, .5f, Inflection, 1);
-    private static readonly double DecelerationRate = Math.Log(.78) / Math.Log(.9);
-
-    private bool StartDecay(float velocity)
-    {
-        // Source: FlingCalculator.kt, flingInfo and computeDeceleration. Android's
-        // SplineBasedFloatDecayAnimationSpec uses ViewConfiguration.java's SCROLL_FRICTION.
-        // Both speed and distance here are in logical pixels, so density cancels out.
-        const float friction = 9.80665f * 39.37f * 160 * .84f * .015f;
-        double seconds = Math.Pow(Inflection * Math.Abs(velocity) / friction, 1 / (DecelerationRate - 1));
-        if (!(seconds > 0 && seconds < TimeSpan.MaxValue.TotalSeconds))
-            return false;
-        float distance = (float)(Inflection * velocity * seconds);
-        var duration = TimeSpan.FromMilliseconds((long)(seconds * 1000));
-        _animation = Animation.Decay;
-        _track.StartTween(At(Offset), At(Offset + distance), new Motion(duration, Spline));
-        return true;
+        _track.StartSpring(At(Offset), At(SnapTarget(Offset)), snap);
     }
 
     internal bool Tick(TimeSpan now, bool reduceMotion, Scroller? scroller)
@@ -188,7 +170,7 @@ internal sealed class AppBarMotion(IAnimator owner, Spring snap)
             if (_animation == Animation.Decay)
             {
                 if (reduceMotion)
-                    _offset.Value = Fraction < .5f ? 0 : Limit;
+                    _offset.Value = SnapTarget(offset);
                 else
                     StartSnap();
                 return _track.IsActive;
