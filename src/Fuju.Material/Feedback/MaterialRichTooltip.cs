@@ -10,7 +10,7 @@ namespace Fuju.Material;
 
 /// <summary>
 /// Creates an anchored, interactive Material rich tooltip. It opens when the pointer rests on its anchor, when the
-/// anchor takes the keyboard focus, and when the caller opens it.
+/// anchor takes the keyboard focus, on a long press by a finger or pen, and when the caller opens it.
 /// </summary>
 public static class MaterialRichTooltip
 {
@@ -20,21 +20,42 @@ public static class MaterialRichTooltip
     private const float MinHeight = 24;
 
     /// <summary>Attaches an anchored, nonmodal rich tooltip controlled by <paramref name="state"/>.</summary>
-    internal static PopupNode Create(Node anchor, MaterialRichTooltipState state, Func<Node> contentFactory)
+    internal static PopupNode Create(Node anchor, MaterialRichTooltipState state, Func<Node> contentFactory,
+        MaterialTooltipAnchorPosition position = MaterialTooltipAnchorPosition.Above,
+        float spacing = MaterialLabel.Gap, bool enableUserInput = true)
     {
         ArgumentNullException.ThrowIfNull(anchor); ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(contentFactory);
+        if ((uint)position > (uint)MaterialTooltipAnchorPosition.End)
+            throw new ArgumentOutOfRangeException(nameof(position));
+        if (spacing < 0 || !float.IsFinite(spacing))
+            throw new ArgumentOutOfRangeException(nameof(spacing));
         state.Anchor = anchor;
-        var hover = new RichTooltipHover(anchor, state);
-        anchor.AddInteractionFollower(hover.OwnerObserver);
+        var placement = new MaterialTooltipPlacement(anchor, position, spacing);
+        // Source: Tooltip.kt, TooltipBox.enableUserInput controls holds, hover and keyboard focus.
+        RichTooltipHover? hover = enableUserInput ? new RichTooltipHover(anchor, state) : null;
+        if (hover is not null)
+        {
+            anchor.AddInteractionFollower(hover.OwnerObserver);
+            // Source: internal/BasicTooltip.kt, handleGestures opens on touch or stylus hold and
+            // consumes the release. Ours: Fuju recognises the system hold delay, cancels movement
+            // and suppresses the click. Keep this interactive tooltip open without taking focus.
+            anchor.OnContextRequested(request =>
+            {
+                if (request.Handled || request.Source != ContextRequestSource.Hold)
+                    return;
+                request.Handled = true;
+                state.OpenHold();
+            });
+        }
         Node? surface = null;
-        PopupNode popup = ShowPopup(() => state.Mounted.Value, () =>
+        PopupNode popup = null!;
+        popup = ShowPopup(() => state.Mounted.Value, () =>
         {
             Node content = contentFactory();
-            Size work = anchor.WindowHost!.Size;
-            content.MaxWidth(Math.Min(MaxWidth, Math.Max(0, work.Width - 16)))
-                .MaxHeight(Math.Max(0, work.Height - 16));
-            surface = new MaterialRichTooltipMotionHost(content, state);
+            if (content is RichTooltipLayout { ShowCaret: true } tip)
+                tip.Follow(popup, placement);
+            surface = new MaterialRichTooltipMotionHost(content, state, placement);
             surface.OnControlKeyDown(e =>
             {
                 // Source: BasicTooltip.kt, keyboardBehavior: Escape dismisses a tooltip that is showing.
@@ -88,12 +109,15 @@ public static class MaterialRichTooltip
             return surface;
         }, new PopupOptions
         {
-            Anchor = anchor, Direction = PopupDirection.Below, Align = PopupAlign.Start,
-            LightDismiss = true, TakesKeyboard = true,
+            Anchor = anchor, Direction = placement.First, AlternateDirection = placement.Second,
+            Align = PopupAlign.Center, AlternateAlign = PopupAlign.Center, Gap = spacing,
+            UseAlternatePlacement = placement.Alternate, Offset = placement.Offset,
+            // Ours: the native popup needs space outside the content for its elevation and optional caret.
+            Margin = 12, LightDismiss = true, TakesKeyboard = true,
             Opened = host =>
             {
                 Node root = host.Root ?? surface!;
-                hover.AttachPopup(root);
+                hover?.AttachPopup(root);
                 if (state.ExplicitFocusRequested)
                 {
                     FocusFirstFocusable(root);
@@ -101,7 +125,7 @@ public static class MaterialRichTooltip
                 }
             },
             // Native outside dismissal remains immediate and does not restore focus over the outside target.
-            Dismissed = () => { hover.PopupClosed(); state.NativeDismiss(); }
+            Dismissed = () => { hover?.PopupClosed(); state.NativeDismiss(); }
         });
         anchor.AttachFragment(popup);
         return popup;
@@ -109,9 +133,11 @@ public static class MaterialRichTooltip
 
     /// <summary>Builds one rich tooltip surface. Call from <see cref="Create"/>'s content factory so every opening
     /// gets fresh nodes.</summary>
-    internal static Node Surface(Node text, Node? title, Node? action)
+    internal static Node Surface(Node text, Node? title, Node? action, bool showCaret = false,
+        MaterialRichTooltipColors? colors = null)
     {
         ArgumentNullException.ThrowIfNull(text);
+        MaterialRichTooltipColors roles = colors ?? MaterialRichTooltipColors.Default;
         // Source: Tooltip.kt, RichTooltip, and RichTooltipTokens: the title in SubheadFont (TitleSmall) and SubheadColor
         // (OnSurfaceVariant), the text in SupportingTextFont (BodyMedium) and SupportingTextColor (OnSurfaceVariant),
         // the action in ActionLabelTextFont (LabelLarge) and ActionLabelTextColor (Primary); the container in
@@ -119,12 +145,12 @@ public static class MaterialRichTooltip
         // Ours: the reference has no close control, and neither has this: Escape, a press outside and the pointer
         // leaving dismiss it.
         Node? heading = title is null ? null
-            : Stack(title).TextStyle(MaterialTypography.TitleSmall).Foreground(MaterialColors.OnSurfaceVariant);
-        Node body = Stack(text).TextStyle(MaterialTypography.BodyMedium).Foreground(MaterialColors.OnSurfaceVariant);
+            : Stack(title).TextStyle(MaterialTypography.TitleSmall).Foreground(roles.Title);
+        Node body = Stack(text).TextStyle(MaterialTypography.BodyMedium).Foreground(roles.Content);
         Node? button = action is null ? null
-            : Stack(action).TextStyle(MaterialTypography.LabelLarge).Foreground(MaterialColors.Primary);
-        return new RichTooltipLayout(heading, body, button)
-            .Background(MaterialColors.SurfaceContainer).CornerRadius(MaterialCorners.Medium)
+            : Stack(action).TextStyle(MaterialTypography.LabelLarge).Foreground(roles.Action);
+        return new RichTooltipLayout(heading, body, button, showCaret, roles.Container)
+            .Background(roles.Container).CornerRadius(MaterialCorners.Medium)
             .Elevation(ContainerElevation).Role(SemanticRole.Tooltip).TestId("material-rich-tooltip");
     }
 
@@ -142,8 +168,17 @@ public static class MaterialRichTooltip
 
         private readonly bool _hasTitle, _hasAction;
 
-        public RichTooltipLayout(Node? title, Node text, Node? action)
+        private readonly ColorToken _container;
+        private Effect? _watch;
+        private PathBuilder? _path;
+        private PopupSide _side;
+        private float _centre;
+        internal bool ShowCaret { get; }
+
+        public RichTooltipLayout(Node? title, Node text, Node? action, bool showCaret, ColorToken container)
         {
+            ShowCaret = showCaret;
+            _container = container;
             _hasTitle = title is not null;
             _hasAction = action is not null;
             if (title is not null)
@@ -151,6 +186,49 @@ public static class MaterialRichTooltip
             AddChild(text);
             if (action is not null)
                 AddChild(action);
+        }
+
+        // Source: Tooltip.kt, layoutCaret. Use the final physical side and content bounds
+        // after both the window and the platform have had a chance to adjust the popup.
+        internal void Follow(PopupNode popup, MaterialTooltipPlacement placement)
+        {
+            _watch = Effect.Start(() =>
+            {
+                _side = popup.Side;
+                Rect bounds = popup.Placement;
+                _centre = placement.Centre - (_side is PopupSide.Above or PopupSide.Below ? bounds.X : bounds.Y);
+                InvalidatePaint();
+            });
+        }
+
+        protected override void OnUnmount()
+        {
+            _watch?.Dispose();
+            _watch = null;
+        }
+
+        protected override void PaintContent(PaintContext context)
+        {
+            if (_watch is null)
+                return;
+            // Source: Tooltip.kt, TooltipDefaults.caretSize and DefaultTooltipCaretShape.
+            const float half = 8, length = 8;
+            bool vertical = _side is PopupSide.Above or PopupSide.Below;
+            bool after = _side is PopupSide.Above or PopupSide.Left;
+            Size size = Bounds.Size;
+            float edge = vertical ? size.Width : size.Height;
+            // Ours: on a shortened edge, keep the base inside the rounded container.
+            float inset = Math.Min(edge / 2, context.Theme.Get(MaterialCorners.Medium) + half);
+            float centre = Math.Clamp(_centre, inset, edge - inset);
+            float at = after ? (vertical ? size.Height : size.Width) : 0;
+            float end = at + (after ? length : -length);
+            PathBuilder path = _path ??= new PathBuilder();
+            path.Clear();
+            if (vertical)
+                path.MoveTo(centre - half, at).LineTo(centre, end).LineTo(centre + half, at).Close();
+            else
+                path.MoveTo(at, centre - half).LineTo(end, centre).LineTo(at, centre + half).Close();
+            context.FillPath(path, default, 1, context.Theme.Get(_container));
         }
 
         /// <inheritdoc/>
@@ -245,10 +323,11 @@ public static class MaterialRichTooltip
     {
         private readonly Node anchor;
         private readonly MaterialRichTooltipState state;
-        private AnimationClock? _clock;
+        // Ours: use the same half-second rest as a desktop plain tooltip for both opening and crossing to the popup.
+        private static readonly TimeSpan Delay = TimeSpan.FromMilliseconds(500);
+        private WindowHost? _window;
         private Node? _popup;
-        private TimeSpan _deadline;
-        private bool _opening;
+        private bool _startOnFrame;
         private bool _wasFocusVisible;
         private bool _openedByFocus;
         public Node OwnerObserver { get; }
@@ -262,19 +341,27 @@ public static class MaterialRichTooltip
         public void AttachPopup(Node popup)
         {
             _popup = popup;
-            popup.AddInteractionFollower(new HoverObserver(Update));
+            popup.AddInteractionFollower(new HoverObserver(Update, PopupClosed));
             Update();
         }
         public void PopupClosed()
         {
             _popup = null;
             _openedByFocus = false;
-            _clock?.Remove(this);
+            CancelWait();
         }
+        private void CancelWait()
+        {
+            _window?.CancelWake(this);
+            _window?.Clock.Remove(this);
+            _startOnFrame = false;
+        }
+        private bool IsOver => anchor.IsHovered || _popup is { IsHovered: true };
         private bool PopupHasFocus => _popup?.WindowHost?.FocusedNode is not null;
         private void Update()
         {
-            _clock ??= anchor.WindowHost?.Clock;
+            CancelWait();
+            _window = anchor.WindowHost;
             // Source: BasicTooltip.kt, keyboardBehavior: the tooltip shows when its anchor takes the keyboard focus, and
             // is dismissed when the anchor loses it. Ours: Fuju tells a focus the keyboard moved from one a press gave,
             // and only the first opens the tooltip; and a tooltip shown this way stays until the focus leaves, where a
@@ -296,52 +383,44 @@ public static class MaterialRichTooltip
                 state.CloseHover();
             }
             _wasFocusVisible = focusVisible;
-            if (_openedByFocus)
-            {
+            if (_window is null || _openedByFocus || state.ExplicitOpen && state.Mounted.Value ||
+                IsOver == state.Requested.Value)
                 return;
-            }
-            bool over = anchor.IsHovered || (_popup?.IsHovered ?? false);
-            if (_clock is null)
+
+            // Ours: a desktop hover waits for the pointer to rest, and the pointer needs time
+            // to cross the gap to an action. Sleep between changes. After an idle spell the
+            // last frame may be old. Use the platform's current time or start on a fresh frame.
+            if (IsOver && state.Mounted.Value)
+                state.OpenHover();
+            else if (_window.Window.FrameClockNow is { } now)
+                _window.WakeAt(this, now + Delay);
+            else
             {
-                return;
+                _startOnFrame = true;
+                _window.Clock.Add(this);
             }
-            _opening = !state.Mounted.Value;
-            // Ours: the reference shows the tooltip as the pointer enters and dismisses it as the pointer leaves
-            // (BasicTooltip.kt, handleGestures). A desktop tooltip waits for the pointer to rest, as Fuju's plain
-            // tooltip does, and one that holds an action must outlast the pointer's way from the anchor to it.
-            _deadline = _clock.Now + TimeSpan.FromMilliseconds(over ? (_opening ? 500 : 0) : 500);
-            _clock.Add(this);
         }
         bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
         {
-            if (_openedByFocus)
-            {
+            if (_window is null || _openedByFocus || state.ExplicitOpen && state.Mounted.Value)
                 return false;
-            }
-            bool over = anchor.IsHovered || (_popup?.IsHovered ?? false);
-            if (over)
+            if (_startOnFrame)
             {
-                if (!state.Mounted.Value && now < _deadline)
-                {
-                    return true;
-                }
-                if (!state.Requested.Value)
-                {
-                    state.OpenHover();
-                }
-                return false;
+                _startOnFrame = false;
+                _window.WakeAt(this, now + Delay);
             }
-            if (state.ExplicitOpen || now < _deadline)
-            {
-                return !state.ExplicitOpen;
-            }
-            if (state.Requested.Value)
-            {
+            else if (IsOver && !state.Requested.Value)
+                state.OpenHover();
+            else if (!IsOver && state.Requested.Value)
                 state.CloseHover();
-            }
             return false;
         }
-        private void Dispose() { _clock?.Remove(this); PopupClosed(); }
+        private void Dispose()
+        {
+            PopupClosed();
+            _window = null;
+            _wasFocusVisible = false;
+        }
         private sealed class HoverObserver(Action changed, Action? unmounted = null) : Node
         {
             protected override void OnStateSourceChanged() => changed();
@@ -357,12 +436,13 @@ public static class MaterialRichTooltip
         private Effect? _effect;
         private Effect? _paintEffect;
         private readonly MaterialRichTooltipState _state;
-        private readonly Node _content;
+        private readonly MaterialTooltipPlacement _placement;
         private int _generation;
 
-        public MaterialRichTooltipMotionHost(Node content, MaterialRichTooltipState state)
+        public MaterialRichTooltipMotionHost(Node content, MaterialRichTooltipState state, MaterialTooltipPlacement placement)
         {
-            _content = content; _state = state;
+            _state = state;
+            _placement = placement;
             AddChild(content);
             this.Opacity(_opacitySignal);
             this.Scale(_state.Scale);
@@ -370,6 +450,7 @@ public static class MaterialRichTooltip
 
         protected override void OnMount()
         {
+            _placement.Attach(InvalidateLayout);
             AnimationClock? clock = WindowHost?.Clock;
             if (clock is null) { _opacitySignal.Value = 1; _state.Scale.Value = 1; return; }
             _opacity = Animated.Create(0, clock);
@@ -417,6 +498,7 @@ public static class MaterialRichTooltip
 
         protected override void OnUnmount()
         {
+            _placement.Detach();
             _opacity?.Stop(); _scale?.Stop();
             _effect?.Dispose(); _effect = null;
             _paintEffect?.Dispose(); _paintEffect = null;
@@ -426,7 +508,16 @@ public static class MaterialRichTooltip
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
-            Size size = children[0].Measure(constraints);
+            // Ours: leave the child loose even on the native window's final, fixed-size
+            // pass. A longer translation must be able to resize the same open popup.
+            Size area = _placement.Area;
+            // Ours: keep eight pixels at each edge in a small window.
+            float width = Math.Min(MaxWidth, Math.Max(0, area.Width - 16));
+            float height = Math.Max(0, area.Height - 16);
+            Size size = children[0].Measure(new Constraints(0, Math.Min(width, constraints.MaxWidth),
+                0, Math.Min(height, constraints.MaxHeight)));
+            size = constraints.Constrain(size);
+            _placement.Measured(size);
             children[0].Place(0, 0);
             return size;
         }

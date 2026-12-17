@@ -301,6 +301,18 @@ Material text fields use the core's caret and selection colors and placeholder r
 roles when the float state changes, rather than interpolating their glyph metrics. Their editing, binding, selection
 operations and IME are still the core editor's.
 
+`RichTooltip` prefers the space above its anchor, with a four-pixel gap. Choose a side with
+`MaterialTooltipAnchorPosition`. Start and end follow changes in reading direction. A popup that
+would cross the window edge tries the opposite side and then stays within the window. Return
+`RichTooltipSurface` directly from the factory to add a caret with `showCaret: true`. It extends eight
+pixels into the gap, so use `spacing: 12` to leave four pixels between its tip and the anchor.
+Pass `MaterialRichTooltipColors` to choose the container, title, content and action roles.
+
+A rich tooltip opens on keyboard focus or a touch or pen hold. A mouse waits half a second on
+entry and has the same time to cross to an action. A hold leaves the tooltip open without taking
+focus. A keyboard opening lasts until focus leaves or the user dismisses it. Set
+`enableUserInput: false` to open only through `MaterialRichTooltipState.Open()`.
+
 A `MaterialRipple` draws its state layer and ripple over its content, and its layers take no pointer or key input:
 content with its own interactive controls keeps them, as a clickable card's nested button does.
 

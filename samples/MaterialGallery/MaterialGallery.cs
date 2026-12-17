@@ -76,7 +76,7 @@ sealed partial class Gallery : Component
         new("scrollbars", "Scrollbars", "Feedback", "Follow a virtual list or a horizontal row with a visual scroll indicator.", () => Icons.ViewList, () => new ScrollbarsPage(), "scroll bar scroll position thumb track scrollbar fading noninteractive"),
         new("pull-to-refresh", "Pull to refresh", "Feedback", "Pull down to refresh a scrollable list with a circular arrow or an Expressive loading indicator.", () => Icons.Refresh, () => new PullToRefreshPage(), "pull-to-refresh drag refresh inbox"),
         new("loading-indicator", "Loading indicators", "Feedback", "Contained and uncontained shape-morphing indicators with determinate progress or continuous motion.", () => Icons.Refresh, () => new LoadingIndicatorPage(), "loading progress indeterminate determinate shape morph rotate"),
-        new("tooltips", "Tooltips", "Feedback", "Plain labels for icon actions and rich tooltips with context and one action.", () => Icons.Info, () => new TooltipsPage(), "tooltip plain rich hover escape dismiss"),
+        new("tooltips", "Tooltips", "Feedback", "Plain labels for icon actions and rich tooltips with context and one action.", () => Icons.Info, () => new TooltipsPage(), "tooltip plain rich hover escape dismiss caret placement long press"),
         new("snackbar", "Snackbar", "Feedback", "Temporary messages with an optional action and dismiss button.", () => Icons.Notifications, () => new SnackbarPage()),
     ];
 

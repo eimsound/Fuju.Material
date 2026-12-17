@@ -25,9 +25,10 @@ sealed partial class TooltipsPage : Component
         Node rich = MaterialUI.FilledButton("Open a rich tooltip", () => _rich.Open(), Icons.Info)
             .TestId("open-rich-tooltip");
         MaterialUI.RichTooltip(rich, _rich, () => MaterialUI.RichTooltipSurface(
-            Text("Holds a short explanation under an optional title, and may offer one action.").Wrap(),
-            Text("Rich tooltip"),
-            MaterialUI.TextButton("Learn more", () => _rich.Close())));
+            Text("Save an article to read it later, even when you are offline.").Wrap(),
+            Text("Reading list"),
+            MaterialUI.TextButton("Got it", _rich.Close), showCaret: true),
+            MaterialTooltipAnchorPosition.Above, spacing: 12);
 
         Node textOnly = MaterialUI.OutlinedButton("Rich tooltip with text only", static () => { }, Icons.Info);
         MaterialUI.RichTooltip(textOnly, _textOnly, () => MaterialUI.RichTooltipSurface(
@@ -38,9 +39,36 @@ sealed partial class TooltipsPage : Component
                 Text("The plain form names an action on hover or focus: inverse-surface container, on-inverse-surface label.").Wrap(),
                 plain).Gap(12).AlignItems(Align.Start)),
             Example("Rich tooltip", Column(
-                Text("Resting the pointer on the button, moving the keyboard focus to it, or pressing it opens the rich form; Tab then reaches its action, and Escape, a press outside or the pointer leaving dismisses it.").Wrap(),
+                Text("Hover, focus or long press for details. Tab reaches the action. Escape closes the tooltip.").Wrap(),
                 Wrap(rich, textOnly).Gap(12, 12),
                 Text(() => _rich.IsOpen ? "Rich tooltip open" : "Rich tooltip closed").TestId("rich-tooltip-state"))
-                .Gap(12).AlignItems(Align.Start)));
+                .Gap(12).AlignItems(Align.Start)),
+            Example("Tooltip placement", Wrap(
+                At("Above", MaterialTooltipAnchorPosition.Above),
+                At("Below", MaterialTooltipAnchorPosition.Below),
+                At("Start", MaterialTooltipAnchorPosition.Start),
+                At("End", MaterialTooltipAnchorPosition.End),
+                At("Left", MaterialTooltipAnchorPosition.Left),
+                At("Right", MaterialTooltipAnchorPosition.Right)).Gap(8, 8),
+                "Start and end follow the reading direction. Each tooltip flips when it reaches a window edge.",
+                source: """
+                    var hint = new MaterialRichTooltipState();
+                    Node button = MaterialUI.OutlinedButton("End", hint.Open);
+                    MaterialUI.RichTooltip(button, hint, () =>
+                        MaterialUI.RichTooltipSurface(Text("Next item"), showCaret: true),
+                        MaterialTooltipAnchorPosition.End, spacing: 12);
+                    """));
+    }
+
+    private static Node At(string label, MaterialTooltipAnchorPosition position)
+    {
+        var hint = new MaterialRichTooltipState();
+        Node button = MaterialUI.OutlinedButton(label, hint.Open).TestId("place-" + label);
+        var colors = new MaterialRichTooltipColors(MaterialColors.TertiaryContainer, MaterialColors.OnTertiaryContainer,
+            MaterialColors.OnTertiaryContainer, MaterialColors.OnTertiaryContainer);
+        MaterialUI.RichTooltip(button, hint,
+            () => MaterialUI.RichTooltipSurface(Text(label + " side"), showCaret: true, colors: colors),
+            position, spacing: 12);
+        return button;
     }
 }

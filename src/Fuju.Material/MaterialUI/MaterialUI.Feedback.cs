@@ -114,20 +114,40 @@ public static partial class MaterialUI
 
     /// <summary>
     /// Attaches an anchored, nonmodal rich tooltip to <paramref name="anchor"/>. It opens when the pointer rests on the
-    /// anchor, when the anchor takes the keyboard focus, and when <paramref name="state"/> is opened.
+    /// anchor, on a touch or pen hold, when the anchor takes keyboard focus, or when <paramref name="state"/>
+    /// is opened. The tooltip prefers the space above the anchor.
     /// </summary>
     public static PopupNode RichTooltip(Node anchor, MaterialRichTooltipState state, Func<Node> contentFactory) => MaterialRichTooltip.Create(anchor, state, contentFactory);
+
+    /// <summary>Attaches a rich tooltip on a preferred side, flipping at the window edge.</summary>
+    /// <param name="anchor">The control described by the tooltip.</param>
+    /// <param name="state">Controls the lifetime of this tooltip.</param>
+    /// <param name="contentFactory">Builds a fresh surface for each opening.</param>
+    /// <param name="position">The preferred side. Start and end follow the anchor's reading direction.</param>
+    /// <param name="spacing">Distance between the anchor and the tooltip, in logical pixels.</param>
+    /// <param name="enableUserInput">Whether hover, touch or pen holds and keyboard focus open the tooltip. The caller can always open it.</param>
+    public static PopupNode RichTooltip(Node anchor, MaterialRichTooltipState state, Func<Node> contentFactory,
+        MaterialTooltipAnchorPosition position, float spacing = MaterialLabel.Gap, bool enableUserInput = true) =>
+        MaterialRichTooltip.Create(anchor, state, contentFactory, position, spacing, enableUserInput);
 
     /// <summary>
     /// Builds one rich tooltip surface: its supporting <paramref name="text"/>, under an optional
     /// <paramref name="title"/> and over an optional <paramref name="action"/>. Call from
-    /// <see cref="RichTooltip"/>'s content factory so every opening gets fresh nodes.
+    /// <see cref="RichTooltip(Node, MaterialRichTooltipState, Func{Node})"/>'s content factory so every opening gets fresh nodes.
     /// </summary>
     /// <remarks>
     /// The title is set in title-small and the text in body-medium, both on-surface-variant; the action in label-large
     /// and primary. Escape, a press outside it and the pointer leaving dismiss the tooltip; it has no close control.
     /// </remarks>
-    public static Node RichTooltipSurface(Node text, Node? title = null, Node? action = null) => MaterialRichTooltip.Surface(text, title, action);
+    public static Node RichTooltipSurface(Node text, Node? title, Node? action) => MaterialRichTooltip.Surface(text, title, action);
+
+    /// <summary>
+    /// Builds the rich tooltip's content. Return it directly from the tooltip factory to point an optional
+    /// caret at the anchor. The four colour roles follow the theme at the anchor.
+    /// </summary>
+    public static Node RichTooltipSurface(Node text, Node? title = null, Node? action = null,
+        bool showCaret = false, MaterialRichTooltipColors? colors = null) =>
+        MaterialRichTooltip.Surface(text, title, action, showCaret, colors);
 
     /// <summary>Creates a Material snackbar. Actions are inline by default and keyboard-operable.</summary>
     /// <remarks>Call this method on the window's UI thread when the returned node is mounted or updated.</remarks>

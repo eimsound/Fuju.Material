@@ -1,4 +1,8 @@
 using Fuju;
+using Fuju.Accessibility;
+using Fuju.Graphics;
+using Fuju.Input;
+using Fuju.Platform;
 using Fuju.Testing;
 using Fuju.Theming;
 using static Fuju.UI;
@@ -138,6 +142,253 @@ public sealed class MaterialRichTooltipTests
     }
 
     [TestMethod]
+    [DataRow(PointerType.Touch)]
+    [DataRow(PointerType.Pen)]
+    public void HoldingForARichTooltipConsumesThePressButLeavesItsActionAvailable(PointerType pointer)
+    {
+        int clicks = 0;
+        bool acted = false;
+        var state = new MaterialRichTooltipState();
+        Node anchor = MaterialUI.FilledButton("Send", () => clicks++);
+        MaterialUI.RichTooltip(anchor, state, () => MaterialUI.RichTooltipSurface(Text("Send this draft"),
+            action: MaterialUI.TextButton("Help", () => { acted = true; state.Close(); })));
+        using var ui = UITest.Mount(() => Column(anchor), new Size(420, 360));
+        Point at = UITest.CenterOf(anchor);
+        void Press(PointerEventKind kind) => ui.Window.Pointer(new PointerEvent(kind, at, PointerButton.Primary)
+            { PointerType = pointer, PointerId = 1, ClickCount = 1 });
+        Press(PointerEventKind.Down);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(120));
+        Press(PointerEventKind.Up);
+        ui.RunUntilIdle();
+        Assert.AreEqual(1, clicks);
+        Assert.IsFalse(state.IsOpen);
+        Press(PointerEventKind.Down);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(499));
+        Assert.IsFalse(state.IsOpen);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1));
+        Assert.IsTrue(state.IsOpen);
+        Press(PointerEventKind.Up);
+        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(1, clicks, "the release after a hold does not run Send");
+        Assert.HasCount(1, ui.Window.Popups);
+        Node help = ui.FindAccessible(SemanticRole.Button, "Help").Node!;
+        Assert.IsFalse(help.IsFocused, "a touch does not move keyboard focus into the popup");
+        ui.Click(help);
+        ui.RunAnimations();
+        Assert.IsTrue(acted);
+        Assert.IsFalse(state.IsOpen);
+    }
+
+    [TestMethod]
+    public void ADefaultRichTooltipIsCentredFourPixelsAboveItsAnchor()
+    {
+        Node anchor = Stack(Text("Details")).Width(100).Height(40);
+        var state = new MaterialRichTooltipState();
+        MaterialUI.RichTooltip(anchor, state, () => MaterialUI.RichTooltipSurface(Text("Details about this item")));
+        using var ui = UITest.Mount(() => Stack(anchor).AlignItems(Align.Center), new Size(560, 360));
+        state.Open();
+        ui.RunAnimations();
+        Rect bounds = UITest.BoundsOf(anchor);
+        Rect tip = ui.Window.Popups.Single().Placement.Bounds;
+        Assert.AreEqual(bounds.Top - 4, tip.Bottom, 1);
+        Assert.AreEqual(bounds.Left + bounds.Width / 2, tip.Left + tip.Width / 2, 1);
+    }
+
+    [TestMethod]
+    [DataRow(MaterialTooltipAnchorPosition.Above, PopupSide.Above, PopupSide.Above)]
+    [DataRow(MaterialTooltipAnchorPosition.Below, PopupSide.Below, PopupSide.Below)]
+    [DataRow(MaterialTooltipAnchorPosition.Start, PopupSide.Left, PopupSide.Right)]
+    [DataRow(MaterialTooltipAnchorPosition.End, PopupSide.Right, PopupSide.Left)]
+    [DataRow(MaterialTooltipAnchorPosition.Left, PopupSide.Left, PopupSide.Left)]
+    [DataRow(MaterialTooltipAnchorPosition.Right, PopupSide.Right, PopupSide.Right)]
+    public void AnOpenTooltipFollowsItsAnchorsDirectionAndGap(MaterialTooltipAnchorPosition position,
+        PopupSide ltr, PopupSide rtl)
+    {
+        Node anchor = Stack(Text("Anchor")).Width(96).Height(44);
+        var state = new MaterialRichTooltipState();
+        Node action = MaterialUI.TextButton("Help", static () => { });
+        PopupNode popup = MaterialUI.RichTooltip(anchor, state, () => MaterialUI.RichTooltipSurface(Text("Info"),
+            action: action), position, spacing: 12);
+        Node page = Stack(anchor).AlignItems(Align.Center);
+        using var ui = UITest.Mount(() => page, new Size(560, 360));
+        state.Open();
+        ui.RunAnimations();
+        WindowHost? original = popup.Popup;
+        foreach (bool mirror in new[] { false, true, false })
+        {
+            page.Direction(mirror ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
+            ui.RunAnimations();
+            Assert.AreSame(original, popup.Popup);
+            Assert.AreSame(action, popup.Popup?.FocusedNode, "a side change keeps focus in the tooltip");
+            Rect tip = ui.Window.Popups.Single().Placement.Bounds;
+            Rect box = UITest.BoundsOf(anchor);
+            PopupSide side = mirror ? rtl : ltr;
+            Assert.AreEqual(side, popup.Side);
+            float gap = side switch
+            {
+                PopupSide.Above => box.Top - tip.Bottom,
+                PopupSide.Below => tip.Top - box.Bottom,
+                PopupSide.Left => box.Left - tip.Right,
+                _ => tip.Left - box.Right
+            };
+            Assert.AreEqual(12, gap, 1);
+            if (side is PopupSide.Above or PopupSide.Below)
+                Assert.AreEqual(box.Left + box.Width / 2, tip.Left + tip.Width / 2, 1);
+            else
+                Assert.AreEqual(box.Top + box.Height / 2, tip.Top + tip.Height / 2, 1);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(MaterialTooltipAnchorPosition.Above)]
+    [DataRow(MaterialTooltipAnchorPosition.Below)]
+    [DataRow(MaterialTooltipAnchorPosition.Left)]
+    [DataRow(MaterialTooltipAnchorPosition.Right)]
+    public void ACaretPaintsInTheMarginOnTheEdgeFacingTheAnchor(MaterialTooltipAnchorPosition position)
+    {
+        Node anchor = Stack(Text("A")).Width(72).Height(40);
+        var state = new MaterialRichTooltipState();
+        var colors = new MaterialRichTooltipColors(MaterialColors.TertiaryContainer, MaterialColors.OnTertiaryContainer,
+            MaterialColors.OnTertiaryContainer, MaterialColors.OnTertiaryContainer);
+        PopupNode popup = MaterialUI.RichTooltip(anchor, state,
+            () => MaterialUI.RichTooltipSurface(Text("Read later"), Text("Saved"), showCaret: true, colors: colors),
+            position, spacing: 12);
+        using var ui = UITest.Mount(() => Stack(anchor).AlignItems(Align.Center).Theme(MaterialTheme.Light),
+            new Size(640, 420));
+        state.Open();
+        ui.RunAnimations();
+        Image image = ui.Window.Popups.Single().TestRenderer.Capture();
+        Rect bounds = UITest.BoundsOf(popup.Popup!.Root!);
+        Assert.IsTrue(bounds.X >= 8 && bounds.Y >= 8, "the 16 by 8 caret has room outside the content");
+        Pixel fill = Pixel.Of(MaterialTheme.Light.Get(colors.Container));
+        int x = (int)(bounds.Left + bounds.Width / 2), y = (int)(bounds.Top + bounds.Height / 2);
+        (int dx, int dy) = position switch
+        {
+            MaterialTooltipAnchorPosition.Above => (0, 1),
+            MaterialTooltipAnchorPosition.Below => (0, -1),
+            MaterialTooltipAnchorPosition.Left => (1, 0),
+            _ => (-1, 0),
+        };
+        int distance = (int)((dx == 0 ? bounds.Height : bounds.Width) / 2) + 4;
+        int cx = x + dx * distance, cy = y + dy * distance;
+        Assert.IsTrue(Pixel.Distance(image[cx, cy], fill) <= 2, "the caret uses the surface colour");
+        Assert.IsTrue(Pixel.Distance(image[(int)bounds.Left + 8, (int)bounds.Top + 8], fill) <= 2);
+        Assert.AreNotEqual(fill, image[cx + dy * 8, cy + dx * 8], "the tip narrows to a point");
+        Assert.AreNotEqual(fill, image[x - dx * distance, y - dy * distance], "the opposite edge has no tip");
+    }
+
+    [TestMethod]
+    public void TheCaretFollowsAMovingAnchorWhenTheTooltipHasToStayAtTheWindowEdge()
+    {
+        var state = new MaterialRichTooltipState(true);
+        Node space = Spacer().Width(8);
+        Node anchor = Stack(Text("Tip")).Width(56).Height(44);
+        PopupNode popup = MaterialUI.RichTooltip(anchor, state,
+            () => MaterialUI.RichTooltipSurface(Text("The link opens in a new window."), showCaret: true),
+            MaterialTooltipAnchorPosition.Above, spacing: 12);
+        using var ui = UITest.Mount(() => Row(space, anchor).Theme(MaterialTheme.Light), new Size(380, 280));
+        ui.RunAnimations();
+        Assert.AreEqual(PopupSide.Below, popup.Side, "the preferred side was flipped at the top");
+        Rect before = popup.Placement;
+        Rect surface = UITest.BoundsOf(popup.Popup!.Root!);
+        int y = (int)surface.Top - 4;
+        int first = (int)(UITest.CenterOf(anchor).X - before.Left + surface.Left);
+        Assert.IsTrue(y >= 4);
+        Image image = ui.Window.Popups.Single().TestRenderer.Capture();
+        Assert.AreEqual(255, image[first, y].A);
+        space.Width(46);
+        ui.RunAnimations();
+        Assert.AreEqual(before, popup.Placement);
+        image = ui.Window.Popups.Single().TestRenderer.Capture();
+        Assert.IsTrue(image[first, y].A < 255);
+        Assert.AreEqual(255, image[(int)(UITest.CenterOf(anchor).X - before.Left + surface.Left), y].A, "the tip tracks the anchor even if placement did not change");
+    }
+
+    [TestMethod]
+    public void AnOpenTooltipWrapsAndRestoresItsPreferredWidthOnWindowResize()
+    {
+        var state = new MaterialRichTooltipState();
+        Node anchor = Stack(Text("Details")).Width(84).Height(40);
+        var message = new Signal<string>("Quick hint");
+        PopupNode popup = MaterialUI.RichTooltip(anchor, state,
+            () => MaterialUI.RichTooltipSurface(Text(() => message.Value).Wrap()));
+        using var ui = UITest.Mount(() => Stack(anchor).AlignItems(Align.Center), new Size(640, 580));
+        state.Open();
+        ui.RunAnimations();
+        WindowHost? original = popup.Popup;
+        Rect shortTip = popup.Placement;
+        message.Value = "The reading queue works offline. Choose an article to make it available here.";
+        ui.RunAnimations();
+        Rect wide = popup.Placement;
+        Assert.IsTrue(wide.Width > shortTip.Width && wide.Width <= 320,
+            $"the text length sets the width: {shortTip.Width} -> {wide.Width} ({popup.Popup?.Root?.Bounds.Width})");
+        ui.Window.Resize(new Size(180, 580), 1);
+        ui.RunAnimations();
+        Rect narrow = popup.Placement;
+        Assert.IsTrue(narrow.Left >= 0 && narrow.Right <= 180, $"the popup lives in the window: {narrow.Width}");
+        Assert.IsTrue(narrow.Height > wide.Height);
+        ui.Window.Resize(new Size(640, 580), 1);
+        ui.RunAnimations();
+        Assert.AreEqual(wide, popup.Placement);
+        Assert.AreSame(original, popup.Popup);
+        state.Close();
+        ui.RunAnimations();
+        Assert.IsFalse(popup.IsOpen);
+    }
+
+    [TestMethod]
+    public void ACancelledHoldAndASecondaryClickLeaveTheRichTooltipClosed()
+    {
+        var state = new MaterialRichTooltipState();
+        Node anchor = MaterialUI.TextButton("Info", static () => { });
+        MaterialUI.RichTooltip(anchor, state, () => MaterialUI.RichTooltipSurface(Text("Information")));
+        using var ui = UITest.Mount(() => Column(anchor), new Size(360, 280));
+        Point start = UITest.CenterOf(anchor);
+        var end = new Point(300, 230);
+        ui.Window.TouchDown(start);
+        ui.Window.TouchMove(end);
+        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        ui.Window.TouchUp(end);
+        Assert.IsFalse(state.IsOpen);
+        ui.Window.TouchDown(start);
+        ui.Window.TouchCancel(start);
+        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        Assert.IsFalse(state.IsOpen);
+        ui.RightClick(anchor);
+        Assert.IsFalse(state.IsOpen, "a secondary click is not a hold");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(499));
+        Assert.IsEmpty(ui.Window.Popups);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1));
+        Assert.IsTrue(state.IsOpen, "only a full hover delay after the idle spell opens the tooltip");
+    }
+
+    [TestMethod]
+    public void ATooltipCanBeControlledByTheCallerAlone()
+    {
+        int clicks = 0;
+        Node anchor = MaterialUI.FilledButton("Edit", () => clicks++);
+        var state = new MaterialRichTooltipState();
+        MaterialUI.RichTooltip(anchor, state, () => MaterialUI.RichTooltipSurface(Text("Info")),
+            MaterialTooltipAnchorPosition.Start, enableUserInput: false);
+        using var ui = UITest.Mount(() => Column(anchor), new Size(420, 360));
+        Assert.IsTrue(ui.Tab());
+        ui.Window.Move(UITest.CenterOf(anchor));
+        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        Assert.IsEmpty(ui.Window.Popups);
+        ui.Window.TouchDown(UITest.CenterOf(anchor));
+        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        ui.Window.TouchUp(UITest.CenterOf(anchor));
+        Assert.AreEqual(1, clicks);
+        Assert.IsFalse(state.IsOpen);
+        state.Open();
+        ui.RunAnimations();
+        Assert.AreEqual(PopupSide.Right, ui.Window.Popups.Single().Placement.Side, "the left edge flips the tooltip");
+        ui.Press(Key.Escape);
+        ui.RunAnimations();
+        Assert.IsEmpty(ui.Window.Popups);
+    }
+
+    [TestMethod]
     public void HoverOpensAfterDelayCrossesAnchorToPopupAndClosesAfterGrace()
     {
         Node anchor = null!;
@@ -155,6 +406,8 @@ public sealed class MaterialRichTooltipTests
 
         ui.Focus(other);
         ui.Window.Move(UITest.CenterOf(anchor));
+        ui.RunUntilIdle();
+        Assert.IsFalse(ui.Host.Clock.IsRunning, "the hover delay needs no animation frames");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(499));
         Assert.IsEmpty(ui.Window.Popups);
         ui.AdvanceTime(TimeSpan.FromMilliseconds(1));

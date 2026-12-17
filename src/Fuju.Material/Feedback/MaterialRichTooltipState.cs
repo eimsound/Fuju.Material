@@ -1,11 +1,3 @@
-using Fuju.Accessibility;
-using Fuju.Animation;
-using Fuju.Graphics;
-using Fuju.Input;
-using Fuju.Platform;
-using Fuju.Theming;
-using static Fuju.UI;
-
 namespace Fuju.Material;
 
 /// <summary>Caller-controlled requested visibility and popup mounted lifetime for one rich tooltip anchor.</summary>
@@ -23,13 +15,30 @@ public sealed class MaterialRichTooltipState
     internal bool ExplicitFocusRequested { get; private set; }
     internal bool PopupHadFocus { get; set; }
     /// <summary>Requests opening; a mounted exit reverses from its current visual progress.</summary>
-    public void Open() { ExplicitOpen = true; ExplicitFocusRequested = true; Requested.Value = true; Mounted.Value = true; }
-    internal void OpenHover() { ExplicitOpen = false; ExplicitFocusRequested = false; Requested.Value = true; Mounted.Value = true; }
+    public void Open() => Show(persistent: true, focus: true);
+    internal void OpenHover() => Show(persistent: false, focus: false);
+    internal void OpenHold() => Show(persistent: true, focus: false);
+
+    private void Show(bool persistent, bool focus)
+    {
+        ExplicitOpen = persistent;
+        ExplicitFocusRequested = focus;
+        Requested.Value = true;
+        Mounted.Value = true;
+    }
+
     /// <summary>Requests closing; the mounted surface fades and scales out before it is removed.</summary>
     public void Close() => Requested.Value = false;
     internal void CloseHover() { ExplicitFocusRequested = false; Requested.Value = false; }
+
     /// <summary>Creates a state, optionally initially open.</summary>
     public MaterialRichTooltipState(bool initiallyOpen = false)
-    { Requested = new Signal<bool>(initiallyOpen); Mounted = new Signal<bool>(initiallyOpen); ExplicitOpen = initiallyOpen; ExplicitFocusRequested = initiallyOpen; }
+    {
+        Requested = new Signal<bool>(initiallyOpen);
+        Mounted = new Signal<bool>(initiallyOpen);
+        ExplicitOpen = initiallyOpen;
+        ExplicitFocusRequested = initiallyOpen;
+    }
+
     internal void NativeDismiss() { ExplicitFocusRequested = false; Requested.Value = false; Mounted.Value = false; }
 }
