@@ -344,6 +344,9 @@ public sealed class MaterialBottomSheetState
             return;
         _current = value;
         _from = AnchorOf(value);
+        // Ours: the last animation sample can already be at the anchor. Dependants of
+        // CurrentValue, such as the scaffold snackbar, still need the settled layout.
+        _invalidate?.Invoke();
         ValueChanged?.Invoke();
     }
 

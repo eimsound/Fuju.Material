@@ -184,6 +184,43 @@ public static partial class MaterialUI
         MaterialPolygon? shape = null) =>
         MaterialBottomSheet.Standard(content, sheet, state, metrics, shape);
 
+    /// <summary>Builds a page with a standard bottom sheet, an optional top bar and a snackbar host.</summary>
+    /// <param name="content">Builds the page below the bar. Apply the supplied bottom padding to keep its end above the sheet at its peek stop.</param>
+    /// <param name="sheet">Content to show below the sheet's handle.</param>
+    /// <param name="state">The state controlling the sheet. A new one starts partially expanded.</param>
+    /// <param name="topBar">An optional bar above the page, behind the sheet.</param>
+    /// <param name="snackbarHost">A snackbar or a <see cref="MaterialSnackbarHost"/>. It sits just above the partially expanded sheet and at the bottom otherwise.</param>
+    /// <param name="metrics">The peek height, 56 logical pixels by default.</param>
+    /// <param name="sheetMaxWidth">How wide the centred sheet can grow. Positive infinity allows the full page width.</param>
+    /// <param name="shape">An optional polygon in place of the rounded top edge.</param>
+    /// <param name="sheetSwipeEnabled">Whether a drag on the sheet or its list can move it. The handle still responds to a click.</param>
+    /// <param name="showDragHandle">Whether to show the handle above the sheet content.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The width is not positive.</exception>
+    public static Node BottomSheetScaffold(
+        Func<Insets, Node> content,
+        Node sheet,
+        MaterialBottomSheetState? state = null,
+        Node? topBar = null,
+        Node? snackbarHost = null,
+        MaterialSheetMetrics? metrics = null,
+        float sheetMaxWidth = MaterialBottomSheet.MaximumWidth,
+        MaterialPolygon? shape = null,
+        bool sheetSwipeEnabled = true,
+        bool showDragHandle = true)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(sheet);
+        if (!(sheetMaxWidth > 0))
+            throw new ArgumentOutOfRangeException(nameof(sheetMaxWidth));
+        // Source: BottomSheetScaffold.kt, BottomSheetScaffold passes sheetPeekHeight as the
+        // body's bottom padding and sets the page's surface and content colours.
+        MaterialSheetMetrics sizing = metrics ?? MaterialSheetMetrics.Default;
+        Node page = content(new Insets(0, 0, 0, sizing.PeekHeight));
+        return MaterialBottomSheet.Standard(page, sheet, state, sizing, shape, topBar, snackbarHost,
+                sheetMaxWidth, sheetSwipeEnabled, showDragHandle)
+            .Background(MaterialColors.Surface).Foreground(MaterialColors.OnSurface);
+    }
+
     /// <summary>Shows a modal bottom sheet over the current window and returns a handle to close it.</summary>
     /// <remarks>
     /// The sheet opens at its partially expanded anchor, which shows half the window's height of it, or all of it where

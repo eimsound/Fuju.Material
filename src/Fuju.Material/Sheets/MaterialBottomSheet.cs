@@ -24,23 +24,31 @@ public static class MaterialBottomSheet
     /// <param name="state">The sheet's state, if the caller keeps it; a new one otherwise.</param>
     /// <param name="metrics">The peek height; 56 when omitted.</param>
     /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded top edge.</param>
+    /// <param name="topBar">The page's optional top bar.</param>
+    /// <param name="snackbarHost">The snackbar shown over both the page and the sheet.</param>
+    /// <param name="maxWidth">The sheet's width limit.</param>
+    /// <param name="swipeEnabled">Whether to accept drags and nested scrolls.</param>
+    /// <param name="showDragHandle">Whether to include the handle.</param>
     internal static Node Standard(Node content, Node sheet, MaterialBottomSheetState? state = null,
-        MaterialSheetMetrics? metrics = null, MaterialPolygon? shape = null)
+        MaterialSheetMetrics? metrics = null, MaterialPolygon? shape = null, Node? topBar = null,
+        Node? snackbarHost = null, float maxWidth = MaximumWidth, bool swipeEnabled = true, bool showDragHandle = true)
     {
         ArgumentNullException.ThrowIfNull(content); ArgumentNullException.ThrowIfNull(sheet);
         state ??= new MaterialBottomSheetState();
         metrics ??= MaterialSheetMetrics.Default;
-        MaterialBottomSheetState held = state;
-        Node handle = StandardDragHandle(held);
+        // Source: BottomSheetScaffold.kt, StandardBottomSheet omits the handle row for a null dragHandle.
+        Node? handle = showDragHandle ? StandardDragHandle(state, swipeEnabled) : null;
         ScrollViewNode body = ScrollView(sheet, ScrollAxes.Vertical);
-        Node panel = MaterialSheetSession.Surface(sheet, MaximumWidth, SheetEdge.Bottom, body, handle, shape);
+        Node panel = MaterialSheetSession.Surface(sheet, maxWidth, SheetEdge.Bottom, body, handle, shape);
         body.ScrollBars(false).TestId("material-standard-sheet-scroll");
         if (shape is null)
             panel.Elevation(s_standardElevation);
         panel.Role(SemanticRole.Dialog).DefaultName(static () => MaterialText.BottomSheetPaneTitle).Semantics(static s => s.Modal(false));
-        // Source: BottomSheetScaffold.kt, StandardBottomSheet: anchoredDraggable on the whole sheet.
-        MaterialSheetSession.AttachDrag(panel, held, SheetEdge.Bottom, null);
-        return new MaterialStandardBottomLayout(content, panel, MaximumWidth, held, metrics.Value);
+        // Source: BottomSheetScaffold.kt, StandardBottomSheet enables both nestedScroll and
+        // anchoredDraggable on the whole sheet only when sheetSwipeEnabled is true.
+        if (swipeEnabled)
+            MaterialSheetSession.AttachDrag(panel, state, SheetEdge.Bottom, null);
+        return new MaterialStandardBottomLayout(content, panel, maxWidth, state, metrics.Value, topBar, snackbarHost);
     }
 
     /// <summary>The standard sheet's handle, a button that steps the sheet.</summary>
@@ -48,7 +56,7 @@ public static class MaterialBottomSheet
     // a hidden value, partialExpand() otherwise; PartiallyExpanded -> expand(); else show(). Its semantics offer expand
     // when partially expanded and collapse otherwise, and dismiss when the sheet has a hidden value. Ours: the wording
     // of the description and the actions; the reference's strings are platform resources.
-    private static Node StandardDragHandle(MaterialBottomSheetState state)
+    private static Node StandardDragHandle(MaterialBottomSheetState state, bool swipeEnabled)
     {
         Node handle = new MaterialRipple(MaterialColors.OnSurfaceVariant).Wrap(MaterialSheetSession.DragHandle())
             .Clickable(() =>
@@ -58,7 +66,7 @@ public static class MaterialBottomSheet
                     case MaterialSheetValue.Expanded:
                         if (!state.SkipHiddenState)
                             state.Hide();
-                        else if (!state.SkipPartiallyExpanded)
+                        else if (state.HasPartiallyExpandedState)
                             state.PartialExpand();
                         break;
                     case MaterialSheetValue.PartiallyExpanded:
@@ -72,12 +80,16 @@ public static class MaterialBottomSheet
             .ClicksOnEnter().Focusable()
             .Role(SemanticRole.Button).DefaultName(static () => MaterialText.BottomSheetDragHandleDescription)
             .ToolTip(static () => Text(static () => MaterialText.BottomSheetDragHandleDescription).Wrap())
-            .AccessibleAction(static () => MaterialText.BottomSheetExpandDescription, () =>
-            {
-                if (state.CurrentValue == MaterialSheetValue.PartiallyExpanded)
-                    state.Expand();
-            })
             .TestId("material-bottom-sheet-handle");
+        // Source: BottomSheetScaffold.kt, DragHandleWithTooltip keeps the click but does
+        // not offer the swipe actions to accessibility when sheetSwipeEnabled is false.
+        if (!swipeEnabled)
+            return handle;
+        handle.AccessibleAction(static () => MaterialText.BottomSheetExpandDescription, () =>
+        {
+            if (state.CurrentValue == MaterialSheetValue.PartiallyExpanded)
+                state.Expand();
+        });
         if (!state.SkipPartiallyExpanded)
         {
             handle.AccessibleAction(static () => MaterialText.BottomSheetPartialExpandDescription, () =>

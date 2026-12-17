@@ -154,6 +154,135 @@ public sealed class MaterialSheetsTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void BottomSheetScaffoldGivesTheBodyItsPeekInsetAndFollowsTheSheetWithItsSnackbar(bool rtl)
+    {
+        var state = new MaterialBottomSheetState(skipHiddenState: false);
+        Node bar = Stack(Text("Inbox")).Height(64);
+        Node body = Stack(Text("Mail"));
+        Node banner = Stack(Text("Saved")).Width(240).Height(48);
+        Insets inset = default;
+        int builds = 0;
+        using var ui = UITest.Mount(() => MaterialUI.BottomSheetScaffold(padding =>
+        {
+            builds++;
+            inset = padding;
+            return body;
+        }, Stack(Text("Labels")).Height(250), state, topBar: bar, snackbarHost: banner,
+            metrics: new MaterialSheetMetrics(80), sheetMaxWidth: 440)
+            .Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight), new Size(720, 480));
+        ui.Host.Clock.ReducesMotion = false;
+        Node panel = ui.FindByTestId("material-sheet-surface");
+        Assert.AreEqual(new Insets(0, 0, 0, 80), inset);
+        Assert.AreEqual(0, UITest.BoundsOf(bar).Top, .1f);
+        Assert.AreEqual(64, UITest.BoundsOf(body).Top, .1f);
+        Assert.AreEqual(480, UITest.BoundsOf(body).Bottom, .1f);
+        Assert.AreEqual(140, UITest.BoundsOf(panel).Left, .1f);
+        Assert.AreEqual(440, UITest.BoundsOf(panel).Width, .1f);
+        Assert.AreEqual(240, UITest.BoundsOf(banner).Left, .1f);
+        Assert.AreEqual(400, UITest.BoundsOf(banner).Bottom, .1f);
+        state.Expand();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        Assert.IsTrue(UITest.BoundsOf(panel).Top < 400);
+        Assert.AreEqual(UITest.BoundsOf(panel).Top, UITest.BoundsOf(banner).Bottom, 1);
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.Expanded, state.CurrentValue);
+        Assert.AreEqual(480, UITest.BoundsOf(banner).Bottom, .1f);
+        state.Hide();
+        ui.RunAnimations();
+        Assert.AreEqual(480, UITest.BoundsOf(banner).Bottom, .1f);
+        ui.Window.Resize(new Size(320, 400), 1);
+        state.Show();
+        ui.RunAnimations();
+        Assert.AreEqual(320, UITest.BoundsOf(panel).Width, .1f);
+        Assert.AreEqual(320, UITest.BoundsOf(banner).Bottom, .1f);
+        Assert.AreEqual(1, builds);
+    }
+
+    [TestMethod]
+    public void AScaffoldSnackbarDoesNotBlockThePageOrTheSheetsHandle()
+    {
+        var host = new MaterialSnackbarHost();
+        var state = new MaterialBottomSheetState();
+        int saves = 0;
+        var save = MaterialUI.TextButton("Save item", () => saves++);
+        using var ui = UITest.Mount(() => MaterialUI.BottomSheetScaffold(
+            padding => Column(save).Padding(padding), Stack(Text("Labels")).Height(208), state, snackbarHost: host,
+            metrics: new MaterialSheetMetrics(88)),
+            new Size(420, 480));
+        ui.Host.Clock.ReducesMotion = false;
+        Task<MaterialSnackbarResult> undo = host.Show("Saved", "Undo", () => saves--);
+        ui.RunAnimations();
+        Node button = ui.FindAccessible(SemanticRole.Button, "Undo").Node!;
+        Rect before = UITest.BoundsOf(button);
+        Assert.IsTrue(before.Bottom <= UITest.BoundsOf(ui.FindByTestId("material-sheet-surface")).Top);
+        ui.Click(save);
+        Assert.AreEqual(1, saves);
+        ui.Click(ui.FindByTestId("material-bottom-sheet-handle"));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(58));
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.Expanded, state.CurrentValue);
+        Assert.AreEqual(before.Top + 88, UITest.BoundsOf(button).Top, .5f);
+        ui.Click(button);
+        Assert.IsTrue(undo.IsCompletedSuccessfully);
+        Assert.AreEqual(MaterialSnackbarResult.ActionPerformed, undo.Result);
+        Assert.AreEqual(0, saves);
+    }
+
+    [TestMethod]
+    public void AScaffoldCanDisableSwipesButKeepItsHandleAndPageInteractive()
+    {
+        var state = new MaterialBottomSheetState();
+        using var ui = UITest.Mount(() => MaterialUI.BottomSheetScaffold(_ => Text("Home"),
+            Stack(Text("Sheet")).Height(500), state, sheetSwipeEnabled: false), new Size(420, 400));
+        AccessibleElement handle = ui.FindAccessible(SemanticRole.Button, "Drag handle");
+        Assert.IsFalse(handle.CustomActions.Any());
+        var grip = new Point(40, 360);
+        ui.Window.Down(grip);
+        ui.Window.Move(new Point(40, 300));
+        ui.Window.Move(new Point(40, 180));
+        ui.Window.Up(new Point(40, 180));
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, state.CurrentValue);
+        ui.Click(handle.Node!);
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.Expanded, state.CurrentValue);
+        ui.Window.TouchDown(new Point(100, 120));
+        ui.Window.TouchMove(new Point(100, 180));
+        ui.Window.TouchMove(new Point(100, 300));
+        ui.Window.TouchUp(new Point(100, 300));
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.Expanded, state.CurrentValue, "pulling past the list start leaves the panel open");
+    }
+
+    [TestMethod]
+    public void AHandlelessScaffoldFitsAnUnboundedColumnAndKeepsTheBarAboveItsBody()
+    {
+        Node bar = Stack(Text("Bar")).Height(56);
+        Node page = Stack(Text("Body")).Height(72);
+        Node sheet = Stack(Text("Details")).Height(100);
+        using var ui = UITest.Mount(() => Column(MaterialUI.BottomSheetScaffold(_ => page, sheet,
+            topBar: bar, showDragHandle: false, sheetMaxWidth: float.PositiveInfinity)), new Size(800, 480));
+        Assert.AreEqual(56, UITest.BoundsOf(page).Top, .1f);
+        Rect panel = UITest.BoundsOf(ui.FindByTestId("material-sheet-surface"));
+        Assert.AreEqual(128, panel.Top, .1f);
+        Assert.AreEqual(100, panel.Height, .1f);
+        Assert.AreEqual(800, panel.Width, .1f);
+        Assert.ThrowsExactly<UITestException>(() => ui.FindByTestId("material-bottom-sheet-handle"));
+    }
+
+    [TestMethod]
+    [DataRow(float.NaN)]
+    [DataRow(0f)]
+    [DataRow(-1f)]
+    public void AScaffoldRejectsAnInvalidSheetWidthBeforeBuildingItsPage(float width)
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => MaterialUI.BottomSheetScaffold(
+            _ => throw new InvalidOperationException(), Text("Sheet"), sheetMaxWidth: width));
+    }
+
+    [TestMethod]
     public void StandardBottomSheetReservesContentAndAttachesPanelToBottom()
     {
         Node body = Stack(Text("Main")).Width(300).Height(100);

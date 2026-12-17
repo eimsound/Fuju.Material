@@ -91,6 +91,21 @@ sealed partial class BottomSheetPage : Component
     [State] private partial bool StandardOpen { get; set; } = true;
     [State] private partial bool ConfiguredOpen { get; set; } = true;
     private readonly MaterialBottomSheetState _stopState = new(skipHiddenState: false);
+    private readonly MaterialBottomSheetState _library = new();
+    private readonly MaterialSnackbarHost _messages = new();
+    [State] private partial string ReadNext { get; set; } = "The salt road";
+
+    private Node Story(string title, string details, string id) =>
+        MaterialUI.ListItem(Text(title), supporting: Text(details),
+            leading: Icon(Icons.Description).Width(24).Height(24),
+            trailing: MaterialUI.IconButton($"Read {title} next", Icons.Add, () =>
+            {
+                string previous = ReadNext;
+                ReadNext = title;
+                _messages.Dismiss();
+                _ = _messages.Show("Queue updated", "Undo", () => ReadNext = previous, withDismissAction: true);
+            }).TestId(id));
+
     [State] private partial string ConfiguredResult { get; set; } = "Nothing configured yet.";
     private MaterialSheetSession? _session;
     protected override Node Build() => Sections(
@@ -115,6 +130,24 @@ sealed partial class BottomSheetPage : Component
                     .Gap(8).Padding(new Insets(16, 0, 16, 16));
                 return MaterialUI.BottomSheet(main, content, _stopState).Height(360);
             })).Gap(12)),
+        Example("Reading queue", MaterialUI.BottomSheetScaffold(
+            padding => ScrollView(Column(
+                Story("Trees in winter", "Nature · 6 min", "queue-trees"),
+                Story("The night train", "Travel · 8 min", "queue-train"),
+                Story("A warmer light", "Design · 4 min", "queue-light"),
+                Story("The salt road", "History · 9 min", "queue-road"))
+                .Padding(padding)),
+            Column(
+                Text("Up next").TextStyle(MaterialTypography.TitleMedium),
+                Text(() => ReadNext).TextStyle(MaterialTypography.HeadlineSmall).Wrap().TestId("queue-title"),
+                MaterialUI.TextButton("Close queue", _library.PartialExpand, Icons.ExpandMore))
+                .Gap(12).AlignItems(Align.Start).Padding(new Insets(24, 0, 24, 80)),
+            _library,
+            topBar: MaterialUI.SmallAppBar(Text("Reading list"),
+                actions: MaterialUI.IconButton("Open queue", Icons.Bookmark, _library.Expand).TestId("open-queue")),
+            snackbarHost: _messages, metrics: new MaterialSheetMetrics(88))
+            .Height(480).TestId("reading-scaffold"),
+            "Choose a story with +, then open the queue. Watch where Undo moves.", edgeToEdge: true),
         Example("Modal bottom sheet", Column(
         MaterialUI.FilledButton("Open bottom sheet", () =>
         {

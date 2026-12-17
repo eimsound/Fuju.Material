@@ -12,15 +12,28 @@ internal sealed class MaterialStandardBottomLayout : Layout
     private readonly float _maxWidth;
     private readonly MaterialBottomSheetState _state;
     private readonly MaterialSheetMetrics _metrics;
+    private readonly int _panel;
+    private readonly bool _hasBar;
+    private readonly bool _hasSnackbar;
     private Effect? _effect;
 
-    public MaterialStandardBottomLayout(Node content, Node panel, float maxWidth, MaterialBottomSheetState state, MaterialSheetMetrics metrics)
+    public MaterialStandardBottomLayout(Node content, Node panel, float maxWidth, MaterialBottomSheetState state,
+        MaterialSheetMetrics metrics, Node? topBar, Node? snackbarHost)
     {
         _maxWidth = maxWidth;
         _state = state;
         _metrics = metrics;
+        // Source: BottomSheetScaffold.kt, BottomSheetScaffoldLayout paints the body, bar, sheet
+        // and snackbar in that order, so even a full-height sheet leaves actions on top.
+        _hasBar = topBar is not null;
+        _hasSnackbar = snackbarHost is not null;
+        _panel = _hasBar ? 2 : 1;
         AddChild(content);
+        if (topBar is not null)
+            AddChild(topBar);
         AddChild(panel);
+        if (snackbarHost is not null)
+            AddChild(snackbarHost);
         // Ours: the reference's scaffold fills its window, so the part of a sheet below its bottom edge is off screen;
         // this one can be a region of a page, and clips what hangs below it.
         this.Clip();
@@ -31,11 +44,12 @@ internal sealed class MaterialStandardBottomLayout : Layout
     {
         // Source: BottomSheetScaffold.kt, StandardBottomSheet: isHiddenAnchorAvailable = ... || !state.skipHiddenState.
         _state.HiddenIsAnchor = !_state.SkipHiddenState;
-        _state.Attach(WindowHost?.Clock, InvalidateLayout);
+        // The panel and snackbar move without changing the measured size of the scaffold.
+        _state.Attach(WindowHost?.Clock, InvalidateOwnLayout);
         _effect = Effect.Start(() =>
         {
             _ = _state.Visible;
-            InvalidateLayout();
+            InvalidateOwnLayout();
         });
     }
 
@@ -53,38 +67,46 @@ internal sealed class MaterialStandardBottomLayout : Layout
         // Each child is measured once. Given a height, the page fills it and the sheet lies over its bottom edge; in an
         // unbounded column, where there is no edge to lie over, both keep their own heights and the sheet sits open
         // under the page.
-        bool boundedWidth = constraints.HasBoundedWidth;
-        bool boundedHeight = constraints.HasBoundedHeight;
-        Size content = children[0].Measure(new Constraints(
-            boundedWidth ? constraints.MaxWidth : 0, boundedWidth ? constraints.MaxWidth : float.PositiveInfinity,
-            boundedHeight ? constraints.MaxHeight : 0, boundedHeight ? constraints.MaxHeight : float.PositiveInfinity));
-        float width = boundedWidth ? constraints.MaxWidth : Math.Max(content.Width, _maxWidth);
-        // Source: BottomSheetScaffold.kt, StandardBottomSheet: widthIn(max = sheetMaxWidth).fillMaxWidth().
-        float panelWidth = Math.Min(constraints.Constrain(new Size(width, 0)).Width, _maxWidth);
-        children[0].Place(0, 0);
-        float peek = Math.Max(0, _metrics.PeekHeight);
-        if (!boundedHeight)
-        {
-            Size open = children[1].Measure(new Constraints(panelWidth, panelWidth, peek, float.PositiveInfinity));
-            Size natural = constraints.Constrain(new Size(width, content.Height + open.Height));
-            _state.SetAnchors(float.NaN, open.Height > 0 ? open.Height : float.NaN);
-            children[1].Place((natural.Width - panelWidth) / 2, Math.Max(0, natural.Height - open.Height));
-            return natural;
-        }
+        var loose = new Constraints(0, constraints.MaxWidth, 0, constraints.MaxHeight);
+        Size bar = _hasBar ? children[1].Measure(loose) : default;
+        // Source: BottomSheetScaffold.kt, BottomSheetScaffoldLayout deducts the bar from
+        // the body's height only. The sheet can cover the whole page, including the bar.
+        float available = Math.Max(0, constraints.MaxHeight - bar.Height);
+        Size page = children[0].Measure(new Constraints(
+            constraints.HasBoundedWidth ? constraints.MaxWidth : 0, constraints.MaxWidth,
+            constraints.HasBoundedHeight ? available : 0, available));
+        children[0].Place(0, bar.Height);
+        if (_hasBar)
+            children[1].Place(0, 0);
 
-        Size size = constraints.Constrain(new Size(width, constraints.MaxHeight));
-        // Source: BottomSheetScaffold.kt, StandardBottomSheet: requiredHeightIn(min = peekHeight), measured with the
-        // layout's loose constraints, so the sheet is as tall as its content, at least its peek height and at most the
-        // region.
-        float minimum = Math.Min(peek, size.Height);
-        Size panel = children[1].Measure(new Constraints(panelWidth, panelWidth, minimum, size.Height));
-        // Source: BottomSheetScaffold.kt, draggableAnchors: PartiallyExpanded at layoutHeight - peekHeight, unless the
-        // peek height is zero or the sheet is exactly that tall; Expanded at layoutHeight - sheetHeight.
-        bool partial = peek > 0 && peek != panel.Height;
-        _state.SetAnchors(
-            partial ? Math.Min(peek, panel.Height) : float.NaN,
-            panel.Height > 0 ? panel.Height : float.NaN);
-        children[1].Place((size.Width - panelWidth) / 2, size.Height - _state.Visible);
-        return size;
+        // Ours: when neither the page nor the sheet limits the width, use the standard
+        // sheet width as the preferred size instead of handing children an infinite minimum.
+        float preferred = float.IsFinite(_maxWidth) ? _maxWidth : MaterialBottomSheet.MaximumWidth;
+        float width = constraints.HasBoundedWidth ? constraints.MaxWidth
+            : Math.Max(Math.Max(page.Width, bar.Width), Math.Max(constraints.MinWidth, preferred));
+        // Source: BottomSheetScaffold.kt, StandardBottomSheet: widthIn(max = sheetMaxWidth)
+        // .fillMaxWidth().requiredHeightIn(min = peekHeight).
+        float panelWidth = Math.Min(width, _maxWidth);
+        float peek = _metrics.PeekHeight;
+        Size panel = children[_panel].Measure(new Constraints(panelWidth, panelWidth,
+            Math.Min(peek, constraints.MaxHeight), constraints.MaxHeight));
+        float height = constraints.HasBoundedHeight ? constraints.MaxHeight
+            : Math.Max(constraints.MinHeight, bar.Height + page.Height + panel.Height);
+        // Source: BottomSheetScaffold.kt, draggableAnchors: PartiallyExpanded at layoutHeight - peekHeight,
+        // unless zero or the sheet is exactly that tall. Expanded at layoutHeight - sheetHeight.
+        bool partial = constraints.HasBoundedHeight && peek > 0 && peek != panel.Height;
+        _state.SetAnchors(partial ? Math.Min(peek, panel.Height) : float.NaN, panel.Height > 0 ? panel.Height : float.NaN);
+        float top = height - (constraints.HasBoundedHeight ? _state.Visible : panel.Height);
+        children[_panel].Place((width - panelWidth) / 2, top);
+        if (_hasSnackbar)
+        {
+            // Source: BottomSheetScaffoldLayout, snackbarOffsetY follows the live sheet offset
+            // only while the last settled value is PartiallyExpanded.
+            LayoutChild host = children[_panel + 1];
+            float bottom = _state.CurrentValue == MaterialSheetValue.PartiallyExpanded ? top : height;
+            Size snackbar = host.Measure(new Constraints(0, width, 0, height));
+            host.Place((width - snackbar.Width) / 2, bottom - snackbar.Height);
+        }
+        return new Size(width, height);
     }
 }

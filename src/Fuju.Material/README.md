@@ -48,7 +48,7 @@ core's popups, menus and text-field frame use Material's presenters when `Materi
 | Text and search | `FilledTextField`, `OutlinedTextField`, `FilledPasswordTextField`, `OutlinedPasswordTextField`, `ExposedDropdownMenu`, `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, `FullScreenSearch` |
 | Navigation and layout | `Scaffold`, `NavigationBar`, `ShortNavigationBar`, `NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `PermanentNavigationDrawer`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, `SmallAppBar`, `MediumAppBar`, `LargeAppBar`, `TwoRowsAppBar`, the flexible and search bars, `BottomAppBar`, `TabRow`, `HorizontalDivider`, `VerticalDivider` |
 | Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `PullToRefreshBox`, `NonInteractiveScrollbar`, `Snackbar`, `RichTooltip` |
-| Overlays and pickers | `Dialog`, `FullScreenDialog`, `BottomSheet`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `VibrantTimePickerDialog`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
+| Overlays and pickers | `Dialog`, `FullScreenDialog`, `BottomSheet`, `BottomSheetScaffold`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `VibrantTimePickerDialog`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
 
 The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Foundations page
 shows the colour roles, the type scale and the icon set against the live theme, and each family page follows the same
@@ -393,6 +393,11 @@ remaining delta to pass along when the list reaches the top. Another notch then 
 Pull to refresh shares a touch or pen drag with the list. Only the distance pulled past the top counts.
 A mouse can pull when the scrollers under the press inside the box are at the top, or over content
 without a scroller. The wheel and list inertia never request a refresh.
+
+`BottomSheetScaffold` places the page below its top bar and passes the sheet's peek height to the
+page as bottom padding. Its snackbar follows the top of a partially expanded sheet and sits at the
+bottom of the page when the sheet is open or hidden. With `sheetSwipeEnabled: false` the list
+scrolls on its own and the handle still responds to a click. Set `showDragHandle: false` to omit it.
 
 Standard and modal bottom sheets open before their contents scroll. Dragging back past the first item
 moves the sheet down. A release at 125 logical pixels per second or faster selects the next stop in
