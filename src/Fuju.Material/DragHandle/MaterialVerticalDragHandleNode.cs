@@ -66,7 +66,11 @@ public sealed class MaterialVerticalDragHandleNode : Layout
         this.OnPointerPressed(e => _pressOrigin = e.Position);
         // Source: DragHandle.kt, VerticalDragHandle: isDragged is collected from the interaction source the caller's
         // draggable reports to. Here the handle reports the drag itself.
-        this.Draggable(OnDrag, threshold: Slop);
+        // Source: DragHandle.kt, VerticalDragHandle signals horizontal motion. The pane owns the drag.
+        // Ours: take that axis only when a handler was supplied. A passive handle leaves the
+        // gesture to its parent, and a vertical touch or pen stroke can always scroll the page.
+        if (onDrag is not null)
+            this.Draggable(OnDrag, threshold: Slop, axis: Orientation.Horizontal);
         if (isDragged is not null)
             Binding<bool>.Start(this, isDragged, static (node, value) => ((MaterialVerticalDragHandleNode)node).SetExternallyDragged(value));
         this.TestId("material-vertical-drag-handle");

@@ -7,8 +7,9 @@ public static partial class MaterialUI
     /// while it is pressed or dragged.
     /// </summary>
     /// <param name="onDrag">
-    /// Receives the handle's drag, as <c>.Draggable</c> reports it, once the pointer has moved 4 px from where it
-    /// pressed; <see langword="null"/> for a handle that only shows a drag the caller performs.
+    /// Receives horizontal drags after 4 logical pixels with a mouse or 8 with a finger or pen.
+    /// Vertical gestures can scroll the surrounding page. With <see langword="null"/> the caller
+    /// owns the gesture and can show a drag through <paramref name="isDragged"/>.
     /// </param>
     /// <param name="isDragged">
     /// Whether something other than the handle's own pointer drag is dragging what it belongs to, such as a key held

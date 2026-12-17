@@ -1,4 +1,5 @@
 using Fuju.Graphics;
+using Fuju.Platform;
 using Fuju.Testing;
 using Fuju.Theming;
 using static Fuju.UI;
@@ -111,6 +112,66 @@ public sealed class MaterialVerticalDragHandleTests
         Assert.AreEqual(DragPhase.Ended, phases[^1]);
         Assert.IsFalse(handle.IsHandleDragged);
         Assert.AreEqual(new Size(4, 48), handle.HandleSize);
+    }
+
+    [TestMethod]
+    [DataRow(PointerType.Touch)]
+    [DataRow(PointerType.Pen)]
+    public void ADragHandleTakesHorizontalDragsAndLeavesVerticalPanningToThePage(PointerType pointer)
+    {
+        // Source: DragHandle.kt, VerticalDragHandle conveys horizontal movement for pane expansion.
+        var phases = new List<DragPhase>();
+        MaterialVerticalDragHandleNode handle = MaterialUI.VerticalDragHandle(e => phases.Add(e.Phase));
+        var page = ScrollView(Column(Stack().Height(80), handle, Stack().Height(500)).AlignItems(Align.Center));
+        using var ui = UITest.Mount(() => page, new Size(240, 240));
+        Point at = UITest.CenterOf(handle);
+        void Send(PointerEventKind kind, float dx, float dy) =>
+            ui.Window.Pointer(new PointerEvent(kind, new Point(at.X + dx, at.Y + dy),
+                kind == PointerEventKind.Move ? PointerButton.None : PointerButton.Primary)
+                { PointerType = pointer, PointerId = 1 });
+
+        Send(PointerEventKind.Down, 0, 0);
+        Send(PointerEventKind.Move, 4, -60);
+        Send(PointerEventKind.Up, 4, -60);
+        ui.RunUntilIdle();
+        Assert.AreEqual(60, page.ScrollOffset.Y, 1f);
+        Assert.AreEqual(0, phases.Count);
+        Assert.IsFalse(handle.IsHandlePressed || handle.IsHandleDragged);
+
+        page.ScrollTo(0, 0);
+        ui.RunUntilIdle();
+        Send(PointerEventKind.Down, 0, 0);
+        Send(PointerEventKind.Move, 6, 0);
+        Assert.IsFalse(handle.IsHandleDragged, "the scroller and handle decide at the same touch threshold");
+        Send(PointerEventKind.Move, 30, 2);
+        Assert.IsTrue(handle.IsHandleDragged);
+        Send(PointerEventKind.Move, 35, -50);
+        Send(PointerEventKind.Cancel, 35, -50);
+        ui.RunUntilIdle();
+        Assert.AreEqual(0, page.ScrollOffset.Y);
+        CollectionAssert.AreEqual(new[] { DragPhase.Started, DragPhase.Moved, DragPhase.Cancelled }, phases);
+        Assert.IsFalse(handle.IsHandleDragged || handle.IsHandlePressed);
+    }
+
+    [TestMethod]
+    public void AHandleThatOnlyReflectsAnExternalDragLeavesTheDragToItsParent()
+    {
+        var active = new Signal<bool>(false);
+        var handle = MaterialUI.VerticalDragHandle(isDragged: () => active.Value);
+        var group = Stack(handle).Draggable(e => active.Value = e.Phase is DragPhase.Started or DragPhase.Moved,
+            threshold: 4, axis: Orientation.Horizontal);
+        using var ui = UITest.Mount(() => group, new Size(160, 160));
+        Point down = UITest.CenterOf(handle);
+        Point moved = new(down.X + 40, down.Y);
+
+        ui.Window.TouchDown(down);
+        ui.Window.TouchMove(moved);
+        ui.RunUntilIdle();
+        Assert.IsTrue(active.Value, "the caller owns the gesture");
+        Assert.IsTrue(handle.IsHandleDragged);
+        ui.Window.TouchUp(moved);
+        ui.RunUntilIdle();
+        Assert.IsFalse(active.Value || handle.IsHandleDragged);
     }
 
     [TestMethod]
