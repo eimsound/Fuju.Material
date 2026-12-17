@@ -43,7 +43,7 @@ core's popups, menus and text-field frame use Material's presenters when `Materi
 
 | Area | `MaterialUI` factories |
 | --- | --- |
-| Actions | `FilledButton`, `ElevatedButton`, `FilledTonalButton`, `OutlinedButton`, `TextButton`, the `…ToggleButton` forms, `IconButton` and its filled/tonal/outlined forms, `ToggleIconButton`, `Fab`/`SmallFab`/`MediumFab`/`LargeFab`/`ExtendedFab`/`ShapedFab`, `FabMenu`, `ButtonGroup`, `ConnectedButtonGroup`, `SplitButton`, `FloatingToolbar`, `DockedToolbar`, `FlexibleBottomAppBar` |
+| Actions | `FilledButton`, `ElevatedButton`, `FilledTonalButton`, `OutlinedButton`, `TextButton`, the `…ToggleButton` forms, `IconButton` and its filled/tonal/outlined forms, `ToggleIconButton`, `Fab`/`SmallFab`/`MediumFab`/`LargeFab`/`ExtendedFab`/`ShapedFab`, `ToggleFab`, `FabMenu`, `ButtonGroup`, `ConnectedButtonGroup`, `SplitButton`, `FloatingToolbar`, `DockedToolbar`, `FlexibleBottomAppBar` |
 | Selection | `Checkbox`, `RadioButton`, `Switch`, `AssistChip`/`FilterChip`/`InputChip`/`SuggestionChip` and their elevated forms, `SingleChoiceSegmentedButton`, `MultiChoiceSegmentedButton`, `Slider`/`CenteredSlider`/`VerticalSlider`/`RangeSlider`, `ListItem`, `SelectableListItem`, `RadioListItem`, `ListGroup`, `ListHeading` |
 | Text and search | `FilledTextField`, `OutlinedTextField`, `FilledPasswordTextField`, `OutlinedPasswordTextField`, `ExposedDropdownMenu`, `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, `FullScreenSearch` |
 | Navigation and layout | `Scaffold`, `NavigationBar`, `ShortNavigationBar`, `NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `PermanentNavigationDrawer`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, `SmallAppBar`, `MediumAppBar`, `LargeAppBar`, `TwoRowsAppBar`, the flexible and search bars, `BottomAppBar`, `TabRow`, `HorizontalDivider`, `VerticalDivider` |
@@ -56,6 +56,10 @@ page header and example card. Its Badges page
 covers standalone dots and text counts, reactive counts, and logical top-end attachment. Dividers demonstrates full
 and inset horizontal rules plus vertical rules. Lists covers one, two and three-line items, leading/supporting/trailing
 content, continuous and segmented groups, selectable and disabled states, and a scrollable list.
+
+`ToggleFab` is the standalone floating toggle. It reports a checked state and keeps the same focusable
+`Button` throughout the morph. The two icons switch halfway through. Its initial and checked container
+roles determine the icon colours, and the default alignment is the top end in either layout direction.
 
 Pass `MaterialFabMenuSize.Medium` or `MaterialFabMenuSize.Large` after the two icons in `MaterialUI.FabMenu` to
 start with an 80 or 96 px toggle. It shrinks to a 56 px close button as the actions appear.

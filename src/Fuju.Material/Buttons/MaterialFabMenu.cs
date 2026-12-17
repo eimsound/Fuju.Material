@@ -7,7 +7,7 @@ using static Fuju.UI;
 
 namespace Fuju.Material;
 
-/// <summary>The size of a FAB menu's toggle while the menu is closed. Open, every toggle is 56 px and round.</summary>
+/// <summary>The size of a floating toggle while unchecked or its menu closed. When checked it is 56 px and round.</summary>
 /// <remarks>Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.containerSize, containerSizeMedium and containerSizeLarge.</remarks>
 public enum MaterialFabMenuSize
 {

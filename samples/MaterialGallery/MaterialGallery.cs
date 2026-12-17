@@ -43,7 +43,7 @@ sealed partial class Gallery : Component
         new("button-groups", "Button groups", "Actions", "Related actions with either press-driven width or connected corners.", () => Icons.GroupWork, () => new ButtonGroupsPage()),
         new("split-buttons", "Split buttons", "Actions", "A primary action paired with an independently operable trailing action.", () => Icons.ExpandMore, () => new SplitButtonsPage()),
         new("icon-buttons", "Icon buttons", "Actions", "Compact actions and toggles represented by an icon.", () => Icons.TouchApp, () => new IconButtonsPage()),
-        new("fab", "Floating action buttons", "Actions", "Icon and extended buttons for a screen's primary action.", () => Icons.Add, () => new FabPage(), "fab extended"),
+        new("fab", "Floating action buttons", "Actions", "Icon and extended buttons for a screen's primary action.", () => Icons.Add, () => new FabPage(), "fab extended toggle edit"),
         new("fab-menu", "FAB menu", "Actions", "A floating action button that expands into selectable actions.", () => Icons.ExpandMore, () => new FabMenuPage(), "fab menu floating action button"),
         new("menus", "Menus", "Actions", "Classic and Expressive menus with actions, toggles and single-choice groups.", () => Icons.MoreVert, () => new MenusPage(), "menu dropdown popup action separator disabled"),
         new("dialogs", "Dialogs", "Surfaces", "Basic confirmation and full-screen editing dialogs with caller-built actions, modal focus, and dismissal.", () => Icons.Chat, () => DialogsPage.Create(), "dialog modal confirmation full screen escape focus"),

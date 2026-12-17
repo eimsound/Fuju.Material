@@ -1,10 +1,8 @@
-using Fuju.Accessibility;
 using Fuju.Animation;
 using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Styling;
-using Fuju.Theming;
 using static Fuju.UI;
 
 namespace Fuju.Material;
@@ -29,9 +27,7 @@ public sealed class MaterialFabMenuNode : Layout
     private readonly Func<bool> _readExpanded;
     private readonly Action<bool> _changed;
     private readonly Func<Action, Node>[] _items;
-    private readonly VectorPath _openIcon, _closeIcon;
-    private readonly string _name;
-    private readonly float _initialSize, _initialCorner, _initialIcon;
+    private readonly FabToggle _toggle;
     private readonly MenuHost _menu;
     private readonly Signal<int> _itemsVersion = new(0);
     private ItemSlot[]? _slots;
@@ -40,32 +36,15 @@ public sealed class MaterialFabMenuNode : Layout
     private Effect? _staggerEffect, _itemsEffect;
     private float _staggerValue;
     private readonly Scope _bindingScope;
-    private readonly Signal<float> _checked;
-    private Animated<float>? _checkedSpring;
-    private Effect? _checkedEffect;
 
     internal MaterialFabMenuNode(Func<bool> expanded, Action<bool> changed, string name, VectorPath openIcon, VectorPath closeIcon,
         MaterialFabMenuSize toggleSize, Func<Action, Node>[] items)
     {
-        // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.containerSize, containerSizeMedium and
-        // containerSizeLarge (FabInitialSize, FabMediumInitialSize and FabLargeInitialSize: FabBaselineTokens,
-        // FabMediumTokens and FabLargeTokens.ContainerHeight), containerCornerRadius and its Medium and Large forms
-        // (FabInitialCornerRadius 16, FabMediumInitialCornerRadius 20, FabLargeInitialCornerRadius 28), and iconSize and
-        // its forms (FabBaselineTokens.IconSize 24, FabMediumTokens.IconSize 28, FabLargeInitialIconSize 36).
-        (_initialSize, _initialCorner, _initialIcon) = toggleSize switch
-        {
-            MaterialFabMenuSize.Medium => (80f, 20f, 28f),
-            MaterialFabMenuSize.Large => (96f, 28f, 36f),
-            _ => (56f, 16f, 24f),
-        };
         _readExpanded = expanded;
         _expanded = new Signal<bool>(expanded());
         _changed = changed;
-        _name = name;
-        _openIcon = openIcon;
-        _closeIcon = closeIcon;
         _items = items;
-        _checked = new Signal<float>(IsExpanded ? 1 : 0);
+        _toggle = new FabToggle(() => IsExpanded, SetExpanded, name, openIcon, closeIcon, toggleSize, menu: true);
         // Source: FloatingActionButtonMenu.kt, FabMenuPaddingHorizontal.
         this.Padding(new Insets(16, 0, 16, 0));
         _menu = new MenuHost();
@@ -73,7 +52,6 @@ public sealed class MaterialFabMenuNode : Layout
         _staggerValue = IsExpanded ? items.Length : 0;
         if (IsExpanded)
             EnsureItems(shown: true);
-        Toggle = CreateToggle();
         AddChild(Toggle);
         this.OnControlKeyDown(OnKeyDown, first: true);
         WireToggle(Toggle);
@@ -87,14 +65,14 @@ public sealed class MaterialFabMenuNode : Layout
     }
 
     /// <summary>The FAB toggle button: one node for the menu's life, which morphs between its two states.</summary>
-    public Node Toggle { get; }
+    public Node Toggle => _toggle.Button;
     /// <summary>Whether the menu is expanded.</summary>
     public bool IsExpanded => _expanded.Value;
     /// <summary>
     /// Progress of the toggle's morph, zero collapsed and one expanded. It follows a spring, so it passes one
     /// before it settles there.
     /// </summary>
-    public float ExpansionProgress => _checked.Value;
+    public float ExpansionProgress => _toggle.CheckedProgress;
     /// <summary>Requests a state change, which the toggle and the items animate to.</summary>
     public void SetExpanded(bool expanded)
     {
@@ -113,21 +91,11 @@ public sealed class MaterialFabMenuNode : Layout
             return;
         }
         Node? focused = WindowHost?.FocusedNode;
-        bool returnFocus = !expanded && focused is not null && IsWithinThisMenu(focused);
+        bool returnFocus = !expanded && focused is not null && IsAncestorOrSelf(focused);
         _expanded.Value = expanded;
         ObservePresses(expanded);
+        _toggle.Update();
         bool animate = WindowHost is { IsShowing: true } host && !host.Clock.ReducesMotion;
-
-        // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButton: checkedProgress is animateFloatAsState
-        // on MotionSchemeKeyTokens.FastSpatial.
-        float target = expanded ? 1 : 0;
-        if (_checkedSpring is { } spring && animate)
-            _ = spring.AnimateTo(target, MaterialMotion.SpatialFast);
-        else
-        {
-            _checkedSpring?.SnapTo(target);
-            _checked.Value = target;
-        }
 
         if (expanded)
             EnsureItems(shown: false);
@@ -143,7 +111,6 @@ public sealed class MaterialFabMenuNode : Layout
             ApplyStagger(shownTarget, snap: true);
         }
 
-        Toggle.InvalidateSemantics();
         if (returnFocus)
             Toggle.Focus();
     }
@@ -162,7 +129,7 @@ public sealed class MaterialFabMenuNode : Layout
                 slots[i].StartMotion(clock);
         }
         _slots = slots;
-        _column = new ItemColumn(slots, _initialSize);
+        _column = new ItemColumn(slots, _toggle.InitialSize);
         // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItemColumn: clipToBounds, and
         // verticalScroll(enabled = expanded) when the items are taller than the room, so that a menu that is closing
         // no longer scrolls.
@@ -244,7 +211,7 @@ public sealed class MaterialFabMenuNode : Layout
 
         private void DismissOutside(MaterialFabMenuNode menu, Node? hit)
         {
-            if (menu.WindowHost == window && menu.IsEffectivelyVisible && (hit is null || !menu.IsWithinThisMenu(hit)))
+            if (menu.WindowHost == window && menu.IsEffectivelyVisible && !menu.IsAncestorOrSelf(hit))
                 menu.SetExpanded(false);
         }
     }
@@ -253,12 +220,8 @@ public sealed class MaterialFabMenuNode : Layout
     protected override void OnMount()
     {
         ObservePresses(IsExpanded);
+        _toggle.Mount(WindowHost?.Clock);
         AnimationClock? clock = WindowHost?.Clock;
-        Animated<float> spring = Animated.Create(IsExpanded ? 1f : 0f, clock);
-        _checkedSpring = spring;
-        _checked.Value = spring.Value;
-        _checkedEffect = Effect.Start(() => _checked.Value = spring.Value);
-
         if (IsExpanded)
             EnsureItems(shown: true);
         Animated<float> stagger = Animated.Create(IsExpanded ? _items.Length : 0f, clock);
@@ -285,11 +248,7 @@ public sealed class MaterialFabMenuNode : Layout
     protected override void OnUnmount()
     {
         ObservePresses(false);
-        _checkedEffect?.Dispose();
-        _checkedEffect = null;
-        _checkedSpring?.Stop();
-        _checkedSpring = null;
-        _checked.Value = IsExpanded ? 1 : 0;
+        _toggle.Unmount();
         _staggerEffect?.Dispose();
         _staggerEffect = null;
         _itemsEffect?.Dispose();
@@ -309,80 +268,6 @@ public sealed class MaterialFabMenuNode : Layout
         Toggle.Focus();
     }
 
-    /// <summary>The size of the open toggle, whatever size it has closed.</summary>
-    // Source: FloatingActionButtonMenu.kt, FabFinalSize (FabMenuBaselineTokens.CloseButtonContainerHeight).
-    internal const float FinalToggleSize = 56;
-
-    // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.containerSize: lerp(initialSize, FabFinalSize).
-    private float ToggleSide(float progress) => MathF.Max(0, MaterialMath.Lerp(_initialSize, FinalToggleSize, progress));
-
-    // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.containerCornerRadius: lerp(the initial
-    // radius, FabFinalCornerRadius), which is FabFinalSize / 2.
-    private float ToggleCorner(float progress) => MaterialMath.Lerp(_initialCorner, FinalToggleSize / 2, progress);
-
-    // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.iconSize: lerp(the initial icon size,
-    // FabFinalIconSize), which is FabMenuBaselineTokens.CloseButtonIconSize, 20.
-    private float ToggleIconSize(float progress) => MaterialMath.Lerp(_initialIcon, 20, progress);
-
-    private Node CreateToggle()
-    {
-        // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButton: the container is laid out at
-        // containerSize(checkedProgress) on both axes.
-        Node content = Canvas(PaintToggle).Width(() => ToggleSide(_checked.Value)).Height(() => ToggleSide(_checked.Value));
-        // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButton: the indication is ripple(radius, focusRingShape)
-        // with no colour, which is the content colour around the button and not the icon's animated tint; its
-        // container clips it to the animated shape. The radius is fabRippleRadius, half the diagonal of the closed size.
-        var ripple = new MaterialRipple(MaterialColors.OnSurface)
-        {
-            Shape = () => new CornerRadii(ToggleCorner(_checked.Value)),
-            ContentColorSource = static () => default,
-            Radius = MathF.Sqrt(2) * _initialSize / 2,
-        };
-        Node toggle = ripple.Wrap(content)
-            .Style(MaterialFabMenuStyles.Toggle)
-            .CornerRadius(() => new CornerRadii(ToggleCorner(_checked.Value)))
-            .AccessibleName(_name).Clickable(ToggleState);
-        toggle.ClipsContent = true;
-        // Ours: Compose's toggleable gives the button a checked state; a button that opens a menu is described here
-        // as one, with its expanded state.
-        toggle.Semantics(s => s.Role(SemanticRole.Button).Actions(SemanticActions.Click)
-            .Expanded(IsExpanded).HasPopup(PopupKind.Menu));
-        return toggle;
-    }
-
-    private void PaintToggle(CanvasContext canvas)
-    {
-        float progress = _checked.Value;
-        // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.containerColor (primaryContainer to
-        // primary), containerCornerRadius and iconColor (onPrimaryContainer to onPrimary), each lerp(Color, Color,
-        // progress): ui-graphics' Color.kt mixes in Oklab and holds the fraction between 0 and 1, so the colours stay at
-        // their ends while the spring is past them.
-        Color container = MaterialOklab.Lerp(canvas.Resolve(MaterialColors.PrimaryContainer), canvas.Resolve(MaterialColors.Primary), progress);
-        Color tint = MaterialOklab.Lerp(canvas.Resolve(MaterialColors.OnPrimaryContainer), canvas.Resolve(MaterialColors.OnPrimary), progress);
-        Size size = canvas.Size;
-        canvas.FillRoundedRect(new Rect(0, 0, size.Width, size.Height), new CornerRadii(ToggleCorner(progress)), container);
-
-        // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButton's content: "typically an Icon that switches
-        // from an Add to a Close sign at 50% checked progress". The button itself takes any content.
-        VectorPath icon = progress > 0.5f ? _closeIcon : _openIcon;
-        Rect box = icon.ViewBox;
-        if (box.Width <= 0 || box.Height <= 0)
-            return;
-        // Source: FloatingActionButtonMenu.kt, ToggleFloatingActionButtonDefaults.animateIcon: the icon is measured
-        // at the animated size, and the button centres it.
-        float side = MathF.Max(0, ToggleIconSize(progress));
-        float scale = side / MathF.Max(box.Width, box.Height);
-        var origin = new Point((size.Width - box.Width * scale) / 2 - box.X * scale,
-            (size.Height - box.Height * scale) / 2 - box.Y * scale);
-        canvas.FillPath(icon, tint, origin, scale);
-    }
-
-    private void ToggleState()
-    {
-        SetExpanded(!IsExpanded);
-        Toggle.Focus();
-    }
-
     private void WireToggle(Node toggle)
     {
         toggle.OnControlKeyDown(OnKeyDown, first: true);
@@ -391,18 +276,8 @@ public sealed class MaterialFabMenuNode : Layout
 
     private void OnToggleFocusChanged(bool focused)
     {
-        if (!focused && IsExpanded && !(WindowHost?.FocusedNode is { } next && IsWithinThisMenu(next)))
+        if (!focused && IsExpanded && !IsAncestorOrSelf(WindowHost?.FocusedNode))
             SetExpanded(false);
-    }
-
-    private bool IsWithinThisMenu(Node node)
-    {
-        for (Node? current = node; current is not null; current = current.Parent)
-            if (ReferenceEquals(current, this))
-            {
-                return true;
-            }
-        return false;
     }
 
     private void OnKeyDown(KeyEventArgs e)
@@ -453,7 +328,7 @@ public sealed class MaterialFabMenuNode : Layout
         // contentAlignment = TopEnd, around the container, which is laid out at containerSize(checkedProgress); a
         // medium or large toggle so shrinks towards its top end corner as it opens. A toggle the caller has hidden
         // leaves that room, as the Box of a fixed size does.
-        float box = _initialSize;
+        float box = _toggle.InitialSize;
         Size toggle = toggleIndex >= 0
             ? children[toggleIndex].Measure(new Constraints(0, float.PositiveInfinity, 0, float.PositiveInfinity))
             : default;

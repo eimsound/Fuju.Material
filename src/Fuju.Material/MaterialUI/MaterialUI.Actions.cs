@@ -552,6 +552,25 @@ public static partial class MaterialUI
         MaterialFab.ColorPreset preset = MaterialFab.ColorPreset.Primary) =>
         MaterialFab.Shaped(name, icon, onClick, shape, side, iconSide, preset);
 
+    /// <summary>
+    /// A floating toggle. The getter supplies the checked state. Activation requests a change through the callback.
+    /// The two icons switch halfway through the morph and take their colours from the container roles.
+    /// The button keeps its unchecked space and shrinks towards the top end by default.
+    /// </summary>
+    public static MaterialToggleFabNode ToggleFab(
+        Func<bool> isChecked,
+        Action<bool> onCheckedChange,
+        string name,
+        VectorPath icon,
+        VectorPath checkedIcon,
+        MaterialFabMenuSize size = MaterialFabMenuSize.Standard,
+        ColorToken? containerColor = null,
+        ColorToken? checkedContainerColor = null,
+        Align horizontalAlignment = Align.End,
+        Align verticalAlignment = Align.Start) =>
+        new(isChecked, onCheckedChange, name, icon, checkedIcon, size, containerColor,
+            checkedContainerColor, horizontalAlignment, verticalAlignment);
+
     /// <summary>Creates a caller-controlled FAB menu bound to a tracked expanded-state getter.</summary>
     /// <param name="expanded">A getter that reads reactive Fuju state. External changes update the menu without invoking <paramref name="onExpandedChange"/>.</param>
     /// <param name="onExpandedChange">Receives changes from the toggle, selection, Escape and outside dismissal; write the reactive state read by <paramref name="expanded"/>.</param>

@@ -508,6 +508,63 @@ public sealed class MaterialFabTests
     }
 
     [TestMethod]
+    public void StandaloneToggleFabKeepsOneAccessibleButtonAndRespondsToExternalChanges()
+    {
+        var selected = new Signal<bool>(false);
+        int calls = 0;
+        var fab = MaterialUI.ToggleFab(() => selected.Value, value => { calls++; selected.Value = value; },
+            "Edit", Glyphs.Add, Glyphs.Close, MaterialFabMenuSize.Large);
+        using var ui = UITest.Mount(() => Column(fab).AlignItems(Align.Start).Theme(MaterialTheme.Light), new Size(240, 180));
+        AccessibleElement button = ui.FindAccessible(SemanticRole.Button, "Edit");
+        Assert.AreEqual(false, button.Toggled);
+        Assert.IsNull(button.Expanded);
+        Assert.AreEqual(96, button.Bounds.Width);
+        ui.PerformAccessibilityAction(button, SemanticAction.Click);
+        Assert.IsTrue(selected.Value);
+        Assert.AreEqual(1, calls);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        Assert.IsTrue(fab.CheckedProgress is > 0 and < 1);
+        ui.RunAnimations();
+        AccessibleElement active = ui.FindAccessible(SemanticRole.Button, "Edit");
+        Assert.AreSame(button.Node, active.Node);
+        Assert.AreEqual(true, active.Toggled);
+        Assert.AreEqual(96, UITest.BoundsOf(fab).Width);
+        Assert.AreEqual(56, active.Bounds.Width);
+        Assert.AreEqual(UITest.BoundsOf(fab).Right, active.Bounds.Right);
+        Assert.AreEqual(UITest.BoundsOf(fab).Top, active.Bounds.Top);
+        selected.Value = false;
+        ui.RunAnimations();
+        Assert.AreEqual(1, calls);
+        Assert.AreEqual(96, UITest.BoundsOf(fab.Button).Width);
+        Assert.IsTrue(ui.Focus(fab.Button));
+        Assert.IsTrue(ui.Press(Key.Space));
+        Assert.IsTrue(selected.Value);
+        Assert.AreEqual(2, calls);
+    }
+
+    [TestMethod]
+    public void ToggleFabMirrorsItsPivotAndUsesThePairedPaletteWithoutMotion()
+    {
+        AppTheme.ReducesMotion = true;
+        var selected = new Signal<bool>(true);
+        var fab = MaterialUI.ToggleFab(() => selected.Value, value => selected.Value = value, "Pin",
+            Glyphs.Add, Glyphs.Close, MaterialFabMenuSize.Medium, checkedContainerColor: MaterialColors.Tertiary,
+            horizontalAlignment: Align.Start, verticalAlignment: Align.End);
+        using var ui = UITest.Mount(() => Column(fab).AlignItems(Align.Start).Direction(LayoutDirection.RightToLeft)
+            .Theme(MaterialTheme.Light), new Size(240, 160));
+        Rect slot = UITest.BoundsOf(fab), button = UITest.BoundsOf(fab.Button);
+        Assert.AreEqual(80, slot.Width);
+        Assert.AreEqual(56, button.Width);
+        Assert.AreEqual(slot.Right, button.Right);
+        Assert.AreEqual(slot.Bottom, button.Bottom);
+        Pixel fill = ui.Capture()[(int)button.Left + 12, (int)button.Top + 28];
+        Assert.IsTrue(Pixel.Distance(fill, Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Tertiary))) < 3);
+        ui.Click(fab.Button);
+        Assert.AreEqual(0, fab.CheckedProgress);
+        Assert.AreEqual(80, UITest.BoundsOf(fab.Button).Width);
+    }
+
+    [TestMethod]
     public void LargerFabMenuTogglesKeepTheirClosedBoxAndShrinkToItsTopEnd()
     {
         AppTheme.ReducesMotion = true;
