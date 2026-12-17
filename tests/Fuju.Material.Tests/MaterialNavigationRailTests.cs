@@ -746,6 +746,51 @@ public sealed class MaterialNavigationRailTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void FlickingAModalRailUsesTheLogicalEdgeWithoutStealingVerticalDrags(bool mirrored)
+    {
+        var entries = Enumerable.Range(1, 20).Select(i => MaterialNavigationRailEntry.Destination($"Page {i}")).ToArray();
+        MaterialModalNavigationRailSession? session = null;
+        Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session = MaterialUI.ModalNavigationRail(
+            WindowHost.Current!, () => 0, _ => { }, entries));
+        using var ui = UITest.Mount(() => trigger, new Size(500, 360));
+        ui.Host.Direction = mirrored ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight;
+        ui.Click(trigger);
+        ui.RunAnimations();
+        var panel = ui.FindByTestId("material-modal-navigation-rail-panel");
+        var list = ui.Within(panel).FindAll<ScrollViewNode>().Single();
+        var start = UITest.CenterOf(list);
+        ui.Window.TouchDown(start);
+        ui.Window.TouchMove(start.Offset(0, -64));
+        ui.Window.TouchUp(start.Offset(0, -64));
+        ui.RunAnimations();
+        Assert.AreEqual(64f, list.ScrollOffset.Y, .5f);
+        Assert.IsTrue(session!.IsOpen);
+
+        int sign = mirrored ? 1 : -1;
+        void Flick(bool cancel)
+        {
+            ui.Window.TouchDown(start);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.Window.TouchMove(start.Offset(sign * 12, 0));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            var end = start.Offset(sign * 32, 0);
+            ui.Window.TouchMove(end);
+            if (cancel)
+                ui.Window.TouchCancel(end);
+            else
+                ui.Window.TouchUp(end);
+            ui.RunAnimations();
+        }
+        Flick(cancel: true);
+        Assert.IsTrue(session.IsOpen);
+        Flick(cancel: false);
+        Assert.IsFalse(session.IsOpen, "a short fling towards the leading edge closes the rail");
+        Assert.IsFalse(panel.IsMounted);
+    }
+
+    [TestMethod]
     public void DraggingTheModalRailSettlesItOnTheNearerAnchorInBothDirections()
     {
         AppTheme.ReducesMotion = false;

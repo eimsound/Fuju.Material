@@ -12,9 +12,8 @@ namespace Fuju.Material;
 /// <remarks>
 /// Source: WideNavigationRail.kt, ModalWideNavigationRail and ModalWideNavigationRailContent: one Surface in the modal
 /// container colour and shape slides in from the start edge over a scrim described as "Close rail"; a drag on the rail
-/// moves it and a release sends it to the nearer anchor (positionalThreshold, half the distance) on the state's
-/// DefaultSpatial spec; the scrim fades on DefaultEffects. Ours: the reference also settles by release velocity, which
-/// Fuju's drag does not report.
+/// moves it. A horizontal flick at 125 logical pixels per second or faster settles in its direction.
+/// Slower drags return to the nearer anchor. The rail moves on DefaultSpatial and the scrim fades on DefaultEffects.
 /// </remarks>
 public sealed class MaterialModalNavigationRailSession : IDisposable
 {
@@ -135,9 +134,11 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
         }
 
         _dragging = false;
-        // Source: ModalWideNavigationRailContent, AnchoredDraggableDefaults.flingBehavior(positionalThreshold =
-        // { distance -> distance * 0.5f }): the nearer anchor; a cancelled drag stays open.
-        if (e.Phase == DragPhase.Ended && _overlay.Progress.Value < 0.5f)
+        // Source: WideNavigationRail.kt, ModalWideNavigationRailContent uses half the distance.
+        // AnchoredDraggable.kt, computeTarget uses the fling direction above the velocity threshold.
+        float velocity = _overlay.IsRightToLeft ? -e.Velocity.X : e.Velocity.X;
+        bool close = MathF.Abs(velocity) >= MaterialFling.AnchorVelocity ? velocity < 0 : _overlay.Progress.Value < .5f;
+        if (e.Phase == DragPhase.Ended && close)
             Close();
         else
             Open();
@@ -169,7 +170,7 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
         session = new MaterialModalNavigationRailSession(host, overlay);
         // Source: anchoredDraggable(enabled = gesturesEnabled) on the rail's Surface; gestures are enabled for the form
         // that hides when collapsed.
-        rail.Draggable(session.OnDrag, MaterialNavigationDrawerStyles.DragSlop);
+        rail.Draggable(session.OnDrag, MaterialNavigationDrawerStyles.DragSlop, axis: Orientation.Horizontal);
         MaterialOverlay.Show(host, overlay);
         session.Open();
         // Ours: focus goes to the selected destination, as an opened drawer's does.

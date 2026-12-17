@@ -359,6 +359,12 @@ that direction. Slower drags use a threshold of 56 logical pixels. A release at 
 stop. If every event has the same timestamp, the last drag direction and distance decide. The
 settling spring starts at rest.
 
+Carousels follow a touch or pen drag until release. The position decides a slow release. A flick of
+at least 400 logical pixels per second advances one card with `SingleAdvance`. With `MultiBrowse`,
+the projected fling distance determines how many pages to coast through before the last snap. The
+snap spring starts at rest. Trackpad momentum supplies the direction for a single advance. Wheel
+and keyboard scrolling settle after a pause of 120 ms. `None` leaves the content free to coast.
+
 The visual scrollbar is a separate drawing layer over a Fuju scroller. It leaves the scroller's own
 bar settings alone. When the track is just long enough to fit the minimum thumb, the minimum takes
 precedence over the fractional cap. Reduced motion keeps the idle delay and omits the fade.
@@ -366,6 +372,10 @@ precedence over the fractional cap. Reduced motion keeps the idle delay and omit
 Modal and dismissible navigation drawers use Fuju's horizontal drag with 8 logical pixels of slop.
 Vertical drags scroll the page or the destinations. Long drawers show a fading position cue. A release at 400 logical pixels per second or
 faster follows the flick, including in right-to-left layouts. A slower drag settles at the nearer edge.
+
+On a standalone modal navigation rail, a horizontal flick at 125 logical pixels per second or
+faster settles towards that edge. A slower release settles at the nearer edge. A cancelled drag
+keeps the rail open and vertical scrolling stays with the destinations.
 
 A swipe-to-dismiss row follows horizontal drags. The release uses Fuju's pointer velocity over the last
 150 ms. A row released at rest goes to the nearest anchor. When all events have the same timestamp, the
