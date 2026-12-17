@@ -34,6 +34,7 @@ public sealed class MaterialBottomSheetState
     private bool _dragging;
     private float _dragAt;
     private int _dragDirection;
+    private TimeSpan _dragStart;
     private float _partialAt = float.NaN;
     private float _expandedAt = float.NaN;
     private bool _anchored;
@@ -227,7 +228,7 @@ public sealed class MaterialBottomSheetState
     internal bool CanDragBy(float opening) => opening > 0 ? !FullyOpen : opening < 0 && Visible > MinAnchor;
 
     /// <summary>Takes hold of the sheet where it is.</summary>
-    internal void BeginDrag()
+    internal void BeginDrag(TimeSpan? timestamp = null)
     {
         float at = Visible;
         _generation++;
@@ -235,6 +236,7 @@ public sealed class MaterialBottomSheetState
         _dragging = true;
         _dragAt = at;
         _dragDirection = 0;
+        _dragStart = timestamp ?? _clock?.Now ?? default;
         ValueChanged?.Invoke();
     }
 
@@ -261,11 +263,15 @@ public sealed class MaterialBottomSheetState
     /// <summary>Lets go of the sheet at a velocity positive towards the open side.</summary>
     // Source: BottomSheet.kt, BottomSheetImpl: AnchoredDraggableDefaults.flingBehavior(animationSpec = spatialFlingSpec),
     // which is defaultSpatialSpec.
-    internal void EndDrag(float velocity)
+    internal void EndDrag(float velocity, TimeSpan? timestamp = null)
     {
         if (!_dragging)
             return;
-        AnimateTo(ComputeTarget(_dragAt, velocity), MaterialMotion.SpatialDefault);
+        // Ours: as for swipe-to-dismiss, a drag contained in one timestamp has no speed
+        // estimate. Its last movement can still clear the positional threshold.
+        TimeSpan now = timestamp ?? _clock?.Now ?? default;
+        int direction = velocity == 0 && now == _dragStart ? _dragDirection : MathF.Sign(velocity);
+        AnimateTo(ComputeTarget(_dragAt, velocity, direction), MaterialMotion.SpatialDefault);
     }
 
     /// <summary>Ends a drag that was cancelled: the sheet settles on the nearest anchor.</summary>
@@ -392,16 +398,13 @@ public sealed class MaterialBottomSheetState
 
     // Source: AnchoredDraggable.kt, computeTarget. A fling goes to the next anchor in its direction.
     // Slower movement must clear the positional threshold measured from the anchor behind it.
-    private MaterialSheetValue ComputeTarget(float at, float velocity)
+    private MaterialSheetValue ComputeTarget(float at, float velocity, int direction)
     {
-        if (MathF.Abs(velocity) >= VelocityThreshold)
-            return NearestToward(at, velocity > 0);
-        // Ours: a slow pan can report zero velocity. Keep its last direction so a deliberate
-        // pull past the threshold still steps the sheet, even when the anchors are far apart.
-        int direction = velocity == 0 ? _dragDirection : MathF.Sign(velocity);
         if (direction == 0)
             return Nearest(at);
         bool opening = direction > 0;
+        if (MathF.Abs(velocity) >= VelocityThreshold)
+            return NearestToward(at, opening);
         MaterialSheetValue behind = NearestToward(at, !opening);
         return MathF.Abs(at - AnchorOf(behind)) >= PositionalThreshold ? NearestToward(at, opening) : behind;
     }

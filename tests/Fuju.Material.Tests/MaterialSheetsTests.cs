@@ -544,6 +544,30 @@ public sealed class MaterialSheetsTests
     }
 
     [TestMethod]
+    public void APressHeldAtRestUsesTheNearestStopEvenPastThePositionalThreshold()
+    {
+        (UITest ui, Func<MaterialSheetSession> sheet) = OpenTallModalSheet();
+        using var _ = ui;
+        // Source: AnchoredDraggable.kt, computeTarget picks the closest anchor at zero velocity.
+        var start = new Point(240, 510);
+        ui.Window.TouchDown(start);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(24));
+        ui.Window.TouchMove(start.Offset(0, -80));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(350));
+        ui.Window.TouchUp(start.Offset(0, -80));
+        ui.RunAnimations();
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, sheet().CurrentValue);
+
+        ui.Window.Down(start);
+        ui.Window.Move(start.Offset(0, 80));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(350));
+        ui.Window.Up(start.Offset(0, 80));
+        ui.RunAnimations();
+        Assert.IsTrue(sheet().IsOpen, "a stop before lifting the mouse must not dismiss the sheet");
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, sheet().CurrentValue);
+    }
+
+    [TestMethod]
     public void TheSheetAndItsListShareTheMoveThatCrossesEachEdge()
     {
         (UITest ui, Func<MaterialSheetSession> sheet) = OpenTallModalSheet();

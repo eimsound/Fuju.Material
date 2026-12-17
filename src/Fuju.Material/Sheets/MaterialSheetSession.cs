@@ -317,11 +317,11 @@ public sealed class MaterialSheetSession : IDisposable
         surface.Draggable(e =>
         {
             if (e.Phase == DragPhase.Started)
-                state.BeginDrag();
+                state.BeginDrag(e.Timestamp);
             if (e.Phase != DragPhase.Cancelled)
                 state.DragBy(Opening(e.Delta));
             if (e.Phase == DragPhase.Ended)
-                state.EndDrag(Opening(e.Velocity));
+                state.EndDrag(Opening(e.Velocity), e.Timestamp);
             else if (e.Phase == DragPhase.Cancelled)
                 state.CancelDrag();
         }, threshold: Slop, axis: edge == SheetEdge.Bottom ? Orientation.Vertical : Orientation.Horizontal);

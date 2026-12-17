@@ -355,8 +355,9 @@ request a refresh.
 
 Standard and modal bottom sheets open before their contents scroll. Dragging back past the first item
 moves the sheet down. A release at 125 logical pixels per second or faster selects the next stop in
-that direction. Slower drags use a 56 pixel threshold. When Fuju reports zero velocity we keep the
-last drag direction for that threshold. The settling spring starts at rest.
+that direction. Slower drags use a threshold of 56 logical pixels. A release at rest picks the nearest
+stop. If every event has the same timestamp, the last drag direction and distance decide. The
+settling spring starts at rest.
 
 The visual scrollbar is a separate drawing layer over a Fuju scroller. It leaves the scroller's own
 bar settings alone. When the track is just long enough to fit the minimum thumb, the minimum takes
