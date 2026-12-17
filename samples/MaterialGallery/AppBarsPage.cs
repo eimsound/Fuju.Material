@@ -9,8 +9,14 @@ namespace MaterialGallery;
 sealed partial class AppBarsPage : Component
 {
     [State] private partial int Saves { get; set; }
+    [State] private partial int Folder { get; set; }
     [State] private partial string Query { get; set; } = "";
     private static readonly string[] Messages = ["Meeting notes", "Design review", "Release schedule", "Monthly report"];
+
+    private static ScrollViewNode MailList(bool archived, params string[] subjects) =>
+        ScrollView(Column(subjects.Select(subject => MaterialUI.ListItem(Text(subject),
+                leading: Icon(archived ? Icons.Archive : Icons.Mail).Width(24).Height(24)))
+            .ToArray()).AlignItems(Align.Stretch));
 
     private Node Matches(MaterialSearchBarState state)
     {
@@ -28,6 +34,10 @@ sealed partial class AppBarsPage : Component
     {
         var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
         var pinned = MaterialAppBarScrollBehavior.Pinned();
+        var inbox = pinned.Bind(MailList(false,
+            [.. Messages, "Workshop invitation", "New illustrations", "Team lunch", "Studio visit"])).TestId("mail-inbox");
+        var archive = MailList(true, "Spring planning", "Travel receipts", "March newsletter", "Team directory",
+            "Project handover", "January minutes", "Year in review").TestId("mail-archive");
         var enterAlways = MaterialAppBarScrollBehavior.EnterAlways();
         var large = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
         var search = MaterialAppBarScrollBehavior.Pinned();
@@ -57,11 +67,19 @@ sealed partial class AppBarsPage : Component
                         subtitle: Text("Scroll the list to collapse the bar."), scrollBehavior: behavior),
                     behavior.Bind(ScrollView(Rows("Collection"))).Height(180))
                     .AlignItems(Align.Stretch)),
-            Example("Pinned: the container takes the scrolled colour",
-                Column(MaterialUI.SmallAppBar(Text("Inbox"), subtitle: Text("Pinned"),
-                        navigation: MaterialUI.IconButton("Back", Icons.ArrowBack, () => { }), scrollBehavior: pinned),
-                    pinned.Bind(ScrollView(Rows("Message"))).Height(180))
-                    .AlignItems(Align.Stretch)),
+            Example("One pinned app bar, two folders",
+                Column(
+                    MaterialUI.SmallAppBar(Text("Team mail"), scrollBehavior: pinned),
+                    MaterialUI.TabRow(() => Folder, index =>
+                    {
+                        Folder = index;
+                        pinned.Bind(index == 0 ? inbox : archive);
+                    }, [new("Inbox"), new("Archive")], accessibleName: "Mail folders").TestId("mail-tabs"),
+                    Stack(inbox.Visible(() => Folder == 0), archive.Visible(() => Folder == 1))
+                        .Height(224).AlignItems(Align.Stretch))
+                    .AlignItems(Align.Stretch).Background(MaterialColors.Surface)
+                    .CornerRadius(MaterialCorners.Large).Clip().TestId("mail-panel"),
+                "Scroll the inbox, switch to Archive, then return. The bar changes colour as you scroll. Each folder keeps its place."),
             Example("Enter always: the bar leaves with the scroll and returns as soon as it turns",
                 Column(MaterialUI.SmallAppBar(Text("Inbox"),
                         navigation: MaterialUI.IconButton("Back", Icons.ArrowBack, () => { }), scrollBehavior: enterAlways),

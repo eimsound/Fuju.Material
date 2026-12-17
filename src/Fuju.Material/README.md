@@ -160,6 +160,10 @@ The [build history example](https://github.com/eimsound/Fuju.Material/blob/main/
 adds a refresh action and a virtual list. A bottom bar or floating toolbar can bind to the same
 scroller to follow the distance the content actually travels.
 
+When two tabs share a top bar, call `Bind` with the selected tab's scroller in the tab change
+handler. The [mail folders example](https://github.com/eimsound/Fuju.Material/blob/main/samples/MaterialGallery/AppBarsPage.cs)
+keeps both lists mounted so each one remembers its position.
+
 ## Scrollbars
 
 To show a position cue over a scroll view or a virtual list, put the bar after the scroller in a
