@@ -124,7 +124,13 @@ public sealed class MaterialTextFieldTests
         Image focused = ui.Capture();
         AssertPixel(primary, focused[(int)(bounds.X + 220), (int)(bounds.Bottom - 1)], "the focused indicator");
         AssertPixel(primary, focused[(int)(bounds.X + 220), (int)(bounds.Bottom - 2)], "the focused indicator is 2 px");
-        Assert.IsTrue(HasQuad(ui, MaterialTheme.Light.Get(MaterialColors.OnSurface), static q => q.Bounds.Width <= 1.5f && q.Bounds.Height > 4), "the core caret keeps the input foreground role");
+        // Source: FilledTextFieldTokens.kt, CaretColor (Primary) and ErrorFocusCaretColor (Error).
+        Assert.IsTrue(HasQuad(ui, primary, static q => q.Bounds.Width <= 1.5f && q.Bounds.Height > 4), "the caret is drawn in primary");
+        field.ErrorText = "Required";
+        ui.RunUntilIdle();
+        Assert.IsTrue(HasQuad(ui, MaterialTheme.Light.Get(MaterialColors.Error), static q => q.Bounds.Width <= 1.5f && q.Bounds.Height > 4), "and in error while the field is invalid");
+        field.ErrorText = "";
+        ui.RunUntilIdle();
         Assert.IsTrue(HasGlyph(ui, labelBounds, primary), "the focused label is drawn in primary");
     }
 
@@ -237,20 +243,31 @@ public sealed class MaterialTextFieldTests
     }
 
     [TestMethod]
-    public void SelectionUsesTheMaterialSelectionRoleAndThePlaceholderWaitsForTheFloatedLabel()
+    public void SelectionUsesTheMaterialSelectionRoleAndThePlaceholderFadesWithTheInputPhase()
     {
         MaterialTextFieldNode field = null!;
-        using UITest ui = Show(field = MaterialUI.FilledTextField().Label("Name").Placeholder("Your name"));
+        Node other = MaterialUI.TextButton("Other", static () => { });
+        using UITest ui = Show(Column(field = MaterialUI.FilledTextField().Label("Name").Placeholder("Your name"), other),
+            new Size(400, 300));
         Assert.AreEqual("Your name", field.PlaceholderText);
-        Assert.AreEqual("", field.Editor.PlaceholderText, "the resting label leaves no room for the placeholder");
+        Assert.AreEqual(0f, field.Editor.PlaceholderOpacity, "the resting label leaves no room for the placeholder");
+        Assert.AreEqual("", field.Editor.PlaceholderText, "a hidden placeholder is not announced");
 
+        // Source: internal/TextFieldImpl.kt, placeholderOpacity: UnfocusedEmpty to Focused on SlowEffects,
+        // Focused to UnfocusedEmpty on FastEffects. The placeholder shows while its opacity is above zero.
         ui.Click(field);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        float fadedIn = field.Editor.PlaceholderOpacity;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        float fading = field.Editor.PlaceholderOpacity;
+        Assert.IsTrue(fading is > 0 and < 1, $"focusing fades the placeholder in ({fading})");
+        Assert.AreEqual("Your name", field.Editor.PlaceholderText);
         ui.RunAnimations();
+        Assert.AreEqual(1f, field.Editor.PlaceholderOpacity);
         Color placeholder = MaterialTheme.Light.Get(MaterialColors.OnSurfaceVariant);
         Assert.IsTrue(HasGlyph(ui, UITest.BoundsOf(field.Editor), placeholder), "the placeholder is drawn in the Material placeholder role");
         ui.Type("abc");
         Assert.AreEqual("abc", field.Editor.Text);
-        Assert.AreEqual("Your name", field.Editor.PlaceholderText, "a focused field floats the label and shows the placeholder");
 
         ui.PressShortcut(Key.FromCodePoint('A'));
         ui.RunUntilIdle();
@@ -259,7 +276,31 @@ public sealed class MaterialTextFieldTests
 
         field.Editor.Text = "";
         ui.RunUntilIdle();
-        Assert.AreEqual("Your name", field.Editor.PlaceholderText, "the focused label stays floated, so the placeholder has room");
+        Assert.AreEqual(1f, field.Editor.PlaceholderOpacity, "the focused label stays floated, so the placeholder stays");
+
+        Assert.IsTrue(ui.Focus(other));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        float leaving = field.Editor.PlaceholderOpacity;
+        ui.RunAnimations();
+        Assert.AreEqual(0f, field.Editor.PlaceholderOpacity, "an empty field that loses focus hides it again");
+        Assert.AreEqual("", field.Editor.PlaceholderText);
+        Assert.IsGreaterThan(fadedIn, 1 - leaving, $"and the fade out ({1 - leaving}) is quicker than the fade in ({fadedIn})");
+    }
+
+    [TestMethod]
+    public void APlaceholderUnderALabelThatNeverExpandsShowsAtOnce()
+    {
+        MaterialTextFieldNode above = null!;
+        Node other = MaterialUI.TextButton("Other", static () => { });
+        using UITest ui = Show(Column(above = MaterialUI.OutlinedTextField().Label("Name").LabelAbove().Placeholder("Your name"), other),
+            new Size(400, 300));
+        Assert.AreEqual(1f, above.Editor.PlaceholderOpacity, "an unfocused empty field with no expanded label shows it");
+        Assert.AreEqual("Your name", above.Editor.PlaceholderText);
+        ui.Click(above);
+        ui.Type("x");
+        Assert.IsTrue(ui.Focus(other));
+        ui.RunAnimations();
+        Assert.AreEqual(0f, above.Editor.PlaceholderOpacity, "an unfocused field holding text hides it");
     }
 
     [TestMethod]
@@ -595,13 +636,14 @@ public sealed class MaterialTextFieldTests
     }
 
     [TestMethod]
-    public void TheEditorWaitsForAnInsideLabelToMoveBeforeDrawingThePlaceholder()
+    public void ThePlaceholderStartsTransparentWhileAnInsideLabelLeavesTheInputRow()
     {
         MaterialTextFieldNode field = MaterialUI.OutlinedTextField().Label("Enter a destination").Placeholder("Berlin");
         using UITest ui = Show(field);
         Assert.IsTrue(ui.Focus(field.Editor));
-        Assert.AreEqual("", field.Editor.PlaceholderText, "the label still occupies the input row on the first frame");
+        Assert.AreEqual(0f, field.Editor.PlaceholderOpacity, "the label still occupies the input row on the first frame");
         ui.RunAnimations();
+        Assert.AreEqual(1f, field.Editor.PlaceholderOpacity);
         Assert.AreEqual("Berlin", field.Editor.PlaceholderText);
     }
 
@@ -1090,6 +1132,24 @@ public sealed class MaterialTextFieldTests
                 shown.Add(value);
         Assert.IsTrue(shown.Contains(new string('\u25CF', 6)), "the password is drawn as bullets");
         Assert.IsFalse(shown.Contains("secret"), "and the letters appear nowhere in the tree");
+
+        // Source: SecureTextField.kt, textObfuscationMode defaults to TextObfuscationMode.System.
+        Assert.AreEqual(PasswordMasking.System, field.Editor.PasswordMasking, "typed characters are masked as the system's own fields do");
+        field.Editor.IsPasswordRevealed = true;
+        ui.RunUntilIdle();
+        Assert.IsTrue(DrawnValues(ui).Contains("secret"), "a visibility toggle of the application's own can show the text");
+        field.Editor.IsPasswordRevealed = false;
+        ui.RunUntilIdle();
+        Assert.IsFalse(DrawnValues(ui).Contains("secret"));
+    }
+
+    private static List<string> DrawnValues(UITest ui)
+    {
+        var shown = new List<string>();
+        foreach (AccessibleElement element in ui.Accessibility.DescendantsAndSelf())
+            if (element.Value is { Length: > 0 } value)
+                shown.Add(value);
+        return shown;
     }
 
     [TestMethod]

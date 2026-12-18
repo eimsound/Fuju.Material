@@ -136,7 +136,6 @@ public sealed partial class MaterialTextFieldNode
         }
 
         float editorY = _editor.IsMultiline ? 0 : MathF.Max(0, (fieldHeight - editorSize.Height) / 2);
-        bool labelClear = true;
         if (labelAbove)
         {
             Place(children, _label, MaterialTextFieldTokens.AboveLabelInset, 0);
@@ -156,15 +155,6 @@ public sealed partial class MaterialTextFieldNode
             float floatedX = Variant == MaterialTextFieldVariant.Outlined ? MaterialTextFieldTokens.HorizontalPadding : baseStart;
             float labelY = MaterialMath.Lerp(restingY, floatedY, progress);
             Place(children, _label, MaterialMath.Lerp(baseStart, floatedX, progress), top + labelY);
-            labelClear = children.Grid.Round(labelY + labelSize.Height) <= children.Grid.Round(editorY + editorTop);
-        }
-
-        // Ours: the editor draws its own placeholder at full opacity. Keep it out of the label's row
-        // until the two lines separate, including on an interrupted transition.
-        if (_labelClear != labelClear)
-        {
-            _labelClear = labelClear;
-            UpdatePlaceholder();
         }
 
         Place(children, _editor, 0, top + editorY);

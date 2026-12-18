@@ -7,8 +7,7 @@ namespace Fuju.Material;
 /// The measurements of the Material text fields, with the Compose 1.5.0 token each comes from.
 /// </summary>
 /// <remarks>
-/// Colours are Material roles resolved at paint time, so a generated scheme set on the theme follows. The core editor
-/// keeps its own caret, selection and placeholder colours because it has no per-editor setting for them.
+/// Colours are Material roles resolved at paint time, so a generated scheme set on the theme follows.
 /// </remarks>
 internal static class MaterialTextFieldTokens
 {

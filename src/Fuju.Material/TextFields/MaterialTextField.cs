@@ -13,7 +13,7 @@ namespace Fuju.Material;
 /// <summary>
 /// Material 3's filled and outlined text fields over Fuju's <see cref="TextEditorNode"/>: the floating label, placeholder,
 /// supporting text and error, optional leading and trailing icons, and the field's focus, error, disabled and read-only
-/// colours. The caret, the selection and the placeholder are drawn by the editor.
+/// colours. The editor draws the caret, the selection and the placeholder in the colours and opacity the field sets.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -73,6 +73,7 @@ public sealed partial class MaterialTextFieldNode : Layout
     private readonly TextNode _suffix;
     private Animated<float>? _labelAnimation;
     private Animated<float>? _affixAnimation;
+    private Animated<float>? _placeholderAnimation;
     private Animated<float>? _focusAnimation;
     private Animated<float>? _strokeAnimation;
     private Animated<float>? _errorAnimation;
@@ -80,11 +81,12 @@ public sealed partial class MaterialTextFieldNode : Layout
     private Effect? _decorationEffect;
     private float _labelProgressTarget;
     private float _affixTarget;
+    private float _placeholderTarget;
+    private InputPhase _phase = InputPhase.UnfocusedEmpty;
     private bool _alwaysMinimized;
     private string _labelText = "";
     private string _placeholder = "";
     private int _minLines = 1, _maxLines = int.MaxValue;
-    private bool _labelClear = true;
     private bool _rounded;
     private Node? _leading;
     private Node? _trailing;
@@ -105,6 +107,9 @@ public sealed partial class MaterialTextFieldNode : Layout
         // The Fluent clear button is not Material's; a field adds one with TrailingIcon. A secure field keeps its reveal
         // button, which the core shows while the box is focused and holds a password: holding it shows the text.
         _editor.ShowsInnerButton = _editor.IsPassword;
+        // Source: SecureTextField.kt, textObfuscationMode defaults to TextObfuscationMode.System.
+        if (_editor.IsPassword)
+            _editor.PasswordMasking = PasswordMasking.System;
         // Source: ExposedDropdownMenu.kt, expandable gives the primary anchor Role.DropdownList.
         // Ours: the read-only anchor owns focus, its label and the menu. The editor only draws the selection.
         _focusTarget = readOnlyDropdown ? this : editor;
@@ -264,6 +269,7 @@ public sealed partial class MaterialTextFieldNode : Layout
             {
                 SetLabelProgress(_floats.Value ? 1 : 0, animate: false); // A new or removed label starts in its state.
                 SetAffixProgress(_floats.Value ? 1 : 0, animate: false);
+                UpdatePlaceholderState(animate: false);
             }
             _decoration.Invalidate(); // The outline's cutout follows the label's width.
             InvalidateLayout();
@@ -291,7 +297,7 @@ public sealed partial class MaterialTextFieldNode : Layout
 
     /// <summary>
     /// The error message below the field, which replaces the supporting text and makes the field invalid: the outline or
-    /// indicator, the label, the message and a trailing icon turn to <c>Error</c>. The caret keeps the editor's colour.
+    /// indicator, the label, the message, a trailing icon and the caret turn to <c>Error</c>.
     /// Empty for no error. It is announced when it appears and is part of the field's accessible description.
     /// </summary>
     public string ErrorText
@@ -467,6 +473,48 @@ public sealed partial class MaterialTextFieldNode : Layout
 
     private float AffixProgress => _affixAnimation?.Value ?? _affixTarget;
 
+    private float PlaceholderProgress => _placeholderAnimation?.Value ?? _placeholderTarget;
+
+    // Source: internal/TextFieldImpl.kt, InputPhase and placeholderOpacity.
+    private enum InputPhase : byte { Focused, UnfocusedEmpty, UnfocusedNotEmpty }
+
+    /// <summary>
+    /// Fades the placeholder with the input phase: in when the field is focused, and in an unfocused empty field only
+    /// under a label that never expands. Entering focus and emptying an unfocused field fade on SlowEffects, others on
+    /// FastEffects.
+    /// </summary>
+    private void UpdatePlaceholderState(bool animate)
+    {
+        InputPhase phase = _focusTarget.IsFocused ? InputPhase.Focused
+            : _editor.Text.Length == 0 ? InputPhase.UnfocusedEmpty : InputPhase.UnfocusedNotEmpty;
+        bool showsExpandedLabel = _labelText.Length > 0 && LabelIsInside && !_alwaysMinimized;
+        float target = phase switch
+        {
+            InputPhase.Focused => 1,
+            InputPhase.UnfocusedEmpty => showsExpandedLabel ? 0 : 1,
+            _ => 0,
+        };
+        bool slow = (_phase, phase) is (InputPhase.UnfocusedEmpty, InputPhase.Focused)
+            or (InputPhase.UnfocusedNotEmpty, InputPhase.UnfocusedEmpty);
+        _phase = phase;
+        if (_placeholderAnimation is not { } animation)
+        {
+            _placeholderTarget = target;
+            UpdatePlaceholder();
+            return;
+        }
+
+        if (animation.Target == target)
+            return;
+        if (animate)
+            _ = animation.AnimateTo(target, slow ? MaterialMotion.EffectsSlow : MaterialMotion.EffectsFast);
+        else
+        {
+            animation.SnapTo(target);
+            UpdatePlaceholder();
+        }
+    }
+
     /// <summary>The editor's text role for the current tone and state: tonal uses OnBackground while focused or in error.</summary>
     private void UpdateEditorTextColor()
     {
@@ -474,6 +522,8 @@ public sealed partial class MaterialTextFieldNode : Layout
         if (_tonal.Value && (IsError || _focusTarget.IsFocused))
             color = MaterialColors.OnBackground;
         _editor.Foreground(color);
+        // Source: FilledTextFieldTokens.kt and OutlinedTextFieldTokens.kt, CaretColor and ErrorFocusCaretColor.
+        _editor.CaretColor(IsError ? MaterialColors.Error : MaterialColors.Primary);
     }
 
     /// <summary>Animates the prefix and suffix with the label's visibility; Compose fades them on FastEffects.</summary>
@@ -511,6 +561,7 @@ public sealed partial class MaterialTextFieldNode : Layout
         UpdateFloatState();
         _labelAnimation = Animated.Create(_labelProgressTarget, WindowHost?.Clock);
         _affixAnimation = Animated.Create(_affixTarget, WindowHost?.Clock);
+        _placeholderAnimation = Animated.Create(_placeholderTarget, WindowHost?.Clock);
         _focusAnimation = Animated.Create(_focusTarget.IsFocused ? 1 : 0, WindowHost?.Clock);
         _errorAnimation = Animated.Create(IsError ? 1 : 0, WindowHost?.Clock);
         _strokeAnimation = Animated.Create(TargetStroke, WindowHost?.Clock);
@@ -526,6 +577,9 @@ public sealed partial class MaterialTextFieldNode : Layout
         // Ours: the old clock cannot finish a detached field's transition. Resume at the target.
         _labelProgressTarget = _labelAnimation?.Target ?? _labelProgressTarget;
         _affixTarget = _affixAnimation?.Target ?? _affixTarget;
+        _placeholderTarget = _placeholderAnimation?.Target ?? _placeholderTarget;
+        _placeholderAnimation?.Stop();
+        _placeholderAnimation = null;
         _labelAnimation?.Stop();
         _labelAnimation = null;
         _affixAnimation?.Stop();
@@ -557,6 +611,7 @@ public sealed partial class MaterialTextFieldNode : Layout
         float affix = AffixProgress;
         _prefix.GroupOpacity = affix;
         _suffix.GroupOpacity = affix;
+        UpdatePlaceholder();
         InvalidateLayout();
         _decoration.Invalidate();
     }
@@ -575,8 +630,14 @@ public sealed partial class MaterialTextFieldNode : Layout
             animation.SnapTo(value);
     }
 
-    private void UpdatePlaceholder() =>
-        _editor.PlaceholderText = _floats.Value && _labelClear ? _placeholder : "";
+    // Source: internal/TextFieldImpl.kt, showPlaceholder: the placeholder is composed, and so announced, while its
+    // opacity is above zero.
+    private void UpdatePlaceholder()
+    {
+        float opacity = PlaceholderProgress;
+        _editor.PlaceholderOpacity = Math.Clamp(opacity, 0, 1);
+        _editor.PlaceholderText = opacity > 0 ? _placeholder : "";
+    }
 
     private void OnFieldFocusChanged(bool focused)
     {
@@ -599,11 +660,11 @@ public sealed partial class MaterialTextFieldNode : Layout
         // unfocused field.
         bool showsExpandedLabel = _labelText.Length > 0 && LabelIsInside && !_alwaysMinimized;
         bool floats = !showsExpandedLabel || _focusTarget.IsFocused || _editor.Text.Length > 0 || _editor.IsComposing;
+        UpdatePlaceholderState(animate: IsMounted);
         if (_floats.Value == floats)
             return;
 
         _floats.Value = floats;
-        UpdatePlaceholder();
         // Source: androidx.compose.material3 1.5.0, internal/TextFieldImpl.kt labelProgress uses FastSpatial.
         SetLabelProgress(floats ? 1 : 0, animate: _labelText.Length > 0);
         UpdateAffixState();

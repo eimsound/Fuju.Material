@@ -328,8 +328,8 @@ the icons as it rises. The editor and its affixes determine the width, so a long
 the outline cannot move neighbouring controls. Inside labels and affixes ellipsise on one line.
 A label above the field wraps.
 
-Fuju's editor handles editing, binding, selection, the caret and IME. It draws the placeholder at full
-opacity once the label clears the editing row. Compose fades the placeholder on a separate spring.
+Fuju's editor handles editing, binding, selection, the caret and IME. The field sets its caret colour (primary, or
+error while invalid) and fades its placeholder on Compose's effects springs as focus and content change.
 
 Sliders share touch and pen input with a surrounding scroll view. Swiping across the track
 scrolls the page. A single thumb moves by the distance past the drag threshold. A range slider
@@ -497,9 +497,10 @@ inputs a numeric one.
 
 `MaterialTextField` draws the label inside the container by default; `.LabelAbove()` (or the
 `MaterialTextFieldLabelPosition` argument) gives it its own row above the field. `FilledPassword`/`OutlinedPassword`
-build the secure field: the text is drawn as bullets, it is a password to assistive technology, and the core's hold-to-
-reveal button shows it while held — a desktop adaptation, since this package cannot reach the core editor's reveal
-state.
+build the secure field: the text is drawn as bullets, it is a password to assistive technology, and typed characters
+are masked as the system's own password fields do, Compose's `TextObfuscationMode.System`. The core's hold-to-reveal
+button shows the text while held, a desktop adaptation Compose does not have. A visibility toggle of the application's
+own, as in Compose's samples, sets `Editor.IsPasswordRevealed` and can hide that button with `Editor.ShowsInnerButton`.
 
 The read-only exposed dropdown uses the core flyout with radio items. Its standard treatment follows
 Compose's `ExposedDropdownMenuSample`. The vibrant treatment uses the same layout with
