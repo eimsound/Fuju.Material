@@ -35,6 +35,7 @@ public sealed class MaterialScaffoldNode : Layout
     private Node? _snackbar;
     private MaterialFabPosition _fabPosition = MaterialFabPosition.End;
     private MaterialSafeDrawing? _insets;
+    private bool? _paddedRightToLeft;
     private Insets _topBarOwnPadding;
     private Insets _bottomBarOwnPadding;
 
@@ -161,6 +162,7 @@ public sealed class MaterialScaffoldNode : Layout
     /// insets on their sides of the window.</summary>
     private void PadBars()
     {
+        _paddedRightToLeft = IsRightToLeft;
         Edges edges = _insets?.Edges ?? default;
         float start = _insets?.Start ?? 0;
         float end = _insets?.End ?? 0;
@@ -227,6 +229,10 @@ public sealed class MaterialScaffoldNode : Layout
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
+        // The bars' side insets are given as start and end, so a change of direction pads them again, before they are
+        // measured.
+        if (_insets is not null && _paddedRightToLeft != IsRightToLeft)
+            PadBars();
         Size window = constraints.Constrain(
             new Size(constraints.HasBoundedWidth ? constraints.MaxWidth : 0, constraints.HasBoundedHeight ? constraints.MaxHeight : 0));
         float width = window.Width;

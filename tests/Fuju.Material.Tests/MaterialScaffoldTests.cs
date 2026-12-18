@@ -232,6 +232,23 @@ public sealed class MaterialScaffoldTests
     }
 
     [TestMethod]
+    public void AnEdgeToEdgeScaffoldsBarsFollowAChangeOfDirection()
+    {
+        Node top = MaterialUI.SmallAppBar(Text("Inbox"));
+        var direction = new Signal<LayoutDirection>(LayoutDirection.LeftToRight);
+        MaterialScaffoldNode scaffold = MaterialUI.Scaffold(Stack()).WithTopBar(top).WithWindowInsets();
+        using UITest ui = UITest.Mount(new Window("Test", new Size(390, 760),
+            () => Stack(scaffold).Direction(() => direction.Value)) { EdgeToEdge = true });
+        ui.Window.SetSafeAreaInsets(new Edges(8, 24, 12, 40));
+        ui.RunUntilIdle();
+        Assert.AreEqual((8f, 12f), (top.ContentPadding.Start, top.ContentPadding.End));
+        direction.Value = LayoutDirection.RightToLeft;
+        ui.RunUntilIdle();
+        Assert.AreEqual((12f, 8f), (top.ContentPadding.Start, top.ContentPadding.End),
+            "in right-to-left the right inset is the bar's start");
+    }
+
+    [TestMethod]
     public void AScaffoldInAnOrdinaryWindowIsLaidOutInsideTheSafeAreaOnce()
     {
         MaterialScaffoldNode scaffold = MaterialUI.Scaffold(Stack()).WithFab(Fab());
