@@ -12,6 +12,8 @@ namespace MaterialGallery;
 
 sealed class CarouselPage : Component
 {
+    private readonly MaterialCarouselState _album = new();
+
     protected override Node Build()
     {
         Node Card(string prefix, int index, int count, float width, bool sized = true)
@@ -25,7 +27,8 @@ sealed class CarouselPage : Component
         // the shape run past the mask, so the smallest cards still show a complete label.
         MaterialPolygon[] shapes = [MaterialShapes.Sunny, MaterialShapes.Clover4Leaf, MaterialShapes.Cookie7Sided,
             MaterialShapes.PuffyDiamond, MaterialShapes.Flower, MaterialShapes.SoftBurst, MaterialShapes.Gem, MaterialShapes.Bun];
-        Node[] Tiles(string prefix, int count) => Enumerable.Range(1, count).Select(i =>
+        Node[] Tiles(string prefix, int count) => Enumerable.Range(1, count).Select(i => Tile(prefix, i, count)).ToArray();
+        Node Tile(string prefix, int i, int count)
         {
             var (background, fill, ink) = (i % 3) switch
             {
@@ -33,12 +36,12 @@ sealed class CarouselPage : Component
                 2 => (MaterialColors.TertiaryContainer, MaterialColors.Tertiary, MaterialColors.OnTertiary),
                 _ => (MaterialColors.SecondaryContainer, MaterialColors.Secondary, MaterialColors.OnSecondary),
             };
-            return (Node)Stack(
-                MaterialUI.Surface(Stack()).Width(118).Height(118).Fill(fill).Shape(shapes[i - 1]),
+            return Stack(
+                MaterialUI.Surface(Stack()).Width(118).Height(118).Fill(fill).Shape(shapes[(i - 1) % shapes.Length]),
                 Text(i.ToString(CultureInfo.InvariantCulture)).TextStyle(MaterialTypography.HeadlineLarge)
                     .Color(ink).AccessibleName($"{prefix} {i} of {count}"))
                 .AlignItems(Align.Center).Height(200).Background(background);
-        }).ToArray();
+        }
         Node[] Cards(string prefix, int count, float width) =>
             Enumerable.Range(1, count).Select(i => Card(prefix, i, count, width)).ToArray();
         return Column(
@@ -61,6 +64,18 @@ sealed class CarouselPage : Component
                 MaterialUI.HeroCarousel(Tiles("Hero", 5), accessibleName: "Hero cards", itemSpacing: 8,
                         itemCornerRadius: 28)
                     .TestId("gallery-carousel-hero")).Gap(12)),
+            Example("A long gallery built by index", Column(
+                Text("Three hundred items, of which only those in view are built. The state reports the current item and moves the carousel to another.").Wrap(),
+                Row(
+                    MaterialUI.TextButton("First", () => _album.ScrollToItem(0)).TestId("gallery-carousel-first"),
+                    MaterialUI.TextButton("Ten on", () => _ = _album.AnimateScrollToItem(_album.CurrentItem + 10))
+                        .TestId("gallery-carousel-ten"),
+                    MaterialUI.TextButton("Last", () => _ = _album.AnimateScrollToItem(299)).TestId("gallery-carousel-last"),
+                    Text(() => $"Item {_album.CurrentItem + 1} of {_album.ItemCount}").TestId("gallery-carousel-current"))
+                    .Gap(8).AlignItems(Align.Center),
+                MaterialUI.MultiBrowseCarousel(() => 300, i => Tile("Album", i + 1, 300), 186, "Album",
+                        itemSpacing: 8, itemCornerRadius: 28, state: _album)
+                    .TestId("gallery-carousel-album")).Gap(12)),
             Example("Uncontained", Column(
                 Text("Whole items of one width, then one that is cut off; it scrolls freely and masks the items at the edges.").Wrap(),
                 MaterialUI.UncontainedCarousel(Tiles("Free", 8), 180, "Free cards", itemSpacing: 8,

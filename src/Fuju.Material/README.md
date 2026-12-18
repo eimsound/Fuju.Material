@@ -484,6 +484,28 @@ the projected fling distance determines how many pages to coast through before t
 snap spring starts at rest. Trackpad momentum supplies the direction for a single advance. Wheel
 and keyboard scrolling settle after a pause of 120 ms. `None` leaves the content free to coast.
 
+A long carousel takes a count and a builder in place of nodes:
+
+```csharp
+var photos = new MaterialCarouselState();
+Node gallery = MaterialUI.MultiBrowseCarousel(() => album.Count, i => Photo(album[i]), preferredItemWidth: 186,
+    state: photos);
+// Elsewhere: photos.CurrentItem, photos.ScrollToItem(0), await photos.AnimateScrollToItem(12).
+```
+
+The builder runs when an item comes into view, in a scope that is disposed when the item leaves, so an item's lasting
+state belongs in the data. Only the items in view, one either side of them and the item holding the keyboard focus are
+built. The carousel is as tall as the items it has built, so give them one height. A change in the count builds the
+items in view again, because items are known only by their index. The mixed-width form takes its nodes up front, as
+does any carousel given an array. Compose's state takes the item count; here the carousel takes it, and the state
+reports it. A state starts on a whole item. `AnimateScrollToItem` returns false when a gesture, another scroll or the
+carousel's removal stops it first.
+
+`userScrollEnabled: () => false` stops the user scrolling a carousel. The state and the keyboard focus still move it.
+Fuju's scroll view has no switch for this, so the carousel takes the wheel, a finger's horizontal pan and the scroll
+view's keys before the scroll view sees them, and removes the scroll actions offered to assistive technology. An
+enclosing scroller along the same axis does not get those gestures or keys either, where Compose passes them on.
+
 The visual scrollbar is a separate drawing layer over a Fuju scroller. It leaves the scroller's own
 bar settings alone. When the track is just long enough to fit the minimum thumb, the minimum takes
 precedence over the fractional cap. Reduced motion keeps the idle delay and omits the fade.

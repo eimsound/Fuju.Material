@@ -19,12 +19,17 @@ internal sealed class MaterialCarouselCell : Layout
 {
     private float _itemSize = float.NaN;
 
+    /// <summary>The index of the item.</summary>
+    internal int Index { get; }
+
+    /// <param name="index">The index of the item.</param>
     /// <param name="content">The item.</param>
     /// <param name="cornerRadius">The corner radius of the mask.</param>
     /// <param name="masks">Whether the cell can be narrower than its item; a list's card is never cut, and keeps
     /// what it draws outside its box.</param>
-    internal MaterialCarouselCell(Node content, float cornerRadius, bool masks)
+    internal MaterialCarouselCell(int index, Node content, float cornerRadius, bool masks)
     {
+        Index = index;
         AddChild(content);
         if (!masks)
         {

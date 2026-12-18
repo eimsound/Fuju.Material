@@ -960,8 +960,7 @@ public static partial class MaterialUI
 
     /// <summary>Creates an equal-card horizontal list that settles on a card after it is scrolled.</summary>
     /// <remarks>This list has no counterpart among the reference's carousels, which mask their items; see
-    /// <see cref="MultiBrowseCarousel"/>, <see cref="HeroCarousel"/> and
-    /// <see cref="UncontainedCarousel(Node[], float, string, float, Insets, float, MaterialCarouselFling, MaterialCarouselState, Func{bool})"/>.</remarks>
+    /// <c>MultiBrowseCarousel</c>, <c>HeroCarousel</c> and <c>UncontainedCarousel</c>.</remarks>
     /// <param name="items">Carousel item nodes, in reading order.</param>
     /// <param name="itemWidth">Stable width shared by every card in logical pixels.</param>
     /// <param name="accessibleName">Accessible name for the carousel region.</param>
@@ -1116,6 +1115,167 @@ public static partial class MaterialUI
         MaterialCarousel.HorizontalCenteredHero(
             items, preferredItemWidth, accessibleName, itemSpacing, minSmallItemWidth, maxSmallItemWidth,
             contentPadding, itemCornerRadius, fling, state, userScrollEnabled);
+
+    /// <summary>Creates a multi-browse carousel whose items are built by index as they come into view.</summary>
+    /// <remarks>Source: carousel/Carousel.kt, whose carousels build each item by its index. Only the items in view,
+    /// one either side of them and the item holding the keyboard focus are built; give the items one height, since
+    /// the carousel is as tall as those it has built.</remarks>
+    /// <param name="itemCount">The number of items; read as tracked state, so a change builds the items in view
+    /// again.</param>
+    /// <param name="itemContent">Builds the item at an index. It runs when the item comes into view, in a scope of
+    /// its own that is disposed when the item leaves, so state an item must keep belongs outside it.</param>
+    /// <param name="preferredItemWidth">The width large items aim for.</param>
+    /// <param name="accessibleName">Accessible name for the carousel region.</param>
+    /// <param name="itemSpacing">Gap between items.</param>
+    /// <param name="minSmallItemWidth">The least width of a small item.</param>
+    /// <param name="maxSmallItemWidth">The greatest width of a small item.</param>
+    /// <param name="contentPadding">Space before the first item, after the last and across the
+    /// carousel.</param>
+    /// <param name="itemCornerRadius">The corner radius of each item's mask; zero masks to a rectangle.</param>
+    /// <param name="fling">How the carousel comes to rest.</param>
+    /// <param name="state">Reports the item shown and moves the carousel to another; see
+    /// <see cref="MaterialCarouselState"/>.</param>
+    /// <param name="userScrollEnabled">Whether the user may scroll the carousel, by gestures, the wheel, keys or
+    /// assistive technology; by default always. The state and the keyboard focus still move it.</param>
+    public static Node MultiBrowseCarousel(
+        Func<int> itemCount,
+        Func<int, Node> itemContent,
+        float preferredItemWidth,
+        string? accessibleName = null,
+        float itemSpacing = 0,
+        float minSmallItemWidth = 40,
+        float maxSmallItemWidth = 56,
+        Insets contentPadding = default,
+        float itemCornerRadius = 0,
+        MaterialCarouselFling fling = MaterialCarouselFling.SingleAdvance,
+        MaterialCarouselState? state = null,
+        Func<bool>? userScrollEnabled = null) =>
+        MaterialCarousel.HorizontalMultiBrowse(
+            MaterialCarouselItems.Built(itemCount, itemContent), preferredItemWidth, accessibleName, itemSpacing,
+            minSmallItemWidth, maxSmallItemWidth, contentPadding, itemCornerRadius, fling, state, userScrollEnabled);
+
+    /// <summary>Creates an uncontained carousel whose items are built by index as they come into view.</summary>
+    /// <remarks>Source: carousel/Carousel.kt, whose carousels build each item by its index. Only the items in view,
+    /// one either side of them and the item holding the keyboard focus are built; give the items one height, since
+    /// the carousel is as tall as those it has built.</remarks>
+    /// <param name="itemCount">The number of items; read as tracked state, so a change builds the items in view
+    /// again.</param>
+    /// <param name="itemContent">Builds the item at an index. It runs when the item comes into view, in a scope of
+    /// its own that is disposed when the item leaves, so state an item must keep belongs outside it.</param>
+    /// <param name="itemWidth">The width of a whole item.</param>
+    /// <param name="accessibleName">Accessible name for the carousel region.</param>
+    /// <param name="itemSpacing">Gap between items.</param>
+    /// <param name="contentPadding">Space before the first item, after the last and across the
+    /// carousel.</param>
+    /// <param name="itemCornerRadius">The corner radius of each item's mask; zero masks to a rectangle.</param>
+    /// <param name="fling">How the carousel comes to rest.</param>
+    /// <param name="state">Reports the item shown and moves the carousel to another; see
+    /// <see cref="MaterialCarouselState"/>.</param>
+    /// <param name="userScrollEnabled">Whether the user may scroll the carousel, by gestures, the wheel, keys or
+    /// assistive technology; by default always. The state and the keyboard focus still move it.</param>
+    public static Node UncontainedCarousel(
+        Func<int> itemCount,
+        Func<int, Node> itemContent,
+        float itemWidth,
+        string? accessibleName = null,
+        float itemSpacing = 0,
+        Insets contentPadding = default,
+        float itemCornerRadius = 0,
+        MaterialCarouselFling fling = MaterialCarouselFling.None,
+        MaterialCarouselState? state = null,
+        Func<bool>? userScrollEnabled = null) =>
+        MaterialCarousel.HorizontalUncontained(
+            MaterialCarouselItems.Built(itemCount, itemContent), itemWidth, accessibleName, itemSpacing,
+            contentPadding, itemCornerRadius, fling, state, userScrollEnabled);
+
+    /// <summary>Creates a centred hero carousel whose items are built by index as they come into view.</summary>
+    /// <remarks>Source: carousel/Carousel.kt, whose carousels build each item by its index. Only the items in view,
+    /// one either side of them and the item holding the keyboard focus are built; give the items one height, since
+    /// the carousel is as tall as those it has built.</remarks>
+    /// <param name="itemCount">The number of items; read as tracked state, so a change builds the items in view
+    /// again.</param>
+    /// <param name="itemContent">Builds the item at an index. It runs when the item comes into view, in a scope of
+    /// its own that is disposed when the item leaves, so state an item must keep belongs outside it.</param>
+    /// <param name="preferredItemWidth">The width large items aim for, or <see langword="null"/> for one large item
+    /// that fills what the small items leave.</param>
+    /// <param name="accessibleName">Accessible name for the carousel region.</param>
+    /// <param name="itemSpacing">Gap between items.</param>
+    /// <param name="minSmallItemWidth">The least width of a small item.</param>
+    /// <param name="maxSmallItemWidth">The greatest width of a small item.</param>
+    /// <param name="contentPadding">Space before the first item, after the last and across the
+    /// carousel.</param>
+    /// <param name="itemCornerRadius">The corner radius of each item's mask; zero masks to a rectangle.</param>
+    /// <param name="fling">How the carousel comes to rest.</param>
+    /// <param name="state">Reports the item shown and moves the carousel to another; see
+    /// <see cref="MaterialCarouselState"/>.</param>
+    /// <param name="userScrollEnabled">Whether the user may scroll the carousel, by gestures, the wheel, keys or
+    /// assistive technology; by default always. The state and the keyboard focus still move it.</param>
+    public static Node HeroCarousel(
+        Func<int> itemCount,
+        Func<int, Node> itemContent,
+        float? preferredItemWidth = null,
+        string? accessibleName = null,
+        float itemSpacing = 0,
+        float minSmallItemWidth = 40,
+        float maxSmallItemWidth = 56,
+        Insets contentPadding = default,
+        float itemCornerRadius = 0,
+        MaterialCarouselFling fling = MaterialCarouselFling.SingleAdvance,
+        MaterialCarouselState? state = null,
+        Func<bool>? userScrollEnabled = null) =>
+        MaterialCarousel.HorizontalCenteredHero(
+            MaterialCarouselItems.Built(itemCount, itemContent), preferredItemWidth, accessibleName, itemSpacing,
+            minSmallItemWidth, maxSmallItemWidth, contentPadding, itemCornerRadius, fling, state, userScrollEnabled);
+
+    /// <summary>Creates an equal-card horizontal list whose cards are built by index as they come into view.</summary>
+    /// <remarks>Only the cards in view, one either side of them and the card holding the keyboard focus are built;
+    /// give the cards one height, since the list is as tall as the first it has built.</remarks>
+    /// <param name="itemCount">The number of items; read as tracked state, so a change builds the items in view
+    /// again.</param>
+    /// <param name="itemContent">Builds the item at an index. It runs when the item comes into view, in a scope of
+    /// its own that is disposed when the item leaves, so state an item must keep belongs outside it.</param>
+    /// <param name="itemWidth">Stable width shared by every card in logical pixels.</param>
+    /// <param name="accessibleName">Accessible name for the carousel region.</param>
+    /// <param name="itemSpacing">Gap between items.</param>
+    /// <param name="state">Reports the item shown and moves the carousel to another; see
+    /// <see cref="MaterialCarouselState"/>.</param>
+    /// <param name="userScrollEnabled">Whether the user may scroll the carousel, by gestures, the wheel, keys or
+    /// assistive technology; by default always. The state and the keyboard focus still move it.</param>
+    public static Node HorizontalCarousel(
+        Func<int> itemCount,
+        Func<int, Node> itemContent,
+        float itemWidth = 140,
+        string? accessibleName = null,
+        float itemSpacing = 8,
+        MaterialCarouselState? state = null,
+        Func<bool>? userScrollEnabled = null) =>
+        MaterialCarousel.Horizontal(
+            MaterialCarouselItems.Built(itemCount, itemContent), itemWidth, accessibleName, itemSpacing, state,
+            userScrollEnabled);
+
+    /// <summary>Creates an edge-to-edge list whose items are built by index as they come into view.</summary>
+    /// <remarks>Only the items in view, one either side of them and the item holding the keyboard focus are built;
+    /// give the items one height, since the list is as tall as the first it has built.</remarks>
+    /// <param name="itemCount">The number of items; read as tracked state, so a change builds the items in view
+    /// again.</param>
+    /// <param name="itemContent">Builds the item at an index. It runs when the item comes into view, in a scope of
+    /// its own that is disposed when the item leaves, so state an item must keep belongs outside it.</param>
+    /// <param name="accessibleName">Accessible name for the carousel region.</param>
+    /// <param name="itemSpacing">Gap between items.</param>
+    /// <param name="state">Reports the item shown and moves the carousel to another; see
+    /// <see cref="MaterialCarouselState"/>.</param>
+    /// <param name="userScrollEnabled">Whether the user may scroll the carousel, by gestures, the wheel, keys or
+    /// assistive technology; by default always. The state and the keyboard focus still move it.</param>
+    public static Node FullScreenCarousel(
+        Func<int> itemCount,
+        Func<int, Node> itemContent,
+        string? accessibleName = null,
+        float itemSpacing = 16,
+        MaterialCarouselState? state = null,
+        Func<bool>? userScrollEnabled = null) =>
+        MaterialCarousel.HorizontalFullScreen(
+            MaterialCarouselItems.Built(itemCount, itemContent), accessibleName, itemSpacing, state,
+            userScrollEnabled);
 
     /// <summary>Creates an Assist chip for a contextual action.</summary>
     public static Node AssistChip(
