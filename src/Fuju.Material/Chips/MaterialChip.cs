@@ -103,6 +103,16 @@ public static class MaterialChip
         return BuildInput(label, leadingIcon, avatar, removeIcon, isSelected, onSelectedChange, onRemove);
     }
 
+    /// <summary>Creates an Input chip with no remove action: Chip.kt's InputChip without a trailing icon.</summary>
+    internal static Node Input(string label, Func<bool> isSelected, Action<bool> onSelectedChange, VectorPath? leadingIcon,
+        Node? avatar)
+    {
+        ArgumentNullException.ThrowIfNull(isSelected);
+        ArgumentNullException.ThrowIfNull(onSelectedChange);
+        ArgumentNullException.ThrowIfNull(label);
+        return BuildInput(label, leadingIcon, avatar, null, isSelected, onSelectedChange, null);
+    }
+
     /// <summary>Creates a Suggestion chip for a contextual suggestion.</summary>
     internal static Node Suggestion(string label, Action onClick, VectorPath? leadingIcon = null) =>
         Build(label, onClick, leadingIcon, null, null, null, Kind.Suggestion, false);
@@ -164,11 +174,11 @@ public static class MaterialChip
         return target;
     }
 
-    private static Node BuildInput(string label, VectorPath? leadingIcon, Node? avatar, VectorPath removeIcon,
-        Func<bool> isSelected, Action<bool> onSelectedChange, Action onRemove)
+    private static Node BuildInput(string label, VectorPath? leadingIcon, Node? avatar, VectorPath? removeIcon,
+        Func<bool> isSelected, Action<bool> onSelectedChange, Action? onRemove)
     {
         ChipContent content = Content(label, leadingIcon, null, Kind.Input, false, isSelected, null, avatar,
-            trailingReserve: IconSize);
+            trailingReserve: removeIcon is null ? 0 : IconSize);
         Node body = UI.Stack();
         content.Foreground(() => isSelected() ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurfaceVariant);
         bool initialSelected = isSelected();
@@ -179,20 +189,8 @@ public static class MaterialChip
         // Ours: the reference's trailing icon is content of the one clickable chip, and an application that wants it
         // to remove the chip makes the icon clickable itself. Here the removal is the chip's own second action, with a
         // target and a name of its own.
-        InputChipHitTarget remove = new(centerVisual: true, targetWidth: RemoveTargetWidth);
-        Node removeGlyph = UI.Icon(removeIcon).Width(IconSize).Height(IconSize).TestId("input-remove-icon")
-            .Style(() => MaterialChipStyles.Trailing(Kind.Input, false, isSelected()));
-        Node removeContent = UI.Stack(removeGlyph).Width(RemoveTargetWidth).Height(RemoveTargetWidth).AlignItems(Align.Center);
-        MaterialRipple removeRipple = new(MaterialColors.OnSurfaceVariant, MaterialCorners.Full)
-        {
-            Shape = () => radii.Value,
-            ContentColorSource = () => isSelected() ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurfaceVariant,
-        };
-        Node removeVisual = removeRipple.Wrap(removeContent, remove);
-        remove.SetVisual(removeVisual);
-        remove.Clickable(onRemove).Role(SemanticRole.Button).DefaultName(() => MaterialText.RemoveChip(label)).TestId("input-remove-target");
-        new ChipPress(remove, removeVisual, removeRipple, null,
-            position => new Point(position.X - removeVisual.Bounds.X, position.Y - removeVisual.Bounds.Y)).Attach();
+        InputChipHitTarget? remove = removeIcon is null || onRemove is null ? null : RemoveTarget(label, removeIcon, onRemove,
+            isSelected, radii);
 
         // The body's state layer follows the whole capsule, not the body's hit target: hovering the label covers the
         // chip from its start to its end, as the reference's single Surface does.
@@ -222,18 +220,39 @@ public static class MaterialChip
 
     private const float RemoveTargetWidth = 32;
 
+    private static InputChipHitTarget RemoveTarget(string label, VectorPath removeIcon, Action onRemove, Func<bool> isSelected,
+        Animated<CornerRadii> radii)
+    {
+        InputChipHitTarget remove = new(centerVisual: true, targetWidth: RemoveTargetWidth);
+        Node removeGlyph = UI.Icon(removeIcon).Width(IconSize).Height(IconSize).TestId("input-remove-icon")
+            .Style(() => MaterialChipStyles.Trailing(Kind.Input, false, isSelected()));
+        Node removeContent = UI.Stack(removeGlyph).Width(RemoveTargetWidth).Height(RemoveTargetWidth).AlignItems(Align.Center);
+        MaterialRipple removeRipple = new(MaterialColors.OnSurfaceVariant, MaterialCorners.Full)
+        {
+            Shape = () => radii.Value,
+            ContentColorSource = () => isSelected() ? MaterialColors.OnSecondaryContainer : MaterialColors.OnSurfaceVariant,
+        };
+        Node removeVisual = removeRipple.Wrap(removeContent, remove);
+        remove.SetVisual(removeVisual);
+        remove.Clickable(onRemove).Role(SemanticRole.Button).DefaultName(() => MaterialText.RemoveChip(label)).TestId("input-remove-target");
+        new ChipPress(remove, removeVisual, removeRipple, null,
+            position => new Point(position.X - removeVisual.Bounds.X, position.Y - removeVisual.Bounds.Y)).Attach();
+        return remove;
+    }
+
     /// <summary>
     /// A 32 px capsule that hugs its content inside a 48 px high box, with the body's target from the chip's start to
     /// the remove action's target and that target over the trailing glyph.
     /// </summary>
     private sealed class InputChipLayout : Layout
     {
-        public InputChipLayout(Node surface, Node content, Node body, InputChipHitTarget remove)
+        public InputChipLayout(Node surface, Node content, Node body, InputChipHitTarget? remove)
         {
             AddChild(surface);
             AddChild(content);
             AddChild(body);
-            AddChild(remove);
+            if (remove is not null)
+                AddChild(remove);
         }
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
@@ -251,6 +270,14 @@ public static class MaterialChip
             children[0].Measure(Constraints.Tight(new Size(capsule.Width, Height)));
             children[0].Place(x, y);
             content.Place(x, y);
+
+            if (children.Count < 4)
+            {
+                // Without a remove action the body answers along the whole capsule.
+                children[2].Measure(Constraints.Tight(new Size(MathF.Max(TouchTargetSize, capsule.Width), size.Height)));
+                children[2].Place(x, 0);
+                return size;
+            }
 
             // The remove target is centred on the trailing glyph, which the content left room for at its end.
             float glyphCentre = x + capsule.Width - HorizontalInset - (IconSize / 2);
@@ -330,11 +357,12 @@ public static class MaterialChip
 
         bool selectable = kind is Kind.Filter or Kind.Input;
         bool hasTrailing = trailing is not null || trailingReserve > 0;
-        // Source: Chip.kt, inputChipPadding: 4 at the start beside an avatar or a bare label, 8 beside an icon; the
-        // other chips' ContentPadding is 8 each side.
+        // Source: Chip.kt, inputChipPadding: 4 at the start beside an avatar or a bare label, 8 beside an icon, and 8 at
+        // the end beside a trailing icon, 4 without one; the other chips' ContentPadding is 8 each side.
         float start = kind == Kind.Input && (avatar is not null || leadingIcon is null) ? 4 : HorizontalInset;
+        float end = kind == Kind.Input && !hasTrailing ? 4 : HorizontalInset;
         return new ChipContent(leading, avatar is not null ? AvatarSize : IconSize, text, trailing, trailingReserve,
-            start, HorizontalInset, selectable, hasTrailing, leadingShown);
+            start, end, selectable, hasTrailing, leadingShown);
     }
 
     /// <summary>

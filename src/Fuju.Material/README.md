@@ -427,6 +427,13 @@ and actions in the available height, with 24 logical pixels between them. In por
 wheels and text input, the padding and gap are 12. In both dialog variants, long translated actions
 can stack beside the switch. Use `VibrantTimePickerDialogBody` to host the surface yourself.
 
+An `InputChip` given a remove action has it as a second target with its own name. Compose instead makes the trailing
+icon part of the one clickable chip. The form without a remove action is one target, 4 from its end as Compose's
+chip without a trailing icon is. `TabRow` takes `indicator` and `divider` builders and the container and content
+colours. A caller's indicator keeps its own height, and the row sizes it to the selected tab's content in a primary row
+and to the tab in a secondary one. Compose leaves that choice to the indicator. `Badge` takes any content. `ValueBadge`
+and `CountBadge` keep text to the four characters the badges spec allows.
+
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.
 

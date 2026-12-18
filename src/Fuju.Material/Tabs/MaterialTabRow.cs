@@ -31,7 +31,8 @@ public static class MaterialTabRow
     /// <summary>Builds a labeled tab row. Selection is externally owned and updates through <paramref name="onSelected"/>.</summary>
     internal static Node Create(Func<int> selectedIndex, Action<int> onSelected, MaterialTab[] tabs,
         MaterialTabKind kind = MaterialTabKind.Primary, MaterialTabLayout layout = MaterialTabLayout.Fixed,
-        string? accessibleName = null, ColorToken? unselectedContentColor = null)
+        string? accessibleName = null, ColorToken? unselectedContentColor = null, Func<Node?>? indicator = null,
+        Func<Node?>? divider = null, ColorToken? containerColor = null, ColorToken? contentColor = null)
     {
         ArgumentNullException.ThrowIfNull(selectedIndex);
         ArgumentNullException.ThrowIfNull(onSelected);
@@ -46,7 +47,7 @@ public static class MaterialTabRow
         // Source: Tab.kt, Tab: `selectedContentColor = LocalContentColor.current` and
         // `unselectedContentColor = selectedContentColor`, so a tab built with the defaults has the row's content colour
         // whether it is selected or not. The tokens' inactive colour, OnSurfaceVariant, is what a caller passes.
-        ColorToken selectedColor = kind == MaterialTabKind.Primary ? MaterialColors.Primary : MaterialColors.OnSurface;
+        ColorToken selectedColor = contentColor ?? (kind == MaterialTabKind.Primary ? MaterialColors.Primary : MaterialColors.OnSurface);
         ColorToken unselectedColor = unselectedContentColor ?? selectedColor;
         Style selectedStyle = MaterialTabRowStyles.Tab(selectedColor, true);
         Style unselectedStyle = MaterialTabRowStyles.Tab(unselectedColor, false);
@@ -105,17 +106,34 @@ public static class MaterialTabRow
         // Ours: Fuju has no intrinsic measurement, so the row takes the taller of the two heights Tab.kt gives its tabs.
         float height = iconAbove ? IconAboveTabHeight : TabHeight;
         bool scrollable = layout == MaterialTabLayout.Scrollable;
-        // Source: TabRow.kt, PrimaryTabRow and its siblings: `divider = { HorizontalDivider() }`.
-        Node divider = MaterialDivider.Horizontal().TestId("material-tab-divider");
-        MaterialTabRowLayoutNode content = new(selectedIndex, items, contents, kind, scrollable, height, scrollable ? null : divider);
+        // Source: TabRow.kt, PrimaryTabRow and its siblings: `divider = { HorizontalDivider() }`, and the caller's
+        // `divider` in its place. A builder that returns null leaves the divider out.
+        Node? line = divider is null ? MaterialDivider.Horizontal().TestId("material-tab-divider") : divider();
+        // Source: TabRow.kt, TabRowDefaults.PrimaryIndicator and SecondaryIndicator: both are
+        // PrimaryNavigationTabTokens.ActiveIndicatorHeight (3 dp) tall and ActiveIndicatorColor (Primary); the primary
+        // one has ActiveIndicatorShape, RoundedCornerShape(3.dp), and the secondary one is a plain box. The caller's
+        // `indicator` takes its place.
+        Node? mark = indicator is null ? DefaultIndicator(kind) : indicator();
+        MaterialTabRowLayoutNode content = new(selectedIndex, items, contents, kind, scrollable, height,
+            scrollable ? null : line, mark, ownIndicator: indicator is not null);
         content.Role(SemanticRole.TabList).DefaultName(() => accessibleName ?? MaterialText.Tabs);
+        // Source: TabRow.kt, TabRowDefaults.primaryContainerColor and secondaryContainerColor, Surface.
+        ColorToken container = containerColor ?? MaterialColors.Surface;
         if (!scrollable)
-            return content.Background(MaterialColors.Surface);
+            return content.Background(container);
 
         // Source: TabRow.kt, ScrollableTabRowImpl: a Box with the divider at its bottom and the scrolling row over it.
         ScrollViewNode scroller = ScrollView(content, ScrollAxes.Horizontal).ScrollBars(false).Clip();
         content.Scroller = scroller;
         scroller.OnScroll(_ => content.StopCentring(), first: true);
-        return new MaterialScrollableTabRowHost(divider, scroller).Background(MaterialColors.Surface);
+        return new MaterialScrollableTabRowHost(line, scroller).Background(container);
+    }
+
+    private static Node DefaultIndicator(MaterialTabKind kind)
+    {
+        Node indicator = Stack().Background(MaterialColors.Primary).TestId("material-tab-indicator");
+        if (kind == MaterialTabKind.Primary)
+            indicator.CornerRadius(IndicatorHeight);
+        return indicator;
     }
 }

@@ -62,6 +62,13 @@ public static class MaterialBadge
     private static string Shorten(string value) =>
         value.Length <= MaxLength ? value : string.Concat(value.AsSpan(0, MaxLength - 1), "+");
 
+    /// <summary>Creates a badge around any content: Badge.kt's <c>Badge(content = ...)</c>.</summary>
+    internal static Node Around(Node content, ColorToken? container = null, ColorToken? contentColor = null)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return Frame(content, container, contentColor);
+    }
+
     /// <summary>Places a badge at the anchor's logical top-end corner, preserving anchor measurement.</summary>
     internal static Node Attached(Node anchor, Node badge)
     {
@@ -74,8 +81,12 @@ public static class MaterialBadge
     // (verticalAlignment = CenterVertically, horizontalArrangement = Center) inside BadgeWithContentHorizontalPadding,
     // set in BadgeTokens.LargeLabelTextFont (LabelSmall). A single digit is narrower than the 8 px the padding leaves it.
     private static Node BuildContent(string value, ColorToken? container, ColorToken? content) =>
-        Stack(Text(Shorten(value)).TextStyle(MaterialTypography.LabelSmall).Foreground(content ?? MaterialBadgeTokens.Content)
-                .AccessibleName(value))
+        Frame(Text(Shorten(value)).AccessibleName(value), container, content);
+
+    // Source: Badge.kt, Badge: the content takes `contentColor` and BadgeTokens.LargeLabelTextFont.
+    private static Node Frame(Node inner, ColorToken? container, ColorToken? content) =>
+        Stack(inner)
+            .TextStyle(MaterialTypography.LabelSmall).Foreground(content ?? MaterialBadgeTokens.Content)
             .AlignItems(Align.Center)
             .Padding(new Insets(MaterialBadgeTokens.HorizontalPadding, 0))
             .MinWidth(MaterialBadgeTokens.LargeSize).MinHeight(MaterialBadgeTokens.LargeSize)

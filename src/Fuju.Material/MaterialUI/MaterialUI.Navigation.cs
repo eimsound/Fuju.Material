@@ -204,6 +204,15 @@ public static partial class MaterialUI
     /// The colour of a tab that is not selected. <see langword="null"/> is Tab.kt's default, the selected colour; the
     /// tokens' inactive colour is <see cref="MaterialColors.OnSurfaceVariant"/>.
     /// </param>
+    /// <param name="indicator">
+    /// Builds the indicator under the selected tab, or returns <see langword="null"/> for none; <see langword="null"/>
+    /// for the kind's own. The row sizes it to the selected tab (its content in a primary row), keeps its height, places
+    /// it at the bottom and moves it with the selection.
+    /// </param>
+    /// <param name="divider">Builds the line along the row's bottom, or returns <see langword="null"/> for none;
+    /// <see langword="null"/> for the default divider.</param>
+    /// <param name="containerColor">The row's container role; <see cref="MaterialColors.Surface"/> by default.</param>
+    /// <param name="contentColor">The selected tab's colour; the kind's own by default.</param>
     public static Node TabRow(
         Func<int> selectedIndex,
         Action<int> onSelected,
@@ -211,8 +220,13 @@ public static partial class MaterialUI
         MaterialTabKind kind = MaterialTabKind.Primary,
         MaterialTabLayout layout = MaterialTabLayout.Fixed,
         string? accessibleName = null,
-        ColorToken? unselectedContentColor = null) =>
-        MaterialTabRow.Create(selectedIndex, onSelected, tabs, kind, layout, accessibleName, unselectedContentColor);
+        ColorToken? unselectedContentColor = null,
+        Func<Node?>? indicator = null,
+        Func<Node?>? divider = null,
+        ColorToken? containerColor = null,
+        ColorToken? contentColor = null) =>
+        MaterialTabRow.Create(selectedIndex, onSelected, tabs, kind, layout, accessibleName, unselectedContentColor,
+            indicator, divider, containerColor, contentColor);
 
     /// <summary>Creates a full-width horizontal divider with a logical start/end inset.</summary>
     public static Node HorizontalDivider(

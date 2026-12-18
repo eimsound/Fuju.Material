@@ -74,18 +74,24 @@ internal sealed class MaterialTabContent : Layout
 /// <summary>A scrollable tab row's divider with the scrolling row over it, as TabRow.kt's ScrollableTabRowImpl stacks them.</summary>
 internal sealed class MaterialScrollableTabRowHost : Layout
 {
-    internal MaterialScrollableTabRowHost(Node divider, Node scroller)
+    internal MaterialScrollableTabRowHost(Node? divider, Node scroller)
     {
-        AddChild(divider);
+        if (divider is not null)
+            AddChild(divider);
         AddChild(scroller);
     }
 
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        Size row = children[1].Measure(new Constraints(constraints.MinWidth, constraints.MaxWidth, 0, constraints.MaxHeight));
-        Size divider = children[0].Measure(new Constraints(row.Width, row.Width, 0, row.Height));
-        children[1].Place(0, 0);
-        children[0].Place(0, row.Height - divider.Height);
+        LayoutChild scroller = children[children.Count - 1];
+        Size row = scroller.Measure(new Constraints(constraints.MinWidth, constraints.MaxWidth, 0, constraints.MaxHeight));
+        scroller.Place(0, 0);
+        if (children.Count > 1)
+        {
+            Size divider = children[0].Measure(new Constraints(row.Width, row.Width, 0, row.Height));
+            children[0].Place(0, row.Height - divider.Height);
+        }
+
         return row;
     }
 }
@@ -97,7 +103,7 @@ internal sealed class MaterialTabRowLayoutNode : Layout, IAnimator
     private readonly Node[] _tabs;
     private readonly MaterialTabContent[] _contents;
     private readonly MaterialTabKind _kind;
-    private readonly bool _scrollable, _hasDivider;
+    private readonly bool _scrollable, _hasDivider, _hasIndicator, _ownIndicator;
     private readonly float _height;
     private readonly float[] _starts;
     private readonly float[] _widths;
@@ -110,7 +116,7 @@ internal sealed class MaterialTabRowLayoutNode : Layout, IAnimator
     private float _rowWidth;
 
     internal MaterialTabRowLayoutNode(Func<int> selected, Node[] tabs, MaterialTabContent[] contents, MaterialTabKind kind,
-        bool scrollable, float height, Node? divider)
+        bool scrollable, float height, Node? divider, Node? indicator, bool ownIndicator)
     {
         _selected = selected;
         _tabs = tabs;
@@ -119,19 +125,16 @@ internal sealed class MaterialTabRowLayoutNode : Layout, IAnimator
         _scrollable = scrollable;
         _height = height;
         _hasDivider = divider is not null;
+        _hasIndicator = indicator is not null;
+        _ownIndicator = ownIndicator;
         _starts = new float[tabs.Length];
         _widths = new float[tabs.Length];
         foreach (Node tab in tabs)
             AddChild(tab);
         if (divider is not null)
             AddChild(divider);
-        // Source: TabRow.kt, TabRowDefaults.PrimaryIndicator and SecondaryIndicator: both are
-        // PrimaryNavigationTabTokens.ActiveIndicatorHeight (3 dp) tall and ActiveIndicatorColor (Primary); the primary
-        // one has ActiveIndicatorShape, RoundedCornerShape(3.dp), and the secondary one is a plain box.
-        Node indicator = Stack().Background(MaterialColors.Primary).TestId("material-tab-indicator");
-        if (kind == MaterialTabKind.Primary)
-            indicator.CornerRadius(MaterialTabRow.IndicatorHeight);
-        AddChild(indicator);
+        if (indicator is not null)
+            AddChild(indicator);
         Binding<int>.Start(this, selected, static (node, _) => ((MaterialTabRowLayoutNode)node).InvalidateLayout());
     }
 
@@ -207,10 +210,18 @@ internal sealed class MaterialTabRowLayoutNode : Layout, IAnimator
         }
 
         SetTargetFromSelection();
-        LayoutChild indicator = children[next];
-        float indicatorWidth = MathF.Max(0, _indicatorTrack.Value.Y);
-        indicator.Measure(new Constraints(indicatorWidth, indicatorWidth, MaterialTabRow.IndicatorHeight, MaterialTabRow.IndicatorHeight));
-        indicator.Place(_indicatorTrack.Value.X, _height - MaterialTabRow.IndicatorHeight);
+        if (_hasIndicator)
+        {
+            // Source: TabRow.kt, TabIndicatorScope.tabIndicatorOffset: the indicator is as wide as the selected tab (its
+            // content for a primary row), at the row's bottom; a caller's indicator keeps its own height.
+            LayoutChild indicator = children[next];
+            float indicatorWidth = MathF.Max(0, _indicatorTrack.Value.Y);
+            Size placed = indicator.Measure(_ownIndicator
+                ? new Constraints(indicatorWidth, indicatorWidth, 0, _height)
+                : new Constraints(indicatorWidth, indicatorWidth, MaterialTabRow.IndicatorHeight, MaterialTabRow.IndicatorHeight));
+            indicator.Place(_indicatorTrack.Value.X, _height - placed.Height);
+        }
+
         return new Size(width, _height);
     }
 

@@ -233,6 +233,15 @@ public static partial class MaterialUI
     public static Node CountBadge(int count, ColorToken? container = null, ColorToken? content = null) =>
         MaterialBadge.Number(count, container, content);
 
+    /// <summary>Creates a badge around any content, such as an icon: Badge.kt's <c>Badge { content }</c>. The content
+    /// is centred, at least <see cref="MaterialBadgeTokens.LargeSize"/> each way, with 4 at either side, and takes the
+    /// label-small text style and the content colour. Its length is not limited.</summary>
+    /// <param name="content">What the badge shows.</param>
+    /// <param name="container">The container role, or <see langword="null"/> for the error role.</param>
+    /// <param name="contentColor">The content's role, or <see langword="null"/> for on-error.</param>
+    public static Node Badge(Node content, ColorToken? container = null, ColorToken? contentColor = null) =>
+        MaterialBadge.Around(content, container, contentColor);
+
     /// <summary>Places a badge at the anchor's logical top-end corner, preserving anchor measurement.</summary>
     public static Node AttachBadge(Node anchor, Node badge) => MaterialBadge.Attached(anchor, badge);
 
@@ -1350,6 +1359,21 @@ public static partial class MaterialUI
         VectorPath? leadingIcon = null,
         Node? avatar = null) =>
         MaterialChip.Input(label, isSelected, onSelectedChange, onRemove, removeIcon, leadingIcon, avatar);
+
+    /// <summary>Creates an Input chip with explicit selection and no remove action: Chip.kt's InputChip without a
+    /// trailing icon. The whole chip is one target.</summary>
+    /// <param name="label">Visible and accessible label.</param>
+    /// <param name="isSelected">Reads the current selection state.</param>
+    /// <param name="onSelectedChange">Receives the toggled state when the chip is activated.</param>
+    /// <param name="leadingIcon">Optional leading icon.</param>
+    /// <param name="avatar">Optional avatar node, shaped to a circle at <see cref="MaterialChip.AvatarSize"/>.</param>
+    public static Node InputChip(
+        string label,
+        Func<bool> isSelected,
+        Action<bool> onSelectedChange,
+        VectorPath? leadingIcon = null,
+        Node? avatar = null) =>
+        MaterialChip.Input(label, isSelected, onSelectedChange, leadingIcon, avatar);
 
     /// <summary>Creates a Suggestion chip for a contextual suggestion.</summary>
     public static Node SuggestionChip(string label, Action onClick, VectorPath? leadingIcon = null) => MaterialChip.Suggestion(label, onClick, leadingIcon);
