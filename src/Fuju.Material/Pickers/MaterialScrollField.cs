@@ -550,15 +550,11 @@ public sealed class MaterialScrollFieldNode : Layout
             // (finalChange.mainAxis().absoluteValue), so a press that drifts sideways is still a click.
             if (!_pastSlop)
             {
-                float slop = MaterialPointerSlop.For(e.PointerType);
-                if (MathF.Abs(e.Total.Y) < slop)
+                if (!MaterialPointerSlop.Passed(e.Total.Y, e.PointerType, out _dragOrigin))
                     return;
                 _pastSlop = true;
                 // A press that turns into a drag is no longer a click on the option: its ripple is cancelled.
                 EndPress(cancel: true);
-                // Source: TouchSlopDetector.getPostSlopOffset: the drag hands on the movement past the slop, so the wheel
-                // starts from where the slop ran out.
-                _dragOrigin = MathF.CopySign(slop, e.Total.Y);
             }
 
             // One option per item height, so the wheel follows the pointer exactly.

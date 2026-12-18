@@ -312,14 +312,11 @@ public sealed class MaterialSliderNode : Layout
             float delta = IsVertical ? e.Total.Y * (_topToBottom ? 1 : -1) : IsRightToLeft ? -e.Total.X : e.Total.X;
             if (!_dragged)
             {
-                // Source: Draggable.kt, sendDragEvent and TouchSlopDetector.getPostSlopOffset.
-                // A slider starts at the press and gets only motion past the threshold.
-                float slop = MaterialPointerSlop.For(e.PointerType);
-                if (MathF.Abs(delta) < slop)
+                // Source: Draggable.kt, sendDragEvent. A slider starts at the press and gets only motion past the slop.
+                if (!MaterialPointerSlop.Passed(delta, e.PointerType, out _dragOrigin))
                     return;
                 _dragged = true;
                 _track.StopGlide();
-                _dragOrigin = MathF.CopySign(slop, delta);
             }
 
             SetFraction(_pressFraction + ((delta - _dragOrigin) / MathF.Max(_travel, 1)));
