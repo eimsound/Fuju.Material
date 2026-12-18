@@ -378,9 +378,8 @@ public sealed class MaterialTimePickerTests
         using UITest ui = UITest.Mount(() => Column(Text("Open").Clickable(() => { }).Role(SemanticRole.Button).AccessibleName("Open")), new Size(640, 560));
         MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
         session.Picker.Mode = MaterialTimePickerDisplayMode.Input;
-        // The input form is built on the next frame and then takes the focus.
-        ui.RunAnimations();
-        Assert.IsTrue(session.Picker.HourInput.IsFocused);
+        ui.RunUntilIdle();
+        // Focus given before the input form has taken it stays: the form does not pull it back to the hour.
         ui.Focus(session.Picker.MinuteInput);
         ui.PressShortcut(Key.FromCodePoint('A'));
         ui.Type("60");

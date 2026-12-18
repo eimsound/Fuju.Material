@@ -43,6 +43,7 @@ public sealed class MaterialTimePickerNode : Layout
     private TextEditorNode _hourField = null!;
     private TextEditorNode _minuteField = null!;
     private MaterialTimePickerInputFrame _hourInputFrame = null!;
+    private Node _clockBranch = null!, _inputBranch = null!, _scrollBranch = null!;
     private MaterialTimePickerInputFrame _minuteInputFrame = null!;
     private Signal<string> _hourDraft = null!;
     private Signal<string> _minuteDraft = null!;
@@ -106,9 +107,9 @@ public sealed class MaterialTimePickerNode : Layout
             FollowsWindowOrientation = !inlineToggles,
         };
         var clock = _clock;
-        Node clockBranch = clock.WithModeTransition();
-        Node input = CreateInputBranch();
-        Node scrollBranch = BuildScrollBranch();
+        Node clockBranch = _clockBranch = clock.WithModeTransition();
+        Node input = _inputBranch = CreateInputBranch();
+        Node scrollBranch = _scrollBranch = BuildScrollBranch();
 
         // One branch at a time, each shown by its own condition: a branch that was swapped out and back keeps its nodes,
         // which a single Show with three arms cannot promise.
@@ -866,10 +867,17 @@ public sealed class MaterialTimePickerNode : Layout
         if (!IsMounted || FocusModeEntry(mode))
             return;
 
-        // Show mounts the new branch during layout; retry on the UI queue once that tree exists.
+        // Show mounts the new branch during layout; retry on the UI queue once that tree exists. Focus the user or the
+        // application has meanwhile put inside the new form stays where they put it.
+        Node branch = mode switch
+        {
+            MaterialTimePickerDisplayMode.Input => _inputBranch,
+            MaterialTimePickerDisplayMode.Scroll => _scrollBranch,
+            _ => _clockBranch,
+        };
         WindowHost?.Clock.Add(new DeferredFocus(() =>
         {
-            if (!IsMounted || Mode != mode)
+            if (!IsMounted || Mode != mode || WindowHost?.FocusedNode is { } now && branch.IsAncestorOrSelf(now))
                 return false;
             return !FocusModeEntry(mode);
         }));
