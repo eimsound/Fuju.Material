@@ -318,14 +318,18 @@ public sealed class MaterialCarouselKeylineTests
     }
 
     [TestMethod]
-    public void ASnapStartsAtTheReleaseSpeedAndStopsAtItsItem()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ASnapStartsAtTheReleaseSpeedAndStopsAtItsItem(bool mirrored)
     {
         // Source: SnapFlingBehavior.kt, performFling and animateWithTarget: the snap spring takes the velocity the
         // release (or the approach) left, and coerceToTarget stops it at the item.
-        Node carousel = MaterialUI.MultiBrowseCarousel(Items(6), preferredItemWidth: 186).Width(412);
+        Node carousel = MaterialUI.MultiBrowseCarousel(Items(6), preferredItemWidth: 186).Width(412)
+            .Direction(mirrored ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
         using var ui = UITest.Mount(() => Column(carousel), new Size(500, 160));
         ScrollViewNode scroll = ScrollOf(ui);
         Point p = UITest.CenterOf(scroll);
+        int forward = mirrored ? 1 : -1;
 
         (float first, float furthest) Release(bool flick)
         {
@@ -333,11 +337,11 @@ public sealed class MaterialCarouselKeylineTests
             ui.RunAnimations();
             ui.Window.TouchDown(p);
             ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-            ui.Window.TouchMove(p.Offset(-10, 0));
+            ui.Window.TouchMove(p.Offset(10 * forward, 0));
             ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-            ui.Window.TouchMove(p.Offset(-100, 0));
+            ui.Window.TouchMove(p.Offset(100 * forward, 0));
             ui.AdvanceTime(TimeSpan.FromMilliseconds(flick ? 16 : 350));
-            ui.Window.TouchUp(p.Offset(-100, 0));
+            ui.Window.TouchUp(p.Offset(100 * forward, 0));
             float released = scroll.ScrollOffset.X;
             ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
             float first = scroll.ScrollOffset.X - released;
@@ -379,19 +383,23 @@ public sealed class MaterialCarouselKeylineTests
     }
 
     [TestMethod]
-    public void TheLastSnapOfALongFlingCarriesOnAtTheApproachsSpeed()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TheLastSnapOfALongFlingCarriesOnAtTheApproachsSpeed(bool mirrored)
     {
         // Source: SnapFlingBehavior.kt, performFling: animateWithTarget takes the approach's animation state, velocity
         // and all, so the content does not slow down where the approach hands over to the snap.
         Node carousel = MaterialUI.MultiBrowseCarousel(Items(12), preferredItemWidth: 186,
-            fling: MaterialCarouselFling.MultiBrowse).Width(412);
+            fling: MaterialCarouselFling.MultiBrowse).Width(412)
+            .Direction(mirrored ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
         using var ui = UITest.Mount(() => Column(carousel), new Size(500, 160));
         ScrollViewNode scroll = ScrollOf(ui);
         Point p = UITest.CenterOf(scroll);
+        int forward = mirrored ? 1 : -1;
         ui.Window.TouchDown(p);
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-        ui.Window.TouchMove(p.Offset(-40, 0));
-        ui.Window.TouchUp(p.Offset(-40, 0));
+        ui.Window.TouchMove(p.Offset(40 * forward, 0));
+        ui.Window.TouchUp(p.Offset(40 * forward, 0));
         var offsets = new List<float> { scroll.ScrollOffset.X };
         for (int i = 0; i < 60; i++)
         {
