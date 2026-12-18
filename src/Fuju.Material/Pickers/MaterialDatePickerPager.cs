@@ -71,7 +71,9 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
         ? MaterialDatePickerFormat.MonthIndex(_source.DisplayedMonth, _source.FirstYear)
         : Math.Clamp((int)MathF.Floor((_list.ScrollOffset.X + 0.5f) / _pageWidth), 0, _count - 1);
 
-    private bool Busy => _dragPage.HasValue || _driving || _pendingSnap || _list.IsScrollAnimating;
+    // Source: DatePickerContent's LaunchedEffect(monthIndex) waits while lazyListState.isScrollInProgress, which a
+    // trackpad's held fingers are: the month they scroll to is the list's own, not one to go back from.
+    private bool Busy => _dragPage.HasValue || _driving || _pendingSnap || _gesture || _list.IsScrollAnimating;
 
     /// <summary>Whether a later month exists. Source: DatePickerContent, nextAvailable = monthIndex &lt; totalMonths - 1.</summary>
     public bool NextAvailable => MaterialDatePickerFormat.MonthIndex(_source.DisplayedMonth, _source.FirstYear) < _count - 1;

@@ -269,6 +269,56 @@ public sealed class MaterialDatePickerTests
     }
 
     [TestMethod]
+    [DataRow(-40f)]
+    [DataRow(40f)]
+    public void ATrackpadSwipeAcrossAMonthMovesTheDaysOneWay(float step)
+    {
+        // A held trackpad scrolls the list, and the month it shows follows. The state's month changing under the
+        // gesture must not send the list back to the month it was on.
+        var state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Node months = ui.FindByTestId("date-months");
+        Point at = UITest.CenterOf(months);
+        // Where each month near the shown one starts, from its first day's column in a Sunday-first week.
+        Dictionary<DateOnly, float> Pages()
+        {
+            var pages = new Dictionary<DateOnly, float>();
+            for (int d = -1; d <= 1; d++)
+            {
+                DateOnly month = state.DisplayedMonth.AddMonths(d);
+                try
+                {
+                    float first = UITest.BoundsOf(ui.FindByTestId($"date-day-{month:yyyy-MM}-01")).X;
+                    pages[month] = first - ((int)month.DayOfWeek * 48f);
+                }
+                catch (UITestException)
+                {
+                }
+            }
+
+            return pages;
+        }
+
+        Dictionary<DateOnly, float> before = Pages();
+        ui.Window.Scroll(new ScrollEvent(at, step, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
+        for (int i = 0; i < 14; i++)
+        {
+            ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+            Dictionary<DateOnly, float> after = Pages();
+            DateOnly kept = before.Keys.First(after.ContainsKey);
+            Assert.AreEqual(before[kept] - step, after[kept], 0.6f,
+                $"frame {i}: {kept:MMMM} moves with the fingers, from {before[kept]} to {after[kept]}");
+            before = after;
+            ui.Window.Scroll(new ScrollEvent(at, step, 0) { IsPrecise = true, Phase = ScrollPhase.Changed });
+        }
+
+        ui.Window.Scroll(new ScrollEvent(at, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, step < 0 ? 1 : 5, 1), state.DisplayedMonth,
+            "fifteen events of 40 move more than two pages but less than two and a half");
+    }
+
+    [TestMethod]
     public void ScrollingSidewaysMovesTheMonthsAndSettlesOnAPage()
     {
         MaterialDatePickerState state = March();
