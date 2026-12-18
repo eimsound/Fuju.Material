@@ -322,4 +322,39 @@ public sealed class MaterialCarouselLazyTests
             Assert.AreEqual(6, state.CurrentItem);
         }
     }
+
+    // Source: foundation lazy layouts keep their scroll position within the new range when items are removed, and an
+    // animated scroll to an item that no longer exists ends at the last one.
+    [TestMethod]
+    public void FewerItemsKeepAFreeCarouselWithinItsItems()
+    {
+        Signal<int> count = new(12);
+        MaterialCarouselState state = new();
+        Node free = MaterialUI.UncontainedCarousel(() => count.Value, i => Item("u", i), 150, accessibleName: "Free",
+            state: state).Width(400);
+        using var ui = UITest.Mount(() => Column(free), new Size(500, 160));
+        ScrollViewNode scroll = Scrolls(ui)[0];
+        ui.Scroll(scroll, 1400, 0);
+        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        Assert.IsGreaterThan(1000f, scroll.ScrollOffset.X, "the carousel was scrolled near its end");
+
+        count.Value = 4;
+        ui.RunUntilIdle();
+        float end = (4 * 150) - 400;
+        Assert.AreEqual(end, scroll.ScrollOffset.X, .5f, "fewer items bring it back to the new end");
+        Assert.IsTrue(Mounted(ui, "u").All(node => node.TestIdentifier is "u0" or "u1" or "u2" or "u3"),
+            "only the remaining items are built");
+        Assert.IsLessThan(4, state.CurrentItem);
+
+        count.Value = 12;
+        ui.RunUntilIdle();
+        Task<bool> moved = state.AnimateScrollToItem(10);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+        count.Value = 3;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        Assert.IsTrue(moved.IsCompleted, "the scroll to a removed item ends");
+        Assert.IsLessThanOrEqualTo(Math.Max(0, (3 * 150) - 400) + .5f, scroll.ScrollOffset.X, "within the remaining items");
+        Assert.IsFalse(ui.Window.FramePending, "and nothing keeps animating");
+    }
 }
