@@ -281,6 +281,10 @@ supplies its own patterns. For a culture with a different default calendar the p
 calendar, keeping the month title and day grid together. A pattern without a recognised separator falls back
 to `yyyy-MM-dd`. The package adapts Compose and Android messages and adds names for controls and actions
 particular to Fuju.Material.
+A typed date's field holds only its digits and shows the pattern's separators between them, as Compose's
+`DateInputTextField` does with an output transformation. On a platform that edits text in native fields of its own,
+such as a browser, the field shows the digits without the separators. Its placeholder and accessible name still give
+the pattern.
 A date picker uses seven 48-pixel targets with 12 pixels of padding on each side at its preferred
 width of 360. If constrained more tightly, both pickers divide the available width between the
 seven columns and keep the 48-pixel row height. Day circles shrink only when a column is narrower
