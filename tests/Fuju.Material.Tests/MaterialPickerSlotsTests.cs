@@ -88,6 +88,21 @@ public sealed class MaterialPickerSlotsTests
         }
     }
 
+    // Source: DatePicker.kt, DateEntryContainer: the headline takes Modifier.weight(1f) beside the mode toggle.
+    [TestMethod]
+    public void AHeadlineWithoutATitleWrapsBesideTheToggle()
+    {
+        MaterialDatePickerState state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state, title: () => null,
+            headline: () => Text("Wednesday the fifth of March, two thousand and twenty-four").Wrap()
+                .TestId("long-headline"))), Window);
+        Rect headline = UITest.BoundsOf(ui.FindByTestId("long-headline"));
+        Rect toggle = UITest.BoundsOf(ui.FindByTestId("date-mode-toggle"));
+        Assert.IsTrue(headline.Right <= toggle.X + 0.5f,
+            $"the headline ends at {headline.Right}, before the toggle at {toggle.X}");
+        Assert.IsTrue(headline.Height > 40, "it wraps instead");
+    }
+
     [TestMethod]
     public void ADialogTakesTheCallersTitle()
     {

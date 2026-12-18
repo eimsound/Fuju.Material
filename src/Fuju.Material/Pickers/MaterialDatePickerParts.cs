@@ -85,9 +85,11 @@ internal sealed class MaterialDatePickerHeader : Layout
         float beforeToggle = MathF.Max(0, width - toggle.Width);
         // Source: DatePicker.kt, DateEntryContainer places the toggle beside the headline.
         // Ours: keep every digit of the selected day. If the single date needs the full row,
-        // put the toggle at the end of the title instead. A range already breaks between dates.
+        // put the toggle at the end of the title instead. A range already breaks between dates, and without a title
+        // the headline keeps to the space before the toggle, as its weight(1f) does there.
         Size headline = headlineAt >= 0
-            ? children[headlineAt].Measure(new Constraints(0, _range ? beforeToggle : width, 0, float.PositiveInfinity))
+            ? children[headlineAt].Measure(new Constraints(0, _range || titleAt < 0 ? beforeToggle : width, 0,
+                float.PositiveInfinity))
             : default;
         bool besideTitle = toggleAt >= 0 && titleAt >= 0 && !_range && headline.Width > beforeToggle;
         float titleWidth = besideTitle ? beforeToggle : width;
