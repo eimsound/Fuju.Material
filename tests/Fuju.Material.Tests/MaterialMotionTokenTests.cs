@@ -116,6 +116,56 @@ public sealed class MaterialMotionTokenTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
+    public void AnApplicationsSchemeReachesEveryWindow(bool slow)
+    {
+        Theme previous = AppTheme.Light;
+        try
+        {
+            AppTheme.Light = slow ? SlowEverything(MaterialTheme.Light) : MaterialTheme.Light;
+            var value = new Signal<bool>(false);
+            RowLayout control = MaterialUI.Switch(() => value.Value, v => value.Value = v);
+            using var ui = UITest.Mount(() => Column(control), new Size(120, 80));
+            Node thumb = ui.FindByTestId("material-switch-thumb");
+            float off = thumb.Bounds.X;
+            value.Value = true;
+            ui.Window.Frame();
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+            float moved = (thumb.Bounds.X - off) / 20;
+            if (slow)
+                Assert.IsLessThan(.5f, moved, $"the application's slow scheme slows the handle ({moved})");
+            else
+                Assert.IsGreaterThan(.9f, moved, $"the Expressive fast spatial spring has nearly finished ({moved})");
+        }
+        finally { AppTheme.Light = previous; }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AnOverlayMovesOnTheSpringsOfWhereItWasOpened(bool slow)
+    {
+        // Source: ModalWideNavigationRail reads MaterialTheme.motionScheme where it is composed, inside the caller's theme.
+        MaterialModalNavigationRailSession? session = null;
+        Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session = MaterialUI.ModalNavigationRail(
+            WindowHost.Current!, () => 0, _ => { }, [MaterialNavigationRailEntry.Destination("Home")]));
+        using UITest ui = UITest.Mount(() => Row(Stack(trigger).Theme(slow ? SlowEverything(MaterialTheme.Light) : MaterialTheme.Light),
+            Spacer().Grow()), new Size(500, 360));
+        ui.Host.Clock.ReducesMotion = false;
+        ui.Click(trigger);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(150));
+        Node panel = ui.FindByTestId("material-modal-navigation-rail-panel");
+        Rect bounds = UITest.BoundsOf(panel);
+        float shown = (bounds.X + bounds.Width) / bounds.Width;
+        Assert.IsNotNull(session);
+        if (slow)
+            Assert.IsLessThan(.5f, shown, $"the rail opens on the slow spring of its trigger's theme ({shown})");
+        else
+            Assert.IsGreaterThan(.8f, shown, $"the default spatial spring has nearly opened it ({shown})");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
     public void ASwitchsHandleMovesOnTheSpringOfItsTheme(bool slow)
     {
         // Source: Switch.kt, ThumbNode: the offset animates on MotionSchemeKeyTokens.FastSpatial.

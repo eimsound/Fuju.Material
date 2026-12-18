@@ -37,8 +37,8 @@ public static class MaterialMotionTokens
 
     /// <summary>
     /// The spring a token has where a node is: in its subtree's theme, or for an overlay its origin's. Without a node, the
-    /// light theme's, as a node outside a window has.
+    /// application's light theme's, as a node outside a window has.
     /// </summary>
     internal static Spring At(this ThemeToken<Spring> token, Node? node) =>
-        (node?.EffectiveTheme ?? MaterialTheme.Light).Get(token);
+        (node?.EffectiveTheme ?? AppTheme.Light).Get(token);
 }
