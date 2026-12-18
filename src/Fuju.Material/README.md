@@ -442,6 +442,12 @@ and `CountBadge` keep text to the four characters the badges spec allows.
 for cancelling the calling coroutine: a queued request is never shown, a shown one is hidden at once, and the task is
 cancelled. A token cancelled on another thread is handled on the window's thread.
 
+A snackbar scales in over 200 ms and out over 150 ms, fading over 100 ms. The time picker's mode switch fades in over
+250 ms and out over 167 ms. Like menus, both use Fuju's timed enter and exit, where Compose uses the fast spatial and
+effects springs. A snackbar without an action leaves after 4 seconds, and one with an action stays until it is acted
+on or dismissed. Compose lengthens these by the platform's recommended accessibility timeout. Fuju does not expose that,
+so an application that needs longer passes `duration`, or shows a message with an action until it is dismissed.
+
 The controls move on the Expressive motion scheme, as under `MaterialExpressiveTheme`. `MaterialMotionScheme.Standard`
 and `.Expressive` give both schemes' springs for an application's own animations. A theme cannot yet hand the controls
 the Standard scheme, because Fuju's motion tokens hold no spring.
@@ -456,6 +462,8 @@ at most that many lines of its text style tall, and scrolls beyond. A single-lin
 
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.
+A dialog, sheet, drawer, rail or search view opened from a subtree follows that subtree's language and direction. It
+takes its colours from the window's theme, however, because Fuju does not expose the theme in effect at a node.
 
 Menu surfaces scale from the edge nearest their anchor, following the final position even when the platform
 flips or slides a popup. Fuju's enter and exit animations use the theme's timed motions for both scale and
