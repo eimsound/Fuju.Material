@@ -308,6 +308,8 @@ public static class MaterialCarousel
         private readonly MaterialCarouselFling _fling;
         private AnimationClock? _clock;
         private Animated<float>? _settle;
+        private float _snapsTo = float.NaN;
+        private bool _snapsForward;
         private Effect? _offsetEffect;
         private Effect? _settleEffect;
         private Effect? _countEffect;
@@ -319,6 +321,7 @@ public static class MaterialCarousel
         private float _restOffset;
         private readonly Func<float> _readOffset;
         private Track _approach;
+        private TimeSpan? _approachAt;
         private float _approachEnd;
         private bool _moving;
         private bool _gesture;
@@ -547,7 +550,7 @@ public static class MaterialCarousel
                 float value = _settle.Value;
                 if (_settling)
                 {
-                    MoveTo(value);
+                    MoveTo(Coerced(value));
                 }
             });
         }
@@ -696,9 +699,9 @@ public static class MaterialCarousel
                 return 0;
             }
             if (MathF.Abs(velocity) < MaterialFling.PagerVelocity)
-                Release(0);
+                Release(0, velocity);
             else if (_fling == MaterialCarouselFling.SingleAdvance || !StartApproach(from, velocity))
-                Release(MathF.Sign(velocity));
+                Release(MathF.Sign(velocity), velocity);
             return speed;
         }
 
@@ -718,6 +721,7 @@ public static class MaterialCarousel
             }
 
             _approachEnd = Math.Clamp(from + (MathF.Sign(velocity) * (pages - 1) * stride), 0, MaxOffset());
+            _approachAt = null;
             if (_clock.ReducesMotion)
             {
                 _approach.Stop();
@@ -731,16 +735,24 @@ public static class MaterialCarousel
         private bool AdvanceApproach(TimeSpan now, bool reduceMotion)
         {
             bool forward = _approach.Target.X > _approachEnd;
+            float previous = _approach.Value.X;
+            TimeSpan? previousAt = _approachAt;
             bool running = _approach.Advance(now, reduceMotion);
             float next = _approach.Value.X;
+            _approachAt = now;
             if (running && (forward ? next < _approachEnd : next > _approachEnd))
             {
                 MoveTo(next);
                 return true;
             }
+            // Source: SnapFlingBehavior.kt, performFling: the snap reuses the approach's velocity. The approach is a
+            // timed curve, which has no velocity of its own: take its last frame's.
+            double seconds = previousAt is { } at ? (now - at).TotalSeconds : 0;
+            float left = running && seconds > 0 ? (float)((next - previous) / seconds) : 0;
+            _approachAt = null;
             _approach.Stop();
             MoveTo(_approachEnd);
-            Release(forward ? 1 : -1);
+            Release(forward ? 1 : -1, left);
             return false;
         }
 
@@ -855,7 +867,8 @@ public static class MaterialCarousel
 
         /// <summary>The scroll has ended: settles on an item.</summary>
         /// <param name="flingDirection">The direction of a fling, or zero when the content was let go at rest.</param>
-        private void Release(float flingDirection)
+        /// <param name="velocity">The speed a released drag leaves for the snap, along the offset.</param>
+        private void Release(float flingDirection, float velocity = 0)
         {
             _moving = false;
             float offset = CurrentOffset();
@@ -911,10 +924,10 @@ public static class MaterialCarousel
                 }
             }
 
-            StartSettle(target);
+            StartSettle(target, velocity: velocity, fling: true);
         }
 
-        private void StartSettle(float target, Spring? spring = null)
+        private void StartSettle(float target, Spring? spring = null, float velocity = 0, bool fling = false)
         {
             _approach.Stop();
             _moving = false;
@@ -934,20 +947,26 @@ public static class MaterialCarousel
                 MoveTo(from);
             }
 
-            if (!_settling)
+            bool retarget = _settling;
+            if (!retarget)
             {
-                // A settling that is retargeted keeps its velocity; a new one starts from rest.
+                // A settling that is retargeted keeps its velocity; a new one starts at the release's.
                 _settle.SnapTo(from);
             }
 
             _settling = true;
+            // Source: SnapFlingBehavior.kt, animateWithTarget: coerceToTarget stops a fling's snap at its item.
+            _snapsTo = fling ? target : float.NaN;
+            _snapsForward = target >= from;
             _lastSet = _lastOffset = from;
-            _ = Settle(++_generation, target, spring ?? SettleSpring);
+            _ = Settle(++_generation, target, spring ?? SettleSpring, retarget ? null : velocity);
         }
 
-        private async Task Settle(int generation, float target, Spring spring)
+        private async Task Settle(int generation, float target, Spring spring, float? velocity)
         {
-            await _settle!.AnimateTo(target, spring);
+            await (velocity is { } start
+                ? _settle!.AnimateTo(target, spring, new System.Numerics.Vector4(start, 0, 0, 0))
+                : _settle!.AnimateTo(target, spring));
             if (generation != _generation || !_settling)
             {
                 return;
@@ -956,6 +975,14 @@ public static class MaterialCarousel
             _settling = false;
             MoveTo(target);
             Rest();
+        }
+
+        private float Coerced(float value)
+        {
+            float target = _snapsTo;
+            if (float.IsNaN(target))
+                return value;
+            return _snapsForward ? MathF.Min(value, target) : MathF.Max(value, target);
         }
 
         private void StopSettle()

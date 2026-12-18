@@ -109,6 +109,9 @@ public sealed class MaterialScrollFieldNode : Layout
     private int _sampleHead;
     private int _sampleCount;
     private float _shown;
+    private float _releaseVelocity;
+    private float _landsOn = float.NaN;
+    private bool _landsForward;
 
     internal MaterialScrollFieldNode(MaterialScrollFieldState state, Func<int, string> label, float itemHeight, float height,
         string accessibleName)
@@ -378,7 +381,7 @@ public sealed class MaterialScrollFieldNode : Layout
 
         if (selecting)
             InvalidateLayout();
-        float value = _position.Value;
+        float value = Landing(_position.Value);
         // A wheel whose value is not a number has nothing to show and nothing to settle: it neither lays out nor spins.
         if (!float.IsFinite(value))
             return;
@@ -426,7 +429,22 @@ public sealed class MaterialScrollFieldNode : Layout
         }
 
         // The clock ends a spring itself when motion is reduced, so the settle always asks for its own motion.
-        _ = _position.AnimateTo(target, _flung ? _flingSnap : _pageSnap);
+        // Source: SnapFlingBehavior.kt, performFling and animateWithTarget: a release's landing starts at its velocity
+        // and coerceToTarget stops it on the option.
+        _landsOn = _flung ? target : float.NaN;
+        _landsForward = target >= _position.Value;
+        if (_flung)
+            _ = _position.AnimateTo(target, _flingSnap, new System.Numerics.Vector4(_releaseVelocity, 0, 0, 0));
+        else
+            _ = _position.AnimateTo(target, _pageSnap);
+    }
+
+    /// <summary>Where the wheel is shown: a release's landing is held at its option rather than carried past it.</summary>
+    private float Landing(float value)
+    {
+        if (float.IsNaN(_landsOn) || _position is not { IsRunning: true })
+            return value;
+        return _landsForward ? MathF.Min(value, _landsOn) : MathF.Max(value, _landsOn);
     }
 
     /// <summary>Lands the wheel as the pager's fling does when a gesture lets go of it.</summary>
@@ -440,7 +458,9 @@ public sealed class MaterialScrollFieldNode : Layout
         // quick one on the next page in its direction, and PagerSnapDistance.atMost(1) keeps it from going further.
         float target = MathF.Abs(velocity) * ItemSize < MaterialFling.PagerVelocity ? MathF.Round(position)
             : velocity > 0 ? MathF.Ceiling(position) : MathF.Floor(position);
+        _releaseVelocity = velocity;
         Select(target, fling: true);
+        _releaseVelocity = 0;
     }
 
     /// <summary>Selects the option at a position on the unrolled wheel, settling with the fling's spring or the page's.</summary>
@@ -804,7 +824,7 @@ public sealed class MaterialScrollFieldNode : Layout
             }
 
             if (float.IsFinite(animation.Value))
-                _shown = animation.Value;
+                _shown = Landing(animation.Value);
         }
 
         // Source: ScrollFieldImpl: the selected page is the pager's currentPage, the one nearest the centre line.

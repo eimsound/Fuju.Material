@@ -25,6 +25,7 @@ public sealed class MaterialBottomSheetState
     private readonly bool _skipHiddenState;
     private readonly Func<bool>? _confirmHide;
     private Animated<float>? _travel;
+    private bool _flung;
     private AnimationClock? _clock;
     private Action? _invalidate;
     private float _from;
@@ -162,7 +163,9 @@ public sealed class MaterialBottomSheetState
             if (_dragging)
                 return _dragAt;
             float to = AnchorOf(_target);
-            float travel = _travel is null ? 1 : _travel.Value;
+            // Source: SnapFlingBehavior.kt, animateWithTarget: coerceToTarget cuts off a release's spring at its stop.
+            // AnchoredDraggableState.animateTo, which expand, show and hide use, does not.
+            float travel = _travel is null ? 1 : _flung ? MathF.Min(_travel.Value, 1) : _travel.Value;
             // Ours: a spring that overshoots the expanded anchor would lift the sheet off its edge; the reference
             // stretches the surface over the gap (SheetDefaults.kt, verticalScaleUp), where this stops at the anchor.
             return Math.Clamp(_from + ((to - _from) * travel), 0, MaxAnchor);
@@ -289,7 +292,7 @@ public sealed class MaterialBottomSheetState
         // estimate. Its last movement can still clear the positional threshold.
         TimeSpan now = timestamp ?? _clock?.Now ?? default;
         int direction = velocity == 0 && now == _dragStart ? _dragDirection : MathF.Sign(velocity);
-        AnimateTo(Settled(ComputeTarget(_dragAt, velocity, direction)), MaterialMotion.SpatialDefault);
+        AnimateTo(Settled(ComputeTarget(_dragAt, velocity, direction)), MaterialMotion.SpatialDefault, velocity, fling: true);
     }
 
     /// <summary>Ends a drag that was cancelled: the sheet settles on the nearest anchor.</summary>
@@ -297,7 +300,7 @@ public sealed class MaterialBottomSheetState
     {
         if (!_dragging)
             return;
-        AnimateTo(Settled(Nearest(_dragAt)), MaterialMotion.SpatialDefault);
+        AnimateTo(Settled(Nearest(_dragAt)), MaterialMotion.SpatialDefault, fling: true);
     }
 
     // Source: AnchoredDraggable.kt, AnchoredDraggableState.settle: a target confirmValueChange refuses gives way to the
@@ -316,7 +319,11 @@ public sealed class MaterialBottomSheetState
         ValueChanged?.Invoke();
     }
 
-    internal void AnimateTo(MaterialSheetValue value, Spring spring)
+    /// <param name="value">The value to settle on.</param>
+    /// <param name="spring">The spring that moves the sheet.</param>
+    /// <param name="velocity">The release speed the spring starts at, positive towards the open side.</param>
+    /// <param name="fling">Whether a released drag settles, which stops at its stop instead of overshooting it.</param>
+    internal void AnimateTo(MaterialSheetValue value, Spring spring, float velocity = 0, bool fling = false)
     {
         if (!_dragging && value == _target)
             return;
@@ -324,6 +331,7 @@ public sealed class MaterialBottomSheetState
         float now = Visible;
         int generation = ++_generation;
         _dragging = false;
+        _flung = fling;
         _from = now;
         _target = value;
         if (_travel is null || _clock is null || _clock.ReducesMotion)
@@ -351,7 +359,11 @@ public sealed class MaterialBottomSheetState
         // The spring runs over the unit interval, so its rest threshold is half a pixel of the distance it stands for.
         if (_anchored)
             spring = spring with { Threshold = Math.Clamp(0.5f / distance, 0.0001f, 0.01f) };
-        _ = Finish(_travel.AnimateTo(1, spring), generation, value);
+        // Source: AnchoredDraggable.kt, anchoredDraggableFlingBehavior: the snap spring starts at the release velocity.
+        // The travel runs from 0 to 1 over the signed distance, so the velocity is scaled by it.
+        float toward = AnchorOf(value) - now;
+        float start = velocity == 0 || MathF.Abs(toward) < 0.5f ? 0 : velocity / toward;
+        _ = Finish(_travel.AnimateTo(1, spring, new System.Numerics.Vector4(start, 0, 0, 0)), generation, value);
     }
 
     private async Task Finish(Task<bool> settle, int generation, MaterialSheetValue value)

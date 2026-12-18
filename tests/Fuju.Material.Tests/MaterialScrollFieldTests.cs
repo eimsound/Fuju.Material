@@ -521,6 +521,46 @@ public sealed class MaterialScrollFieldTests
     }
 
     [TestMethod]
+    public void ALandingStartsAtTheReleaseSpeedAndStopsOnItsOption()
+    {
+        // Source: ScrollField.kt uses the pager's snap fling (SnapFlingBehavior.kt, performFling and
+        // animateWithTarget): the landing spring takes the release velocity and stops at the option.
+        var state = new MaterialScrollFieldState(60, 30);
+        using UITest ui = MountInPage(state, out MaterialScrollFieldNode field, out _);
+        Point centre = UITest.CenterOf(field);
+        float item = field.ItemSize;
+
+        (float first, float furthest) Release(bool flick)
+        {
+            state.Select(30);
+            ui.RunAnimations();
+            ui.Window.TouchDown(centre);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.Window.TouchMove(centre.Offset(0, -12));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.Window.TouchMove(centre.Offset(0, -12 - (item * .6f)));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(flick ? 16 : 350));
+            ui.Window.TouchUp(centre.Offset(0, -12 - (item * .6f)));
+            float released = state.Position;
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            float first = state.Position - released;
+            float furthest = state.Position;
+            for (int i = 0; i < 60; i++)
+            {
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+                furthest = MathF.Max(furthest, state.Position);
+            }
+            Assert.AreEqual(31f, state.Position, .01f);
+            return (first, furthest);
+        }
+
+        (float atRest, _) = Release(flick: false);
+        (float flicked, float furthest) = Release(flick: true);
+        Assert.IsGreaterThan(atRest * 2, flicked, $"a flick carries its speed into the landing ({flicked} against {atRest})");
+        Assert.IsLessThanOrEqualTo(31.001f, furthest, "and the landing stops on the option");
+    }
+
+    [TestMethod]
     public void AGestureThatBeganOverThePageIsLeftToThePage()
     {
         var state = new MaterialScrollFieldState(60, 30);

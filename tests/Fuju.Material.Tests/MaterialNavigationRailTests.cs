@@ -791,6 +791,84 @@ public sealed class MaterialNavigationRailTests
     }
 
     [TestMethod]
+    public void AReleasedModalRailSpringsOnAtItsReleaseSpeedAndStopsAtItsEdge()
+    {
+        // Source: WideNavigationRail.kt, ModalWideNavigationRailContent: AnchoredDraggableDefaults.flingBehavior, whose
+        // snap starts at the release velocity and is cut off at its target (SnapFlingBehavior.kt, animateWithTarget).
+        AppTheme.ReducesMotion = false;
+        try
+        {
+            MaterialModalNavigationRailSession? session = null;
+            Node trigger = Stack(Text("Open")).Focusable().Clickable(() => session = MaterialUI.ModalNavigationRail(
+                WindowHost.Current!, () => 0, _ => { }, [MaterialNavigationRailEntry.Destination("Home")]));
+            using UITest ui = UITest.Mount(() => Row(trigger, Spacer().Grow()), new Size(500, 360));
+            ui.Host.Clock.ReducesMotion = false;
+
+            float Drag(float by, bool flick)
+            {
+                ui.Click(trigger);
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+                Node panel = ui.FindByTestId("material-modal-navigation-rail-panel");
+                var start = new Point(150, 250);
+                ui.Window.TouchDown(start);
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+                ui.Window.TouchMove(start.Offset(-10, 0));
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+                ui.Window.TouchMove(start.Offset(by, 0));
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(flick ? 16 : 350));
+                ui.Window.TouchUp(start.Offset(by, 0));
+                float released = UITest.BoundsOf(panel).X;
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+                float moved = released - UITest.BoundsOf(panel).X;
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+                return moved;
+            }
+
+            float atRest = Drag(-130, flick: false);
+            Assert.IsFalse(session!.IsOpen);
+            float flicked = Drag(-130, flick: true);
+            Assert.IsFalse(session.IsOpen);
+            Assert.IsGreaterThan(atRest * 2, flicked, $"a flick carries its speed into the spring ({flicked} px against {atRest} px)");
+
+            // Dragged part way closed, then let go or flung open again: the rail stops at its open edge.
+            ui.Click(trigger);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(800));
+            Node rail = ui.FindByTestId("material-modal-navigation-rail-panel");
+            (float first, float furthest) Back(bool flick)
+            {
+                var grip = new Point(150, 250);
+                ui.Window.TouchDown(grip);
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+                ui.Window.TouchMove(grip.Offset(-10, 0));
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+                ui.Window.TouchMove(grip.Offset(flick ? -100 : -60, 0));
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+                ui.Window.TouchMove(grip.Offset(-60, 0));
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+                ui.Window.TouchMove(grip.Offset(-50, 0));
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(flick ? 16 : 350));
+                ui.Window.TouchUp(grip.Offset(-50, 0));
+                float released = UITest.BoundsOf(rail).X;
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+                float first = UITest.BoundsOf(rail).X - released;
+                float furthest = float.MinValue;
+                for (int i = 0; i < 50; i++)
+                {
+                    ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+                    furthest = MathF.Max(furthest, UITest.BoundsOf(rail).X);
+                }
+                Assert.IsTrue(session.IsOpen);
+                return (first, furthest);
+            }
+            (float settled, _) = Back(flick: false);
+            (float flung, float furthest) = Back(flick: true);
+            Assert.IsGreaterThan(settled * 2, flung, $"a flick open carries its speed too ({flung} px against {settled} px)");
+            Assert.IsLessThanOrEqualTo(.5f, furthest, "and stops at the open edge");
+        }
+        finally { AppTheme.ReducesMotion = null; }
+    }
+
+    [TestMethod]
     public void DraggingTheModalRailSettlesItOnTheNearerAnchorInBothDirections()
     {
         AppTheme.ReducesMotion = false;

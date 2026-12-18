@@ -36,6 +36,12 @@ internal sealed class ModalRailOverlay : Layout
     /// <summary>Whether the window asks for no motion.</summary>
     internal bool ReducesMotion => _host.Clock.ReducesMotion;
 
+    /// <summary>
+    /// Whether the rail settles from a released drag, whose spring stops at its anchor (SnapFlingBehavior.kt,
+    /// animateWithTarget) where an expand or a collapse may carry it a little past.
+    /// </summary>
+    internal bool StopsAtAnchor { get; set; }
+
     /// <summary>The rail's width as last laid out: the distance between its two anchors.</summary>
     internal float PanelWidth { get; private set; }
 
@@ -54,7 +60,8 @@ internal sealed class ModalRailOverlay : Layout
         _bars.PadSheet(children[1].Node);
         Size panel = children[1].Measure(new Constraints(0, size.Width, size.Height, size.Height));
         PanelWidth = panel.Width;
-        children[1].Place((Math.Max(0, Progress.Value) - 1) * panel.Width, 0);
+        float progress = StopsAtAnchor ? Math.Clamp(Progress.Value, 0, 1) : Math.Max(0, Progress.Value);
+        children[1].Place((progress - 1) * panel.Width, 0);
         return size;
     }
 }

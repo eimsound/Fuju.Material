@@ -318,6 +318,46 @@ public sealed class MaterialCarouselKeylineTests
     }
 
     [TestMethod]
+    public void ASnapStartsAtTheReleaseSpeedAndStopsAtItsItem()
+    {
+        // Source: SnapFlingBehavior.kt, performFling and animateWithTarget: the snap spring takes the velocity the
+        // release (or the approach) left, and coerceToTarget stops it at the item.
+        Node carousel = MaterialUI.MultiBrowseCarousel(Items(6), preferredItemWidth: 186).Width(412);
+        using var ui = UITest.Mount(() => Column(carousel), new Size(500, 160));
+        ScrollViewNode scroll = ScrollOf(ui);
+        Point p = UITest.CenterOf(scroll);
+
+        (float first, float furthest) Release(bool flick)
+        {
+            scroll.ScrollTo(0, 0);
+            ui.RunAnimations();
+            ui.Window.TouchDown(p);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.Window.TouchMove(p.Offset(-10, 0));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.Window.TouchMove(p.Offset(-100, 0));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(flick ? 16 : 350));
+            ui.Window.TouchUp(p.Offset(-100, 0));
+            float released = scroll.ScrollOffset.X;
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            float first = scroll.ScrollOffset.X - released;
+            float furthest = scroll.ScrollOffset.X;
+            for (int i = 0; i < 60; i++)
+            {
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+                furthest = MathF.Max(furthest, scroll.ScrollOffset.X);
+            }
+            Assert.AreEqual(186f, scroll.ScrollOffset.X, .1f);
+            return (first, furthest);
+        }
+
+        (float atRest, _) = Release(flick: false);
+        (float flicked, float furthest) = Release(flick: true);
+        Assert.IsGreaterThan(atRest * 2, flicked, $"a flick carries its speed into the snap ({flicked} px against {atRest} px)");
+        Assert.IsLessThanOrEqualTo(186.05f, furthest, "and the snap stops at the item");
+    }
+
+    [TestMethod]
     public void ALongFlingCoastsAcrossWholePagesAndSnapsTheLastOne()
     {
         Node carousel = MaterialUI.MultiBrowseCarousel(Items(12), preferredItemWidth: 186,
@@ -336,6 +376,35 @@ public sealed class MaterialCarouselKeylineTests
         // projected 953.7 dp spans five pages of 186 dp. Approach four, then snap forward.
         Assert.AreEqual(930f, scroll.ScrollOffset.X, .1f);
         Assert.IsFalse(ui.Window.FramePending);
+    }
+
+    [TestMethod]
+    public void TheLastSnapOfALongFlingCarriesOnAtTheApproachsSpeed()
+    {
+        // Source: SnapFlingBehavior.kt, performFling: animateWithTarget takes the approach's animation state, velocity
+        // and all, so the content does not slow down where the approach hands over to the snap.
+        Node carousel = MaterialUI.MultiBrowseCarousel(Items(12), preferredItemWidth: 186,
+            fling: MaterialCarouselFling.MultiBrowse).Width(412);
+        using var ui = UITest.Mount(() => Column(carousel), new Size(500, 160));
+        ScrollViewNode scroll = ScrollOf(ui);
+        Point p = UITest.CenterOf(scroll);
+        ui.Window.TouchDown(p);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.Window.TouchMove(p.Offset(-40, 0));
+        ui.Window.TouchUp(p.Offset(-40, 0));
+        var offsets = new List<float> { scroll.ScrollOffset.X };
+        for (int i = 0; i < 60; i++)
+        {
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            offsets.Add(scroll.ScrollOffset.X);
+        }
+        // The approach coasts four pages from where the drag let go, 40 + 4 × 186, then snaps to the fifth.
+        int handover = offsets.FindIndex(x => x >= 783.95f);
+        Assert.IsGreaterThan(2, handover);
+        float before = offsets[handover - 1] - offsets[handover - 2];
+        float after = offsets[handover + 1] - offsets[handover];
+        Assert.IsGreaterThan(before * .75f, after, $"the snap goes on at the approach's speed ({after} px a frame after {before})");
+        Assert.AreEqual(930f, offsets[^1], .1f);
     }
 
     [TestMethod]

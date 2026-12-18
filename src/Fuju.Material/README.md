@@ -415,8 +415,8 @@ A `ButtonGroup` works out a pressed button's bump from the widths its buttons ha
 between: its panel keeps its own height under the content.
 
 `MaterialScrollFieldNode` turns as ScrollField's pager does, except as follows. A wheel notch moves one option, where
-the pager scrolls a notch's pixels and lets its fling land them. The landing spring starts at rest, because Fuju's
-`Animated` cannot be given the fling's velocity. A clicked option is the one under the pointer, where
+the pager scrolls a notch's pixels and lets its fling land them. A released drag lands on a spring that starts at
+the release velocity and stops on the option, as the pager's snap does. A clicked option is the one under the pointer, where
 `animateScrollToOption` may turn the long way round to it. A finger or pen uses the same 8-pixel drag threshold as a Fuju scroll view.
 The mouse uses Compose's smaller fraction of that threshold. Only vertical travel past it turns the wheel.
 A press stops a moving wheel immediately. A sideways drag can still scroll the surrounding page.
@@ -557,7 +557,8 @@ Standard and modal bottom sheets open before their contents scroll. Dragging bac
 moves the sheet down. A release at 125 logical pixels per second or faster selects the next stop in
 that direction. Slower drags use a threshold of 56 logical pixels. A release at rest picks the nearest
 stop. If every event has the same timestamp, the last drag direction and distance decide. The
-settling spring starts at rest.
+settling spring starts at the release velocity and stops at the stop, as Compose's anchored fling does; `Expand`,
+`PartialExpand`, `Show` and `Hide` animate from rest.
 
 A full modal bottom sheet stops under the status bar, where Compose's reaches the top edge and pads its content by
 the part of the bar it covers. `confirmHide` is Compose's `confirmValueChange` asked about `Hidden` alone: moving
@@ -567,7 +568,7 @@ formatting of enums in every Native AOT binary.
 Carousels follow a touch or pen drag until release. The position decides a slow release. A flick of
 at least 400 logical pixels per second advances one card with `SingleAdvance`. With `MultiBrowse`,
 the projected fling distance determines how many pages to coast through before the last snap. The
-snap spring starts at rest. Trackpad momentum supplies the direction for a single advance. Wheel
+snap spring starts at the release velocity, or the speed the coasting reached, and stops at the item. Trackpad momentum supplies the direction for a single advance. Wheel
 and keyboard scrolling settle after a pause of 120 ms. `None` leaves the content free to coast.
 
 A long carousel takes a count and a builder in place of nodes:
@@ -603,7 +604,8 @@ Vertical drags scroll the page or the destinations. Long drawers show a fading p
 faster follows the flick, including in right-to-left layouts. A slower drag settles at the nearer edge.
 
 On a standalone modal navigation rail, a horizontal flick at 125 logical pixels per second or
-faster settles towards that edge. A slower release settles at the nearer edge. A cancelled drag
+faster settles towards that edge. A slower release settles at the nearer edge, and either settles on a spring
+that starts at the release velocity and stops at the edge. A cancelled drag
 keeps the rail open and vertical scrolling stays with the destinations.
 
 A swipe-to-dismiss row follows horizontal drags. The release uses Fuju's pointer velocity over the last

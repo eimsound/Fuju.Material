@@ -910,6 +910,72 @@ public sealed class MaterialSheetsTests
     }
 
     [TestMethod]
+    public void AReleasedSheetSpringsOnAtItsReleaseSpeedAndStopsAtItsStop()
+    {
+        // Source: AnchoredDraggable.kt, anchoredDraggableFlingBehavior, and SnapFlingBehavior.kt, animateWithTarget:
+        // the snap spring starts at the release velocity and is cut off at its target.
+        AppTheme.ReducesMotion = false;
+        var state = new MaterialBottomSheetState();
+        Node sheet = MaterialUI.BottomSheet(Column(Text("Main")).Padding(16),
+            Stack(Text("Body")).Height(200), state).Height(400);
+        using var ui = UITest.Mount(() => Column(sheet).Padding(20), new Size(520, 460));
+        ui.RunUntilIdle();
+        Node panel = ui.FindByTestId("material-sheet-surface");
+        Rect peek = UITest.BoundsOf(panel);
+        const float Open = 420f - 248f;
+
+        (float firstFrame, float highest) Release(bool flick)
+        {
+            state.PartialExpand();
+            ui.RunAnimations();
+            var grip = new Point(peek.X + 30, peek.Y + 20);
+            ui.Window.TouchDown(grip);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.Window.TouchMove(grip.Offset(0, -10));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.Window.TouchMove(grip.Offset(0, -130));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(flick ? 16 : 350));
+            ui.Window.TouchUp(grip.Offset(0, -130));
+            float released = UITest.BoundsOf(panel).Y;
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            float first = released - UITest.BoundsOf(panel).Y;
+            float highest = UITest.BoundsOf(panel).Y;
+            for (int i = 0; i < 60; i++)
+            {
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+                highest = MathF.Min(highest, UITest.BoundsOf(panel).Y);
+            }
+            Assert.AreEqual(MaterialSheetValue.Expanded, state.CurrentValue);
+            Assert.AreEqual(Open, UITest.BoundsOf(panel).Y, .6f);
+            return (first, highest);
+        }
+
+        (float atRest, float restHighest) = Release(flick: false);
+        (float flicked, float flickHighest) = Release(flick: true);
+        Assert.IsGreaterThan(atRest * 2, flicked, $"a flick carries its speed into the spring ({flicked} px against {atRest} px)");
+        Assert.IsGreaterThanOrEqualTo(Open - .5f, flickHighest, "and the sheet does not pass the stop it settles on");
+        Assert.IsGreaterThanOrEqualTo(Open - .5f, restHighest);
+
+        // Flung down from the open stop onto the peek, which is not an edge the sheet is held within.
+        var top = new Point(peek.X + 30, Open + 20);
+        ui.Window.TouchDown(top);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.Window.TouchMove(top.Offset(0, 10));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.Window.TouchMove(top.Offset(0, 140));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.Window.TouchUp(top.Offset(0, 140));
+        float lowest = 0;
+        for (int i = 0; i < 60; i++)
+        {
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            lowest = MathF.Max(lowest, UITest.BoundsOf(panel).Y);
+        }
+        Assert.AreEqual(MaterialSheetValue.PartiallyExpanded, state.CurrentValue);
+        Assert.IsLessThanOrEqualTo(peek.Y + .5f, lowest, "a flick onto the peek stops there");
+    }
+
+    [TestMethod]
     public void TheStandardSheetIsDraggedAnywhereOnItAndSettlesOnAnAnchor()
     {
         var state = new MaterialBottomSheetState();

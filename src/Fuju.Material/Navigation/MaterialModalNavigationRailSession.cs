@@ -1,3 +1,4 @@
+using System.Numerics;
 using Fuju.Accessibility;
 using Fuju.Animation;
 using Fuju.Graphics;
@@ -22,6 +23,8 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
     private readonly Node? _returnFocus;
     private bool _closed, _closing;
     private int _generation;
+    private bool _releasing;
+    private float _releaseSpeed;
     private float _dragBase, _dragOrigin;
     private bool _dragging;
     private MaterialModalNavigationRailSession(WindowHost host, ModalRailOverlay overlay)
@@ -36,16 +39,17 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
             return;
         }
         _closing = true;
+        _overlay.StopsAtAnchor = _releasing;
         int generation = ++_generation;
         if (_host.Clock.ReducesMotion) { CompleteClose(generation); return; }
-        _ = FinishClose(generation);
+        _ = FinishClose(generation, _releaseSpeed);
     }
-    private async Task FinishClose(int generation)
+    private async Task FinishClose(int generation, float speed)
     {
         // Source: ModalWideNavigationRail: modalState.collapse() on modalStateAnimationSpec (DefaultSpatial), and the
         // scrim's alpha to 0 on DefaultEffects.
         _ = _overlay.ScrimAlpha.AnimateTo(0, MaterialMotion.EffectsDefault);
-        bool finished = await _overlay.Progress.AnimateTo(0, MaterialMotion.SpatialDefault);
+        bool finished = await _overlay.Progress.AnimateTo(0, MaterialMotion.SpatialDefault, new Vector4(speed, 0, 0, 0));
         if (finished)
         {
             CompleteClose(generation);
@@ -80,6 +84,7 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
     }
     private void Open()
     {
+        _overlay.StopsAtAnchor = _releasing;
         if (_host.Clock.ReducesMotion)
         {
             _overlay.Progress.SnapTo(1);
@@ -88,7 +93,7 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
         }
         // Source: ModalWideNavigationRail: modalState.expand() on modalStateAnimationSpec (DefaultSpatial), and the
         // scrim's alpha to 1 on DefaultEffects.
-        _ = _overlay.Progress.AnimateTo(1, MaterialMotion.SpatialDefault);
+        _ = _overlay.Progress.AnimateTo(1, MaterialMotion.SpatialDefault, new Vector4(_releaseSpeed, 0, 0, 0));
         _ = _overlay.ScrimAlpha.AnimateTo(1, MaterialMotion.EffectsDefault);
     }
     /// <inheritdoc/>
@@ -138,10 +143,16 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
         // AnchoredDraggable.kt, computeTarget uses the fling direction above the velocity threshold.
         float velocity = _overlay.IsRightToLeft ? -e.Velocity.X : e.Velocity.X;
         bool close = MathF.Abs(velocity) >= MaterialFling.AnchorVelocity ? velocity < 0 : _overlay.Progress.Value < .5f;
+        // Source: AnchoredDraggableDefaults.flingBehavior: the snap starts at the release velocity, here in panel widths,
+        // and stops at its anchor (SnapFlingBehavior.kt, animateWithTarget).
+        _releaseSpeed = e.Phase == DragPhase.Ended ? velocity / Math.Max(1, _overlay.PanelWidth) : 0;
+        _releasing = true;
         if (e.Phase == DragPhase.Ended && close)
             Close();
         else
             Open();
+        _releasing = false;
+        _releaseSpeed = 0;
     }
 
     internal static MaterialModalNavigationRailSession Show(WindowHost host, Func<int> selected, Action<int> select,
