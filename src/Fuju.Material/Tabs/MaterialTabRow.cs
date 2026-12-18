@@ -125,7 +125,12 @@ public static class MaterialTabRow
         // Source: TabRow.kt, ScrollableTabRowImpl: a Box with the divider at its bottom and the scrolling row over it.
         ScrollViewNode scroller = ScrollView(content, ScrollAxes.Horizontal).ScrollBars(false).Clip();
         content.Scroller = scroller;
-        scroller.OnScroll(_ => content.StopCentring(), first: true);
+        // Runs after the scroller's own handler, which has by then taken the event if it was the row's.
+        scroller.OnScroll(e =>
+        {
+            if (e.Handled)
+                content.StopCentring();
+        });
         return new MaterialScrollableTabRowHost(line, scroller).Background(container);
     }
 

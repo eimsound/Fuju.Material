@@ -177,4 +177,38 @@ public sealed class MaterialCarouselTests
         ui.AdvanceTime(TimeSpan.FromSeconds(2));
         Assert.AreEqual(0, scroll.ScrollOffset.X, 1.1f, "zero-delta horizontal Ended completes the observed gesture");
     }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ScrollingThePageOverACarouselMovesOnlyThePage(bool userScrollEnabled)
+    {
+        Node carousel = MaterialUI.HorizontalCarousel(
+            Enumerable.Range(0, 5).Select(i => Stack(Text($"Page {i}")).Height(90)).ToArray(), itemWidth: 120,
+            userScrollEnabled: () => userScrollEnabled);
+        var page = ScrollView(Column(Stack().Height(100), carousel, Stack().Height(900)));
+        using var ui = UITest.Mount(() => page, new Size(210, 300));
+        var scroll = (Fuju.ScrollViewNode)ui.Find<Node>(node => node is Fuju.ScrollViewNode && node != page)!;
+        Fuju.Point pointer = UITest.CenterOf(scroll);
+        for (int i = 0; i < 6; i++)
+            ui.Window.Scroll(new ScrollEvent(pointer, 4, 8) { IsPrecise = true });
+        ui.RunAnimations();
+        Assert.AreEqual(48, page.ScrollOffset.Y, .1f, "the page takes the vertical scroll");
+        Assert.AreEqual(0, scroll.ScrollOffset.X, .1f, "its sideways noise does not move the carousel");
+        ui.Window.Scroll(new ScrollEvent(UITest.CenterOf(scroll), 30, 4) { IsPrecise = true });
+        Assert.AreEqual(userScrollEnabled ? 30 : 0, scroll.ScrollOffset.X, .1f, "a sideways scroll is the carousel's");
+        Assert.AreEqual(48, page.ScrollOffset.Y, .1f);
+    }
+
+    [TestMethod]
+    public void ACarouselWithoutUserScrollingTakesNoPartOfASlantingScroll()
+    {
+        Node carousel = MaterialUI.HorizontalCarousel(
+            Enumerable.Range(0, 5).Select(i => Stack(Text($"Alone {i}")).Height(90)).ToArray(), itemWidth: 120,
+            userScrollEnabled: () => false);
+        using var ui = UITest.Mount(() => Column(carousel), new Size(210, 130));
+        var scroll = (Fuju.ScrollViewNode)ui.Find<Node>(node => node is Fuju.ScrollViewNode)!;
+        ui.Window.Scroll(new ScrollEvent(UITest.CenterOf(scroll), 10, 14) { IsPrecise = true });
+        Assert.AreEqual(0, scroll.ScrollOffset.X, .1f);
+    }
 }

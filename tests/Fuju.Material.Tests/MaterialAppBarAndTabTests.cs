@@ -127,6 +127,34 @@ public sealed class MaterialAppBarAndTabTests
             "the viewport remains clipped to the narrow host");
     }
 
+    [TestMethod]
+    public void OnlyAScrollOfTheTabRowStopsItsWayToTheSelectedTab()
+    {
+        float Offset(float deltaX, float deltaY)
+        {
+            var selected = new Signal<int>(0);
+            var page = ScrollView(Column(MaterialUI.TabRow(() => selected.Value, value => selected.Value = value,
+                Enumerable.Range(0, 12).Select(i => new MaterialTab("Section " + i)).ToArray(),
+                MaterialTabKind.Primary, MaterialTabLayout.Scrollable), Stack().Height(900)).AlignItems(Align.Stretch));
+            using UITest ui = UITest.Mount(() => page, new Size(300, 400));
+            ui.RunAnimations();
+            ui.Host.Clock.ReducesMotion = false;
+            var row = (ScrollViewNode)ui.FindAccessible(SemanticRole.TabList, "Tabs").Node!.Parent!;
+            selected.Value = 8;
+            for (int i = 0; i < 4; i++)
+                ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+            Assert.IsGreaterThan(0f, row.ScrollOffset.X, "the row is on its way");
+            ui.Window.Scroll(new ScrollEvent(UITest.CenterOf(row), deltaX, deltaY) { IsPrecise = true });
+            ui.RunAnimations();
+            Assert.AreEqual(deltaY, page.ScrollOffset.Y, 0.1f);
+            return row.ScrollOffset.X;
+        }
+
+        float centred = Offset(0, 0);
+        Assert.AreEqual(centred, Offset(3, 8), 0.5f, "the page's scroll leaves the row going to the tab");
+        Assert.IsLessThan(centred - 20, Offset(5, 0), "the row's own scroll takes it over");
+    }
+
     private static (Node Bar, ScrollViewNode Scroll) BarOverList(UITest? _, Func<MaterialAppBarScrollBehavior, Node> bar,
         MaterialAppBarScrollBehavior behavior, out Func<Node> build)
     {

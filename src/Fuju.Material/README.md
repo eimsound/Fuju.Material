@@ -611,6 +611,14 @@ carousel's removal stops it first.
 Fuju's scroll view has no switch for this, so the carousel takes the wheel, a finger's horizontal pan and the scroll
 view's keys before the scroll view sees them, and removes the scroll actions offered to assistive technology. An
 enclosing scroller along the same axis does not get those gestures or keys either, where Compose passes them on.
+A vertical wheel or trackpad scroll goes on to the page around the carousel.
+
+Scrolling follows Fuju's own rules, which differ from Compose's in two places. A finger's drag stays in the scroller
+that took it: a list inside a scrolling page stops at its edge, and the page moves with the next drag, where Compose
+carries on into the page at once. `ChainPan()` on the inner scroller gives Compose's behaviour. App bars, sheets and
+pull to refresh still share a drag with the list inside them. A slanting wheel or trackpad scroll over a
+scroller of one axis keeps its part along that axis when nothing around scrolls the other way, where Compose drops
+it; inside a container that does, it belongs to the axis it is nearer, as in Compose.
 
 The visual scrollbar is a separate drawing layer over a Fuju scroller. It leaves the scroller's own
 bar settings alone. When the track is just long enough to fit the minimum thumb, the minimum takes

@@ -13,6 +13,9 @@ answers a question, act on it instead of asking.
   `// Source:` comment naming the file and symbol; one the package decides itself carries `// Ours:` and the reason.
 - **Deviations are written down.** Where the package cannot or does not do what Compose does, the README's "Scope and
   parity" says so; what it needs from Fuju to close the gap is reported to Fuju's maintainers.
+- **Fuju's defaults stand.** Where Compose behaves differently from Fuju's own default (how nested scrollers share a
+  gesture, for example), the package keeps Fuju's and writes the difference down. Fuju may gain an option for it; its
+  default does not change for this package.
 - **A layout measures each child once a pass.** A Debug build of Fuju throws when a child is measured twice; the
   published packages do not check, so the tests do not catch it.
 

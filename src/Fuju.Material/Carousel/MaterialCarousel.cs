@@ -778,8 +778,9 @@ public static class MaterialCarousel
         {
             if (!UserScrolls)
             {
-                // Ours: the wheel and the trackpad are taken before the scroll view moves the content.
-                e.Handled = true;
+                // Ours: the wheel and the trackpad are taken before the scroll view moves the content. What scrolls a
+                // page around the carousel goes on to it.
+                e.Handled |= WouldScroll(e);
                 return;
             }
 
@@ -815,6 +816,31 @@ public static class MaterialCarousel
             Release(MathF.Sign(dx));
         }
 
+        // Ours: as Fuju's Scroller divides a slanting event. One nearer the vertical belongs to a container around the
+        // carousel that scrolls that way; with none, the carousel would take its horizontal part.
+        private bool WouldScroll(ScrollEventArgs e)
+        {
+            if (e.DeltaX == 0)
+            {
+                return (e.Modifiers & KeyModifiers.Shift) != 0 && !e.IsPrecise && e.DeltaY != 0;
+            }
+
+            if (MathF.Abs(e.DeltaX) > MathF.Abs(e.DeltaY))
+            {
+                return true;
+            }
+
+            for (Node? node = _scroll.Parent; node is not null; node = node.Parent)
+            {
+                if (node is Scroller outer && (outer.Axes & ScrollAxes.Vertical) != 0 && outer.MaxScrollOffset.Y > 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         private void AfterScroll(ScrollEventArgs e)
         {
             if (!Snaps || e.IsMomentum)
@@ -822,11 +848,10 @@ public static class MaterialCarousel
                 return;
             }
 
-            bool shift = (e.Modifiers & KeyModifiers.Shift) != 0;
-            bool horizontal = MathF.Abs(e.DeltaX) >= .001f || shift && MathF.Abs(e.DeltaY) >= .001f;
             switch (e.Phase)
             {
-                case ScrollPhase.Began or ScrollPhase.Changed when horizontal:
+                // The scroll view has taken the event if it was its own.
+                case ScrollPhase.Began or ScrollPhase.Changed when e.Handled:
                     _gesture = true;
                     break;
                 case ScrollPhase.Ended or ScrollPhase.Cancelled when _gesture:

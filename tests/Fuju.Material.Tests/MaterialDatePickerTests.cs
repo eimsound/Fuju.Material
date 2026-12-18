@@ -350,6 +350,54 @@ public sealed class MaterialDatePickerTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ScrollingThePageOverTheCalendarLeavesTheMonthsAlone(bool phased)
+    {
+        // A trackpad's vertical scroll carries some sideways noise, which is the page's and not the calendar's.
+        var state = March();
+        var view = ScrollView(Column(MaterialUI.DatePicker(state), Stack().Height(1200)));
+        using var ui = UITest.Mount(() => view, Window);
+        Point at = UITest.CenterOf(ui.FindByTestId("date-months"));
+        float before = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-15")).X;
+        for (int i = 0; i < 10; i++)
+        {
+            ScrollPhase phase = !phased ? ScrollPhase.None : i == 0 ? ScrollPhase.Began : ScrollPhase.Changed;
+            ui.Window.Scroll(new ScrollEvent(at, i % 2 == 0 ? 5 : 3, 10) { IsPrecise = true, Phase = phase });
+            ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        }
+
+        if (phased)
+            ui.Window.Scroll(new ScrollEvent(at, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
+        Assert.AreEqual(100, view.ScrollOffset.Y, .1f, "the page takes the whole vertical scroll");
+        Assert.AreEqual(before, UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-15")).X, .1f, "the months stay");
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, 3, 1), state.DisplayedMonth);
+        Assert.AreEqual(before, UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-15")).X, .1f);
+    }
+
+    [TestMethod]
+    public void ScrollingThePageOverTheCalendarDoesNotStopAMonthOnItsWay()
+    {
+        var state = March();
+        var view = ScrollView(Column(MaterialUI.DatePicker(state), Stack().Height(1200)));
+        using var ui = UITest.Mount(() => view, Window);
+        ui.Host.Clock.ReducesMotion = false;
+        Point at = UITest.CenterOf(ui.FindByTestId("date-months"));
+        ui.Click(ui.FindByTestId("date-nav-next-month"));
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        ui.Window.Scroll(new ScrollEvent(at, 3, 10) { IsPrecise = true });
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(110));
+        float soon = UITest.BoundsOf(ui.FindByTestId("date-day-2024-04-01")).X;
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth);
+        float rest = UITest.BoundsOf(ui.FindByTestId("date-day-2024-04-01")).X;
+        Assert.AreEqual(60f, rest, .1f);
+        Assert.IsLessThan(100f, soon - rest, "the arrow's month keeps moving while the page scrolls");
+    }
+
+    [TestMethod]
     public void AMonthSetDuringATrackpadGestureWhoseEndWentElsewhereIsShown()
     {
         // The end of a gesture goes to whatever is under the pointer, which may no longer be the calendar.

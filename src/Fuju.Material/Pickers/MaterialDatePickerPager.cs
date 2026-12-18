@@ -274,10 +274,10 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
 
     private void OnScroll(ScrollEventArgs e)
     {
-        bool shift = (e.Modifiers & KeyModifiers.Shift) != 0;
-        bool horizontal = MathF.Abs(e.DeltaX) >= .001f || shift && MathF.Abs(e.DeltaY) >= .001f;
         bool ended = e.Phase is ScrollPhase.Ended or ScrollPhase.Cancelled;
-        if (!horizontal && !(ended && _gesture))
+        // The list has taken the event if it was its own. One that belongs to a page around the calendar, or that
+        // cannot move the months, leaves them alone.
+        if (!e.Handled && !(ended && _gesture))
         {
             return;
         }
