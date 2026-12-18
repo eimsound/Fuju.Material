@@ -162,10 +162,13 @@ public sealed class MaterialDialogSession : IDisposable
     public void Dismiss() => BeginClose(true);
 
     /// <summary>The backdrop is the dialog's light-dismiss target when the caller asked for one.</summary>
+    // Ours: the press cleared the window's focus; a dialog the caller keeps open gives it back.
     private void DismissFromBackdrop()
     {
+        Node? had = _host.LastFocused;
         if (_dismissOnClickOutside)
             RequestDismiss();
+        MaterialOverlay.KeepFocus(_host, _overlay, had, stays: IsOpen);
     }
     private void RequestDismiss()
     {

@@ -111,11 +111,15 @@ public static class MaterialBottomSheet
     /// <param name="onDismiss">Runs once the sheet has closed.</param>
     /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded top edge.</param>
     /// <param name="skipPartiallyExpanded">Whether the sheet opens fully instead of at its partially expanded anchor.</param>
+    /// <param name="options">The dismissal, gesture and width choices of <see cref="MaterialUI.ModalBottomSheet"/>.</param>
     internal static MaterialSheetSession Show(WindowHost host, Node content, string? accessibleName = null,
-        Action? onDismiss = null, MaterialPolygon? shape = null, bool skipPartiallyExpanded = false)
+        Action? onDismiss = null, MaterialPolygon? shape = null, bool skipPartiallyExpanded = false,
+        MaterialModalSheetOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(host); ArgumentNullException.ThrowIfNull(content);
+        if (options.MaxWidth is { } width && !(width > 0))
+            throw new ArgumentOutOfRangeException("sheetMaxWidth");
         return MaterialSheetSession.Show(host, content, SheetEdge.Bottom, accessibleName, onDismiss, shape: shape,
-            skipPartiallyExpanded: skipPartiallyExpanded);
+            skipPartiallyExpanded: skipPartiallyExpanded, options: options);
     }
 }

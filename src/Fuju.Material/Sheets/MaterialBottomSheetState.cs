@@ -13,8 +13,7 @@ namespace Fuju.Material;
 /// that move, and a released drag settles on the anchor <c>AnchoredDraggable.kt</c>'s <c>computeTarget</c> picks.
 /// </para>
 /// <para>
-/// Ours: the reference's moves are suspending, where these start the sheet's own animation and return; it also takes a
-/// <c>confirmValueChange</c> veto, which this state does not offer.
+/// Ours: the reference's moves are suspending, where these start the sheet's own animation and return.
 /// </para>
 /// </remarks>
 public sealed class MaterialBottomSheetState
@@ -24,6 +23,7 @@ public sealed class MaterialBottomSheetState
 
     private readonly bool _skipPartiallyExpanded;
     private readonly bool _skipHiddenState;
+    private readonly Func<bool>? _confirmHide;
     private Animated<float>? _travel;
     private AnimationClock? _clock;
     private Action? _invalidate;
@@ -53,11 +53,18 @@ public sealed class MaterialBottomSheetState
     /// rememberBottomSheetScaffoldState: <c>enabledValues = setOf(PartiallyExpanded, Expanded)</c>, so a standard sheet
     /// cannot be hidden unless the caller asks for it.
     /// </param>
+    /// <param name="confirmHide">
+    /// Asked before the sheet hides, by <see cref="Hide"/> and by a drag released towards hiding; returning
+    /// <see langword="false"/> keeps it where it is, and a drag settles back. Source: SheetDefaults.kt, SheetState's
+    /// <c>confirmValueChange</c>, asked for <c>Hidden</c>. Ours: only hiding can be refused, as a condition; a callback
+    /// over the value would keep Enum's formatting in every Native AOT binary.
+    /// </param>
     /// <exception cref="ArgumentException">The initial value is one the sheet skips.</exception>
     public MaterialBottomSheetState(
         MaterialSheetValue initialValue = MaterialSheetValue.PartiallyExpanded,
         bool skipPartiallyExpanded = false,
-        bool skipHiddenState = true)
+        bool skipHiddenState = true,
+        Func<bool>? confirmHide = null)
     {
         // Source: SheetDefaults.kt, SheetState.init: "The initial value must be one of the enabled values."
         if ((initialValue == MaterialSheetValue.PartiallyExpanded && skipPartiallyExpanded)
@@ -71,8 +78,12 @@ public sealed class MaterialBottomSheetState
 
         _skipPartiallyExpanded = skipPartiallyExpanded;
         _skipHiddenState = skipHiddenState;
+        _confirmHide = confirmHide;
         _current = _target = initialValue;
     }
+
+    /// <summary>Whether the caller accepts a move to <paramref name="value"/>.</summary>
+    internal bool Confirms(MaterialSheetValue value) => value != MaterialSheetValue.Hidden || (_confirmHide?.Invoke() ?? true);
 
     /// <summary>Whether <see cref="MaterialSheetValue.PartiallyExpanded"/> is left out of this sheet's values.</summary>
     public bool SkipPartiallyExpanded => _skipPartiallyExpanded;
@@ -130,7 +141,8 @@ public sealed class MaterialBottomSheetState
     {
         if (_skipHiddenState)
             throw new InvalidOperationException("The sheet skips its hidden value.");
-        AnimateTo(MaterialSheetValue.Hidden, MaterialMotion.EffectsFast);
+        if (Confirms(MaterialSheetValue.Hidden))
+            AnimateTo(MaterialSheetValue.Hidden, MaterialMotion.EffectsFast);
     }
 
     /// <summary>Raised when <see cref="CurrentValue"/> or <see cref="TargetValue"/> may have changed.</summary>
@@ -277,7 +289,7 @@ public sealed class MaterialBottomSheetState
         // estimate. Its last movement can still clear the positional threshold.
         TimeSpan now = timestamp ?? _clock?.Now ?? default;
         int direction = velocity == 0 && now == _dragStart ? _dragDirection : MathF.Sign(velocity);
-        AnimateTo(ComputeTarget(_dragAt, velocity, direction), MaterialMotion.SpatialDefault);
+        AnimateTo(Settled(ComputeTarget(_dragAt, velocity, direction)), MaterialMotion.SpatialDefault);
     }
 
     /// <summary>Ends a drag that was cancelled: the sheet settles on the nearest anchor.</summary>
@@ -285,8 +297,12 @@ public sealed class MaterialBottomSheetState
     {
         if (!_dragging)
             return;
-        AnimateTo(Nearest(_dragAt), MaterialMotion.SpatialDefault);
+        AnimateTo(Settled(Nearest(_dragAt)), MaterialMotion.SpatialDefault);
     }
+
+    // Source: AnchoredDraggable.kt, AnchoredDraggableState.settle: a target confirmValueChange refuses gives way to the
+    // current value.
+    private MaterialSheetValue Settled(MaterialSheetValue target) => target == _current || Confirms(target) ? target : _current;
 
     /// <summary>Puts the sheet on a value without animating.</summary>
     internal void SnapTo(MaterialSheetValue value)

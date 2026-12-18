@@ -319,14 +319,34 @@ public static partial class MaterialUI
     /// <param name="onDismiss">Runs once the sheet has closed.</param>
     /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded top edge.</param>
     /// <param name="skipPartiallyExpanded">Whether the sheet opens fully instead of at its partially expanded anchor.</param>
+    /// <param name="confirmHide">
+    /// Asked before the sheet hides, whether the scrim, Escape, the handle, a drag or <see cref="MaterialSheetSession.Close"/>
+    /// asks; returning <see langword="false"/> keeps the sheet open with its content, focus and scroll position, so the
+    /// application can ask about unsaved work first and call <see cref="MaterialSheetSession.Dispose"/> or
+    /// <see cref="MaterialSheetSession.Close"/> once it allows closing. Compose's <c>confirmValueChange(Hidden)</c>.
+    /// </param>
+    /// <param name="sheetGesturesEnabled">Whether a drag on the sheet or its content can move it. The handle still responds to a press.</param>
+    /// <param name="dismissOnClickOutside">Whether a press on the scrim dismisses the sheet.</param>
+    /// <param name="dismissOnEscape">Whether Escape steps the sheet down and dismisses it, as Back does on a phone.</param>
+    /// <param name="sheetMaxWidth">How wide the centred sheet can grow, 640 by default.</param>
+    /// <param name="showDragHandle">Whether the sheet shows its drag handle.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="sheetMaxWidth"/> is not positive.</exception>
     public static MaterialSheetSession ModalBottomSheet(
         WindowHost host,
         Node content,
         string? accessibleName = null,
         Action? onDismiss = null,
         MaterialPolygon? shape = null,
-        bool skipPartiallyExpanded = false) =>
-        MaterialBottomSheet.Show(host, content, accessibleName, onDismiss, shape, skipPartiallyExpanded);
+        bool skipPartiallyExpanded = false,
+        Func<bool>? confirmHide = null,
+        bool sheetGesturesEnabled = true,
+        bool dismissOnClickOutside = true,
+        bool dismissOnEscape = true,
+        float sheetMaxWidth = MaterialBottomSheet.MaximumWidth,
+        bool showDragHandle = true) =>
+        MaterialBottomSheet.Show(host, content, accessibleName, onDismiss, shape, skipPartiallyExpanded,
+            new MaterialModalSheetOptions(confirmHide, !sheetGesturesEnabled, !dismissOnClickOutside,
+                !dismissOnEscape, sheetMaxWidth, !showDragHandle));
 
     /// <summary>Creates a standard side sheet alongside the caller's content.</summary>
     /// <param name="content">The page the sheet sits beside.</param>
@@ -347,12 +367,20 @@ public static partial class MaterialUI
     /// <param name="onDismiss">Runs once the sheet has closed.</param>
     /// <param name="rightToLeft">Whether the sheet sits at the left edge; <see langword="null"/> follows the window.</param>
     /// <param name="shape">The polygon the sheet is drawn as, or <see langword="null"/> for its rounded page-facing edge.</param>
+    /// <param name="confirmHide">Asked before the sheet hides; returning <see langword="false"/> keeps it open, as for <see cref="ModalBottomSheet"/>.</param>
+    /// <param name="dismissOnClickOutside">Whether a press on the scrim dismisses the sheet.</param>
+    /// <param name="dismissOnEscape">Whether Escape dismisses the sheet.</param>
     public static MaterialSheetSession ModalSideSheet(
         WindowHost host,
         Node content,
         string? accessibleName = null,
         Action? onDismiss = null,
         bool? rightToLeft = null,
-        MaterialPolygon? shape = null) =>
-        MaterialSideSheet.ShowModal(host, content, accessibleName, onDismiss, rightToLeft, shape);
+        MaterialPolygon? shape = null,
+        Func<bool>? confirmHide = null,
+        bool dismissOnClickOutside = true,
+        bool dismissOnEscape = true) =>
+        MaterialSideSheet.ShowModal(host, content, accessibleName, onDismiss, rightToLeft, shape,
+            new MaterialModalSheetOptions(confirmHide, keepsOnClickOutside: !dismissOnClickOutside,
+                keepsOnEscape: !dismissOnEscape));
 }

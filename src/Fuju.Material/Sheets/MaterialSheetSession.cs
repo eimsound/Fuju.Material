@@ -109,6 +109,16 @@ public sealed class MaterialSheetSession : IDisposable
             Close();
     }
 
+    /// <summary>What a press on the scrim does: dismiss, unless the caller keeps the sheet.</summary>
+    // Ours: the reference's scrim takes no focus, and nor does this one, but a press on it clears the window's focus
+    // before its click. A sheet the caller keeps gives focus back to what had it in the sheet.
+    private void DismissFromScrim()
+    {
+        Node? had = _host.LastFocused;
+        Close();
+        MaterialOverlay.KeepFocus(_host, _overlay, had, stays: !_closed && _state.TargetValue != MaterialSheetValue.Hidden);
+    }
+
     /// <summary>What a press on the drag handle does.</summary>
     // Source: BottomSheet.kt, BottomSheetImpl, the handle's clickable: Expanded -> animateToDismiss(),
     // PartiallyExpanded -> expand(), else show().
@@ -150,37 +160,46 @@ public sealed class MaterialSheetSession : IDisposable
     }
 
     internal static MaterialSheetSession Show(WindowHost host, Node content, SheetEdge edge, string? name, Action? onDismiss,
-        bool? rightToLeft = null, MaterialPolygon? shape = null, bool skipPartiallyExpanded = false)
+        bool? rightToLeft = null, MaterialPolygon? shape = null, bool skipPartiallyExpanded = false,
+        MaterialModalSheetOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(content);
         if (name is not null)
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
         string Name() => name ?? (edge == SheetEdge.Bottom ? MaterialText.BottomSheetPaneTitle : MaterialText.SideSheet);
-        float maximumWidth = edge == SheetEdge.Bottom
-            ? MaterialBottomSheet.MaximumWidth
+        float maximumWidth = options.MaxWidth is { } width ? width
+            : edge == SheetEdge.Bottom ? MaterialBottomSheet.MaximumWidth
             : MaterialSideSheet.MaximumWidth;
         // Source: ModalBottomSheet.kt, ModalBottomSheet: rememberBottomSheetState(initialValue = Hidden), whose enabled
         // values are Hidden, PartiallyExpanded and Expanded. Ours: a side sheet, which the reference does not have, is
         // either open or hidden.
         var state = new MaterialBottomSheetState(MaterialSheetValue.Hidden,
-            skipPartiallyExpanded: skipPartiallyExpanded || edge == SheetEdge.Side, skipHiddenState: false);
+            skipPartiallyExpanded: skipPartiallyExpanded || edge == SheetEdge.Side, skipHiddenState: false,
+            options.ConfirmHide);
         var transition = new MaterialModalSheetLayout(edge, maximumWidth, rightToLeft, host, state);
 
         MaterialSheetSession? session = null;
-        Node scrim = BuildScrim(Name, transition, () => session?.Close());
+        // Source: ModalBottomSheet.kt, Scrim(onClick = if (properties.shouldDismissOnClickOutside) animateToDismiss
+        // else null), and animateToDismiss: confirmValueChange(Hidden) first, which Hide asks.
+        Node scrim = BuildScrim(Name, transition, options.KeepsOnClickOutside ? null : () => session?.DismissFromScrim());
         ScrollViewNode scroll = ScrollView(content, ScrollAxes.Vertical);
-        Node? handle = edge == SheetEdge.Bottom ? ModalDragHandle(state, () => session?.OnHandleClick(), () => session?.Close()) : null;
+        Node? handle = edge != SheetEdge.Bottom || options.HidesDragHandle ? null
+            : ModalDragHandle(state, () => session?.OnHandleClick(), () => session?.Close(), !options.GesturesDisabled);
         Node panel = Surface(content, maximumWidth, edge, scroll, handle, shape, modal: true)
             .TestId(edge == SheetEdge.Bottom ? "material-bottom-sheet" : "material-side-sheet");
-        AttachDrag(panel, state, edge, rightToLeft);
+        // Source: BottomSheet.kt, BottomSheetImpl: gesturesEnabled gates the nested scroll connection, the
+        // anchoredDraggable and the handle's semantic actions; the handle's click stays.
+        if (!options.GesturesDisabled)
+            AttachDrag(panel, state, edge, rightToLeft);
         transition.SetChildren(scrim, panel);
 
         transition.FocusScope(contain: true).TestId("material-sheet-overlay")
             .Role(SemanticRole.Dialog).Semantics(s => s.Name(Name()).Modal(true));
         transition.OnControlKeyDown(e =>
         {
-            if (e.Kind == KeyEventKind.Down && e.Key.Named == NamedKey.Escape)
+            // Source: ModalBottomSheetProperties.shouldDismissOnBackPress; Escape is the desktop's Back.
+            if (e.Kind == KeyEventKind.Down && e.Key.Named == NamedKey.Escape && !options.KeepsOnEscape)
             {
                 session?.SettleToDismiss();
                 e.Handled = true;
@@ -200,14 +219,20 @@ public sealed class MaterialSheetSession : IDisposable
     // Source: Scrim.kt, Scrim: a tap closes, the alpha is coerced to 0..1, and the scrim takes no focus: it is a click
     // action with a description for assistive technology. ModalBottomSheet.kt passes Strings.CloseSheet as that
     // description. Ours: the wording, which names the sheet; the reference's string is a platform resource.
-    private static Node BuildScrim(Func<string> name, MaterialModalSheetLayout transition, Action close) =>
-        Stack().Background(MaterialColors.Scrim)
+    private static Node BuildScrim(Func<string> name, MaterialModalSheetLayout transition, Action? close)
+    {
+        Node scrim = Stack().Background(MaterialColors.Scrim)
             .Opacity(() => Math.Clamp(transition.ScrimAlpha.Value, 0, 1) * MaterialColors.ScrimOpacity)
-            .Clickable(close)
+            .TestId("material-sheet-scrim");
+        // Source: Scrim.kt: without onClick the scrim has neither the click nor its description. The modal layer still
+        // keeps presses from the page.
+        if (close is null)
+            return scrim.AccessibilityHidden();
+        return scrim.Clickable(close)
             .Focusable(false).TabStop(false)
             .Role(SemanticRole.Button)
-            .DefaultName(() => MaterialText.ClosePanel(name()))
-            .TestId("material-sheet-scrim");
+            .DefaultName(() => MaterialText.ClosePanel(name()));
+    }
 
     /// <summary>Puts focus on the first focusable control of the content, or on the sheet when it has none.</summary>
     private static void FocusInitial(Node content, Node panel)
@@ -255,19 +280,21 @@ public sealed class MaterialSheetSession : IDisposable
     // expand when partially expanded, collapse when the sheet has a partially expanded state }), and SheetDefaults.kt,
     // DragHandleWithTooltip: a plain tooltip with the handle's description. Ours: the wording of the description and of
     // the three actions; the reference's strings are platform resources.
-    private static Node ModalDragHandle(MaterialBottomSheetState state, Action click, Action dismiss)
+    private static Node ModalDragHandle(MaterialBottomSheetState state, Action click, Action dismiss, bool gestures)
     {
         Node handle = new MaterialRipple(MaterialColors.OnSurfaceVariant).Wrap(DragHandle())
             .Clickable(click).ClicksOnEnter().Focusable()
             .Role(SemanticRole.Button).DefaultName(static () => MaterialText.BottomSheetDragHandleDescription)
             .ToolTip(static () => Text(static () => MaterialText.BottomSheetDragHandleDescription).Wrap())
-            .AccessibleAction(static () => MaterialText.BottomSheetDismissDescription, dismiss)
+            .TestId("material-sheet-drag-handle-button");
+        if (!gestures)
+            return handle;
+        handle.AccessibleAction(static () => MaterialText.BottomSheetDismissDescription, dismiss)
             .AccessibleAction(static () => MaterialText.BottomSheetExpandDescription, () =>
             {
                 if (state.CurrentValue == MaterialSheetValue.PartiallyExpanded)
                     state.Expand();
-            })
-            .TestId("material-sheet-drag-handle-button");
+            });
         if (!state.SkipPartiallyExpanded)
         {
             handle.AccessibleAction(static () => MaterialText.BottomSheetPartialExpandDescription, () =>

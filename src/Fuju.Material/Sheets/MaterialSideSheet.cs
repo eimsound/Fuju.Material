@@ -31,9 +31,11 @@ public static class MaterialSideSheet
 
     /// <summary>Shows a modal side sheet over the current window.</summary>
     internal static MaterialSheetSession ShowModal(WindowHost host, Node content, string? accessibleName = null,
-        Action? onDismiss = null, bool? rightToLeft = null, MaterialPolygon? shape = null)
+        Action? onDismiss = null, bool? rightToLeft = null, MaterialPolygon? shape = null,
+        MaterialModalSheetOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(host); ArgumentNullException.ThrowIfNull(content);
-        return MaterialSheetSession.Show(host, content, SheetEdge.Side, accessibleName, onDismiss, rightToLeft, shape);
+        return MaterialSheetSession.Show(host, content, SheetEdge.Side, accessibleName, onDismiss, rightToLeft, shape,
+            options: options);
     }
 }

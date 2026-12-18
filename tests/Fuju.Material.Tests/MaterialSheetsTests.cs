@@ -126,6 +126,68 @@ public sealed class MaterialSheetsTests
     }
 
     [TestMethod]
+    public void AModalSheetWithUnsavedWorkStaysOpenUntilItsHideIsConfirmed()
+    {
+        MaterialSheetSession? sheet = null;
+        bool saved = false;
+        int asked = 0, dismissed = 0;
+        MaterialTextFieldNode field = MaterialUI.OutlinedTextField();
+        Node trigger = Trigger("Open", () => sheet = MaterialUI.ModalBottomSheet(WindowHost.Current!, Column(field), "Draft",
+            onDismiss: () => dismissed++, confirmHide: () => { asked++; return saved; }));
+        using var ui = UITest.Mount(() => Column(trigger), new Size(480, 640));
+        ui.Click(trigger);
+        Assert.IsTrue(ui.Focus(field.Editor));
+        ui.Type("Half a reply");
+
+        ui.Click(ui.FindByTestId("material-sheet-scrim"));
+        Assert.AreEqual(1, asked, "the scrim asks");
+        Assert.IsTrue(field.Editor.IsFocused, "a press on the scrim leaves the draft focused");
+        ui.Press(Key.Escape);
+        Assert.AreEqual(2, asked, "Escape asks");
+        Rect panel = UITest.BoundsOf(ui.FindByTestId("material-bottom-sheet"));
+        ui.Drag(ui.FindByTestId("material-sheet-drag-handle-button"), new Point(panel.X + panel.Width / 2, panel.Bottom + 150));
+        ui.RunAnimations();
+        Assert.AreEqual(3, asked, "a drag released towards hiding asks");
+        Assert.AreEqual(panel, UITest.BoundsOf(ui.FindByTestId("material-bottom-sheet")), "and settles back");
+        Assert.IsTrue(sheet!.IsOpen);
+        Assert.AreEqual(0, dismissed);
+        Assert.IsTrue(field.Editor.IsMounted, "the draft keeps its editor");
+        Assert.AreEqual("Half a reply", field.Editor.Text);
+
+        saved = true;
+        sheet.Close();
+        ui.RunAnimations();
+        Assert.IsFalse(sheet.IsOpen);
+        Assert.AreEqual(1, dismissed, "the dismissal is reported once");
+    }
+
+    [TestMethod]
+    public void AModalSheetCanKeepItsScrimEscapeAndDragsFromMovingIt()
+    {
+        MaterialSheetSession? sheet = null;
+        Node trigger = Trigger("Open", () => sheet = MaterialUI.ModalBottomSheet(WindowHost.Current!,
+            Stack(Text("Pinned")).MinHeight(120), "Pinned", skipPartiallyExpanded: true, sheetGesturesEnabled: false,
+            dismissOnClickOutside: false, dismissOnEscape: false, sheetMaxWidth: 300, showDragHandle: false));
+        using var ui = UITest.Mount(() => Column(trigger), new Size(480, 640));
+        ui.Click(trigger);
+        Node surface = ui.FindByTestId("material-bottom-sheet");
+        Rect panel = UITest.BoundsOf(surface);
+        Assert.AreEqual(300f, panel.Width, "sheetMaxWidth");
+        Assert.IsEmpty(ui.FindAll(n => n.TestIdentifier == "material-sheet-drag-handle"), "no drag handle");
+        Assert.IsEmpty(ui.FindAllAccessible(SemanticRole.Button).Where(e => e.Name == "Close Pinned").ToList(),
+            "a scrim that does not dismiss is not offered as a button");
+        ui.Click(ui.FindByTestId("material-sheet-scrim"));
+        ui.Press(Key.Escape);
+        ui.Drag(surface, new Point(panel.X + panel.Width / 2, panel.Bottom + 150));
+        ui.RunAnimations();
+        Assert.IsTrue(sheet!.IsOpen);
+        Assert.AreEqual(panel, UITest.BoundsOf(surface), "nothing moved it");
+        sheet.Close();
+        ui.RunAnimations();
+        Assert.IsFalse(sheet.IsOpen);
+    }
+
+    [TestMethod]
     public void SameContentCanReopenAndCloseIsIdempotent()
     {
         Node content = Row(Stack(Text("Reusable")).Focusable().Role(SemanticRole.Button).AccessibleName("Reusable"));

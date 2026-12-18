@@ -69,6 +69,16 @@ internal static class MaterialOverlay
         host.ShowOverlay(overlay, modal: true);
     }
 
+    /// <summary>
+    /// Gives focus back to <paramref name="had"/> after a press on a modal layer's scrim, which cleared it, when the layer
+    /// <paramref name="stays"/> open and the node is still in it.
+    /// </summary>
+    internal static void KeepFocus(WindowHost host, Node overlay, Node? had, bool stays)
+    {
+        if (stays && host.FocusedNode is null && had is { IsMounted: true, IsFocusable: true } && overlay.IsAncestorOrSelf(had))
+            had.Focus();
+    }
+
     internal static void Remove(WindowHost? host, Node overlay)
     {
         host ??= overlay.WindowHost;

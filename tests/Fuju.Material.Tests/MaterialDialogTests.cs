@@ -23,6 +23,29 @@ public sealed class MaterialDialogTests
     public void RestoreMotionSetting() => AppTheme.ReducesMotion = _previousReducedMotion;
 
     [TestMethod]
+    public void ARefusedOutsidePressLeavesTheDialogsFieldFocused()
+    {
+        AppTheme.ReducesMotion = true;
+        try
+        {
+            int requests = 0;
+            MaterialTextFieldNode field = MaterialUI.OutlinedTextField();
+            using var ui = UITest.Mount(() => Stack(Text("Page")), new Size(480, 640));
+            MaterialDialogSession dialog = MaterialUI.AlertDialog(ui.Host, "Rename", MaterialUI.TextButton("Save", () => { }),
+                text: field, onDismissRequest: () => requests++);
+            Assert.IsTrue(ui.Focus(field.Editor));
+            ui.Window.Click(new Point(8, 8));
+            Assert.AreEqual(1, requests);
+            Assert.IsTrue(dialog.IsOpen);
+            Assert.IsTrue(field.Editor.IsFocused, "the press on the scrim did not take the field's focus away");
+        }
+        finally
+        {
+            AppTheme.ReducesMotion = null;
+        }
+    }
+
+    [TestMethod]
     public void BasicDialogHasMaterialBoundsModalKeyboardDismissalAndFocusRestore()
     {
         int backgroundClicks = 0, dismissals = 0;
