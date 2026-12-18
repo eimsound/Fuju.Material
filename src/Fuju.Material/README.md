@@ -295,6 +295,8 @@ as Compose's nullable slots do. With no title, headline or mode toggle the picke
 technology. Compose gives the formatter and the colours to the composable. Here the formatter belongs to the state, and
 colours come from a subtree `Theme`, as with every other control. A time picker dialog's `confirmButton` and
 `dismissButton` builders take the dialog's own actions, so a caller's confirm button still ignores a time out of range.
+Leaving `dismissButton` out keeps the dialog's Cancel, where Compose then shows no dismiss button: a Fuju dialog needs
+a way out besides Escape.
 A finger or pen flicking across the single picker at 400 logical pixels per second or faster settles
 in that direction. A slower drag settles on the nearest month. A wheel or trackpad supplies offsets
 without a release velocity, so the calendar snaps to the nearest page after scrolling stops.
@@ -420,7 +422,9 @@ only in layout, so the options past that height draw one frame later.
 
 `MaterialUI.Scrim` is Compose's `Scrim` for a modal surface of an application's own. A Fuju colour token has no
 opacity of its own, so the default role is drawn at 0.32 and a caller's role as it is. A scrim that can be clicked is
-named "Dismiss" when it has no description, where Compose's has no name.
+named "Dismiss" when it has no description, where Compose's has no name. Without `onClick` the scrim lets presses
+through and is hidden from assistive technology, as Compose's is with `onClick = null`. Compose's default is an empty
+action, which takes presses; pass `onClick: () => { }` for that.
 
 Every modal surface dims what is behind it with the `Scrim` role at 0.32, ScrimDefaults.color, which Compose's modal
 drawer, sheet, rail and search view use. Compose's dialogs, the date and time picker dialogs among them, leave dimming to
@@ -546,6 +550,11 @@ moves the sheet down. A release at 125 logical pixels per second or faster selec
 that direction. Slower drags use a threshold of 56 logical pixels. A release at rest picks the nearest
 stop. If every event has the same timestamp, the last drag direction and distance decide. The
 settling spring starts at rest.
+
+A full modal bottom sheet stops under the status bar, where Compose's reaches the top edge and pads its content by
+the part of the bar it covers. `confirmHide` is Compose's `confirmValueChange` asked about `Hidden` alone: moving
+between the partially expanded and expanded stops cannot be refused, because a public callback here cannot take the
+sheet's value enum.
 
 Carousels follow a touch or pen drag until release. The position decides a slow release. A flick of
 at least 400 logical pixels per second advances one card with `SingleAdvance`. With `MultiBrowse`,
