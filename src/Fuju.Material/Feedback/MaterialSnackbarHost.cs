@@ -21,6 +21,8 @@ public sealed class MaterialSnackbarHost : Layout
     private readonly Signal<Request?> _current = new(null);
     private WindowHost? _window;
     private readonly Timeout _timeout;
+    private Inbox<Request>? _withdrawals;
+    private int _uiThread;
 
     /// <summary>Creates a host that can be placed in a window's root layout.</summary>
     public MaterialSnackbarHost()
@@ -37,10 +39,17 @@ public sealed class MaterialSnackbarHost : Layout
     /// <param name="withDismissAction">Shows an accessible close button, recommended for indefinite messages.</param>
     /// <param name="actionOnNewLine">Places the action and close affordance on a second line instead of beside the message.</param>
     /// <param name="colors">The colour roles, or <see langword="null"/> for the inverse-surface defaults.</param>
-    /// <remarks>Call <see cref="Show"/> and <see cref="Dismiss"/> on the window's UI thread.</remarks>
+    /// <param name="cancellationToken">Withdraws this request: a queued one is never shown and a shown one is hidden at
+    /// once, and the task is cancelled. A cancellation after the request has ended does nothing.</param>
+    /// <remarks>
+    /// Call <see cref="Show"/> and <see cref="Dismiss"/> on the window's UI thread. A token cancelled on another thread is
+    /// handled on the thread <see cref="Show"/> was called on.
+    /// Source: SnackbarHost.kt, SnackbarHostState.showSnackbar: cancelling the calling coroutine removes the request,
+    /// shown or not.
+    /// </remarks>
     public Task<MaterialSnackbarResult> Show(string message, string? actionLabel = null, Action? onAction = null,
         TimeSpan? duration = null, bool withDismissAction = false, bool actionOnNewLine = false,
-        MaterialSnackbarColors? colors = null)
+        MaterialSnackbarColors? colors = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (actionLabel is not null && string.IsNullOrWhiteSpace(actionLabel))
@@ -52,10 +61,53 @@ public sealed class MaterialSnackbarHost : Layout
 
         // Source: pinned SnackbarHost.kt SnackbarDuration.Short; its ordinary short-message duration is 4000 ms.
         TimeSpan? timeout = duration ?? (actionLabel is null ? TimeSpan.FromMilliseconds(4000) : null);
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled<MaterialSnackbarResult>(cancellationToken);
         var request = new Request(message, actionLabel, onAction, timeout, withDismissAction, actionOnNewLine, colors);
+        if (cancellationToken.CanBeCanceled)
+        {
+            // The token may be cancelled on any thread; the request is withdrawn on the thread Show was called on, the
+            // window's, through an inbox there.
+            _withdrawals ??= new Inbox<Request>(Withdraw);
+            _uiThread = Environment.CurrentManagedThreadId;
+            request.Cancellation = cancellationToken.Register(static state =>
+            {
+                var (host, withdrawn) = ((MaterialSnackbarHost, Request))state!;
+                if (Environment.CurrentManagedThreadId == host._uiThread)
+                    host.Withdraw(withdrawn);
+                else
+                    host._withdrawals!.Send(withdrawn);
+            }, (this, request));
+        }
+
         _pending.Enqueue(request);
         ShowNext();
         return request.Completion.Task;
+    }
+
+    /// <summary>Takes a cancelled request out of the queue, or off the screen, and cancels its task.</summary>
+    private void Withdraw(Request request)
+    {
+        if (request.Completion.Task.IsCompleted)
+            return;
+        if (ReferenceEquals(_current.Peek(), request))
+        {
+            _timeout.Cancel();
+            _current.Value = null;
+        }
+        else
+        {
+            int count = _pending.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Request next = _pending.Dequeue();
+                if (!ReferenceEquals(next, request))
+                    _pending.Enqueue(next);
+            }
+        }
+
+        request.Complete(null);
+        ShowNext();
     }
 
     /// <summary>Dismisses the current message and advances the queue. Call on the window's UI thread.</summary>
@@ -111,10 +163,10 @@ public sealed class MaterialSnackbarHost : Layout
     {
         _timeout.Cancel();
         _window = null;
-        _current.Peek()?.Completion.TrySetResult(MaterialSnackbarResult.Dismissed);
+        _current.Peek()?.Complete(MaterialSnackbarResult.Dismissed);
         _current.Value = null;
         while (_pending.TryDequeue(out Request? request))
-            request.Completion.TrySetResult(MaterialSnackbarResult.Dismissed);
+            request.Complete(MaterialSnackbarResult.Dismissed);
     }
 
     private void ShowNext()
@@ -168,7 +220,7 @@ public sealed class MaterialSnackbarHost : Layout
         }
         finally
         {
-            done.Completion.TrySetResult(result);
+            done.Complete(result);
             ShowNext();
         }
     }
@@ -177,6 +229,18 @@ public sealed class MaterialSnackbarHost : Layout
         bool WithDismissAction, bool ActionOnNewLine, MaterialSnackbarColors? Colors)
     {
         public TaskCompletionSource<MaterialSnackbarResult> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public CancellationTokenRegistration Cancellation { get; set; }
+
+        /// <summary>Completes the task with <paramref name="result"/>, or cancels it, and lets go of the token.</summary>
+        public void Complete(MaterialSnackbarResult? result)
+        {
+            Cancellation.Dispose();
+            if (result is { } value)
+                Completion.TrySetResult(value);
+            else
+                Completion.TrySetCanceled();
+        }
     }
 
     private sealed class Timeout(MaterialSnackbarHost owner) : MaterialDelay

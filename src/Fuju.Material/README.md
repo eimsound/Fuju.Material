@@ -47,7 +47,7 @@ core's popups, menus and text-field frame use Material's presenters when `Materi
 | Selection | `Checkbox`, `RadioButton`, `Switch`, `AssistChip`/`FilterChip`/`InputChip`/`SuggestionChip` and their elevated forms, `SingleChoiceSegmentedButton`, `MultiChoiceSegmentedButton`, `Slider`/`CenteredSlider`/`VerticalSlider`/`RangeSlider`, `ListItem`, `SelectableListItem`, `RadioListItem`, `ListGroup`, `ListHeading` |
 | Text and search | `FilledTextField`, `OutlinedTextField`, `FilledPasswordTextField`, `OutlinedPasswordTextField`, `ExposedDropdownMenu`, `SearchBar`, `DockedSearchBar`, `DockedSearchBarWithGap`, `TopSearchBar`, `FullScreenSearch` |
 | Navigation and layout | `Scaffold`, `NavigationBar`, `ShortNavigationBar`, `NavigationRail`, `AnimatedNavigationRail`, `WideNavigationRail`, `PermanentNavigationDrawer`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, `SmallAppBar`, `MediumAppBar`, `LargeAppBar`, `TwoRowsAppBar`, the flexible and search bars, `BottomAppBar`, `TabRow`, `HorizontalDivider`, `VerticalDivider`, `VerticalDragHandle` |
-| Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `PullToRefreshBox`, `NonInteractiveScrollbar`, `Snackbar`, `Label`, `LabelSurface`, `TooltipBox`, `PlainTooltipSurface`, `RichTooltip`, `RichTooltipSurface` |
+| Surfaces and feedback | `Surface`, `ClickableSurface`, `SelectableSurface`, `FilledCard`, `ElevatedCard`, `OutlinedCard`, `DotBadge`, `ValueBadge`, `CountBadge`, `Badge`, `AttachBadge`, `LinearProgress`, `CircularProgress`, `WavyLinearProgress`, `WavyCircularProgress`, the loading indicator forms, `PullToRefreshBox`, `NonInteractiveScrollbar`, `Snackbar`, `Label`, `LabelSurface`, `TooltipBox`, `PlainTooltipSurface`, `RichTooltip`, `RichTooltipSurface` |
 | Overlays and pickers | `Dialog`, `AlertDialog`, `BasicAlertDialog`, `FullScreenDialog`, `BottomSheet`, `BottomSheetScaffold`, `ModalBottomSheet`, `SideSheet`, `ModalSideSheet`, `DatePicker`, `DateRangePicker`, `DockedDatePicker`, `DatePickerDialog`, `TimePicker`, `TimePickerDialog`, `VibrantTimePickerDialog`, `ScrollField`, `Carousel`, `MenuItem`, `ToggleMenuItem`, `RadioMenuItem`, `MenuSeparator` |
 
 The Material Gallery sample pairs interactive examples with the C# expression that builds each one. Its Foundations page
@@ -433,6 +433,10 @@ chip without a trailing icon is. `TabRow` takes `indicator` and `divider` builde
 colours. A caller's indicator keeps its own height, and the row sizes it to the selected tab's content in a primary row
 and to the tab in a secondary one. Compose leaves that choice to the indicator. `Badge` takes any content. `ValueBadge`
 and `CountBadge` keep text to the four characters the badges spec allows.
+
+`MaterialSnackbarHost.Show` returns a task, where Compose's `showSnackbar` suspends. Its `cancellationToken` stands in
+for cancelling the calling coroutine: a queued request is never shown, a shown one is hidden at once, and the task is
+cancelled. A token cancelled on another thread is handled on the window's thread.
 
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.
