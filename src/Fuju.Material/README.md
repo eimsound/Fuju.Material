@@ -510,6 +510,9 @@ build the secure field: the text is drawn as bullets, it is a password to assist
 are masked as the system's own password fields do, Compose's `TextObfuscationMode.System`. The core's hold-to-reveal
 button shows the text while held, a desktop adaptation Compose does not have. A visibility toggle of the application's
 own, as in Compose's samples, sets `Editor.IsPasswordRevealed` and can hide that button with `Editor.ShowsInnerButton`.
+Compose's `inputTransformation` and `outputTransformation` are the editor's own:
+`field.Editor.InputTransformation(...)` accepts, changes or refuses each edit, and `field.Editor.OutputTransformation(...)`
+shows a single-line value differently without changing it, as the date field shows its separators.
 
 The read-only exposed dropdown uses the core flyout with radio items. Its standard treatment follows
 Compose's `ExposedDropdownMenuSample`. The vibrant treatment uses the same layout with
