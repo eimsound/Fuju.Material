@@ -313,6 +313,20 @@ public static partial class MaterialUI
     /// <param name="content">The content, laid out at the surface's own size.</param>
     public static MaterialSurfaceNode Surface(Node content) => MaterialSurface.Create(content);
 
+    /// <summary>
+    /// A scrim that obscures what is behind a modal surface of the caller's own: Scrim.kt's Scrim. It is as large as its
+    /// parent allows and draws the scrim role at 0.32, times <paramref name="alpha"/>.
+    /// </summary>
+    /// <param name="onClick">What a tap on the scrim does, usually closing the surface; <see langword="null"/> for a
+    /// decorative scrim, which has no click and is hidden from assistive technology.</param>
+    /// <param name="contentDescription">What a click dismisses, for assistive technology; "Dismiss" by default. Ignored
+    /// without <paramref name="onClick"/>.</param>
+    /// <param name="alpha">The scrim's alpha from 0 to 1, tracked and coerced to that range; 1 by default.</param>
+    /// <param name="color">The scrim's role, drawn as it is; the scrim role at 0.32 by default.</param>
+    public static Node Scrim(Action? onClick = null, string? contentDescription = null, Func<float>? alpha = null,
+        ColorToken? color = null) =>
+        MaterialScrim.Create(onClick, contentDescription, alpha, color);
+
     /// <summary>Makes a configured surface clickable: a button that presses like one, with the shared ripple, focus ring
     /// and button semantics.</summary>
     /// <param name="surface">The surface, configured before it is handed over — its fill, shape and content role are what
