@@ -51,11 +51,12 @@ public class MaterialPopupPresenter : PopupPresenter
         // Source: Menu.kt DropdownMenuContent and DropdownMenuPopupContent: scale 0.8 -> 1 on FastSpatial and alpha 0 -> 1
         // on FastEffects as the menu opens, and the reverse as it closes, about the transform origin
         // calculateTransformOrigin gives: the menu's corner or edge nearest its anchor.
-        // Ours: Fuju's Enter and Exit take timed motions, so the same targets run over ThemeMotion.Enter and Exit.
         return surface
             .TransformOrigin(() => MenuOrigin(popup.AnchorBounds(), popup.Placement))
-            .Enter(static s => s.Opacity(0).Scale(0.8f))
-            .Exit(static s => s.Opacity(0).Scale(0.8f));
+            .Enter(static s => s.Opacity(0).Scale(0.8f), MaterialMotionTokens.SpatialFast)
+            .EnterTiming(StyleProperties.Opacity, MaterialMotionTokens.EffectsFast, TimeSpan.Zero)
+            .Exit(static s => s.Opacity(0).Scale(0.8f), MaterialMotionTokens.SpatialFast)
+            .ExitTiming(StyleProperties.Opacity, MaterialMotionTokens.EffectsFast, TimeSpan.Zero);
     }
 
     // Source: Menu.kt, calculateTransformOrigin. Read both rectangles in the owner's coordinates, after any flip
@@ -91,7 +92,9 @@ public class MaterialPopupPresenter : PopupPresenter
     /// <inheritdoc/>
     public override Node AnimateToolTip(Node surface) =>
         // Source: Tooltip.kt, Modifier.animateTooltip: a tooltip scales between 0.8 and 1 on FastSpatial and fades
-        // between 0 and 1 on FastEffects as it shows and hides. Ours: Fuju's Enter and Exit take a timed motion and no
-        // spring, so the same two targets run on the theme's enter and exit motions.
-        surface.Enter(static s => s.Opacity(0).Scale(0.8f)).Exit(static s => s.Opacity(0).Scale(0.8f));
+        // between 0 and 1 on FastEffects as it shows and hides.
+        surface.Enter(static s => s.Opacity(0).Scale(0.8f), MaterialMotionTokens.SpatialFast)
+            .EnterTiming(StyleProperties.Opacity, MaterialMotionTokens.EffectsFast, TimeSpan.Zero)
+            .Exit(static s => s.Opacity(0).Scale(0.8f), MaterialMotionTokens.SpatialFast)
+            .ExitTiming(StyleProperties.Opacity, MaterialMotionTokens.EffectsFast, TimeSpan.Zero);
 }

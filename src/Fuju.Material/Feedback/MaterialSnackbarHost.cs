@@ -11,12 +11,6 @@ namespace Fuju.Material;
 /// <summary>Material 3 snackbar display and its single-message host.</summary>
 public sealed class MaterialSnackbarHost : Layout
 {
-    // Source: SnackbarHost.kt, FadeInFadeOutWithScale: the snackbar scales between 0.8 and 1 on FastSpatial and fades on
-    // FastEffects. Ours: Fuju's Enter and Exit, which keep the outgoing snackbar in the tree until it has left, take a
-    // timed motion and no spring, so the same two targets run on 200 ms in, 150 ms out and a 100 ms fade.
-    private static readonly MotionToken SpatialEnter = MotionToken.Define(new Motion(MaterialMotion.Short4, MaterialMotion.StandardDecelerate));
-    private static readonly MotionToken SpatialExit = MotionToken.Define(new Motion(MaterialMotion.Short3, MaterialMotion.StandardAccelerate));
-    private static readonly Motion Fade = new(MaterialMotion.Short2, Easing.Linear);
     private readonly Queue<Request> _pending = new();
     private readonly Signal<Request?> _current = new(null);
     private WindowHost? _window;
@@ -197,10 +191,12 @@ public sealed class MaterialSnackbarHost : Layout
                 request.ActionLabel is null ? null : () => FinishRequest(request, MaterialSnackbarResult.ActionPerformed),
                 request.WithDismissAction ? () => FinishRequest(request, MaterialSnackbarResult.Dismissed) : null,
                 request.ActionOnNewLine, request.Colors)
-            .Enter(static s => s.Opacity(0).Scale(0.8f), SpatialEnter)
-            .Exit(static s => s.Opacity(0).Scale(0.8f), SpatialExit)
-            .EnterTiming(StyleProperties.Opacity, Fade)
-            .ExitTiming(StyleProperties.Opacity, Fade);
+            // Source: SnackbarHost.kt, FadeInFadeOutWithScale: the snackbar scales between 0.8 and 1 on FastSpatial and
+            // fades on FastEffects.
+            .Enter(static s => s.Opacity(0).Scale(0.8f), MaterialMotionTokens.SpatialFast)
+            .Exit(static s => s.Opacity(0).Scale(0.8f), MaterialMotionTokens.SpatialFast)
+            .EnterTiming(StyleProperties.Opacity, MaterialMotionTokens.EffectsFast, TimeSpan.Zero)
+            .ExitTiming(StyleProperties.Opacity, MaterialMotionTokens.EffectsFast, TimeSpan.Zero);
     }
 
     private void FinishRequest(Request request, MaterialSnackbarResult result)

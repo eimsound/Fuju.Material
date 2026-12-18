@@ -2,19 +2,20 @@
 // Source Project, licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
 
 using Fuju.Animation;
+using Fuju.Theming;
 
 namespace Fuju.Material;
 
 /// <summary>
-/// The six springs of a Material motion scheme: MotionScheme.kt's <c>standard()</c> and <c>expressive()</c>, for an
-/// application's own animations.
+/// The six springs of a Material motion scheme: MotionScheme.kt's <c>standard()</c> and <c>expressive()</c>. A theme takes
+/// one with <see cref="ApplyTo(Theme)"/>, and the controls under it move on its springs.
 /// </summary>
 /// <remarks>
 /// Source: MotionScheme.kt, StandardMotionSchemeImpl and ExpressiveMotionSchemeImpl, from tokens/StandardMotionTokens.kt
 /// and tokens/ExpressiveMotionTokens.kt. Spatial springs move a shape or bounds; effects springs change a colour or an
-/// alpha. Ours: the controls always move on <see cref="Expressive"/>, the scheme MaterialExpressiveTheme gives them.
-/// Compose lets a theme hand them <see cref="Standard"/> instead; that needs a spring a theme can set and a style
-/// transition can read, which Fuju's motion tokens do not hold yet.
+/// alpha. The controls move on <see cref="Expressive"/> unless their theme sets another scheme, as under
+/// MaterialExpressiveTheme; <c>MaterialTheme(motionScheme = MotionScheme.standard())</c> is
+/// <c>MaterialMotionScheme.Standard.ApplyTo(theme)</c>.
 /// </remarks>
 public sealed class MaterialMotionScheme
 {
@@ -37,6 +38,28 @@ public sealed class MaterialMotionScheme
         DefaultEffects = defaultEffects;
         FastEffects = fastEffects;
         SlowEffects = slowEffects;
+    }
+
+    /// <summary>Sets the six <see cref="MaterialMotionTokens"/> to this scheme's springs.</summary>
+    /// <param name="builder">The theme being built.</param>
+    public ThemeBuilder Set(ThemeBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        return builder
+            .Set(MaterialMotionTokens.SpatialDefault, DefaultSpatial)
+            .Set(MaterialMotionTokens.SpatialFast, FastSpatial)
+            .Set(MaterialMotionTokens.SpatialSlow, SlowSpatial)
+            .Set(MaterialMotionTokens.EffectsDefault, DefaultEffects)
+            .Set(MaterialMotionTokens.EffectsFast, FastEffects)
+            .Set(MaterialMotionTokens.EffectsSlow, SlowEffects);
+    }
+
+    /// <summary>A copy of <paramref name="theme"/> whose controls move on this scheme.</summary>
+    /// <param name="theme">The theme to change, such as <see cref="MaterialTheme.Light"/>.</param>
+    public Theme ApplyTo(Theme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return theme.With(b => Set(b));
     }
 
     /// <summary>The default spatial spring: <c>defaultSpatialSpec()</c>.</summary>

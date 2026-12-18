@@ -54,7 +54,7 @@ public sealed class MaterialSnackbarTests
         Assert.IsFalse(second.IsCompleted);
 
         ui.AdvanceTime(TimeSpan.FromSeconds(2));
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
+        ui.RunAnimations();
         Assert.IsTrue(second.IsCompletedSuccessfully);
         Assert.AreEqual(MaterialSnackbarResult.Dismissed, second.Result);
         Assert.AreEqual(0, ui.Host.Clock.RunningCount, "the timeout animator is removed on completion");
@@ -147,7 +147,7 @@ public sealed class MaterialSnackbarTests
             var exiting = ui.Capture()[210, 192];
             Assert.AreNotEqual(empty, exiting);
             Assert.AreNotEqual(settled, exiting);
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(250));
+            ui.RunAnimations();
             Assert.IsFalse(surface.IsMounted);
 
             ui.Host.Clock.ReducesMotion = true;

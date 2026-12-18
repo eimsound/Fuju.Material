@@ -463,15 +463,14 @@ and `CountBadge` keep text to the four characters the badges spec allows.
 for cancelling the calling coroutine: a queued request is never shown, a shown one is hidden at once, and the task is
 cancelled. A token cancelled on another thread is handled on the window's thread.
 
-A snackbar scales in over 200 ms and out over 150 ms, fading over 100 ms. The time picker's mode switch fades in over
-250 ms and out over 167 ms. Like menus, both use Fuju's timed enter and exit, where Compose uses the fast spatial and
-effects springs. A snackbar without an action leaves after 4 seconds, and one with an action stays until it is acted
+A snackbar, a menu and a tooltip scale between 0.8 and 1 on the fast spatial spring and fade on the fast effects
+spring, as Compose's do. The time picker's forms cross-fade on the default effects spring. A snackbar without an action leaves after 4 seconds, and one with an action stays until it is acted
 on or dismissed. Compose lengthens these by the platform's recommended accessibility timeout. Fuju does not expose that,
 so an application that needs longer passes `duration`, or shows a message with an action until it is dismissed.
 
-The controls move on the Expressive motion scheme, as under `MaterialExpressiveTheme`. `MaterialMotionScheme.Standard`
-and `.Expressive` give both schemes' springs for an application's own animations. A theme cannot yet hand the controls
-the Standard scheme, because Fuju's motion tokens hold no spring.
+The controls move on the springs of `MaterialMotionTokens`, which default to the Expressive scheme, as under
+`MaterialExpressiveTheme`. `MaterialMotionScheme.Standard.ApplyTo(theme)` is `MaterialTheme(motionScheme =
+MotionScheme.standard())`, for a window or a subtree; `ThemeBuilder.Set` replaces one spring.
 
 Compose derives some disabled colours from a role at an opacity, such as a chip's outline (on-surface at 0.12). A Fuju
 colour token cannot follow another at an opacity, so each is a token of its own. A theme built from a
@@ -487,8 +486,7 @@ A dialog, sheet, drawer, rail or search view opened from a subtree is shown as i
 that subtree's theme, language, direction and provided values, including changes while it is open.
 
 Menu surfaces scale from the edge nearest their anchor, following the final position even when the platform
-flips or slides a popup. Fuju's enter and exit animations use the theme's timed motions for both scale and
-opacity. Compose uses separate fast spatial and effects springs.
+flips or slides a popup.
 
 Single-line fields accept keyboard hints, for example
 `MaterialUI.OutlinedTextField("").InputPurpose(TextInputPurpose.Email)` with `using Fuju.Platform`.
