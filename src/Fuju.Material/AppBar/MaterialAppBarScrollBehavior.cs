@@ -213,8 +213,9 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
         if (IsPinned || _active.Peek() != binding)
             return;
         _motion.Wheel(e, scroller.WindowHost?.Clock);
-        // Ours: wheel events precede a scroll and report no remainder. Expand on the next
-        // notch at the top. DeltaY points towards the content's end, opposite a finger.
+        // Ours: a wheel event arrives before the scroller moves. An exit-until-collapsed bar leaves an upward notch to
+        // the content until the content is at its start; the part the content cannot take comes back to
+        // ScrollBinding.OnPostScroll as a wheel remainder. DeltaY points towards the content's end, opposite a finger.
         if (e.DeltaY == 0 || (e.DeltaY < 0 && Kind == MaterialAppBarScrollKind.ExitUntilCollapsed && scroller.ScrollOffset.Y > 0))
             return;
         float from = _motion.WheelTarget;
