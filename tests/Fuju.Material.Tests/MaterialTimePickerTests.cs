@@ -107,7 +107,8 @@ public sealed class MaterialTimePickerTests
         Rect field = UITest.BoundsOf(picker.HourInput);
         int caret = -1, inkStart = -1, inkEnd = -1;
         int middle = (int)(field.Y + field.Height / 2);
-        for (int x = (int)field.X; x < (int)field.Right; x++)
+        // Inside the field's outline.
+        for (int x = (int)field.X + 4; x < (int)field.Right - 4; x++)
         {
             if (Pixel.Distance(shot[x, middle], primary) < 10)
                 caret = x;
@@ -377,7 +378,9 @@ public sealed class MaterialTimePickerTests
         using UITest ui = UITest.Mount(() => Column(Text("Open").Clickable(() => { }).Role(SemanticRole.Button).AccessibleName("Open")), new Size(640, 560));
         MaterialTimePickerDialogSession session = MaterialUI.TimePickerDialog(ui.Host, state);
         session.Picker.Mode = MaterialTimePickerDisplayMode.Input;
-        ui.RunUntilIdle();
+        // The input form is built on the next frame and then takes the focus.
+        ui.RunAnimations();
+        Assert.IsTrue(session.Picker.HourInput.IsFocused);
         ui.Focus(session.Picker.MinuteInput);
         ui.PressShortcut(Key.FromCodePoint('A'));
         ui.Type("60");

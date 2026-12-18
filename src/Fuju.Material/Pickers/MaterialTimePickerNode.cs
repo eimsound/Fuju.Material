@@ -42,8 +42,8 @@ public sealed class MaterialTimePickerNode : Layout
     private readonly TextNode _minuteText;
     private TextEditorNode _hourField = null!;
     private TextEditorNode _minuteField = null!;
-    private MaterialTimePickerCenteredEditor _hourInputFrame = null!;
-    private MaterialTimePickerCenteredEditor _minuteInputFrame = null!;
+    private MaterialTimePickerInputFrame _hourInputFrame = null!;
+    private MaterialTimePickerInputFrame _minuteInputFrame = null!;
     private Signal<string> _hourDraft = null!;
     private Signal<string> _minuteDraft = null!;
     private readonly Signal<bool> _inputValid = new(true);
@@ -302,13 +302,6 @@ public sealed class MaterialTimePickerNode : Layout
         _syncedMinute = _get().Minute;
         _hourDraft = new(_inputValid.Peek() ? FormatHour(_get()) : _state!.HourText);
         _minuteDraft = new(_inputValid.Peek() ? FormatDigits(_get().Minute, 2) : _state!.MinuteText);
-        TextNode hourMetric = Text(() => _hourDraft.Value).TextStyle(MaterialTypography.DisplayMedium).MaxLines(1)
-            .Foreground(Color.Transparent).AccessibilityHidden().TestId("time-picker-hour-metric");
-        TextNode minuteMetric = Text(() => _minuteDraft.Value).TextStyle(MaterialTypography.DisplayMedium).MaxLines(1)
-            .Foreground(Color.Transparent).AccessibilityHidden().TestId("time-picker-minute-metric");
-        var hourTextWidth = new Signal<float>(0);
-        var minuteTextWidth = new Signal<float>(0);
-
         // Source: TimePickerTextField describes its fields with the material3 strings m3c_time_picker_hour_text_field and
         // m3c_time_picker_minute_text_field.
         // Source: TimePicker.kt, TimeInputImpl sets KeyboardType.Number on both TimePickerTextFields.
@@ -324,8 +317,8 @@ public sealed class MaterialTimePickerNode : Layout
             .TextStyle(MaterialTypography.DisplayMedium)
             .Width(MaterialTimePickerTokens.TimeSegmentWidth)
             .Height(MaterialTimePickerTokens.TimeInputFieldHeight);
-        FrameField(_hourField, hourTextWidth);
-        FrameField(_minuteField, minuteTextWidth);
+        FrameField(_hourField);
+        FrameField(_minuteField);
         _hourField.OnPointerPressed(e =>
         {
             if (e.Button == PointerButton.Primary)
@@ -369,8 +362,8 @@ public sealed class MaterialTimePickerNode : Layout
             UpdateInputAppearance();
         });
 
-        _hourInputFrame = new MaterialTimePickerCenteredEditor(_hourField, hourMetric, hourTextWidth);
-        _minuteInputFrame = new MaterialTimePickerCenteredEditor(_minuteField, minuteMetric, minuteTextWidth);
+        _hourInputFrame = new MaterialTimePickerInputFrame(_hourField);
+        _minuteInputFrame = new MaterialTimePickerInputFrame(_minuteField);
         UpdateInputAppearance();
 
         Node? inputToggle = _inlineToggles
@@ -434,9 +427,10 @@ public sealed class MaterialTimePickerNode : Layout
     }
 
     /// <summary>The core editor's own frame is hidden, so the field looks like the picker's segment rather than a text box.</summary>
-    private static void FrameField(TextEditorNode field, Signal<float> textWidth)
+    // Source: TimePicker.kt, TimePickerTextField centres its digits with TextAlign.Center.
+    private static void FrameField(TextEditorNode field)
     {
-        field.Padding(() => CenterTextInsets(textWidth.Value))
+        field.TextAlign(TextAlignment.Center).Padding(0)
             .Background(Color.Transparent).Border(0, Color.Transparent)
             .Hover(static s => s.BorderWidth(0).BorderColor(Color.Transparent))
             .Hover(static s => s.Background(Color.Transparent))
@@ -566,11 +560,6 @@ public sealed class MaterialTimePickerNode : Layout
         ? MaterialDigits.Localize(text, digits)
         : _locale.Value.Dates.LocalizeDigits(text);
 
-    private static Insets CenterTextInsets(float textWidth)
-    {
-        float inset = MathF.Max(0, (MaterialTimePickerTokens.TimeSegmentWidth - textWidth) / 2);
-        return new Insets(inset, 0, inset, 0);
-    }
     private bool IsHourInputValid() =>
         MaterialTimePickerState.TryParseHourField(_hourDraft.Value, _24, out int hour)
         && hour >= 0 // Source: TimePicker.kt, isValidHour: a 12-hour clock's typed 0 is its twelve.
@@ -591,7 +580,7 @@ public sealed class MaterialTimePickerNode : Layout
     /// TimePickerTextField's look: the selected field is the outlined text field and the other a TimeSelector, each in the
     /// error colours while its value is out of range.
     /// </summary>
-    private static void ApplyInputAppearance(MaterialTimePickerCenteredEditor frame, TextEditorNode field, bool valid,
+    private static void ApplyInputAppearance(MaterialTimePickerInputFrame frame, TextEditorNode field, bool valid,
         bool selected)
     {
         bool focused = field.IsFocused;
