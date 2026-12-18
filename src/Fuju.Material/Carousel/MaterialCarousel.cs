@@ -444,7 +444,9 @@ public static class MaterialCarousel
             }
 
             Finish(false);
-            TaskCompletionSource<bool> done = new();
+            // A continuation of the scroll this one replaces runs after it has started, so a scroll the continuation
+            // starts replaces this one rather than being overwritten by it.
+            TaskCompletionSource<bool> done = new(TaskCreationOptions.RunContinuationsAsynchronously);
             _animation = done;
             StartSettle(_strip.SnapOffset(item), spring);
             return done.Task;
@@ -573,9 +575,20 @@ public static class MaterialCarousel
                 _state?.SetCurrentItem(this, _strip.ItemAt(offset, MaxOffset()));
             }
 
-            if (!Snaps || !float.IsNaN(_lastSet) && MathF.Abs(offset - _lastSet) < .01f ||
+            if (!float.IsNaN(_lastSet) && MathF.Abs(offset - _lastSet) < .01f ||
                 MathF.Abs(offset - _lastOffset) < .01f)
             {
+                return;
+            }
+
+            if (!Snaps)
+            {
+                // Something else moved a carousel that does not snap: an animated scroll gives way to it, as a
+                // pager's animateScrollToPage is cancelled by a scroll with higher priority, and nothing settles after.
+                Finish(false);
+                StopSettle();
+                _lastOffset = offset;
+                _lastSet = float.NaN;
                 return;
             }
 

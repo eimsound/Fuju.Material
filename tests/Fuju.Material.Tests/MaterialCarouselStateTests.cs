@@ -81,6 +81,51 @@ public sealed class MaterialCarouselStateTests
     }
 
     [TestMethod]
+    public void AWheelStopsAnAnimatedScrollOnACarouselThatDoesNotSnap()
+    {
+        MaterialCarouselState state = new();
+        using var ui = UITest.Mount(() => Column(MaterialUI.UncontainedCarousel(Items(8), itemWidth: 150,
+            accessibleName: "Free", state: state).Width(400)), new Size(500, 160));
+        ScrollViewNode scroll = ScrollOf(ui);
+        Task<bool> moved = state.AnimateScrollToItem(6);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        float caught = scroll.ScrollOffset.X;
+        Assert.IsTrue(caught > 0, $"the scroll is under way, at {caught}");
+        ui.Scroll(scroll, -20, 0);
+        Assert.IsTrue(moved.IsCompleted && !moved.Result, "the wheel takes over and the task reports it");
+        float after = scroll.ScrollOffset.X;
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        Assert.AreEqual(after, scroll.ScrollOffset.X, .05f, "the animation no longer moves the carousel");
+    }
+
+    [TestMethod]
+    public void AScrollStartedWhenAnotherEndsIsNotLost()
+    {
+        MaterialCarouselState state = new();
+        using var ui = UITest.Mount(() => Column(Hero(state)), new Size(500, 160));
+        ScrollViewNode scroll = ScrollOf(ui);
+        Task<bool> first = state.AnimateScrollToItem(4);
+        Task<bool>? chained = null;
+        async Task AfterFirst()
+        {
+            await first;
+            chained = state.AnimateScrollToItem(1);
+        }
+        // As in an application's handlers: the continuation resumes on the window's thread, and the scroll that
+        // replaces the first is started there too.
+        var handlers = new Scope(null, scroll);
+        Task after = handlers.Run(AfterFirst);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Task<bool> second = handlers.Run(() => state.AnimateScrollToItem(3));
+        ui.RunUntilIdle();
+        Assert.IsTrue(after.IsCompleted, "the continuation ran");
+        Assert.IsTrue(second.IsCompleted && !second.Result, "the scroll started after it replaces it");
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        Assert.IsTrue(chained!.IsCompleted && chained.Result, "the chained scroll is not lost");
+        Assert.AreEqual(280, scroll.ScrollOffset.X, .05f);
+    }
+
+    [TestMethod]
     public void TheCurrentItemFollowsAScrollBeforeItSettles()
     {
         MaterialCarouselState state = new();
