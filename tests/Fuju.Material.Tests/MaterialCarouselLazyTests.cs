@@ -267,6 +267,25 @@ public sealed class MaterialCarouselLazyTests
         Assert.IsTrue(ui.Host.FocusedNode is null or { IsMounted: true }, "the focus is not left on a removed item");
     }
 
+    [TestMethod]
+    public void AChangedCountGivesTheFocusBackToTheControlInsideItsItem()
+    {
+        AppTheme.ReducesMotion = true;
+        Signal<int> count = new(5);
+        Node carousel = MaterialUI.HorizontalCarousel(() => count.Value,
+            i => Column(Text($"Card {i}"), MaterialUI.TextButton($"Open {i}", static () => { }).TestId($"open{i}")),
+            itemWidth: 140, accessibleName: "Cards").Width(400);
+        using var ui = UITest.Mount(() => Column(carousel), new Size(500, 200));
+        Assert.IsTrue(ui.Focus(ui.FindByTestId("open1")));
+
+        count.Value = 8;
+        ui.RunUntilIdle();
+        // Source: foundation lazy layouts keep the item at an index without a key, and the focus inside it. Ours: the
+        // item is built again, and the focus goes to the control in the same place in it.
+        Node open = ui.FindByTestId("open1");
+        Assert.IsTrue(open.IsFocused, $"the rebuilt item's button has the focus, not {ui.Host.FocusedNode}");
+    }
+
     // Source: foundation lazy layouts keep their scroll position, and a pager its animated scroll, when items are added.
     [TestMethod]
     public void MoreItemsKeepAFreeCarouselsPlaceAndAnAnimatedScroll()

@@ -1157,10 +1157,15 @@ public static class MaterialCarousel
 
             Node? focused = WindowHost?.FocusedNode;
             int focusedIndex = -1;
+            List<int>? path = null;
             for (int i = _realized.Count - 1; i >= 0; i--)
             {
                 if (Holds(_realized[i].Cell, focused))
+                {
                     focusedIndex = _realized[i].Index;
+                    path = PathTo(_realized[i].Cell, focused!);
+                }
+
                 Destroy(i);
             }
 
@@ -1169,9 +1174,59 @@ public static class MaterialCarousel
             InvalidateLayout();
             Reconcile();
             // Source: foundation lazy layouts key an item by its index when given no key, so the item at the focused
-            // index keeps its place, and the focus with it. Ours: it is built again, so the focus goes to its cell.
+            // index keeps its place, and the focus inside it. Ours: it is built again, so the focus goes to the node in
+            // the same place in it when that node takes the focus, and to its cell otherwise.
             if (focusedIndex >= 0 && focusedIndex < count)
-                Realize(focusedIndex).Focus();
+            {
+                MaterialCarouselCell cell = Realize(focusedIndex);
+                if (path is null || Follow(cell, path) is not { IsFocusable: true } inner || !inner.Focus())
+                    cell.Focus();
+            }
+        }
+
+        /// <summary>The child positions that lead from a cell down to a node inside it.</summary>
+        private static List<int> PathTo(Node cell, Node node)
+        {
+            var path = new List<int>();
+            for (Node current = node; current != cell && current.Parent is { } parent; current = parent)
+                path.Insert(0, IndexIn(parent, current));
+            return path;
+        }
+
+        private static int IndexIn(Node parent, Node child)
+        {
+            int index = 0;
+            foreach (Node sibling in parent.Children)
+            {
+                if (sibling == child)
+                    return index;
+                index++;
+            }
+
+            return -1;
+        }
+
+        private static Node? Follow(Node cell, List<int> path)
+        {
+            Node? node = cell;
+            foreach (int index in path)
+            {
+                Node? next = null;
+                int at = 0;
+                foreach (Node child in node!.Children)
+                {
+                    if (at++ == index)
+                    {
+                        next = child;
+                        break;
+                    }
+                }
+
+                if ((node = next) is null)
+                    return null;
+            }
+
+            return node;
         }
 
         /// <summary>Builds the items in view and destroys the others, when items are built on demand.</summary>
