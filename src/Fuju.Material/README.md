@@ -483,8 +483,8 @@ at most that many lines of its text style tall, and scrolls beyond. A single-lin
 
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.
-A dialog, sheet, drawer, rail or search view opened from a subtree follows that subtree's language and direction. It
-takes its colours from the window's theme, however, because Fuju does not expose the theme in effect at a node.
+A dialog, sheet, drawer, rail or search view opened from a subtree is shown as if it were placed inside it: it follows
+that subtree's theme, language, direction and provided values, including changes while it is open.
 
 Menu surfaces scale from the edge nearest their anchor, following the final position even when the platform
 flips or slides a popup. Fuju's enter and exit animations use the theme's timed motions for both scale and
