@@ -345,6 +345,12 @@ paints the track and handle together, so that a frame never shows them from diff
 sets the track's height and corner radius and the handle's length. A single slider's `InsetIcon` and `ValueLabel` add
 content, and a subtree `Theme` sets the colours.
 
+A press becomes a drag past a distance that depends on what is dragged. Sliders and scroll fields wait 8 logical pixels
+for a finger or pen, a Fuju scroll view's touch threshold, and a fraction of that for a mouse, as Compose scales its
+touch slop for a mouse. Drawers, rails and app bars wait 8 for any pointer, so that a press on one of their controls
+stays a click. Sheets, the vertical drag handle and swipe-to-dismiss rows start at 4. Compose takes the slop from the
+platform.
+
 A `VerticalDragHandle` reports horizontal drags for a pane divider. With an `onDrag` handler, it accepts a sideways
 drag and leaves a vertical stroke to the surrounding scroll view. The starting event includes the
 displacement from the press in `Total.X`. Pass only `isDragged` when a parent owns the gesture.
@@ -538,7 +544,8 @@ the page out inside the safe area, so leave the option off there.
 A modal drawer or rail covers the whole window, including any part under the system bars, in either kind of window. Its
 container reaches under the bars, and its destinations keep clear of the top, the bottom and the start of the safe
 area, as Compose's drawer and rail window insets have them. Permanent and dismissible drawers and the page's rails lie
-in the page and follow its layout.
+in the page and follow its layout. In an edge-to-edge window whose page is not kept clear of the bars, an expanded
+modal wide rail's destinations therefore sit inside the bars' insets, offset from those of the collapsed rail it grows from.
 
 `BottomSheetScaffold` places the page below its top bar and passes the sheet's peek height to the
 page as bottom padding. Its snackbar follows the top of a partially expanded sheet and sits at the
