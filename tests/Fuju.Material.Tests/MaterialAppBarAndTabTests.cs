@@ -1,3 +1,4 @@
+using Fuju.Theming;
 using Fuju.Accessibility;
 using Fuju.Input;
 using Fuju.Platform;
@@ -572,6 +573,56 @@ public sealed class MaterialAppBarAndTabTests
             Assert.AreEqual(fromBottom + descent, bounds.Bottom - (title.Y + expanded.FirstLine.Baseline), 1f,
                 "Medium/LargeTitleBottomPadding is measured from the title's baseline, less what the row cannot hold");
             Assert.AreEqual(16f, title.X, "the large title starts at 16 dp");
+        }
+    }
+
+    [TestMethod]
+    public void ASingleTravellingTitleTakesBothSizesFromTheThemeItIsShownIn()
+    {
+        foreach (bool large in new[] { false, true })
+        {
+            var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
+            TextStyleToken expandedRole = large ? MaterialTypography.DisplaySmall : MaterialTypography.HeadlineMedium;
+            Theme theme = MaterialTheme.Light.With(b => b
+                .Set(expandedRole, MaterialTheme.Light.Get(expandedRole) with { Size = 33, LineHeight = 40 })
+                .Set(MaterialTypography.TitleLarge, MaterialTheme.Light.Get(MaterialTypography.TitleLarge) with { Size = 18 })
+                .Set(MaterialTypography.TitleMedium, MaterialTheme.Light.Get(MaterialTypography.TitleMedium) with { Size = 15 })
+                .Set(MaterialTypography.LabelMedium, MaterialTheme.Light.Get(MaterialTypography.LabelMedium) with { Size = 10 }));
+            var themed = new Signal<bool>(true);
+            Node scrollHost = null!;
+            Node[] lines = Enumerable.Range(0, 30).Select(i => Text("Line " + i)).ToArray();
+            using UITest ui = UITest.Mount(() => Column(
+                    large
+                        ? MaterialUI.LargeFlexibleAppBar(Text("Inbox"), subtitle: Text("12 unread"), scrollBehavior: behavior)
+                        : MaterialUI.MediumFlexibleAppBar(Text("Inbox"), subtitle: Text("12 unread"), scrollBehavior: behavior),
+                    scrollHost = behavior.Bind(ScrollView(Column(lines), ScrollAxes.Vertical)).Height(200))
+                .AlignItems(Align.Stretch).Theme(() => themed.Value ? theme : MaterialTheme.Light), new Size(400, 360));
+            TextNode title = ui.FindByText("Inbox");
+            TextNode subtitle = ui.FindByText("12 unread");
+            float expandedSubtitle = MaterialTheme.Light.Get(large ? MaterialTypography.TitleMedium : MaterialTypography.LabelLarge).Size;
+            Assert.AreEqual(33f, title.ResolveInheritedFont(ui.Host.TextSystem).Size, 0.01f, $"expanded, large={large}");
+            if (large)
+                Assert.AreEqual(15f, subtitle.ResolveInheritedFont(ui.Host.TextSystem).Size, 0.01f);
+            for (int i = 0; i < 20 && behavior.CollapsedFraction < 1; i++)
+            {
+                ui.Scroll(scrollHost, 0, 120);
+                ui.RunUntilIdle();
+            }
+            Assert.AreEqual(1f, behavior.CollapsedFraction, 0.001f);
+            Assert.AreEqual(18f, title.ResolveInheritedFont(ui.Host.TextSystem).Size, 0.01f, "collapsed: the theme's TitleLarge");
+            Assert.AreEqual(10f, subtitle.ResolveInheritedFont(ui.Host.TextSystem).Size, 0.01f, "collapsed: the theme's LabelMedium");
+
+            themed.Value = false;
+            ui.RunUntilIdle();
+            Assert.AreEqual(22f, title.ResolveInheritedFont(ui.Host.TextSystem).Size, 0.01f, "a new theme is read again");
+            for (int i = 0; i < 40 && behavior.CollapsedFraction > 0; i++)
+            {
+                ui.Scroll(scrollHost, 0, -120);
+                ui.RunUntilIdle();
+            }
+            Assert.AreEqual(0f, behavior.CollapsedFraction, 0.001f);
+            Assert.AreEqual(MaterialTheme.Light.Get(expandedRole).Size, title.ResolveInheritedFont(ui.Host.TextSystem).Size, 0.01f);
+            Assert.AreEqual(expandedSubtitle, subtitle.ResolveInheritedFont(ui.Host.TextSystem).Size, 0.01f);
         }
     }
 

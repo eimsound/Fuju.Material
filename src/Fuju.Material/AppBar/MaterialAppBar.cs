@@ -343,17 +343,18 @@ public static class MaterialAppBar
 
         // Ours: Compose composes the title twice, large in the bottom row and small in the top row, and cross-fades the
         // two. A Fuju node has one parent, so the one title given here travels from the large title's place to the small
-        // title's and its type size goes from the expanded font's to TitleLarge's 22 (the subtitle's to LabelMedium's
-        // 12) with the collapsed fraction. The two-title factories lay out what Compose does.
-        float titleSize = MaterialTheme.Light.Get(spec.Title).Size;
-        float subtitleSize = MaterialTheme.Light.Get(spec.Subtitle).Size;
+        // title's and its type size goes from the expanded role's to TitleLarge's (the subtitle's to LabelMedium's) with
+        // the collapsed fraction, both read from the theme the bar is shown in. The two-title factories lay out what
+        // Compose does.
+        var fonts = new TravellingFonts(spec);
         Node titleSlot = TitleSlot(title, spec.Title)
-            .FontSize(() => titleSize + ((22 - titleSize) * fraction()));
+            .FontSize(() => MaterialMath.Lerp(fonts.Title.Value.Expanded, fonts.Title.Value.Collapsed, fraction()));
         Node? subtitleSlot = subtitle is null
             ? null
-            : SubtitleSlot(subtitle, spec.Subtitle).FontSize(() => subtitleSize + ((12 - subtitleSize) * fraction()));
+            : SubtitleSlot(subtitle, spec.Subtitle)
+                .FontSize(() => MaterialMath.Lerp(fonts.Subtitle.Value.Expanded, fonts.Subtitle.Value.Collapsed, fraction()));
         var titleBox = new TitleBox(titleSlot, subtitleSlot, Align.Start);
-        var layout = new TravellingLayout(NavigationBox(navigation), ActionsBox(actions), titleBox, spec, behavior);
+        var layout = new TravellingLayout(NavigationBox(navigation), ActionsBox(actions), titleBox, spec, behavior, fonts);
         layout.Clip();
         return Finish(new BarRoot(ScrolledLayer(fraction), layout), behavior, name);
     }
@@ -559,28 +560,81 @@ public static class MaterialAppBar
     }
 
     /// <summary>A flexible bar with one title, which travels between the large title's place and the small title's.</summary>
+    /// <summary>
+    /// The sizes the travelling title and subtitle go between, read from the theme the bar is in: four probes, which
+    /// draw nothing, carry the expanded and collapsed roles.
+    /// </summary>
+    private sealed class TravellingFonts
+    {
+        internal readonly Signal<(float Expanded, float Collapsed)> Title;
+        internal readonly Signal<(float Expanded, float Collapsed)> Subtitle;
+        internal readonly Node[] Probes;
+
+        internal TravellingFonts(BarSpec spec)
+        {
+            // Before the first layout: the baseline theme's sizes.
+            Title = new((MaterialTheme.Light.Get(spec.Title).Size, MaterialTheme.Light.Get(MaterialTypography.TitleLarge).Size));
+            Subtitle = new((MaterialTheme.Light.Get(spec.Subtitle).Size,
+                MaterialTheme.Light.Get(MaterialTypography.LabelMedium).Size));
+            Probes =
+            [
+                Probe(spec.Title), Probe(MaterialTypography.TitleLarge),
+                Probe(spec.Subtitle), Probe(MaterialTypography.LabelMedium),
+            ];
+        }
+
+        private static Node Probe(TextStyleToken role) => Stack().TextStyle(role).AccessibilityHidden();
+
+        /// <summary>Reads the four roles again, in the sizes a text node there is given before the system's text scale.</summary>
+        internal void Resolve(WindowHost host)
+        {
+            float scale = host.SystemAppearance.TextScale;
+            if (!(scale > 0) || !float.IsFinite(scale))
+                scale = 1;
+            float Size(int probe) => Probes[probe].ResolveInheritedFont(host.TextSystem).Size / scale;
+            Title.Value = (Size(0), Size(1));
+            Subtitle.Value = (Size(2), Size(3));
+        }
+    }
+
     private sealed class TravellingLayout : Layout
     {
-        private const int NavigationIndex = 0, ActionsIndex = 1, TitleIndex = 2;
+        private const int NavigationIndex = 0, ActionsIndex = 1, TitleIndex = 2, ProbesIndex = 3;
         private readonly TitleBox _title;
         private readonly BarSpec _spec;
         private readonly MaterialAppBarScrollBehavior? _behavior;
+        private readonly TravellingFonts _fonts;
         private float _titleHeight, _titleBottomPadding;
 
         internal TravellingLayout(Node navigation, Node actions, TitleBox title, BarSpec spec,
-            MaterialAppBarScrollBehavior? behavior)
+            MaterialAppBarScrollBehavior? behavior, TravellingFonts fonts)
         {
             _title = title;
             _spec = spec;
             _behavior = behavior;
+            _fonts = fonts;
             // Before the first pass: the expanded fonts' line heights and the padding from the bottom edge.
             _titleHeight = spec.Expanded - CollapsedHeight - 8;
             _titleBottomPadding = spec.TitleBottomPadding / 2;
             AddChild(navigation);
             AddChild(actions);
             AddChild(title);
+            foreach (Node probe in fonts.Probes)
+                AddChild(probe);
             if (behavior is not null)
                 Binding<float>.Start(this, () => behavior.HeightOffset, static (node, _) => ((TravellingLayout)node).InvalidateLayout());
+        }
+
+        /// <inheritdoc/>
+        protected override void OnMount() => ReadFonts();
+
+        /// <inheritdoc/>
+        protected override void OnInheritedTextChanged() => ReadFonts();
+
+        private void ReadFonts()
+        {
+            if (WindowHost is { } host)
+                _fonts.Resolve(host);
         }
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
@@ -628,6 +682,12 @@ public static class MaterialAppBar
             children[NavigationIndex].Place(0, (collapsed - navigation.Height) / 2);
             children[ActionsIndex].Place(width - actions.Width, (collapsed - actions.Height) / 2);
             children[TitleIndex].Place(titleStart, titleY);
+            for (int i = ProbesIndex; i < children.Count; i++)
+            {
+                children[i].Measure(Constraints.Tight(default));
+                children[i].Place(0, 0);
+            }
+
             return new Size(width, height);
         }
     }
