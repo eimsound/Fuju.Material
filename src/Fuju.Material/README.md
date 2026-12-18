@@ -303,7 +303,9 @@ Leaving `dismissButton` out keeps the dialog's Cancel, where Compose then shows 
 a way out besides Escape.
 A finger or pen flicking across the single picker at 400 logical pixels per second or faster settles
 in that direction. A slower drag settles on the nearest month. A wheel or trackpad supplies offsets
-without a release velocity, so the calendar snaps to the nearest page after scrolling stops.
+without a release velocity, so the calendar snaps to the nearest page after scrolling stops. While the months move,
+the title and the state's displayed month name the month that fills most of the calendar, where Compose names the
+first month any part of which shows, so a trackpad's sideways jitter does not flip the title.
 
 A checkbox, radio button or switch can take a label. The labelled row fills the available width
 and wraps the text beside the indicator. The whole row is one accessible target, including all

@@ -31,6 +31,7 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
     private bool _driving;
     private bool _pendingSnap;
     private bool _gesture;
+    private int _followed = -1;
     private float? _dragPage;
     private int _dragStart;
     private TimeSpan? _quietUntil;
@@ -66,14 +67,14 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
         this.TestId("date-months");
     }
 
-    /// <summary>The page at the list's start. Source: LazyListState.firstVisibleItemIndex.</summary>
+    /// <summary>The page that fills most of the list.</summary>
+    // Source: DatePickerContent follows LazyListState.firstVisibleItemIndex. Ours: the nearest page, so that a
+    // trackpad's sideways jitter at rest does not flip the title to the month a pixel of which shows.
     private int CurrentIndex => _pageWidth <= 0
         ? MaterialDatePickerFormat.MonthIndex(_source.DisplayedMonth, _source.FirstYear)
-        : Math.Clamp((int)MathF.Floor((_list.ScrollOffset.X + 0.5f) / _pageWidth), 0, _count - 1);
+        : Math.Clamp((int)MathF.Floor((_list.ScrollOffset.X / _pageWidth) + 0.5f), 0, _count - 1);
 
-    // Source: DatePickerContent's LaunchedEffect(monthIndex) waits while lazyListState.isScrollInProgress, which a
-    // trackpad's held fingers are: the month they scroll to is the list's own, not one to go back from.
-    private bool Busy => _dragPage.HasValue || _driving || _pendingSnap || _gesture || _list.IsScrollAnimating;
+    private bool Busy => _dragPage.HasValue || _driving || _pendingSnap || _list.IsScrollAnimating;
 
     /// <summary>Whether a later month exists. Source: DatePickerContent, nextAvailable = monthIndex &lt; totalMonths - 1.</summary>
     public bool NextAvailable => MaterialDatePickerFormat.MonthIndex(_source.DisplayedMonth, _source.FirstYear) < _count - 1;
@@ -164,7 +165,10 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
             return;
         }
         int index = MaterialDatePickerFormat.MonthIndex(_source.DisplayedMonth, _source.FirstYear);
-        if (index != CurrentIndex)
+        // Source: DatePickerContent's LaunchedEffect(monthIndex) skips the month the list itself reported, as its
+        // isScrollInProgress check does. The list may have moved on by the time this runs, and going back to the
+        // month it reported would send it a page back.
+        if (index != _followed && index != CurrentIndex)
         {
             _list.ScrollToIndex(Math.Clamp(index, 0, _count - 1));
         }
@@ -199,6 +203,7 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
         _clock = null;
         _dragPage = null;
         _driving = _pendingSnap = _gesture = _laidOut = false;
+        _followed = -1;
     }
 
     private void Drive(float value)
@@ -222,7 +227,8 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
         {
             return;
         }
-        _source.DisplayedMonth = MaterialDatePickerFormat.MonthAt(CurrentIndex, _source.FirstYear);
+        _followed = CurrentIndex;
+        _source.DisplayedMonth = MaterialDatePickerFormat.MonthAt(_followed, _source.FirstYear);
     }
 
     // Ours: the first event includes Fuju's eight logical pixels of touch slop.

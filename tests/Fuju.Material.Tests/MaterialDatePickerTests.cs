@@ -262,7 +262,7 @@ public sealed class MaterialDatePickerTests
         ui.Window.Scroll(new ScrollEvent(at, 125, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
         ui.AdvanceTime(TimeSpan.FromSeconds(1));
         Assert.IsFalse(ui.Host.Clock.IsRunning, "the calendar needs no frames while the trackpad is held");
-        Assert.AreEqual(new DateOnly(2024, 3, 1), state.DisplayedMonth);
+        Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth, "195 of 336 points in, April fills more of it");
         ui.Window.Scroll(new ScrollEvent(at, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
         ui.RunAnimations();
         Assert.AreEqual(new DateOnly(2024, 4, 1), state.DisplayedMonth);
@@ -315,7 +315,55 @@ public sealed class MaterialDatePickerTests
         ui.Window.Scroll(new ScrollEvent(at, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
         ui.RunAnimations();
         Assert.AreEqual(new DateOnly(2024, step < 0 ? 1 : 5, 1), state.DisplayedMonth,
-            "fifteen events of 40 move more than two pages but less than two and a half");
+            "fifteen events of 40 settle on the page two months away");
+    }
+
+    [TestMethod]
+    public void ANudgeOfTheMonthsKeepsTheMonthThatFillsTheCalendar()
+    {
+        // Ours: the shown month is the page nearest the list's offset rather than LazyListState.firstVisibleItemIndex,
+        // so a trackpad's sideways jitter at rest does not flip the title to the month a pixel of which shows.
+        var state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Node months = ui.FindByTestId("date-months");
+        Point at = UITest.CenterOf(months);
+        ui.Window.Scroll(new ScrollEvent(at, -2, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
+        for (int i = 0; i < 6; i++)
+        {
+            ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+            Assert.AreEqual(new DateOnly(2024, 3, 1), state.DisplayedMonth, $"event {i}: March still fills the calendar");
+            Assert.IsNotNull(ui.FindByText("March 2024"));
+            ui.Window.Scroll(new ScrollEvent(at, i % 2 == 0 ? 3 : -3, 0) { IsPrecise = true, Phase = ScrollPhase.Changed });
+        }
+
+        ui.Window.Scroll(new ScrollEvent(at, -150, 0) { IsPrecise = true, Phase = ScrollPhase.Changed });
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(new DateOnly(2024, 3, 1), state.DisplayedMonth, "less than half of February shows");
+        ui.Window.Scroll(new ScrollEvent(at, -40, 0) { IsPrecise = true, Phase = ScrollPhase.Changed });
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(new DateOnly(2024, 2, 1), state.DisplayedMonth, "more than half of February shows");
+        ui.Window.Scroll(new ScrollEvent(at, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
+        ui.RunAnimations();
+        Assert.AreEqual(new DateOnly(2024, 2, 1), state.DisplayedMonth);
+    }
+
+    [TestMethod]
+    public void AMonthSetDuringATrackpadGestureWhoseEndWentElsewhereIsShown()
+    {
+        // The end of a gesture goes to whatever is under the pointer, which may no longer be the calendar.
+        var state = March();
+        using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)), Window);
+        Point at = UITest.CenterOf(ui.FindByTestId("date-months"));
+        ui.Window.Scroll(new ScrollEvent(at, 20, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
+        ui.Window.Scroll(new ScrollEvent(at, 20, 0) { IsPrecise = true, Phase = ScrollPhase.Changed });
+        ui.RunAnimations();
+        state.DisplayedMonth = new DateOnly(2024, 8, 1);
+        ui.RunAnimations();
+        Assert.IsNotNull(ui.FindByText("August 2024"));
+        Assert.AreEqual(12f + 4 * 48f, UITest.BoundsOf(ui.FindByTestId("date-day-2024-08-01")).X, 0.6f,
+            "the calendar goes to August, whose first day is a Thursday");
     }
 
     [TestMethod]
