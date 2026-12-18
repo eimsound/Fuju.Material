@@ -30,7 +30,8 @@ public sealed class MaterialRangeSliderNode : Layout
     private double _pressFraction;
     private bool _dragged;
     private bool _undecided;
-    private bool _keyAdjusting;
+    // The key whose press last moved the slider; its release ends the change.
+    private NamedKey? _adjustingKey;
     private Action? _finished;
 
     internal MaterialRangeSliderNode(Func<double> start, Action<double> setStart, Func<double> end, Action<double> setEnd,
@@ -131,9 +132,9 @@ public sealed class MaterialRangeSliderNode : Layout
 
     private void OnKeyUp(KeyEventArgs e)
     {
-        if (!_keyAdjusting)
+        if (_adjustingKey != e.Key.Named)
             return;
-        _keyAdjusting = false;
+        _adjustingKey = null;
         Finish();
     }
 
@@ -177,7 +178,7 @@ public sealed class MaterialRangeSliderNode : Layout
             SetStart(snapped);
         else
             SetEnd(snapped);
-        _keyAdjusting = true;
+        _adjustingKey = e.Key.Named;
         e.Handled = true;
     }
 

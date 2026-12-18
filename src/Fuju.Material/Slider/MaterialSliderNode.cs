@@ -48,7 +48,8 @@ public sealed class MaterialSliderNode : Layout
     private bool _dragged;
     private double _intermediate = double.NaN;
     private bool _held;
-    private bool _keyAdjusting;
+    // The key whose press last moved the slider; its release ends the change.
+    private NamedKey? _adjustingKey;
     private Action? _finished;
     private readonly RangeBehaviour _range;
 
@@ -223,7 +224,7 @@ public sealed class MaterialSliderNode : Layout
                 _maximum) is not { } target)
             return;
         _set(Snap(target));
-        _keyAdjusting = true;
+        _adjustingKey = e.Key.Named;
         e.Handled = true;
     }
 
@@ -231,9 +232,9 @@ public sealed class MaterialSliderNode : Layout
     // often the key repeated.
     private void OnKeyUp(KeyEventArgs e)
     {
-        if (!_keyAdjusting)
+        if (_adjustingKey != e.Key.Named)
             return;
-        _keyAdjusting = false;
+        _adjustingKey = null;
         Finish();
     }
 

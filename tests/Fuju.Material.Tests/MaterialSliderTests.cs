@@ -120,6 +120,14 @@ public sealed class MaterialSliderTests
         Assert.IsTrue(ui.PerformAccessibilityAction(to(), Step(true)), "and upwards");
         Assert.AreEqual((79d, 81d), (low.Value, high.Value));
         Assert.AreEqual(5, finished);
+
+        // A handle's key change ends on that key's release, not on a modifier's.
+        Assert.IsTrue(ui.Focus(to().Node!));
+        Key right = Key.FromNamed(NamedKey.ArrowRight), shift = Key.FromNamed(NamedKey.Shift);
+        ui.Window.KeyDown(right); ui.Window.KeyDown(shift); ui.Window.KeyUp(shift); ui.RunUntilIdle();
+        Assert.AreEqual(5, finished, "a modifier's release finishes nothing");
+        ui.Window.KeyUp(right); ui.RunUntilIdle();
+        Assert.AreEqual(6, finished);
     }
 
     [TestMethod]
@@ -158,6 +166,15 @@ public sealed class MaterialSliderTests
         log.Clear();
         ui.Window.KeyDown(Key.FromNamed(NamedKey.Tab)); ui.Window.KeyUp(Key.FromNamed(NamedKey.Tab));
         Assert.IsFalse(log.Contains("finished"), "a key the slider does not take finishes nothing");
+
+        // Source: Slider.kt, slideOnKeyEvents: only the KeyUp of a key the slider takes finishes.
+        Assert.IsTrue(ui.Focus(slider));
+        log.Clear();
+        Key shift = Key.FromNamed(NamedKey.Shift);
+        ui.Window.KeyDown(right); ui.Window.KeyDown(shift); ui.Window.KeyUp(shift); ui.RunUntilIdle();
+        Assert.IsFalse(log.Contains("finished"), "releasing a modifier while the arrow is held finishes nothing");
+        ui.Window.KeyUp(right); ui.RunUntilIdle();
+        Assert.AreEqual(1, log.Count(e => e == "finished"), "the arrow's release finishes");
     }
 
     [TestMethod]
