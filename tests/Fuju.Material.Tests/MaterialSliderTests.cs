@@ -28,7 +28,7 @@ public sealed class MaterialSliderTests
         Assert.AreEqual(10, value.Value, 0.001);
 
         slider.Range.SetValue(0);
-        ui.RunUntilIdle();
+        ui.RunAnimations();
         Rect thumb = UITest.BoundsOf(slider.Thumb);
         Point start = new(thumb.X + thumb.Width / 2, thumb.Y + thumb.Height / 2);
         Point end = new(UITest.BoundsOf(slider).Right - 1, start.Y);
@@ -38,7 +38,7 @@ public sealed class MaterialSliderTests
         Assert.AreEqual(10, value.Value, 0.001);
 
         slider.Range.SetValue(0);
-        ui.RunUntilIdle();
+        ui.RunAnimations();
         Rect reset = UITest.BoundsOf(slider.Thumb);
         Point pressed = new(reset.X + reset.Width / 2, reset.Y + reset.Height / 2);
         Point moved = new(pressed.X + 70, pressed.Y);
@@ -145,7 +145,7 @@ public sealed class MaterialSliderTests
         using var ui = UITest.Mount(() => Column(slider).Direction(LayoutDirection.RightToLeft), new Size(240, 80));
         float before = UITest.BoundsOf(slider.Thumb).X;
         value.Value = 0.75;
-        ui.RunUntilIdle();
+        ui.RunAnimations();
         float after = UITest.BoundsOf(slider.Thumb).X;
         Assert.IsTrue(slider.IsRightToLeft);
         Assert.IsTrue(after < before, $"value={slider.Range.Value}, before={before}, after={after}");
@@ -272,7 +272,7 @@ public sealed class MaterialSliderTests
 
         down.Value = 0.75;
         up.Value = 0.75;
-        ui.RunUntilIdle();
+        ui.RunAnimations();
         Assert.IsGreaterThan(near, UITest.CenterOf(topToBottom.Thumb).Y, "a larger value sits lower by default");
         Assert.IsLessThan(invertedNear, UITest.CenterOf(bottomToTop.Thumb).Y, "and higher when inverted");
     }
@@ -293,7 +293,7 @@ public sealed class MaterialSliderTests
         Assert.AreEqual(1, value.Value, 0.001, "End reaches the maximum, which is at the bottom");
 
         value.Value = 0.5;
-        ui.RunUntilIdle();
+        ui.RunAnimations();
         Point thumb = UITest.CenterOf(slider.Thumb);
         Point below = new(thumb.X, thumb.Y + 30);
         ui.Window.Move(thumb); ui.Window.Down(thumb); ui.RunUntilIdle();
@@ -595,6 +595,13 @@ public sealed class MaterialSliderTests
         Assert.AreEqual(bounds.X + (MaterialSliderMetrics.HandleWidth / 2) + ((0.2f + (40 / travel)) * travel),
             UITest.CenterOf(slider.Thumb).X, 0.5f, "the handle sits under the pointer");
         ui.Window.Up(new(press.X + 40, press.Y)); ui.RunUntilIdle();
+
+        float released = UITest.CenterOf(slider.Thumb).X;
+        value.Value = 0.9;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(64));
+        float moving = UITest.CenterOf(slider.Thumb).X;
+        Assert.IsTrue(moving > released && moving < bounds.X + 0.9f * travel,
+            $"a state update after release should glide from {released}, but was at {moving}");
     }
 
     [TestMethod]
@@ -629,7 +636,7 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
-    public void ASecondTapRetargetsTheMovingThumbAndAnExternalChangeStopsIt()
+    public void ASecondTapAndAStateChangeRetargetTheMovingThumb()
     {
         Signal<double> value = new(0);
         var slider = MaterialUI.VerticalSlider(() => value.Value, v => value.Value = v, steps: 3, topToBottom: false);
@@ -643,10 +650,13 @@ public sealed class MaterialSliderTests
 
         ui.Window.Click(bottom);
         Assert.AreEqual(0, value.Value);
-        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        ui.RunUntilIdle();
         Assert.AreEqual(moving, UITest.CenterOf(slider.Thumb).Y, 1f, "retarget from the displayed position");
         value.Value = 0.5;
-        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        ui.RunUntilIdle();
+        Assert.AreEqual(moving, UITest.CenterOf(slider.Thumb).Y, 1f, "a state change also starts at the displayed position");
+        ui.RunAnimations();
+        ui.RunUntilIdle();
         Assert.AreEqual(UITest.CenterOf(slider).Y, UITest.CenterOf(slider.Thumb).Y, 1f);
     }
 
@@ -669,6 +679,9 @@ public sealed class MaterialSliderTests
             ui.Window.Frame(TimeSpan.FromMilliseconds(16));
             Assert.AreEqual(0.8, value.Value, 0.01);
             Assert.AreEqual(clickX, PaintHandle(ui, bounds), 1f, "reduced motion draws the handle where the click landed");
+            value.Value = 0.5;
+            ui.RunUntilIdle();
+            Assert.AreEqual(UITest.CenterOf(slider).X, PaintHandle(ui, bounds), 1f);
         }
         finally
         {
@@ -1231,7 +1244,7 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
-    public void ASliderSharingItsValueIsDrawnAtTheValueAnotherSet()
+    public void ASliderSharingItsValueGlidesToTheValueAnotherSet()
     {
         Signal<double> shared = new(0.2);
         MaterialSliderNode first = MaterialUI.Slider(() => shared.Value, v => shared.Value = v);
@@ -1251,12 +1264,42 @@ public sealed class MaterialSliderTests
         Point click = new(clickX, bounds.Y + bounds.Height - 4);
         ui.Window.Move(click); ui.Window.Down(click); ui.Window.Up(click);
         ui.Window.Frame(TimeSpan.FromMilliseconds(16));
-        Assert.AreNotEqual(oldX, targetX);
-        Assert.AreEqual(targetX, PaintedHandleX(ui, row, secondBounds), 1f,
-            "the second slider's handle is drawn at the new value on the next frame, with no animation");
+        ui.Window.Frame(TimeSpan.FromMilliseconds(48));
+        float moving = PaintedHandleX(ui, row, secondBounds);
+        Assert.IsTrue(moving > oldX + 2 && moving < targetX - 2,
+            $"the bound slider should move from {oldX} to {targetX}, but was at {moving}");
+        Assert.AreEqual(UITest.CenterOf(first.Thumb).X, UITest.CenterOf(second.Thumb).X, 0.01f,
+            "the source and follower start on the same frame");
+        Assert.AreEqual(moving, UITest.CenterOf(second.Thumb).X, 1f);
+        AssertSingleTrackFollowsHandle(ui, second, "following a shared value");
         ui.RunAnimations();
         ui.RunUntilIdle();
         Assert.AreEqual(targetX, PaintedHandleX(ui, row, secondBounds), 1f, "and it arrives at the shared value");
+    }
+
+    [TestMethod]
+    public void BothRangeHandlesGlideWhenTheStateChangesAfterADrag()
+    {
+        Signal<double> low = new(0.1), high = new(0.9);
+        var slider = MaterialUI.RangeSlider(() => low.Value, v => low.Value = v, () => high.Value, v => high.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(304, 80));
+        Point from = UITest.CenterOf(slider.StartThumb);
+        Point to = new(from.X + 30, from.Y);
+        ui.Window.Move(from); ui.Window.Down(from); ui.Window.Move(to); ui.Window.Up(to);
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(to.X, UITest.CenterOf(slider.StartThumb).X, 1f);
+
+        low.Value = 0.4;
+        high.Value = 0.6;
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(64));
+        float start = UITest.CenterOf(slider.StartThumb).X;
+        float end = UITest.CenterOf(slider.EndThumb).X;
+        Assert.IsTrue(start > to.X && start < 122 && end > 182 && end < 272, $"moving range: {start} to {end}");
+        AssertRangeTrackFollowsHandles(ui, slider, "following a new range");
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(122f, UITest.CenterOf(slider.StartThumb).X, 1f);
+        Assert.AreEqual(182f, UITest.CenterOf(slider.EndThumb).X, 1f);
     }
 
     /// <summary>The middle of the painted handle across a row: the only active run with the background on both sides.</summary>

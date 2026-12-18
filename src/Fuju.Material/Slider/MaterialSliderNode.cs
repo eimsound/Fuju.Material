@@ -218,10 +218,10 @@ public sealed class MaterialSliderNode : Layout
         _track.InvalidatePaint();
     }
 
-    private void PositionHandle(bool tap)
+    private void PositionHandle(bool animate)
     {
         float along = MaterialSliderGeometry.Along((float)CurrentFraction, _steps, _travel, _metrics.TrackCorner);
-        _track.SetPositions(along, along, tap);
+        _track.SetPositions(along, along, animate);
     }
 
     /// <inheritdoc/>
@@ -236,9 +236,11 @@ public sealed class MaterialSliderNode : Layout
             ? new Size(MathF.Max(_metrics.HandleLength, MaterialSliderMetrics.MinimumTarget), extent)
             : new Size(extent, _metrics.TargetHeight));
         float span = vertical ? own.Height : own.Width;
-        _travel = MathF.Max(0, span - MaterialSliderMetrics.HandleWidth);
+        float travel = MathF.Max(0, span - MaterialSliderMetrics.HandleWidth);
 
-        PositionHandle(tap: false);
+        bool animate = !_dragged && travel == _travel;
+        _travel = travel;
+        PositionHandle(animate);
         float position = _track.Positions(_travel).Start;
         float along = (MaterialSliderMetrics.HandleWidth / 2) + (vertical && !_topToBottom ? _travel - position : position);
         for (int i = 0; i < children.Count; i++)
@@ -292,11 +294,9 @@ public sealed class MaterialSliderNode : Layout
 
         // Source: Slider.kt, sliderTapModifier invokes onTap only on a successful release.
         if (!_dragged && MaterialSlider.IsTapRelease(e))
-        {
             SetFraction(_pressFraction);
-            PositionHandle(tap: true);
-        }
 
+        _dragged = false;
         _intermediate = double.NaN;
         SetHeld(false);
         InvalidateOwnLayout();
@@ -335,8 +335,9 @@ public sealed class MaterialSliderNode : Layout
             _intermediate = target;
         if (target != Reactive.Untracked(_value))
             _set(target);
-        InvalidateOwnLayout();
-        _track.InvalidatePaint();
+        if (_dragged)
+            PositionHandle(animate: false);
+        Changed();
     }
 
     private double Snap(double value) => SliderMath.Snap(value, _minimum, _maximum, _steps);

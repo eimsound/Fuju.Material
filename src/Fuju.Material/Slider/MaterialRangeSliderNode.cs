@@ -161,7 +161,7 @@ public sealed class MaterialRangeSliderNode : Layout
     private float Axis(double fraction) =>
         MaterialSliderGeometry.Along((float)Math.Clamp(fraction, 0, 1), _steps, _travel, _metrics.TrackCorner);
 
-    private void PositionHandles(bool tap) => _track.SetPositions(Axis(LowFraction), Axis(HighFraction), tap);
+    private void PositionHandles(bool animate) => _track.SetPositions(Axis(LowFraction), Axis(HighFraction), animate);
 
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
@@ -169,9 +169,11 @@ public sealed class MaterialRangeSliderNode : Layout
         Size own = constraints.Constrain(new Size(
             constraints.HasBoundedWidth ? constraints.MaxWidth : MaterialSliderMetrics.DefaultLength,
             _metrics.TargetHeight));
-        _travel = MathF.Max(0, own.Width - MaterialSliderMetrics.HandleWidth);
+        float travel = MathF.Max(0, own.Width - MaterialSliderMetrics.HandleWidth);
 
-        PositionHandles(tap: false);
+        bool animate = !_dragged && travel == _travel;
+        _travel = travel;
+        PositionHandles(animate);
         (float low, float high) = _track.Positions(_travel);
         for (int i = 0; i < children.Count; i++)
         {
@@ -238,10 +240,7 @@ public sealed class MaterialRangeSliderNode : Layout
         }
 
         if (!_dragged && MaterialSlider.IsTapRelease(e))
-        {
             SetFraction(_pressFraction);
-            PositionHandles(tap: true);
-        }
         _dragged = false;
         _track.InvalidatePaint();
     }
@@ -263,7 +262,8 @@ public sealed class MaterialRangeSliderNode : Layout
             SetStart(snapped);
         else
             SetEnd(snapped);
-        InvalidateOwnLayout();
-        _track.InvalidatePaint();
+        if (_dragged)
+            PositionHandles(animate: false);
+        Changed();
     }
 }

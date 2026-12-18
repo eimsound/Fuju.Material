@@ -46,18 +46,21 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
     }
 
     // Source: Slider.kt, SliderImpl and RangeSliderImpl place the handles directly at their values.
-    // Ours: make a tap visible by letting the handles and track travel together after committing the value.
+    // Ours: let the handles and track travel together so a change to a shared value is easy to follow.
+    // Only the slider being dragged must keep up with the pointer.
     // Animate distances after snapping and corner insets so even the first and last steps move continuously.
-    internal void SetPositions(float start, float end, bool tap)
+    internal void SetPositions(float start, float end, bool animate)
     {
         Vector4 target = new(start, end, 0, 0);
         if (_positions.Target == target)
             return;
 
-        if (tap && WindowHost is { IsShowing: true, Clock.ReducesMotion: false } host)
+        if (animate && WindowHost is { IsShowing: true, Clock.ReducesMotion: false } host)
         {
             _positions.StartSpring(_positions.Value, target, MaterialMotion.SpatialDefault);
             _clock = host.Clock;
+            // Layout sees every slider's new value after bindings flush. This frame already paints the start.
+            _positions.StartAt(_clock.Now);
             _clock.Add(this);
         }
         else
