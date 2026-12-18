@@ -57,17 +57,17 @@ public sealed class MaterialLocalizationTests
         var start = ui.FindByTestId<MaterialTextFieldNode>("range-start-input");
         var end = ui.FindByTestId<MaterialTextFieldNode>("range-end-input");
         ui.Type(start.Editor, "0304");
-        Assert.AreEqual("03/04/", start.Editor.Text);
+        Assert.AreEqual("03/04/", ShownText.Of(ui, start));
         locale.Value = new UiLocale("zh-Hans", "en-US");
         ui.RunUntilIdle();
         Assert.AreEqual("开始日期", start.LabelText);
         Assert.AreEqual("DD/MM/YYYY", start.PlaceholderText);
         Assert.AreEqual("MM/DD/YYYY", end.PlaceholderText);
-        Assert.AreEqual("03/04/", start.Editor.Text);
+        Assert.AreEqual("03/04/", ShownText.Of(ui, start));
         Assert.AreSame(start.Editor, ui.FocusedNode);
         ui.Type(start.Editor, "2026");
         Assert.AreEqual(new DateOnly(2026, 4, 3), state.SelectedStartDate);
-        Assert.AreEqual("04/03/2026", start.Editor.Text);
+        Assert.AreEqual("04/03/2026", ShownText.Of(ui, start));
         Assert.AreEqual("MM/DD/YYYY", start.PlaceholderText);
 
         ui.Type(end.Editor, "04022026");
@@ -75,13 +75,13 @@ public sealed class MaterialLocalizationTests
         locale.Value = new UiLocale("en", "en-GB");
         ui.RunUntilIdle();
         Assert.AreEqual("Invalid date range input", end.ErrorText);
-        Assert.AreEqual("04/02/2026", end.Editor.Text);
+        Assert.AreEqual("04/02/2026", ShownText.Of(ui, end));
         Assert.AreEqual("MM/DD/YYYY", end.PlaceholderText);
-        Assert.AreEqual("03/04/2026", start.Editor.Text);
+        Assert.AreEqual("03/04/2026", ShownText.Of(ui, start));
         ui.PressShortcut(Key.FromCodePoint('A'));
         ui.Type("04052026");
         Assert.AreEqual(new DateOnly(2026, 4, 5), state.SelectedEndDate);
-        Assert.AreEqual("05/04/2026", end.Editor.Text);
+        Assert.AreEqual("05/04/2026", ShownText.Of(ui, end));
     }
 
     [TestMethod]
@@ -90,13 +90,15 @@ public sealed class MaterialLocalizationTests
         var locale = new Signal<UiLocale>(new UiLocale("ar", "ar-EG"));
         var state = new MaterialDatePickerState(displayMode: MaterialDatePickerDisplayMode.Input);
         using var ui = UITest.Mount(() => Column(MaterialUI.DatePicker(state)).Provide(UiLocale.Key, locale), Window);
-        var editor = ui.FindByTestId<MaterialTextFieldNode>("date-input").Editor;
+        var field = ui.FindByTestId<MaterialTextFieldNode>("date-input");
+        var editor = field.Editor;
         ui.Type(editor, "٢٩٠٢٢٠٢٤");
         Assert.AreEqual(new DateOnly(2024, 2, 29), state.SelectedDate);
-        Assert.AreEqual("٢٩/٠٢/٢٠٢٤", editor.Text);
+        Assert.AreEqual("٢٩٠٢٢٠٢٤", editor.Text, "the value is the digits");
+        Assert.AreEqual("٢٩/٠٢/٢٠٢٤", ShownText.Of(ui, field), "the delimiters are only shown");
         locale.Value = new UiLocale("en", "ff-Adlm");
         ui.RunUntilIdle();
-        Assert.AreEqual("𞥒𞥙-𞥐𞥒-𞥒𞥐𞥒𞥔", editor.Text);
+        Assert.AreEqual("𞥒𞥙-𞥐𞥒-𞥒𞥐𞥒𞥔", ShownText.Of(ui, field), "a delimiter goes after whole digits of two code units");
         ui.PressShortcut(Key.FromCodePoint('A'));
         ui.Type("𞥒𞥙𞥐𞥒𞥒𞥐𞥒𞥘");
         Assert.AreEqual(new DateOnly(2028, 2, 29), state.SelectedDate);
@@ -116,7 +118,7 @@ public sealed class MaterialLocalizationTests
         locale.Value = new UiLocale("zh-Hans", "en-US");
         ui.RunUntilIdle();
         Assert.AreEqual("日期无效：2026年4月3日", input.ErrorText);
-        Assert.AreEqual("03/04/2026", input.Editor.Text);
+        Assert.AreEqual("03/04/2026", ShownText.Of(ui, input));
         Assert.AreEqual("DD/MM/YYYY", input.PlaceholderText);
         Assert.IsNull(state.SelectedDate);
     }
@@ -140,7 +142,7 @@ public sealed class MaterialLocalizationTests
         ui.RunAnimations();
         var input = ui.FindByTestId<MaterialTextFieldNode>("date-input");
         Assert.AreEqual("日期", input.LabelText);
-        Assert.AreEqual("04.03.2026", input.Editor.Text);
+        Assert.AreEqual("04.03.2026", ShownText.Of(ui, input));
     }
 
     [TestMethod]

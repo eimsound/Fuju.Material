@@ -177,7 +177,7 @@ public sealed class MaterialDatePickerStateTests
         ui.RunAnimations();
         var field = (MaterialTextFieldNode)ui.FindByTestId("date-input");
         Assert.AreEqual("DD.MM.YYYY", field.PlaceholderText, "the input pattern is the culture's short date, two digits a part");
-        Assert.AreEqual("10.03.2024", field.Editor.Text);
+        Assert.AreEqual("10.03.2024", ShownText.Of(ui, field));
     }
 
     [TestMethod]

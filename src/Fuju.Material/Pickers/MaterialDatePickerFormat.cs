@@ -152,21 +152,4 @@ internal static partial class MaterialDatePickerFormat
     /// <summary>A date as the digits typed for it.</summary>
     public static string InputDigits(DateOnly date, MaterialDateInputFormat format) =>
         date.ToString(format.PatternWithoutDelimiters, CultureInfo.InvariantCulture);
-
-    /// <summary>Source: DateInput.kt, DateOutputTransformation: the delimiters appear as soon as their place is reached.</summary>
-    public static string WithDelimiters(string digits, MaterialDateInputFormat format)
-    {
-        int first = format.PatternWithDelimiters.IndexOf(format.Delimiter);
-        int second = format.PatternWithDelimiters.LastIndexOf(format.Delimiter);
-        string text = digits;
-        if (first >= 0 && first <= text.Length)
-        {
-            text = text.Insert(first, format.Delimiter.ToString());
-        }
-        if (second > first && second <= text.Length)
-        {
-            text = text.Insert(second, format.Delimiter.ToString());
-        }
-        return text;
-    }
 }

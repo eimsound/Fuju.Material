@@ -1,3 +1,4 @@
+using System.Text;
 using Fuju.Accessibility;
 using Fuju.Animation;
 using Fuju.Platform;
@@ -324,8 +325,8 @@ internal static class MaterialDatePickerParts
 /// DateInputTransformation and DateOutputTransformation.
 /// </summary>
 /// <remarks>
-/// Ours: Fuju's editor has no output transformation, so the delimiters are part of the field's text; a delimiter that is
-/// deleted takes the digit before it, as deleting across it does in the reference.
+/// The field's value is the digits in the interface's numbering system. The delimiters are only shown, so the caret, a
+/// deletion and assistive technology move across them as in the reference.
 /// </remarks>
 internal sealed class MaterialDatePickerInput
 {
@@ -357,8 +358,10 @@ internal sealed class MaterialDatePickerInput
         _identifier = identifier;
         _onDate = onDate;
         _selected = Reactive.Untracked(date);
-        // Source: DateInput.kt, DateInputTextField sets KeyboardType.Number. The field inserts its delimiters.
+        // Source: DateInput.kt, DateInputTextField sets KeyboardType.Number, DateInputTransformation and
+        // DateOutputTransformation.
         Field = MaterialTextField.Outlined(() => _text.Value, OnChanged).InputPurpose(TextInputPurpose.Number);
+        Field.Editor.InputTransformation(Accept).OutputTransformation(ShowDelimiters);
         Field.TestId(testId);
         Binding<string>.Start(Field, () => _error.Value, static (node, error) => ((MaterialTextFieldNode)node).ErrorText = error);
         Binding<UiLocale>.Start(Field, static () => UiLocale.Current, (_, locale) =>
@@ -393,9 +396,10 @@ internal sealed class MaterialDatePickerInput
         _calendar = new MaterialCalendar(_source.Calendar, _locale);
         _format = MaterialDatePickerFormat.InputFormat(_calendar.Format);
         _digits = date is { } value ? MaterialDatePickerFormat.InputDigits(value, _format) : string.Empty;
-        _text.Value = Display(_digits);
+        _text.Value = _calendar.Digits(_digits);
         _error.Value = string.Empty;
         DescribePattern();
+        Field.Editor.InvalidateOutput();
     }
 
     private void DescribePattern()
@@ -403,37 +407,57 @@ internal sealed class MaterialDatePickerInput
         // Source: DateInputContent: the placeholder is the pattern in upper case, and the label is read with it.
         string pattern = _format.PatternWithDelimiters.ToUpperInvariant();
         Field.PlaceholderText = pattern;
-        Field.Editor.LengthLimit = _calendar.Digits("01234567").Length + 2;
+        Field.Editor.LengthLimit = _calendar.Digits("01234567").Length;
         Field.Editor.AccessibleName($"{Field.LabelText}, {pattern}");
     }
 
-    private string Display(string digits) => _calendar.Digits(MaterialDatePickerFormat.WithDelimiters(digits, _format));
+    // Source: DateInputTransformation reverts a change that is too long or holds anything but digits.
+    private void Accept(TextFieldEdit edit)
+    {
+        if (MaterialDigits.Normalize(edit.Text) is not { } raw || raw.Length > _format.PatternWithoutDelimiters.Length)
+            edit.Reject();
+    }
 
-    /// <remarks>
-    /// The handler only decides what the text is. When that differs from what the edit produced, the editor
-    /// keeps the caret as far from the end as the edit left it.
-    /// </remarks>
+    // Source: DateOutputTransformation inserts each delimiter once the digits reach its place. The reference inserts
+    // the second into text that holds the first; here both index the digits.
+    private void ShowDelimiters(TextOutputBuffer buffer)
+    {
+        int first = _format.PatternWithDelimiters.IndexOf(_format.Delimiter);
+        int second = _format.PatternWithDelimiters.LastIndexOf(_format.Delimiter) - 1;
+        int digits = CountDigits(buffer.Text);
+        string delimiter = _format.Delimiter.ToString();
+        if (first < 0 || first > digits)
+            return;
+        buffer.Insert(IndexOfDigit(buffer.Text, first), delimiter);
+        if (second > first && second <= digits)
+            buffer.Insert(IndexOfDigit(buffer.Text, second), delimiter);
+    }
+
+    // A digit of another numbering system may take two code units.
+    private static int CountDigits(string text) => text.EnumerateRunes().Count();
+
+    private static int IndexOfDigit(string text, int digit)
+    {
+        int index = 0;
+        foreach (Rune rune in text.EnumerateRunes())
+        {
+            if (digit-- == 0)
+                break;
+            index += rune.Utf16SequenceLength;
+        }
+        return index;
+    }
+
     private void OnChanged(string value)
     {
         string previous = _text.Peek();
         if (value == previous)
             return;
-        string? raw = MaterialDigits.Normalize(value.Replace(_format.Delimiter.ToString(), ""));
-        // Source: DateInputTransformation reverts a change that is too long or holds anything but digits.
+        string? raw = MaterialDigits.Normalize(value);
         if (raw is null || raw.Length > _format.PatternWithoutDelimiters.Length)
             return;
-        if (raw == _digits && value.Length < previous.Length)
-        {
-            // Only a delimiter went. Take the digit immediately before it.
-            int at = 0;
-            while (at < value.Length && value[at] == previous[at])
-                at++;
-            int digit = MaterialDigits.Normalize(previous[..at].Replace(_format.Delimiter.ToString(), ""))?.Length ?? 0;
-            if (digit > 0)
-                raw = raw.Remove(digit - 1, 1);
-        }
         _digits = raw;
-        _text.Value = Display(raw);
+        _text.Value = _calendar.Digits(raw);
         bool complete = raw.Length == _format.PatternWithoutDelimiters.Length;
         DateOnly? parsed = complete ? MaterialDatePickerFormat.ParseInput(raw, _format) : null;
         string error = complete ? Validate(parsed) : string.Empty;
