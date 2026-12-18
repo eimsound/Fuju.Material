@@ -48,6 +48,9 @@ public sealed class MaterialSliderNode : Layout
     private bool _dragged;
     private double _intermediate = double.NaN;
     private bool _held;
+    private bool _keyAdjusting;
+    private Action? _finished;
+    private readonly RangeBehaviour _range;
 
     internal MaterialSliderNode(Func<double> value, Action<double> setValue, double minimum, double maximum, int steps,
         string? name, Orientation orientation, bool topToBottom, bool centered, MaterialSliderMetrics metrics)
@@ -72,7 +75,11 @@ public sealed class MaterialSliderNode : Layout
         this.Adjustable(value, v => setValue(Snap(v)), minimum, maximum, SliderMath.KeyDelta(minimum, maximum, steps),
             SliderMath.KeyPage(steps) * SliderMath.KeyDelta(minimum, maximum, steps), orientation,
             reversed: vertical && topToBottom);
+        _range = (RangeBehaviour)SemanticBehaviour!;
+        SemanticBehaviour = new MaterialSliderSemantics(value, () => minimum, () => maximum, setValue, Finish,
+            minimum, maximum, steps, orientation);
         this.OnControlKeyDown(OnKey, first: true);
+        this.OnKeyUp(OnKeyUp);
         if (name is not null)
             this.AccessibleName(name);
 
@@ -108,8 +115,24 @@ public sealed class MaterialSliderNode : Layout
         Binding<double>.Start(this, value, static (node, _) => ((MaterialSliderNode)node).Changed());
     }
 
-    /// <summary>The adjustable range behaviour.</summary>
-    public RangeBehaviour Range => (RangeBehaviour)SemanticBehaviour!;
+    /// <summary>The value's range and keyboard steps, as core's <c>.Adjustable</c> describes them.</summary>
+    /// <remarks>Assistive technology adjusts the slider through its own ticks, counted from the minimum.</remarks>
+    public RangeBehaviour Range => _range;
+
+    /// <summary>
+    /// Runs when a change of value ends: a drag or a tap is released, a key that moved the slider comes up, or assistive
+    /// technology sets a value. Each value along the way still goes to the setter.
+    /// </summary>
+    /// <param name="onValueChangeFinished">The callback, or <see langword="null"/> for none.</param>
+    // Source: Slider.kt, onValueChangeFinished: called by onDragStopped, the tap's onTap, slideOnKeyEvents on the key's
+    // KeyUp and sliderSemantics' setProgress.
+    public MaterialSliderNode OnValueChangeFinished(Action? onValueChangeFinished)
+    {
+        _finished = onValueChangeFinished;
+        return this;
+    }
+
+    private void Finish() => _finished?.Invoke();
 
     /// <summary>The thumb node.</summary>
     public Node Thumb => _thumb;
@@ -200,7 +223,18 @@ public sealed class MaterialSliderNode : Layout
                 _maximum) is not { } target)
             return;
         _set(Snap(target));
+        _keyAdjusting = true;
         e.Handled = true;
+    }
+
+    // Source: Slider.kt, slideOnKeyEvents: KeyUp of a key the slider takes calls onValueChangeFinished, once however
+    // often the key repeated.
+    private void OnKeyUp(KeyEventArgs e)
+    {
+        if (!_keyAdjusting)
+            return;
+        _keyAdjusting = false;
+        Finish();
     }
 
     private double CurrentValue => Math.Clamp(
@@ -292,12 +326,17 @@ public sealed class MaterialSliderNode : Layout
             return;
         }
 
-        // Source: Slider.kt, sliderTapModifier invokes onTap only on a successful release.
-        if (!_dragged && MaterialSlider.IsTapRelease(e))
+        // Source: Slider.kt, sliderTapModifier invokes onTap only on a successful release. onDragStopped and onTap
+        // both end the change.
+        bool tap = !_dragged && MaterialSlider.IsTapRelease(e);
+        if (tap)
             SetFraction(_pressFraction);
 
         _dragged = false;
         _intermediate = double.NaN;
+        if (_dragged || tap)
+            Finish();
+        _dragged = false;
         SetHeld(false);
         InvalidateOwnLayout();
     }

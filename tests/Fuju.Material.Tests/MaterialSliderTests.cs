@@ -55,6 +55,111 @@ public sealed class MaterialSliderTests
         Assert.AreEqual(cancelledValue, value.Value, 0.001);
     }
 
+    private static SemanticActionRequest Step(bool forward) =>
+        new(forward ? SemanticAction.Increment : SemanticAction.Decrement);
+
+    private static SemanticActionRequest SetTo(double value) => new(SemanticAction.SetValue) { Number = value };
+
+    [TestMethod]
+    public void AssistiveStepsLandOnTicksCountedFromTheMinimum()
+    {
+        Signal<double> value = new(1);
+        int finished = 0, writes = 0;
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => { writes++; value.Value = v; }, 1, 9, 3, "Level")
+            .OnValueChangeFinished(() => finished++);
+        Signal<double> signed = new(1);
+        MaterialSliderNode balance = MaterialUI.Slider(() => signed.Value, v => signed.Value = v, -5, 5, 4, "Balance");
+        using var ui = UITest.Mount(() => Column(slider, balance), new Size(240, 160));
+        AccessibleElement level() => ui.FindAccessible(SemanticRole.Slider, "Level");
+
+        Assert.AreEqual(SemanticActions.Increment, level().Actions & (SemanticActions.Increment | SemanticActions.Decrement),
+            "at the minimum only an increase is offered");
+        Assert.IsTrue(ui.PerformAccessibilityAction(level(), Step(true)));
+        Assert.AreEqual(3, value.Value, 1e-9, "1 to 9 with three interior ticks steps 1, 3, 5, 7, 9");
+        Assert.AreEqual(1, finished);
+        Assert.IsTrue(ui.PerformAccessibilityAction(level(), SetTo(4.2)));
+        Assert.AreEqual(5, value.Value, 1e-9, "a set value takes the nearest tick");
+        Assert.IsTrue(ui.PerformAccessibilityAction(level(), Step(false)));
+        Assert.AreEqual(3, value.Value, 1e-9);
+        Assert.IsTrue(ui.PerformAccessibilityAction(level(), SetTo(9)));
+        writes = 0;
+        Assert.IsFalse(ui.PerformAccessibilityAction(level(), Step(true)), "a step that cannot move reports failure");
+        Assert.IsFalse(ui.PerformAccessibilityAction(level(), SetTo(8.5)), "a value that snaps back to the current one too");
+        Assert.AreEqual(0, writes, "neither writes the value again");
+        Assert.AreEqual(SemanticActions.Decrement, level().Actions & (SemanticActions.Increment | SemanticActions.Decrement));
+        Assert.AreEqual(4, finished);
+
+        Assert.IsTrue(ui.PerformAccessibilityAction(ui.FindAccessible(SemanticRole.Slider, "Balance"), Step(false)));
+        Assert.AreEqual(-1, signed.Value, 1e-9, "a negative range steps -5, -3, -1, 1, 3, 5");
+        Assert.AreEqual(-5, balance.Range.Minimum, "the public range still reports the slider's ends");
+    }
+
+    [TestMethod]
+    public void EachRangeHandleReportsAndReachesOnlyItsOwnSideOfTheOther()
+    {
+        Signal<double> low = new(20), high = new(80);
+        int finished = 0;
+        MaterialRangeSliderNode range = MaterialUI.RangeSlider(() => low.Value, v => low.Value = v, () => high.Value,
+            v => high.Value = v, 0, 100, 0, "From", "To").OnValueChangeFinished(() => finished++);
+        using var ui = UITest.Mount(() => Column(range), new Size(320, 80));
+        AccessibleElement from() => ui.FindAccessible(SemanticRole.Slider, "From");
+        AccessibleElement to() => ui.FindAccessible(SemanticRole.Slider, "To");
+
+        Assert.AreEqual((0d, 80d), (from().Minimum, from().Maximum), "the start handle reaches up to the end value");
+        Assert.AreEqual((20d, 100d), (to().Minimum, to().Maximum), "the end handle reaches down to the start value");
+        Assert.IsTrue(ui.PerformAccessibilityAction(from(), SetTo(94)));
+        Assert.AreEqual(80, low.Value, 1e-9, "the start stops at the end value");
+        Assert.IsFalse(ui.PerformAccessibilityAction(from(), Step(true)), "and cannot step past it");
+        Assert.AreEqual((SemanticActions)0, from().Actions & SemanticActions.Increment);
+        Assert.AreEqual((80d, 100d), (to().Minimum, to().Maximum), "the end handle follows the moved start");
+
+        Assert.IsTrue(ui.PerformAccessibilityAction(to(), SetTo(90)));
+        Assert.AreEqual(90, from().Maximum, 1e-9, "the start handle follows the moved end");
+        Assert.IsTrue(ui.PerformAccessibilityAction(to(), SetTo(80)));
+        Assert.IsTrue(ui.PerformAccessibilityAction(from(), Step(false)), "coincident handles still move apart downwards");
+        Assert.IsTrue(ui.PerformAccessibilityAction(to(), Step(true)), "and upwards");
+        Assert.AreEqual((79d, 81d), (low.Value, high.Value));
+        Assert.AreEqual(5, finished);
+    }
+
+    [TestMethod]
+    public void ValueChangeFinishedRunsOnceAtTheEndOfEachDragTapAndKeyPress()
+    {
+        Signal<double> value = new(0);
+        var log = new List<string>();
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => { value.Value = v; log.Add("value"); }, 0, 10, 9, "Speed")
+            .OnValueChangeFinished(() => log.Add("finished"));
+        using var ui = UITest.Mount(() => Column(slider), new Size(240, 80));
+
+        Rect bounds = UITest.BoundsOf(slider);
+        Rect thumb = UITest.BoundsOf(slider.Thumb);
+        Point start = new(thumb.X + thumb.Width / 2, thumb.Y + thumb.Height / 2);
+        ui.Window.Move(start); ui.Window.Down(start); ui.RunUntilIdle();
+        ui.Window.Move(new Point(start.X + 60, start.Y)); ui.RunUntilIdle();
+        ui.Window.Move(new Point(start.X + 120, start.Y)); ui.RunUntilIdle();
+        Assert.IsFalse(log.Contains("finished"), "nothing has finished while the drag goes on");
+        ui.Window.Up(new Point(start.X + 120, start.Y)); ui.RunUntilIdle();
+        Assert.AreEqual("finished", log[^1]);
+        Assert.AreEqual(1, log.Count(e => e == "finished"), "a drag finishes once");
+
+        log.Clear();
+        Point tap = new(bounds.X + bounds.Width / 4, start.Y);
+        ui.Window.Move(tap); ui.Window.Down(tap); ui.Window.Up(tap); ui.RunUntilIdle();
+        CollectionAssert.AreEqual(new[] { "value", "finished" }, log, "a tap sets the value, then finishes");
+
+        log.Clear();
+        Assert.IsTrue(ui.Focus(slider));
+        Key right = Key.FromNamed(NamedKey.ArrowRight);
+        ui.Window.KeyDown(right); ui.Window.KeyDown(right, repeat: true); ui.Window.KeyDown(right, repeat: true);
+        Assert.IsFalse(log.Contains("finished"), "a held key has not finished");
+        ui.Window.KeyUp(right); ui.RunUntilIdle();
+        CollectionAssert.AreEqual(new[] { "value", "value", "value", "finished" }, log, "a repeated key finishes once, on release");
+
+        log.Clear();
+        ui.Window.KeyDown(Key.FromNamed(NamedKey.Tab)); ui.Window.KeyUp(Key.FromNamed(NamedKey.Tab));
+        Assert.IsFalse(log.Contains("finished"), "a key the slider does not take finishes nothing");
+    }
+
     [TestMethod]
     public void CenteredSliderPaintsFromMidpointToThumbOnEitherSide()
     {
@@ -263,7 +368,7 @@ public sealed class MaterialSliderTests
         Assert.AreEqual(
             MathF.Max(MaterialSliderMetrics.For(MaterialSliderSize.XSmall).HandleLength, MaterialSliderMetrics.MinimumTarget),
             UITest.BoundsOf(topToBottom).Width, 0.01f, "a vertical slider is at least the minimum target across");
-        Assert.AreEqual(Orientation.Vertical, ((RangeBehaviour)topToBottom.SemanticBehaviour!).Orientation);
+        Assert.AreEqual(Orientation.Vertical, topToBottom.Range.Orientation);
         Rect bounds = UITest.BoundsOf(topToBottom);
         float near = UITest.CenterOf(topToBottom.Thumb).Y;
         Assert.AreEqual(bounds.Y + (MaterialSliderMetrics.HandleWidth / 2) + (0.25f * (bounds.Height - MaterialSliderMetrics.HandleWidth)), near, 0.01f);
@@ -844,12 +949,13 @@ public sealed class MaterialSliderTests
 
         start.Value = 0.5;
         ui.RunUntilIdle();
-        RangeBehaviour startRange = (RangeBehaviour)slider.StartThumb.SemanticBehaviour!;
-        startRange.SetValue(0.9);
+        AccessibleElement startHandle = ui.AccessibleElementOf(slider.StartThumb)!;
+        Assert.IsTrue(ui.PerformAccessibilityAction(startHandle, SetTo(0.9)));
         Assert.AreEqual(0.75, start.Value, 0.001, "and never passes it");
         Assert.AreEqual(0.75, end.Value, 0.001);
         start.Value = 0.5;
-        ((RangeBehaviour)slider.EndThumb.SemanticBehaviour!).SetValue(0.1);
+        ui.RunUntilIdle();
+        Assert.IsTrue(ui.PerformAccessibilityAction(ui.AccessibleElementOf(slider.EndThumb)!, SetTo(0.1)));
         Assert.AreEqual(0.5, start.Value, 0.001);
         Assert.AreEqual(0.5, end.Value, 0.001);
     }

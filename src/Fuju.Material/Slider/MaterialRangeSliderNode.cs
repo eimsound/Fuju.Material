@@ -30,6 +30,8 @@ public sealed class MaterialRangeSliderNode : Layout
     private double _pressFraction;
     private bool _dragged;
     private bool _undecided;
+    private bool _keyAdjusting;
+    private Action? _finished;
 
     internal MaterialRangeSliderNode(Func<double> start, Action<double> setStart, Func<double> end, Action<double> setEnd,
         double minimum, double maximum, int steps, string? startName, string? endName, MaterialSliderMetrics metrics)
@@ -59,8 +61,15 @@ public sealed class MaterialRangeSliderNode : Layout
         _endThumb = new MaterialSliderThumb(_metrics)
             .Adjustable(end, v => SetEnd(SliderMath.Snap(v, minimum, maximum, steps)), minimum, maximum, delta, page)
             .DefaultName(() => endName ?? MaterialText.SliderRangeEnd);
+        // Each handle reaches only its own side of the other.
+        _startThumb.SemanticBehaviour = new MaterialSliderSemantics(start, () => minimum, () => Math.Clamp(end(), minimum, maximum),
+            SetStart, Finish, minimum, maximum, steps, Orientation.Horizontal);
+        _endThumb.SemanticBehaviour = new MaterialSliderSemantics(end, () => Math.Clamp(start(), minimum, maximum), () => maximum,
+            SetEnd, Finish, minimum, maximum, steps, Orientation.Horizontal);
         _startThumb.OnControlKeyDown(e => OnKey(e, start: true), first: true);
         _endThumb.OnControlKeyDown(e => OnKey(e, start: false), first: true);
+        _startThumb.OnKeyUp(OnKeyUp);
+        _endThumb.OnKeyUp(OnKeyUp);
 
         // Source: Slider.kt, RangeSliderImpl, isInsetFocusRing: read once, as the ripples read the theme configuration.
         bool insetRing = MaterialRipple.DefaultFocusIndicator == MaterialFocusIndicator.InsetRing;
@@ -105,6 +114,29 @@ public sealed class MaterialRangeSliderNode : Layout
     /// <summary>The geometry this slider was built with.</summary>
     public MaterialSliderMetrics Metrics => _metrics;
 
+    /// <summary>
+    /// Runs when a change of either value ends: a drag or a tap is released, a key that moved a handle comes up, or
+    /// assistive technology sets a value. Each value along the way still goes to its setter.
+    /// </summary>
+    /// <param name="onValueChangeFinished">The callback, or <see langword="null"/> for none.</param>
+    // Source: Slider.kt, RangeSlider's onValueChangeFinished: called when the drag ends, by rangeSliderOnKeyEvents on
+    // KeyUp and by the handles' setProgress.
+    public MaterialRangeSliderNode OnValueChangeFinished(Action? onValueChangeFinished)
+    {
+        _finished = onValueChangeFinished;
+        return this;
+    }
+
+    private void Finish() => _finished?.Invoke();
+
+    private void OnKeyUp(KeyEventArgs e)
+    {
+        if (!_keyAdjusting)
+            return;
+        _keyAdjusting = false;
+        Finish();
+    }
+
     private double Low => Math.Clamp(Reactive.Untracked(_start), _minimum, _maximum);
 
     private double High => Math.Clamp(Reactive.Untracked(_end), _minimum, _maximum);
@@ -145,6 +177,7 @@ public sealed class MaterialRangeSliderNode : Layout
             SetStart(snapped);
         else
             SetEnd(snapped);
+        _keyAdjusting = true;
         e.Handled = true;
     }
 
@@ -239,8 +272,11 @@ public sealed class MaterialRangeSliderNode : Layout
             return;
         }
 
-        if (!_dragged && MaterialSlider.IsTapRelease(e))
+        bool tap = !_dragged && MaterialSlider.IsTapRelease(e);
+        if (tap)
             SetFraction(_pressFraction);
+        if (_dragged || tap)
+            Finish();
         _dragged = false;
         _track.InvalidatePaint();
     }
