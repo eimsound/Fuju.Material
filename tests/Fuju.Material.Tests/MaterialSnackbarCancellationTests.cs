@@ -90,10 +90,46 @@ public sealed class MaterialSnackbarCancellationTests
         using var cancel = new CancellationTokenSource();
         Task<MaterialSnackbarResult> first = host.Show("Syncing", actionLabel: "Hide", cancellationToken: cancel.Token);
         ui.RunUntilIdle();
-        Task.Run(cancel.Cancel).Wait();
+        CancelOnAnotherThread(cancel);
+        Assert.IsFalse(first.IsCompleted, "the window's thread has not handled it yet");
         ui.RunUntilIdle();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
         Assert.IsTrue(first.IsCanceled);
+        Assert.IsFalse(Shows(ui, "Syncing"));
+    }
+
+    private static void CancelOnAnotherThread(CancellationTokenSource cancel)
+    {
+        var thread = new Thread(cancel.Cancel);
+        thread.Start();
+        thread.Join();
+    }
+
+    [TestMethod]
+    public void AnOffThreadCancellationStillWorksAfterTheFirstCallersScopeHasEnded()
+    {
+        MaterialSnackbarHost host = null!;
+        using UITest ui = UITest.Mount(() => Stack(host = new MaterialSnackbarHost()), new Size(420, 240));
+        using var early = new CancellationTokenSource();
+        // The first request with a token comes from a branch that is later removed.
+        var branch = new Scope(null);
+        Task<MaterialSnackbarResult> first = branch.Run(() =>
+            host.Show("Saved", duration: TimeSpan.FromMilliseconds(100), cancellationToken: early.Token));
+        branch.Dispose();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+        Assert.AreEqual(MaterialSnackbarResult.Dismissed, first.Result);
+
+        using var cancel = new CancellationTokenSource();
+        // So does the one that is cancelled, while its snackbar is still up.
+        var later = new Scope(null);
+        Task<MaterialSnackbarResult> second = later.Run(() =>
+            host.Show("Syncing", actionLabel: "Hide", cancellationToken: cancel.Token));
+        later.Dispose();
+        ui.RunUntilIdle();
+        CancelOnAnotherThread(cancel);
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
+        Assert.IsTrue(second.IsCanceled, "a later request can still be withdrawn from another thread");
         Assert.IsFalse(Shows(ui, "Syncing"));
     }
 }

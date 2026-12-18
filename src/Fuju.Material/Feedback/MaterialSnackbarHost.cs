@@ -64,11 +64,15 @@ public sealed class MaterialSnackbarHost : Layout
         if (cancellationToken.IsCancellationRequested)
             return Task.FromCanceled<MaterialSnackbarResult>(cancellationToken);
         var request = new Request(message, actionLabel, onAction, timeout, withDismissAction, actionOnNewLine, colors);
+        // Queued before the token is registered: a token cancelled in between runs the callback inline here, and the
+        // withdrawal must find the request to take it out.
+        _pending.Enqueue(request);
         if (cancellationToken.CanBeCanceled)
         {
             // The token may be cancelled on any thread; the request is withdrawn on the thread Show was called on, the
-            // window's, through an inbox there.
-            _withdrawals ??= new Inbox<Request>(Withdraw);
+            // window's, through an inbox there. The inbox lives in the host's own scope, not in the scope of whichever
+            // caller first passed a token, which can end long before the host does.
+            _withdrawals ??= new Scope(null, this).Run(() => new Inbox<Request>(Withdraw));
             _uiThread = Environment.CurrentManagedThreadId;
             request.Cancellation = cancellationToken.Register(static state =>
             {
@@ -80,7 +84,6 @@ public sealed class MaterialSnackbarHost : Layout
             }, (this, request));
         }
 
-        _pending.Enqueue(request);
         ShowNext();
         return request.Completion.Task;
     }
