@@ -338,6 +338,11 @@ and moves the thumb and track together on a spring for taps, key presses and cha
 When sliders share a value, the one being dragged follows the pointer while the others glide to
 the new value. Reduced motion skips the transition.
 
+A slider's track and handle cannot be replaced, where Compose's `Slider` takes `thumb` and `track` slots. One node
+paints the track and handle together, so that a frame never shows them from different values. `MaterialSliderMetrics`
+sets the track's height and corner radius and the handle's length. A single slider's `InsetIcon` and `ValueLabel` add
+content, and a subtree `Theme` sets the colours.
+
 A `VerticalDragHandle` reports horizontal drags for a pane divider. With an `onDrag` handler, it accepts a sideways
 drag and leaves a vertical stroke to the surrounding scroll view. The starting event includes the
 displacement from the press in `Total.X`. Pass only `isDragged` when a parent owns the gesture.
