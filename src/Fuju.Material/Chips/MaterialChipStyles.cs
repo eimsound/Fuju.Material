@@ -29,11 +29,7 @@ internal static class MaterialChipStyles
     private static readonly Elevation Level2 = MaterialElevation.Level2Shadow;
 
     // Source: each flat chip token file's disabled outline, the on-surface role at 0.12.
-    // Ours: a colour token cannot carry a role at an opacity, so the outline is the baseline scheme's on-surface and
-    // does not follow a scheme of the application's own.
-    private static readonly ColorToken DisabledOutline = ColorToken.Define(
-        Color.Hex(0x1D1B20).WithAlpha(0.12f), // Source: ColorLightTokens.kt OnSurface at the disabled outline opacity.
-        Color.Hex(0xE6E0E9).WithAlpha(0.12f), HighContrastRole.WindowText); // Ours: as above in dark.
+    private static readonly ColorToken DisabledOutline = MaterialDisabledColors.OnSurfaceOutline;
 
     internal static Style Leading(MaterialChip.Kind kind, bool elevated, bool selected)
     {

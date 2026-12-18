@@ -50,12 +50,7 @@ public static class MaterialButtonStyles
 
     // Source: androidx.compose.material3 1.5.0, ButtonDefaults.outlinedButtonBorder(enabled = false):
     // OutlinedButtonTokens.OutlineColor (outlineVariant) at OutlinedButtonTokens.DisabledContainerOpacity (0.10).
-    // Ours: the alpha is fixed here because a Fuju colour token cannot follow another token at an opacity; a theme's
-    // override of the outline role therefore does not carry into the disabled outline.
-    private static readonly ColorToken DisabledOutline = ColorToken.Define(
-        Color.Hex(0xCAC4D0).WithAlpha(0.10f),
-        Color.Hex(0x49454F).WithAlpha(0.10f),
-        HighContrastRole.GrayText);
+    private static readonly ColorToken DisabledOutline = MaterialDisabledColors.OutlineVariantFaint;
 
     private static readonly Style?[] s_styles = new Style?[5 * 5 * 3];
 

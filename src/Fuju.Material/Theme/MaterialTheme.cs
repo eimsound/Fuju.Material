@@ -171,6 +171,7 @@ public static class MaterialTheme
             .Set(MaterialCoreColors.ForegroundDisabled, scheme.OnSurface.WithAlpha(MaterialStateLayer.Disabled))
             // Source: MaterialTheme.kt, rememberTextSelectionColors(colorScheme): the scheme's primary at 0.4.
             .Set(MaterialCoreColors.SelectionBackground, scheme.Primary.WithAlpha(MaterialCoreColors.SelectionBackgroundOpacity)))
+            .With(b => MaterialDisabledColors.Set(b, scheme))
             .With(MaterialDesign.SetCoreTokens);
     }
 

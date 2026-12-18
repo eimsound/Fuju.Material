@@ -442,6 +442,11 @@ The controls move on the Expressive motion scheme, as under `MaterialExpressiveT
 and `.Expressive` give both schemes' springs for an application's own animations. A theme cannot yet hand the controls
 the Standard scheme, because Fuju's motion tokens hold no spring.
 
+Compose derives some disabled colours from a role at an opacity, such as a chip's outline (on-surface at 0.12). A Fuju
+colour token cannot follow another at an opacity, so each is a token of its own. A theme built from a
+`MaterialColorScheme` (`With`, `Dynamic`, `Expressive`) sets them from its scheme. A theme that overrides one role with
+`Theme.With` does not carry the change into them.
+
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.
 

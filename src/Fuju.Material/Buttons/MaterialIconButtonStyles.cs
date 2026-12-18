@@ -23,12 +23,7 @@ public static class MaterialIconButtonStyles
 
     // Source: IconButtonDefaults.kt, outlinedIconButtonVibrantBorder(enabled = false): OutlinedIconButtonTokens.OutlineColor
     // (outlineVariant) at OutlinedIconButtonTokens.DisabledOpacity (0.38).
-    // Ours: the alpha is fixed here because a Fuju colour token cannot follow another token at an opacity; a theme's
-    // override of the outline-variant role therefore does not carry into the disabled outline.
-    private static readonly ColorToken DisabledOutline = ColorToken.Define(
-        Color.Hex(0xCAC4D0).WithAlpha(0.38f),
-        Color.Hex(0x49454F).WithAlpha(0.38f),
-        HighContrastRole.GrayText);
+    private static readonly ColorToken DisabledOutline = MaterialDisabledColors.OutlineVariantDimmed;
 
     private static readonly Style?[] s_styles = new Style?[5 * 5 * 2 * 2 * 2];
 

@@ -10,18 +10,11 @@ public static class MaterialSegmentedButtonStyles
     // Source: SegmentedButton.kt, SegmentedButtonDefaults.colors (defaultSegmentedButtonColors):
     // disabledActiveContentColor and disabledInactiveContentColor are DisabledLabelTextColor (OnSurface) at
     // DisabledLabelTextOpacity (0.38).
-    // Ours: a colour token cannot take its alpha from a theme role, so the baseline light and dark values of the
-    // role are written out here.
-    private static readonly ColorToken DisabledContent = ColorToken.Define(
-        Color.Hex(0x1D1B20).WithAlpha(0.38f),
-        Color.Hex(0xE6E0E9).WithAlpha(0.38f), HighContrastRole.WindowText);
+    private static readonly ColorToken DisabledContent = MaterialDisabledColors.OnSurfaceContent;
     // Source: SegmentedButton.kt, SegmentedButtonDefaults.colors: disabledActiveBorderColor and
     // disabledInactiveBorderColor are OutlineColor (Outline) at DisabledOutlineOpacity (0.12). The code does not
     // read OutlinedSegmentedButtonTokens.DisabledOutlineColor (OnSurface).
-    // Ours: the baseline light and dark values of MaterialColors.Outline, for the reason above.
-    private static readonly ColorToken DisabledOutline = ColorToken.Define(
-        Color.Hex(0x79747E).WithAlpha(0.12f),
-        Color.Hex(0x938F99).WithAlpha(0.12f), HighContrastRole.ButtonText);
+    private static readonly ColorToken DisabledOutline = MaterialDisabledColors.OutlineFaint;
     private static readonly Style?[] s_styles = new Style?[16];
 
     /// <summary>The corner radii of one segment in the row, mirrored for right-to-left.</summary>
