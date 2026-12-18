@@ -240,4 +240,30 @@ public sealed class MaterialCarouselLazyTests
         Assert.AreEqual(5, state.ItemCount);
         Assert.IsNotNull(ui.FindByTestId("c0"));
     }
+
+    [TestMethod]
+    public void AChangedCountKeepsTheKeyboardFocusOnItsItem()
+    {
+        AppTheme.ReducesMotion = true;
+        Signal<int> count = new(5);
+        MaterialCarouselState state = new();
+        Node carousel = MaterialUI.HorizontalCarousel(() => count.Value, i => Item("f", i), itemWidth: 140,
+            accessibleName: "Cards", state: state).Width(400);
+        using var ui = UITest.Mount(() => Column(carousel), new Size(500, 160));
+        Assert.IsTrue(ui.Focus(ui.FindAccessible(SemanticRole.Group, "Cards item 2 of 5").Node!));
+
+        count.Value = 8;
+        ui.RunUntilIdle();
+        Node second = ui.FindAccessible(SemanticRole.Group, "Cards item 2 of 8").Node!;
+        Assert.IsTrue(second.IsFocused, "the item at the focused index has the focus again, built afresh");
+        Assert.IsTrue(ui.Press(Key.ArrowRight));
+        ui.RunUntilIdle();
+        Assert.IsTrue(ui.FindAccessible(SemanticRole.Group, "Cards item 3 of 8").Node!.IsFocused);
+
+        count.Value = 2;
+        ui.RunUntilIdle();
+        Assert.IsFalse(ui.FindAll(node => node.IsFocused).Any(node => node.TestIdentifier == "f2"),
+            "an item past the new count is gone, and the focus with it");
+        Assert.IsTrue(ui.Host.FocusedNode is null or { IsMounted: true }, "the focus is not left on a removed item");
+    }
 }

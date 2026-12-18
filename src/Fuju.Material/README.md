@@ -565,7 +565,8 @@ Node gallery = MaterialUI.MultiBrowseCarousel(() => album.Count, i => Photo(albu
 The builder runs when an item comes into view, in a scope that is disposed when the item leaves, so an item's lasting
 state belongs in the data. Only the items in view, one either side of them and the item holding the keyboard focus are
 built. The carousel is as tall as the items it has built, so give them one height. A change in the count builds the
-items in view again, because items are known only by their index. The mixed-width form takes its nodes up front, as
+items in view again, because items are known only by their index; an item holding the keyboard focus is built again
+and keeps it, unless the new count leaves it out. The mixed-width form takes its nodes up front, as
 does any carousel given an array. Compose's state takes the item count; here the carousel takes it, and the state
 reports it. A state starts on a whole item. `AnimateScrollToItem` returns false when a gesture, another scroll or the
 carousel's removal stops it first.

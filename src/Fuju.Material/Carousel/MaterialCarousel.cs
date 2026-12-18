@@ -1111,8 +1111,12 @@ public static class MaterialCarousel
                 return;
             }
 
+            Node? focused = WindowHost?.FocusedNode;
+            int focusedIndex = -1;
             for (int i = _realized.Count - 1; i >= 0; i--)
             {
+                if (Holds(_realized[i].Cell, focused))
+                    focusedIndex = _realized[i].Index;
                 Destroy(i);
             }
 
@@ -1120,6 +1124,10 @@ public static class MaterialCarousel
             OnCountChanged();
             InvalidateLayout();
             Reconcile();
+            // Source: foundation lazy layouts key an item by its index when given no key, so the item at the focused
+            // index keeps its place, and the focus with it. Ours: it is built again, so the focus goes to its cell.
+            if (focusedIndex >= 0 && focusedIndex < count)
+                Realize(focusedIndex).Focus();
         }
 
         /// <summary>Builds the items in view and destroys the others, when items are built on demand.</summary>
