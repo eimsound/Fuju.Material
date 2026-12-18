@@ -91,6 +91,40 @@ public sealed class MaterialTimePickerTests
     }
 
     [TestMethod]
+    public void TheTimeInputsCaretIsPrimaryAndShowsAfterTheDigits()
+    {
+        var state = new MaterialTimePickerState(new TimeOnly(9, 5), false) { Mode = MaterialTimePickerDisplayMode.Input };
+        MaterialTimePickerNode picker = MaterialUI.TimePicker(state);
+        using UITest ui = UITest.Mount(() => Column(picker).Theme(MaterialTheme.Light), new Size(480, 400));
+        ui.RunAnimations();
+        ui.Focus(picker.HourInput);
+        ui.RunUntilIdle();
+        ui.Type("1");
+        ui.RunUntilIdle();
+        // Source: TimePicker.kt, TimePickerTextField's cursorBrush in colorScheme.primary.
+        Pixel primary = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary));
+        Image shot = ui.Capture();
+        Rect field = UITest.BoundsOf(picker.HourInput);
+        int caret = -1, inkStart = -1, inkEnd = -1;
+        int middle = (int)(field.Y + field.Height / 2);
+        for (int x = (int)field.X; x < (int)field.Right; x++)
+        {
+            if (Pixel.Distance(shot[x, middle], primary) < 10)
+                caret = x;
+            else if (shot[x, middle].R < 150)
+            {
+                if (inkStart < 0)
+                    inkStart = x;
+                inkEnd = x;
+            }
+        }
+
+        Assert.IsGreaterThanOrEqualTo(0, caret, "the caret is drawn in primary");
+        Assert.IsGreaterThan(inkEnd, caret, "after the digit");
+        Assert.AreEqual(field.X + field.Width / 2, (inkStart + inkEnd + 1) / 2f, 2f, "the digit stays centred");
+    }
+
+    [TestMethod]
     public void AWidePageGetsTheHorizontalClockWithItsPeriodUnderTheNumbers()
     {
         var state = new MaterialTimePickerState(new TimeOnly(15, 5), false);

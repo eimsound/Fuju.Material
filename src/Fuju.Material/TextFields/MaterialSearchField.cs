@@ -20,6 +20,8 @@ internal sealed class MaterialSearchField
             .ClearButton(input.TrailingIcon is null && !input.ReadOnly)
             .TextStyle(MaterialTypography.BodyLarge)
             .Foreground(MaterialSearchBarDefaults.InputTextColor)
+            // Source: inputFieldColors' cursorColor, FilledTextFieldTokens.CaretColor.
+            .CaretColor(MaterialColors.Primary)
             .Background(Color.Transparent)
             .CornerRadius(0)
             .Border(0, Color.Transparent)

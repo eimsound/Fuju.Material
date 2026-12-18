@@ -1,4 +1,5 @@
 using Fuju.Accessibility;
+using Fuju.Graphics;
 using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Testing;
@@ -39,6 +40,22 @@ public sealed class MaterialSearchBarTests
             Assert.AreEqual(bounds.X + 16, glyph!.Value.X, 0.5f,
                 $"and its edge sits on the field's content padding ({(docked ? "docked" : "dropdown")})");
         }
+    }
+
+    [TestMethod]
+    public void ASearchFieldsCaretIsPrimary()
+    {
+        AppTheme.ReducesMotion = true;
+        MaterialDockedSearchBarNode bar = MaterialUI.DockedSearchBar(static () => "", static _ => { }, "Search", static _ => { },
+            () => Column(Text("One")));
+        using UITest ui = UITest.Mount(() => Column(bar).Padding(16).Theme(MaterialTheme.Light), new Size(600, 400));
+        ui.RunUntilIdle();
+        ui.Focus(bar.Field);
+        ui.RunUntilIdle();
+        // Source: SearchBar.kt, SearchBarDefaults.inputFieldColors: cursorColor FilledTextFieldTokens.CaretColor (primary).
+        Pixel primary = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary));
+        Assert.IsTrue(ui.Scene.Quads.ToArray().Any((Quad q) => Pixel.Of(q.Background) == primary && q.Bounds.Width <= 2.5f && q.Bounds.Height > 8),
+            "the caret is drawn in primary");
     }
 
     /// <summary>Visits a node and everything under it.</summary>

@@ -601,7 +601,10 @@ public sealed class MaterialTimePickerNode : Layout
         ColorToken foreground = selected
             ? valid ? MaterialColors.OnPrimaryContainer : MaterialColors.Error
             : valid ? MaterialColors.OnSurface : MaterialColors.OnErrorContainer;
-        field.Foreground(foreground).Background(Color.Transparent).Border(0, Color.Transparent);
+        // Source: TimePickerTextField's cursorBrush, colorScheme.primary. Ours: Compose fades the brush out over the top
+        // and bottom tenth of the line; Fuju's caret is one colour over the line.
+        field.Foreground(foreground).CaretColor(MaterialColors.Primary).Background(Color.Transparent)
+            .Border(0, Color.Transparent);
     }
     private const float SupportingTextTop = 7;
     // Source: TimeInputTokens.TimeFieldSupportingTextFont, bodySmall, whose line is 16 high.
