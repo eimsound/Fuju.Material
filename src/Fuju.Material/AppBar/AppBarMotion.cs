@@ -103,12 +103,13 @@ internal sealed class AppBarMotion(IAnimator owner, Spring snap)
         ScheduleSettle();
     }
 
-    internal void Follow(float delta, AnimationClock? clock)
+    internal float Follow(float delta, AnimationClock? clock)
     {
         UseClock(clock);
         _track.Stop();
-        MoveBy(delta);
+        float moved = MoveBy(delta);
         ScheduleSettle();
+        return moved;
     }
 
     private void ScheduleSettle()

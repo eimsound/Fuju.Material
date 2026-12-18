@@ -181,7 +181,11 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
             base.OnPostScroll(consumed, available, source);
             if (bar._active.Peek() != this || bar.Kind != MaterialAppBarScrollKind.ExitUntilCollapsed || available.Y <= 0)
                 return default;
-            return new Point(0, bar._motion.MoveBy(available.Y));
+            // Ours: a wheel's remainder at the top expands the bar as a drag's does. A wheel has no lift,
+            // so the bar then settles after the same pause as other wheel movement.
+            return new Point(0, source == NestedScrollSource.Wheel
+                ? bar._motion.Follow(available.Y, Scroller.WindowHost?.Clock)
+                : bar._motion.MoveBy(available.Y));
         }
 
         public override Point OnPostFling(Point consumed, Point available) => End(available.Y);

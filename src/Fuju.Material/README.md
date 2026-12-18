@@ -525,9 +525,9 @@ App bars, search bars and floating toolbars follow nested touch and pen scrollin
 a top bar can call `Bind` again when selected. Each keeps its nested offset and an old page's
 momentum cannot switch the bar back. A partly hidden bar uses any remaining release speed before
 it snaps. Fuju reports the velocity synchronously, so a bar that starts coasting takes that axis
-for the rest of the fling. The decay evaluates the Android cubic directly. Wheel input has no
-remaining delta to pass along when the list reaches the top. Another notch then expands an
-`ExitUntilCollapsed` bar. Unphased input settles after a 100 ms pause.
+for the rest of the fling. The decay evaluates the Android cubic directly. What a wheel or a
+trackpad leaves when the list reaches the top expands an `ExitUntilCollapsed` bar, as a drag's
+remainder does. Unphased input settles after a 100 ms pause.
 
 Pull to refresh shares a touch or pen drag with the list. Only the distance pulled past the top counts.
 A mouse can pull when the scrollers under the press inside the box are at the top, or over content

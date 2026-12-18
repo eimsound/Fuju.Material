@@ -168,6 +168,9 @@ public sealed class MaterialAppBarAndTabTests
 
         ui.Scroll(scroll, 0, -60);
         Assert.AreEqual(0f, scroll.ScrollOffset.Y, 0.01f);
+        Assert.AreEqual(-28f, behavior.HeightOffset, 0.01f, "the 20 pixels the content could not take expand the bar");
+        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(-48f, behavior.HeightOffset, 0.01f, "and the partial bar settles to the nearer end after the pause");
         ui.Scroll(scroll, 0, -48);
         Assert.AreEqual(0f, behavior.CollapsedFraction, "at the content's start the scroll expands the bar");
         Assert.AreEqual(112f, UITest.BoundsOf(bar).Height);

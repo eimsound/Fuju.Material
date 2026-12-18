@@ -25,7 +25,9 @@ internal class AppBarContent(Scroller scroller) : NestedScrollConnection
     // publishes its estimated offset only at layout, so let that offset report its movement.
     public override Point OnPostScroll(Point consumed, Point available, NestedScrollSource source)
     {
-        if (Scroller is not ListNode)
+        // Ours: a wheel reaches this pass after the viewport has moved, with no pre-scroll, and
+        // only from this viewport or one across it. Its movement is already in the scroll offset.
+        if (Scroller is not ListNode && source != NestedScrollSource.Wheel)
         {
             // Match the viewport's single addition. Subtracting its two rounded offsets
             // first would accumulate a fictitious child scroll on every fractional step.
