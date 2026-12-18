@@ -14,6 +14,7 @@ internal sealed class MaterialNavigationDrawerOverlay : Layout
     private readonly MaterialModalNavigationDrawerNode _owner;
     private readonly Node _scrim, _sheet;
     private readonly MaterialNavigationEntry[] _entries;
+    private readonly MaterialSafeDrawing _bars;
     private readonly Func<int> _selected;
     private readonly List<Node> _destinations;
     public readonly Animated<float> Progress;
@@ -26,6 +27,9 @@ internal sealed class MaterialNavigationDrawerOverlay : Layout
         _selected = selected;
         _destinations = destinations;
         Progress = Animated.Create(0, clock);
+        // Ours: the layer covers the whole window, so the sheet reaches under the window's bars and keeps its
+        // destinations clear of them, as ModalDrawerSheet does in an edge-to-edge window.
+        _bars = new MaterialSafeDrawing(this, InvalidateLayout, keyboard: false);
         // Source: NavigationDrawer.kt, ModalNavigationDrawer: the Scrim's alpha is the fraction of the way open, its
         // description Strings.CloseDrawer, and it dismisses only while gestures are enabled.
         _scrim = Stack().Background(MaterialNavigationDrawerStyles.Scrim)
@@ -69,12 +73,18 @@ internal sealed class MaterialNavigationDrawerOverlay : Layout
         InvalidateSemantics();
     }
 
+    protected override void OnMount() => _bars.Mount();
+
+    protected override void OnUnmount() => _bars.Unmount();
+
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         Size size = constraints.Constrain(new Size(constraints.MaxWidth, constraints.MaxHeight));
         children[0].Measure(new Constraints(size.Width, size.Width, size.Height, size.Height));
         children[0].Place(0, 0);
         float drawerWidth = Math.Min(MaterialNavigationDrawer.ContainerWidth, size.Width);
+        // Source: ModalDrawerSheet pads its column, not its Surface, so the inset comes out of the sheet's width.
+        _bars.PadSheet(children[1].Node);
         children[1].Measure(new Constraints(drawerWidth, drawerWidth, size.Height, size.Height));
         // Source: NavigationDrawer.kt, DrawerState.animateTo: "an animation may overshoot ... We respect the user's
         // intention and allow the overshoot", so the open spring may carry the sheet past its anchor.

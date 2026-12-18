@@ -38,6 +38,23 @@ internal sealed class MaterialSafeDrawing
     /// <summary>The end edge in the owner's direction.</summary>
     internal float End => _owner.IsRightToLeft ? Edges.Left : Edges.Right;
 
+    /// <summary>The window's bars at the start, top and bottom, in the owner's direction, which a navigation sheet pads its
+    /// content by.</summary>
+    // Source: NavigationDrawer.kt, DrawerDefaults.windowInsets and WideNavigationRail.kt,
+    // WideNavigationRailDefaults.windowInsets: systemBarsForVisualComponents.only(Vertical + Start).
+    internal Insets StartAndVertical => new(Start, Edges.Top, 0, Edges.Bottom);
+
+    /// <summary>
+    /// Pads <paramref name="sheet"/> by <see cref="StartAndVertical"/>, so that its container still reaches under the
+    /// window's bars while its content keeps clear of them. Call it before measuring the sheet.
+    /// </summary>
+    internal void PadSheet(Node sheet)
+    {
+        Insets padding = StartAndVertical;
+        if (sheet.ContentPadding != padding)
+            sheet.Padding(padding);
+    }
+
     /// <summary>Starts following the window once the owner is mounted; the owner lays out again on a change.</summary>
     internal void Mount()
     {

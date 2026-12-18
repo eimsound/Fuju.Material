@@ -531,6 +531,11 @@ safe area. The scaffold adds the insets to a bar's own padding, so a bar that al
 padded twice. An on-screen keyboard is left to the content, as with Compose's defaults. An ordinary window already lays
 the page out inside the safe area, so leave the option off there.
 
+A modal drawer or rail covers the whole window, including any part under the system bars, in either kind of window. Its
+container reaches under the bars, and its destinations keep clear of the top, the bottom and the start of the safe
+area, as Compose's drawer and rail window insets have them. Permanent and dismissible drawers and the page's rails lie
+in the page and follow its layout.
+
 `BottomSheetScaffold` places the page below its top bar and passes the sheet's peek height to the
 page as bottom padding. Its snackbar follows the top of a partially expanded sheet and sits at the
 bottom of the page when the sheet is open or hidden. With `sheetSwipeEnabled: false` the list

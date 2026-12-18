@@ -1,4 +1,5 @@
 using Fuju;
+using Fuju.Graphics;
 using Fuju.Testing;
 using Fuju.Theming;
 using static Fuju.UI;
@@ -141,5 +142,85 @@ public sealed class MaterialOverlayInsetsTests
         ui.RunAnimations();
         ShowKeyboard(ui, ui.FindAll<TextEditorNode>()[1]);
         AssertAboveKeyboard(ui.FindByText("OK"), "the time dialog's confirm action");
+    }
+
+    private const float SafeStart = 20;
+
+    /// <summary>
+    /// Gives the window a safe area on the start, top and bottom, and checks that <paramref name="content"/> moved by the
+    /// start and top insets while the container still spans the window's height from its start.
+    /// </summary>
+    private static void AssertPaddedClearOfBars(UITest ui, Func<Node> content, Func<Node> panel, string what)
+    {
+        Rect before = content().BoundsInWindow;
+        ui.Window.SetSafeAreaInsets(new Edges(SafeStart, SafeTop, 0, SafeBottom));
+        ui.RunAnimations();
+        Rect after = content().BoundsInWindow, container = panel().BoundsInWindow;
+        Assert.AreEqual(before.Y + SafeTop, after.Y, 0.01f, $"{what}'s content moves below the status bar");
+        Assert.AreEqual(before.X + SafeStart, after.X, 0.01f, $"{what}'s content moves out of the start inset");
+        Assert.AreEqual(0, container.Y, 0.01f, $"{what}'s container still reaches under the status bar");
+        Assert.AreEqual(Height, container.Bottom, 0.01f, $"{what}'s container still reaches under the navigation bar");
+        Assert.AreEqual(0, container.X, 0.01f, $"{what}'s container still reaches the window's start");
+    }
+
+    // Source: NavigationDrawer.kt, DrawerDefaults.windowInsets, NavigationRail.kt, NavigationRailDefaults.windowInsets and
+    // WideNavigationRail.kt, WideNavigationRailDefaults.windowInsets: the system bars on the vertical and start sides
+    // pad the sheet's content.
+    [TestMethod]
+    public void AModalDrawersDestinationsKeepClearOfTheSystemBars()
+    {
+        var open = new Signal<bool>(true);
+        MaterialModalNavigationDrawerNode drawer = MaterialUI.ModalNavigationDrawer(() => open.Value, v => open.Value = v,
+            () => 0, _ => { }, [MaterialNavigationEntry.Destination("Home"), MaterialNavigationEntry.Destination("Inbox")],
+            Text("Page"));
+        using UITest ui = UITest.Mount(() => drawer, new Size(Width, Height));
+        ui.RunAnimations();
+        AssertPaddedClearOfBars(ui, () => ui.FindByText("Home"), () => drawer.DrawerSurface!, "the modal drawer");
+    }
+
+    [TestMethod]
+    public void ARightToLeftModalDrawerTakesItsStartInsetFromTheRight()
+    {
+        var open = new Signal<bool>(true);
+        MaterialModalNavigationDrawerNode drawer = MaterialUI.ModalNavigationDrawer(() => open.Value, v => open.Value = v,
+            () => 0, _ => { }, [MaterialNavigationEntry.Destination("Home")], Text("Page"));
+        using UITest ui = UITest.Mount(() => drawer.Direction(LayoutDirection.RightToLeft), new Size(Width, Height));
+        ui.Host.Direction = LayoutDirection.RightToLeft;
+        ui.RunAnimations();
+        Rect before = ui.FindByText("Home").BoundsInWindow;
+        ui.Window.SetSafeAreaInsets(new Edges(SafeStart, SafeTop, SafeStart + 10, SafeBottom));
+        ui.RunAnimations();
+        Rect after = ui.FindByText("Home").BoundsInWindow, sheet = drawer.DrawerSurface!.BoundsInWindow;
+        Assert.AreEqual(before.Right - SafeStart - 10, after.Right, 0.01f, "the right inset is the start one");
+        Assert.AreEqual(Width, sheet.Right, 0.01f, "the sheet still reaches the window's right edge");
+    }
+
+    [TestMethod]
+    public void AModalRailsDestinationsKeepClearOfTheSystemBars()
+    {
+        using UITest ui = UITest.Mount(() => Stack(Text("Page")), new Size(Width, Height));
+        MaterialUI.ModalNavigationRail(ui.Host, () => 0, _ => { },
+            [MaterialNavigationRailEntry.Destination("Home", Glyphs.Checkmark)]);
+        ui.RunAnimations();
+        AssertPaddedClearOfBars(ui, () => ui.FindByText("Home"),
+            () => ui.FindByTestId("material-modal-navigation-rail-panel"), "the modal rail");
+    }
+
+    [TestMethod]
+    public void AnExpandedModalWideRailsDestinationsKeepClearOfTheSystemBars()
+    {
+        var rail = new MaterialWideNavigationRailState(MaterialWideNavigationRailValue.Expanded);
+        using UITest ui = UITest.Mount(() => Row(MaterialUI.ModalWideNavigationRail(rail, () => 0, _ => { },
+            [MaterialNavigationRailEntry.Destination("Home", Glyphs.Checkmark)]), Spacer().Grow()), new Size(Width, Height));
+        ui.RunAnimations();
+        Node Panel() => ui.FindByTestId("material-modal-wide-navigation-rail-panel");
+        Node Home()
+        {
+            foreach (TextNode text in ui.FindAll<TextNode>())
+                if (text.Content == "Home" && Panel().IsAncestorOrSelf(text))
+                    return text;
+            throw new AssertFailedException("the expanded rail shows its destination");
+        }
+        AssertPaddedClearOfBars(ui, Home, Panel, "the expanded modal wide rail");
     }
 }
