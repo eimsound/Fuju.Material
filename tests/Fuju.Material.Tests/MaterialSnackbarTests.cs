@@ -33,6 +33,30 @@ public sealed class MaterialSnackbarTests
     }
 
     [TestMethod]
+    public void ASnackbarStaysForTheUsersAccessibilityTimeout()
+    {
+        // Source: SnackbarHost.kt, SnackbarDuration.toMillis: calculateRecommendedTimeoutMillis with icons and text, and
+        // controls when there is an action.
+        MaterialSnackbarHost host = null!;
+        using UITest ui = UITest.Mount(() => Stack(host = new MaterialSnackbarHost()).Theme(MaterialTheme.Light), new Size(420, 240));
+        ui.Platform.AccessibilityTimeout = TimeSpan.FromSeconds(10);
+        Task<MaterialSnackbarResult> shown = host.Show("Saved");
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromSeconds(5));
+        Assert.IsFalse(shown.IsCompleted, "the four seconds are lengthened to the user's ten");
+        ui.AdvanceTime(TimeSpan.FromSeconds(5));
+        Assert.IsTrue(shown.IsCompletedSuccessfully);
+
+        ui.Platform.AccessibilityTimeout = TimeSpan.FromSeconds(1);
+        Task<MaterialSnackbarResult> brief = host.Show("Copied", duration: TimeSpan.FromSeconds(3));
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(2900));
+        Assert.IsFalse(brief.IsCompleted, "a shorter accessibility timeout does not cut the message short");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(200));
+        Assert.IsTrue(brief.IsCompleted);
+    }
+
+    [TestMethod]
     public void FiniteTimeoutAdvancesQueuedRequestsAndCompletesEachOnce()
     {
         MaterialSnackbarHost host = null!;

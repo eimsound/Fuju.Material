@@ -180,7 +180,13 @@ public sealed class MaterialSnackbarHost : Layout
             return;
         window.Announce(request.Message, LiveRegion.Polite);
         if (request.Duration is { } duration)
-            _timeout.Start(window, duration);
+        {
+            // Source: SnackbarHost.kt, SnackbarDuration.toMillis: calculateRecommendedTimeoutMillis with icons and text,
+            // and controls when there is an action.
+            TimeoutContent content = TimeoutContent.Icons | TimeoutContent.Text
+                | (request.ActionLabel is null ? TimeoutContent.None : TimeoutContent.Controls);
+            _timeout.Start(window, window.AppWindow?.RecommendedTimeout(duration, content) ?? duration);
+        }
     }
 
     private Node? BuildSurface()

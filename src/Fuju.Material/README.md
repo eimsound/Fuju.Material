@@ -465,8 +465,9 @@ cancelled. A token cancelled on another thread is handled on the window's thread
 
 A snackbar, a menu and a tooltip scale between 0.8 and 1 on the fast spatial spring and fade on the fast effects
 spring, as Compose's do. The time picker's forms cross-fade on the default effects spring. A snackbar without an action leaves after 4 seconds, and one with an action stays until it is acted
-on or dismissed. Compose lengthens these by the platform's recommended accessibility timeout. Fuju does not expose that,
-so an application that needs longer passes `duration`, or shows a message with an action until it is dismissed.
+on or dismissed. A finite duration, the default or the caller's, is lengthened to the user's accessibility timeout
+where the system has a longer one, as Compose's is: Android's recommended timeout, or Windows' "Dismiss notifications
+after".
 
 The controls move on the springs of `MaterialMotionTokens`, which default to the Expressive scheme, as under
 `MaterialExpressiveTheme`. `MaterialMotionScheme.Standard.ApplyTo(theme)` is `MaterialTheme(motionScheme =
