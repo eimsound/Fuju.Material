@@ -26,6 +26,11 @@ static class Examples
             Text(description).TextStyle(MaterialTypography.BodyLarge).Wrap().Color(MaterialColors.OnSurfaceVariant))
             .Gap(12).AlignItems(Align.Stretch);
 
+    /// <summary>Includes local state and setup in the source shown for a multi-statement example.</summary>
+    public static Node Example(string title, Func<Node> build, string description,
+        [CallerArgumentExpression(nameof(build))] string source = "") =>
+        Example(title, build(), description, source);
+
     /// <summary>One interactive example: its demo, a short explanation and the C# that built the demo.</summary>
     /// <param name="title">The example's title.</param>
     /// <param name="demo">The demo node.</param>

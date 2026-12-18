@@ -13,7 +13,6 @@ namespace MaterialGallery;
 sealed partial class ListsPage : Component
 {
     [State] private partial bool Selected { get; set; }
-    [State] private partial int Rows { get; set; } = 3;
     private readonly MaterialSwipeToDismissBoxState _swipeInbox = new();
     private readonly MaterialSwipeToDismissBoxState _swipeArchive = new();
     [State] private partial string LastDismissed { get; set; } = "";
@@ -22,6 +21,34 @@ sealed partial class ListsPage : Component
     [State] private partial int Clicks { get; set; }
 
     protected override Node Build() => Sections(
+        Example("Lazy list", () =>
+        {
+            var selected = new Signal<int>(3);
+            var list = List(() => Enumerable.Range(1, 100_000), static id => id, id =>
+                {
+                    string label = $"Row {id:N0}";
+                    return MaterialUI.RadioListItem(Text(label), () => selected.Value == id, _ => selected.Value = id,
+                        trailing: Icon(Icons.Check).Width(24).Height(24).Visible(() => selected.Value == id),
+                        accessibleName: label);
+                })
+                .ItemExtent(MaterialListTokens.OneLineHeight)
+                .Overscan(2 * MaterialListTokens.OneLineHeight)
+                .Height(5 * MaterialListTokens.OneLineHeight)
+                .CornerRadius(MaterialCorners.Large).Clip().TestId("lazy-list");
+
+            return Column(
+                list,
+                Text(() => $"Rows {list.FirstVisibleIndex + 1:N0}–{list.LastVisibleIndex + 1:N0} of {list.Count:N0}"
+                        + $" · Selected {selected.Value:N0}")
+                    .TextStyle(MaterialTypography.BodyMedium).Color(MaterialColors.OnSurfaceVariant).Wrap(),
+                Wrap(
+                    MaterialUI.TextButton("First", () => list.ScrollToIndex(0)),
+                    MaterialUI.TextButton("Middle", () => list.ScrollToIndex(list.Count / 2, ScrollAlignment.Center)),
+                    MaterialUI.TextButton("Last", () => list.ScrollToIndex(list.Count - 1, ScrollAlignment.End)),
+                    MaterialUI.FilledTonalButton("Show selected", () => list.ScrollToItem(selected.Value, ScrollAlignment.Center)))
+                    .Gap(8, 8))
+                .Gap(12).AlignItems(Align.Stretch);
+        }, "Only rows in and near the viewport are built. Select a row, jump to the end, then return with Show selected."),
         Example("Single and multi-line slots",
             MaterialUI.ListGroup(false,
                 MaterialUI.ListItem(Text("Single-line item"), leading: Icon(Icons.Person).Width(24).Height(24), trailing: Text("›")),

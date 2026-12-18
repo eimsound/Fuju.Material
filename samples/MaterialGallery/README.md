@@ -15,6 +15,10 @@ Search for **badge** to compare standalone dots and counts with badges attached 
 
 Search for **navigation bar** to switch between standard and short bars, choose top or start icons and equal-weight or centered destinations, hide the labels of unselected destinations, and try narrow bounded widths and right-to-left layout. Arrow keys move selection, and the selected destination label follows pointer and external selection changes. Search for **navigation rail** to compare the collapsed and expanded forms side by side: both follow one selection, so a choice in either moves the other's indicator over. Search for **navigation drawer** to compare permanent, dismissible and modal drawers. Drag sideways, flick the drawer closed, or dismiss the modal drawer with Escape or the scrim. The modal example owns input while open and returns focus when it closes.
 
+Search for **lazylist** to open **Lists**. Select a row in the 100,000-row list, jump to the middle
+or end, then choose **Show selected**. The page keeps the selected key while `UI.List` creates
+only the rows in and near the viewport. The counter follows the visible range as you scroll.
+
 Search for **drag handle** to resize the mail panes. Drag horizontally to see the inbox percentage
 above the handle. A vertical swipe scrolls the page. Tab to the handle to try the arrow keys, Home and End.
 
