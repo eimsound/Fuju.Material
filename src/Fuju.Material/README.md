@@ -490,6 +490,11 @@ that subtree's theme, language, direction and provided values, including changes
 Menu surfaces scale from the edge nearest their anchor, following the final position even when the platform
 flips or slides a popup.
 
+A menu attached with `MaterialMenus.Variant.Standard` or `Variant.Vibrant` is Compose's expressive grouped menu. Each
+`MenuSeparator()` starts another group: a surface of its own, 2 dp below the last, with large corners at the menu's
+top and bottom and small ones between groups. Each item is shaped by its place in its group. The arrows and type-ahead
+walk the items of every group as one list. A classic menu keeps one surface with divider lines.
+
 Single-line fields accept keyboard hints, for example
 `MaterialUI.OutlinedTextField("").InputPurpose(TextInputPurpose.Email)` with `using Fuju.Platform`.
 The hint leaves validation to the application. Search bars request a search keyboard, date and time

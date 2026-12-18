@@ -20,31 +20,42 @@ internal static class MaterialMenuItemText
     }
 
     /// <summary>
-    /// Marks the entries of one menu, and of its submenus, with the menu they are drawn for and each item's place in it,
-    /// as <c>MenuDefaults.itemShape(index, count)</c> takes them.
+    /// Marks the entries of one menu, and of its submenus, with the menu they are drawn for and each item's place, as
+    /// <c>MenuDefaults.itemShape(index, count)</c> takes them: in an expressive menu its place in its group (the items
+    /// between two separators), as GroupedMenuSample shapes them; in an exposed dropdown its place in the whole list.
     /// </summary>
     internal static MenuEntry[] Tag(MenuEntry[] entries, MaterialMenuKind kind, bool exposedDropdown = false)
     {
         ArgumentNullException.ThrowIfNull(entries);
-        int count = 0;
-        foreach (MenuEntry entry in entries)
+        int start = 0;
+        while (start < entries.Length)
         {
-            if (IsItem(entry))
-                count++;
-        }
+            int end = start;
+            int count = 0;
+            for (; end < entries.Length; end++)
+            {
+                if (!exposedDropdown && entries[end] is MenuFlyoutSeparatorEntry)
+                    break;
+                if (IsItem(entries[end]))
+                    count++;
+            }
 
-        int index = 0;
-        foreach (MenuEntry entry in entries)
-        {
-            if (!IsItem(entry))
-                continue;
-            MaterialMenuItemContent content = s_content.GetOrCreateValue(entry);
-            content.Kind = kind;
-            content.ExposedDropdown = exposedDropdown;
-            content.Index = index++;
-            content.Count = count;
-            if (entry is MenuFlyoutSubItemEntry sub)
-                Tag(sub.Items, kind);
+            int index = 0;
+            for (int i = start; i < end; i++)
+            {
+                MenuEntry entry = entries[i];
+                if (!IsItem(entry))
+                    continue;
+                MaterialMenuItemContent content = s_content.GetOrCreateValue(entry);
+                content.Kind = kind;
+                content.ExposedDropdown = exposedDropdown;
+                content.Index = index++;
+                content.Count = count;
+                if (entry is MenuFlyoutSubItemEntry sub)
+                    Tag(sub.Items, kind);
+            }
+
+            start = end + 1;
         }
 
         return entries;

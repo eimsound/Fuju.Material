@@ -599,4 +599,131 @@ public sealed class MaterialMenusTests
             ui.RunAnimations();
         }
     }
+
+    [TestMethod]
+    public void SeparatorsSplitAnExpressiveMenuIntoShapedGroups()
+    {
+        foreach (MaterialMenus.Variant variant in new[] { MaterialMenus.Variant.Standard, MaterialMenus.Variant.Vibrant })
+        {
+            using UITest ui = Open(() =>
+            [
+                MaterialUI.MenuItem("Cut", static () => { }),
+                MaterialUI.MenuItem("Copy", static () => { }),
+                MaterialUI.MenuSeparator(),
+                MaterialUI.MenuItem("Bold", static () => { }),
+                MaterialUI.MenuSeparator(),
+                MaterialUI.MenuItem("Share", static () => { }),
+                MaterialUI.MenuItem("Delete", static () => { }),
+            ], variant, out _);
+            Node cut = ui.FindAccessible(SemanticRole.MenuItem, "Cut").Node!;
+            Node copy = ui.FindAccessible(SemanticRole.MenuItem, "Copy").Node!;
+            Node bold = ui.FindAccessible(SemanticRole.MenuItem, "Bold").Node!;
+            Node share = ui.FindAccessible(SemanticRole.MenuItem, "Share").Node!;
+            Node delete = ui.FindAccessible(SemanticRole.MenuItem, "Delete").Node!;
+            Rect first = UITest.BoundsOf(Group(cut)), middle = UITest.BoundsOf(Group(bold)), last = UITest.BoundsOf(Group(share));
+            Assert.AreSame(Group(cut), Group(copy), $"{variant}: the items before a separator share a group");
+            Assert.AreSame(Group(share), Group(delete));
+            Assert.AreNotSame(Group(cut), Group(bold));
+            // Source: MenuDefaults.GroupSpacing (SegmentedMenuTokens.SegmentedGap, 2 dp) between DropdownMenuGroups, each
+            // padded by DropdownMenuGroupContentPadding (2 dp above and below).
+            Assert.AreEqual(2, middle.Y - first.Bottom, 0.01f, $"{variant}: groups are 2 dp apart");
+            Assert.AreEqual(2, last.Y - middle.Bottom, 0.01f);
+            Assert.AreEqual(2 + 48 + 2, middle.Height, 0.01f, $"{variant}: a group pads its one item");
+
+            // Source: MenuDefaults.groupShape(index, count): leadingGroupShape (16 dp at the top, 8 at the bottom),
+            // middleGroupShape (CornerSmall) and trailingGroupShape (8 dp at the top, 16 at the bottom). A point 3 px in
+            // from a corner is outside a 16 px arc and inside an 8 px one.
+            Pixel container = Pixel.Of(MaterialTheme.Light.Get(
+                variant == MaterialMenus.Variant.Vibrant ? MaterialColors.TertiaryContainer : MaterialColors.SurfaceContainerLow));
+            Image image = ui.Window.Popups[0].TestRenderer.Capture();
+            Pixel At(Rect r, bool right, bool bottom) =>
+                image[(int)(right ? r.Right - 4 : r.X + 3), (int)(bottom ? r.Bottom - 4 : r.Y + 3)];
+            Assert.AreNotEqual(container, At(first, false, false), $"{variant}: the first group's top is CornerLarge");
+            Assert.AreNotEqual(container, At(first, true, false));
+            Assert.AreEqual(container, At(first, false, true), $"{variant}: the first group's bottom is CornerSmall");
+            Assert.AreEqual(container, At(first, true, true));
+            Assert.AreEqual(container, At(middle, false, false), $"{variant}: a middle group is CornerSmall");
+            Assert.AreEqual(container, At(middle, true, true));
+            Assert.AreEqual(container, At(last, false, false), $"{variant}: the last group's top is CornerSmall");
+            Assert.AreNotEqual(container, At(last, false, true), $"{variant}: the last group's bottom is CornerLarge");
+            Assert.AreNotEqual(container, At(last, true, true));
+            Assert.AreNotEqual(container, image[(int)(first.X + 20), (int)(first.Bottom + 1)], $"{variant}: the gap shows no container");
+
+            // Source: GroupedMenuSample shapes each item by MenuDefaults.itemShape(index, group.size): Copy ends its
+            // group and Share starts its own, so Copy's bottom and Share's top are 12 dp; Bold is alone in its group,
+            // standaloneItemShape, which is middleItemShape (4 dp).
+            foreach ((Node item, bool top, bool outer) in new[]
+                { (copy, false, true), (share, true, true), (cut, true, true), (copy, true, false), (bold, true, false), (bold, false, false) })
+            {
+                Rect r = UITest.BoundsOf(item);
+                ui.Window.Popups[0].Move(new Point(r.X + 20, r.Y + 20));
+                ui.RunAnimations();
+                Image hovered = ui.Window.Popups[0].TestRenderer.Capture();
+                Pixel corner = hovered[(int)r.X + 2, (int)(top ? r.Y + 2 : r.Bottom - 3)];
+                if (outer)
+                    Assert.AreEqual(container, corner, $"{variant}: an item at its group's edge takes 12 dp there");
+                else
+                    Assert.AreNotEqual(container, corner, $"{variant}: an inner corner, and a lone item's, is 4 dp");
+            }
+
+            // Source: Fuju's MenuPresenter.Group keeps the arrows walking every group's items as one list.
+            ui.Press(Key.FromNamed(NamedKey.ArrowDown));
+            ui.Press(Key.Home);
+            Assert.IsTrue(cut.IsFocused);
+            ui.Press(Key.FromNamed(NamedKey.ArrowDown));
+            ui.Press(Key.FromNamed(NamedKey.ArrowDown));
+            Assert.IsTrue(bold.IsFocused, $"{variant}: the arrows cross from one group to the next");
+            Assert.AreEqual(5, ui.FindAllByRole(SemanticRole.MenuItem).Count);
+        }
+    }
+
+    [TestMethod]
+    public void AGroupThePointerLeftTurnsSmallWhileTheOthersKeepTheirShape()
+    {
+        using UITest ui = Open(() =>
+        [
+            MaterialUI.MenuItem("Cut", static () => { }),
+            MaterialUI.MenuSeparator(),
+            MaterialUI.MenuItem("Share", static () => { }),
+        ], MaterialMenus.Variant.Standard, out _);
+        Node cut = ui.FindAccessible(SemanticRole.MenuItem, "Cut").Node!;
+        Node share = ui.FindAccessible(SemanticRole.MenuItem, "Share").Node!;
+        Rect first = UITest.BoundsOf(Group(cut)), last = UITest.BoundsOf(Group(share));
+        Pixel container = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerLow));
+        // Source: Menu.kt DropdownMenuGroup: each group follows its own hover, with shapeByInteraction.
+        ui.Window.Popups[0].Move(new Point(first.X + 20, first.Y + 20));
+        ui.RunAnimations();
+        ui.Window.Popups[0].Move(new Point(last.X + 20, last.Y + 20));
+        ui.RunAnimations();
+        Image image = ui.Window.Popups[0].TestRenderer.Capture();
+        Assert.AreEqual(container, image[(int)first.X + 3, (int)first.Y + 3], "the group the pointer left is inactive, CornerSmall");
+        Assert.AreNotEqual(container, image[(int)last.X + 3, (int)last.Bottom - 4], "the hovered group keeps CornerLarge");
+    }
+
+    [TestMethod]
+    public void EachGroupCastsItsShadowAroundItself()
+    {
+        using UITest ui = Open(() =>
+        [
+            MaterialUI.MenuItem("Cut", static () => { }),
+            MaterialUI.MenuSeparator(),
+            MaterialUI.MenuItem("Share", static () => { }),
+        ], MaterialMenus.Variant.Standard, out _);
+        Rect first = UITest.BoundsOf(Group(ui.FindAccessible(SemanticRole.MenuItem, "Cut").Node!));
+        Rect last = UITest.BoundsOf(Group(ui.FindAccessible(SemanticRole.MenuItem, "Share").Node!));
+        Image image = ui.Window.Popups[0].TestRenderer.Capture();
+        // Source: Menu.kt DropdownMenuGroup, a Surface with MenuDefaults.ShadowElevation (Level2) for each group.
+        Assert.IsGreaterThan(0, (int)image[(int)first.X - 1, (int)(first.Y + first.Height / 2)].A, "the shadow at a group's start");
+        Assert.IsGreaterThan(0, (int)image[(int)first.Right, (int)(first.Y + first.Height / 2)].A, "the shadow at a group's end");
+        Assert.IsGreaterThan(0, (int)image[(int)first.X + 30, (int)last.Bottom + 1].A, "the shadow under the last group");
+        Assert.IsGreaterThan(0, (int)image[(int)first.X + 30, (int)first.Bottom].A, "the shadow in the gap between groups");
+    }
+
+    private static Node Group(Node item)
+    {
+        Node node = item;
+        while (node is not MaterialMenuGroupSurface)
+            node = node.Parent ?? throw new AssertFailedException("the item is in no group");
+        return node;
+    }
 }

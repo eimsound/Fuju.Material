@@ -30,10 +30,12 @@ public class MaterialMenuPresenter : MenuPresenter
     private const float ExposedItemHorizontalPadding = 16;
 
     // Source: Menu.kt DropdownMenuGroupVerticalPadding (MenuDefaults.DropdownMenuGroupContentPadding),
+    // SegmentedMenuTokens.SegmentedGap (MenuDefaults.GroupSpacing),
     // SegmentedMenuTokens.Item, DropdownMenuSelectableItemPadding (4 dp at each side, and 2 dp above and below an item
     // with supporting text), MenuDefaults.DropdownMenuSelectableItemContentPadding (12 dp), the 8 dp spacing of
     // MenuDefaults.DropdownMenuItemHorizontalArrangement, and SegmentedMenuTokens.ItemLeadingIconSize / ItemTrailingIconSize.
     private const float GroupVerticalPadding = 2;
+    private const float GroupSpacing = 2;
     private const float ExpressiveItemHeight = 44;
     private const float ExpressiveItemMargin = 4;
     private const float ExpressiveSupportingMargin = 2;
@@ -48,11 +50,11 @@ public class MaterialMenuPresenter : MenuPresenter
     // The menu whose entries are being built: the core builds a menu's items and then asks for its surface, which takes
     // no entry to tell it which menu it is for.
     private MaterialMenuItemContent? _building;
-    private readonly List<Node> _separators = [];
 
     /// <summary>
     /// Classic menus and exposed dropdowns use Menu.kt's DropdownMenuContent, with DropdownMenuVerticalPadding
-    /// above and below the items. A standalone expressive menu uses a DropdownMenuGroup.
+    /// above and below the items. An expressive menu is a DropdownMenuPopup, which draws nothing of its own around its
+    /// groups.
     /// </summary>
     /// <param name="scroll">The scroll view around the entries.</param>
     /// <param name="entries">The column of entries.</param>
@@ -60,35 +62,48 @@ public class MaterialMenuPresenter : MenuPresenter
     {
         ArgumentNullException.ThrowIfNull(scroll);
         ArgumentNullException.ThrowIfNull(entries);
-        // Source: ExposedDropdownMenu.kt, ExposedDropdownMenu uses DropdownMenuContent even when its
-        // selectable items use a group's colours and standaloneGroupShape (ExposedDropdownMenuSample).
-        MaterialMenuKind kind = _building?.Kind ?? MaterialMenuKind.Classic;
-        bool grouped = kind != MaterialMenuKind.Classic && _building?.ExposedDropdown != true;
+        bool grouped = Grouped(out MaterialMenuKind kind);
         _building = null;
-        float vertical = grouped ? GroupVerticalPadding : ClassicVerticalPadding;
-        entries.Padding(0, vertical, 0, vertical);
-        foreach (Node separator in _separators)
-        {
-            // Source: MenuDefaults.HorizontalDividerPadding (12 dp at each side, 2 dp above and below) for a divider in a
-            // group; a classic menu's HorizontalDivider takes the menu's width with no padding.
-            if (grouped)
-                separator.Padding(12, 2, 12, 2);
-        }
-
-        _separators.Clear();
-        return grouped
-            ? new MaterialMenuGroupSurface(scroll, kind)
-            : Stack(scroll).Style(MaterialMenuStyles.Container(kind));
+        if (grouped)
+            return Stack(scroll).AlignItems(Align.Stretch);
+        entries.Padding(0, ClassicVerticalPadding, 0, ClassicVerticalPadding);
+        return Stack(scroll).Style(MaterialMenuStyles.Container(kind));
     }
 
     /// <summary>
-    /// A divider between entries: Divider.kt's HorizontalDivider, DividerDefaults.Thickness (1 dp) in DividerDefaults.color.
+    /// A group of an expressive menu's entries: a DropdownMenuGroup shaped by <c>MenuDefaults.groupShape(index, count)</c>
+    /// and padded by DropdownMenuGroupContentPadding, as GroupedMenuSample builds one per group. Classic menus and exposed
+    /// dropdowns keep one surface.
+    /// </summary>
+    /// <param name="entries">The group's column of entries.</param>
+    /// <param name="index">Which group, from 0 at the top.</param>
+    /// <param name="count">How many groups the menu has.</param>
+    public override Node Group(ColumnLayout entries, int index, int count)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        if (!Grouped(out MaterialMenuKind kind))
+            return entries;
+        entries.Padding(0, GroupVerticalPadding, 0, GroupVerticalPadding);
+        return new MaterialMenuGroupSurface(entries, kind, index, count);
+    }
+
+    // Source: ExposedDropdownMenu.kt, ExposedDropdownMenu uses DropdownMenuContent even when its selectable items use a
+    // group's colours and standaloneGroupShape (ExposedDropdownMenuSample).
+    private bool Grouped(out MaterialMenuKind kind)
+    {
+        kind = _building?.Kind ?? MaterialMenuKind.Classic;
+        return kind != MaterialMenuKind.Classic && _building?.ExposedDropdown != true;
+    }
+
+    /// <summary>
+    /// Between the groups of an expressive menu, MenuDefaults.GroupSpacing; in a classic menu or an exposed dropdown,
+    /// Divider.kt's HorizontalDivider, DividerDefaults.Thickness (1 dp) in DividerDefaults.color, across the menu.
     /// </summary>
     public override Node Separator()
     {
-        Node separator = Stack(Stack().Height(1).Style(MaterialMenuStyles.Separator)).AlignItems(Align.Stretch);
-        _separators.Add(separator);
-        return separator;
+        if (Grouped(out _))
+            return Stack().Height(GroupSpacing);
+        return Stack(Stack().Height(1).Style(MaterialMenuStyles.Separator)).AlignItems(Align.Stretch);
     }
 
     /// <summary>

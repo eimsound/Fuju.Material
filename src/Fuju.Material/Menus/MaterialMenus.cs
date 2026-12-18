@@ -9,9 +9,11 @@ namespace Fuju.Material;
 /// <remarks>
 /// A menu attached without a variant is Menu.kt's <c>DropdownMenu</c> of <c>DropdownMenuItem(text, onClick, …)</c>, as
 /// every menu the core opens is while <see cref="MaterialDesign"/> is installed. A menu attached with a
-/// <see cref="Variant"/> is the expressive <c>DropdownMenuPopup</c> holding one <c>DropdownMenuGroup</c>: its items take
-/// the shapes of <c>MenuDefaults.itemShape(index, count)</c>, a toggle or radio entry is a
-/// <c>CheckableDropdownMenuItem</c> or <c>SelectableDropdownMenuItem</c>, and a separator is the group's divider.
+/// <see cref="Variant"/> is the expressive <c>DropdownMenuPopup</c>, as GroupedMenuSample builds it: each separator starts
+/// another <c>DropdownMenuGroup</c>, shaped by <c>MenuDefaults.groupShape(index, count)</c> and
+/// <c>MenuDefaults.GroupSpacing</c> from the next; the items of a group take the shapes of
+/// <c>MenuDefaults.itemShape(index, count)</c>, and a toggle or radio entry is a <c>CheckableDropdownMenuItem</c> or
+/// <c>SelectableDropdownMenuItem</c>.
 /// </remarks>
 public static class MaterialMenus
 {
