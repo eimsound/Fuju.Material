@@ -369,8 +369,9 @@ MaterialUI.TooltipBox(estimate, hint,
     MaterialTooltipAnchorPosition.Below, spacing: 12);
 ```
 
-Mouse entry shows the hint until the mouse leaves. Keyboard focus, a touch or pen hold, or
-`Open()` shows it for 1.5 seconds. Calling `Open()` again restarts the timer. For a tooltip with
+Mouse entry shows the hint until the mouse leaves. Keyboard focus shows it until focus leaves. A touch or pen
+hold shows it for 1.5 seconds or until the finger lifts, whichever is later. `Open()` shows it for 1.5 seconds, and
+calling it again restarts the timer. For a tooltip with
 actions, use `new MaterialTooltipState(isPersistent: true)` and pass `hasAction: true` to
 `TooltipBox` so Tab can reach them, as Compose's `rememberTooltipState(isPersistent)` and `hasAction` pair. `RichTooltip`
 pairs them itself: its `MaterialRichTooltipState` is always persistent. A new anchored tooltip dismisses the previous one in the same

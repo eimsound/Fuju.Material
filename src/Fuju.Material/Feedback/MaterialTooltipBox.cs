@@ -39,7 +39,7 @@ internal static class MaterialTooltipBox
                 if (request.Handled || request.Source != ContextRequestSource.Hold)
                     return;
                 request.Handled = true;
-                state.OpenHold();
+                state.OpenHold(request);
             });
         }
 

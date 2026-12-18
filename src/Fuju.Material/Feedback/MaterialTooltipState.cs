@@ -1,3 +1,5 @@
+using Fuju.Input;
+
 namespace Fuju.Material;
 
 /// <summary>Controls a tooltip on one anchor. A mouse hover lasts until the pointer leaves.</summary>
@@ -8,6 +10,8 @@ public class MaterialTooltipState
     private Timeout? _timeout;
     private bool _timed;
     private bool _attached;
+    private bool _held;
+    private bool _heldPastTimeout;
 
     internal readonly Signal<bool> Requested;
     internal readonly Signal<bool> Mounted;
@@ -56,9 +60,22 @@ public class MaterialTooltipState
     // TooltipStateImpl.show times out without dismissing; the loss of focus dismisses it.
     internal void OpenFocus() => Show(explicitOpen: false, focus: false, untimed: true);
 
-    // Ours: handleGestures shows a hold's tooltip with PreventUserInput too and dismisses it when the finger lifts, however
-    // long after the timeout. Fuju ends the press when a hold is handled and offers no public notice of the finger
-    // lifting elsewhere, so a hold's tooltip keeps the 1.5 second timeout.
+    // Source: internal/BasicTooltip.kt, handleGestures shows a hold's tooltip with PreventUserInput, which
+    // TooltipStateImpl.show times out without dismissing, and dismisses it once the long press ends. A hold shorter
+    // than the timeout keeps the tooltip for 1.5 seconds; a longer one keeps it until the finger lifts.
+    internal void OpenHold(ContextRequestedEventArgs request)
+    {
+        Show(explicitOpen: true, focus: false);
+        _held = true;
+        request.WhenReleased(() =>
+        {
+            _held = false;
+            if (_heldPastTimeout)
+                Close();
+        });
+    }
+
+    // Source: internal/BasicTooltip.kt, anchorSemantics.onLongClick shows it as a hold without a finger.
     internal void OpenHold() => Show(explicitOpen: true, focus: false);
 
     internal void CloseWithoutRestoringFocus()
@@ -101,6 +118,7 @@ public class MaterialTooltipState
     {
         // Source: Tooltip.kt, TooltipStateImpl.show. Mouse input and persistent hints have no timeout.
         _timed = !IsPersistent && !hover && !untimed;
+        _held = _heldPastTimeout = false;
         ExplicitOpen = explicitOpen;
         ExplicitFocusRequested = focus;
         Requested.Value = true;
@@ -118,6 +136,12 @@ public class MaterialTooltipState
 
     private sealed class Timeout(MaterialTooltipState state) : MaterialDelay
     {
-        protected override void Elapsed() => state.Close();
+        protected override void Elapsed()
+        {
+            if (state._held)
+                state._heldPastTimeout = true;
+            else
+                state.Close();
+        }
     }
 }
