@@ -171,7 +171,7 @@ public sealed class MaterialSheetSession : IDisposable
         Node scrim = BuildScrim(Name, transition, () => session?.Close());
         ScrollViewNode scroll = ScrollView(content, ScrollAxes.Vertical);
         Node? handle = edge == SheetEdge.Bottom ? ModalDragHandle(state, () => session?.OnHandleClick(), () => session?.Close()) : null;
-        Node panel = Surface(content, maximumWidth, edge, scroll, handle, shape)
+        Node panel = Surface(content, maximumWidth, edge, scroll, handle, shape, modal: true)
             .TestId(edge == SheetEdge.Bottom ? "material-bottom-sheet" : "material-side-sheet");
         AttachDrag(panel, state, edge, rightToLeft);
         transition.SetChildren(scrim, panel);
@@ -281,13 +281,13 @@ public sealed class MaterialSheetSession : IDisposable
     }
 
     internal static Node Surface(Node content, float maxWidth, SheetEdge edge = SheetEdge.Side,
-        ScrollViewNode? scroll = null, Node? handle = null, MaterialPolygon? shape = null)
+        ScrollViewNode? scroll = null, Node? handle = null, MaterialPolygon? shape = null, bool modal = false)
     {
         // Ours: the reference's sheet content is a plain Column; here it scrolls, so a sheet taller than its window can
         // still be read to its end.
         scroll ??= ScrollView(content, ScrollAxes.Vertical);
         scroll.Focusable(false).TestId("material-sheet-scroll");
-        var layout = new MaterialSheetSurfaceLayout(scroll, handle, maxWidth) { Shape = shape };
+        var layout = new MaterialSheetSurfaceLayout(scroll, handle, maxWidth, modal ? edge : null) { Shape = shape };
         Node surface = ShapeSurface(layout, edge, shape);
         surface.Focusable().TabStop(false).TestId("material-sheet-surface");
         return surface;

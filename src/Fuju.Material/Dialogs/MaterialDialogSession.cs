@@ -49,6 +49,8 @@ public sealed class MaterialDialogSession : IDisposable
         // Ours: the reference shows a dialog in a platform window, which brings its own entrance, exit and dimming. Here
         // the surface fades and grows from 96 % (a full-screen dialog rises from the bottom edge instead) on the default
         // spatial spring, over the scrim the package's other modal surfaces use.
+        if (fullScreen)
+            body = new MaterialSafeDrawingBox(body, fill: true);
         if (!customSurface)
             body.Background(containerColor ?? MaterialColors.SurfaceContainerHigh).Foreground(MaterialColors.OnSurface);
         _surface = body
@@ -61,7 +63,10 @@ public sealed class MaterialDialogSession : IDisposable
             .Background(MaterialColors.Scrim).Opacity(() => MaterialColors.ScrimOpacity * Math.Clamp(_motion.Value, 0, 1))
             .Focusable(false).TabStop(false).AccessibilityHidden()
             .TestId("material-dialog-backdrop");
-        _overlay = Grid([Star], [Star], backdrop, _surface.Cell(0, 0).AlignSelf(fullScreen ? Align.Stretch : Align.Center))
+        // Ours: the content keeps clear of the window's bars and keyboard, the scrim does not. A full-screen surface
+        // still fills the window and keeps its own content clear instead.
+        Node placed = fullScreen ? _surface : new MaterialSafeDrawingBox(_surface, fill: false);
+        _overlay = Grid([Star], [Star], backdrop, placed.Cell(0, 0).AlignSelf(Align.Stretch))
             .FocusScope(contain: true).TestId("material-dialog");
         backdrop.Clickable(DismissFromBackdrop);
         _overlay.OnControlKeyDown(e =>

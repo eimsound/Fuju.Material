@@ -11,6 +11,7 @@ internal sealed class MaterialModalSheetLayout : Layout
     private readonly float _maxWidth;
     private readonly WindowHost _host;
     private readonly MaterialBottomSheetState _state;
+    private readonly MaterialSafeDrawing _insets;
 
     /// <summary>How opaque the scrim is, from zero to one, before <see cref="MaterialColors.ScrimOpacity"/> scales it.</summary>
     public readonly Animated<float> ScrimAlpha;
@@ -28,6 +29,7 @@ internal sealed class MaterialModalSheetLayout : Layout
         _maxWidth = maxWidth;
         _host = host;
         _state = state;
+        _insets = new MaterialSafeDrawing(this, InvalidateLayout);
         ScrimAlpha = Animated.Create(0, host.Clock);
         if (rightToLeft is { } rtl)
             this.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
@@ -37,6 +39,12 @@ internal sealed class MaterialModalSheetLayout : Layout
         Binding<float>.Start(this, () => _state.Visible,
             static (node, _) => ((MaterialModalSheetLayout)node).InvalidateLayout());
     }
+
+    /// <inheritdoc/>
+    protected override void OnMount() => _insets.Mount();
+
+    /// <inheritdoc/>
+    protected override void OnUnmount() => _insets.Unmount();
 
     /// <summary>Puts the scrim and the sheet under the overlay.</summary>
     public void SetChildren(Node scrim, Node panel)
@@ -87,8 +95,10 @@ internal sealed class MaterialModalSheetLayout : Layout
         if (_edge == SheetEdge.Bottom)
         {
             // Source: BottomSheet.kt, BottomSheetImpl: the sheet is as tall as its content up to the height it is given,
-            // which for ModalBottomSheet is the window's.
-            Size panel = children[1].Measure(new Constraints(panelWidth, panelWidth, 0, size.Height));
+            // which for ModalBottomSheet is the window's. Ours: the reference lets a full sheet reach the top edge and pads
+            // its content by the part of the status bar it covers; here the sheet stops under the status bar.
+            float tallest = Math.Max(0, size.Height - _insets.Edges.Top);
+            Size panel = children[1].Measure(new Constraints(panelWidth, panelWidth, 0, tallest));
             // Source: BottomSheet.kt, draggableAnchors and calculatePartiallyExpandedOffset with
             // isBottomSheetPartiallyExpandedDeterministicEnabled (true by default): Hidden at the full height,
             // PartiallyExpanded showing min(fullHeight / 2, sheetHeight), Expanded showing the whole sheet.

@@ -76,7 +76,9 @@ public static class MaterialDatePickerDialog
         // Ours: a Fuju window does not dim like a platform dialog, so the overlay draws the Scrim role at ScrimOpacity
         // behind the surface, as the package's other dialogs do.
         Node backdrop = Stack().Cell(0, 0).AlignSelf(Align.Stretch).Background(MaterialColors.Scrim).Opacity(MaterialColors.ScrimOpacity).TestId("date-dialog-backdrop");
-        Node overlay = Grid([Star], [Star], backdrop, surface.Cell(0, 0).AlignSelf(Align.Center))
+        // Ours: the surface keeps clear of the window's bars and keyboard, as the package's other dialogs do.
+        Node overlay = Grid([Star], [Star], backdrop,
+                new MaterialSafeDrawingBox(surface, fill: false).Cell(0, 0).AlignSelf(Align.Stretch))
             // Ours: desktop overlay close uses the 167 ms ContentDialog close window with an opacity/scale fade.
             .Style(() => new Style().Opacity(closing.Value ? 0 : 1).Scale(closing.Value ? .96f : 1)
                 .Transition(StyleProperties.Opacity, Motion.Milliseconds(167, MaterialMotion.StandardAccelerate)) // Ours: desktop exit is timed like Fuju ContentDialog's close.
