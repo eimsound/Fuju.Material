@@ -2,6 +2,7 @@ using System.Numerics;
 using Fuju.Accessibility;
 using Fuju.Animation;
 using Fuju.Graphics;
+using Fuju.Styling;
 using static Fuju.UI;
 
 namespace Fuju.Material;
@@ -35,14 +36,15 @@ public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
     private AppBarContent? _scrollHost;
     private float _lastScrollOffset, _contentOffset, _threshold;
 
-    internal MaterialFloatingToolbarNode(Func<bool> expanded, Action<bool> changed, Node strip, Node fab, bool vertical, bool vibrant)
-        : this(expanded, changed, strip, (_, _) => fab, vertical, vibrant)
+    internal MaterialFloatingToolbarNode(Func<bool> expanded, Action<bool> changed, Node strip, Node fab, bool vertical,
+        MaterialFloatingToolbarLook look)
+        : this(expanded, changed, strip, (_, _) => fab, vertical, look)
     {
     }
 
     /// <summary>Creates the node around a FAB built from the node's own tracked state and its request for a change.</summary>
     internal MaterialFloatingToolbarNode(Func<bool> expanded, Action<bool> changed, Node strip,
-        Func<Func<bool>, Action<bool>, Node> fab, bool vertical, bool vibrant, bool fabFirst = false,
+        Func<Func<bool>, Action<bool>, Node> fab, bool vertical, MaterialFloatingToolbarLook look, bool fabFirst = false,
         MaterialFloatingToolbarScrollBehavior? scrollBehavior = null)
     {
         _readExpanded = expanded;
@@ -57,9 +59,11 @@ public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
         bool initial = expanded();
         _expanded = new Signal<bool>(initial);
         _progress.SnapTo(new Vector4(initial ? 1 : 0, 0, 0, 0));
-        _surface = MaterialFloatingToolbar.Colours(new ToolbarSurface(strip, vertical), vibrant);
+        _surface = MaterialFloatingToolbar.Colours(new ToolbarSurface(strip, vertical, look.Padding), look);
         _surface.Progress = initial ? 1 : 0;
-        _surface.Style(() => _expanded.Value ? MaterialFloatingToolbar.ExpandedWithFab : MaterialFloatingToolbar.CollapsedWithFab);
+        Style expandedShadow = MaterialFloatingToolbar.ShadowStyle(look.ExpandedElevation);
+        Style collapsedShadow = MaterialFloatingToolbar.ShadowStyle(look.CollapsedElevation);
+        _surface.Style(() => _expanded.Value ? expandedShadow : collapsedShadow);
         Toggle = fab(() => _expanded.Value, SetExpanded);
         // Source: FloatingToolbar.kt, HorizontalFloatingToolbarWithFabLayout: the toolbar is the first measurable and the
         // FAB the second, so the FAB is drawn over the toolbar's end while it is larger than 56.
@@ -286,11 +290,13 @@ public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
     private sealed class ToolbarSurface : Layout
     {
         private readonly bool _vertical;
+        private readonly Insets _padding;
         private float _progress = 1;
 
-        public ToolbarSurface(Node strip, bool vertical)
+        public ToolbarSurface(Node strip, bool vertical, Insets padding)
         {
             _vertical = vertical;
+            _padding = padding;
             // Source: FloatingToolbar.kt, HorizontalFloatingToolbarWithFabLayout: the toolbar's Row has
             // `padding(toolbarContentPadding).horizontalScroll(rememberScrollState())` (verticalScroll in the vertical one).
             AddChild(ScrollView(strip, vertical ? ScrollAxes.Vertical : ScrollAxes.Horizontal).ScrollBars(false).Focusable(false));
@@ -313,30 +319,34 @@ public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
 
         protected override Size Arrange(LayoutChildren children, Constraints constraints)
         {
-            const float Padding = MaterialFloatingToolbar.ContentPadding * 2;
+            // Source: the toolbar's `padding(toolbarContentPadding)`, FloatingToolbarDefaults.ContentPadding by default.
+            float mainPadding = _vertical ? _padding.Top + _padding.Bottom : _padding.Start + _padding.End;
+            float crossPadding = _vertical ? _padding.Start + _padding.End : _padding.Top + _padding.Bottom;
             float maxMain = _vertical ? constraints.MaxHeight : constraints.MaxWidth;
             float maxCross = _vertical ? constraints.MaxWidth : constraints.MaxHeight;
             Size content = default;
             if (children.Count > 0)
             {
-                float main = MathF.Max(0, maxMain - Padding), across = MathF.Max(0, maxCross - Padding);
+                float main = MathF.Max(0, maxMain - mainPadding), across = MathF.Max(0, maxCross - crossPadding);
                 content = children[0].Measure(_vertical ? new Constraints(0, across, 0, main) : new Constraints(0, main, 0, across));
             }
 
             float contentMain = _vertical ? content.Height : content.Width;
             float contentCross = _vertical ? content.Width : content.Height;
-            FullLength = MathF.Min(contentMain + Padding, maxMain);
+            FullLength = MathF.Min(contentMain + mainPadding, maxMain);
             // Source: the same layout: `targetWidth = (maxToolbarPlaceableWidth * expandedProgress).toInt()` coerced to
             // no less than zero, and `minHeight = ContainerSize`.
             float length = Math.Clamp(FullLength * _progress, 0, FullLength);
-            float cross = MathF.Min(MathF.Max(MaterialFloatingToolbar.ContainerSize, contentCross + Padding), maxCross);
+            float cross = MathF.Min(MathF.Max(MaterialFloatingToolbar.ContainerSize, contentCross + crossPadding), maxCross);
             if (children.Count > 0)
             {
-                float at = MathF.Max(MaterialFloatingToolbar.ContentPadding, (cross - contentCross) / 2);
+                // The content is centred across the toolbar, within its padding on either side.
+                float before = _vertical ? _padding.Start : _padding.Top;
+                float at = MathF.Max(before, before + (cross - crossPadding - contentCross) / 2);
                 if (_vertical)
-                    children[0].Place(at, MaterialFloatingToolbar.ContentPadding);
+                    children[0].Place(at, _padding.Top);
                 else
-                    children[0].Place(MaterialFloatingToolbar.ContentPadding, at);
+                    children[0].Place(_padding.Start, at);
             }
 
             return _vertical ? new Size(cross, length) : new Size(length, cross);

@@ -32,8 +32,8 @@ public enum MaterialFloatingToolbarVerticalFabPosition : byte
 /// The horizontal and vertical, standard and vibrant forms follow androidx.compose.material3 1.5.0, FloatingToolbar.kt.
 /// A toolbar with a FAB is a <see cref="MaterialFloatingToolbarNode"/>. A toolbar without one hides its leading and
 /// trailing content while it is collapsed, and a <see cref="MaterialFloatingToolbarScrollBehavior"/> slides either kind
-/// off the edge of its parent as the content scrolls. Not offered: a toolbar's own colours, shape, content padding and
-/// shadow elevations.
+/// off the edge of its parent as the content scrolls. The forms that take <c>expanded</c> also take the toolbar's
+/// colours, content padding, corner and shadow elevations.
 /// </remarks>
 public static class MaterialFloatingToolbar
 {
@@ -64,13 +64,13 @@ public static class MaterialFloatingToolbar
     // Source: FloatingToolbar.kt, HorizontalFloatingToolbar with a FAB: `expandedShadowElevation =
     // ContainerExpandedElevationWithFab` (ElevationTokens.Level1) and `collapsedShadowElevation =
     // ContainerCollapsedElevationWithFab` (Level0), animated with FloatingToolbarDefaults.animationSpec (FastSpatial).
-    internal static readonly Style ExpandedWithFab = MaterialStyle.Freeze(new Style().Shadow(Level1)
-        .Transition(StyleProperties.Shadow, MaterialMotion.SpatialFast));
-    internal static readonly Style CollapsedWithFab = MaterialStyle.Freeze(new Style()
-        .Transition(StyleProperties.Shadow, MaterialMotion.SpatialFast));
+    // Without a FAB both are ContainerExpandedElevation and ContainerCollapsedElevation, Level0.
+    private const float ExpandedElevationWithFab = 1;
+    private static readonly Style Level1Shadow = ShadowStyleOf(Level1);
+    private static readonly Style NoShadow = ShadowStyleOf(default);
 
-    private static readonly Style StandardFabStyle = FabStyle(vibrant: false);
-    private static readonly Style VibrantFabStyle = FabStyle(vibrant: true);
+    private static readonly Style StandardFabStyle = FabStyle(MaterialFloatingToolbarColors.Standard);
+    private static readonly Style VibrantFabStyle = FabStyle(MaterialFloatingToolbarColors.Vibrant);
 
     /// <summary>A horizontal floating toolbar, at least 64 high.</summary>
     internal static Node Horizontal(params Node[] actions) => Create(actions, vertical: false, vibrant: false);
@@ -93,7 +93,8 @@ public static class MaterialFloatingToolbar
     /// The FAB FloatingToolbarDefaults.StandardFloatingActionButton and VibrantFloatingActionButton make for a toolbar:
     /// it fills the size the toolbar gives it, 56 beside an expanded toolbar and 80 beside a collapsed one.
     /// </summary>
-    internal static Node Fab(string name, Func<VectorPath> icon, Action onClick, bool vibrant)
+    internal static Node Fab(string name, Func<VectorPath> icon, Action onClick, bool vibrant,
+        MaterialFloatingToolbarColors? colors = null)
     {
         if (name is not null)
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -102,9 +103,11 @@ public static class MaterialFloatingToolbar
         // Source: FloatingActionButton.kt, FloatingActionButtonDefaults.shape: FabBaselineTokens.ContainerShape, CornerLarge.
         // The icon is the 24 dp one an Icon is by default.
         Node content = Stack(Icon(icon).Width(24).Height(24)).AlignItems(Align.Center);
-        return new MaterialRipple(vibrant ? MaterialColors.OnTertiaryContainer : MaterialColors.OnPrimaryContainer, MaterialCorners.Large)
+        MaterialFloatingToolbarColors roles = colors ?? (vibrant ? MaterialFloatingToolbarColors.Vibrant : MaterialFloatingToolbarColors.Standard);
+        Style style = colors is null ? vibrant ? VibrantFabStyle : StandardFabStyle : FabStyle(roles);
+        return new MaterialRipple(roles.FabContent, MaterialCorners.Large)
             .Wrap(content)
-            .Style(vibrant ? VibrantFabStyle : StandardFabStyle)
+            .Style(style)
             .Clickable(onClick).Role(SemanticRole.Button).AccessibleName(name).ClicksOnEnter();
     }
 
@@ -134,7 +137,7 @@ public static class MaterialFloatingToolbar
         // The icon follows the node's state, which is tracked whatever the caller's function reads.
         node = new MaterialFloatingToolbarNode(expanded, onExpandedChange, Strip(nodes, vertical),
             (isExpanded, setExpanded) => Fab(toggleName, () => isExpanded() ? closeIcon : openIcon, () => setExpanded(!isExpanded()), vibrant),
-            vertical, vibrant);
+            vertical, Look(vibrant, withFab: true));
         MaterialFloatingToolbarNode created = node;
         created.Toggle.Semantics(s => s.Expanded(created.IsExpanded));
         return node;
@@ -143,7 +146,8 @@ public static class MaterialFloatingToolbar
     private static MaterialFloatingToolbarNode WithFab(Node fab, Node[] actions, bool vertical, bool vibrant)
     {
         ArgumentNullException.ThrowIfNull(fab);
-        return new MaterialFloatingToolbarNode(static () => true, static _ => { }, Strip(actions, vertical), fab, vertical, vibrant);
+        return new MaterialFloatingToolbarNode(static () => true, static _ => { }, Strip(actions, vertical), fab, vertical,
+            Look(vibrant, withFab: true));
     }
 
     /// <summary>
@@ -152,13 +156,54 @@ public static class MaterialFloatingToolbar
     /// the FAB may sit before the toolbar.
     /// </summary>
     internal static MaterialFloatingToolbarNode CreateWithFab(Func<bool> expanded, Node fab, Node[] content, bool vertical,
-        bool fabFirst, bool vibrant, MaterialFloatingToolbarScrollBehavior? scrollBehavior, Action<bool>? onExpandedChange)
+        bool fabFirst, MaterialFloatingToolbarLook look, MaterialFloatingToolbarScrollBehavior? scrollBehavior,
+        Action<bool>? onExpandedChange)
     {
         ArgumentNullException.ThrowIfNull(expanded);
         ArgumentNullException.ThrowIfNull(fab);
         return new MaterialFloatingToolbarNode(expanded, onExpandedChange ?? (static _ => { }), Strip(content, vertical),
-            (_, _) => fab, vertical, vibrant, fabFirst, scrollBehavior);
+            (_, _) => fab, vertical, look, fabFirst, scrollBehavior);
     }
+
+    /// <summary>
+    /// The look of one toolbar: the caller's colours, padding, corner and shadow elevations, or the defaults for its form.
+    /// </summary>
+    /// <remarks>Source: FloatingToolbar.kt, the defaults of HorizontalFloatingToolbar and VerticalFloatingToolbar:
+    /// standardFloatingToolbarColors (vibrantFloatingToolbarColors for the vibrant form), ContentPadding, ContainerShape
+    /// and the expanded and collapsed elevations, Level1 and Level0 beside a FAB and Level0 without one.</remarks>
+    internal static MaterialFloatingToolbarLook Look(bool vibrant, bool withFab, MaterialFloatingToolbarColors? colors = null,
+        Insets? contentPadding = null, MetricToken? cornerRadius = null, float? expandedShadowElevation = null,
+        float? collapsedShadowElevation = null)
+    {
+        Insets padding = contentPadding ?? new Insets(ContentPadding);
+        if (!IsDistance(padding.Start) || !IsDistance(padding.Top) || !IsDistance(padding.End) || !IsDistance(padding.Bottom))
+            throw new ArgumentOutOfRangeException(nameof(contentPadding));
+        float expandedElevation = expandedShadowElevation ?? (withFab ? ExpandedElevationWithFab : 0);
+        if (!IsDistance(expandedElevation))
+            throw new ArgumentOutOfRangeException(nameof(expandedShadowElevation));
+        float collapsedElevation = collapsedShadowElevation ?? 0;
+        if (!IsDistance(collapsedElevation))
+            throw new ArgumentOutOfRangeException(nameof(collapsedShadowElevation));
+        return new MaterialFloatingToolbarLook(
+            colors ?? (vibrant ? MaterialFloatingToolbarColors.Vibrant : MaterialFloatingToolbarColors.Standard),
+            padding, cornerRadius ?? MaterialCorners.Full, expandedElevation, collapsedElevation);
+
+        static bool IsDistance(float value) => float.IsFinite(value) && value >= 0;
+    }
+
+    /// <summary>The style that casts the shadow of <paramref name="elevation"/> and animates a change to it.</summary>
+    /// <remarks>Source: FloatingToolbar.kt, the layouts' <c>animateDpAsState(..., FloatingToolbarDefaults.animationSpec())</c>
+    /// and HorizontalFloatingToolbarWithFabLayout's shadow on the expanded progress, both FastSpatial.</remarks>
+    internal static Style ShadowStyle(float elevation) => elevation switch
+    {
+        0 => NoShadow,
+        ExpandedElevationWithFab => Level1Shadow,
+        _ => ShadowStyleOf(MaterialElevation.ShadowFor(elevation)),
+    };
+
+    private static Style ShadowStyleOf(Elevation shadow) => MaterialStyle.Freeze(
+        (shadow == default ? new Style() : new Style().Shadow(shadow))
+            .Transition(StyleProperties.Shadow, MaterialMotion.SpatialFast));
 
     /// <summary>
     /// Creates a toolbar without a FAB, as FloatingToolbar.kt's HorizontalFloatingToolbarLayout and
@@ -168,8 +213,9 @@ public static class MaterialFloatingToolbar
     internal static Node Create(Node[] content, bool vertical, bool vibrant, Func<bool>? expanded = null,
         Node[]? leadingContent = null, Node[]? trailingContent = null,
         MaterialFloatingToolbarScrollBehavior? scrollBehavior = null, Action<bool>? onExpandedChange = null,
-        string? accessibleName = null)
+        string? accessibleName = null, MaterialFloatingToolbarLook? look = null)
     {
+        MaterialFloatingToolbarLook paint = look ?? Look(vibrant, withFab: false);
         if (accessibleName is not null)
             ArgumentException.ThrowIfNullOrWhiteSpace(accessibleName);
         // Source: FloatingToolbar.kt, HorizontalFloatingToolbarLayout and VerticalFloatingToolbarLayout: a Row (Column)
@@ -190,11 +236,17 @@ public static class MaterialFloatingToolbar
             ? Column([.. slots]).AlignItems(Align.Center).Justify(Justify.Center)
             : Row([.. slots]).AlignItems(Align.Center).Justify(Justify.Center);
         // Source: the same layouts: `heightIn(min = ContainerSize)` (widthIn for the vertical one), the container colour
-        // behind the ContainerShape (CornerFull), `padding(contentPadding)`, and no shadow (ContainerExpandedElevation
-        // and ContainerCollapsedElevation are Level0).
-        Node surface = Colours(row, vibrant, accessibleName)
-            .Padding(ContentPadding)
+        // behind the shape (ContainerShape, CornerFull, by default), `padding(contentPadding)`, and the shadow of the
+        // expanded or collapsed elevation (both Level0 by default).
+        Node surface = Colours(row, paint, accessibleName)
+            .Padding(paint.Padding)
             .MinWidth(vertical ? ContainerSize : 0).MinHeight(vertical ? 0 : ContainerSize);
+        if (paint.ExpandedElevation > 0 || paint.CollapsedElevation > 0)
+        {
+            Style expandedShadow = ShadowStyle(paint.ExpandedElevation), collapsedShadow = ShadowStyle(paint.CollapsedElevation);
+            Func<bool> isExpanded = expanded ?? (static () => true);
+            surface.Style(() => isExpanded() ? expandedShadow : collapsedShadow);
+        }
         if (onExpandedChange is not null)
         {
             // Source: FloatingToolbar.kt, customToolbarActions: a custom accessibility action expands a collapsed
@@ -226,24 +278,24 @@ public static class MaterialFloatingToolbar
     // SurfaceContainer or PrimaryContainer, with contentColorFor each as the content colour.
     // Ours: Compose gives the toolbar no role and no name. A desktop screen reader is told it is a toolbar, named
     // "Toolbar" until the caller names it with AccessibleName.
-    internal static T Colours<T>(T surface, bool vibrant, string? accessibleName = null)
+    internal static T Colours<T>(T surface, MaterialFloatingToolbarLook look, string? accessibleName = null)
         where T : Node => surface
-        .Background(vibrant ? MaterialColors.PrimaryContainer : MaterialColors.SurfaceContainer)
-        .Foreground(vibrant ? MaterialColors.OnPrimaryContainer : MaterialColors.OnSurface)
-        .CornerRadius(MaterialCorners.Full).Clip()
+        .Background(look.Colors.ToolbarContainer)
+        .Foreground(look.Colors.ToolbarContent)
+        .CornerRadius(look.Corner).Clip()
         .Role(SemanticRole.Toolbar).DefaultName(() => accessibleName ?? MaterialText.Toolbar);
 
     // Source: FloatingToolbar.kt, FloatingToolbarDefaults.StandardFloatingActionButton and VibrantFloatingActionButton:
     // PrimaryContainer (TertiaryContainer when vibrant) with contentColorFor it, and
     // `FloatingActionButtonDefaults.elevation(defaultElevation = Level2, pressedElevation = Level2, focusedElevation =
     // Level2, hoveredElevation = Level3)`. internal/Elevation.kt gives the 120 ms incoming and 150 ms outgoing change.
-    private static Style FabStyle(bool vibrant)
+    private static Style FabStyle(MaterialFloatingToolbarColors colors)
     {
         var incoming = Motion.Milliseconds(120, MaterialMotion.Legacy); // Source: internal/Elevation.kt, DefaultIncomingSpec.
         var outgoing = Motion.Milliseconds(150, Easing.CubicBezier(0.40f, 0, 0.60f, 1)); // Source: internal/Elevation.kt, DefaultOutgoingSpec.
         return MaterialStyle.Freeze(new Style()
-            .Background(vibrant ? MaterialColors.TertiaryContainer : MaterialColors.PrimaryContainer)
-            .Foreground(vibrant ? MaterialColors.OnTertiaryContainer : MaterialColors.OnPrimaryContainer)
+            .Background(colors.FabContainer)
+            .Foreground(colors.FabContent)
             .CornerRadius(MaterialCorners.Large).Shadow(Level2)
             .Transition(StyleProperties.Shadow, outgoing)
             .Hover(s => s.Shadow(Level3).Transition(StyleProperties.Shadow, incoming))

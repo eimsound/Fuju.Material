@@ -84,6 +84,10 @@ when its actions need more room, keeping the keyboard and touch targets reachabl
 
 `MaterialFloatingToolbar` names the Compose with-FAB overloads `HorizontalWithFab` and `VerticalWithFab`; Compose does
 not define a separate docked toolbar form. The FAB sits beside the toolbar surface in those variants.
+The floating toolbars that take `expanded` also take `colors`, `contentPadding`, `cornerRadius` and the expanded and
+collapsed shadow elevations, as Compose's do. `FloatingToolbarFab` reads the FAB roles of the same colours. A corner role
+stands in for Compose's `Shape`. The `FloatingToolbar` whose FAB is its own toggle and the forms without `expanded` keep
+the defaults.
 
 ## Exposed dropdowns
 

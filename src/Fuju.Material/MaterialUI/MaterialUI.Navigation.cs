@@ -317,6 +317,11 @@ public static partial class MaterialUI
     /// <param name="scrollBehavior">What slides the toolbar off its parent's edge as content scrolls, or <see langword="null"/>.</param>
     /// <param name="onExpandedChange">Called with the state an assistive technology's expand or collapse action asks for, or <see langword="null"/> for no such actions.</param>
     /// <param name="accessibleName">The toolbar's name.</param>
+    /// <param name="colors">The toolbar's colour roles, or <see langword="null"/> for the standard or vibrant ones.</param>
+    /// <param name="contentPadding">The padding between the toolbar's edge and its content; 8 on every side by default.</param>
+    /// <param name="cornerRadius">The container's corner role; <see cref="MaterialCorners.Full"/> by default.</param>
+    /// <param name="expandedShadowElevation">The elevation, in logical pixels, of the shadow an expanded toolbar casts; 0 by default.</param>
+    /// <param name="collapsedShadowElevation">The elevation, in logical pixels, of the shadow a collapsed toolbar casts; 0 by default.</param>
     public static Node HorizontalFloatingToolbar(
         Func<bool> expanded,
         Node[] content,
@@ -325,17 +330,23 @@ public static partial class MaterialUI
         bool vibrant = false,
         MaterialFloatingToolbarScrollBehavior? scrollBehavior = null,
         Action<bool>? onExpandedChange = null,
-        string? accessibleName = null)
+        string? accessibleName = null,
+        MaterialFloatingToolbarColors? colors = null,
+        Insets? contentPadding = null,
+        MetricToken? cornerRadius = null,
+        float? expandedShadowElevation = null,
+        float? collapsedShadowElevation = null)
     {
         ArgumentNullException.ThrowIfNull(expanded);
         return MaterialFloatingToolbar.Create(content, vertical: false, vibrant, expanded, leadingContent, trailingContent,
-            scrollBehavior, onExpandedChange, accessibleName);
+            scrollBehavior, onExpandedChange, accessibleName, MaterialFloatingToolbar.Look(vibrant, withFab: false, colors,
+                contentPadding, cornerRadius, expandedShadowElevation, collapsedShadowElevation));
     }
 
     /// <summary>
     /// A vertical floating toolbar whose leading and trailing content show only while it is expanded:
     /// FloatingToolbar.kt's <c>VerticalFloatingToolbar(expanded, …, leadingContent, trailingContent, content)</c>.
-    /// The parameters are <see cref="HorizontalFloatingToolbar(Func{bool}, Node[], Node[], Node[], bool, MaterialFloatingToolbarScrollBehavior, Action{bool}, string)"/>'s.
+    /// The parameters are <see cref="HorizontalFloatingToolbar(Func{bool}, Node[], Node[], Node[], bool, MaterialFloatingToolbarScrollBehavior, Action{bool}, string, MaterialFloatingToolbarColors?, Insets?, MetricToken?, float?, float?)"/>'s.
     /// </summary>
     public static Node VerticalFloatingToolbar(
         Func<bool> expanded,
@@ -345,11 +356,17 @@ public static partial class MaterialUI
         bool vibrant = false,
         MaterialFloatingToolbarScrollBehavior? scrollBehavior = null,
         Action<bool>? onExpandedChange = null,
-        string? accessibleName = null)
+        string? accessibleName = null,
+        MaterialFloatingToolbarColors? colors = null,
+        Insets? contentPadding = null,
+        MetricToken? cornerRadius = null,
+        float? expandedShadowElevation = null,
+        float? collapsedShadowElevation = null)
     {
         ArgumentNullException.ThrowIfNull(expanded);
         return MaterialFloatingToolbar.Create(content, vertical: true, vibrant, expanded, leadingContent, trailingContent,
-            scrollBehavior, onExpandedChange, accessibleName);
+            scrollBehavior, onExpandedChange, accessibleName, MaterialFloatingToolbar.Look(vibrant, withFab: false, colors,
+                contentPadding, cornerRadius, expandedShadowElevation, collapsedShadowElevation));
     }
 
     /// <summary>
@@ -364,6 +381,11 @@ public static partial class MaterialUI
     /// <param name="vibrant">Whether the toolbar takes the vibrant colours, a primary container.</param>
     /// <param name="scrollBehavior">What slides the toolbar and its FAB off their parent's edge as content scrolls, or <see langword="null"/>.</param>
     /// <param name="onExpandedChange">Called with the state the toolbar asks for: from an assistive technology's action, or from a bound scroll host. <see langword="null"/> for a toolbar that asks for nothing.</param>
+    /// <param name="colors">The toolbar's colour roles, or <see langword="null"/> for the standard or vibrant ones.</param>
+    /// <param name="contentPadding">The padding between the toolbar's edge and its content; 8 on every side by default.</param>
+    /// <param name="cornerRadius">The container's corner role; <see cref="MaterialCorners.Full"/> by default.</param>
+    /// <param name="expandedShadowElevation">The elevation, in logical pixels, of the shadow an expanded toolbar casts; 1 by default.</param>
+    /// <param name="collapsedShadowElevation">The elevation, in logical pixels, of the shadow a collapsed toolbar casts; 0 by default.</param>
     public static MaterialFloatingToolbarNode HorizontalFloatingToolbarWithFab(
         Func<bool> expanded,
         Node fab,
@@ -371,18 +393,25 @@ public static partial class MaterialUI
         MaterialFloatingToolbarHorizontalFabPosition fabPosition = MaterialFloatingToolbarHorizontalFabPosition.End,
         bool vibrant = false,
         MaterialFloatingToolbarScrollBehavior? scrollBehavior = null,
-        Action<bool>? onExpandedChange = null)
+        Action<bool>? onExpandedChange = null,
+        MaterialFloatingToolbarColors? colors = null,
+        Insets? contentPadding = null,
+        MetricToken? cornerRadius = null,
+        float? expandedShadowElevation = null,
+        float? collapsedShadowElevation = null)
     {
         if (!Enum.IsDefined(fabPosition))
             throw new ArgumentOutOfRangeException(nameof(fabPosition));
         return MaterialFloatingToolbar.CreateWithFab(expanded, fab, content, vertical: false,
-            fabFirst: fabPosition == MaterialFloatingToolbarHorizontalFabPosition.Start, vibrant, scrollBehavior, onExpandedChange);
+            fabFirst: fabPosition == MaterialFloatingToolbarHorizontalFabPosition.Start,
+            MaterialFloatingToolbar.Look(vibrant, withFab: true, colors, contentPadding, cornerRadius, expandedShadowElevation,
+                collapsedShadowElevation), scrollBehavior, onExpandedChange);
     }
 
     /// <summary>
     /// A vertical floating toolbar with the caller's FAB above or below it:
     /// FloatingToolbar.kt's <c>VerticalFloatingToolbar(expanded, floatingActionButton, …)</c>. The parameters are
-    /// <see cref="HorizontalFloatingToolbarWithFab(Func{bool}, Node, Node[], MaterialFloatingToolbarHorizontalFabPosition, bool, MaterialFloatingToolbarScrollBehavior, Action{bool})"/>'s.
+    /// <see cref="HorizontalFloatingToolbarWithFab(Func{bool}, Node, Node[], MaterialFloatingToolbarHorizontalFabPosition, bool, MaterialFloatingToolbarScrollBehavior, Action{bool}, MaterialFloatingToolbarColors?, Insets?, MetricToken?, float?, float?)"/>'s.
     /// </summary>
     public static MaterialFloatingToolbarNode VerticalFloatingToolbarWithFab(
         Func<bool> expanded,
@@ -391,25 +420,39 @@ public static partial class MaterialUI
         MaterialFloatingToolbarVerticalFabPosition fabPosition = MaterialFloatingToolbarVerticalFabPosition.Bottom,
         bool vibrant = false,
         MaterialFloatingToolbarScrollBehavior? scrollBehavior = null,
-        Action<bool>? onExpandedChange = null)
+        Action<bool>? onExpandedChange = null,
+        MaterialFloatingToolbarColors? colors = null,
+        Insets? contentPadding = null,
+        MetricToken? cornerRadius = null,
+        float? expandedShadowElevation = null,
+        float? collapsedShadowElevation = null)
     {
         if (!Enum.IsDefined(fabPosition))
             throw new ArgumentOutOfRangeException(nameof(fabPosition));
         return MaterialFloatingToolbar.CreateWithFab(expanded, fab, content, vertical: true,
-            fabFirst: fabPosition == MaterialFloatingToolbarVerticalFabPosition.Top, vibrant, scrollBehavior, onExpandedChange);
+            fabFirst: fabPosition == MaterialFloatingToolbarVerticalFabPosition.Top,
+            MaterialFloatingToolbar.Look(vibrant, withFab: true, colors, contentPadding, cornerRadius, expandedShadowElevation,
+                collapsedShadowElevation), scrollBehavior, onExpandedChange);
     }
 
     /// <summary>
     /// The FAB of a standard floating toolbar: a primary container that fills the size the toolbar gives it, with a
     /// level 2 shadow that rises to level 3 under the pointer.
     /// </summary>
-    public static Node FloatingToolbarFab(string name, VectorPath icon, Action onClick)
+    /// <param name="name">The FAB's accessible name.</param>
+    /// <param name="icon">The FAB's icon.</param>
+    /// <param name="onClick">What a click does.</param>
+    /// <param name="colors">Colours whose FAB roles the FAB takes, or <see langword="null"/> for the standard ones.</param>
+    public static Node FloatingToolbarFab(string name, VectorPath icon, Action onClick, MaterialFloatingToolbarColors? colors = null)
     {
         ArgumentNullException.ThrowIfNull(icon);
-        return MaterialFloatingToolbar.Fab(name, () => icon, onClick, vibrant: false);
+        return MaterialFloatingToolbar.Fab(name, () => icon, onClick, vibrant: false, colors);
     }
 
     /// <summary>The FAB of a vibrant floating toolbar: as <see cref="FloatingToolbarFab"/>, in a tertiary container.</summary>
+    /// <param name="name">The FAB's accessible name.</param>
+    /// <param name="icon">The FAB's icon.</param>
+    /// <param name="onClick">What a click does.</param>
     public static Node VibrantFloatingToolbarFab(string name, VectorPath icon, Action onClick)
     {
         ArgumentNullException.ThrowIfNull(icon);
