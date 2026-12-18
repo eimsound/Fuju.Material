@@ -34,6 +34,9 @@ public sealed class MaterialScaffoldNode : Layout
     private Node? _fab;
     private Node? _snackbar;
     private MaterialFabPosition _fabPosition = MaterialFabPosition.End;
+    private MaterialSafeDrawing? _insets;
+    private Insets _topBarOwnPadding;
+    private Insets _bottomBarOwnPadding;
 
     internal MaterialScaffoldNode(Node content)
     {
@@ -88,18 +91,118 @@ public sealed class MaterialScaffoldNode : Layout
         return this;
     }
 
-    /// <summary>How much of the window the bars take from the content, after the last layout.</summary>
+    /// <summary>
+    /// How much of the window the bars take from the content, after the last layout. With
+    /// <see cref="WithWindowInsets"/>, a side without a bar reports the window's safe area there, so this is the
+    /// padding Scaffold.kt hands its content.
+    /// </summary>
     public Insets BarsPadding { get; private set; }
+
+    /// <summary>Whether the scaffold keeps its parts clear of the window's safe area; see
+    /// <see cref="WithWindowInsets"/>.</summary>
+    public bool KeepsClearOfWindowInsets => _insets is not null;
+
+    /// <summary>
+    /// Keeps the scaffold's parts clear of the window's safe area, for a scaffold that fills a window made with
+    /// <see cref="Window.EdgeToEdge"/>: the top bar and the bottom bar reach under the system bars with their content
+    /// padded clear of them, the content sits between them and clear of the sides, and the floating action button and
+    /// the snackbar stay above the bottom of the safe area.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Source: Scaffold.kt, <c>contentWindowInsets</c> (<c>ScaffoldDefaults.contentWindowInsets</c>, the system bars),
+    /// which the content gets on a side without a bar, and which places the button and the snackbar; and AppBar.kt and
+    /// NavigationBar.kt, whose bars pad themselves by the system bars at the top or at the bottom and at their sides.
+    /// </para>
+    /// <para>
+    /// Ours: the scaffold adds the window's insets to the padding each bar has of its own, so any bar, not only
+    /// Material's, reaches under the system bars with its background. A bar that keeps clear of the safe area itself
+    /// would be padded twice. An on-screen keyboard is left to the content, as the source's defaults leave it. A window
+    /// that is not edge to edge already lays the page out inside the safe area; leave this off there.
+    /// </para>
+    /// </remarks>
+    /// <param name="enabled">Whether the scaffold keeps clear of the window's insets.</param>
+    public MaterialScaffoldNode WithWindowInsets(bool enabled = true)
+    {
+        if (enabled == _insets is not null)
+            return this;
+        if (enabled)
+        {
+            _insets = new MaterialSafeDrawing(this, OnInsetsChanged, keyboard: false);
+            _topBarOwnPadding = _topBar?.ContentPadding ?? default;
+            _bottomBarOwnPadding = _bottomBar?.ContentPadding ?? default;
+            if (IsMounted)
+                _insets.Mount();
+        }
+        else
+        {
+            _insets!.Unmount();
+            _insets = null;
+        }
+
+        PadBars();
+        InvalidateOwnLayout();
+        return this;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnMount() => _insets?.Mount();
+
+    /// <inheritdoc/>
+    protected override void OnUnmount() => _insets?.Unmount();
+
+    private void OnInsetsChanged()
+    {
+        PadBars();
+        InvalidateOwnLayout();
+    }
+
+    /// <summary>Gives the bars their own padding and, while the scaffold keeps clear of the window's insets, the
+    /// insets on their sides of the window.</summary>
+    private void PadBars()
+    {
+        Edges edges = _insets?.Edges ?? default;
+        float start = _insets?.Start ?? 0;
+        float end = _insets?.End ?? 0;
+        if (_topBar is { } top)
+        {
+            Insets own = _topBarOwnPadding;
+            top.ContentPadding = new Insets(own.Start + start, own.Top + edges.Top, own.End + end, own.Bottom);
+        }
+
+        if (_bottomBar is { } bottom)
+        {
+            Insets own = _bottomBarOwnPadding;
+            bottom.ContentPadding = new Insets(own.Start + start, own.Top, own.End + end, own.Bottom + edges.Bottom);
+        }
+    }
 
     private MaterialScaffoldNode Slot(ref Node? slot, Node? value)
     {
         if (ReferenceEquals(slot, value))
             return this;
         if (slot is not null)
+        {
+            // A bar given back leaves with the padding it came with.
+            if (_insets is not null && ReferenceEquals(slot, _topBar))
+                slot.ContentPadding = _topBarOwnPadding;
+            else if (_insets is not null && ReferenceEquals(slot, _bottomBar))
+                slot.ContentPadding = _bottomBarOwnPadding;
             RemoveChildAt(IndexOfChild(slot));
+        }
+
         slot = value;
         if (value is not null)
+        {
+            if (_insets is not null && ReferenceEquals(value, _topBar))
+                _topBarOwnPadding = value.ContentPadding;
+            else if (_insets is not null && ReferenceEquals(value, _bottomBar))
+                _bottomBarOwnPadding = value.ContentPadding;
             InsertChild(IndexFor(value), value);
+        }
+
+        if (_insets is not null)
+            PadBars();
         InvalidateOwnLayout();
         return this;
     }
@@ -128,33 +231,40 @@ public sealed class MaterialScaffoldNode : Layout
             new Size(constraints.HasBoundedWidth ? constraints.MaxWidth : 0, constraints.HasBoundedHeight ? constraints.MaxHeight : 0));
         float width = window.Width;
         float height = window.Height;
-        var loose = new Constraints(0, width, 0, height);
+        // Source: Scaffold.kt, ScaffoldLayout: the window's insets, zero unless the scaffold keeps clear of them. The
+        // button and the snackbar respect only the bottom and the sides.
+        float start = _insets?.Start ?? 0;
+        float end = _insets?.End ?? 0;
+        float insetTop = _insets?.Edges.Top ?? 0;
+        float insetBottom = _insets?.Edges.Bottom ?? 0;
+        float across = MathF.Max(0, width - start - end);
+        var loose = new Constraints(0, across, 0, MathF.Max(0, height - insetBottom));
         // Each slot is measured once, at the size it is placed at: the bars as wide as the window, the content in the room
         // between them, and the FAB and the snackbar at their own sizes.
         var bar = new Constraints(width, width, 0, height);
 
-        float top = _topBar is { } topBar ? Measure(children, topBar, bar).Height : 0;
-        float bottom = _bottomBar is { } bottomBar ? Measure(children, bottomBar, bar).Height : 0;
+        float top = _topBar is { } topBar ? Measure(children, topBar, bar).Height : insetTop;
+        float bottom = _bottomBar is { } bottomBar ? Measure(children, bottomBar, bar).Height : insetBottom;
         Size fabSize = _fab is { } fabNode ? Measure(children, fabNode, loose) : default;
-        float snackbarCap = MathF.Min(MathF.Max(0, width - (2 * MaterialScaffold.SnackbarInset)), MaterialScaffold.SnackbarMaxWidth);
+        float snackbarCap = MathF.Min(MathF.Max(0, across - (2 * MaterialScaffold.SnackbarInset)), MaterialScaffold.SnackbarMaxWidth);
         Size snackbar = _snackbar is { } snackbarNode
             ? Measure(children, snackbarNode, new Constraints(0, snackbarCap, 0, height))
             : default;
-        _ = Measure(children, _content, Constraints.Tight(new Size(width, MathF.Max(0, height - top - bottom))));
+        _ = Measure(children, _content, Constraints.Tight(new Size(across, MathF.Max(0, height - top - bottom))));
 
-        BarsPadding = new Insets(0, top, 0, bottom);
+        BarsPadding = new Insets(start, top, end, bottom);
 
         // The FAB sits 16 dp from the window's edge and above the bottom bar; over it for EndOverlay. Positions are from the
         // start edge: the layout mirrors them in right-to-left.
         float fabLeft = _fabPosition switch
         {
-            MaterialFabPosition.Start => MaterialScaffold.FabSpacing,
-            MaterialFabPosition.Center => (width - fabSize.Width) / 2,
-            _ => width - MaterialScaffold.FabSpacing - fabSize.Width,
+            MaterialFabPosition.Start => MaterialScaffold.FabSpacing + start,
+            MaterialFabPosition.Center => (width - fabSize.Width + start - end) / 2,
+            _ => width - MaterialScaffold.FabSpacing - fabSize.Width - end,
         };
         float fabBottomOffset = fabSize.Height > 0
             ? (_fabPosition == MaterialFabPosition.EndOverlay || _bottomBar is null
-                ? fabSize.Height + MaterialScaffold.FabSpacing
+                ? fabSize.Height + MaterialScaffold.FabSpacing + insetBottom
                 : bottom + fabSize.Height + MaterialScaffold.FabSpacing)
             : 0;
         float fabTop = height - fabBottomOffset;
@@ -163,7 +273,7 @@ public sealed class MaterialScaffoldNode : Layout
         float snackbarBottom = snackbar.Height > 0
             ? MaterialScaffold.SnackbarInset + snackbar.Height + (fabSize.Height > 0 ? fabBottomOffset : bottom)
             : 0;
-        float snackbarLeft = (width - snackbar.Width) / 2;
+        float snackbarLeft = (width - snackbar.Width + start - end) / 2;
 
         for (int i = 0; i < children.Count; i++)
         {
@@ -178,7 +288,7 @@ public sealed class MaterialScaffoldNode : Layout
             else if (ReferenceEquals(node, _snackbar))
                 child.Place(snackbarLeft, height - snackbarBottom);
             else
-                child.Place(0, top);
+                child.Place(start, top);
         }
 
         return window;

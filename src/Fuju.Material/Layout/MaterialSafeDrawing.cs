@@ -15,6 +15,7 @@ internal sealed class MaterialSafeDrawing
 {
     private readonly Node _owner;
     private readonly Action _changed;
+    private readonly bool _keyboard;
     private Effect? _watch;
 
     /// <summary>The cleared edges, in the window's physical left, top, right and bottom.</summary>
@@ -22,10 +23,13 @@ internal sealed class MaterialSafeDrawing
 
     /// <param name="owner">The node whose window and direction are read.</param>
     /// <param name="changed">Lays the owner out again.</param>
-    internal MaterialSafeDrawing(Node owner, Action changed)
+    /// <param name="keyboard">Whether an on-screen keyboard is kept clear of too, or only the safe area, as Compose's
+    /// <c>WindowInsets.systemBars</c> has it.</param>
+    internal MaterialSafeDrawing(Node owner, Action changed, bool keyboard = true)
     {
         _owner = owner;
         _changed = changed;
+        _keyboard = keyboard;
     }
 
     /// <summary>The start edge in the owner's direction.</summary>
@@ -52,7 +56,7 @@ internal sealed class MaterialSafeDrawing
     private void Update(AppWindow window)
     {
         Edges safe = window.SafeAreaInsets.Resolve(window.Direction);
-        Edges keyboard = window.KeyboardInsets.Resolve(window.Direction);
+        Edges keyboard = _keyboard ? window.KeyboardInsets.Resolve(window.Direction) : default;
         var edges = new Edges(Math.Max(safe.Left, keyboard.Left), Math.Max(safe.Top, keyboard.Top),
             Math.Max(safe.Right, keyboard.Right), Math.Max(safe.Bottom, keyboard.Bottom));
         if (edges == Edges)

@@ -185,4 +185,60 @@ public sealed class MaterialScaffoldTests
         Pixel background = ui.Capture()[8, (int)Height / 2];
         Assert.AreEqual(new Pixel(0xFE, 0xF7, 0xFF, 0xFF), background, "the scaffold is a Background surface");
     }
+    [TestMethod]
+    public void AnEdgeToEdgeScaffoldKeepsItsPartsClearOfTheSafeAreaAndItsBarsReachUnderIt()
+    {
+        // The audit's window: 390 by 760, a bottom safe area of 40 and a status bar of 24.
+        Node content = Stack();
+        Node title = Text("Inbox");
+        Node top = MaterialUI.SmallAppBar(title);
+        Node bottom = MaterialUI.NavigationBar(() => 0, _ => { },
+            [MaterialNavigationEntry.Destination("Mail"), MaterialNavigationEntry.Destination("Chat")]).Padding(start: 4);
+        MaterialScaffoldNode scaffold = MaterialUI.Scaffold(content).WithTopBar(top).WithBottomBar(bottom)
+            .WithFab(Fab()).WithWindowInsets();
+        using UITest ui = UITest.Mount(new Window("Test", new Size(390, 760), () => scaffold) { EdgeToEdge = true });
+        ui.Window.SetSafeAreaInsets(new Edges(8, 24, 12, 40));
+        ui.RunUntilIdle();
+
+        Rect bar = UITest.BoundsOf(top);
+        Assert.AreEqual(0, bar.Y, .01f, "the top bar reaches under the status bar");
+        Assert.AreEqual(64 + 24, bar.Height, .01f, "and grows by it");
+        Assert.IsTrue(UITest.BoundsOf(title).Y >= 24, "its content is clear of the status bar");
+        Rect lower = UITest.BoundsOf(bottom);
+        Assert.AreEqual(760, lower.Bottom, .01f, "the bottom bar reaches the window's bottom");
+        Assert.AreEqual(80 + 40, lower.Height, .01f, "and grows by the safe area");
+        Rect item = UITest.BoundsOf(ui.FindByTestId("navigation-item-0"));
+        Assert.IsTrue(item.Bottom <= 720 + .01f, $"its content is above the safe area, at {item.Bottom}");
+        Assert.AreEqual(8 + 4, item.X, .01f, "and keeps its own padding inside the side's inset");
+
+        Rect fab = UITest.BoundsOf(scaffold.FloatingActionButton!);
+        Assert.AreEqual(760 - 120 - MaterialScaffold.FabSpacing, fab.Bottom, .01f, "the button is above the bar");
+        Assert.AreEqual(390 - 12 - MaterialScaffold.FabSpacing, fab.Right, .01f, "and clear of the end's inset");
+        Rect body = UITest.BoundsOf(content);
+        Assert.AreEqual(new Rect(8, 88, 390 - 20, 760 - 88 - 120), body);
+        Assert.AreEqual(new Insets(8, 88, 12, 120), scaffold.BarsPadding);
+
+        scaffold.WithBottomBar(null);
+        ui.RunUntilIdle();
+        Assert.AreEqual(new Insets(4, 0, 0, 0), bottom.ContentPadding, "a bar given back has its own padding again");
+        fab = UITest.BoundsOf(scaffold.FloatingActionButton!);
+        Assert.AreEqual(720 - MaterialScaffold.FabSpacing, fab.Bottom, .01f, "without a bar the button keeps clear of the safe area");
+        Assert.AreEqual(720, UITest.BoundsOf(content).Bottom, .01f, "and so does the content");
+
+        scaffold.WithWindowInsets(false);
+        ui.RunUntilIdle();
+        Assert.AreEqual(64, UITest.BoundsOf(top).Height, .01f, "left off, the bars are as they were");
+        Assert.AreEqual(760 - MaterialScaffold.FabSpacing, UITest.BoundsOf(scaffold.FloatingActionButton!).Bottom, .01f);
+    }
+
+    [TestMethod]
+    public void AScaffoldInAnOrdinaryWindowIsLaidOutInsideTheSafeAreaOnce()
+    {
+        MaterialScaffoldNode scaffold = MaterialUI.Scaffold(Stack()).WithFab(Fab());
+        using UITest ui = UITest.Mount(() => scaffold, new Size(390, 760));
+        ui.Window.SetSafeAreaInsets(new Edges(0, 24, 0, 40));
+        ui.RunUntilIdle();
+        Assert.AreEqual(720 - MaterialScaffold.FabSpacing, UITest.BoundsOf(scaffold.FloatingActionButton!).Bottom, .01f,
+            "the window keeps the page clear of the safe area; the scaffold adds nothing");
+    }
 }

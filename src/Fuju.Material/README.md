@@ -467,6 +467,14 @@ Pull to refresh shares a touch or pen drag with the list. Only the distance pull
 A mouse can pull when the scrollers under the press inside the box are at the top, or over content
 without a scroller. The wheel and list inertia never request a refresh.
 
+`Scaffold` lays its content out between its bars, where Compose places the content under the bars and hands it their
+heights as padding; `BarsPadding` reports the same padding. In a window made with `EdgeToEdge = true`, call
+`.WithWindowInsets()` on the scaffold that fills it. The top and bottom bars then reach under the system bars, with
+their content padded clear of them, and the content, the floating action button and the snackbar keep clear of the
+safe area. The scaffold adds the insets to a bar's own padding, so a bar that already keeps clear of the safe area is
+padded twice. An on-screen keyboard is left to the content, as with Compose's defaults. An ordinary window already lays
+the page out inside the safe area, so leave the option off there.
+
 `BottomSheetScaffold` places the page below its top bar and passes the sheet's peek height to the
 page as bottom padding. Its snackbar follows the top of a partially expanded sheet and sits at the
 bottom of the page when the sheet is open or hidden. With `sheetSwipeEnabled: false` the list
