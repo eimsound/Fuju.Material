@@ -207,6 +207,25 @@ public sealed class MaterialOverlayInsetsTests
     }
 
     [TestMethod]
+    public void ARightToLeftModalRailTakesItsStartInsetFromTheRight()
+    {
+        Node trigger = Stack(Text("Page"));
+        using UITest ui = UITest.Mount(() => trigger.Direction(LayoutDirection.RightToLeft), new Size(Width, Height));
+        ui.Host.Direction = LayoutDirection.RightToLeft;
+        MaterialUI.ModalNavigationRail(ui.Host, () => 0, _ => { },
+            [MaterialNavigationRailEntry.Destination("Home", Glyphs.Checkmark)]);
+        ui.RunAnimations();
+        Rect before = ui.FindByText("Home").BoundsInWindow;
+        ui.Window.SetSafeAreaInsets(new Edges(SafeStart, SafeTop, SafeStart + 10, SafeBottom));
+        ui.RunAnimations();
+        Rect after = ui.FindByText("Home").BoundsInWindow;
+        Rect panel = ui.FindByTestId("material-modal-navigation-rail-panel").BoundsInWindow;
+        Assert.AreEqual(before.Right - SafeStart - 10, after.Right, 0.01f, "the right inset is the start one");
+        Assert.AreEqual(Width, panel.Right, 0.01f, "the rail still reaches the window's right edge");
+        Assert.IsGreaterThanOrEqualTo(SafeTop - 0.01f, after.Y, "and its destinations keep clear of the status bar");
+    }
+
+    [TestMethod]
     public void AnExpandedModalWideRailsDestinationsKeepClearOfTheSystemBars()
     {
         var rail = new MaterialWideNavigationRailState(MaterialWideNavigationRailValue.Expanded);
