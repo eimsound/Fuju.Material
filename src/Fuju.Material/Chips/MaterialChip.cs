@@ -273,9 +273,10 @@ public static class MaterialChip
 
             if (children.Count < 4)
             {
-                // Without a remove action the body answers along the whole capsule.
-                children[2].Measure(Constraints.Tight(new Size(MathF.Max(TouchTargetSize, capsule.Width), size.Height)));
-                children[2].Place(x, 0);
+                // Without a remove action the body answers across the chip's whole box, the capsule and the target
+                // size around a narrow one.
+                children[2].Measure(Constraints.Tight(size));
+                children[2].Place(0, 0);
                 return size;
             }
 

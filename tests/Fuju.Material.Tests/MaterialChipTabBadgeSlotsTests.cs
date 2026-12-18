@@ -52,6 +52,21 @@ public sealed class MaterialChipTabBadgeSlotsTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ANarrowInputChipsTargetIsItsBox(bool rtl)
+    {
+        // A chip narrower than a touch target is centred in one, and the body's target is that box, not past it.
+        Node narrow = MaterialUI.InputChip("A", () => false, _ => { });
+        using var small = UITest.Mount(() => Column(narrow).AlignItems(Align.Start).Padding(16)
+            .Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight).Theme(MaterialTheme.Light), new Size(320, 120));
+        Rect box = UITest.BoundsOf(narrow), body = UITest.BoundsOf(narrow.Children[2]);
+        Assert.IsTrue(UITest.BoundsOf(narrow.Children[0]).Width < 48, "the capsule is narrower than a target");
+        Assert.AreEqual(box.X, body.X, .01f);
+        Assert.AreEqual(box.Width, body.Width, .01f, "the body's target is the chip's box");
+    }
+
+    [TestMethod]
     public void ATabRowTakesTheCallersIndicatorDividerAndColours()
     {
         var selected = new Signal<int>(1);
