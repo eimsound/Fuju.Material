@@ -455,11 +455,14 @@ public static class MaterialCarousel
         /// <summary>Takes a new number of items: the carousel keeps to the item it was on, or the last one.</summary>
         private void CountChanged(int count)
         {
-            if (count == _strip.Count)
+            int before = _strip.Count;
+            if (count == before)
             {
                 return;
             }
 
+            // The item under the carousel now, which _currentItem is only once the carousel has come to rest.
+            int shown = before > 0 && _laidOut ? _strip.ItemAt(CurrentOffset(), MaxOffset()) : _currentItem;
             _strip.SetCount(count);
             _state?.SetItemCount(this, count);
             if (count == 0)
@@ -471,7 +474,21 @@ public static class MaterialCarousel
                 return;
             }
 
-            _pendingItem ??= Math.Min(_currentItem, count - 1);
+            // Source: foundation lazy layouts keep their first visible item and its offset when the items change, and a
+            // pager's animateScrollToPage goes on. Ours: a carousel that does not snap keeps its offset, which the
+            // scroll view keeps within the new range; one that snaps keeps a scroll in progress while the items
+            // grow, and otherwise rests on the item it shows, or the last.
+            if (!Snaps || (count > before && (_moving || _settling || _animation is not null)))
+            {
+                InvalidateLayout();
+                return;
+            }
+
+            Finish(false);
+            _approach.Stop();
+            StopSettle();
+            _moving = false;
+            _pendingItem ??= Math.Min(shown, count - 1);
             InvalidateLayout();
         }
 

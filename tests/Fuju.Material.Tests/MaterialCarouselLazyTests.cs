@@ -266,4 +266,41 @@ public sealed class MaterialCarouselLazyTests
             "an item past the new count is gone, and the focus with it");
         Assert.IsTrue(ui.Host.FocusedNode is null or { IsMounted: true }, "the focus is not left on a removed item");
     }
+
+    // Source: foundation lazy layouts keep their scroll position, and a pager its animated scroll, when items are added.
+    [TestMethod]
+    public void MoreItemsKeepAFreeCarouselsPlaceAndAnAnimatedScroll()
+    {
+        Signal<int> count = new(12);
+        Node free = MaterialUI.UncontainedCarousel(() => count.Value, i => Item("u", i), 150, accessibleName: "Free")
+            .Width(400);
+        using (var ui = UITest.Mount(() => Column(free), new Size(500, 160)))
+        {
+            ScrollViewNode scroll = Scrolls(ui)[0];
+            ui.Scroll(scroll, 925, 0);
+            ui.AdvanceTime(TimeSpan.FromSeconds(1));
+            float at = scroll.ScrollOffset.X;
+            Assert.IsTrue(at > 400, $"the carousel was scrolled, to {at}");
+            count.Value = 24;
+            ui.RunUntilIdle();
+            Assert.AreEqual(at, scroll.ScrollOffset.X, .05f, "more items leave the carousel where it was");
+        }
+
+        Signal<int> heroCount = new(8);
+        MaterialCarouselState state = new();
+        Node hero = MaterialUI.HeroCarousel(() => heroCount.Value, i => Item("h", i), accessibleName: "Hero",
+            state: state).Width(400);
+        using (var ui = UITest.Mount(() => Column(hero), new Size(500, 160)))
+        {
+            ScrollViewNode scroll = Scrolls(ui)[0];
+            Task<bool> moved = state.AnimateScrollToItem(6);
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
+            Assert.IsTrue(scroll.ScrollOffset.X > 0, "the scroll is under way");
+            heroCount.Value = 16;
+            ui.RunUntilIdle();
+            ui.AdvanceTime(TimeSpan.FromSeconds(2));
+            Assert.IsTrue(moved.IsCompleted && moved.Result, "the scroll goes on to its item");
+            Assert.AreEqual(6, state.CurrentItem);
+        }
+    }
 }

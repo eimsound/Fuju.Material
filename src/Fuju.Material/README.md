@@ -553,8 +553,8 @@ settling spring starts at rest.
 
 A full modal bottom sheet stops under the status bar, where Compose's reaches the top edge and pads its content by
 the part of the bar it covers. `confirmHide` is Compose's `confirmValueChange` asked about `Hidden` alone: moving
-between the partially expanded and expanded stops cannot be refused, because a public callback here cannot take the
-sheet's value enum.
+between the partially expanded and expanded stops cannot be refused. A callback over the value would keep the
+formatting of enums in every Native AOT binary.
 
 Carousels follow a touch or pen drag until release. The position decides a slow release. A flick of
 at least 400 logical pixels per second advances one card with `SingleAdvance`. With `MultiBrowse`,
@@ -575,7 +575,8 @@ The builder runs when an item comes into view, in a scope that is disposed when 
 state belongs in the data. Only the items in view, one either side of them and the item holding the keyboard focus are
 built. The carousel is as tall as the items it has built, so give them one height. A change in the count builds the
 items in view again, because items are known only by their index; an item holding the keyboard focus is built again
-and keeps it, unless the new count leaves it out. The mixed-width form takes its nodes up front, as
+and takes it on its own cell, unless the new count leaves it out. A carousel that does not snap keeps its place when the
+count changes, and one that snaps keeps a scroll in progress when items are added. The mixed-width form takes its nodes up front, as
 does any carousel given an array. Compose's state takes the item count; here the carousel takes it, and the state
 reports it. A state starts on a whole item. `AnimateScrollToItem` returns false when a gesture, another scroll or the
 carousel's removal stops it first.
