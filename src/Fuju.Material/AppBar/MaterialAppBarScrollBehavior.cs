@@ -40,7 +40,7 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
     {
         Kind = kind;
         // Source: AppBar.kt, TopAppBarDefaults.snapAnimationSpec, DefaultEffects.
-        _motion = new AppBarMotion(this, MaterialMotion.EffectsDefault);
+        _motion = new AppBarMotion(this, MaterialMotionTokens.EffectsDefault);
     }
 
     /// <summary>The bar keeps its height; its container takes the scrolled colour while content is under it.</summary>
@@ -129,10 +129,10 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
 
     // Source: AppBar.kt, appBarDragModifier. A drag on the bar itself uses the same
     // height offset and release as scrolling the content.
-    internal void Drag(DragEventArgs e, AnimationClock? clock)
+    internal void Drag(DragEventArgs e, Node node)
     {
         if (e.Phase == DragPhase.Started)
-            _motion.Hold(clock);
+            _motion.Hold(node);
         if (e.Phase == DragPhase.Moved)
             _motion.MoveBy(e.Delta.Y);
         if (e.Phase is DragPhase.Ended or DragPhase.Cancelled)
@@ -168,7 +168,7 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
                 bar.Select(this);
             if (bar._active.Peek() != this || bar.IsPinned || available.Y == 0)
                 return default;
-            bar._motion.Hold(Scroller.WindowHost?.Clock);
+            bar._motion.Hold(Scroller);
             if (available.Y > 0 && bar.Kind == MaterialAppBarScrollKind.ExitUntilCollapsed)
                 return default;
             return bar._motion.MoveBy(available.Y) != 0 ? new Point(0, available.Y) : default;
@@ -184,7 +184,7 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
             // Ours: a wheel's remainder at the top expands the bar as a drag's does. A wheel has no lift,
             // so the bar then settles after the same pause as other wheel movement.
             return new Point(0, source == NestedScrollSource.Wheel
-                ? bar._motion.Follow(available.Y, Scroller.WindowHost?.Clock)
+                ? bar._motion.Follow(available.Y, Scroller)
                 : bar._motion.MoveBy(available.Y));
         }
 
@@ -212,7 +212,7 @@ public sealed class MaterialAppBarScrollBehavior : IAnimator
             Select(binding);
         if (IsPinned || _active.Peek() != binding)
             return;
-        _motion.Wheel(e, scroller.WindowHost?.Clock);
+        _motion.Wheel(e, scroller);
         // Ours: a wheel event arrives before the scroller moves. An exit-until-collapsed bar leaves an upward notch to
         // the content until the content is at its start; the part the content cannot take comes back to
         // ScrollBinding.OnPostScroll as a wheel remainder. DeltaY points towards the content's end, opposite a finger.

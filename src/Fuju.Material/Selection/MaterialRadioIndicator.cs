@@ -45,9 +45,9 @@ internal sealed class MaterialRadioIndicator : Layout
     private void Retarget(bool selected)
     {
         if ((_dotRadius.Target > 0) != selected)
-            _color.Restart(MaterialMotion.EffectsDefault);
+            _color.Restart(MaterialMotionTokens.EffectsDefault.At(this));
         float target = selected ? MaterialRadioButton.DotRadius : 0;
         if (_dotRadius.Target != target)
-            _ = _dotRadius.AnimateTo(target, MaterialMotion.SpatialFast);
+            _ = _dotRadius.AnimateTo(target, MaterialMotionTokens.SpatialFast.At(this));
     }
 }

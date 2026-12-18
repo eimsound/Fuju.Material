@@ -5,11 +5,13 @@ using System.Numerics;
 using Fuju.Animation;
 using Fuju.Input;
 using Fuju.Platform;
+using Fuju.Theming;
 
 namespace Fuju.Material;
 
 /// <summary>Motion shared by top bars, bottom bars and floating toolbars. Zero is shown, the limit is collapsed.</summary>
-internal sealed class AppBarMotion(IAnimator owner, Spring snap)
+/// <remarks>The snap takes the spring of <paramref name="snap"/> in the theme of the node the last input came through.</remarks>
+internal sealed class AppBarMotion(IAnimator owner, ThemeToken<Spring> snap)
 {
     // Ours: a wheel has no lift event. Wait for a pause and for the scroller to finish gliding.
     private static readonly TimeSpan WheelPause = TimeSpan.FromMilliseconds(100);
@@ -17,6 +19,7 @@ internal sealed class AppBarMotion(IAnimator owner, Spring snap)
     private readonly Signal<float> _offset = new(0);
     private readonly Signal<float> _limit = new(0);
     private AnimationClock? _clock;
+    private Node? _node;
     private Track _track;
     private Animation _animation;
     private TimeSpan? _lastScroll;
@@ -35,8 +38,11 @@ internal sealed class AppBarMotion(IAnimator owner, Spring snap)
     internal float WheelTarget => _track.IsActive && _animation == Animation.Wheel ? _track.Target.X : Offset;
     internal bool Held { get; private set; }
 
-    private void UseClock(AnimationClock? clock)
+    private void UseClock(Node? node)
     {
+        AnimationClock? clock = node?.WindowHost?.Clock;
+        if (clock is not null)
+            _node = node;
         if (clock is null || ReferenceEquals(clock, _clock))
             return;
         _clock?.Remove(owner);
@@ -44,9 +50,9 @@ internal sealed class AppBarMotion(IAnimator owner, Spring snap)
         _clock = clock;
     }
 
-    internal void Hold(AnimationClock? clock)
+    internal void Hold(Node? node)
     {
-        UseClock(clock);
+        UseClock(node);
         _track.Stop();
         Held = true;
     }
@@ -76,9 +82,9 @@ internal sealed class AppBarMotion(IAnimator owner, Spring snap)
         Settle(0);
     }
 
-    internal void Wheel(ScrollEventArgs e, AnimationClock? clock)
+    internal void Wheel(ScrollEventArgs e, Node? node)
     {
-        UseClock(clock);
+        UseClock(node);
         if (e.Phase is ScrollPhase.MayBegin or ScrollPhase.Began or ScrollPhase.Changed && !e.IsMomentum)
             _trackpad = true;
         else if (e.Phase is ScrollPhase.Ended or ScrollPhase.Cancelled)
@@ -103,9 +109,9 @@ internal sealed class AppBarMotion(IAnimator owner, Spring snap)
         ScheduleSettle();
     }
 
-    internal float Follow(float delta, AnimationClock? clock)
+    internal float Follow(float delta, Node? node)
     {
-        UseClock(clock);
+        UseClock(node);
         _track.Stop();
         float moved = MoveBy(delta);
         ScheduleSettle();
@@ -159,7 +165,7 @@ internal sealed class AppBarMotion(IAnimator owner, Spring snap)
     private void StartSnap()
     {
         _animation = Animation.Snap;
-        _track.StartSpring(At(Offset), At(SnapTarget(Offset)), snap);
+        _track.StartSpring(At(Offset), At(SnapTarget(Offset)), snap.At(_node));
     }
 
     internal bool Tick(TimeSpan now, bool reduceMotion, Scroller? scroller)

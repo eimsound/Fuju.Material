@@ -367,8 +367,8 @@ public static class MaterialFab
             }
             else
             {
-                _ = _widthProgress!.AnimateTo(target, MaterialMotion.SpatialFast);
-                _ = _labelAlpha!.AnimateTo(target, MaterialMotion.EffectsFast);
+                _ = _widthProgress!.AnimateTo(target, MaterialMotionTokens.SpatialFast.At(this));
+                _ = _labelAlpha!.AnimateTo(target, MaterialMotionTokens.EffectsFast.At(this));
             }
             InvalidateLayout();
         }

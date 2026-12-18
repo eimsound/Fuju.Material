@@ -141,7 +141,7 @@ internal sealed class MaterialTimePickerDial : Layout, IAnimator
         // Source: TimePicker.kt, ClockFace: ClockDialModifier(..., MotionSchemeKeyTokens.DefaultSpatial.value()).
         // Ours: the hand's length takes the same spring when the hour crosses between the rings, where selectorPos changes it
         // at once.
-        _hand.StartSpring(_hand.Value, new Vector4(target, radius, 0, 0), MaterialMotion.SpatialDefault);
+        _hand.StartSpring(_hand.Value, new Vector4(target, radius, 0, 0), MaterialMotionTokens.SpatialDefault.At(this));
         Register();
     }
 

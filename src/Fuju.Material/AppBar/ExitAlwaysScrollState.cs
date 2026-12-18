@@ -1,6 +1,7 @@
 using System.Numerics;
 using Fuju.Animation;
 using Fuju.Input;
+using Fuju.Theming;
 
 namespace Fuju.Material;
 
@@ -15,7 +16,7 @@ internal sealed class ExitAlwaysScrollState : IAnimator
     private readonly AppBarMotion _motion;
     private float _lastContent;
 
-    internal ExitAlwaysScrollState(Spring snap) => _motion = new AppBarMotion(this, snap);
+    internal ExitAlwaysScrollState(ThemeToken<Spring> snap) => _motion = new AppBarMotion(this, snap);
 
     /// <summary>Reads the limit before the offset moves, for a toolbar whose limit depends on its placement.</summary>
     internal Func<float>? LimitSource { get; set; }
@@ -47,7 +48,7 @@ internal sealed class ExitAlwaysScrollState : IAnimator
         _bound.Value = binding;
         _lastContent = scroller.ScrollOffset.Y;
         scroller.NestedScroll(binding);
-        scroller.OnScroll(e => _motion.Wheel(e, scroller.WindowHost?.Clock), first: true);
+        scroller.OnScroll(e => _motion.Wheel(e, scroller), first: true);
         // Ours: follow the bound viewport once for all inputs, including the delayed layout
         // of a virtual list, keys, the scrollbar and scrolls the application requests.
         Binding<Vector2>.Start(scroller, () => new Vector2(scroller.ScrollOffset.Y, scroller.MaxScrollOffset.Y),
@@ -65,7 +66,7 @@ internal sealed class ExitAlwaysScrollState : IAnimator
         if (delta == 0 || CanScroll?.Invoke() == false)
             return;
         RefreshLimit();
-        _motion.Follow(delta, Scroller?.WindowHost?.Clock);
+        _motion.Follow(delta, Scroller);
     }
 
     private sealed class ScrollBinding(Scroller scroller, ExitAlwaysScrollState owner) : AppBarContent(scroller)
@@ -76,7 +77,7 @@ internal sealed class ExitAlwaysScrollState : IAnimator
             if (available.Y != 0 && owner.CanScroll?.Invoke() != false)
             {
                 owner.RefreshLimit();
-                owner._motion.Hold(Scroller.WindowHost?.Clock);
+                owner._motion.Hold(Scroller);
             }
             return default;
         }
@@ -94,12 +95,12 @@ internal sealed class ExitAlwaysScrollState : IAnimator
         public override void OnCancel() => owner._motion.Release(0);
     }
 
-    internal void Drag(DragEventArgs e, AnimationClock? clock, bool horizontal, bool reverse)
+    internal void Drag(DragEventArgs e, Node node, bool horizontal, bool reverse)
     {
         if (e.Phase == DragPhase.Started)
         {
             RefreshLimit();
-            _motion.Hold(clock);
+            _motion.Hold(node);
         }
         else if (e.Phase == DragPhase.Moved)
             _motion.MoveBy(Along(e.Delta));

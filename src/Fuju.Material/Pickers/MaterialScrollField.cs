@@ -53,10 +53,10 @@ public sealed class MaterialScrollFieldNode : Layout
     // Source: ScrollFieldDefaults.colors: outline for the options that are not selected, onSurface for the selected one, both
     // animated with MotionScheme.fastSpatialSpec; disabled, both are onSurface at DisabledAlpha.
     private static readonly Style UnselectedLabel = MaterialStyle.Freeze(new Style().Foreground(MaterialColors.Outline)
-        .Transition(StyleProperties.Foreground, MaterialMotion.SpatialFast)
+        .Transition(StyleProperties.Foreground, MaterialMotionTokens.SpatialFast)
         .Disabled(static s => s.Foreground(MaterialColors.OnSurface).Opacity(MaterialStateLayer.Disabled)));
     private static readonly Style SelectedLabel = MaterialStyle.Freeze(new Style().Foreground(MaterialColors.OnSurface)
-        .Transition(StyleProperties.Foreground, MaterialMotion.SpatialFast)
+        .Transition(StyleProperties.Foreground, MaterialMotionTokens.SpatialFast)
         .Disabled(static s => s.Foreground(MaterialColors.OnSurface).Opacity(MaterialStateLayer.Disabled)));
 
     // Source: ScrollFieldDefaults.colors and shape: a surfaceContainerLowest container with ShapeDefaults.Large corners. The
@@ -858,7 +858,7 @@ public sealed class MaterialScrollFieldNode : Layout
             {
                 _labelSelected[slot] = isSelected;
                 text.Style(isSelected ? SelectedLabel : UnselectedLabel);
-                _ = selection?.AnimateTo(isSelected ? 1 : 0, MaterialMotion.SpatialFast);
+                _ = selection?.AnimateTo(isSelected ? 1 : 0, MaterialMotionTokens.SpatialFast.At(this));
             }
 
             // Source: ScrollFieldDefaults.Item: the fraction is coerced to 0..1 before the styles are lerped, so the spring's

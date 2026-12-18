@@ -76,14 +76,14 @@ internal sealed class MaterialFloatingToolbarContent : Layout, IAnimator
             // Source: FloatingToolbar.kt, FloatingToolbarDefaults.horizontalEnterTransition and its three siblings:
             // expandHorizontally and shrinkHorizontally (expandVertically, shrinkVertically) with
             // FloatingToolbarDefaults.animationSpec, MotionSchemeKeyTokens.FastSpatial.
-            _reveal.StartSpring(_reveal.Value, new Vector4(reveal, 0, 0, 0), MaterialMotion.SpatialFast);
+            _reveal.StartSpring(_reveal.Value, new Vector4(reveal, 0, 0, 0), MaterialMotionTokens.SpatialFast.At(this));
         }
 
         if (_padding.Target.X != padding || _padding.Value.X != padding)
         {
             // Source: FloatingToolbar.kt, MinimumInteractiveBalancedPaddingNode.updateAnimation, with
             // `animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()`.
-            _padding.StartSpring(_padding.Value, new Vector4(padding, 0, 0, 0), MaterialMotion.EffectsDefault);
+            _padding.StartSpring(_padding.Value, new Vector4(padding, 0, 0, 0), MaterialMotionTokens.EffectsDefault.At(this));
         }
 
         Push(settled: false, keepAlignment: running);

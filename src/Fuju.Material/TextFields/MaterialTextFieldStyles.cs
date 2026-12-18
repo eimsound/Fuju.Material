@@ -13,7 +13,7 @@ namespace Fuju.Material;
 /// <remarks>
 /// Every colour is a <see cref="MaterialColors"/> role resolved when the node paints, so the baseline palette and a
 /// generated <see cref="MaterialColorScheme"/> both follow. Disabled content is the role at Compose's 0.38 opacity; the
-/// label's foreground changes on <see cref="MaterialMotion.EffectsFast"/>, as Compose's labelContentColor does. No role
+/// label's foreground changes on <see cref="MaterialMotionTokens.EffectsFast"/>, as Compose's labelContentColor does. No role
 /// changes on hover: Compose's <c>TextFieldColors</c> takes none.
 /// </remarks>
 internal static class MaterialTextFieldStyles
@@ -94,7 +94,7 @@ internal static class MaterialTextFieldStyles
             .Foreground(resting)
             .Focused(s => s.Foreground(focus))
             .Disabled(static s => s.Foreground(MaterialColors.OnSurface).Opacity(0.38f))
-            .Transition(StyleProperties.Foreground, MaterialMotion.EffectsFast);
+            .Transition(StyleProperties.Foreground, MaterialMotionTokens.EffectsFast);
     }
 
     private static Style TonalLabelStyle(bool floated, bool error)
@@ -106,7 +106,7 @@ internal static class MaterialTextFieldStyles
             .Hover(s => s.Foreground(color))
             .Focused(s => s.Foreground(color))
             .Disabled(static s => s.Foreground(MaterialColors.OnSurfaceVariant).Opacity(0.38f))
-            .Transition(StyleProperties.Foreground, MaterialMotion.EffectsFast);
+            .Transition(StyleProperties.Foreground, MaterialMotionTokens.EffectsFast);
     }
 
     private static Style SupportingStyle(ColorToken color, ColorToken disabled)

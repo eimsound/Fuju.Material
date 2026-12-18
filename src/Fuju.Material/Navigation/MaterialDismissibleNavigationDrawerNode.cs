@@ -134,7 +134,7 @@ public sealed class MaterialDismissibleNavigationDrawerNode : Layout
         else
             // Source: NavigationDrawer.kt, DismissibleNavigationDrawer: openMotion is MotionSchemeKeyTokens.DefaultSpatial
             // and closeMotion FastEffects.
-            _ = progress.AnimateTo(target, opening ? MaterialMotion.SpatialDefault : MaterialMotion.EffectsFast);
+            _ = progress.AnimateTo(target, opening ? MaterialMotionTokens.SpatialDefault.At(this) : MaterialMotionTokens.EffectsFast.At(this));
     }
 
     private void OnDrag(DragEventArgs e)

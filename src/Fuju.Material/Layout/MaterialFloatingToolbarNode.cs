@@ -177,7 +177,7 @@ public sealed class MaterialFloatingToolbarNode : Layout, IAnimator
         {
             ApplyReachability(expanded, closed: false);
             // Source: FloatingToolbar.kt, FloatingToolbarDefaults.animationSpec: MotionSchemeKeyTokens.FastSpatial.
-            _progress.StartSpring(_progress.Value, new Vector4(target, 0, 0, 0), MaterialMotion.SpatialFast);
+            _progress.StartSpring(_progress.Value, new Vector4(target, 0, 0, 0), MaterialMotionTokens.SpatialFast.At(this));
             _clock.Add(this);
         }
 

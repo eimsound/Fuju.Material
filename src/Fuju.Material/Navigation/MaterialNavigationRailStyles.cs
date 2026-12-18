@@ -70,5 +70,5 @@ public static class MaterialNavigationRailStyles
         : startIcon ? s_startLabel ??= LabelStyle(ExpandedActiveContent) : s_topLabel ??= LabelStyle(ActiveContent);
 
     private static Style LabelStyle(ColorToken color) => Freeze(new Style().Foreground(color)
-        .Transition(StyleProperties.Foreground, MaterialMotion.EffectsDefault));
+        .Transition(StyleProperties.Foreground, MaterialMotionTokens.EffectsDefault));
 }

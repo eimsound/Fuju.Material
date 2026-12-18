@@ -23,7 +23,7 @@ internal sealed class MaterialPullToRefreshArrow : Node
         // Source: CircularArrowProgressIndicator, targetAlpha, MinAlpha and MaxAlpha.
         this.Width(Side).Height(Side)
             .Opacity(() => state.DistanceFraction >= 1 ? 1f : .3f)
-            .Transition(StyleProperties.Opacity, MaterialMotion.EffectsDefault);
+            .Transition(StyleProperties.Opacity, MaterialMotionTokens.EffectsDefault);
         Binding<float>.Start(this, () => state.DistanceFraction, static (node, progress) =>
         {
             var arrow = (MaterialPullToRefreshArrow)node;

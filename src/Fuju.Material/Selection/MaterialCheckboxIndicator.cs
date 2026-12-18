@@ -85,7 +85,7 @@ internal sealed class MaterialCheckboxIndicator : Layout
         if (previous != value)
         {
             // Source: Checkbox.kt, colorAnimationSpecForState: the box leaves faster than it arrives.
-            Spring fade = value == false ? MaterialMotion.EffectsFast : MaterialMotion.EffectsDefault;
+            Spring fade = (value == false ? MaterialMotionTokens.EffectsFast : MaterialMotionTokens.EffectsDefault).At(this);
             _box.Restart(fade);
             _border.Restart(fade);
             _mark.Restart(fade);
@@ -107,13 +107,13 @@ internal sealed class MaterialCheckboxIndicator : Layout
         float progress = value == false ? 0 : 1;
         float shift = value is null ? 1 : 0;
         if (_progress.Target != progress)
-            _ = _progress.AnimateTo(progress, MaterialMotion.SpatialDefault);
+            _ = _progress.AnimateTo(progress, MaterialMotionTokens.SpatialDefault.At(this));
         // Source: Checkbox.kt, checkCenterGravitationShiftFraction: from unchecked the mark is already the check or
         // the line it is drawn as (snap()), and only between checked and indeterminate does one become the other.
         if (previous == false)
             _centerShift.SnapTo(shift);
         else if (_centerShift.Target != shift)
-            _ = _centerShift.AnimateTo(shift, MaterialMotion.SpatialDefault);
+            _ = _centerShift.AnimateTo(shift, MaterialMotionTokens.SpatialDefault.At(this));
     }
 
     private void FinishDelayedOff()

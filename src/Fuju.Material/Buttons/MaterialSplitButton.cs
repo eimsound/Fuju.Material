@@ -179,7 +179,7 @@ public static class MaterialSplitButton
             {
                 _trailingRadii.SnapTo(next);
             }
-            else _ = _trailingRadii.AnimateTo(next, MaterialMotion.EffectsDefault);
+            else _ = _trailingRadii.AnimateTo(next, MaterialMotionTokens.EffectsDefault.At(this));
         }
 
         private void Update(Node node, bool leading)
@@ -196,7 +196,7 @@ public static class MaterialSplitButton
             {
                 track.SnapTo(next);
             }
-            else _ = track.AnimateTo(next, MaterialMotion.EffectsDefault);
+            else _ = track.AnimateTo(next, MaterialMotionTokens.EffectsDefault.At(this));
         }
 
         private CornerRadii ReadShape(Node node, bool leading)

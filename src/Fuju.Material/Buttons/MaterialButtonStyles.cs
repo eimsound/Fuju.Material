@@ -136,16 +136,16 @@ public static class MaterialButtonStyles
             if (toggle && isChecked)
             {
                 style.Border(0, Color.Transparent)
-                    .Transition(StyleProperties.BorderWidths, MaterialMotion.SpatialFast)
-                    .Transition(StyleProperties.BorderColor, MaterialMotion.EffectsDefault);
+                    .Transition(StyleProperties.BorderWidths, MaterialMotionTokens.SpatialFast)
+                    .Transition(StyleProperties.BorderColor, MaterialMotionTokens.EffectsDefault);
             }
             else
             {
                 style.Border(metrics.OutlineWidth, MaterialColors.OutlineVariant);
                 if (toggle)
                 {
-                    style.Transition(StyleProperties.BorderWidths, MaterialMotion.SpatialFast)
-                        .Transition(StyleProperties.BorderColor, MaterialMotion.EffectsDefault);
+                    style.Transition(StyleProperties.BorderWidths, MaterialMotionTokens.SpatialFast)
+                        .Transition(StyleProperties.BorderColor, MaterialMotionTokens.EffectsDefault);
                 }
             }
         }

@@ -370,8 +370,8 @@ internal static class MaterialTooltipBox
             {
                 // Source: Tooltip.kt, Modifier.animateTooltip: the scale runs between 0.8 and 1 on
                 // MotionSchemeKeyTokens.FastSpatial, the alpha between 0 and 1 on FastEffects.
-                await Task.WhenAll(_opacity.AnimateTo(requested ? 1 : 0, MaterialMotion.EffectsFast),
-                    _scale.AnimateTo(requested ? 1 : InitialScale, MaterialMotion.SpatialFast));
+                await Task.WhenAll(_opacity.AnimateTo(requested ? 1 : 0, MaterialMotionTokens.EffectsFast.At(this)),
+                    _scale.AnimateTo(requested ? 1 : InitialScale, MaterialMotionTokens.SpatialFast.At(this)));
             }
             if (generation != _generation || _state.Requested.Value)
             {

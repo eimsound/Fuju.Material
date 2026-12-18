@@ -8,7 +8,8 @@ namespace Fuju.Material;
 
 /// <summary>
 /// The Material 3 Expressive motion values: the spatial and effects springs, the duration tokens and the easing
-/// curves, ready for <c>Animated&lt;T&gt;.AnimateTo</c>, <c>Transition</c> and a control's own motion.
+/// curves, ready for <c>Animated&lt;T&gt;.AnimateTo</c>, <c>Transition</c> and a control's own motion. The controls read
+/// the springs through <see cref="MaterialMotionTokens"/>, so that a theme's motion scheme reaches them.
 /// </summary>
 /// <remarks>
 /// <para>

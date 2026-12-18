@@ -18,6 +18,7 @@ internal sealed class MaterialNavigationRailMotion(bool expanded, bool modal)
     private readonly Signal<bool> _expanded = new(expanded);
     private Animated<float>? _width;
     private Animated<float>? _items;
+    private Node? _node;
 
     /// <summary>Whether the rail is heading for its expanded form; tracked.</summary>
     public bool Expanded => _expanded.Value;
@@ -45,9 +46,11 @@ internal sealed class MaterialNavigationRailMotion(bool expanded, bool modal)
         }
     }
 
-    /// <summary>Starts the values on a window's clock.</summary>
-    public void Attach(AnimationClock? clock)
+    /// <summary>Starts the values on the clock of the rail's window; the springs come from the rail's theme.</summary>
+    public void Attach(Node rail)
     {
+        _node = rail;
+        AnimationClock? clock = rail.WindowHost?.Clock;
         float at = ExpandedNow ? 1 : 0;
         _width = Animated.Create(at, clock);
         _items = Animated.Create(at, clock);
@@ -80,7 +83,7 @@ internal sealed class MaterialNavigationRailMotion(bool expanded, bool modal)
             return true;
         }
 
-        _ = items.AnimateTo(target, MaterialMotion.SpatialDefault);
-        return await width.AnimateTo(target, modal ? MaterialMotion.SpatialFast : MaterialMotion.SpatialDefault);
+        _ = items.AnimateTo(target, MaterialMotionTokens.SpatialDefault.At(_node));
+        return await width.AnimateTo(target, (modal ? MaterialMotionTokens.SpatialFast : MaterialMotionTokens.SpatialDefault).At(_node));
     }
 }

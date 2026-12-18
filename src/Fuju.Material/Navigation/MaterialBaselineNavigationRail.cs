@@ -36,9 +36,9 @@ internal static class MaterialBaselineNavigationRail
     // MotionSchemeKeyTokens.DefaultEffects.
     private static Style Icon(bool selected) => selected
         ? s_selectedIcon ??= Freeze(new Style().Foreground(MaterialNavigationRailStyles.ExpandedActiveContent)
-            .Transition(StyleProperties.Foreground, MaterialMotion.EffectsDefault))
+            .Transition(StyleProperties.Foreground, MaterialMotionTokens.EffectsDefault))
         : s_icon ??= Freeze(new Style().Foreground(MaterialNavigationRailStyles.InactiveContent)
-            .Transition(StyleProperties.Foreground, MaterialMotion.EffectsDefault));
+            .Transition(StyleProperties.Foreground, MaterialMotionTokens.EffectsDefault));
 
     public static Node Create(Func<int> selectedIndex, Action<int> onSelected, MaterialNavigationRailEntry[] entries,
         Node? header, string? accessibleName)
@@ -143,8 +143,8 @@ internal static class MaterialBaselineNavigationRail
 
             // Source: NavigationRailItem: sizeAnimationProgress on MotionSchemeKeyTokens.FastSpatial and
             // alphaAnimationProgress on DefaultEffects.
-            _ = _size.AnimateTo(target, MaterialMotion.SpatialFast);
-            _ = _alpha.AnimateTo(target, MaterialMotion.EffectsDefault);
+            _ = _size.AnimateTo(target, MaterialMotionTokens.SpatialFast.At(this));
+            _ = _alpha.AnimateTo(target, MaterialMotionTokens.EffectsDefault.At(this));
         }
 
         protected override void OnMount()

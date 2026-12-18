@@ -109,9 +109,9 @@ internal sealed class MaterialTogglePill : Layout, IAnimator
         else
         {
             if (cornerMoves)
-                _corner.StartSpring(_corner.Value, new Vector4(cornerTarget, 0, 0, 0), MaterialMotion.SpatialFast);
+                _corner.StartSpring(_corner.Value, new Vector4(cornerTarget, 0, 0, 0), MaterialMotionTokens.SpatialFast.At(this));
             if (fillMoves)
-                _fill.StartSpring(_fill.Value, new Vector4(fillTarget, 0, 0, 0), MaterialMotion.EffectsDefault);
+                _fill.StartSpring(_fill.Value, new Vector4(fillTarget, 0, 0, 0), MaterialMotionTokens.EffectsDefault.At(this));
             _clock = clock;
             if (!clock.IsAnimating(this))
                 clock.Add(this);

@@ -34,8 +34,8 @@ internal sealed class MaterialMenuCheck : Layout
             return;
         }
 
-        _ = _width.AnimateTo(target, MaterialMotion.SpatialFast);
-        _ = _alpha.AnimateTo(target, MaterialMotion.EffectsFast);
+        _ = _width.AnimateTo(target, MaterialMotionTokens.SpatialFast.At(this));
+        _ = _alpha.AnimateTo(target, MaterialMotionTokens.EffectsFast.At(this));
     }
 
     protected override void OnUnmount()

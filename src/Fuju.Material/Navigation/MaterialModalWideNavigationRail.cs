@@ -145,7 +145,7 @@ internal sealed class MaterialModalWideNavigationRail
     private async Task Run(Animated<float> position, float target, int generation, bool expanded)
     {
         // Source: positionProgress: animateFloatAsState on MotionSchemeKeyTokens.DefaultEffects.
-        if (await position.AnimateTo(target, MaterialMotion.EffectsDefault))
+        if (await position.AnimateTo(target, MaterialMotionTokens.EffectsDefault.At((Node?)_overlay ?? _rail)))
             Arrived(generation, expanded);
     }
 
@@ -202,7 +202,7 @@ internal sealed class MaterialModalWideNavigationRail
             if (layer.ReducesMotion)
                 layer.ScrimAlpha.SnapTo(shown ? 1 : 0);
             else
-                _ = layer.ScrimAlpha.AnimateTo(shown ? 1 : 0, MaterialMotion.EffectsDefault);
+                _ = layer.ScrimAlpha.AnimateTo(shown ? 1 : 0, MaterialMotionTokens.EffectsDefault.At(layer));
         });
         _returnFocus = host.FocusedNode ?? host.LastFocused;
         _overlay = overlay;

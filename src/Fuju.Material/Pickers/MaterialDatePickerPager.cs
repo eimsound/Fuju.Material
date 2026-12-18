@@ -261,7 +261,7 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
             velocity >= MaterialFling.PagerVelocity ? (int)MathF.Ceiling(page) :
             velocity <= -MaterialFling.PagerVelocity ? (int)MathF.Floor(page) :
             (int)MathF.Floor(page + .5f);
-        AnimateTo(index, null, MaterialMotion.EffectsDefault);
+        AnimateTo(index, null, MaterialMotionTokens.EffectsDefault.At(this));
     }
 
     private void OnScroll(ScrollEventArgs e)
@@ -328,7 +328,7 @@ internal sealed class MaterialDatePickerPager : Layout, IAnimator
             if (MathF.Abs(offset - nearest * _pageWidth) >= .5f)
             {
                 // Source: DatePickerDefaults.rememberSnapFlingBehavior, snapAnimationSpec = MotionSchemeKeyTokens.DefaultEffects.
-                AnimateTo(nearest, null, MaterialMotion.EffectsDefault);
+                AnimateTo(nearest, null, MaterialMotionTokens.EffectsDefault.At(this));
             }
         }
         return false;

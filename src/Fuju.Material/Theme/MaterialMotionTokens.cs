@@ -35,6 +35,10 @@ public static class MaterialMotionTokens
     /// <summary>The slow effects spring: <c>MotionSchemeKeyTokens.SlowEffects</c>.</summary>
     public static readonly ThemeToken<Spring> EffectsSlow = new(MaterialMotion.EffectsSlow);
 
-    /// <summary>The spring a token has where a node is: in its subtree's theme, or for an overlay its origin's.</summary>
-    internal static Spring At(this ThemeToken<Spring> token, Node node) => node.EffectiveTheme.Get(token);
+    /// <summary>
+    /// The spring a token has where a node is: in its subtree's theme, or for an overlay its origin's. Without a node, the
+    /// light theme's, as a node outside a window has.
+    /// </summary>
+    internal static Spring At(this ThemeToken<Spring> token, Node? node) =>
+        (node?.EffectiveTheme ?? MaterialTheme.Light).Get(token);
 }

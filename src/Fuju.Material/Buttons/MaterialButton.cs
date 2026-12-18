@@ -1,4 +1,5 @@
 using Fuju.Accessibility;
+using Fuju.Theming;
 using Fuju.Animation;
 using Fuju.Input;
 using Fuju.Platform;
@@ -325,6 +326,7 @@ public static class MaterialButton
         };
 
         var target = new MaterialButtonTarget(shapeProvider);
+        morph.Owner = target;
         Node wrapped = ripple.Wrap(content, target);
         Node visual = toggle
             ? wrapped.Style(() =>
@@ -442,11 +444,15 @@ public static class MaterialButton
     /// <summary>The shape morph of one button: pressed, checked and rest radii on one animated value.</summary>
     private sealed class ButtonMorph(Animated<CornerRadii> radii, MaterialButtonMetrics metrics, MaterialButtonShape shape, bool toggle, bool isChecked)
     {
-        private readonly Spring _spring = toggle ? MaterialMotion.SpatialFast : MaterialMotion.EffectsDefault;
+        private readonly ThemeToken<Spring> _spring = toggle ? MaterialMotionTokens.SpatialFast : MaterialMotionTokens.EffectsDefault;
+
         private float _width = metrics.Height;
         private float _height = metrics.Height;
         private bool _pressed;
         private bool _checked = isChecked;
+
+        /// <summary>The node whose theme the springs come from.</summary>
+        public Node? Owner { get; set; }
 
         public void SetChecked(bool isCheckedNow)
         {
@@ -454,7 +460,7 @@ public static class MaterialButton
                 return;
             _checked = isCheckedNow;
             if (!_pressed)
-                radii.AnimateTo(Rest(_width, _height), _spring);
+                radii.AnimateTo(Rest(_width, _height), _spring.At(Owner));
         }
 
         public void Layout(Size size)
@@ -471,7 +477,7 @@ public static class MaterialButton
             if (_pressed)
                 return;
             _pressed = true;
-            radii.AnimateTo(new CornerRadii(metrics.PressedCorner), _spring);
+            radii.AnimateTo(new CornerRadii(metrics.PressedCorner), _spring.At(Owner));
         }
 
         public void Release()
@@ -479,7 +485,7 @@ public static class MaterialButton
             if (!_pressed)
                 return;
             _pressed = false;
-            radii.AnimateTo(Rest(_width, _height), _spring);
+            radii.AnimateTo(Rest(_width, _height), _spring.At(Owner));
         }
 
         private CornerRadii Rest(float width, float height)

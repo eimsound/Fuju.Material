@@ -563,7 +563,8 @@ public static partial class MaterialUI
 
     /// <summary>
     /// Shows and hides a floating button with separate scale and opacity springs. Its slot keeps its measured size
-    /// while the button fades and takes no space once hidden. Alignment selects the point it scales towards.
+    /// while the button fades and takes no space once hidden. Alignment selects the point it scales towards. Without
+    /// springs of its own it takes the fast spatial and fast effects springs of its theme's motion scheme.
     /// </summary>
     public static Node AnimatedFab(
         Node fab,
@@ -574,7 +575,7 @@ public static partial class MaterialUI
         Spring? scaleSpring = null,
         Spring? alphaSpring = null) =>
         new MaterialAnimatedFab(fab, visible, horizontalAlignment, verticalAlignment, targetScale,
-            scaleSpring ?? MaterialMotion.SpatialFast, alphaSpring ?? MaterialMotion.EffectsFast);
+            scaleSpring, alphaSpring);
 
     /// <summary>
     /// A floating toggle. The getter supplies the checked state. Activation requests a change through the callback.

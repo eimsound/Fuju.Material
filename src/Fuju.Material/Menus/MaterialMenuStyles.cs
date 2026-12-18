@@ -81,8 +81,8 @@ internal static class MaterialMenuStyles
         ColorToken selectedContainer = vibrant ? MaterialColors.Tertiary : MaterialColors.TertiaryContainer;
         style = new Style()
             // Source: Menu.kt DropdownMenuItemContent: the container on FastEffects, the shape on FastSpatial.
-            .Transition(StyleProperties.Background, MaterialMotion.EffectsFast)
-            .Transition(StyleProperties.CornerRadii, MaterialMotion.SpatialFast);
+            .Transition(StyleProperties.Background, MaterialMotionTokens.EffectsFast)
+            .Transition(StyleProperties.CornerRadii, MaterialMotionTokens.SpatialFast);
         Fill(style, selected ? selectedContainer : container);
         // Source: SelectableMenuItemColors.containerColor: a disabled item takes disabledContainerColor, the menu's own
         // container, whether it is selected or not.
@@ -110,7 +110,7 @@ internal static class MaterialMenuStyles
         .CornerRadius(MaterialCorners.Large)
         .Elevation(MaterialElevation.Level2Popup)
         // Source: Menu.kt DropdownMenuGroup, morphSpec = FastSpatial.
-        .Transition(StyleProperties.CornerRadii, MaterialMotion.SpatialFast)
+        .Transition(StyleProperties.CornerRadii, MaterialMotionTokens.SpatialFast)
         // The hover layer changes nothing: it has the core track the pointer over the group, which the group's shape follows.
         .Hover(static s => s.Opacity(1)));
 

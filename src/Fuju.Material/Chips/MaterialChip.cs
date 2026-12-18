@@ -137,6 +137,8 @@ public static class MaterialChip
         Func<bool>? leadingShown = leadingIcon is not null && leadingIconWhenSelected ? isSelected : null;
         ChipContent content = Content(label, leadingIcon, trailingIcon, kind, elevated, isSelected, leadingShown);
         var target = new ChipTarget();
+        if (morph is not null)
+            morph.Owner = target;
         MaterialRipple ripple = new(MaterialChipStyles.Content(elevated, selected))
         {
             Shape = () => morph is null ? new CornerRadii(SmallRadius) : radii.Value,
@@ -212,6 +214,7 @@ public static class MaterialChip
         // Source: Clickable.kt, KeyEvent.isEnter: Enter toggles as Space does.
         body.Checkable(isSelected, onSelectedChange, keypad: false).ClicksOnEnter()
             .Role(SemanticRole.CheckBox).AccessibleName(label);
+        morph.Owner = body;
         new ChipPress(body, bodyVisual, bodyRipple, morph, position => new Point(
             position.X + body.Bounds.X - bodyVisual.Bounds.X,
             position.Y + body.Bounds.Y - bodyVisual.Bounds.Y)).Attach();
@@ -438,8 +441,8 @@ public static class MaterialChip
                 var to = new Vector4(target, 0, 0, 0);
                 if (WindowHost is { IsShowing: true } host && !host.Clock.ReducesMotion)
                 {
-                    _reveal.StartSpring(_reveal.Value, to, MaterialMotion.SpatialFast);
-                    _fade.StartSpring(_fade.Value, to, MaterialMotion.EffectsDefault);
+                    _reveal.StartSpring(_reveal.Value, to, MaterialMotionTokens.SpatialFast.At(this));
+                    _fade.StartSpring(_fade.Value, to, MaterialMotionTokens.EffectsDefault.At(this));
                     _clock = host.Clock;
                     host.Clock.Add(this);
                 }
@@ -605,13 +608,16 @@ public static class MaterialChip
         private bool _selected = selected;
         private bool _pressed;
 
+        /// <summary>The node whose theme the springs come from.</summary>
+        public Node? Owner { get; set; }
+
         public void SetSelected(bool selectedNow)
         {
             if (selectedNow == _selected)
                 return;
             _selected = selectedNow;
             if (!_pressed)
-                radii.AnimateTo(Rest, MaterialMotion.SpatialFast);
+                radii.AnimateTo(Rest, MaterialMotionTokens.SpatialFast.At(Owner));
         }
 
         public void SetPressed(bool pressed)
@@ -619,7 +625,7 @@ public static class MaterialChip
             if (pressed == _pressed)
                 return;
             _pressed = pressed;
-            radii.AnimateTo(pressed ? Pressed : Rest, MaterialMotion.SpatialFast);
+            radii.AnimateTo(pressed ? Pressed : Rest, MaterialMotionTokens.SpatialFast.At(Owner));
         }
 
         private CornerRadii Rest => new(_selected ? FullRadius : MediumRadius);

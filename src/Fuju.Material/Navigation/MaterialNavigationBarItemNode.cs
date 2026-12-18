@@ -94,15 +94,15 @@ internal sealed class MaterialNavigationBarItemNode : Layout
         {
             // Source: NavigationBar.kt, NavigationBarItem: sizeAnimationProgress on MotionSchemeKeyTokens.FastSpatial and
             // alphaAnimationProgress on DefaultEffects.
-            _ = _size.AnimateTo(target, MaterialMotion.SpatialFast);
-            _ = _alpha.AnimateTo(target, MaterialMotion.EffectsDefault);
+            _ = _size.AnimateTo(target, MaterialMotionTokens.SpatialFast.At(this));
+            _ = _alpha.AnimateTo(target, MaterialMotionTokens.EffectsDefault.At(this));
         }
         else
         {
             // Source: NavigationItem.kt, animateIndicatorProgressAsState: one DefaultSpatial value is both the
             // indicator's width and, coerced to at least 0, its alpha.
-            _ = _size.AnimateTo(target, MaterialMotion.SpatialDefault);
-            _ = _alpha.AnimateTo(target, MaterialMotion.SpatialDefault);
+            _ = _size.AnimateTo(target, MaterialMotionTokens.SpatialDefault.At(this));
+            _ = _alpha.AnimateTo(target, MaterialMotionTokens.SpatialDefault.At(this));
         }
     }
 

@@ -191,8 +191,8 @@ internal sealed class MaterialDatePickerYearOverlay : Layout
                 _reveal.Fraction = MathF.Max(0, _size!.Value);
                 // Source: fadeIn(initialAlpha = 0.6f).
                 _fade!.SnapTo(MathF.Max(0.6f, _fade.Value));
-                _ = _size.AnimateTo(1, MaterialMotion.EffectsDefault);
-                _ = _fade.AnimateTo(1, MaterialMotion.EffectsDefault);
+                _ = _size.AnimateTo(1, MaterialMotionTokens.EffectsDefault.At(this));
+                _ = _fade.AnimateTo(1, MaterialMotionTokens.EffectsDefault.At(this));
             }
             else
             {
@@ -208,8 +208,8 @@ internal sealed class MaterialDatePickerYearOverlay : Layout
             _calendarCovered.Value = false;
             if (animate && _reveal is not null)
             {
-                _ = _size!.AnimateTo(0, MaterialMotion.EffectsDefault);
-                _ = _fade!.AnimateTo(0, MaterialMotion.EffectsFast);
+                _ = _size!.AnimateTo(0, MaterialMotionTokens.EffectsDefault.At(this));
+                _ = _fade!.AnimateTo(0, MaterialMotionTokens.EffectsFast.At(this));
             }
             else
             {

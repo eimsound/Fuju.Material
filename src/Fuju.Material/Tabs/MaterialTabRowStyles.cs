@@ -13,7 +13,7 @@ internal static class MaterialTabRowStyles
         // Ours: Tab.kt draws a disabled tab exactly as an enabled one. It is dimmed to StateTokens' disabled content
         // opacity here so that a tab that cannot be selected does not look as if it could.
         var style = new Style().Foreground(content)
-            .Transition(StyleProperties.Foreground, selected ? MaterialMotion.EffectsDefault : MaterialMotion.EffectsFast)
+            .Transition(StyleProperties.Foreground, selected ? MaterialMotionTokens.EffectsDefault : MaterialMotionTokens.EffectsFast)
             .Disabled(static s => s.Opacity(MaterialStateLayer.Disabled));
         style.Freeze();
         return style;

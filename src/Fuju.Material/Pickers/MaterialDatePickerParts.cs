@@ -170,9 +170,9 @@ internal sealed class MaterialDatePickerModeSwitcher : Layout
         _fadeIn!.SnapTo(0);
         _fadeOut!.SnapTo(1);
         _current.Opacity(0);
-        _ = _spatial.AnimateTo(1, MaterialMotion.SpatialDefault);
-        _ = _fadeIn.AnimateTo(1, _crossfade ? MaterialMotion.EffectsFast : MaterialMotion.EffectsDefault);
-        _ = _fadeOut.AnimateTo(0, MaterialMotion.EffectsFast);
+        _ = _spatial.AnimateTo(1, MaterialMotionTokens.SpatialDefault.At(this));
+        _ = _fadeIn.AnimateTo(1, _crossfade ? MaterialMotionTokens.EffectsFast.At(this) : MaterialMotionTokens.EffectsDefault.At(this));
+        _ = _fadeOut.AnimateTo(0, MaterialMotionTokens.EffectsFast.At(this));
         InvalidateLayout();
     }
 

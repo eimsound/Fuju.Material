@@ -21,7 +21,7 @@ namespace Fuju.Material;
 public sealed class MaterialBottomAppBarScrollBehavior
 {
     // Source: AppBar.kt, BottomAppBarDefaults.snapAnimationSpec: MotionSchemeKeyTokens.FastSpatial.
-    private readonly ExitAlwaysScrollState _state = new(MaterialMotion.SpatialFast);
+    private readonly ExitAlwaysScrollState _state = new(MaterialMotionTokens.SpatialFast);
 
     private MaterialBottomAppBarScrollBehavior(Func<bool>? canScroll) => _state.CanScroll = canScroll;
 
@@ -72,7 +72,7 @@ public sealed class MaterialBottomAppBarScrollBehavior
             Binding<float>.Start(this, () => state.Offset, static (node, _) => ((BarHost)node).InvalidateLayout());
             // Source: AppBar.kt, BottomAppBarLayout, appBarDragModifier: a vertical drag on the bar moves it,
             // `heightOffset -= delta`, and it settles when the drag stops.
-            this.Draggable(e => _state.Drag(e, WindowHost?.Clock, horizontal: false, reverse: true),
+            this.Draggable(e => _state.Drag(e, this, horizontal: false, reverse: true),
                 ExitAlwaysScrollState.DragThreshold, systemMultiple: 1, axis: Orientation.Vertical);
         }
 

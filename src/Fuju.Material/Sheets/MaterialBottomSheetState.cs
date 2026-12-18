@@ -1,4 +1,5 @@
 using Fuju.Animation;
+using Fuju.Theming;
 
 namespace Fuju.Material;
 
@@ -27,6 +28,7 @@ public sealed class MaterialBottomSheetState
     private Animated<float>? _travel;
     private bool _flung;
     private AnimationClock? _clock;
+    private Node? _node;
     private Action? _invalidate;
     private float _from;
     private bool _dragging;
@@ -116,7 +118,7 @@ public sealed class MaterialBottomSheetState
     /// <summary>Opens the sheet fully.</summary>
     // Source: SheetDefaults.kt, SheetState.expand: animateTo(Expanded, showMotionSpec); BottomSheet.kt: showMotion is
     // defaultSpatialSpec.
-    public void Expand() => AnimateTo(MaterialSheetValue.Expanded, MaterialMotion.SpatialDefault);
+    public void Expand() => AnimateTo(MaterialSheetValue.Expanded, MaterialMotionTokens.SpatialDefault);
 
     /// <summary>Moves the sheet to its partially expanded anchor.</summary>
     /// <exception cref="InvalidOperationException">The sheet skips <see cref="MaterialSheetValue.PartiallyExpanded"/>.</exception>
@@ -126,14 +128,14 @@ public sealed class MaterialBottomSheetState
     {
         if (_skipPartiallyExpanded)
             throw new InvalidOperationException("The sheet skips its partially expanded value.");
-        AnimateTo(MaterialSheetValue.PartiallyExpanded, MaterialMotion.EffectsFast);
+        AnimateTo(MaterialSheetValue.PartiallyExpanded, MaterialMotionTokens.EffectsFast);
     }
 
     /// <summary>Shows the sheet: at its partially expanded anchor when it has one, fully open otherwise.</summary>
     // Source: SheetDefaults.kt, SheetState.show.
     public void Show() => AnimateTo(
         HasPartiallyExpandedState ? MaterialSheetValue.PartiallyExpanded : MaterialSheetValue.Expanded,
-        MaterialMotion.SpatialDefault);
+        MaterialMotionTokens.SpatialDefault);
 
     /// <summary>Hides the sheet.</summary>
     /// <exception cref="InvalidOperationException">The sheet skips <see cref="MaterialSheetValue.Hidden"/>.</exception>
@@ -143,7 +145,7 @@ public sealed class MaterialBottomSheetState
         if (_skipHiddenState)
             throw new InvalidOperationException("The sheet skips its hidden value.");
         if (Confirms(MaterialSheetValue.Hidden))
-            AnimateTo(MaterialSheetValue.Hidden, MaterialMotion.EffectsFast);
+            AnimateTo(MaterialSheetValue.Hidden, MaterialMotionTokens.EffectsFast);
     }
 
     /// <summary>Raised when <see cref="CurrentValue"/> or <see cref="TargetValue"/> may have changed.</summary>
@@ -172,9 +174,13 @@ public sealed class MaterialBottomSheetState
         }
     }
 
-    /// <summary>Gives the state the clock its animations run on and the layout to invalidate when a drag moves it.</summary>
-    internal void Attach(AnimationClock? clock, Action invalidate)
+    /// <summary>
+    /// Gives the state the node whose theme its springs come from, the clock its animations run on and the layout to
+    /// invalidate when a drag moves it.
+    /// </summary>
+    internal void Attach(Node node, AnimationClock? clock, Action invalidate)
     {
+        _node = node;
         _clock = clock;
         _invalidate = invalidate;
         _travel?.Stop();
@@ -292,7 +298,7 @@ public sealed class MaterialBottomSheetState
         // estimate. Its last movement can still clear the positional threshold.
         TimeSpan now = timestamp ?? _clock?.Now ?? default;
         int direction = velocity == 0 && now == _dragStart ? _dragDirection : MathF.Sign(velocity);
-        AnimateTo(Settled(ComputeTarget(_dragAt, velocity, direction)), MaterialMotion.SpatialDefault, velocity, fling: true);
+        AnimateTo(Settled(ComputeTarget(_dragAt, velocity, direction)), MaterialMotionTokens.SpatialDefault, velocity, fling: true);
     }
 
     /// <summary>Ends a drag that was cancelled: the sheet settles on the nearest anchor.</summary>
@@ -300,7 +306,7 @@ public sealed class MaterialBottomSheetState
     {
         if (!_dragging)
             return;
-        AnimateTo(Settled(Nearest(_dragAt)), MaterialMotion.SpatialDefault, fling: true);
+        AnimateTo(Settled(Nearest(_dragAt)), MaterialMotionTokens.SpatialDefault, fling: true);
     }
 
     // Source: AnchoredDraggable.kt, AnchoredDraggableState.settle: a target confirmValueChange refuses gives way to the
@@ -320,10 +326,10 @@ public sealed class MaterialBottomSheetState
     }
 
     /// <param name="value">The value to settle on.</param>
-    /// <param name="spring">The spring that moves the sheet.</param>
+    /// <param name="spring">The spring that moves the sheet, in the theme of the node the state is attached to.</param>
     /// <param name="velocity">The release speed the spring starts at, positive towards the open side.</param>
     /// <param name="fling">Whether a released drag settles, which stops at its stop instead of overshooting it.</param>
-    internal void AnimateTo(MaterialSheetValue value, Spring spring, float velocity = 0, bool fling = false)
+    internal void AnimateTo(MaterialSheetValue value, ThemeToken<Spring> spring, float velocity = 0, bool fling = false)
     {
         if (!_dragging && value == _target)
             return;
@@ -356,14 +362,15 @@ public sealed class MaterialBottomSheetState
         _travel.SnapTo(0);
         _invalidate?.Invoke();
         ValueChanged?.Invoke();
+        Spring motion = spring.At(_node);
         // The spring runs over the unit interval, so its rest threshold is half a pixel of the distance it stands for.
         if (_anchored)
-            spring = spring with { Threshold = Math.Clamp(0.5f / distance, 0.0001f, 0.01f) };
+            motion = motion with { Threshold = Math.Clamp(0.5f / distance, 0.0001f, 0.01f) };
         // Source: AnchoredDraggable.kt, anchoredDraggableFlingBehavior: the snap spring starts at the release velocity.
         // The travel runs from 0 to 1 over the signed distance, so the velocity is scaled by it.
         float toward = AnchorOf(value) - now;
         float start = velocity == 0 || MathF.Abs(toward) < 0.5f ? 0 : velocity / toward;
-        _ = Finish(_travel.AnimateTo(1, spring, new System.Numerics.Vector4(start, 0, 0, 0)), generation, value);
+        _ = Finish(_travel.AnimateTo(1, motion, new System.Numerics.Vector4(start, 0, 0, 0)), generation, value);
     }
 
     private async Task Finish(Task<bool> settle, int generation, MaterialSheetValue value)

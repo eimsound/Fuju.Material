@@ -34,7 +34,7 @@ internal sealed class MaterialModalSheetLayout : Layout
         if (rightToLeft is { } rtl)
             this.Direction(rtl ? LayoutDirection.RightToLeft : LayoutDirection.LeftToRight);
         state.HiddenIsAnchor = true;
-        state.Attach(host.Clock, InvalidateLayout);
+        state.Attach(this, host.Clock, InvalidateLayout);
         state.ValueChanged += FadeScrim;
         Binding<float>.Start(this, () => _state.Visible,
             static (node, _) => ((MaterialModalSheetLayout)node).InvalidateLayout());
@@ -73,7 +73,7 @@ internal sealed class MaterialModalSheetLayout : Layout
         if (_host.Clock.ReducesMotion)
             ScrimAlpha.SnapTo(target);
         else
-            _ = ScrimAlpha.AnimateTo(target, MaterialMotion.EffectsDefault);
+            _ = ScrimAlpha.AnimateTo(target, MaterialMotionTokens.EffectsDefault.At(this));
     }
 
     /// <inheritdoc/>

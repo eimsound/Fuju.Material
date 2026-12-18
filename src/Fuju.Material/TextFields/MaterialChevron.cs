@@ -49,7 +49,7 @@ internal sealed class MaterialChevron : Layout, IAnimator
         }
         else
         {
-            _angle.StartSpring(_angle.Value, new Vector4(target, 0, 0, 0), MaterialMotion.SpatialFast);
+            _angle.StartSpring(_angle.Value, new Vector4(target, 0, 0, 0), MaterialMotionTokens.SpatialFast.At(this));
             _clock = clock;
             if (!clock.IsAnimating(this))
                 clock.Add(this);

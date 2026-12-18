@@ -151,7 +151,7 @@ internal sealed class FabToggle
         float target = _isChecked() ? 1 : 0;
         Button.InvalidateSemantics();
         if (_spring is { } spring && Button.WindowHost is { IsShowing: true } host && !host.Clock.ReducesMotion)
-            _ = spring.AnimateTo(target, MaterialMotion.SpatialFast);
+            _ = spring.AnimateTo(target, MaterialMotionTokens.SpatialFast.At(Button));
         else
         {
             _spring?.SnapTo(target);

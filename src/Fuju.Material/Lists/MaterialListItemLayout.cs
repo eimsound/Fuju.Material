@@ -111,7 +111,7 @@ internal sealed class MaterialListItemLayout : Layout
             : _hovered ? new CornerRadii(MaterialListTokens.HoveredCorner)
             : Rest();
         if (WindowHost is { } host && !host.Clock.ReducesMotion)
-            _ = _radii.AnimateTo(target, MaterialMotion.SpatialFast); // Source: ListItem.kt InteractiveListItem, shapeAnimationSpec = FastSpatial.
+            _ = _radii.AnimateTo(target, MaterialMotionTokens.SpatialFast.At(this)); // Source: ListItem.kt InteractiveListItem, shapeAnimationSpec = FastSpatial.
         else
             _radii.SnapTo(target);
     }

@@ -83,4 +83,78 @@ public sealed class MaterialMotionTokenTests
         Assert.AreEqual(MaterialMotion.SpatialFast, MaterialTheme.Light.Get(MaterialMotionTokens.SpatialFast),
             "the controls move on the Expressive scheme by default");
     }
+
+    private static Theme SlowEverything(Theme theme) => theme.With(b => b
+        .Set(MaterialMotionTokens.SpatialFast, Slow)
+        .Set(MaterialMotionTokens.SpatialDefault, Slow)
+        .Set(MaterialMotionTokens.EffectsFast, Slow)
+        .Set(MaterialMotionTokens.EffectsDefault, Slow));
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AListItemsContainerChangesColourOnTheSpringOfItsTheme(bool slow)
+    {
+        // Source: ListItem.kt InteractiveListItem, colorAnimationSpec = MotionSchemeKeyTokens.DefaultEffects.
+        var selected = new Signal<bool>(false);
+        Node item = MaterialUI.SelectableListItem(Text("Wi-Fi"), () => selected.Value, v => selected.Value = v);
+        using var ui = UITest.Mount(() => Column(item).AlignItems(Align.Stretch)
+            .Theme(slow ? SlowEverything(MaterialTheme.Light) : MaterialTheme.Light), new Size(320, 120));
+        selected.Value = true;
+        ui.Window.Frame();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(150));
+        Rect bounds = UITest.BoundsOf(item);
+        Pixel pixel = ui.Capture()[(int)bounds.Right - 12, (int)(bounds.Y + bounds.Height / 2)];
+        Pixel target = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SecondaryContainer));
+        int distance = Math.Abs(pixel.R - target.R) + Math.Abs(pixel.G - target.G) + Math.Abs(pixel.B - target.B);
+        if (slow)
+            Assert.IsGreaterThan(20, distance, $"a slow scheme slows the container's colour ({pixel})");
+        else
+            Assert.IsLessThan(4, distance, $"the Expressive default effects spring has nearly finished ({pixel})");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ASwitchsHandleMovesOnTheSpringOfItsTheme(bool slow)
+    {
+        // Source: Switch.kt, ThumbNode: the offset animates on MotionSchemeKeyTokens.FastSpatial.
+        var value = new Signal<bool>(false);
+        RowLayout control = MaterialUI.Switch(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(control).Theme(slow ? SlowEverything(MaterialTheme.Light) : MaterialTheme.Light),
+            new Size(120, 80));
+        Node thumb = ui.FindByTestId("material-switch-thumb");
+        float off = thumb.Bounds.X;
+        value.Value = true;
+        ui.Window.Frame();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
+        float moved = (thumb.Bounds.X - off) / 20;
+        if (slow)
+            Assert.IsLessThan(.5f, moved, $"a slow scheme slows the handle ({moved})");
+        else
+            Assert.IsGreaterThan(.9f, moved, $"the Expressive fast spatial spring has nearly finished ({moved})");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AnAppBarSettlesOnTheSpringOfItsContentsTheme(bool slow)
+    {
+        // Source: AppBar.kt, TopAppBarDefaults.snapAnimationSpec = MotionSchemeKeyTokens.DefaultEffects.
+        var behavior = MaterialAppBarScrollBehavior.ExitUntilCollapsed();
+        Node bar = MaterialUI.MediumFlexibleAppBar(Text("Library"), scrollBehavior: behavior);
+        ScrollViewNode scroll = behavior.Bind(ScrollView(
+            Column(Enumerable.Range(0, 40).Select(i => (Node)Text("Line " + i)).ToArray()), ScrollAxes.Vertical));
+        using var ui = UITest.Mount(() => Column(bar, scroll.Grow()).AlignItems(Align.Stretch)
+            .Theme(slow ? SlowEverything(MaterialTheme.Light) : MaterialTheme.Light), new Size(360, 360));
+        ui.AdvanceTime(TimeSpan.FromSeconds(5));
+        ui.Scroll(scroll, 0, 30);
+        Assert.AreEqual(30 / 48f, behavior.CollapsedFraction, 0.01f);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+        float fraction = behavior.CollapsedFraction;
+        if (slow)
+            Assert.IsLessThan(.9f, fraction, $"a slow scheme slows the settle ({fraction})");
+        else
+            Assert.IsGreaterThan(.99f, fraction, $"the Expressive default effects spring has nearly finished ({fraction})");
+    }
 }

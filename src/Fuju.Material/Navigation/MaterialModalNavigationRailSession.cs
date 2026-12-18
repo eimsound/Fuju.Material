@@ -48,8 +48,8 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
     {
         // Source: ModalWideNavigationRail: modalState.collapse() on modalStateAnimationSpec (DefaultSpatial), and the
         // scrim's alpha to 0 on DefaultEffects.
-        _ = _overlay.ScrimAlpha.AnimateTo(0, MaterialMotion.EffectsDefault);
-        bool finished = await _overlay.Progress.AnimateTo(0, MaterialMotion.SpatialDefault, new Vector4(speed, 0, 0, 0));
+        _ = _overlay.ScrimAlpha.AnimateTo(0, MaterialMotionTokens.EffectsDefault.At(_overlay));
+        bool finished = await _overlay.Progress.AnimateTo(0, MaterialMotionTokens.SpatialDefault.At(_overlay), new Vector4(speed, 0, 0, 0));
         if (finished)
         {
             CompleteClose(generation);
@@ -93,8 +93,8 @@ public sealed class MaterialModalNavigationRailSession : IDisposable
         }
         // Source: ModalWideNavigationRail: modalState.expand() on modalStateAnimationSpec (DefaultSpatial), and the
         // scrim's alpha to 1 on DefaultEffects.
-        _ = _overlay.Progress.AnimateTo(1, MaterialMotion.SpatialDefault, new Vector4(_releaseSpeed, 0, 0, 0));
-        _ = _overlay.ScrimAlpha.AnimateTo(1, MaterialMotion.EffectsDefault);
+        _ = _overlay.Progress.AnimateTo(1, MaterialMotionTokens.SpatialDefault.At(_overlay), new Vector4(_releaseSpeed, 0, 0, 0));
+        _ = _overlay.ScrimAlpha.AnimateTo(1, MaterialMotionTokens.EffectsDefault.At(_overlay));
     }
     /// <inheritdoc/>
     public void Dispose()

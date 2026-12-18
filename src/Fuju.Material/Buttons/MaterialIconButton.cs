@@ -54,6 +54,7 @@ public static class MaterialIconButton
         var shapeProvider = new Signal<Func<CornerRadii>?>(null);
         Func<CornerRadii> shape = () => shapeProvider.Value is { } external ? external() : radii.Value;
         var target = new IconButtonTarget(shapeProvider);
+        morph.Owner = target;
         var ripple = new MaterialRipple(MaterialButtonStyles.Content(variant, false, false))
         {
             Shape = shape,
@@ -270,6 +271,7 @@ public static class MaterialIconButton
         var shapeProvider = new Signal<Func<CornerRadii>?>(null);
         Func<CornerRadii> liveShape = () => shapeProvider.Value is { } external ? external() : radii.Value;
         var target = new IconButtonTarget(shapeProvider);
+        morph.Owner = target;
         // A momentary standard or outlined button has no role of its own: the ripple then draws in the foreground the
         // surface inherits (the constructor's role is not read).
         var ripple = new MaterialRipple(contentColor.IsDefined ? contentColor : MaterialColors.OnSurface)
@@ -408,7 +410,10 @@ public static class MaterialIconButton
 
     private sealed class IconButtonMorph(Animated<CornerRadii> radii, MaterialIconButtonMetrics metrics, MaterialIconButtonShape shape, bool toggle, bool isChecked)
     {
-        private readonly Spring _spring = MaterialMotion.EffectsDefault;
+        private readonly ThemeToken<Spring> _spring = MaterialMotionTokens.EffectsDefault;
+
+        /// <summary>The node whose theme the springs come from.</summary>
+        public Node? Owner { get; set; }
         private bool _pressed;
         private bool _checked = isChecked;
         private float _width = metrics.Height;
@@ -420,7 +425,7 @@ public static class MaterialIconButton
                 return;
             _checked = value;
             if (!_pressed)
-                radii.AnimateTo(Rest(), _spring);
+                radii.AnimateTo(Rest(), _spring.At(Owner));
         }
 
         public void Layout(Size size)
@@ -436,7 +441,7 @@ public static class MaterialIconButton
             if (_pressed)
                 return;
             _pressed = true;
-            radii.AnimateTo(new CornerRadii(metrics.PressedCorner), _spring);
+            radii.AnimateTo(new CornerRadii(metrics.PressedCorner), _spring.At(Owner));
         }
 
         public void Release()
@@ -444,7 +449,7 @@ public static class MaterialIconButton
             if (!_pressed)
                 return;
             _pressed = false;
-            radii.AnimateTo(Rest(), _spring);
+            radii.AnimateTo(Rest(), _spring.At(Owner));
         }
 
         private CornerRadii Rest()

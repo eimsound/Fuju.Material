@@ -74,7 +74,7 @@ internal sealed class MaterialNavigationRailItemNode : Layout
         else
             // Source: NavigationItem.kt, animateIndicatorProgressAsState: MotionSchemeKeyTokens.DefaultSpatial, for the
             // indicator's width and, coerced to at least 0, its alpha.
-            _ = _indicator.AnimateTo(target, MaterialMotion.SpatialDefault);
+            _ = _indicator.AnimateTo(target, MaterialMotionTokens.SpatialDefault.At(this));
     }
 
     protected override void OnMount()

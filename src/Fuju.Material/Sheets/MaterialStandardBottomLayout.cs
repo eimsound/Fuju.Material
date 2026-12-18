@@ -45,7 +45,7 @@ internal sealed class MaterialStandardBottomLayout : Layout
         // Source: BottomSheetScaffold.kt, StandardBottomSheet: isHiddenAnchorAvailable = ... || !state.skipHiddenState.
         _state.HiddenIsAnchor = !_state.SkipHiddenState;
         // The panel and snackbar move without changing the measured size of the scaffold.
-        _state.Attach(WindowHost?.Clock, InvalidateOwnLayout);
+        _state.Attach(this, WindowHost?.Clock, InvalidateOwnLayout);
         _effect = Effect.Start(() =>
         {
             _ = _state.Visible;

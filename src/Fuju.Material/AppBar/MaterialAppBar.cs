@@ -144,7 +144,7 @@ public static class MaterialAppBar
             // MotionSchemeKeyTokens.DefaultEffects.
             scrolled = Stack().Background(MaterialColors.SurfaceContainer)
                 .Opacity(() => scrollBehavior.IsOverlapped ? 1f : 0f)
-                .Transition(StyleProperties.Opacity, MaterialMotion.EffectsDefault);
+                .Transition(StyleProperties.Opacity, MaterialMotionTokens.EffectsDefault);
         }
 
         return Finish(new BarRoot(scrolled, new SearchRow(row, scrollBehavior)), scrollBehavior, accessibleName, search: true);
@@ -275,7 +275,7 @@ public static class MaterialAppBar
             // 0.01, animated with MotionSchemeKeyTokens.DefaultEffects.
             scrolled = Stack().Background(MaterialColors.SurfaceContainer)
                 .Opacity(() => behavior.IsOverlapped ? 1f : 0f)
-                .Transition(StyleProperties.Opacity, MaterialMotion.EffectsDefault);
+                .Transition(StyleProperties.Opacity, MaterialMotionTokens.EffectsDefault);
         }
 
         return Finish(new BarRoot(scrolled, row), behavior, name);
@@ -372,7 +372,7 @@ public static class MaterialAppBar
         {
             // Source: AppBar.kt, appBarDragModifier: a bar whose behaviour is not pinned is resized by a vertical drag
             // on it and settles when the drag stops.
-            root.Draggable(e => behavior.Drag(e, root.WindowHost?.Clock), DragThreshold, axis: Orientation.Vertical);
+            root.Draggable(e => behavior.Drag(e, root), DragThreshold, axis: Orientation.Vertical);
         }
 
         // Source: AppBar.kt, TopAppBarDefaults.topAppBarColors: AppBarTokens.ContainerColor is Surface.

@@ -368,7 +368,7 @@ public static class MaterialNavigationRail
 
         protected override void OnMount()
         {
-            _motion.Attach(WindowHost?.Clock);
+            _motion.Attach(this);
             _drive.Mounted?.Invoke(this, WindowHost);
             if (_drive.State is { } state)
             {

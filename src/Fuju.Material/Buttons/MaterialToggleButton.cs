@@ -10,9 +10,9 @@ using Fuju.Theming;
 namespace Fuju.Material;
 
 /// <remarks>
-/// The shape springs between the corners the look names on <see cref="MaterialMotion.SpatialFast"/>, as
+/// The shape springs between the corners the look names on <see cref="MaterialMotionTokens.SpatialFast"/>, as
 /// <c>ToggleButton.kt</c>'s <c>rememberAnimatedShape</c> does. The container colour crosses over on
-/// <see cref="MaterialMotion.EffectsDefault"/> instead of swapping: the reference hands the colour straight to its
+/// <see cref="MaterialMotionTokens.EffectsDefault"/> instead of swapping: the reference hands the colour straight to its
 /// Surface, which reads as a flash, and a deliberate deviation smooths it into a change of state.
 /// </remarks>
 /// <summary>

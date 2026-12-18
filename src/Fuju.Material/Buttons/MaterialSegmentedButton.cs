@@ -258,9 +258,9 @@ public static class MaterialSegmentedButton
                     }
                     else
                     {
-                        _ = spatial?.AnimateTo(target, MaterialMotion.SpatialFast);
+                        _ = spatial?.AnimateTo(target, MaterialMotionTokens.SpatialFast.At(this));
                         if (selected || _inactive is not null)
-                            _ = effects.AnimateTo(target, MaterialMotion.EffectsDefault);
+                            _ = effects.AnimateTo(target, MaterialMotionTokens.EffectsDefault.At(this));
                         else
                             effects.SnapTo(0);
                     }

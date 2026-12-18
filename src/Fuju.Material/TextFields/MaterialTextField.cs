@@ -464,11 +464,11 @@ public sealed partial class MaterialTextFieldNode : Layout
         }
 
         if (_focusAnimation.Target != focus)
-            _ = _focusAnimation.AnimateTo(focus, MaterialMotion.EffectsFast);
+            _ = _focusAnimation.AnimateTo(focus, MaterialMotionTokens.EffectsFast.At(this));
         if (_errorAnimation.Target != error)
-            _ = _errorAnimation.AnimateTo(error, MaterialMotion.EffectsFast);
+            _ = _errorAnimation.AnimateTo(error, MaterialMotionTokens.EffectsFast.At(this));
         if (_strokeAnimation.Target != stroke)
-            _ = _strokeAnimation.AnimateTo(stroke, MaterialMotion.SpatialFast);
+            _ = _strokeAnimation.AnimateTo(stroke, MaterialMotionTokens.SpatialFast.At(this));
     }
 
     private float AffixProgress => _affixAnimation?.Value ?? _affixTarget;
@@ -507,7 +507,7 @@ public sealed partial class MaterialTextFieldNode : Layout
         if (animation.Target == target)
             return;
         if (animate)
-            _ = animation.AnimateTo(target, slow ? MaterialMotion.EffectsSlow : MaterialMotion.EffectsFast);
+            _ = animation.AnimateTo(target, slow ? MaterialMotionTokens.EffectsSlow.At(this) : MaterialMotionTokens.EffectsFast.At(this));
         else
         {
             animation.SnapTo(target);
@@ -545,7 +545,7 @@ public sealed partial class MaterialTextFieldNode : Layout
 
         if (animate)
         {
-            _ = animation.AnimateTo(value, MaterialMotion.EffectsFast);
+            _ = animation.AnimateTo(value, MaterialMotionTokens.EffectsFast.At(this));
             return;
         }
 
@@ -625,7 +625,7 @@ public sealed partial class MaterialTextFieldNode : Layout
         }
 
         if (animate)
-            _ = animation.AnimateTo(value, MaterialMotion.SpatialFast);
+            _ = animation.AnimateTo(value, MaterialMotionTokens.SpatialFast.At(this));
         else
             animation.SnapTo(value);
     }

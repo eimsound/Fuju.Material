@@ -36,7 +36,7 @@ internal sealed class MaterialTimePickerDialNumber : Layout, ISemanticBehaviour
         // Source: ClockFace cross-fades the screens on DefaultEffects. Only the active screen takes input.
         // Ours: programmatic focus from the selector leaves the numbers out of the ordinary Tab order.
         this.Focusable().TabStop(false).Semantics(this)
-            .Opacity(() => active() ? 1 : 0).Transition(StyleProperties.Opacity, MaterialMotion.EffectsDefault)
+            .Opacity(() => active() ? 1 : 0).Transition(StyleProperties.Opacity, MaterialMotionTokens.EffectsDefault)
             .OnControlKeyDown(OnKeyDown).OnKeyUp(OnKeyUp)
             .OnFocusChanged(focused => { if (!focused) _pressed = null; });
         Binding<bool>.Start(this, active, static (node, shown) => ((Node)node).AccessibilityHidden(!shown));

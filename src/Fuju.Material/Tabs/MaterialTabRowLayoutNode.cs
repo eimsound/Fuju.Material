@@ -261,7 +261,7 @@ internal sealed class MaterialTabRowLayoutNode : Layout, IAnimator
         }
 
         // Source: TabRow.kt, TabRowImpl: `tabIndicatorAnimationSpec = MotionSchemeKeyTokens.DefaultSpatial`.
-        _indicatorTrack.StartSpring(_indicatorTrack.Value, target, MaterialMotion.SpatialDefault);
+        _indicatorTrack.StartSpring(_indicatorTrack.Value, target, MaterialMotionTokens.SpatialDefault.At(this));
         _clock.Add(this);
     }
 
@@ -285,7 +285,7 @@ internal sealed class MaterialTabRowLayoutNode : Layout, IAnimator
         }
 
         // Source: TabRow.kt, ScrollableTabRowImpl: `scrollAnimationSpec = MotionSchemeKeyTokens.DefaultSpatial`.
-        _scrollTrack.StartSpring(new Vector4(current, 0, 0, 0), new Vector4(offset, 0, 0, 0), MaterialMotion.SpatialDefault);
+        _scrollTrack.StartSpring(new Vector4(current, 0, 0, 0), new Vector4(offset, 0, 0, 0), MaterialMotionTokens.SpatialDefault.At(this));
     }
 
     bool IAnimator.Tick(TimeSpan now, bool reduceMotion)

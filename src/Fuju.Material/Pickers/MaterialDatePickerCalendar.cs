@@ -491,7 +491,7 @@ internal static class MaterialDatePickerStyles
     // startDateSelected), on DefaultEffects.
     private static Style DayStart => s_dayStart ??= DisabledContainer(new Style().CornerRadius(MaterialCorners.Full)
         .Background(MaterialColors.Primary)
-        .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault));
+        .Transition(StyleProperties.Background, MaterialMotionTokens.EffectsDefault));
 
     private static Style DayEnd => s_dayEnd ??= DisabledContainer(new Style().CornerRadius(MaterialCorners.Full)
         .Background(MaterialColors.Primary));
@@ -506,15 +506,15 @@ internal static class MaterialDatePickerStyles
     // Source: DatePickerColors.dayContentColor: DateUnselectedLabelTextColor, animated on DefaultEffects; a disabled day
     // is the same role at DisabledAlpha.
     private static Style Label => s_label ??= Disabled(new Style().Foreground(MaterialColors.OnSurface)
-        .Transition(StyleProperties.Foreground, MaterialMotion.EffectsDefault));
+        .Transition(StyleProperties.Foreground, MaterialMotionTokens.EffectsDefault));
 
     // Source: DateSelectedLabelTextColor.
     private static Style LabelSelected => s_labelSelected ??= Disabled(new Style().Foreground(MaterialColors.OnPrimary)
-        .Transition(StyleProperties.Foreground, MaterialMotion.EffectsDefault));
+        .Transition(StyleProperties.Foreground, MaterialMotionTokens.EffectsDefault));
 
     // Source: DateTodayLabelTextColor.
     private static Style LabelToday => s_labelToday ??= Disabled(new Style().Foreground(MaterialColors.Primary)
-        .Transition(StyleProperties.Foreground, MaterialMotion.EffectsDefault));
+        .Transition(StyleProperties.Foreground, MaterialMotionTokens.EffectsDefault));
 
     // Source: SelectionDateInRangeLabelTextColor; dayContentColor does not animate a day inside a range, and gives a
     // disabled one disabledDayContentColor (`inRange && !enabled`): the unselected role, on-surface, at DisabledAlpha.
@@ -526,31 +526,31 @@ internal static class MaterialDatePickerStyles
 
     // Source: SelectionYearStateLayerShape (CornerFull); DatePickerColors.yearContainerColor animates on DefaultEffects.
     private static Style Year => s_year ??= new Style().CornerRadius(MaterialCorners.Full)
-        .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
+        .Transition(StyleProperties.Background, MaterialMotionTokens.EffectsDefault);
 
     // Source: SelectionYearSelectedContainerColor.
     private static Style YearSelected => s_yearSelected ??= DisabledContainer(new Style().CornerRadius(MaterialCorners.Full)
         .Background(MaterialColors.Primary)
-        .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault));
+        .Transition(StyleProperties.Background, MaterialMotionTokens.EffectsDefault));
 
     // Source: DatePicker.kt, Year draws the day's outline around the current year when it is not selected.
     private static Style YearCurrent => s_yearCurrent ??= new Style().CornerRadius(MaterialCorners.Full)
         .Border(MaterialDatePickerTokens.TodayOutlineWidth, MaterialColors.Primary)
-        .Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
+        .Transition(StyleProperties.Background, MaterialMotionTokens.EffectsDefault);
 
     public static Style YearContainer(bool selected, bool current) => selected ? YearSelected : current ? YearCurrent : Year;
 
     // Source: DatePickerColors.yearContentColor: SelectionYearUnselectedLabelTextColor, animated on DefaultEffects.
     private static Style YearLabel => s_yearLabel ??= Disabled(new Style().Foreground(MaterialColors.OnSurfaceVariant)
-        .Transition(StyleProperties.Foreground, MaterialMotion.EffectsDefault));
+        .Transition(StyleProperties.Foreground, MaterialMotionTokens.EffectsDefault));
 
     // Source: SelectionYearSelectedLabelTextColor.
     private static Style YearLabelSelected => s_yearLabelSelected ??= Disabled(new Style().Foreground(MaterialColors.OnPrimary)
-        .Transition(StyleProperties.Foreground, MaterialMotion.EffectsDefault));
+        .Transition(StyleProperties.Foreground, MaterialMotionTokens.EffectsDefault));
 
     // Source: currentYearContentColor is DateTodayLabelTextColor.
     private static Style YearLabelCurrent => s_yearLabelCurrent ??= Disabled(new Style().Foreground(MaterialColors.Primary)
-        .Transition(StyleProperties.Foreground, MaterialMotion.EffectsDefault));
+        .Transition(StyleProperties.Foreground, MaterialMotionTokens.EffectsDefault));
 
     public static Style YearText(bool selected, bool current) =>
         selected ? YearLabelSelected : current ? YearLabelCurrent : YearLabel;

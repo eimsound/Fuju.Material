@@ -93,7 +93,7 @@ public static class MaterialPullToRefreshDefaults
                 if (WindowHost!.Clock.ReducesMotion)
                     fade.SnapTo(target);
                 else
-                    _ = fade.AnimateTo(target, MaterialMotion.EffectsDefault);
+                    _ = fade.AnimateTo(target, MaterialMotionTokens.EffectsDefault.At(this));
             });
             _sample = Effect.Start(() => _mix.Value = Math.Clamp(fade.Value, 0, 1));
         }

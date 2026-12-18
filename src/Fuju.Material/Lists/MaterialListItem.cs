@@ -199,7 +199,7 @@ public static class MaterialListItem
         if (!s_slots.TryGetValue(color, out Style? style))
         {
             // Source: ListItem.kt InteractiveListItem, colorAnimationSpec = DefaultEffects.
-            style = new Style().Foreground(color).Transition(StyleProperties.Foreground, MaterialMotion.EffectsDefault);
+            style = new Style().Foreground(color).Transition(StyleProperties.Foreground, MaterialMotionTokens.EffectsDefault);
             style.Freeze();
             s_slots[color] = style;
         }
@@ -214,7 +214,7 @@ public static class MaterialListItem
     private static Style ContainerStyle(ColorToken color)
     {
         // Source: ListItem.kt InteractiveListItem, colorAnimationSpec = DefaultEffects.
-        Style style = new Style().Background(color).Transition(StyleProperties.Background, MaterialMotion.EffectsDefault);
+        Style style = new Style().Background(color).Transition(StyleProperties.Background, MaterialMotionTokens.EffectsDefault);
         style.Freeze();
         return style;
     }

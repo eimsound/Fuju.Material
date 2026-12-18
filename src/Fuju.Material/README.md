@@ -57,8 +57,8 @@ covers standalone dots and text counts, reactive counts, and logical top-end att
 and inset horizontal rules plus vertical rules. Lists covers one, two and three-line items, leading/supporting/trailing
 content, continuous and segmented groups, selectable and disabled states, and a scrollable list.
 
-`AnimatedFab(fab, () => show)` scales and fades a floating button on separate springs. The default
-pivot is the bottom end. The button keeps its size through the fade, then leaves the layout and the
+`AnimatedFab(fab, () => show)` scales and fades a floating button on separate springs, the theme's fast spatial and
+fast effects springs unless the caller passes its own. The default pivot is the bottom end. The button keeps its size through the fade, then leaves the layout and the
 accessibility tree. Changing direction partway through keeps the current scale and opacity.
 
 `ToggleFab` is the standalone floating toggle. It reports a checked state and keeps the same focusable
@@ -474,9 +474,12 @@ on or dismissed. A finite duration, the default or the caller's, is lengthened t
 where the system has a longer one, as Compose's is: Android's recommended timeout, or Windows' "Dismiss notifications
 after".
 
-The controls move on the springs of `MaterialMotionTokens`, which default to the Expressive scheme, as under
+Every control moves on the springs of `MaterialMotionTokens`, which default to the Expressive scheme, as under
 `MaterialExpressiveTheme`. `MaterialMotionScheme.Standard.ApplyTo(theme)` is `MaterialTheme(motionScheme =
-MotionScheme.standard())`, for a window or a subtree; `ThemeBuilder.Set` replaces one spring.
+MotionScheme.standard())`, for a window or a subtree; `ThemeBuilder.Set` replaces one spring. A control reads the
+spring where it is when a movement starts, and a dialog, sheet, menu or drawer reads it where it was opened from. The
+few springs Compose fixes outside the scheme stay fixed: a carousel's and a scroll field's snap, pull-to-refresh and
+scrolling a pager or carousel to an item.
 
 Compose derives some disabled colours from a role at an opacity, such as a chip's outline (on-surface at 0.12). A Fuju
 colour token cannot follow another at an opacity, so each is a token of its own. A theme built from a

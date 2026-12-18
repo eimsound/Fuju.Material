@@ -177,7 +177,7 @@ public sealed class MaterialModalNavigationDrawerNode : Layout
         else
             // Source: NavigationDrawer.kt, ModalNavigationDrawer: openMotion is MotionSchemeKeyTokens.DefaultSpatial and
             // closeMotion FastEffects.
-            _ = overlay.Progress.AnimateTo(target, opening ? MaterialMotion.SpatialDefault : MaterialMotion.EffectsFast);
+            _ = overlay.Progress.AnimateTo(target, opening ? MaterialMotionTokens.SpatialDefault.At(this) : MaterialMotionTokens.EffectsFast.At(this));
     }
 
     private async Task FinishClose(MaterialNavigationDrawerOverlay overlay, Motion? settle)
@@ -187,7 +187,7 @@ public sealed class MaterialModalNavigationDrawerNode : Layout
             : settle is { } motion
                 ? await overlay.Progress.AnimateTo(0, motion)
                 // Source: NavigationDrawer.kt, ModalNavigationDrawer, closeMotion: MotionSchemeKeyTokens.FastEffects.
-                : await overlay.Progress.AnimateTo(0, MaterialMotion.EffectsFast);
+                : await overlay.Progress.AnimateTo(0, MaterialMotionTokens.EffectsFast.At(this));
         if (reached && _closing && ReferenceEquals(_overlay, overlay))
         {
             MaterialOverlay.Remove(_host, overlay);

@@ -143,7 +143,7 @@ public sealed class MaterialDialogSession : IDisposable
         MaterialOverlay.Show(_host, _overlay);
         FocusInitial();
         if (!_host.Clock.ReducesMotion)
-            _ = _progress.AnimateTo(1, MaterialMotion.SpatialDefault);
+            _ = _progress.AnimateTo(1, MaterialMotionTokens.SpatialDefault.At(_overlay));
     }
 
     private void FocusInitial()
@@ -194,7 +194,7 @@ public sealed class MaterialDialogSession : IDisposable
         _closing = false;
         _notifyOnFinish = false;
         _generation++;
-        _ = _progress.AnimateTo(1, MaterialMotion.SpatialDefault);
+        _ = _progress.AnimateTo(1, MaterialMotionTokens.SpatialDefault.At(_overlay));
         FocusInitial();
     }
 
@@ -214,7 +214,7 @@ public sealed class MaterialDialogSession : IDisposable
 
     private async Task FinishClose(int generation)
     {
-        bool done = await _progress.AnimateTo(0, MaterialMotion.SpatialDefault);
+        bool done = await _progress.AnimateTo(0, MaterialMotionTokens.SpatialDefault.At(_overlay));
         if (!done || generation != _generation || !_closing || _closed)
         {
             return;

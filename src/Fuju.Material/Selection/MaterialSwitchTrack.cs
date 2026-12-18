@@ -100,7 +100,7 @@ internal sealed class MaterialSwitchTrack : Layout, IAnimator
         }
         else
         {
-            _handle.StartSpring(_handle.Value, target, MaterialMotion.SpatialFast);
+            _handle.StartSpring(_handle.Value, target, MaterialMotionTokens.SpatialFast.At(this));
             _animationClock = clock;
             clock.Add(this);
         }

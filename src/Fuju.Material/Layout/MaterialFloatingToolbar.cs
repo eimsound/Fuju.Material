@@ -203,7 +203,7 @@ public static class MaterialFloatingToolbar
 
     private static Style ShadowStyleOf(Elevation shadow) => MaterialStyle.Freeze(
         (shadow == default ? new Style() : new Style().Shadow(shadow))
-            .Transition(StyleProperties.Shadow, MaterialMotion.SpatialFast));
+            .Transition(StyleProperties.Shadow, MaterialMotionTokens.SpatialFast));
 
     /// <summary>
     /// Creates a toolbar without a FAB, as FloatingToolbar.kt's HorizontalFloatingToolbarLayout and

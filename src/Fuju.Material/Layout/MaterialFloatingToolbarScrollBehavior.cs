@@ -43,7 +43,7 @@ public sealed class MaterialFloatingToolbarScrollBehavior
 {
     // Source: FloatingToolbar.kt, FloatingToolbarDefaults.exitAlwaysScrollBehavior: `snapAnimationSpec =
     // MotionSchemeKeyTokens.DefaultEffects.value()`.
-    private readonly ExitAlwaysScrollState _state = new(MaterialMotion.EffectsDefault);
+    private readonly ExitAlwaysScrollState _state = new(MaterialMotionTokens.EffectsDefault);
     private Node? _owner;
 
     private MaterialFloatingToolbarScrollBehavior(MaterialFloatingToolbarExitDirection exitDirection)
@@ -118,7 +118,7 @@ public sealed class MaterialFloatingToolbarScrollBehavior
         owner.Draggable(e =>
         {
             bool reverse = ExitDirection is MaterialFloatingToolbarExitDirection.Bottom or MaterialFloatingToolbarExitDirection.End;
-            _state.Drag(e, owner.WindowHost?.Clock, IsHorizontal, reverse ^ (IsHorizontal && owner.IsRightToLeft));
+            _state.Drag(e, owner, IsHorizontal, reverse ^ (IsHorizontal && owner.IsRightToLeft));
         }, ExitAlwaysScrollState.DragThreshold, systemMultiple: 1, axis: IsHorizontal ? Orientation.Horizontal : Orientation.Vertical);
     }
 

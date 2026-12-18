@@ -218,11 +218,11 @@ public static class MaterialButtonGroup
             if (pressed)
             {
                 _releasePending[index] = false;
-                _ = _bump[index].AnimateTo(1, MaterialMotion.SpatialFast);
+                _ = _bump[index].AnimateTo(1, MaterialMotionTokens.SpatialFast.At(this));
             }
             else if (_bump[index].Value > ReleaseThreshold || !_bump[index].IsRunning)
             {
-                _ = _bump[index].AnimateTo(0, MaterialMotion.SpatialFast);
+                _ = _bump[index].AnimateTo(0, MaterialMotionTokens.SpatialFast.At(this));
             }
             else
             {
@@ -237,7 +237,7 @@ public static class MaterialButtonGroup
             if (_releasePending[index] && (_bump[index].Value > ReleaseThreshold || !_bump[index].IsRunning))
             {
                 _releasePending[index] = false;
-                _ = _bump[index].AnimateTo(0, MaterialMotion.SpatialFast);
+                _ = _bump[index].AnimateTo(0, MaterialMotionTokens.SpatialFast.At(this));
             }
             InvalidateLayout();
         }
@@ -510,7 +510,7 @@ public static class MaterialButtonGroup
                 {
                     if (button.WindowHost?.Clock.ReducesMotion == true)
                         radii.SnapTo(target);
-                    else _ = radii.AnimateTo(target, MaterialMotion.SpatialFast);
+                    else _ = radii.AnimateTo(target, MaterialMotionTokens.SpatialFast.At(button));
                 }
                 return radii.Value;
             };
@@ -533,7 +533,7 @@ public static class MaterialButtonGroup
                 {
                     radii.SnapTo(next);
                 }
-                else _ = radii.AnimateTo(next, MaterialMotion.SpatialFast);
+                else _ = radii.AnimateTo(next, MaterialMotionTokens.SpatialFast.At(button));
             }));
 
             if (isSelected is null)
@@ -552,7 +552,7 @@ public static class MaterialButtonGroup
                 {
                     radii.SnapTo(next);
                 }
-                else _ = radii.AnimateTo(next, MaterialMotion.SpatialFast);
+                else _ = radii.AnimateTo(next, MaterialMotionTokens.SpatialFast.At(button));
             };
         }
 

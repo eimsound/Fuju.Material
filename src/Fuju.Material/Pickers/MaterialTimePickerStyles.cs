@@ -85,5 +85,5 @@ public static class MaterialTimePickerStyles
         .Background(selected ? MaterialTimePickerTokens.PeriodSelected : MaterialTimePickerTokens.PeriodUnselected)
         .Foreground(selected ? MaterialTimePickerTokens.PeriodSelectedText : MaterialTimePickerTokens.PeriodUnselectedText)
         .CornerRadius(selected ? 12f : unselectedRadius)
-        .Transition(StyleProperties.CornerRadii, MaterialMotion.SpatialFast));
+        .Transition(StyleProperties.CornerRadii, MaterialMotionTokens.SpatialFast));
 }

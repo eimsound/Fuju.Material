@@ -95,11 +95,9 @@ public sealed class MaterialRipple
     private static readonly Motion StateOutMotion = Motion.Milliseconds(15, Easing.Linear); // Source: material3-ripple, ripple/Ripple.kt, DefaultTweenSpec.
 
     // Source: Ripple.kt, DelegatingThemeAwareRippleNode: the inset ring uses the theme's fast spatial spec to focus
-    // and fast effects spec to unfocus. This is Fuju.Material's Expressive theme, whose motion scheme is
-    // MotionScheme.expressive(): ExpressiveMotionTokens.kt's fast spatial spring is stiffness 800 / damping 0.6 and its
-    // fast effects spring is stiffness 3800 / damping 1.
-    private static readonly Spring FocusRingIn = MaterialMotion.SpatialFast;
-    private static readonly Spring FocusRingOut = MaterialMotion.EffectsFast;
+    // and fast effects spec to unfocus.
+    private static readonly ThemeToken<Spring> FocusRingIn = MaterialMotionTokens.SpatialFast;
+    private static readonly ThemeToken<Spring> FocusRingOut = MaterialMotionTokens.EffectsFast;
 
     // Source: material3-ripple, ripple/RippleAnimation.kt, BoundedRippleExtraRadius and getRippleStartRadius.
     /// <summary>How much further than half the diagonal a bounded ripple grows, in logical pixels.</summary>
@@ -526,7 +524,7 @@ public sealed class MaterialRipple
             if (focus == _focusShown)
                 return;
             _focusShown = focus;
-            _focusRing.AnimateTo(focus ? 1 : 0, focus ? FocusRingIn : FocusRingOut);
+            _focusRing.AnimateTo(focus ? 1 : 0, (focus ? FocusRingIn : FocusRingOut).At(_control ?? _fillCanvas));
             return;
         }
 

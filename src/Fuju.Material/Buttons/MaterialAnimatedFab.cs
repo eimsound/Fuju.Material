@@ -10,7 +10,7 @@ internal sealed class MaterialAnimatedFab : Layout
     private readonly Func<bool> _visible;
     private readonly Align _horizontal, _vertical;
     private readonly float _targetScale;
-    private readonly Spring _scaleSpring, _alphaSpring;
+    private readonly Spring? _scaleSpring, _alphaSpring;
     private readonly Node _layer;
     private Animated<float>? _scale, _alpha;
     private Effect? _binding, _motion;
@@ -18,7 +18,7 @@ internal sealed class MaterialAnimatedFab : Layout
     private Point? _pivot;
 
     internal MaterialAnimatedFab(Node fab, Func<bool> visible, Align horizontalAlignment, Align verticalAlignment,
-        float targetScale, Spring scaleSpring, Spring alphaSpring)
+        float targetScale, Spring? scaleSpring, Spring? alphaSpring)
     {
         ArgumentNullException.ThrowIfNull(fab);
         ArgumentNullException.ThrowIfNull(visible);
@@ -72,8 +72,8 @@ internal sealed class MaterialAnimatedFab : Layout
         float target = show ? 1 : 0;
         if (WindowHost is { IsShowing: true } host && !host.Clock.ReducesMotion)
         {
-            _ = _scale!.AnimateTo(target, _scaleSpring);
-            _ = _alpha!.AnimateTo(target, _alphaSpring);
+            _ = _scale!.AnimateTo(target, _scaleSpring ?? MaterialMotionTokens.SpatialFast.At(this));
+            _ = _alpha!.AnimateTo(target, _alphaSpring ?? MaterialMotionTokens.EffectsFast.At(this));
         }
         else
         {

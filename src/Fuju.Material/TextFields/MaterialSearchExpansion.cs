@@ -192,18 +192,18 @@ internal sealed class MaterialSearchExpansion : IAnimator
 
     // Source: SearchBar.kt, rememberSearchBarState (SlowSpatial, DefaultSpatial), rememberSearchBarWithGapState
     // (DefaultSpatial, FastSpatial) and rememberContainedSearchBarState (FastSpatial both ways).
-    private Spring ExpandSpring => _form switch
+    private Spring ExpandSpring => (_form switch
     {
-        MaterialSearchForm.Contained => MaterialMotion.SpatialFast,
-        MaterialSearchForm.DockedWithGap => MaterialMotion.SpatialDefault,
-        _ => MaterialMotion.SpatialSlow,
-    };
+        MaterialSearchForm.Contained => MaterialMotionTokens.SpatialFast,
+        MaterialSearchForm.DockedWithGap => MaterialMotionTokens.SpatialDefault,
+        _ => MaterialMotionTokens.SpatialSlow,
+    }).At(_overlay);
 
-    private Spring CollapseSpring => _form switch
+    private Spring CollapseSpring => (_form switch
     {
-        MaterialSearchForm.Contained or MaterialSearchForm.DockedWithGap => MaterialMotion.SpatialFast,
-        _ => MaterialMotion.SpatialDefault,
-    };
+        MaterialSearchForm.Contained or MaterialSearchForm.DockedWithGap => MaterialMotionTokens.SpatialFast,
+        _ => MaterialMotionTokens.SpatialDefault,
+    }).At(_overlay);
 
     // The two states with content fade specs; rememberSearchBarState's content snaps.
     private bool FadesContent => _form is MaterialSearchForm.Contained or MaterialSearchForm.DockedWithGap;

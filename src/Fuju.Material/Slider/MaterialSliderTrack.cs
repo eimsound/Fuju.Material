@@ -57,7 +57,7 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
 
         if (animate && WindowHost is { IsShowing: true, Clock.ReducesMotion: false } host)
         {
-            _positions.StartSpring(_positions.Value, target, MaterialMotion.SpatialDefault);
+            _positions.StartSpring(_positions.Value, target, MaterialMotionTokens.SpatialDefault.At(this));
             _clock = host.Clock;
             // Layout sees every slider's new value after bindings flush. This frame already paints the start.
             _positions.StartAt(_clock.Now);

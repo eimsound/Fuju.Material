@@ -72,7 +72,7 @@ public static class MaterialNavigationBarStyles
         style = new Style().Foreground(color);
         // Source: NavigationBar.kt, NavigationBarItem: colorAnimationSpec is MotionSchemeKeyTokens.DefaultEffects.
         if (animated)
-            style.Transition(StyleProperties.Foreground, MaterialMotion.EffectsDefault);
+            style.Transition(StyleProperties.Foreground, MaterialMotionTokens.EffectsDefault);
         return s_content[index] = Freeze(style);
     }
 }

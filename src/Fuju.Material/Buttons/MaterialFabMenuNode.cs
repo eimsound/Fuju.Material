@@ -17,11 +17,6 @@ public sealed class MaterialFabMenuNode : Layout
     private const float ButtonGap = 8;
     // Source: FloatingActionButtonMenu.kt, FabMenuItemSpacingVertical (FabMenuBaselineTokens.ListItemBetweenSpace).
     private const float ItemGap = 4;
-    // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItemColumn: the count of shown items is an
-    // Animatable<Int> on MotionSchemeKeyTokens.SlowEffects with visibilityThreshold = 1, so that the last item does
-    // not wait for the spring to settle.
-    private static readonly Spring StaggerSpring =
-        new(MaterialMotion.EffectsSlow.Stiffness, MaterialMotion.EffectsSlow.DampingRatio, 1);
     private static readonly WindowExtensionSlot<OpenMenus> Menus = new();
     private readonly Signal<bool> _expanded;
     private readonly Func<bool> _readExpanded;
@@ -100,9 +95,14 @@ public sealed class MaterialFabMenuNode : Layout
         if (expanded)
             EnsureItems(shown: false);
         float shownTarget = expanded ? _items.Length : 0;
-        // A spring that starts within its threshold of the target is there at once, as Compose's is.
-        if (_stagger is { } stagger && animate && MathF.Abs(shownTarget - _staggerValue) > StaggerSpring.Threshold)
-            _ = stagger.AnimateTo(shownTarget, StaggerSpring);
+        // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItemColumn: the count of shown items is an
+        // Animatable<Int> on MotionSchemeKeyTokens.SlowEffects with visibilityThreshold = 1, so that the last item does
+        // not wait for the spring to settle. A spring that starts within its threshold of the target is there at once,
+        // as Compose's is.
+        Spring slow = MaterialMotionTokens.EffectsSlow.At(this);
+        var staggerSpring = new Spring(slow.Stiffness, slow.DampingRatio, 1);
+        if (_stagger is { } stagger && animate && MathF.Abs(shownTarget - _staggerValue) > staggerSpring.Threshold)
+            _ = stagger.AnimateTo(shownTarget, staggerSpring);
         else if (_stagger is { } snapped && animate)
             snapped.SnapTo(shownTarget);
         else
@@ -489,8 +489,8 @@ public sealed class MaterialFabMenuNode : Layout
             {
                 // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItem: widthAnim on
                 // MotionSchemeKeyTokens.FastSpatial and alphaAnim on FastEffects.
-                _ = _widthSpring.AnimateTo(target, MaterialMotion.SpatialFast);
-                _ = _alphaSpring.AnimateTo(target, MaterialMotion.EffectsFast);
+                _ = _widthSpring.AnimateTo(target, MaterialMotionTokens.SpatialFast.At(this));
+                _ = _alphaSpring.AnimateTo(target, MaterialMotionTokens.EffectsFast.At(this));
             }
         }
 
