@@ -83,6 +83,7 @@ public sealed partial class MaterialTextFieldNode : Layout
     private bool _alwaysMinimized;
     private string _labelText = "";
     private string _placeholder = "";
+    private int _minLines = 1, _maxLines = int.MaxValue;
     private bool _labelClear = true;
     private bool _rounded;
     private Node? _leading;
@@ -314,6 +315,48 @@ public sealed partial class MaterialTextFieldNode : Layout
 
     /// <summary>Whether the field shows an error: <see cref="ErrorText"/> is not empty.</summary>
     public bool IsError => _errorText.Value.Length > 0;
+
+    /// <summary>
+    /// The least number of lines a multi-line field is tall: TextField.kt's <c>minLines</c>. One by default.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is less than one or more than <see cref="MaxLines"/>.</exception>
+    /// <exception cref="InvalidOperationException">The field takes a single line.</exception>
+    public int MinLines
+    {
+        get => _minLines;
+        set
+        {
+            if (!_editor.IsMultiline)
+                throw new InvalidOperationException("A single-line field has one line.");
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, _maxLines);
+            if (value == _minLines)
+                return;
+            _minLines = value;
+            InvalidateLayout();
+        }
+    }
+
+    /// <summary>
+    /// The most lines a multi-line field grows to before its input scrolls: TextField.kt's <c>maxLines</c>. No limit
+    /// (<see cref="int.MaxValue"/>) by default.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is less than one or less than <see cref="MinLines"/>.</exception>
+    /// <exception cref="InvalidOperationException">The field takes a single line.</exception>
+    public int MaxLines
+    {
+        get => _maxLines;
+        set
+        {
+            if (!_editor.IsMultiline)
+                throw new InvalidOperationException("A single-line field has one line.");
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, Math.Max(1, _minLines));
+            if (value == _maxLines)
+                return;
+            _maxLines = value;
+            InvalidateLayout();
+        }
+    }
 
     /// <summary>
     /// The hint shown while the field is empty, once the label is minimized: at once under a label above the container.

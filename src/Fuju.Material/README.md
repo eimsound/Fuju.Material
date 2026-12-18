@@ -451,6 +451,9 @@ colour token cannot follow another at an opacity, so each is a token of its own.
 `MaterialColorScheme` (`With`, `Dynamic`, `Expressive`) sets them from its scheme. A theme that overrides one role with
 `Theme.With` does not carry the change into them.
 
+A multi-line text field's `MinLines` and `MaxLines` are Compose's `minLines` and `maxLines`: the input is at least and
+at most that many lines of its text style tall, and scrolls beyond. A single-line field refuses them.
+
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.
 

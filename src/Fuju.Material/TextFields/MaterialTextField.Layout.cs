@@ -103,7 +103,9 @@ public sealed partial class MaterialTextFieldNode
         float availableHeight = constraints.MaxHeight;
         float outside = labelRow + cutoutTop + supportingBlock;
         float editorMaxHeight = float.IsFinite(availableHeight) ? MathF.Max(0, availableHeight - outside) : float.PositiveInfinity;
-        Size editorSize = Measure(children, _editor, new Constraints(width, width, 0, editorMaxHeight));
+        (float leastEditor, float mostEditor) = EditorLines(editorPadding);
+        Size editorSize = Measure(children, _editor, new Constraints(width, width,
+            MathF.Min(leastEditor, editorMaxHeight), MathF.Min(mostEditor, editorMaxHeight)));
         float fieldHeight = MathF.Max(MaterialTextFieldTokens.MinHeight, editorSize.Height);
         if (float.IsFinite(availableHeight) && fieldHeight + outside > availableHeight)
             fieldHeight = MathF.Max(0, availableHeight - outside);
@@ -229,6 +231,21 @@ public sealed partial class MaterialTextFieldNode
             FontMetrics metrics = text.GetFontMetrics(font.Font, font.Size);
             return grid.Round(metrics.Ascent) + grid.Round(metrics.Descent);
         }
+    }
+
+    /// <summary>The least and most height of the input for <see cref="MinLines"/> and <see cref="MaxLines"/>.</summary>
+    /// <remarks>Source: TextFieldImpl.kt and HeightInLinesModifier.kt, <c>heightInLines(minLines, maxLines)</c>: the
+    /// input is at least <c>minLines</c> and at most <c>maxLines</c> lines of its text style tall, and scrolls beyond.</remarks>
+    private (float Least, float Most) EditorLines(Insets padding)
+    {
+        if (!_editor.IsMultiline || (_minLines <= 1 && _maxLines == int.MaxValue) || WindowHost is not { } host)
+            return (0, float.PositiveInfinity);
+        InheritedFont font = _editor.ResolveInheritedFont(host.TextSystem);
+        float line = font.LineHeight > 0
+            ? font.LineHeight
+            : host.TextSystem.GetFontMetrics(font.Font, font.Size) is var metrics ? metrics.Ascent + metrics.Descent : 0;
+        float frame = padding.Top + padding.Bottom;
+        return (frame + _minLines * line, _maxLines == int.MaxValue ? float.PositiveInfinity : frame + _maxLines * line);
     }
 
     /// <summary>The inset beside a 48 px icon slot: 16 px less the slot's own 12 px padding.</summary>
