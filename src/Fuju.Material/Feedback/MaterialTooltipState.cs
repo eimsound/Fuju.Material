@@ -52,7 +52,13 @@ public class MaterialTooltipState
     }
 
     internal void OpenHover() => Show(explicitOpen: false, focus: false, hover: true);
-    internal void OpenFocus() => Show(explicitOpen: false, focus: false);
+    // Source: internal/BasicTooltip.kt, keyboardBehavior shows the tooltip with MutatePriority.PreventUserInput, which
+    // TooltipStateImpl.show times out without dismissing; the loss of focus dismisses it.
+    internal void OpenFocus() => Show(explicitOpen: false, focus: false, untimed: true);
+
+    // Ours: handleGestures shows a hold's tooltip with PreventUserInput too and dismisses it when the finger lifts, however
+    // long after the timeout. Fuju ends the press when a hold is handled and offers no public notice of the finger
+    // lifting elsewhere, so a hold's tooltip keeps the 1.5 second timeout.
     internal void OpenHold() => Show(explicitOpen: true, focus: false);
 
     internal void CloseWithoutRestoringFocus()
@@ -91,10 +97,10 @@ public class MaterialTooltipState
         _timeout?.Cancel();
     }
 
-    private void Show(bool explicitOpen, bool focus, bool hover = false)
+    private void Show(bool explicitOpen, bool focus, bool hover = false, bool untimed = false)
     {
         // Source: Tooltip.kt, TooltipStateImpl.show. Mouse input and persistent hints have no timeout.
-        _timed = !IsPersistent && !hover;
+        _timed = !IsPersistent && !hover && !untimed;
         ExplicitOpen = explicitOpen;
         ExplicitFocusRequested = focus;
         Requested.Value = true;

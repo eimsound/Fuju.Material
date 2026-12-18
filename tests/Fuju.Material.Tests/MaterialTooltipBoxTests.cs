@@ -115,6 +115,32 @@ public sealed class MaterialTooltipBoxTests
     }
 
     [TestMethod]
+    public void AKeyboardFocusedAnchorKeepsItsTooltipUntilFocusLeaves()
+    {
+        var state = new MaterialTooltipState();
+        Node before = MaterialUI.TextButton("Back", static () => { });
+        Node anchor = MaterialUI.TextButton("Send", static () => { });
+        Node after = MaterialUI.TextButton("Next", static () => { });
+        MaterialUI.TooltipBox(anchor, state, () => MaterialUI.PlainTooltipSurface(Text("Send the document")));
+        using var ui = UITest.Mount(() => Column(before, anchor, after), new Size(360, 260));
+        Assert.IsTrue(ui.Focus(before));
+        ui.Press(Key.Tab);
+        Assert.IsTrue(anchor.IsFocused);
+        ui.RunUntilIdle();
+        Assert.IsTrue(state.IsOpen, "keyboard focus shows the tooltip");
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1900));
+        Assert.IsTrue(state.IsOpen, "PreventUserInput is not dismissed by the timeout");
+        ui.Press(Key.Tab);
+        ui.RunUntilIdle();
+        Assert.IsTrue(after.IsFocused);
+        Assert.IsFalse(state.IsOpen, "leaving the anchor dismisses it");
+
+        state.Open();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(1500));
+        Assert.IsFalse(state.IsOpen, "a programmatic show still times out");
+    }
+
+    [TestMethod]
     public void APlainHoldConsumesThePressAndTimesOutOnceWithoutFiringTheButton()
     {
         var state = new MaterialTooltipState();
