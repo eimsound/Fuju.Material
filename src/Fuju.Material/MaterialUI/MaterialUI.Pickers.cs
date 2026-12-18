@@ -27,52 +27,118 @@ public static partial class MaterialUI
     /// Creates a date picker for caller-owned state: a calendar of months paged sideways, a grid of years and a text
     /// input form. It fills the width it is given (360 when that is unbounded) and may be used inline or in a dialog.
     /// </summary>
-    public static Node DatePicker(MaterialDatePickerState state, bool showModeToggle = true) => MaterialDatePicker.Create(state, showModeToggle);
+    /// <param name="state">The picker's state.</param>
+    /// <param name="showModeToggle">Whether the header offers the switch between the calendar and text input.</param>
+    /// <param name="title">Builds the title in place of the picker's own; a builder that returns <see langword="null"/>
+    /// leaves the title out. Source: DatePicker.kt, <c>title</c>.</param>
+    /// <param name="headline">Builds the headline in place of the picker's own, which shows the selection; a builder
+    /// that returns <see langword="null"/> leaves it out. Source: DatePicker.kt, <c>headline</c>.</param>
+    public static Node DatePicker(MaterialDatePickerState state, bool showModeToggle = true, Func<Node?>? title = null,
+        Func<Node?>? headline = null) =>
+        MaterialDatePicker.Create(state, showModeToggle, new MaterialDatePickerSlots(title, headline));
 
     /// <summary>Shows a single-date modal picker. Cancelling restores the original selected date, month and form.</summary>
+    /// <param name="host">The window to show it in.</param>
+    /// <param name="state">The picker's state.</param>
+    /// <param name="onConfirm">Receives the selection when OK is pressed.</param>
+    /// <param name="onDismiss">Runs when the dialog is cancelled or dismissed.</param>
+    /// <param name="dismissOnClickOutside">Whether a press outside the dialog cancels it.</param>
+    /// <param name="title">Builds the title in place of the picker's own; a builder that returns <see langword="null"/>
+    /// leaves the title out. Source: DatePicker.kt, <c>title</c>.</param>
+    /// <param name="headline">Builds the headline in place of the picker's own, which shows the selection; a builder
+    /// that returns <see langword="null"/> leaves it out. Source: DatePicker.kt, <c>headline</c>.</param>
     public static MaterialDatePickerDialogSession DatePickerDialog(
         WindowHost host,
         MaterialDatePickerState state,
         Action<DateOnly?> onConfirm,
         Action? onDismiss = null,
-        bool dismissOnClickOutside = true) =>
-        MaterialDatePickerDialog.Show(host, state, onConfirm, onDismiss, dismissOnClickOutside);
+        bool dismissOnClickOutside = true,
+        Func<Node?>? title = null,
+        Func<Node?>? headline = null) =>
+        MaterialDatePickerDialog.Show(host, state, onConfirm, onDismiss, dismissOnClickOutside,
+            new MaterialDatePickerSlots(title, headline));
 
     /// <summary>Shows a date-range modal. Confirmation requires both endpoints; cancellation restores the range, the month and the form.</summary>
+    /// <param name="host">The window to show it in.</param>
+    /// <param name="state">The picker's state.</param>
+    /// <param name="onConfirm">Receives the range when OK is pressed.</param>
+    /// <param name="onDismiss">Runs when the dialog is cancelled or dismissed.</param>
+    /// <param name="dismissOnClickOutside">Whether a press outside the dialog cancels it.</param>
+    /// <param name="title">Builds the title in place of the picker's own; a builder that returns <see langword="null"/>
+    /// leaves the title out. Source: DatePicker.kt, <c>title</c>.</param>
+    /// <param name="headline">Builds the headline in place of the picker's own, which shows the selection; a builder
+    /// that returns <see langword="null"/> leaves it out. Source: DatePicker.kt, <c>headline</c>.</param>
     public static MaterialDatePickerDialogSession DateRangePickerDialog(
         WindowHost host,
         MaterialDateRangePickerState state,
         Action<DateOnly, DateOnly> onConfirm,
         Action? onDismiss = null,
-        bool dismissOnClickOutside = true) =>
-        MaterialDatePickerDialog.ShowRange(host, state, onConfirm, onDismiss, dismissOnClickOutside);
+        bool dismissOnClickOutside = true,
+        Func<Node?>? title = null,
+        Func<Node?>? headline = null) =>
+        MaterialDatePickerDialog.ShowRange(host, state, onConfirm, onDismiss, dismissOnClickOutside,
+            new MaterialDatePickerSlots(title, headline));
 
     /// <summary>Attaches a single-date popup to <paramref name="anchor"/>. Cancel and light-dismiss restore the opening
     /// selection; OK invokes <paramref name="onConfirm"/> and closes.</summary>
+    /// <param name="anchor">The control the popup is attached to.</param>
+    /// <param name="isOpen">Whether the popup is open; tracked.</param>
+    /// <param name="close">Closes the popup.</param>
+    /// <param name="state">The picker's state.</param>
+    /// <param name="onConfirm">Receives the selection when OK is pressed.</param>
+    /// <param name="onDismiss">Runs when the popup is cancelled or dismissed.</param>
+    /// <param name="title">Builds the title in place of the picker's own; a builder that returns <see langword="null"/>
+    /// leaves the title out. Source: DatePicker.kt, <c>title</c>.</param>
+    /// <param name="headline">Builds the headline in place of the picker's own, which shows the selection; a builder
+    /// that returns <see langword="null"/> leaves it out. Source: DatePicker.kt, <c>headline</c>.</param>
     public static PopupNode DockedDatePicker(
         Node anchor,
         Func<bool> isOpen,
         Action close,
         MaterialDatePickerState state,
         Action<DateOnly?> onConfirm,
-        Action? onDismiss = null) =>
-        MaterialDatePickerDocked.Create(anchor, isOpen, close, state, onConfirm, onDismiss);
+        Action? onDismiss = null,
+        Func<Node?>? title = null,
+        Func<Node?>? headline = null) =>
+        MaterialDatePickerDocked.Create(anchor, isOpen, close, state, onConfirm, onDismiss,
+            new MaterialDatePickerSlots(title, headline));
 
     /// <summary>Attaches a range popup to <paramref name="anchor"/>. OK remains open until both dates are selected.</summary>
+    /// <param name="anchor">The control the popup is attached to.</param>
+    /// <param name="isOpen">Whether the popup is open; tracked.</param>
+    /// <param name="close">Closes the popup.</param>
+    /// <param name="state">The picker's state.</param>
+    /// <param name="onConfirm">Receives the range when OK is pressed.</param>
+    /// <param name="onDismiss">Runs when the popup is cancelled or dismissed.</param>
+    /// <param name="title">Builds the title in place of the picker's own; a builder that returns <see langword="null"/>
+    /// leaves the title out. Source: DatePicker.kt, <c>title</c>.</param>
+    /// <param name="headline">Builds the headline in place of the picker's own, which shows the selection; a builder
+    /// that returns <see langword="null"/> leaves it out. Source: DatePicker.kt, <c>headline</c>.</param>
     public static PopupNode DockedDateRangePicker(
         Node anchor,
         Func<bool> isOpen,
         Action close,
         MaterialDateRangePickerState state,
         Action<DateOnly, DateOnly> onConfirm,
-        Action? onDismiss = null) =>
-        MaterialDatePickerDocked.CreateRange(anchor, isOpen, close, state, onConfirm, onDismiss);
+        Action? onDismiss = null,
+        Func<Node?>? title = null,
+        Func<Node?>? headline = null) =>
+        MaterialDatePickerDocked.CreateRange(anchor, isOpen, close, state, onConfirm, onDismiss,
+            new MaterialDatePickerSlots(title, headline));
 
     /// <summary>
     /// Creates a date-range picker for caller-owned state: months listed one under another, and a text input form of two
     /// fields. It fills the width it is given, and its months fill the height: give it a bounded height.
     /// </summary>
-    public static Node DateRangePicker(MaterialDateRangePickerState state, bool showModeToggle = true) => MaterialDateRangePicker.Create(state, showModeToggle);
+    /// <param name="state">The picker's state.</param>
+    /// <param name="showModeToggle">Whether the header offers the switch between the calendar and text input.</param>
+    /// <param name="title">Builds the title in place of the picker's own; a builder that returns <see langword="null"/>
+    /// leaves the title out. Source: DatePicker.kt, <c>title</c>.</param>
+    /// <param name="headline">Builds the headline in place of the picker's own, which shows the selection; a builder
+    /// that returns <see langword="null"/> leaves it out. Source: DatePicker.kt, <c>headline</c>.</param>
+    public static Node DateRangePicker(MaterialDateRangePickerState state, bool showModeToggle = true,
+        Func<Node?>? title = null, Func<Node?>? headline = null) =>
+        MaterialDateRangePicker.Create(state, showModeToggle, new MaterialDatePickerSlots(title, headline));
 
     /// <summary>Creates a picker backed by caller-owned observable state.</summary>
     public static MaterialTimePickerNode TimePicker(MaterialTimePickerState state, string? accessibleName = null) => MaterialTimePicker.Create(state, accessibleName);
@@ -103,49 +169,101 @@ public static partial class MaterialUI
     /// as the state's. The surface is as large as its content, for a host that centres it over its own scrim;
     /// <see cref="TimePickerDialog"/> shows it modally with one.
     /// </summary>
+    /// <param name="state">The time the dialog starts from and commits to.</param>
+    /// <param name="onConfirm">Receives the time when it is confirmed.</param>
+    /// <param name="onCancel">Runs when the dialog is cancelled.</param>
+    /// <param name="title">The dialog's title, in place of the one for the form shown.</param>
+    /// <param name="confirmButton">Builds the confirm button from the action that commits the time, which does nothing
+    /// while the typed time is not valid; <see langword="null"/> for the dialog's OK. Source: TimePickerDialog.kt,
+    /// <c>confirmButton</c>.</param>
+    /// <param name="dismissButton">Builds the dismiss button from the action that cancels; <see langword="null"/> for the
+    /// dialog's Cancel. Source: TimePickerDialog.kt, <c>dismissButton</c>.</param>
     public static Node TimePickerDialogBody(
         MaterialTimePickerState state,
         Action<TimeOnly> onConfirm,
         Action onCancel,
-        string? title = null) =>
-        MaterialTimePickerDialog.Create(state, onConfirm, onCancel, title);
+        string? title = null,
+        Func<Action, Node>? confirmButton = null,
+        Func<Action, Node>? dismissButton = null) =>
+        MaterialTimePickerDialog.Create(state, onConfirm, onCancel, title,
+            buttons: new MaterialTimePickerDialogButtons(confirmButton, dismissButton));
 
     /// <summary>
     /// Shows a modal picker with an isolated draft, committing only when Confirm is invoked. Escape cancels it, and so
     /// does a click outside it unless <paramref name="dismissOnClickOutside"/> is false.
     /// </summary>
+    /// <param name="host">The window to show it in.</param>
+    /// <param name="state">The time the dialog starts from and commits to.</param>
+    /// <param name="onConfirm">Receives the time when it is confirmed.</param>
+    /// <param name="onCancel">Runs when the dialog is cancelled.</param>
+    /// <param name="title">The dialog's title, in place of the one for the form shown.</param>
+    /// <param name="dismissOnClickOutside">Whether a press outside the dialog cancels it.</param>
+    /// <param name="confirmButton">Builds the confirm button from the action that commits the time, which does nothing
+    /// while the typed time is not valid; <see langword="null"/> for the dialog's OK. Source: TimePickerDialog.kt,
+    /// <c>confirmButton</c>.</param>
+    /// <param name="dismissButton">Builds the dismiss button from the action that cancels; <see langword="null"/> for the
+    /// dialog's Cancel. Source: TimePickerDialog.kt, <c>dismissButton</c>.</param>
     public static MaterialTimePickerDialogSession TimePickerDialog(
         WindowHost host,
         MaterialTimePickerState state,
         Action<TimeOnly>? onConfirm = null,
         Action? onCancel = null,
         string? title = null,
-        bool dismissOnClickOutside = true) =>
-        MaterialTimePickerDialog.Show(host, state, onConfirm, onCancel, title, dismissOnClickOutside);
+        bool dismissOnClickOutside = true,
+        Func<Action, Node>? confirmButton = null,
+        Func<Action, Node>? dismissButton = null) =>
+        MaterialTimePickerDialog.Show(host, state, onConfirm, onCancel, title, dismissOnClickOutside,
+            buttons: new MaterialTimePickerDialogButtons(confirmButton, dismissButton));
 
     /// <summary>
     /// Builds the titleless vibrant time picker surface for a custom host. The dialog keeps its accessible name.
     /// Confirm commits a valid draft. Cancel leaves the original time alone.
     /// </summary>
+    /// <param name="state">The time the dialog starts from and commits to.</param>
+    /// <param name="onConfirm">Receives the time when it is confirmed.</param>
+    /// <param name="onCancel">Runs when the dialog is cancelled.</param>
+    /// <param name="accessibleName">The dialog's accessible name, in place of the one for the form shown.</param>
+    /// <param name="confirmButton">Builds the confirm button from the action that commits the time, which does nothing
+    /// while the typed time is not valid; <see langword="null"/> for the dialog's OK. Source: TimePickerDialog.kt,
+    /// <c>confirmButton</c>.</param>
+    /// <param name="dismissButton">Builds the dismiss button from the action that cancels; <see langword="null"/> for the
+    /// dialog's Cancel. Source: TimePickerDialog.kt, <c>dismissButton</c>.</param>
     public static Node VibrantTimePickerDialogBody(
         MaterialTimePickerState state,
         Action<TimeOnly> onConfirm,
         Action onCancel,
-        string? accessibleName = null) =>
-        MaterialTimePickerDialog.Create(state, onConfirm, onCancel, accessibleName, vibrant: true);
+        string? accessibleName = null,
+        Func<Action, Node>? confirmButton = null,
+        Func<Action, Node>? dismissButton = null) =>
+        MaterialTimePickerDialog.Create(state, onConfirm, onCancel, accessibleName, vibrant: true,
+            buttons: new MaterialTimePickerDialogButtons(confirmButton, dismissButton));
 
     /// <summary>
     /// Shows a vibrant time picker with a private draft, compact padding and no visible heading. The accessible name
     /// follows the active form unless supplied. Escape and, by default, a press outside cancel the draft.
     /// </summary>
+    /// <param name="host">The window to show it in.</param>
+    /// <param name="state">The time the dialog starts from and commits to.</param>
+    /// <param name="onConfirm">Receives the time when it is confirmed.</param>
+    /// <param name="onCancel">Runs when the dialog is cancelled.</param>
+    /// <param name="accessibleName">The dialog's accessible name, in place of the one for the form shown.</param>
+    /// <param name="dismissOnClickOutside">Whether a press outside the dialog cancels it.</param>
+    /// <param name="confirmButton">Builds the confirm button from the action that commits the time, which does nothing
+    /// while the typed time is not valid; <see langword="null"/> for the dialog's OK. Source: TimePickerDialog.kt,
+    /// <c>confirmButton</c>.</param>
+    /// <param name="dismissButton">Builds the dismiss button from the action that cancels; <see langword="null"/> for the
+    /// dialog's Cancel. Source: TimePickerDialog.kt, <c>dismissButton</c>.</param>
     public static MaterialTimePickerDialogSession VibrantTimePickerDialog(
         WindowHost host,
         MaterialTimePickerState state,
         Action<TimeOnly>? onConfirm = null,
         Action? onCancel = null,
         string? accessibleName = null,
-        bool dismissOnClickOutside = true) =>
-        MaterialTimePickerDialog.Show(host, state, onConfirm, onCancel, accessibleName, dismissOnClickOutside, vibrant: true);
+        bool dismissOnClickOutside = true,
+        Func<Action, Node>? confirmButton = null,
+        Func<Action, Node>? dismissButton = null) =>
+        MaterialTimePickerDialog.Show(host, state, onConfirm, onCancel, accessibleName, dismissOnClickOutside, vibrant: true,
+            buttons: new MaterialTimePickerDialogButtons(confirmButton, dismissButton));
 
     /// <summary>Creates an action item with an optional leading icon and a tracked enabled state.</summary>
     /// <param name="label">The item's label.</param>

@@ -9,23 +9,34 @@ namespace Fuju.Material;
 public static class MaterialDatePicker
 {
     /// <summary>Creates a date picker for caller-owned state. It may be embedded in a dialog or used inline.</summary>
-    internal static Node Create(MaterialDatePickerState state, bool showModeToggle = true)
+    internal static Node Create(MaterialDatePickerState state, bool showModeToggle = true,
+        MaterialDatePickerSlots slots = default)
     {
         ArgumentNullException.ThrowIfNull(state);
         IMaterialDatePickerCalendarSource source = state;
         var content = new MaterialDatePickerModeSwitcher(source, input => input ? Input(state) : Calendar(state), crossfade: false);
-        return new MaterialDatePickerContainer(Header(state, showModeToggle), content).TestId("date-picker-inline");
+        return new MaterialDatePickerContainer(Header(state, showModeToggle, slots) ?? Stack(), content)
+            .TestId("date-picker-inline");
     }
 
     // Ours: the six calendar rows keep their touch targets. Allow the single picker to
     // scroll above the actions when the window is short. A range already scrolls its months.
-    internal static Node DialogContent(MaterialDatePickerState state) =>
-        ScrollView(Create(state), ScrollAxes.Vertical).ScrollBars(false);
+    internal static Node DialogContent(MaterialDatePickerState state, MaterialDatePickerSlots slots = default) =>
+        ScrollView(Create(state, slots: slots), ScrollAxes.Vertical).ScrollBars(false);
 
     /// <summary>Source: DatePicker's title, headline and mode toggle, in DateEntryContainer's header.</summary>
-    private static Node Header(MaterialDatePickerState state, bool showModeToggle)
+    private static Node? Header(MaterialDatePickerState state, bool showModeToggle, MaterialDatePickerSlots slots)
     {
         IMaterialDatePickerCalendarSource source = state;
+        Node? toggle = showModeToggle ? MaterialDatePickerParts.ModeToggle(source, "date") : null;
+        return MaterialDatePickerHeader.Create(
+            slots.Title is { } title ? slots.TitleOf(title) : DefaultTitle(state),
+            slots.Headline is { } headline ? slots.HeadlineOf(headline, MaterialTypography.HeadlineLarge) : DefaultHeadline(state),
+            toggle, range: false);
+    }
+
+    private static Node DefaultTitle(MaterialDatePickerState state)
+    {
         // Source: DatePickerDefaults.DatePickerTitle in DatePickerTitlePadding (start 24, end 12, top 16);
         // tokens/DatePickerModalTokens.kt, HeaderSupportingTextFont and HeaderSupportingTextColor.
         Node title = Text(() => state.DisplayMode == MaterialDatePickerDisplayMode.Picker
@@ -34,7 +45,12 @@ public static class MaterialDatePicker
             .TextStyle(MaterialTypography.LabelLarge).Wrap()
             .Foreground(MaterialColors.OnSurfaceVariant)
             .TestId("date-title");
-        title = Stack(title).AlignItems(Align.Start).Padding(start: 24, top: 16, end: 12, bottom: 0);
+        return Stack(title).AlignItems(Align.Start).Padding(start: 24, top: 16, end: 12, bottom: 0);
+    }
+
+    private static Node DefaultHeadline(MaterialDatePickerState state)
+    {
+        IMaterialDatePickerCalendarSource source = state;
         // Source: DatePickerDefaults.DatePickerHeadline in DatePickerHeadlinePadding (start 24, end 12, bottom 12): one
         // line, a polite live region described with the date in full; HeaderHeadlineFont and HeaderHeadlineColor.
         Node headline = Text(() =>
@@ -63,9 +79,7 @@ public static class MaterialDatePicker
                     : MaterialText.DateInputHeadlineDescription(verbose);
             })
             .TestId("date-headline");
-        headline = Stack(headline).AlignItems(Align.Start).Padding(start: 24, top: 0, end: 12, bottom: 12);
-        Node? toggle = showModeToggle ? MaterialDatePickerParts.ModeToggle(source, "date") : null;
-        return new MaterialDatePickerHeader(title, headline, toggle, range: false);
+        return Stack(headline).AlignItems(Align.Start).Padding(start: 24, top: 0, end: 12, bottom: 12);
     }
 
     /// <summary>Source: DatePicker.kt, DatePickerContent: the navigation row over the weekdays and the months, with the years over those.</summary>

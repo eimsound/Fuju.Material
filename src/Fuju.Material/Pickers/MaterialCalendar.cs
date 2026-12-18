@@ -3,8 +3,11 @@ using System.Globalization;
 namespace Fuju.Material;
 
 /// <summary>Only choices the caller made. The state's standalone parsing API keeps its construction-time defaults.</summary>
-internal sealed class MaterialCalendarOptions(CultureInfo? culture, DateTimeFormatInfo? format, DayOfWeek? firstDay)
+internal sealed class MaterialCalendarOptions(CultureInfo? culture, DateTimeFormatInfo? format, DayOfWeek? firstDay,
+    IMaterialDatePickerFormatter? formatter = null)
 {
+    internal IMaterialDatePickerFormatter? Formatter { get; } = formatter;
+
     internal DateTimeFormatInfo? Format { get; } = Gregorian(format ?? culture?.DateTimeFormat);
     internal DayOfWeek? FirstDay { get; } = firstDay;
     internal string[]? Digits { get; } = culture?.NumberFormat.NativeDigits;
@@ -41,11 +44,18 @@ internal readonly struct MaterialCalendar(MaterialCalendarOptions options, UiLoc
         : MaterialDatePickerFormat.NarrowWeekday(Weekday(index), Format);
 
     // Source: DatePicker.kt, DatePickerDefaults.YearMonthSkeleton, YearAbbrMonthDaySkeleton and YearMonthWeekdayDaySkeleton.
-    internal string MonthYear(DateOnly month) => Digits(MaterialDatePickerFormat.MonthYear(month, Format));
-    internal string Headline(DateOnly date) => Digits(options.Format is null
-        ? date.ToString(locale.Dates.AbbreviatedDatePattern, Format)
-        : MaterialDatePickerFormat.Headline(date, Format));
-    internal string Description(DateOnly date) => Digits(MaterialDatePickerFormat.Description(date, Format));
+    // A formatter's text is used as it is.
+    internal string MonthYear(DateOnly month) => options.Formatter is { } formatter
+        ? formatter.FormatMonthYear(month, Format)
+        : Digits(MaterialDatePickerFormat.MonthYear(month, Format));
+    internal string Headline(DateOnly date) => options.Formatter is { } formatter
+        ? formatter.FormatDate(date, Format, forAccessibility: false)
+        : Digits(options.Format is null
+            ? date.ToString(locale.Dates.AbbreviatedDatePattern, Format)
+            : MaterialDatePickerFormat.Headline(date, Format));
+    internal string Description(DateOnly date) => options.Formatter is { } formatter
+        ? formatter.FormatDate(date, Format, forAccessibility: true)
+        : Digits(MaterialDatePickerFormat.Description(date, Format));
     internal string Number(int value) => Digits(value.ToString(CultureInfo.InvariantCulture));
 
     internal string Digits(string text) => options.Digits is { } digits

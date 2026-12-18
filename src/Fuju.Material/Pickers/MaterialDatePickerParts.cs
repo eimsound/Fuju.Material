@@ -47,44 +47,66 @@ internal sealed class MaterialDatePickerContainer : Layout
 internal sealed class MaterialDatePickerHeader : Layout
 {
     private readonly bool _range;
-    private readonly bool _hasToggle;
+    private readonly Node? _title;
+    private readonly Node? _headline;
+    private readonly Node? _toggle;
 
-    public MaterialDatePickerHeader(Node title, Node headline, Node? toggle, bool range)
+    /// <summary>The header, or <see langword="null"/> when it would have nothing in it.</summary>
+    /// <remarks>Source: DatePicker.kt, DateEntryContainer: the divider is shown only with a title, a headline or a
+    /// mode toggle.</remarks>
+    public static Node? Create(Node? title, Node? headline, Node? toggle, bool range) =>
+        title is null && headline is null && toggle is null ? null : new MaterialDatePickerHeader(title, headline, toggle, range);
+
+    private MaterialDatePickerHeader(Node? title, Node? headline, Node? toggle, bool range)
     {
         _range = range;
-        AddChild(title);
-        AddChild(headline);
+        _title = title;
+        _headline = headline;
+        _toggle = toggle;
+        if (title is not null)
+            AddChild(title);
+        if (headline is not null)
+            AddChild(headline);
         if (toggle is not null)
             AddChild(toggle);
-        _hasToggle = toggle is not null;
         // Source: DateEntryContainer, HorizontalDivider(color = colors.dividerColor).
         AddChild(MaterialDivider.Horizontal());
     }
 
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
+        int index = 0;
+        int titleAt = _title is null ? -1 : index++;
+        int headlineAt = _headline is null ? -1 : index++;
+        int toggleAt = _toggle is null ? -1 : index++;
         float width = constraints.MaxWidth;
         var full = new Constraints(width, width, 0, float.PositiveInfinity);
-        Size toggle = _hasToggle ? children[2].Measure(new Constraints(0, width, 0, float.PositiveInfinity)) : default;
+        Size toggle = toggleAt >= 0 ? children[toggleAt].Measure(new Constraints(0, width, 0, float.PositiveInfinity)) : default;
         float beforeToggle = MathF.Max(0, width - toggle.Width);
         // Source: DatePicker.kt, DateEntryContainer places the toggle beside the headline.
         // Ours: keep every digit of the selected day. If the single date needs the full row,
         // put the toggle at the end of the title instead. A range already breaks between dates.
-        Size headline = children[1].Measure(new Constraints(0, _range ? beforeToggle : width, 0, float.PositiveInfinity));
-        bool besideTitle = _hasToggle && !_range && headline.Width > beforeToggle;
+        Size headline = headlineAt >= 0
+            ? children[headlineAt].Measure(new Constraints(0, _range ? beforeToggle : width, 0, float.PositiveInfinity))
+            : default;
+        bool besideTitle = toggleAt >= 0 && titleAt >= 0 && !_range && headline.Width > beforeToggle;
         float titleWidth = besideTitle ? beforeToggle : width;
-        Size title = children[0].Measure(new Constraints(titleWidth, titleWidth, 0, float.PositiveInfinity));
+        Size title = titleAt >= 0 ? children[titleAt].Measure(new Constraints(titleWidth, titleWidth, 0, float.PositiveInfinity)) : default;
         LayoutChild rule = children[children.Count - 1];
         Size divider = rule.Measure(full);
         float first = besideTitle ? MathF.Max(title.Height, toggle.Height) : title.Height;
         float last = besideTitle ? headline.Height : MathF.Max(headline.Height, toggle.Height);
-        float minimum = _range ? MaterialDatePickerTokens.RangeHeaderMinHeight : MaterialDatePickerTokens.HeaderMinHeight;
+        // Source: DatePicker.kt, DatePickerHeader: the minimum height applies only with a title.
+        float minimum = titleAt < 0 ? 0 : _range ? MaterialDatePickerTokens.RangeHeaderMinHeight : MaterialDatePickerTokens.HeaderMinHeight;
         float height = MathF.Max(minimum, first + last + divider.Height);
         float y = height - divider.Height - last;
-        children[0].Place(0, 0);
-        children[1].Place(0, y + (last - headline.Height) / 2);
-        if (_hasToggle)
-            children[2].Place(beforeToggle, besideTitle ? 0 : y + (last - toggle.Height) / 2);
+        if (titleAt >= 0)
+            children[titleAt].Place(0, 0);
+        if (headlineAt >= 0)
+            children[headlineAt].Place(0, y + (last - headline.Height) / 2);
+        // Source: DateEntryContainer: the toggle sits at the row's end, with or without a headline.
+        if (toggleAt >= 0)
+            children[toggleAt].Place(beforeToggle, besideTitle ? 0 : y + (last - toggle.Height) / 2);
         rule.Place(0, height - divider.Height);
         return new Size(width, height);
     }

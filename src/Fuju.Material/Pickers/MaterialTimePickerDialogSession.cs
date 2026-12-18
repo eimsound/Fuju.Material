@@ -10,14 +10,15 @@ public sealed class MaterialTimePickerDialogSession : IDisposable
     private bool _closed;
 
     internal MaterialTimePickerDialogSession(WindowHost host, MaterialTimePickerState target,
-        Action<TimeOnly>? onConfirm, Action? onCancel, string? title, bool dismissOnClickOutside, bool vibrant)
+        Action<TimeOnly>? onConfirm, Action? onCancel, string? title, bool dismissOnClickOutside, bool vibrant,
+        MaterialTimePickerDialogButtons buttons = default)
     {
         _target = target;
         _onConfirm = onConfirm;
         _onCancel = onCancel;
         Draft = target.Draft();
         Picker = MaterialTimePicker.CreateForDialog(Draft);
-        Node body = MaterialTimePickerDialog.Layout(Draft, Picker, title, Cancel, Confirm, vibrant);
+        Node body = MaterialTimePickerDialog.Layout(Draft, Picker, title, Cancel, Confirm, vibrant, buttons);
         // Source: TimePickerDialog is a Dialog, whose onDismissRequest a click outside it or Back (Escape here) calls;
         // the dialog treats that as Cancel.
         _dialog = new MaterialDialogSession(host, body, () => title ?? MaterialTimePickerDialog.TitleFor(Draft.Mode),

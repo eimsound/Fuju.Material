@@ -12,7 +12,7 @@ public static class MaterialDatePickerDocked
     /// <summary>Attaches a single-date popup to <paramref name="anchor"/>. Cancel and light-dismiss restore the opening
     /// selection; OK invokes <paramref name="onConfirm"/> and closes.</summary>
     internal static PopupNode Create(Node anchor, Func<bool> isOpen, Action close, MaterialDatePickerState state,
-        Action<DateOnly?> onConfirm, Action? onDismiss = null)
+        Action<DateOnly?> onConfirm, Action? onDismiss = null, MaterialDatePickerSlots slots = default)
     {
         ArgumentNullException.ThrowIfNull(anchor); ArgumentNullException.ThrowIfNull(isOpen); ArgumentNullException.ThrowIfNull(close);
         ArgumentNullException.ThrowIfNull(state); ArgumentNullException.ThrowIfNull(onConfirm);
@@ -26,7 +26,7 @@ public static class MaterialDatePickerDocked
             originalMode = state.DisplayMode;
             Node cancel = ActionButton(static () => MaterialText.DialogDismiss, () => { state.SelectedDate = original; state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; close(); });
             Node confirm = ActionButton(static () => MaterialText.DialogConfirm, () => { onConfirm(state.SelectedDate); close(); });
-            return Panel(MaterialDatePicker.DialogContent(state), cancel, confirm, "date-picker-docked");
+            return Panel(MaterialDatePicker.DialogContent(state, slots), cancel, confirm, "date-picker-docked");
         }, new PopupOptions
         {
             Anchor = anchor, Direction = PopupDirection.Below, Align = PopupAlign.Start,
@@ -39,7 +39,7 @@ public static class MaterialDatePickerDocked
 
     /// <summary>Attaches a range popup to <paramref name="anchor"/>. OK remains open until both dates are selected.</summary>
     internal static PopupNode CreateRange(Node anchor, Func<bool> isOpen, Action close, MaterialDateRangePickerState state,
-        Action<DateOnly, DateOnly> onConfirm, Action? onDismiss = null)
+        Action<DateOnly, DateOnly> onConfirm, Action? onDismiss = null, MaterialDatePickerSlots slots = default)
     {
         ArgumentNullException.ThrowIfNull(anchor); ArgumentNullException.ThrowIfNull(isOpen); ArgumentNullException.ThrowIfNull(close);
         ArgumentNullException.ThrowIfNull(state); ArgumentNullException.ThrowIfNull(onConfirm);
@@ -62,7 +62,7 @@ public static class MaterialDatePickerDocked
                 onConfirm(start, end);
                 close();
             });
-            return Panel(MaterialDateRangePicker.Create(state), cancel, confirm, "range-picker-docked");
+            return Panel(MaterialDateRangePicker.Create(state, slots: slots), cancel, confirm, "range-picker-docked");
         }, new PopupOptions
         {
             Anchor = anchor, Direction = PopupDirection.Below, Align = PopupAlign.Start,

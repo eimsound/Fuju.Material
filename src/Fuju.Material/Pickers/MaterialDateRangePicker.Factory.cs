@@ -9,18 +9,29 @@ namespace Fuju.Material;
 public static class MaterialDateRangePicker
 {
     /// <summary>Creates an embeddable range picker node using caller-owned state.</summary>
-    internal static Node Create(MaterialDateRangePickerState state, bool showModeToggle = true)
+    internal static Node Create(MaterialDateRangePickerState state, bool showModeToggle = true,
+        MaterialDatePickerSlots slots = default)
     {
         ArgumentNullException.ThrowIfNull(state);
         IMaterialDatePickerCalendarSource source = state;
         var content = new MaterialDatePickerModeSwitcher(source, input => input ? Input(state) : new MaterialDateRangeMonths(state), crossfade: true);
-        return new MaterialDatePickerContainer(Header(state, showModeToggle), content).TestId("range-picker-inline");
+        return new MaterialDatePickerContainer(Header(state, showModeToggle, slots) ?? Stack(), content)
+            .TestId("range-picker-inline");
     }
 
     /// <summary>Source: DateRangePicker's title, headline and mode toggle, in DateEntryContainer's header.</summary>
-    private static Node Header(MaterialDateRangePickerState state, bool showModeToggle)
+    private static Node? Header(MaterialDateRangePickerState state, bool showModeToggle, MaterialDatePickerSlots slots)
     {
         IMaterialDatePickerCalendarSource source = state;
+        Node? toggle = showModeToggle ? MaterialDatePickerParts.ModeToggle(source, "range") : null;
+        return MaterialDatePickerHeader.Create(
+            slots.Title is { } title ? slots.TitleOf(title) : DefaultTitle(state),
+            slots.Headline is { } headline ? slots.HeadlineOf(headline, MaterialTypography.TitleLarge) : DefaultHeadline(state),
+            toggle, range: true);
+    }
+
+    private static Node DefaultTitle(MaterialDateRangePickerState state)
+    {
         // Source: DateRangePickerDefaults.DateRangePickerTitle in DateRangePickerTitlePadding (start 64, end 12).
         Node title = Text(() => state.DisplayMode == MaterialDatePickerDisplayMode.Picker
                 ? MaterialText.DateRangePickerTitle
@@ -28,7 +39,12 @@ public static class MaterialDateRangePicker
             .TextStyle(MaterialTypography.LabelLarge).Wrap()
             .Foreground(MaterialColors.OnSurfaceVariant)
             .TestId("range-title");
-        title = Stack(title).AlignItems(Align.Start).Padding(start: 64, top: 0, end: 12, bottom: 0);
+        return Stack(title).AlignItems(Align.Start).Padding(start: 64, top: 0, end: 12, bottom: 0);
+    }
+
+    private static Node DefaultHeadline(MaterialDateRangePickerState state)
+    {
+        IMaterialDatePickerCalendarSource source = state;
 
         string Start()
         {
@@ -66,9 +82,7 @@ public static class MaterialDateRangePicker
                     $"{MaterialText.DateRangePickerEndHeadline}: {Verbose(state.SelectedEndDate)}";
             })
             .TestId("range-headline");
-        headline = Stack(headline).AlignItems(Align.Start).Padding(start: 64, top: 0, end: 12, bottom: 12);
-        Node? toggle = showModeToggle ? MaterialDatePickerParts.ModeToggle(source, "range") : null;
-        return new MaterialDatePickerHeader(title, headline, toggle, range: true);
+        return Stack(headline).AlignItems(Align.Start).Padding(start: 64, top: 0, end: 12, bottom: 12);
     }
 
     /// <summary>

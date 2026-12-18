@@ -42,11 +42,14 @@ public sealed class MaterialDatePickerState : IMaterialDatePickerCalendarSource
     /// </param>
     /// <param name="lastYear">The last year: the maximum date's year, or 2100, when omitted.</param>
     /// <param name="isYearEnabled">A filter on years, <c>SelectableDates.isSelectableYear</c>.</param>
+    /// <param name="dateFormatter">Formats the month, the headline and the dates announced, in place of the
+    /// picker's own patterns; <c>DatePickerFormatter</c>.</param>
     public MaterialDatePickerState(DateOnly? selectedDate = null, DateOnly? minimumDate = null,
         DateOnly? maximumDate = null, Func<DateOnly, bool>? isDateEnabled = null,
         CultureInfo? culture = null, DayOfWeek? firstDayOfWeek = null, DateTimeFormatInfo? dateFormat = null,
         MaterialDatePickerDisplayMode displayMode = MaterialDatePickerDisplayMode.Picker,
-        int? firstYear = null, int? lastYear = null, Func<int, bool>? isYearEnabled = null)
+        int? firstYear = null, int? lastYear = null, Func<int, bool>? isYearEnabled = null,
+        IMaterialDatePickerFormatter? dateFormatter = null)
     {
         if (minimumDate > maximumDate)
         {
@@ -63,7 +66,7 @@ public sealed class MaterialDatePickerState : IMaterialDatePickerCalendarSource
         }
         IsDateEnabled = isDateEnabled ?? (static _ => true);
         IsYearEnabled = isYearEnabled ?? (static _ => true);
-        Calendar = new MaterialCalendarOptions(culture, dateFormat, firstDayOfWeek);
+        Calendar = new MaterialCalendarOptions(culture, dateFormat, firstDayOfWeek, dateFormatter);
         Culture = culture ?? CultureInfo.CurrentCulture;
         DateFormat = dateFormat ?? Culture.DateTimeFormat;
         FirstDayOfWeek = firstDayOfWeek ?? DateFormat.FirstDayOfWeek;

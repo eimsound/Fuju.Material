@@ -285,6 +285,12 @@ In a short window the single picker scrolls vertically above the actions so all 
 Resizing during a month change keeps the destination month and keyboard focus. For a long single date the mode switch
 moves beside the title and the full date can wrap. In a range headline, the end date moves to a second line if the
 two dates would crowd the mode switch.
+A date picker's `title` and `headline` builders replace the defaults, and one that returns `null` leaves that part out,
+as Compose's nullable slots do. With no title, headline or mode toggle the picker has no header or divider. The
+`dateFormatter` given to the picker state writes the month labels, the headline and the dates announced to assistive
+technology. Compose gives the formatter and the colours to the composable. Here the formatter belongs to the state, and
+colours come from a subtree `Theme`, as with every other control. A time picker dialog's `confirmButton` and
+`dismissButton` builders take the dialog's own actions, so a caller's confirm button still ignores a time out of range.
 A finger or pen flicking across the single picker at 400 logical pixels per second or faster settles
 in that direction. A slower drag settles on the nearest month. A wheel or trackpad supplies offsets
 without a release velocity, so the calendar snaps to the nearest page after scrolling stops.

@@ -17,7 +17,8 @@ public static class MaterialDatePickerDialog
 
     /// <summary>Shows a single-date modal picker. Cancelling restores the original selected date, month and form.</summary>
     internal static MaterialDatePickerDialogSession Show(WindowHost host, MaterialDatePickerState state,
-        Action<DateOnly?> onConfirm, Action? onDismiss = null, bool dismissOnClickOutside = true)
+        Action<DateOnly?> onConfirm, Action? onDismiss = null, bool dismissOnClickOutside = true,
+        MaterialDatePickerSlots slots = default)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(state);
@@ -25,14 +26,15 @@ public static class MaterialDatePickerDialog
         DateOnly? original = state.SelectedDate;
         DateOnly originalMonth = state.DisplayedMonth;
         MaterialDatePickerDisplayMode originalMode = state.DisplayMode;
-        return ShowCore(host, MaterialDatePicker.DialogContent(state), () => { onConfirm(state.SelectedDate); return true; },
+        return ShowCore(host, MaterialDatePicker.DialogContent(state, slots), () => { onConfirm(state.SelectedDate); return true; },
             () => { state.SelectedDate = original; state.DisplayMode = originalMode; state.DisplayedMonth = originalMonth; },
             onDismiss, static () => MaterialText.DatePickerTitle, dismissOnClickOutside);
     }
 
     /// <summary>Shows a date-range modal. Confirmation requires both endpoints; cancellation restores the range, the month and the form.</summary>
     internal static MaterialDatePickerDialogSession ShowRange(WindowHost host, MaterialDateRangePickerState state,
-        Action<DateOnly, DateOnly> onConfirm, Action? onDismiss = null, bool dismissOnClickOutside = true)
+        Action<DateOnly, DateOnly> onConfirm, Action? onDismiss = null, bool dismissOnClickOutside = true,
+        MaterialDatePickerSlots slots = default)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(state);
@@ -40,7 +42,7 @@ public static class MaterialDatePickerDialog
         DateOnly? originalStart = state.SelectedStartDate, originalEnd = state.SelectedEndDate;
         DateOnly originalMonth = state.DisplayedMonth;
         MaterialDatePickerDisplayMode originalMode = state.DisplayMode;
-        return ShowCore(host, MaterialDateRangePicker.Create(state), () =>
+        return ShowCore(host, MaterialDateRangePicker.Create(state, slots: slots), () =>
         {
             if (state.SelectedStartDate is not { } start || state.SelectedEndDate is not { } end)
             {

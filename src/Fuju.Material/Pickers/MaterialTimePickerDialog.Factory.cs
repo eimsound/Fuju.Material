@@ -33,7 +33,7 @@ public static class MaterialTimePickerDialog
     /// <see cref="Show"/> does.
     /// </summary>
     internal static Node Create(MaterialTimePickerState state, Action<TimeOnly> onConfirm, Action onCancel,
-        string? title = null, bool vibrant = false)
+        string? title = null, bool vibrant = false, MaterialTimePickerDialogButtons buttons = default)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(onConfirm);
@@ -46,7 +46,7 @@ public static class MaterialTimePickerDialog
                 return;
             state.SetTime(draft.Time);
             onConfirm(draft.Time);
-        }, vibrant);
+        }, vibrant, buttons);
         return body.Background(ContainerColor(vibrant)).Foreground(MaterialColors.OnSurface)
             .Role(SemanticRole.Dialog).Semantics(s => s.Name(title ?? TitleFor(draft.Mode)).Modal(true))
             .TestId("material-time-picker-dialog");
@@ -57,7 +57,7 @@ public static class MaterialTimePickerDialog
         vibrant ? MaterialColors.SurfaceContainer : MaterialColors.SurfaceContainerHigh;
 
     internal static Node Layout(MaterialTimePickerState draft, MaterialTimePickerNode picker, string? title, Action cancel,
-        Action confirm, bool vibrant)
+        Action confirm, bool vibrant, MaterialTimePickerDialogButtons buttons = default)
     {
         // Source: TimePickerDialogDefaults.Title is labelMedium with 20 dp under it, and its text follows the form shown.
         // Source: TimePickerDialog.kt, VibrantTimePickerDialogLayout omits the title row.
@@ -66,11 +66,17 @@ public static class MaterialTimePickerDialog
         // Source: the samples pass TextButtons; TimePickerDialogLayout spaces the actions 8 dp apart, after a weighted
         // spacer, so they sit at the end, and puts the form toggle before the spacer.
         // The buttons are named by their text, as the samples' TextButton { Text("Cancel") } and { Text("OK") } are.
-        Node dismissButton = MaterialUI.TextButton(static () => MaterialText.DialogDismiss, cancel);
-        Node confirmButton = MaterialUI.TextButton(static () => MaterialText.DialogConfirm, confirm).Enabled(() => picker.IsInputValid);
+        // Source: TimePickerDialog.kt, TimePickerDialog's confirmButton and dismissButton are the caller's. Ours: a
+        // caller's button is given the dialog's action, which confirms only a valid time.
+        Node dismissButton = buttons.Dismiss is { } dismiss
+            ? dismiss(cancel)
+            : MaterialUI.TextButton(static () => MaterialText.DialogDismiss, cancel);
+        Node confirmButton = buttons.Confirm is { } custom
+            ? custom(confirm)
+            : MaterialUI.TextButton(static () => MaterialText.DialogConfirm, confirm).Enabled(() => picker.IsInputValid);
         // Ours: stack translated buttons that cannot share a row with the mode toggle.
-        Node buttons = new MaterialDialogButtons(confirmButton, dismissButton, dismissFirst: true);
-        Node surface = new MaterialTimePickerDialogLayout(heading, picker, picker.BuildDialogModeToggle(), buttons)
+        Node actions = new MaterialDialogButtons(confirmButton, dismissButton, dismissFirst: true);
+        Node surface = new MaterialTimePickerDialogLayout(heading, picker, picker.BuildDialogModeToggle(), actions)
             .CornerRadius(MaterialCorners.ExtraLarge);
         // Source: TimePickerDialogDefaults.vibrantShape and shape both give CornerExtraLarge. Tonal
         // elevation leaves SurfaceContainer unchanged. Ours: the standard dialog also casts a shadow.
@@ -80,11 +86,12 @@ public static class MaterialTimePickerDialog
     /// <summary>Shows a modal picker with an isolated draft, committing only when Confirm is invoked.</summary>
     internal static MaterialTimePickerDialogSession Show(WindowHost host, MaterialTimePickerState state,
         Action<TimeOnly>? onConfirm = null, Action? onCancel = null, string? title = null, bool dismissOnClickOutside = true,
-        bool vibrant = false)
+        bool vibrant = false, MaterialTimePickerDialogButtons buttons = default)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(state);
-        var session = new MaterialTimePickerDialogSession(host, state, onConfirm, onCancel, title, dismissOnClickOutside, vibrant);
+        var session = new MaterialTimePickerDialogSession(host, state, onConfirm, onCancel, title, dismissOnClickOutside, vibrant,
+            buttons);
         session.Show();
         return session;
     }
