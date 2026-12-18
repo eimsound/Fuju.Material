@@ -387,6 +387,11 @@ A control's elevation leaves hover over the 150 ms it takes to leave press or fo
 HoveredOutgoingSpec takes 120 ms: a Fuju style chooses a transition by the state it enters, not the one it leaves. Shaped
 FABs, cards and surfaces animate their own shadows and use 120 ms.
 
+Fuju draws every shadow, where Compose leaves them to the platform. Each elevation from 1 to 5 (1, 3, 6, 8 and 12
+logical pixels) is drawn as two blurred copies of the shape. Modal dialogs draw their own scrim at 0.32 where an
+Android dialog window dims what is behind it. A top app bar's scrolled colour is laid over its container, which mixes the
+two in sRGB where Compose mixes them in Oklab. They are neighbouring surface tones.
+
 A Fuju layout measures each child once and has no intrinsic measurement, so where Compose asks a child its intrinsic size
 first the package works from what one measurement gives. Buttons wrap long labels inside their horizontal padding, leaving room for a leading icon.
 Standard split buttons reserve the trailing icon's width
