@@ -330,7 +330,6 @@ public sealed class MaterialSliderNode : Layout
         if (tap)
             SetFraction(_pressFraction);
 
-        _dragged = false;
         _intermediate = double.NaN;
         if (_dragged || tap)
             Finish();
