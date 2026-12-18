@@ -33,8 +33,8 @@ public static class MaterialMotion
 
     // Source: androidx.compose.material3 1.5.0, tokens/ExpressiveMotionTokens.kt, which is what MotionScheme.expressive()
     // returns and MaterialExpressiveTheme defaults to, and tokens/MotionTokens.kt (MaterialTokens.md, "Motion"). None of
-    // these is a tokens/StandardMotionTokens.kt value: MotionScheme.standard(), MaterialTheme's default, is not defined
-    // here.
+    // these is a tokens/StandardMotionTokens.kt value: MotionScheme.standard(), MaterialTheme's default, is
+    // MaterialMotionScheme.Standard.
 
     /// <summary>The default spatial spring: stiffness 380, damping ratio 0.8. It may overshoot slightly.</summary>
     public static readonly Spring SpatialDefault = new(380, 0.8f);

@@ -438,6 +438,10 @@ and `CountBadge` keep text to the four characters the badges spec allows.
 for cancelling the calling coroutine: a queued request is never shown, a shown one is hidden at once, and the task is
 cancelled. A token cancelled on another thread is handled on the window's thread.
 
+The controls move on the Expressive motion scheme, as under `MaterialExpressiveTheme`. `MaterialMotionScheme.Standard`
+and `.Expressive` give both schemes' springs for an application's own animations. A theme cannot yet hand the controls
+the Standard scheme, because Fuju's motion tokens hold no spring.
+
 `MaterialDesign` presenters are application-scoped, as in Fuju's public contract. A subtree `Theme` changes token values;
 it does not dispatch a different presenter inside that subtree. Material controls remain explicit factory calls.
 
