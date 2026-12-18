@@ -16,9 +16,11 @@ namespace Fuju.Material;
 /// breaks off 6 dp from the centre on the side the handle is not on. The handles are painted here too, so one picture
 /// cannot show a handle and a track taken from different values.
 /// </summary>
-internal sealed class MaterialSliderTrack : Node
+internal sealed class MaterialSliderTrack : Node, IAnimator
 {
-    private readonly Func<(double Low, double High)> _fractions;
+    private readonly Action _onFrame;
+    private Track _positions;
+    private AnimationClock? _clock;
     private readonly Func<int> _steps;
     private readonly Func<bool> _range;
     private readonly Func<bool> _vertical;
@@ -28,19 +30,71 @@ internal sealed class MaterialSliderTrack : Node
     private readonly Func<MaterialSliderIconStyle> _iconStyle;
     private readonly Func<VectorPath?> _insetIconForCurrentValue;
 
-    public MaterialSliderTrack(Func<(double Low, double High)> fractions, Func<int> steps, Func<bool> range,
+    public MaterialSliderTrack(Action onFrame, Func<int> steps, Func<bool> range,
         Func<bool> vertical, Func<bool> topToBottom, Func<bool>? centered, Func<MaterialSliderMetrics> metrics,
         Func<MaterialSliderIconStyle> iconStyle, Func<VectorPath?>? insetIcon = null)
     {
         _iconStyle = iconStyle;
         _insetIconForCurrentValue = insetIcon ?? (static () => null);
-        _fractions = fractions;
+        _onFrame = onFrame;
         _steps = steps;
         _range = range;
         _vertical = vertical;
         _topToBottom = topToBottom;
         _centered = centered ?? (static () => false);
         _metrics = metrics;
+    }
+
+    // Source: Slider.kt, SliderImpl and RangeSliderImpl place the handles directly at their values.
+    // Ours: make a tap visible by letting the handles and track travel together after committing the value.
+    // Animate distances after snapping and corner insets so even the first and last steps move continuously.
+    internal void SetPositions(float start, float end, bool tap)
+    {
+        Vector4 target = new(start, end, 0, 0);
+        if (_positions.Target == target)
+            return;
+
+        if (tap && WindowHost is { IsShowing: true, Clock.ReducesMotion: false } host)
+        {
+            _positions.StartSpring(_positions.Value, target, MaterialMotion.SpatialDefault);
+            _clock = host.Clock;
+            _clock.Add(this);
+        }
+        else
+        {
+            StopGlide();
+            _positions.SnapTo(target);
+        }
+    }
+
+    internal void StopGlide()
+    {
+        if (_clock is null)
+            return;
+        _clock.Remove(this);
+        _clock = null;
+        _positions.SnapTo(_positions.Target);
+    }
+
+    internal (float Start, float End) Positions(float length)
+    {
+        float end = Math.Clamp(_positions.Value.Y, 0, length);
+        return (Math.Clamp(_positions.Value.X, 0, end), end);
+    }
+
+    bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
+    {
+        bool running = _positions.Advance(now, reduceMotion);
+        if (!running)
+            _clock = null;
+        _onFrame();
+        return running;
+    }
+
+    protected override void OnUnmount()
+    {
+        StopGlide();
+        base.OnUnmount();
     }
 
     /// <summary>Whether the first handle is drawn for its value's end of the range.</summary>
@@ -82,7 +136,6 @@ internal sealed class MaterialSliderTrack : Node
         bool range = _range();
         bool topToBottom = _topToBottom();
         int steps = _steps();
-        (double low, double high) = _fractions();
 
         float ownLength = vertical ? Bounds.Size.Height : Bounds.Size.Width;
         float ownThickness = vertical ? Bounds.Size.Width : Bounds.Size.Height;
@@ -99,12 +152,7 @@ internal sealed class MaterialSliderTrack : Node
         // right-to-left layout, and in a vertical slider that grows upwards (Slider.kt flips that one's canvas).
         bool centered = _centered();
         bool flipped = mirrored || (vertical && !topToBottom);
-        // Source: Slider.kt, SliderImpl: the handle is placed at the value's own fraction, with no animation, whatever
-        // changed the value: a drag, a click, a key or the application.
-        float lowFraction = (float)Math.Clamp(low, 0, 1);
-        float highFraction = range ? (float)Math.Clamp(high, 0, 1) : lowFraction;
-        float valueStart = MaterialSliderGeometry.Along(lowFraction, steps, length, corner);
-        float valueEnd = MaterialSliderGeometry.Along(highFraction, steps, length, corner);
+        (float valueStart, float valueEnd) = Positions(length);
         float lowAlong = flipped ? length - valueStart : valueStart;
         float highAlong = flipped ? length - valueEnd : valueEnd;
         float origin = flipped ? length : 0;
@@ -132,8 +180,8 @@ internal sealed class MaterialSliderTrack : Node
         float endGap = half + endSpace;
         if (centered)
         {
-            startGap = (highFraction > 0.5f ? 0 : half) + startSpace;
-            endGap = (highFraction < 0.5f ? 0 : half) + endSpace;
+            startGap = (valueEnd > centre ? 0 : half) + startSpace;
+            endGap = (valueEnd < centre ? 0 : half) + endSpace;
         }
         else if (range)
         {

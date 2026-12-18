@@ -64,7 +64,7 @@ public sealed class MaterialRangeSliderNode : Layout
 
         // Source: Slider.kt, RangeSliderImpl, isInsetFocusRing: read once, as the ripples read the theme configuration.
         bool insetRing = MaterialRipple.DefaultFocusIndicator == MaterialFocusIndicator.InsetRing;
-        _track = new MaterialSliderTrack(() => (LowFraction, HighFraction), () => _steps, () => true, () => false,
+        _track = new MaterialSliderTrack(Changed, () => _steps, () => true, () => false,
             () => true, null, () => _metrics, static () => default, static () => null)
         {
             PaintsFirst = true,
@@ -161,6 +161,8 @@ public sealed class MaterialRangeSliderNode : Layout
     private float Axis(double fraction) =>
         MaterialSliderGeometry.Along((float)Math.Clamp(fraction, 0, 1), _steps, _travel, _metrics.TrackCorner);
 
+    private void PositionHandles(bool tap) => _track.SetPositions(Axis(LowFraction), Axis(HighFraction), tap);
+
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
@@ -169,8 +171,8 @@ public sealed class MaterialRangeSliderNode : Layout
             _metrics.TargetHeight));
         _travel = MathF.Max(0, own.Width - MaterialSliderMetrics.HandleWidth);
 
-        float low = (MaterialSliderMetrics.HandleWidth / 2) + Axis(LowFraction);
-        float high = (MaterialSliderMetrics.HandleWidth / 2) + Axis(HighFraction);
+        PositionHandles(tap: false);
+        (float low, float high) = _track.Positions(_travel);
         for (int i = 0; i < children.Count; i++)
         {
             LayoutChild child = children[i];
@@ -178,7 +180,7 @@ public sealed class MaterialRangeSliderNode : Layout
             float? center = ReferenceEquals(node, _startThumb) ? low : ReferenceEquals(node, _endThumb) ? high : null;
             if (center is { } along)
             {
-                MaterialSliderGeometry.Place(child, along - (MaterialSliderMetrics.HandleWidth / 2),
+                MaterialSliderGeometry.Place(child, along,
                     (own.Height - _metrics.HandleLength) / 2,
                     MaterialSliderMetrics.HandleWidth, _metrics.HandleLength);
             }
@@ -195,8 +197,8 @@ public sealed class MaterialRangeSliderNode : Layout
     {
         if (IsRightToLeft)
             x = Bounds.Width - x;
-        float a = (MaterialSliderMetrics.HandleWidth / 2) + Axis(LowFraction);
-        float b = (MaterialSliderMetrics.HandleWidth / 2) + Axis(HighFraction);
+        x -= MaterialSliderMetrics.HandleWidth / 2;
+        (float a, float b) = _track.Positions(_travel);
         float toStart = MathF.Abs(x - a);
         float toEnd = MathF.Abs(x - b);
 
@@ -226,6 +228,7 @@ public sealed class MaterialRangeSliderNode : Layout
                 if (_undecided)
                     _dragStart = delta < 0;
                 _dragged = true;
+                _track.StopGlide();
             }
 
             // Source: Slider.kt, rangeSliderPressDragModifier includes the entire initial
@@ -235,7 +238,10 @@ public sealed class MaterialRangeSliderNode : Layout
         }
 
         if (!_dragged && MaterialSlider.IsTapRelease(e))
+        {
             SetFraction(_pressFraction);
+            PositionHandles(tap: true);
+        }
         _dragged = false;
         _track.InvalidatePaint();
     }

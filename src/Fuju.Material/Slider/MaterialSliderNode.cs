@@ -80,7 +80,7 @@ public sealed class MaterialSliderNode : Layout
         bool insetRing = MaterialRipple.DefaultFocusIndicator == MaterialFocusIndicator.InsetRing;
         _thumb = new MaterialSliderThumb(_metrics);
         _thumb.Style(MaterialSliderStyles.Thumb);
-        _track = new MaterialSliderTrack(() => (CurrentFraction, CurrentFraction), () => _steps, () => false,
+        _track = new MaterialSliderTrack(Changed, () => _steps, () => false,
             () => _orientation == Orientation.Vertical, () => _topToBottom, () => _centered, () => _metrics,
             () => new MaterialSliderIconStyle(IconSize, IconEdgeMargin, _insetIconMargin, IconMinimumSize),
             () => _insetIcon?.Invoke(CurrentValue))
@@ -218,16 +218,10 @@ public sealed class MaterialSliderNode : Layout
         _track.InvalidatePaint();
     }
 
-    /// <summary>
-    /// Where a fraction sits along the axis in this node's own, unmirrored coordinates: on the discrete inset grid when
-    /// the value is between the ends, and flipped for a vertical slider that ends at the top. Fuju mirrors the handle
-    /// placement for right-to-left layout itself.
-    /// </summary>
-    private float Axis(double fraction)
+    private void PositionHandle(bool tap)
     {
-        float along = MaterialSliderGeometry.Along((float)Math.Clamp(fraction, 0, 1), _steps, _travel,
-            _metrics.TrackCorner);
-        return _orientation == Orientation.Vertical && !_topToBottom ? _travel - along : along;
+        float along = MaterialSliderGeometry.Along((float)CurrentFraction, _steps, _travel, _metrics.TrackCorner);
+        _track.SetPositions(along, along, tap);
     }
 
     /// <inheritdoc/>
@@ -244,7 +238,9 @@ public sealed class MaterialSliderNode : Layout
         float span = vertical ? own.Height : own.Width;
         _travel = MathF.Max(0, span - MaterialSliderMetrics.HandleWidth);
 
-        float along = (MaterialSliderMetrics.HandleWidth / 2) + Axis(CurrentFraction);
+        PositionHandle(tap: false);
+        float position = _track.Positions(_travel).Start;
+        float along = (MaterialSliderMetrics.HandleWidth / 2) + (vertical && !_topToBottom ? _travel - position : position);
         for (int i = 0; i < children.Count; i++)
         {
             LayoutChild child = children[i];
@@ -286,6 +282,7 @@ public sealed class MaterialSliderNode : Layout
                 if (MathF.Abs(delta) < slop)
                     return;
                 _dragged = true;
+                _track.StopGlide();
                 _dragOrigin = MathF.CopySign(slop, delta);
             }
 
@@ -295,7 +292,10 @@ public sealed class MaterialSliderNode : Layout
 
         // Source: Slider.kt, sliderTapModifier invokes onTap only on a successful release.
         if (!_dragged && MaterialSlider.IsTapRelease(e))
+        {
             SetFraction(_pressFraction);
+            PositionHandle(tap: true);
+        }
 
         _intermediate = double.NaN;
         SetHeld(false);

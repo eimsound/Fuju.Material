@@ -598,7 +598,7 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
-    public void AClickTakesTheValueAtOnceAndTheHandleIsDrawnThereOnTheNextFrame()
+    public void AClickCommitsTheValueBeforeTheHandleAndTrackGlideToIt()
     {
         Signal<double> value = new(0.2);
         MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
@@ -609,14 +609,19 @@ public sealed class MaterialSliderTests
         float travel = bounds.Width - MaterialSliderMetrics.HandleWidth;
         float clickX = bounds.X + (MaterialSliderMetrics.HandleWidth / 2) + (0.8f * travel);
         int row = (int)TrackMiddle(bounds);
+        float initial = UITest.CenterOf(slider.Thumb).X;
 
         Point click = new(clickX, bounds.Y + bounds.Height - 4);
         ui.Window.Move(click); ui.Window.Down(click); ui.Window.Up(click);
         Assert.AreEqual(0.8, value.Value, 0.01, "a click takes the value at once");
 
-        // Slider.kt places the handle at the value's fraction with no animation.
         ui.Window.Frame(TimeSpan.FromMilliseconds(16));
-        Assert.AreEqual(clickX, PaintedHandleX(ui, row, bounds), 1f, "the first frame after the click draws the handle there");
+        ui.Window.Frame(TimeSpan.FromMilliseconds(48));
+        float moving = PaintedHandleX(ui, row, bounds);
+        Assert.IsTrue(moving > initial + 2 && moving < clickX - 2,
+            $"the handle should be moving towards {clickX}, but was at {moving}");
+        Assert.AreEqual(moving, UITest.CenterOf(slider.Thumb).X, 1f);
+        AssertSingleTrackFollowsHandle(ui, slider, "during the click animation");
 
         ui.RunAnimations();
         ui.RunUntilIdle();
@@ -624,7 +629,29 @@ public sealed class MaterialSliderTests
     }
 
     [TestMethod]
-    public void AReducedMotionClickPutsTheHandleThereToo()
+    public void ASecondTapRetargetsTheMovingThumbAndAnExternalChangeStopsIt()
+    {
+        Signal<double> value = new(0);
+        var slider = MaterialUI.VerticalSlider(() => value.Value, v => value.Value = v, steps: 3, topToBottom: false);
+        using var ui = UITest.Mount(() => Row(slider), new Size(80, 304));
+        Point bottom = UITest.CenterOf(slider.Thumb);
+        ui.Window.Click(new Point(bottom.X, 2));
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        ui.Window.Frame(TimeSpan.FromMilliseconds(48));
+        float moving = UITest.CenterOf(slider.Thumb).Y;
+        Assert.IsTrue(moving > 2 && moving < bottom.Y);
+
+        ui.Window.Click(bottom);
+        Assert.AreEqual(0, value.Value);
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(moving, UITest.CenterOf(slider.Thumb).Y, 1f, "retarget from the displayed position");
+        value.Value = 0.5;
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(UITest.CenterOf(slider).Y, UITest.CenterOf(slider.Thumb).Y, 1f);
+    }
+
+    [TestMethod]
+    public void AReducedMotionClickPutsTheHandleAtTheTargetOnTheFirstFrame()
     {
         AppTheme.ReducesMotion = true;
         try
@@ -639,8 +666,7 @@ public sealed class MaterialSliderTests
 
             Point click = new(clickX, bounds.Y + bounds.Height - 4);
             ui.Window.Move(click); ui.Window.Down(click); ui.Window.Up(click);
-            ui.RunAnimations();
-        ui.RunUntilIdle();
+            ui.Window.Frame(TimeSpan.FromMilliseconds(16));
             Assert.AreEqual(0.8, value.Value, 0.01);
             Assert.AreEqual(clickX, PaintHandle(ui, bounds), 1f, "reduced motion draws the handle where the click landed");
         }
@@ -648,6 +674,34 @@ public sealed class MaterialSliderTests
         {
             AppTheme.ReducesMotion = null;
         }
+    }
+
+    [TestMethod]
+    public void ARangeTapMovesOnlyTheNearerHandleAndADragInterruptsIt()
+    {
+        Signal<double> start = new(0.1), end = new(0.9);
+        var slider = MaterialUI.RangeSlider(() => start.Value, v => start.Value = v, () => end.Value, v => end.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(304, 80));
+        Point low = UITest.CenterOf(slider.StartThumb);
+        Point high = UITest.CenterOf(slider.EndThumb);
+        Point tap = new(182, high.Y);
+        ui.Window.Click(tap);
+        Assert.AreEqual(0.6, end.Value, 0.001);
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        ui.Window.Frame(TimeSpan.FromMilliseconds(48));
+        Point moving = UITest.CenterOf(slider.EndThumb);
+        Assert.IsTrue(moving.X > tap.X && moving.X < high.X, $"expected an intermediate position, got {moving.X}");
+        Assert.AreEqual(low, UITest.CenterOf(slider.StartThumb));
+        AssertRangeTrackFollowsHandles(ui, slider, "during the click animation");
+
+        Point drag = new(212, high.Y);
+        ui.Window.Down(moving);
+        ui.Window.Move(drag);
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        Assert.AreEqual(drag.X, UITest.CenterOf(slider.EndThumb).X, 1f);
+        ui.Window.Up(drag);
+        ui.RunAnimations();
+        Assert.AreEqual(drag.X, UITest.CenterOf(slider.EndThumb).X, 1f);
     }
 
     [TestMethod]

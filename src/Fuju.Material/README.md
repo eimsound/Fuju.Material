@@ -322,7 +322,10 @@ opacity once the label clears the editing row. Compose fades the placeholder on 
 Sliders share touch and pen input with a surrounding scroll view. Swiping across the track
 scrolls the page. A single thumb moves by the distance past the drag threshold. A range slider
 includes the full movement and uses its direction when a finger covers both thumbs. A tap uses
-the press location. A cancelled press leaves the current value alone.
+the press location. A cancelled press leaves the current value alone. Compose places the thumb
+at the new value immediately. To make a tap easier to follow, Fuju commits the value on release
+and moves the thumb and track together on a spring. Dragging takes over immediately. Keyboard
+and programmatic changes skip the transition, as do taps with reduced motion enabled.
 
 A `VerticalDragHandle` reports horizontal drags for a pane divider. With an `onDrag` handler, it accepts a sideways
 drag and leaves a vertical stroke to the surrounding scroll view. The starting event includes the
