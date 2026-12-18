@@ -678,6 +678,53 @@ public sealed class MaterialMenusTests
     }
 
     [TestMethod]
+    public void AHeaderLabelsItsGroupInsideItsSurface()
+    {
+        using UITest ui = Open(() =>
+        [
+            MenuFlyoutHeader("Edit"),
+            MaterialUI.MenuItem("Cut", static () => { }),
+            MaterialUI.MenuItem("Copy", static () => { }),
+            MaterialUI.MenuSeparator(),
+            MenuFlyoutHeader("Share"),
+            MaterialUI.MenuItem("Email", static () => { }),
+        ], MaterialMenus.Variant.Standard, out _);
+        Node cut = ui.FindAccessible(SemanticRole.MenuItem, "Cut").Node!;
+        Node email = ui.FindAccessible(SemanticRole.MenuItem, "Email").Node!;
+        // Source: GroupedMenuSample puts a DropdownMenuGroupLabel at the top of its DropdownMenuGroup.
+        Assert.IsTrue(Group(cut).IsAncestorOrSelf(ui.FindByText("Edit")), "the label is inside its group's surface");
+        Assert.IsTrue(Group(email).IsAncestorOrSelf(ui.FindByText("Share")));
+        Assert.IsLessThan(UITest.BoundsOf(cut).Y, UITest.BoundsOf(ui.FindByText("Edit")).Y, "above its items");
+
+        // The label is no item: Cut is still the first of its group, with 12 dp at its top.
+        Pixel container = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.SurfaceContainerLow));
+        Rect r = UITest.BoundsOf(cut);
+        ui.Window.Popups[0].Move(new Point(r.X + 20, r.Y + 20));
+        ui.RunAnimations();
+        Image hovered = ui.Window.Popups[0].TestRenderer.Capture();
+        Assert.AreEqual(container, hovered[(int)r.X + 2, (int)r.Y + 2], "the first item after a label keeps the leading shape");
+    }
+
+    [TestMethod]
+    public void ASeparatorAtTheStartOfAnExpressiveMenuDrawsNoLine()
+    {
+        using UITest ui = Open(() =>
+        [
+            MaterialUI.MenuSeparator(),
+            MaterialUI.MenuItem("Cut", static () => { }),
+            MaterialUI.MenuSeparator(),
+            MaterialUI.MenuItem("Paste", static () => { }),
+        ], MaterialMenus.Variant.Standard, out _);
+        Rect first = UITest.BoundsOf(Group(ui.FindAccessible(SemanticRole.MenuItem, "Cut").Node!));
+        Rect last = UITest.BoundsOf(Group(ui.FindAccessible(SemanticRole.MenuItem, "Paste").Node!));
+        Assert.AreEqual(2, last.Y - first.Bottom, 0.01f, "the separator between the items is the gap between groups");
+        Pixel divider = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OutlineVariant));
+        Image image = ui.Window.Popups[0].TestRenderer.Capture();
+        for (int y = 0; y < (int)first.Y; y++)
+            Assert.AreNotEqual(divider, image[(int)first.X + 30, y], $"no divider line above the first group (row {y})");
+    }
+
+    [TestMethod]
     public void AGroupThePointerLeftTurnsSmallWhileTheOthersKeepTheirShape()
     {
         using UITest ui = Open(() =>
