@@ -509,6 +509,26 @@ Single-line fields accept keyboard hints, for example
 The hint leaves validation to the application. Search bars request a search keyboard, date and time
 inputs a numeric one.
 
+`FilledTextField` and `OutlinedTextField` also take Fuju's `InlineDocument` with a function that creates each token's node,
+for mentions, recipients or attachments. The document decides whether the field takes one line or several.
+Each chip below keeps its own selection state, even when two recipients share a name.
+
+```csharp
+var recipients = new InlineDocument(singleLine: true);
+var field = MaterialUI.OutlinedTextField(recipients, item =>
+{
+    var selected = new Signal<bool>(false);
+    return MaterialUI.InputChip(item.Token.AlternativeText, () => selected.Value, value => selected.Value = value,
+        () => item.TryRemove(), Glyphs.Close).Enabled(() => item.CanRemove);
+}).Label("To");
+
+field.Editor.TryReplaceToken(0, 0, new InlineToken("ada@example.org", "Ada"));
+```
+
+The label, prefix, suffix, error and `ReadOnly` work as in any field, and assistive technology reads each token's
+alternative text. Insert a token with `field.Editor.TryReplaceToken(start, end, token)`. Read and reset the content
+through the document, since a string cannot hold the tokens.
+
 `MaterialTextField` draws the label inside the container by default; `.LabelAbove()` (or the
 `MaterialTextFieldLabelPosition` argument) gives it its own row above the field. `FilledPassword`/`OutlinedPassword`
 build the secure field: the text is drawn as bullets, it is a password to assistive technology, and typed characters

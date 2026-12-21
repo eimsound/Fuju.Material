@@ -27,6 +27,12 @@ public static partial class MaterialUI
         bool multiline = false) =>
         MaterialTextField.Filled(text, onChanged, multiline);
 
+    /// <summary>A filled field that edits text with tokens, such as the recipients of a message, as <c>UI.TextField</c> and <c>UI.TextArea</c> do.</summary>
+    /// <param name="document">The document edited. It decides whether the field takes one line or several, and several fields can share it.</param>
+    /// <param name="render">Creates a fresh node for each occurrence of a token in this field.</param>
+    public static MaterialTextFieldNode FilledTextField(InlineDocument document, Func<InlineTokenContext, Node> render) =>
+        MaterialTextField.Filled(document, render);
+
     /// <summary>An outlined field holding its own text, starting with <paramref name="text"/>.</summary>
     /// <param name="text">The initial text.</param>
     /// <param name="multiline">Whether the field takes several lines; a multi-line field wraps and grows with its text.</param>
@@ -41,6 +47,12 @@ public static partial class MaterialUI
         Action<string> onChanged,
         bool multiline = false) =>
         MaterialTextField.Outlined(text, onChanged, multiline);
+
+    /// <summary>An outlined field that edits text with tokens, such as the recipients of a message, as <c>UI.TextField</c> and <c>UI.TextArea</c> do.</summary>
+    /// <param name="document">The document edited. It decides whether the field takes one line or several, and several fields can share it.</param>
+    /// <param name="render">Creates a fresh node for each occurrence of a token in this field.</param>
+    public static MaterialTextFieldNode OutlinedTextField(InlineDocument document, Func<InlineTokenContext, Node> render) =>
+        MaterialTextField.Outlined(document, render);
 
     /// <summary>A filled secure field: its text is drawn as bullets and copied nowhere.</summary>
     /// <param name="password">The tracked password.</param>

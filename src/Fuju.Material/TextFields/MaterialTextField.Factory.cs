@@ -27,6 +27,12 @@ public static class MaterialTextField
     internal static MaterialTextFieldNode Filled(Func<string> text, Action<string> onChanged, bool multiline = false) =>
         Create(MaterialTextFieldVariant.Filled, multiline, null, text, onChanged);
 
+    /// <summary>A filled field that edits text with tokens.</summary>
+    /// <param name="document">The document edited, which decides whether the field takes one line or several.</param>
+    /// <param name="render">Creates a fresh node for each occurrence of a token in this field.</param>
+    internal static MaterialTextFieldNode Filled(InlineDocument document, Func<InlineTokenContext, Node> render) =>
+        Create(MaterialTextFieldVariant.Filled, document, render);
+
     /// <summary>An outlined field holding its own text, starting with <paramref name="text"/>.</summary>
     /// <param name="text">The initial text.</param>
     /// <param name="multiline">Whether the field takes several lines; a multi-line field wraps and grows with its text.</param>
@@ -40,6 +46,12 @@ public static class MaterialTextField
     internal static MaterialTextFieldNode Outlined(Func<string> text, Action<string> onChanged, bool multiline = false) =>
         Create(MaterialTextFieldVariant.Outlined, multiline, null, text, onChanged);
 
+    /// <summary>An outlined field that edits text with tokens.</summary>
+    /// <param name="document">The document edited, which decides whether the field takes one line or several.</param>
+    /// <param name="render">Creates a fresh node for each occurrence of a token in this field.</param>
+    internal static MaterialTextFieldNode Outlined(InlineDocument document, Func<InlineTokenContext, Node> render) =>
+        Create(MaterialTextFieldVariant.Outlined, document, render);
+
     /// <summary>A filled secure field: its text is drawn as bullets and copied nowhere.</summary>
     /// <param name="password">The tracked password.</param>
     /// <param name="onChanged">Called with the new password after each change the user makes.</param>
@@ -51,6 +63,14 @@ public static class MaterialTextField
     /// <param name="onChanged">Called with the new password after each change the user makes.</param>
     internal static MaterialTextFieldNode OutlinedPassword(Func<string> password, Action<string> onChanged) =>
         Create(MaterialTextFieldVariant.Outlined, multiline: false, text: null, boundText: password, onChanged, password: true);
+
+    private static MaterialTextFieldNode Create(
+        MaterialTextFieldVariant variant, InlineDocument document, Func<InlineTokenContext, Node> render)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        TextEditorNode editor = document.IsSingleLine ? UI.TextField(document, render) : UI.TextArea(document, render);
+        return new MaterialTextFieldNode(variant, editor);
+    }
 
     private static MaterialTextFieldNode Create(
         MaterialTextFieldVariant variant,

@@ -1117,7 +1117,7 @@ public sealed class MaterialTextFieldTests
     {
         var password = new Signal<string>("secret");
         MaterialTextFieldNode field = MaterialUI.OutlinedPasswordTextField(() => password.Value, value => password.Value = value)
-            .Label("Password");
+            .Label("Password").Prefix("Key ").Suffix(" only");
         using UITest ui = Show(field);
         ui.RunAnimations();
 
@@ -1131,7 +1131,7 @@ public sealed class MaterialTextFieldTests
             if (element.Value is { Length: > 0 } value)
                 shown.Add(value);
         Assert.IsTrue(shown.Contains(new string('\u25CF', 6)), "the password is drawn as bullets");
-        Assert.IsFalse(shown.Contains("secret"), "and the letters appear nowhere in the tree");
+        Assert.IsFalse(shown.Exists(static value => value.Contains("secret", StringComparison.Ordinal)), "affixes keep the password out of the tree");
 
         // Source: SecureTextField.kt, textObfuscationMode defaults to TextObfuscationMode.System.
         Assert.AreEqual(PasswordMasking.System, field.Editor.PasswordMasking, "typed characters are masked as the system's own fields do");
@@ -1150,6 +1150,60 @@ public sealed class MaterialTextFieldTests
             if (element.Value is { Length: > 0 } value)
                 shown.Add(value);
         return shown;
+    }
+
+    [TestMethod]
+    [DataRow(MaterialTextFieldVariant.Filled, true)]
+    [DataRow(MaterialTextFieldVariant.Outlined, false)]
+    public void AFieldOfTokensFloatsItsLabelAndReadsTheirWordsBetweenItsAffixes(MaterialTextFieldVariant variant, bool singleLine)
+    {
+        var ada = new InlineToken("ada", "@Ada");
+        var document = new InlineDocument(singleLine);
+        document.TryReset(new InlineFragment(InlineSegment.FromToken(ada)));
+        InlineTokenContext shown = null!;
+        Node Render(InlineTokenContext item)
+        {
+            shown = item;
+            var selected = new Signal<bool>(false);
+            return MaterialUI.InputChip(item.Token.AlternativeText, () => selected.Value, value => selected.Value = value,
+                () => item.TryRemove(), Glyphs.Close).Enabled(() => item.CanRemove);
+        }
+
+        MaterialTextFieldNode field = (variant == MaterialTextFieldVariant.Filled
+            ? MaterialUI.FilledTextField(document, Render)
+            : MaterialUI.OutlinedTextField(document, Render)).Label("Recipients").Prefix("to ").Suffix(" only").ReadOnly(true);
+        Node other = MaterialUI.TextButton("Other", static () => { });
+        using UITest ui = Show(Column(field, other).AlignItems(Align.Start));
+        ui.RunAnimations();
+        Assert.AreEqual(!singleLine, field.Editor.IsMultiline, "the document decides the lines");
+        Assert.AreEqual(16f, UITest.BoundsOf(ui.FindByText("Recipients")).Height, 0.01f, "a token alone floats the label");
+        AssertReads("to @Ada only");
+        Assert.IsFalse(shown.TryRemove(), "a read-only field keeps its tokens");
+
+        field.ReadOnly(false);
+        ui.RunUntilIdle();
+        ui.Click(ui.FindByTestId("input-remove-target"));
+        ui.RunAnimations();
+        Assert.AreEqual(0, document.Length);
+        Assert.IsTrue(field.Editor.IsFocused, "removing the focused chip returns focus to the editor");
+        Assert.AreEqual(16f, UITest.BoundsOf(ui.FindByText("Recipients")).Height, 0.01f, "the focused field keeps its label up");
+        Assert.IsTrue(ui.Focus(other));
+        ui.RunAnimations();
+        Assert.AreEqual(24f, UITest.BoundsOf(ui.FindByText("Recipients")).Height, 0.01f, "the empty field's label rests after focus leaves");
+        AssertReads("to  only");
+
+        Assert.IsTrue(ui.Focus(field.Editor));
+        ui.Type("hi @a");
+        Assert.IsTrue(field.Editor.TryReplaceToken(3, 5, ada));
+        ui.RunUntilIdle();
+        AssertReads("to hi @Ada only");
+
+        void AssertReads(string value)
+        {
+            AccessibleElement input = ui.FindAccessible(singleLine ? SemanticRole.TextInput : SemanticRole.MultilineTextInput, "Recipients");
+            Assert.AreEqual(value, input.Value);
+            Assert.IsFalse(DrawnValues(ui).Exists(static text => text.Contains('\uFFFC')), "no element reads the token's placeholder character");
+        }
     }
 
     [TestMethod]

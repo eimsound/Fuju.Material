@@ -712,8 +712,10 @@ public sealed partial class MaterialTextFieldNode : Layout
     {
         string prefix = _prefixText.Value;
         string suffix = _suffixText.Value;
-        if (prefix.Length > 0 || suffix.Length > 0)
-            semantics.Value(prefix + _editor.Text + suffix);
+        // The editor expands tokens, formats the displayed text and leaves a password's value unset.
+        if ((prefix.Length > 0 || suffix.Length > 0) && semantics.CurrentValue is { } value)
+            semantics.Value(prefix + value + suffix);
+
         string help = _supportingText.Value;
         string error = _errorText.Value;
         string description = help.Length == 0 ? error : error.Length == 0 ? help : help + "\n" + error;

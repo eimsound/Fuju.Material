@@ -26,6 +26,8 @@ sealed partial class FieldsPage : Component
         Example("Filled text field",
             MaterialUI.FilledTextField(() => Name, value => Name = value).Label("Your name")
                 .Supporting("Enter the name you want to display.").MaxWidth(480)),
+        Example("Recipients", Recipients(),
+            "Type between the chips, tap a name to select it or use its close button to remove it. Undo restores the recipient."),
         Example("Outlined with adornments",
             MaterialUI.OutlinedTextField("").InputPurpose(TextInputPurpose.Url).Label("Website")
                 .Placeholder("example.com").Prefix("https://").Suffix("↗").Rounded().Tonal().MaxWidth(480)),
@@ -83,4 +85,29 @@ sealed partial class FieldsPage : Component
                     () => Repeat, index => Repeat = index, RepeatOptions, "Repeat · Vibrant", testId: "repeat-vibrant"))
                 .Gap(16).AlignItems(Align.End),
             "Choose a frequency in either field. Both menus mark the same choice with a check."));
+
+    private static Node Recipients()
+    {
+        var draft = new InlineDocument(singleLine: true);
+        var ada = new InlineToken("ada@example.org", "Ada");
+        var sam = new InlineToken("sam@example.org", "Sam");
+        draft.TryReset(new InlineFragment(InlineSegment.FromToken(ada)));
+
+        MaterialTextFieldNode field = MaterialUI.OutlinedTextField(draft, item =>
+        {
+            var selected = new Signal<bool>(false);
+            return MaterialUI.InputChip(item.Token.AlternativeText, () => selected.Value, value => selected.Value = value,
+                () => item.TryRemove(), Icons.Close).Enabled(() => item.CanRemove);
+        }).Label("To");
+
+        void Add(InlineToken recipient)
+        {
+            if (field.Editor.TryReplaceToken(draft.Length, draft.Length, recipient))
+                field.Editor.Focus();
+        }
+
+        return Column(field.MaxWidth(480),
+            Row(MaterialUI.TextButton("Add Ada", () => Add(ada)), MaterialUI.TextButton("Add Sam", () => Add(sam))).Gap(8))
+            .AlignItems(Align.Start);
+    }
 }
