@@ -65,35 +65,43 @@ internal sealed class MaterialSliderSemantics : ISemanticBehaviour
         }
 
         // Ours: offer a step only where it can move the handle, so a handle at its limit is not announced as adjustable
-        // that way. setProgress itself refuses a target that leaves the value where it is.
+        // that way. setProgress itself refuses a target that leaves the value where it is. A handler that takes the
+        // steps (.OnStep) adds them to a value of its own, so it is offered both, as the arrow keys give it both.
+        bool taken = semantics.Node.TakesSteps;
         SemanticActions actions = SemanticActions.SetValue;
-        if (value < high)
+        if (taken || value < high)
             actions |= SemanticActions.Increment;
-        if (value > low)
+        if (taken || value > low)
             actions |= SemanticActions.Decrement;
         semantics.Actions(actions);
     }
 
     bool ISemanticBehaviour.Perform(Node node, in SemanticActionRequest request)
     {
+        // Ours: the reference's platform derives a step from setProgress; here a step is the arrow key's, one tick or one
+        // percent of a continuous range.
+        double? step = request.Action switch
+        {
+            SemanticAction.Increment => Delta,
+            SemanticAction.Decrement => -Delta,
+            _ => null,
+        };
+        // Ours: a handler (.OnStep) takes a step as Fuju's own controls hand it over, before the value is read, limited
+        // and snapped.
+        if (step is { } amount && node.InvokeStep(amount))
+        {
+            _finished();
+            return true;
+        }
+
         double value = Reactive.Untracked(_value);
         double target;
-        switch (request.Action)
-        {
-            // Ours: the reference's platform derives a step from setProgress; here a step is the arrow key's, one tick
-            // or one percent of a continuous range.
-            case SemanticAction.Increment:
-                target = value + Delta;
-                break;
-            case SemanticAction.Decrement:
-                target = value - Delta;
-                break;
-            case SemanticAction.SetValue when double.IsFinite(request.Number):
-                target = request.Number;
-                break;
-            default:
-                return false;
-        }
+        if (step is { } by)
+            target = value + by;
+        else if (request.Action == SemanticAction.SetValue && double.IsFinite(request.Number))
+            target = request.Number;
+        else
+            return false;
 
         // Source: Slider.kt, sliderSemantics' setProgress: coerce into the reachable range, take the nearest tick, and
         // return false when that leaves the value as it is ("consistent with AbsSeekbar.java"); otherwise report the

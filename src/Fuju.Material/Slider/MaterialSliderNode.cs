@@ -51,6 +51,7 @@ public sealed class MaterialSliderNode : Layout
     // The key whose press last moved the slider; its release ends the change.
     private NamedKey? _adjustingKey;
     private Action? _finished;
+    private Action<DragEventArgs>? _dragHandler;
     private readonly RangeBehaviour _range;
 
     internal MaterialSliderNode(Func<double> value, Action<double> setValue, double minimum, double maximum, int steps,
@@ -112,7 +113,7 @@ public sealed class MaterialSliderNode : Layout
         AddChild(_thumb);
         // Source: Slider.kt, SliderImpl gives draggable the track's orientation so a swipe
         // across it can pan the page. Fuju reports the first touch displacement in Started.
-        this.Style(MaterialSliderStyles.Root).Cursor(CursorShape.PointingHand).Draggable(OnDrag, axis: orientation);
+        this.Style(MaterialSliderStyles.Root).Cursor(CursorShape.PointingHand).Draggable(FollowDrag, axis: orientation);
         Binding<double>.Start(this, value, static (node, _) => ((MaterialSliderNode)node).Changed());
     }
 
@@ -122,7 +123,8 @@ public sealed class MaterialSliderNode : Layout
 
     /// <summary>
     /// Runs when a change of value ends: a drag or a tap is released, a key that moved the slider comes up, or assistive
-    /// technology sets a value. Each value along the way still goes to the setter.
+    /// technology sets or steps the value. Each value along the way still goes to the setter, or each step to the
+    /// <c>.OnStep(...)</c> handler that takes it.
     /// </summary>
     /// <param name="onValueChangeFinished">The callback, or <see langword="null"/> for none.</param>
     // Source: Slider.kt, onValueChangeFinished: called by onDragStopped, the tap's onTap, slideOnKeyEvents on the key's
@@ -134,6 +136,28 @@ public sealed class MaterialSliderNode : Layout
     }
 
     private void Finish() => _finished?.Invoke();
+
+    /// <summary>
+    /// Calls a handler through each drag of the value by the pointer, a tap on the track included, so that an application
+    /// can take the values of one drag as one change (one step to undo, one edit). The values themselves go to the setter:
+    /// <see cref="DragPhase.Started"/> comes before the first of them, and every other phase after the value it set. Each
+    /// drag that started ends once, with <see cref="DragPhase.Ended"/> or <see cref="DragPhase.Cancelled"/>, after
+    /// <see cref="OnValueChangeFinished"/>.
+    /// </summary>
+    /// <remarks>
+    /// A press that changes nothing starts and ends a drag too, with no value between; a finger that scrolls the page
+    /// around the slider starts none. A cancelled drag keeps the last value it set. The keys and assistive technology drag
+    /// nothing. <c>.Draggable(...)</c> would replace the slider's own drag. Several handlers run in the order they were
+    /// added.
+    /// </remarks>
+    /// <param name="handler">Receives every step of the drag; the argument is reused between calls.</param>
+    // Ours: Fuju's own slider reports its drags this way, so an application can change its design and keep its handler.
+    public MaterialSliderNode OnDrag(Action<DragEventArgs> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        _dragHandler += handler;
+        return this;
+    }
 
     /// <summary>The thumb node.</summary>
     public Node Thumb => _thumb;
@@ -219,11 +243,17 @@ public sealed class MaterialSliderNode : Layout
         bool vertical = _orientation == Orientation.Vertical;
         // Source: Slider.kt, SliderImpl, reverseDirection.
         bool reverse = vertical ? !_topToBottom : IsRightToLeft;
-        double value = Math.Clamp(Reactive.Untracked(_value), _minimum, _maximum);
-        if (SliderMath.KeyTarget(e, value, _minimum, _maximum, _steps, vertical, reverse, IsRightToLeft, _minimum,
-                _maximum) is not { } target)
-            return;
-        _set(Snap(target));
+        double? step = SliderMath.KeyStep(e, _minimum, _maximum, _steps, vertical, reverse, IsRightToLeft);
+        // Ours: a handler (.OnStep) takes a step as Fuju's own controls hand it over, before the value is read, limited
+        // and snapped.
+        if (step is not { } amount || !InvokeStep(amount))
+        {
+            double value = Math.Clamp(Reactive.Untracked(_value), _minimum, _maximum);
+            if (SliderMath.KeyTarget(e, step, value, _minimum, _maximum) is not { } target)
+                return;
+            _set(Snap(target));
+        }
+
         _adjustingKey = e.Key.Named;
         e.Handled = true;
     }
@@ -299,7 +329,19 @@ public sealed class MaterialSliderNode : Layout
         return own;
     }
 
-    private void OnDrag(DragEventArgs e)
+    /// <summary>Moves the value with the pointer and reports the drag around it.</summary>
+    private void FollowDrag(DragEventArgs e)
+    {
+        DragPhase phase = e.Phase;
+        if (phase == DragPhase.Started)
+            _dragHandler?.Invoke(e);
+        MoveWithPointer(e);
+        // An application that took the slider away in between cancelled the drag, and has heard of that already.
+        if (phase != DragPhase.Started && e.Phase == phase)
+            _dragHandler?.Invoke(e);
+    }
+
+    private void MoveWithPointer(DragEventArgs e)
     {
         if (e.Phase == DragPhase.Started)
         {

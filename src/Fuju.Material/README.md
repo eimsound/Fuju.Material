@@ -193,6 +193,31 @@ When two tabs share a top bar, call `Bind` with the selected tab's scroller in t
 handler. The [mail folders example](https://github.com/eimsound/Fuju.Material/blob/main/samples/MaterialGallery/AppBarsPage.cs)
 keeps both lists mounted so each one remembers its position.
 
+## Slider steps and drags
+
+A slider sets the value it works out from the one it shows. Where others change that value too, take the
+step itself with `OnStep`. The arrow and page keys and an assistive technology's increment and decrement
+then call the handler with how far to move and set nothing.
+
+```csharp
+var level = new Signal<double>(20);
+var slider = MaterialUI.Slider(() => level.Value, v => level.Value = v, 0, 100, name: "Level")
+    .OnStep(amount => level.Value = Math.Clamp(level.Value + amount, 0, 100))
+    .OnDrag(e =>
+    {
+        if (e.Phase is DragPhase.Ended or DragPhase.Cancelled)
+            Console.WriteLine("One edit, up to " + level.Value);
+    });
+```
+
+The amount is negative towards the minimum, whichever way the slider runs. It is not snapped to a stop, and it
+is handed over at the ends of the range too. `Home`, `End`, a tap, a drag and a value set by assistive
+technology still go to the setter. Each handle of a range slider takes its own steps, with
+`range.StartThumb.OnStep(...)` and `range.EndThumb.OnStep(...)`.
+
+`OnDrag` reports where a pointer's drag or tap starts and ends around the values it sets, so that they can be
+one edit. `OnValueChangeFinished` runs at the end of every change, one made of handed-over steps included.
+
 ## Scrollbars
 
 To show a position cue over a scroll view or a virtual list, put the bar after the scroller in a
@@ -345,6 +370,10 @@ at the new value immediately. To make changes easier to follow, Fuju updates the
 and moves the thumb and track together on a spring for taps, key presses and changes to bound state.
 When sliders share a value, the one being dragged follows the pointer while the others glide to
 the new value. Reduced motion skips the transition.
+
+A slider's [`OnStep` and `OnDrag`](#slider-steps-and-drags) are Fuju's, beside Compose's `onValueChange` and
+`onValueChangeFinished`. A handle at the end of its range offers assistive technology only the step back, unless
+an `OnStep` handler takes its steps.
 
 A slider's track and handle cannot be replaced, where Compose's `Slider` takes `thumb` and `track` slots. One node
 paints the track and handle together, so that a frame never shows them from different values. `MaterialSliderMetrics`

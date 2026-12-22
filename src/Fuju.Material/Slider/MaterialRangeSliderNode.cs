@@ -33,6 +33,7 @@ public sealed class MaterialRangeSliderNode : Layout
     // The key whose press last moved the slider; its release ends the change.
     private NamedKey? _adjustingKey;
     private Action? _finished;
+    private Action<DragEventArgs>? _dragHandler;
 
     internal MaterialRangeSliderNode(Func<double> start, Action<double> setStart, Func<double> end, Action<double> setEnd,
         double minimum, double maximum, int steps, string? startName, string? endName, MaterialSliderMetrics metrics)
@@ -101,15 +102,15 @@ public sealed class MaterialRangeSliderNode : Layout
             if (!_dragged && e.Button == PointerButton.Primary)
                 SelectThumb(e.Position.X, e.PointerType);
         });
-        this.Cursor(CursorShape.PointingHand).Draggable(OnDrag, axis: Orientation.Horizontal);
+        this.Cursor(CursorShape.PointingHand).Draggable(FollowDrag, axis: Orientation.Horizontal);
         Binding<double>.Start(this, start, static (node, _) => ((MaterialRangeSliderNode)node).Changed());
         Binding<double>.Start(this, end, static (node, _) => ((MaterialRangeSliderNode)node).Changed());
     }
 
-    /// <summary>The start thumb node and its slider semantics.</summary>
+    /// <summary>The start thumb node and its slider semantics. It takes its own steps: <c>StartThumb.OnStep(...)</c>.</summary>
     public Node StartThumb => _startThumb;
 
-    /// <summary>The end thumb node and its slider semantics.</summary>
+    /// <summary>The end thumb node and its slider semantics. It takes its own steps: <c>EndThumb.OnStep(...)</c>.</summary>
     public Node EndThumb => _endThumb;
 
     /// <summary>The geometry this slider was built with.</summary>
@@ -117,7 +118,8 @@ public sealed class MaterialRangeSliderNode : Layout
 
     /// <summary>
     /// Runs when a change of either value ends: a drag or a tap is released, a key that moved a handle comes up, or
-    /// assistive technology sets a value. Each value along the way still goes to its setter.
+    /// assistive technology sets or steps a value. Each value along the way still goes to its setter, or each step to the
+    /// <c>.OnStep(...)</c> handler of its handle.
     /// </summary>
     /// <param name="onValueChangeFinished">The callback, or <see langword="null"/> for none.</param>
     // Source: Slider.kt, RangeSlider's onValueChangeFinished: called when the drag ends, by rangeSliderOnKeyEvents on
@@ -129,6 +131,19 @@ public sealed class MaterialRangeSliderNode : Layout
     }
 
     private void Finish() => _finished?.Invoke();
+
+    /// <summary>
+    /// Calls a handler through each drag of a handle by the pointer, a tap on the track included, as
+    /// <see cref="MaterialSliderNode.OnDrag"/> does. The values go to the setter of the one handle the drag moves; where
+    /// both are under the pointer, its direction decides which.
+    /// </summary>
+    /// <param name="handler">Receives every step of the drag; the argument is reused between calls.</param>
+    public MaterialRangeSliderNode OnDrag(Action<DragEventArgs> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        _dragHandler += handler;
+        return this;
+    }
 
     private void OnKeyUp(KeyEventArgs e)
     {
@@ -164,20 +179,29 @@ public sealed class MaterialRangeSliderNode : Layout
 
     private void OnKey(KeyEventArgs e, bool start)
     {
-        if (e.Handled || e.Target != (start ? _startThumb : _endThumb))
+        Node thumb = start ? _startThumb : _endThumb;
+        if (e.Handled || e.Target != thumb)
             return;
-        double low = Low;
-        double high = High;
-        // Source: Slider.kt, rangeSliderOnKeyEvents: the start handle moves within the range's start and the end value,
-        // the end handle within the start value and the range's end; Home and End go to those limits.
-        if (SliderMath.KeyTarget(e, start ? low : high, _minimum, _maximum, _steps, vertical: false,
-                reverse: IsRightToLeft, IsRightToLeft, start ? _minimum : low, start ? high : _maximum) is not { } target)
-            return;
-        double snapped = SliderMath.Snap(target, _minimum, _maximum, _steps);
-        if (start)
-            SetStart(snapped);
-        else
-            SetEnd(snapped);
+        double? step = SliderMath.KeyStep(e, _minimum, _maximum, _steps, vertical: false, reverse: IsRightToLeft,
+            IsRightToLeft);
+        // Ours: a handle's handler (.OnStep) takes a step as Fuju's own controls hand it over, before a value is read,
+        // limited and snapped.
+        if (step is not { } amount || !thumb.InvokeStep(amount))
+        {
+            double low = Low;
+            double high = High;
+            // Source: Slider.kt, rangeSliderOnKeyEvents: the start handle moves within the range's start and the end
+            // value, the end handle within the start value and the range's end; Home and End go to those limits.
+            if (SliderMath.KeyTarget(e, step, start ? low : high, start ? _minimum : low, start ? high : _maximum)
+                is not { } target)
+                return;
+            double snapped = SliderMath.Snap(target, _minimum, _maximum, _steps);
+            if (start)
+                SetStart(snapped);
+            else
+                SetEnd(snapped);
+        }
+
         _adjustingKey = e.Key.Named;
         e.Handled = true;
     }
@@ -246,7 +270,19 @@ public sealed class MaterialRangeSliderNode : Layout
         _undecided = toStart <= slop && toEnd <= slop;
     }
 
-    private void OnDrag(DragEventArgs e)
+    /// <summary>Moves a handle with the pointer and reports the drag around it.</summary>
+    private void FollowDrag(DragEventArgs e)
+    {
+        DragPhase phase = e.Phase;
+        if (phase == DragPhase.Started)
+            _dragHandler?.Invoke(e);
+        MoveWithPointer(e);
+        // An application that took the slider away in between cancelled the drag, and has heard of that already.
+        if (phase != DragPhase.Started && e.Phase == phase)
+            _dragHandler?.Invoke(e);
+    }
+
+    private void MoveWithPointer(DragEventArgs e)
     {
         if (e.Phase == DragPhase.Started)
         {
