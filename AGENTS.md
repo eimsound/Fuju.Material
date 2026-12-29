@@ -32,6 +32,7 @@ answers a question, act on it instead of asking.
 
 ## Shipping
 
-Commit to `main` with one-line imperative messages. The packages are published by `.github/workflows/release.yml`,
-started by hand with a version suffix and "publish" ticked, through nuget.org trusted publishing; only when the owner
-asks for a release.
+Commit to `main` with one-line imperative messages. `.github/workflows/build.yml` builds each push on Linux arm64 and
+runs the tests once, as Native AOT executables. The packages are published by `.github/workflows/release.yml`, started
+by hand with a version suffix and "publish" ticked, through nuget.org trusted publishing, from a commit on `main` that
+"Build and test" passed on; only when the owner asks for a release.
