@@ -566,7 +566,7 @@ public static class MaterialButton
             // The pointer press and the keyboard press both set IsPressed, and every way a press ends clears it: a
             // release inside or outside, a platform cancel, a disabled node, and a keyboard or window focus loss that
             // releases a held key. No pointer tracker is taken from an ancestor that drags or scrolls.
-            bool pressed = IsEffectivelyEnabled() && root.IsPressed;
+            bool pressed = root.IsEffectivelyEnabled && root.IsPressed;
             if (pressed == _pressed)
                 return;
 
@@ -601,17 +601,6 @@ public static class MaterialButton
         private sealed class ButtonStateObserver(ButtonBehaviour owner) : Node
         {
             protected override void OnStateSourceChanged() => owner.OnInteractionStateChanged();
-        }
-
-        private bool IsEffectivelyEnabled()
-        {
-            for (Node? node = root; node is not null; node = node.Parent)
-            {
-                if (!node.IsEnabled)
-                    return false;
-            }
-
-            return true;
         }
     }
 }
