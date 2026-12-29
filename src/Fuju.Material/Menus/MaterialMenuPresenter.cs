@@ -115,8 +115,7 @@ public class MaterialMenuPresenter : MenuPresenter
     public override Node Header(MenuEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        TextNode text = Text(entry.Text).TextStyle(MaterialTypography.LabelLarge);
-        return Row(text).AlignItems(Align.Center).Padding(12, 0, 4, 0).MinHeight(32)
+        return Row(Content(entry, MaterialTypography.LabelLarge, wrap: false)).AlignItems(Align.Center).Padding(12, 0, 4, 0).MinHeight(32)
             .MinWidth(ItemMinWidth).MaxWidth(ItemMaxWidth);
     }
 
@@ -161,7 +160,7 @@ public class MaterialMenuPresenter : MenuPresenter
             hasLeading = true;
         }
 
-        if (entry.Icon is { } icon)
+        if (entry.IconContent is { } icon)
         {
             leading.Add(Icon(icon).Width(ClassicIconBox).Height(ClassicIconBox));
             hasLeading = true;
@@ -254,7 +253,7 @@ public class MaterialMenuPresenter : MenuPresenter
         // Source: ExposedDropdownMenuSamples.kt, ExposedDropdownMenuSample passes bodyLarge and
         // ExposedDropdownMenuDefaults.ItemContentPadding to SelectableDropdownMenuItem.
         bool exposed = content.ExposedDropdown;
-        Node label = exposed ? Text(entry.Text).TextStyle(MaterialTypography.BodyLarge).Wrap() : Label(entry, content.Supporting);
+        Node label = exposed ? Content(entry, MaterialTypography.BodyLarge, wrap: true) : Label(entry, content.Supporting);
         var row = new MaterialMenuItemRow(leading, Colored(label, vibrant, selected, icon: false),
             trailing, horizontalPadding: exposed ? ExposedItemHorizontalPadding : ExpressiveContentPadding,
             verticalPadding: exposed ? 0 : ExpressiveContentPadding,
@@ -302,16 +301,16 @@ public class MaterialMenuPresenter : MenuPresenter
     {
         if (selected is null)
         {
-            return entry.Icon is { } only
+            return entry.IconContent is { } only
                 ? Stack(Icon(only).Width(ExpressiveIconBox).Height(ExpressiveIconBox)).MinWidth(ExpressiveIconBox)
                 : null;
         }
 
         IconNode check = Icon(Glyphs.Checkmark).Width(ExpressiveIconBox).Height(ExpressiveIconBox);
-        if (entry.Icon is not { } icon)
+        if (entry.IconContent is not { } icon)
             return new MaterialMenuCheck(check, selected, ExpressiveIconBox);
 
-        IconNode own = Icon(icon).Width(ExpressiveIconBox).Height(ExpressiveIconBox);
+        Node own = Icon(icon).Width(ExpressiveIconBox).Height(ExpressiveIconBox);
         check.Opacity(() => selected() ? 1 : 0);
         own.Opacity(() => selected() ? 0 : 1);
         return Stack(own, check).MinWidth(ExpressiveIconBox);
@@ -344,13 +343,25 @@ public class MaterialMenuPresenter : MenuPresenter
     /// </summary>
     private static Node Label(MenuEntry entry, string? supporting)
     {
-        TextNode label = Text(entry.Text).TextStyle(MaterialTypography.LabelLarge);
-        label.Wrap();
+        Node label = Content(entry, MaterialTypography.LabelLarge, wrap: true);
         if (supporting is null)
             return label;
         TextNode line = Text(supporting).TextStyle(MaterialTypography.BodyMedium);
         line.Wrap();
         // Not stretched: a column that stretches fills the width it may take, and the row is as wide as its content.
         return Column(label, line).AlignItems(Align.Start);
+    }
+
+    /// <summary>An entry's text in a type style, or its other content, whose texts inherit the style.</summary>
+    private static Node Content(MenuEntry entry, TextStyleToken style, bool wrap)
+    {
+        if (!entry.TextContent.IsText)
+            return Stack(entry.TextContent.ToNode()).TextStyle(style);
+        return entry.TextContent.ToNode(text =>
+        {
+            text.TextStyle(style);
+            if (wrap)
+                text.Wrap();
+        });
     }
 }

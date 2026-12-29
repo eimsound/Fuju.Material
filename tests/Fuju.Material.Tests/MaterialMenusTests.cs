@@ -384,6 +384,63 @@ public sealed class MaterialMenusTests
         return ui;
     }
 
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow(MaterialMenus.Variant.Standard)]
+    [DataRow(MaterialMenus.Variant.Vibrant)]
+    public void AMenuShowsContentIconsOfAnyKindAndTextThatFollowsState(MaterialMenus.Variant? variant)
+    {
+        var title = new Signal<string>("Before");
+        using UITest ui = Open(() =>
+        [
+            MenuFlyoutHeader(Slot(() => title.Value + " header")),
+            MenuFlyoutItem(Slot(() => title.Value + " item"), static () => { }),
+            MenuFlyoutItem(Slot(static () => Text("Content").TestId("content"), "Named"), static () => { },
+                Slot(static () => Stack().Width(10).Height(10).TestId("icon"))),
+            ToggleMenuFlyoutItem("Checkable", static () => false, static _ => { },
+                Slot(static () => Stack().Width(10).Height(10).TestId("toggle-icon"))),
+        ], variant, out _);
+
+        Assert.AreEqual(UITest.BoundsOf(ui.FindByText("Before item")).Height, UITest.BoundsOf(ui.FindByTestId("content")).Height,
+            "content inherits the item's type style");
+        Assert.IsGreaterThan(0, UITest.BoundsOf(ui.FindByTestId("icon")).Width);
+        Assert.IsGreaterThan(0, UITest.BoundsOf(ui.FindByTestId("toggle-icon")).Width);
+        title.Value = "After";
+        ui.RunAnimations();
+        ui.FindByText("After header");
+        ui.FindByText("After item");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ASubmenuMadeByAFunctionIsMadeAsItOpensAndTakesTheMenusVariant(bool nested)
+    {
+        int made = 0;
+        MenuEntry[] Folder()
+        {
+            made++;
+            return [MaterialUI.MenuItem("File", static () => { }), MenuFlyoutSubItem("Folder", Folder)];
+        }
+
+        using UITest ui = Open(() => nested
+            ? [MenuFlyoutSubItem("Outer", MenuFlyoutSubItem("Folder", Folder))]
+            : [MenuFlyoutSubItem("Folder", Folder)], MaterialMenus.Variant.Vibrant, out _);
+        if (nested)
+        {
+            ui.Click(ui.FindAccessible(SemanticRole.MenuItem, "Outer").Node!);
+            ui.RunAnimations();
+        }
+
+        Assert.AreEqual(0, made, "the function waits for its submenu to open");
+        ui.Click(ui.FindAccessible(SemanticRole.MenuItem, "Folder").Node!);
+        ui.RunAnimations();
+        Assert.AreEqual(1, made);
+        Node group = ui.FindAccessible(SemanticRole.MenuItem, "File").Node!;
+        while (group is not MaterialMenuGroupSurface)
+            group = group.Parent ?? throw new AssertFailedException("the submenu is not an expressive one");
+    }
+
     /// <summary>A point of a popup's capture, given relative to a node of the popup.</summary>
     private static Point PopupPoint(UITest ui, Node node, float x, float y)
     {
