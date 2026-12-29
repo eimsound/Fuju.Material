@@ -330,7 +330,6 @@ public static class MaterialCarousel
         private TimeSpan? _quietUntil;
         private int _currentItem;
         private readonly MaterialCarouselState? _state;
-        private readonly Func<bool>? _userScrollEnabled;
         private int? _pendingItem;
         private bool _laidOut;
         private TaskCompletionSource<bool>? _animation;
@@ -343,67 +342,24 @@ public static class MaterialCarousel
             _fling = fling;
             _state = state;
             _items = strip.ItemCount;
-            _userScrollEnabled = userScrollEnabled;
             _scroll = ScrollView(strip, ScrollAxes.Horizontal).ScrollBars(false).Clip();
             _readOffset = () => _scroll.ScrollOffset.X;
             _scroll.NestedScroll(new CarouselConnection(this));
             _scroll.OnScroll(BeforeScroll, first: true);
             // Runs after the scroll view's own handler, which has by then moved the content.
             _scroll.OnScroll(AfterScroll);
+            // Source: carousel/Carousel.kt, userScrollEnabled: "whether the scrolling via the user gestures or
+            // accessibility actions is allowed". The carousel still moves for its state and for the keyboard focus.
             if (userScrollEnabled is not null)
-            {
-                _scroll.OnControlKeyDown(RefuseScrollKey, first: true);
-                _scroll.Semantics(new ScrollSemantics(this));
-            }
+                _scroll.UserScrollEnabled(userScrollEnabled);
 
             AddChild(_scroll);
         }
 
         private bool Snaps => _fling != MaterialCarouselFling.None;
 
-        /// <summary>Whether the user may scroll the carousel; read where it is asked, untracked.</summary>
-        // Source: carousel/Carousel.kt, userScrollEnabled: "whether the scrolling via the user gestures or
-        // accessibility actions is allowed". The carousel still moves for its state and for the keyboard focus.
-        private bool UserScrolls => _userScrollEnabled is not { } enabled || Reactive.Untracked(enabled);
-
-        /// <summary>Takes the scroll view's own keys while the user may not scroll.</summary>
-        // Ours: the scroll view has no switch for its keys, so they are taken before it sees them, and an enclosing
-        // scroller does not see them either.
-        private void RefuseScrollKey(KeyEventArgs e)
-        {
-            if (e.Kind != KeyEventKind.Down || e.Handled || UserScrolls ||
-                (e.Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) != 0)
-            {
-                return;
-            }
-
-            if (e.Key == Key.Space || e.Key.Named is NamedKey.ArrowLeft or NamedKey.ArrowRight or NamedKey.PageUp or
-                NamedKey.PageDown or NamedKey.Home or NamedKey.End)
-            {
-                e.Handled = true;
-            }
-        }
-
-        /// <summary>Leaves the scroll actions out while the user may not scroll.</summary>
-        private sealed class ScrollSemantics(CarouselViewport viewport) : ISemanticBehaviour
-        {
-            private const SemanticActions Scrolls = SemanticActions.SetScrollOffset | SemanticActions.ScrollLeft |
-                SemanticActions.ScrollRight | SemanticActions.ScrollUp | SemanticActions.ScrollDown;
-
-            public void Describe(SemanticsBuilder semantics)
-            {
-                // Tracked, so the actions come back when scrolling is allowed again.
-                if (viewport._userScrollEnabled is { } enabled && !enabled())
-                {
-                    semantics.RemoveActions(Scrolls);
-                }
-            }
-
-            public bool Perform(Node node, in SemanticActionRequest request) =>
-                !viewport.UserScrolls && request.Action is SemanticAction.SetScrollOffset or
-                    SemanticAction.ScrollLeft or SemanticAction.ScrollRight or SemanticAction.ScrollUp or
-                    SemanticAction.ScrollDown;
-        }
+        /// <summary>Whether the user may scroll the carousel: the scroll view's own switch.</summary>
+        private bool UserScrolls => _scroll.IsUserScrollEnabled;
 
         void ICarouselScroller.JumpTo(int item)
         {
@@ -639,14 +595,8 @@ public static class MaterialCarousel
         {
             public override Point OnPreScroll(Point available, NestedScrollSource source)
             {
-                if (!viewport.UserScrolls)
-                {
-                    // Ours: the scroll view has no switch for a finger's pan, so the pan is taken before it moves
-                    // the content, and an enclosing scroller along the same axis does not get it either.
-                    return new Point(available.X, 0);
-                }
-
-                if (!viewport.Snaps)
+                // A pan that passes a carousel the user may not scroll is not the carousel's to follow or to snap.
+                if (!viewport.UserScrolls || !viewport.Snaps)
                 {
                     return default;
                 }
@@ -673,8 +623,7 @@ public static class MaterialCarousel
                 return default;
             }
 
-            public override Point OnPreFling(Point available) =>
-                !viewport.UserScrolls ? new Point(available.X, 0) : new(viewport.EndPan(available.X), 0);
+            public override Point OnPreFling(Point available) => new(viewport.EndPan(available.X), 0);
 
             public override void OnCancel() => viewport.EndPan(0);
         }
@@ -776,15 +725,8 @@ public static class MaterialCarousel
         // is zero within one page).
         private void BeforeScroll(ScrollEventArgs e)
         {
-            if (!UserScrolls)
-            {
-                // Ours: the wheel and the trackpad are taken before the scroll view moves the content. What scrolls a
-                // page around the carousel goes on to it.
-                e.Handled |= WouldScroll(e);
-                return;
-            }
-
-            if (_fling != MaterialCarouselFling.SingleAdvance)
+            // The scroll view leaves the event to the containers around it while the user may not scroll.
+            if (!UserScrolls || _fling != MaterialCarouselFling.SingleAdvance)
             {
                 return;
             }
@@ -814,31 +756,6 @@ public static class MaterialCarousel
             _swallowMomentum = true;
             e.Handled = true;
             Release(MathF.Sign(dx));
-        }
-
-        // Ours: as Fuju's Scroller divides a slanting event. One nearer the vertical belongs to a container around the
-        // carousel that scrolls that way; with none, the carousel would take its horizontal part.
-        private bool WouldScroll(ScrollEventArgs e)
-        {
-            if (e.DeltaX == 0)
-            {
-                return (e.Modifiers & KeyModifiers.Shift) != 0 && !e.IsPrecise && e.DeltaY != 0;
-            }
-
-            if (MathF.Abs(e.DeltaX) > MathF.Abs(e.DeltaY))
-            {
-                return true;
-            }
-
-            for (Node? node = _scroll.Parent; node is not null; node = node.Parent)
-            {
-                if (node is Scroller outer && (outer.Axes & ScrollAxes.Vertical) != 0 && outer.MaxScrollOffset.Y > 0)
-                {
-                    return false;
-                }
-            }
-
-            return true;
         }
 
         private void AfterScroll(ScrollEventArgs e)

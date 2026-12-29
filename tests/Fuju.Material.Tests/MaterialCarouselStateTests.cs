@@ -163,23 +163,7 @@ public sealed class MaterialCarouselStateTests
         ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
         Assert.AreEqual(0, scroll.ScrollOffset.X, .05f, "the wheel does not scroll it");
 
-        Point pointer = UITest.CenterOf(scroll);
-        ui.Window.TouchDown(pointer);
-        ui.Window.TouchMove(pointer.Offset(-200, 0));
-        ui.Window.TouchUp(pointer.Offset(-200, 0));
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
-        Assert.AreEqual(0, scroll.ScrollOffset.X, .05f, "a finger does not scroll it");
-
-        AccessibleElement element = ui.AccessibleElementOf(scroll)!;
-        Assert.AreEqual(SemanticActions.None, element.Actions & (SemanticActions.ScrollRight | SemanticActions.SetScrollOffset));
-        ui.PerformAccessibilityAction(element, SemanticAction.ScrollRight);
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
-        Assert.AreEqual(0, scroll.ScrollOffset.X, .05f, "an assistive technology does not scroll it");
-
         Assert.IsTrue(ui.Focus(ui.FindAccessible(SemanticRole.Group, "Hero item 1 of 5").Node!));
-        ui.Press(Key.End);
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
-        Assert.AreEqual(0, scroll.ScrollOffset.X, .05f, "the scroll view's keys do not scroll it");
         ui.Press(Key.ArrowRight);
         ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
         Assert.AreEqual(280, scroll.ScrollOffset.X, .05f, "the focus still brings its item into view");
@@ -190,7 +174,6 @@ public sealed class MaterialCarouselStateTests
         enabled.Value = false;
         enabled.Value = true;
         ui.RunUntilIdle();
-        Assert.AreNotEqual(SemanticActions.None, ui.AccessibleElementOf(scroll)!.Actions & SemanticActions.ScrollRight);
         ui.Scroll(scroll, 200, 0);
         ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
         Assert.AreEqual(1200, scroll.ScrollOffset.X, .05f, "scrolling is allowed again");

@@ -657,10 +657,9 @@ reports it. A state starts on a whole item. `AnimateScrollToItem` returns false 
 carousel's removal stops it first.
 
 `userScrollEnabled: () => false` stops the user scrolling a carousel. The state and the keyboard focus still move it.
-Fuju's scroll view has no switch for this, so the carousel takes the wheel, a finger's horizontal pan and the scroll
-view's keys before the scroll view sees them, and removes the scroll actions offered to assistive technology. An
-enclosing scroller along the same axis does not get those gestures or keys either, where Compose passes them on.
-A vertical wheel or trackpad scroll goes on to the page around the carousel.
+It is the switch of Fuju's scroll view (`UserScrollEnabled`): the wheel and the trackpad, a finger's pan, the scroll
+view's keys and the scroll actions of assistive technology pass the carousel by and go on to the scroller around it,
+along the same axis or the other, as Compose passes them on.
 
 Scrolling follows Fuju's own rules, which differ from Compose's in two places. A finger's drag stays in the scroller
 that took it: a list inside a scrolling page stops at its edge, and the page moves with the next drag, where Compose
@@ -686,5 +685,4 @@ A swipe-to-dismiss row follows horizontal drags. The release uses Fuju's pointer
 150 ms. A row released at rest goes to the nearest anchor. When all events have the same timestamp, the
 last direction and positional threshold decide. The row settles on the snap tween even after a fling.
 
-A closing FAB menu consumes wheel events over its items until they disappear. A clock face colours the number
-nearest the hand as a whole, including when the hand covers only part of its label.
+A clock face colours the number nearest the hand as a whole, including when the hand covers only part of its label.

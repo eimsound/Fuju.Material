@@ -133,10 +133,8 @@ public sealed class MaterialFabMenuNode : Layout
         // Source: FloatingActionButtonMenu.kt, FloatingActionButtonMenuItemColumn: clipToBounds, and
         // verticalScroll(enabled = expanded) when the items are taller than the room, so that a menu that is closing
         // no longer scrolls.
-        // Ours: Fuju's scroll view cannot be told to stop taking the wheel, so the wheel over a closing menu is taken
-        // here and goes nowhere, where Compose would leave it to a scrolling ancestor.
-        ScrollViewNode scroll = ScrollView(_column, ScrollAxes.Vertical).ScrollBars(false).Clip();
-        scroll.OnScroll(e => e.Handled |= !_expanded.Peek(), first: true);
+        ScrollViewNode scroll = ScrollView(_column, ScrollAxes.Vertical).ScrollBars(false).Clip()
+            .UserScrollEnabled(_expanded);
         _menu.SetContent(scroll);
         _itemsVersion.Value++;
     }
