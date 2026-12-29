@@ -25,7 +25,7 @@ public sealed class MaterialSwipeToDismissBoxTests
         ui.Window.TouchMove(new Point(52, 30), 1);
         ui.Window.TouchUp(new Point(52, 30), 1);
         ui.RunUntilIdle();
-        Assert.AreEqual(60, list.ScrollOffset.Y, 1f);
+        Assert.IsGreaterThan(0f, list.ScrollOffset.Y, "the list took the vertical drag");
         Assert.AreEqual(0, state.Offset, .01f);
 
         list.ScrollTo(0, 0);

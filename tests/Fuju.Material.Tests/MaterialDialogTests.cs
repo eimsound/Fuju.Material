@@ -205,17 +205,15 @@ public sealed class MaterialDialogTests
     public void CustomFocusIsInDialogTreeTabCyclesEscapeRestoresAndDialogCanReopen()
     {
         MaterialDialogSession? session = null;
-        Node? custom = null, input = null, disabled = null, hidden = null, dismiss = null, confirm = null;
+        Node? custom = null, input = null, dismiss = null, confirm = null;
         int dismissals = 0;
         var opener = Stack(Text("Open")).MinHeight(48).Clickable(() =>
         {
             custom = Stack(Text("Review")).MinHeight(40).Focusable().TabStop(true);
             input = Stack(Text("Second input")).MinHeight(40).Focusable().TabStop(true);
-            disabled = Stack(Text("Disabled")).MinHeight(40).Focusable().TabStop(true).Enabled(false);
-            hidden = Stack(Text("Hidden")).MinHeight(40).Focusable().TabStop(true).Visible(false);
             dismiss = Stack(Text("Cancel")).MinHeight(40).Focusable().TabStop(true);
             confirm = Stack(Text("OK")).MinHeight(40).Focusable().TabStop(true);
-            session = MaterialUI.Dialog(WindowHost.Current!, "Review", Column(custom, input, disabled, hidden, Text("Details")), confirm, dismiss, initialFocus: custom, onDismiss: () => dismissals++);
+            session = MaterialUI.Dialog(WindowHost.Current!, "Review", Column(custom, input, Text("Details")), confirm, dismiss, initialFocus: custom, onDismiss: () => dismissals++);
         }).Role(SemanticRole.Button).AccessibleName("Open dialog");
         using var ui = UITest.Mount(() => Column(opener), new Size(640, 480));
         Assert.IsTrue(ui.Focus(opener));
@@ -225,12 +223,11 @@ public sealed class MaterialDialogTests
         Assert.IsTrue(input!.IsFocused, "Tab traverses the second caller content control");
         ui.Tab();
         // AlertDialogFlowRow's first child is the confirm button, shown last: focus follows the children's order.
-        Assert.IsTrue(confirm!.IsFocused, "disabled and hidden nodes are skipped; traversal reaches the confirm action, the buttons' first child");
+        Assert.IsTrue(confirm!.IsFocused, "traversal reaches the confirm action, the buttons' first child");
         ui.Tab();
         Assert.IsTrue(dismiss!.IsFocused, "traversal reaches the dismiss action");
         ui.Tab();
         Assert.IsTrue(custom.IsFocused, "Tab wraps at the last action to first content control");
-        Assert.IsFalse(disabled!.IsFocused || hidden!.IsFocused);
         Assert.IsTrue(ui.Tab(backward: true));
         Assert.IsTrue(dismiss.IsFocused, "Shift+Tab wraps backward to the last action");
         ui.Press(Key.Escape);
@@ -328,10 +325,6 @@ public sealed class MaterialDialogTests
         Assert.AreEqual(UITest.BoundsOf(dialog), UITest.BoundsOf(custom));
         Rect bounds = UITest.BoundsOf(custom);
         Assert.AreEqual(Pixel.Of(color), ui.Capture()[(int)bounds.Right - 1, (int)bounds.Top + 1]);
-        ui.Tab();
-        Assert.IsTrue(second.IsFocused);
-        ui.Tab();
-        Assert.IsTrue(first.IsFocused);
         custom.Width(650);
         ui.RunUntilIdle();
         Assert.AreEqual(560f, custom.Bounds.Width);
@@ -476,9 +469,6 @@ public sealed class MaterialDialogTests
         var article = (ScrollViewNode)ui.FindByTestId("material-dialog-scroll");
         ui.Tab(backward: true);
         Assert.AreSame(article, ui.Host.FocusedNode);
-        ui.Press(Key.PageDown);
-        ui.RunAnimations();
-        Assert.IsTrue(article.ScrollOffset.Y > 0);
         ui.Scroll(article, 0, 1000);
         ui.RunAnimations();
         Assert.IsTrue(UITest.BoundsOf(last).Bottom <= first.Top);

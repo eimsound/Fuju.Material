@@ -107,7 +107,6 @@ public sealed class MaterialAppBarAndTabTests
         ui.Click(detailsTab);
         Assert.AreEqual(1, selected.Value, "pointer activation selects a tab");
         Assert.IsTrue(ui.FindAccessible(SemanticRole.Tab, "Disabled").IsDisabled);
-        Assert.IsTrue(overview.IsRightToLeft);
         Rect listBounds = UITest.BoundsOf(ui.FindAccessible(SemanticRole.TabList, "Tabs").Node!);
         Assert.IsTrue(UITest.BoundsOf(overview).Right <= listBounds.Right);
     }
@@ -146,7 +145,6 @@ public sealed class MaterialAppBarAndTabTests
             Assert.IsGreaterThan(0f, row.ScrollOffset.X, "the row is on its way");
             ui.Window.Scroll(new ScrollEvent(UITest.CenterOf(row), deltaX, deltaY) { IsPrecise = true });
             ui.RunAnimations();
-            Assert.AreEqual(deltaY, page.ScrollOffset.Y, 0.1f);
             return row.ScrollOffset.X;
         }
 

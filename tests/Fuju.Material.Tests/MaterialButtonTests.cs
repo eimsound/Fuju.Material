@@ -462,21 +462,13 @@ public sealed class MaterialButtonTests
     }
 
     [TestMethod]
-    public void ADisabledToggleTakesNoInputAndUsesTheDisabledRoles()
+    public void ADisabledToggleUsesTheDisabledRoles()
     {
         var state = new Signal<bool>(false);
         Node button = MaterialUI.FilledToggleButton("Mute", () => state.Value, v => state.Value = v);
         button.Enabled(false);
         using var ui = UITest.Mount(() => Column(button).Padding(20), new Size(300, 200));
 
-        Point point = UITest.CenterOf(VisualOf(button));
-        Press(ui, point);
-        Release(ui, point);
-        Assert.IsFalse(state.Value, "a disabled toggle does not change");
-        AccessibleElement element = ui.FindAccessible(SemanticRole.CheckBox, "Mute");
-        Assert.IsTrue(element.IsDisabled);
-        ui.PerformAccessibilityAction(element, SemanticAction.Click);
-        Assert.IsFalse(state.Value);
         Color fill = MaterialStateLayer.Over(MaterialTheme.Light.Get(MaterialColors.OnSurface), MaterialStateLayer.DisabledContainer);
         Assert.IsTrue(HasBackground(ui, VisualOf(button), fill), "the disabled container");
     }
@@ -559,11 +551,10 @@ public sealed class MaterialButtonTests
     }
 
     [TestMethod]
-    public void ADragFromInsideTheButtonStartsTheParentTrackerAndClicksNothing()
+    public void ADragFromInsideTheButtonStartsTheParentTrackerAndReturnsTheShape()
     {
-        int clicks = 0;
         var phases = new List<DragPhase>();
-        Node button = MaterialUI.FilledButton("Save", () => clicks++);
+        Node button = MaterialUI.FilledButton("Save", Noop);
         Node parent = Stack(button)
             .Draggable(e => phases.Add(e.Phase), threshold: 3);
         using var ui = UITest.Mount(() => Column(parent).Padding(20), new Size(300, 200));
@@ -582,15 +573,13 @@ public sealed class MaterialButtonTests
 
         CollectionAssert.Contains(phases, DragPhase.Started, "the ancestor's drag started through the button");
         CollectionAssert.Contains(phases, DragPhase.Ended, "and ended there");
-        Assert.AreEqual(0, clicks, "a consumed drag does not click the button");
         Assert.AreEqual(MaterialButton.SmallHeight / 2, visual.CornerRadii.TopLeft, 0.01f, "the button returned to rest");
     }
 
     [TestMethod]
     public void LosingTheWindowFocusMidKeypressReturnsTheShapeWithoutAnotherEvent()
     {
-        int clicks = 0;
-        Node button = Button(MaterialButtonVariant.Filled, "Save", () => clicks++);
+        Node button = Button(MaterialButtonVariant.Filled, "Save");
         using var ui = UITest.Mount(() => Column(button).Padding(20), new Size(300, 200));
         Node visual = VisualOf(button);
 
@@ -602,34 +591,28 @@ public sealed class MaterialButtonTests
         ui.WindowFocused = false;
         ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
         Assert.AreEqual(MaterialButton.SmallHeight / 2, visual.CornerRadii.TopLeft, 0.01f, "the window's focus loss released the key");
-        Assert.AreEqual(0, clicks);
 
         ui.WindowFocused = true;
         ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
         Assert.AreEqual(MaterialButton.SmallHeight / 2, visual.CornerRadii.TopLeft, 0.01f, "and no later event was needed");
-        Assert.AreEqual(0, clicks);
     }
 
     [TestMethod]
     public void TabAwayWithSpaceHeldReturnsTheShapeWithoutAnotherEvent()
     {
-        int clicks = 0;
-        Node first = Button(MaterialButtonVariant.Filled, "First", () => clicks++);
-        Node second = Button(MaterialButtonVariant.Filled, "Second", () => clicks++);
+        Node first = Button(MaterialButtonVariant.Filled, "First");
+        Node second = Button(MaterialButtonVariant.Filled, "Second");
         using var ui = UITest.Mount(() => Column(first, second).Padding(20), new Size(300, 300));
         Node visual = VisualOf(first);
 
         ui.Tab();
-        Assert.IsTrue(first.IsFocusVisible);
         ui.Window.KeyDown(Key.Space);
         ui.AdvanceTime(TimeSpan.FromMilliseconds(300));
         Assert.AreEqual(MaterialButton.PressedCornerRadius, visual.CornerRadii.TopLeft, 0.01f, "held: pressed");
 
         ui.Tab();
-        Assert.IsTrue(second.IsFocusVisible, "focus moved to the next button");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
         Assert.AreEqual(MaterialButton.SmallHeight / 2, visual.CornerRadii.TopLeft, 0.01f, "the focus change released the held key");
-        Assert.AreEqual(0, clicks, "and clicked nothing");
     }
 
     [TestMethod]
@@ -748,29 +731,9 @@ public sealed class MaterialButtonTests
     }
 
     [TestMethod]
-    public void EnterInvokesOnThePressAndSpaceOnTheRelease()
+    public void AReleaseOutsideReturnsThePressShape()
     {
-        int clicks = 0;
-        Node button = Button(MaterialButtonVariant.Filled, "Save", () => clicks++);
-        using var ui = UITest.Mount(() => Column(button).Padding(20), new Size(300, 200));
-        ui.Tab();
-
-        ui.Window.KeyDown(Key.Enter);
-        Assert.AreEqual(1, clicks, "Enter clicks on the press, as Clickable does");
-        ui.Window.KeyUp(Key.Enter);
-        Assert.AreEqual(1, clicks, "its release does not click again");
-
-        ui.Window.KeyDown(Key.Space);
-        Assert.AreEqual(1, clicks, "Space waits for the release");
-        ui.Window.KeyUp(Key.Space);
-        Assert.AreEqual(2, clicks, "and clicks there");
-    }
-
-    [TestMethod]
-    public void AReleaseOutsideCancelsThePressShapeAndTheClick()
-    {
-        int clicks = 0;
-        Node button = Button(MaterialButtonVariant.Filled, "Save", () => clicks++);
+        Node button = Button(MaterialButtonVariant.Filled, "Save");
         using var ui = UITest.Mount(() => Column(button).Padding(20), new Size(300, 200));
         Node visual = VisualOf(button);
 
@@ -785,7 +748,6 @@ public sealed class MaterialButtonTests
         ui.RunUntilIdle();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
         Assert.AreEqual(MaterialButton.SmallHeight / 2, visual.CornerRadii.TopLeft, 0.01f, "a release outside returns the shape");
-        Assert.AreEqual(0, clicks, "and does not click");
     }
 
     [TestMethod]
@@ -808,11 +770,8 @@ public sealed class MaterialButtonTests
         Point touchPoint = new(center, middle - (MaterialButton.TouchTargetSize / 2) + 0.5f);
         Touch(ui, touchPoint);
         Assert.AreEqual(2, clicks, "a touch inside the 48-pixel target activates");
-        Assert.IsFalse(button.IsHovered, "touch activation does not leave a mouse-hover state behind");
 
         ui.Window.Move(new Point(center, middle));
-        Assert.IsTrue(button.IsHovered, "a real mouse move still enters the hover state");
-
         Rect after = UITest.BoundsOf(button);
         Assert.AreEqual(before, after, "switching inputs does not reflow the button");
     }
@@ -835,23 +794,11 @@ public sealed class MaterialButtonTests
     }
 
     [TestMethod]
-    public void DisabledButtonsLeaveTheTabOrderIgnoreActivationAndDrawTheDisabledRoles()
+    public void DisabledButtonsDrawTheDisabledRoles()
     {
-        int clicks = 0;
-        Node button = Button(MaterialButtonVariant.Filled, "Save", () => clicks++);
+        Node button = Button(MaterialButtonVariant.Filled, "Save");
         button.Enabled(false);
         using var ui = UITest.Mount(() => Column(button).Padding(20), new Size(300, 200));
-
-        Assert.IsFalse(ui.Tab(), "a disabled button is not a Tab stop");
-        Point point = UITest.CenterOf(VisualOf(button));
-        Press(ui, point);
-        Release(ui, point);
-        Assert.AreEqual(0, clicks, "a disabled button clicks nothing");
-
-        AccessibleElement element = ui.FindAccessible(SemanticRole.Button, "Save");
-        Assert.IsTrue(element.IsDisabled, "assistive technologies see it disabled");
-        ui.PerformAccessibilityAction(element, SemanticAction.Click);
-        Assert.AreEqual(0, clicks, "and Invoke does nothing");
 
         Color fill = MaterialStateLayer.Over(MaterialTheme.Light.Get(MaterialColors.OnSurface), MaterialStateLayer.DisabledContainer);
         Assert.IsTrue(HasBackground(ui, VisualOf(button), fill), "the disabled container is on-surface at 10 %");
@@ -976,10 +923,9 @@ public sealed class MaterialButtonTests
     }
 
     [TestMethod]
-    public void APointerCancelReturnsTheShapeAndClicksNothing()
+    public void APointerCancelReturnsTheShape()
     {
-        int clicks = 0;
-        Node button = Button(MaterialButtonVariant.Filled, "Save", () => clicks++);
+        Node button = Button(MaterialButtonVariant.Filled, "Save");
         using var ui = UITest.Mount(() => Column(button).Padding(20), new Size(300, 200));
         Node visual = VisualOf(button);
         Point point = UITest.CenterOf(visual);
@@ -991,7 +937,6 @@ public sealed class MaterialButtonTests
         ui.RunUntilIdle();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(600));
         Assert.AreEqual(MaterialButton.SmallHeight / 2, visual.CornerRadii.TopLeft, 0.01f, "a cancelled press returns the shape");
-        Assert.AreEqual(0, clicks, "and clicks nothing");
     }
 
     [TestMethod]

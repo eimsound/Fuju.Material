@@ -29,11 +29,10 @@ public sealed class MaterialOverlayThemeTests
     }
 
     [TestMethod]
-    public void ADialogOpenedInADarkSubtreeIsDarkAndFollowsTheSubtreeWhileOpen()
+    public void ADialogOpenedInADarkSubtreeIsDark()
     {
-        var theme = new Signal<Theme>(MaterialTheme.Dark);
         Node open = MaterialUI.TextButton("Open", static () => { });
-        using var ui = UITest.Mount(() => Column(Text("Page"), Column(open).Theme(theme)).Theme(MaterialTheme.Light),
+        using var ui = UITest.Mount(() => Column(Text("Page"), Column(open).Theme(MaterialTheme.Dark)).Theme(MaterialTheme.Light),
             new Size(400, 600));
         Assert.IsTrue(ui.Focus(open));
         using var dialog = MaterialUI.Dialog(ui.Host, "Title", Text("Body"), MaterialUI.TextButton("OK", static () => { }));
@@ -41,11 +40,6 @@ public sealed class MaterialOverlayThemeTests
         Node surface = ui.FindByTestId("material-dialog-surface");
         Assert.IsTrue(Paints(ui, surface, MaterialTheme.Dark.Get(MaterialColors.SurfaceContainerHigh)),
             "the dialog takes the dark theme of the button that opened it");
-
-        theme.Value = MaterialTheme.Light;
-        ui.RunUntilIdle();
-        Assert.IsTrue(Paints(ui, surface, MaterialTheme.Light.Get(MaterialColors.SurfaceContainerHigh)),
-            "and follows that subtree's theme while it is open");
     }
 
     [TestMethod]

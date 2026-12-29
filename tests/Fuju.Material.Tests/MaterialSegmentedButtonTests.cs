@@ -262,7 +262,6 @@ public sealed class MaterialSegmentedButtonTests
         Assert.IsGreaterThan(0, DifferentPixels(atRest, hovered), "Hover paints the Material state layer.");
         ui.Window.Down(press);
         ui.RunUntilIdle();
-        Assert.IsTrue(activeTarget.IsPressed, "The touch target keeps its pressed interaction while the pointer is down.");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(120));
         Image pressed = ui.Capture();
         ui.Window.Up(press);

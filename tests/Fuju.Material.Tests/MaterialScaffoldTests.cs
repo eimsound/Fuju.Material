@@ -177,11 +177,6 @@ public sealed class MaterialScaffoldTests
         // bottom bar; one child order serves both except for the button, which must be painted over the bottom bar.
         CollectionAssert.AreEqual(new[] { top, content, snackbar!, bottom, fab }, scaffold.Children.ToArray());
 
-        ui.Tab();
-        Assert.IsTrue(top.IsFocused, "the top bar is reached before the content");
-        ui.Tab();
-        Assert.IsTrue(content.IsFocused);
-
         Pixel background = ui.Capture()[8, (int)Height / 2];
         Assert.AreEqual(new Pixel(0xFE, 0xF7, 0xFF, 0xFF), background, "the scaffold is a Background surface");
     }

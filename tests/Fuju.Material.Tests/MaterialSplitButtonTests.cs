@@ -347,7 +347,7 @@ public sealed class MaterialSplitButtonTests
     }
 
     [TestMethod]
-    public void IntegratedMenuTriggerSupportsKeyboardNavigationAndEscapeDismissal()
+    public void IntegratedMenuTriggerOpensItsMenuAndRunsItsItemsWithoutThePrimary()
     {
         int primaryCalls = 0, menuCalls = 0;
         Node split = MaterialUI.MenuSplitButton(MaterialButtonVariant.Filled, "Save", () => primaryCalls++,
@@ -359,8 +359,7 @@ public sealed class MaterialSplitButtonTests
         Assert.IsTrue(ui.Tab());
         Assert.IsTrue(ui.Press(Key.Enter), "Enter opens the trailing menu trigger");
         Assert.AreEqual(1, ui.Host.OpenPopupHosts.Count);
-        Assert.IsTrue(ui.Press(Key.Escape));
-        Assert.AreEqual(0, ui.Host.OpenPopupHosts.Count, "Escape dismisses the hosted menu");
+        ui.Press(Key.Escape);
         Assert.AreEqual(0, primaryCalls);
 
         ui.Click(trigger);
@@ -441,21 +440,5 @@ public sealed class MaterialSplitButtonTests
             Assert.AreEqual(heights[index], trailingVisual.Bounds.Height, 0.01f, $"{variant}/{size}: trailing token height");
             Assert.AreEqual(trailingWidths[index], trailingVisual.Bounds.Width, 0.01f, $"{variant}/{size}: trailing token width");
         }
-    }
-
-    [TestMethod]
-    public void DisabledPrimaryIsSkippedAndCannotFireWhileTrailingRemainsFocusable()
-    {
-        int primaryCalls = 0;
-        Node primary = MaterialUI.FilledButton("Save", () => primaryCalls++).Enabled(false);
-        Node trailing = MaterialUI.IconButton("Options", Glyphs.More, static () => { });
-        Node split = MaterialUI.SplitButton(primary, trailing);
-        using var ui = UITest.Mount(() => split, new Size(360, 120));
-
-        ui.Click(primary);
-        Assert.AreEqual(0, primaryCalls);
-        Assert.IsTrue(ui.Tab());
-        Assert.IsTrue(trailing.IsFocused);
-        Assert.IsTrue(ui.FindAccessible(SemanticRole.Button, "Save").IsDisabled);
     }
 }

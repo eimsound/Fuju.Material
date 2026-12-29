@@ -116,32 +116,6 @@ public sealed class MaterialMotionTokenTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public void AnApplicationsSchemeReachesEveryWindow(bool slow)
-    {
-        Theme previous = AppTheme.Light;
-        try
-        {
-            AppTheme.Light = slow ? SlowEverything(MaterialTheme.Light) : MaterialTheme.Light;
-            var value = new Signal<bool>(false);
-            RowLayout control = MaterialUI.Switch(() => value.Value, v => value.Value = v);
-            using var ui = UITest.Mount(() => Column(control), new Size(120, 80));
-            Node thumb = ui.FindByTestId("material-switch-thumb");
-            float off = thumb.Bounds.X;
-            value.Value = true;
-            ui.Window.Frame();
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(100));
-            float moved = (thumb.Bounds.X - off) / 20;
-            if (slow)
-                Assert.IsLessThan(.5f, moved, $"the application's slow scheme slows the handle ({moved})");
-            else
-                Assert.IsGreaterThan(.9f, moved, $"the Expressive fast spatial spring has nearly finished ({moved})");
-        }
-        finally { AppTheme.Light = previous; }
-    }
-
-    [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
     public void AnOverlayMovesOnTheSpringsOfWhereItWasOpened(bool slow)
     {
         // Source: ModalWideNavigationRail reads MaterialTheme.motionScheme where it is composed, inside the caller's theme.

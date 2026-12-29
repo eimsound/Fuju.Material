@@ -419,7 +419,6 @@ public sealed class MaterialTimePickerTests
             foreach (var (side, x, y) in points)
             {
                 Pixel actual = image[x, y];
-                Console.WriteLine($"BORDER {state} {side} ({x},{y}) bounds X={bounds.X} Y={bounds.Y} W={bounds.Width} H={bounds.Height} rgba={actual}");
                 Assert.IsLessThanOrEqualTo(18, Pixel.Distance(Pixel.Of(expected), actual),
                     $"{state} {side} border at ({x},{y}), editor bounds X={bounds.X}, Y={bounds.Y}, W={bounds.Width}, H={bounds.Height}: expected {expected}, got {actual}");
             }

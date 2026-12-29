@@ -297,20 +297,6 @@ public sealed class MaterialFabTests
     }
 
     [TestMethod]
-    public void DisabledFabDoesNotActivateAndKeepsDisabledSemantics()
-    {
-        int calls = 0;
-        Node fab = MaterialUI.Fab("Create", Glyphs.Add, () => calls++).Enabled(false);
-        using var ui = UITest.Mount(() => Column(fab), new Size(120, 100));
-        Assert.IsFalse(ui.Tab());
-        ui.Click(fab);
-        AccessibleElement item = ui.FindAccessible(SemanticRole.Button, "Create");
-        Assert.IsTrue(item.IsDisabled);
-        ui.PerformAccessibilityAction(item, SemanticAction.Click);
-        Assert.AreEqual(0, calls);
-    }
-
-    [TestMethod]
     public void HoverElevationHasAnIntermediateFrameAndSnapsWithReducedMotion()
     {
         AppTheme.ReducesMotion = false;

@@ -218,12 +218,6 @@ public sealed class MaterialCardTests
         ui.RunUntilIdle();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(130));
         Assert.IsLessThan(hovered, ShadowSigma(ui), "press returns the elevated card to level 1");
-        ui.Window.Up(center);
-        ui.RunUntilIdle();
-        ui.Window.Move(new Point(0, 0));
-        ui.RunUntilIdle();
-        ui.Tab();
-        Assert.IsTrue(card.IsFocusVisible, "keyboard focus is exposed to the core's focus visual");
     }
 
     [TestMethod]

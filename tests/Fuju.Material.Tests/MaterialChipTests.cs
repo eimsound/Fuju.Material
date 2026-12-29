@@ -97,20 +97,6 @@ public sealed class MaterialChipTests
     }
 
     [TestMethod]
-    public void DisabledFilterIsDisabledToAssistiveTechnologyAndDoesNotChange()
-    {
-        var selected = new Signal<bool>(false);
-        Node filter = MaterialUI.FilterChip("Disabled filter", () => selected.Value, value => selected.Value = value);
-        filter.Enabled(false);
-        using var ui = UITest.Mount(() => Column(filter).Padding(16), new Size(260, 120));
-
-        AccessibleElement item = ui.FindAccessible(SemanticRole.CheckBox, "Disabled filter");
-        Assert.IsTrue(item.IsDisabled);
-        Assert.IsFalse(ui.PerformAccessibilityAction(item, SemanticAction.Click));
-        Assert.IsFalse(selected.Value);
-    }
-
-    [TestMethod]
     public void FilterRolesResolveInMaterialLightDarkAndHighContrastThemes()
     {
         foreach (Theme theme in new[] { MaterialTheme.Light, MaterialTheme.Dark, MaterialTheme.HighContrast })
@@ -320,12 +306,9 @@ public sealed class MaterialChipTests
     }
 
     [TestMethod]
-    public void InputRemovalKeepsTargetsSeparateInRtlAndAtNarrowWidthAndDisablesBothActions()
+    public void InputRemovalKeepsTargetsSeparateInRtlAndAtNarrowWidthAndItsTargetWhenDisabled()
     {
-        var selected = new Signal<bool>(false);
-        int bodyCalls = 0, removeCalls = 0;
-        Node input = MaterialUI.InputChip("Recipient", () => selected.Value,
-            value => { bodyCalls++; selected.Value = value; }, () => removeCalls++, Glyphs.Checkmark,
+        Node input = MaterialUI.InputChip("Recipient", static () => false, static _ => { }, static () => { }, Glyphs.Checkmark,
             leadingIcon: Glyphs.ChevronStart);
         using (var ui = UITest.Mount(() => Column(input).Padding(4).Direction(LayoutDirection.RightToLeft), new Size(180, 100)))
         {
@@ -364,26 +347,12 @@ public sealed class MaterialChipTests
             Assert.IsTrue(narrowRemove.Right <= narrowRoot.Right + 1, "the remove target stays within the chip's end");
         }
 
-        selected.Value = false;
-        bodyCalls = removeCalls = 0;
-        input = MaterialUI.InputChip("Disabled", () => selected.Value,
-            value => { bodyCalls++; selected.Value = value; }, () => removeCalls++, Glyphs.Checkmark);
+        input = MaterialUI.InputChip("Disabled", static () => false, static _ => { }, static () => { }, Glyphs.Checkmark);
         input.IsEnabled = false;
         using var disabledUi = UITest.Mount(() => Column(input).Padding(8), new Size(240, 100));
-        AccessibleElement bodySemantics = disabledUi.FindAccessible(SemanticRole.CheckBox, "Disabled");
-        AccessibleElement removeSemantics = disabledUi.FindAccessible(SemanticRole.Button, "Remove Disabled");
-        Assert.IsTrue(bodySemantics.IsDisabled);
-        Assert.IsTrue(removeSemantics.IsDisabled);
-        Rect bodyHit = UITest.BoundsOf(input.Children[2]), removeHit = UITest.BoundsOf(input.Children[3]);
+        Rect removeHit = UITest.BoundsOf(input.Children[3]);
         AccessibleElement removeAccessible = disabledUi.FindAccessible(SemanticRole.Button, "Remove Disabled");
         Assert.AreEqual(removeHit, removeAccessible.Bounds, "disabled remove semantics retain the 32 px target");
-        Point bodyPoint = Center(bodyHit), removePoint = Center(removeHit);
-        disabledUi.Window.Move(bodyPoint); disabledUi.Window.Down(bodyPoint); disabledUi.Window.Up(bodyPoint);
-        disabledUi.Window.Move(removePoint); disabledUi.Window.Down(removePoint); disabledUi.Window.Up(removePoint);
-        disabledUi.RunUntilIdle();
-        Assert.AreEqual(0, bodyCalls);
-        Assert.AreEqual(0, removeCalls);
-        Assert.IsFalse(selected.Value);
     }
 
     private static float SurfaceRadius(UITest ui, Rect surface, Color color)

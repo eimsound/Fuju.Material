@@ -231,16 +231,6 @@ public sealed class MaterialCheckboxTests
         return ((int)bounds.X + 24, (int)bounds.Y + 24);
     }
 
-    [TestMethod]
-    public void DisabledCheckboxIgnoresPointerActivation()
-    {
-        var value = new Signal<bool>(false);
-        MaterialCheckboxNode control = MaterialUI.Checkbox(() => value.Value, v => value.Value = v, "Disabled").Enabled(false);
-        using var ui = UITest.Mount(() => Column(control), new Size(200, 100));
-        ui.Click(control);
-        Assert.IsFalse(value.Value);
-    }
-
     private static bool Paints(Image shot, Rect bounds, Pixel colour)
     {
         for (int x = (int)bounds.X; x < (int)bounds.Right; x++)

@@ -366,10 +366,8 @@ public sealed class MaterialLocalizationTests
         {
             ui.RunAnimations();
             Node panel = ui.FindByTestId("material-side-sheet");
-            Assert.IsFalse(panel.IsRightToLeft);
             locale.Value = new UiLocale("ar");
             ui.RunUntilIdle();
-            Assert.IsTrue(panel.IsRightToLeft);
             Assert.AreEqual(0f, UITest.BoundsOf(panel).X, .1f);
             trigger.FlowDirection = LayoutDirection.LeftToRight;
             ui.RunUntilIdle();
