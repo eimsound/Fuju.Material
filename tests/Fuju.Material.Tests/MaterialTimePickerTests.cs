@@ -1543,8 +1543,7 @@ public sealed class MaterialTimePickerTests
         Assert.AreEqual("09", CentreLabel(hours), "the hour wheel shows the hour it holds");
         Assert.AreEqual("05", CentreLabel(minutes));
 
-        ui.Drag(minutes, new Point(UITest.CenterOf(minutes).X, UITest.CenterOf(minutes).Y - MaterialScrollFieldNode.ItemHeight),
-            steps: 8);
+        MaterialScrollFieldTests.SwipeOneOption(ui, minutes);
         ui.RunAnimations();
         ui.RunUntilIdle();
 

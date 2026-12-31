@@ -563,6 +563,15 @@ public sealed class MaterialScrollFieldNode : Layout
         if (!_dragging)
             return;
 
+        // Source: AbstractScrollableNode.kt, CanDragCalculation: a mouse does not drag a scrollable, so its press stays a
+        // click however far it moves over the option, and is none once it has left it (Clickable.kt).
+        if (e.PointerType == PointerType.Mouse && e.Phase is (DragPhase.Started or DragPhase.Moved))
+        {
+            if (!IsOverPressedOption(e.Position))
+                EndPress(cancel: true);
+            return;
+        }
+
         // Ours: the first touch or pen event already carries the motion that won the axis.
         if (e.Phase is DragPhase.Started or DragPhase.Moved)
         {
@@ -592,13 +601,14 @@ public sealed class MaterialScrollFieldNode : Layout
             return;
         }
 
+        bool pressed = _pressedOption is not null;
         EndPress(cancel: e.Phase != DragPhase.Ended);
 
         // A press that did not move is a click, and it selects the option it lands on if it is released over the field, as a
         // clickable item's is. Ours: the option clicked is the one under the pointer, where ScrollFieldImpl's
         // animateScrollToOption counts from the selected option within the list and so may turn the wheel the long way round
         // to an option shown next to it.
-        if (e.Phase != DragPhase.Ended || e.Position.Y < 0 || e.Position.Y > Bounds.Height || e.Position.X < 0 ||
+        if (!pressed || e.Phase != DragPhase.Ended || e.Position.Y < 0 || e.Position.Y > Bounds.Height || e.Position.X < 0 ||
             e.Position.X > Bounds.Width)
         {
             // A press may have stopped an animation between two options. A cancelled tap cannot select its item.
@@ -609,6 +619,10 @@ public sealed class MaterialScrollFieldNode : Layout
         float offset = (e.StartPosition.Y - (Bounds.Height / 2)) / ItemSize;
         Select(MathF.Round(_shown + offset), fling: false);
     }
+
+    private bool IsOverPressedOption(Point point) =>
+        point.X >= 0 && point.X <= Bounds.Width && point.Y >= 0 && point.Y <= Bounds.Height &&
+        (int)MathF.Round(_shown + ((point.Y - (Bounds.Height / 2)) / ItemSize)) == _pressedOption;
 
     /// <summary>Lets the pressed option go, fading its ripple out.</summary>
     private void EndPress(bool cancel)

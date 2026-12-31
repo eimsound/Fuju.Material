@@ -81,7 +81,7 @@ public sealed class MaterialScrollFieldTests
         Assert.AreEqual(7, state.SelectedIndex);
 
         // Dragging up by one item height moves the wheel on by exactly one option.
-        ui.Drag(field, new Point(80, UITest.CenterOf(field).Y - MaterialScrollFieldNode.ItemHeight), steps: 10);
+        SwipeOneOption(ui, field);
         ui.RunAnimations();
         ui.RunUntilIdle();
 
@@ -110,7 +110,7 @@ public sealed class MaterialScrollFieldTests
         Assert.IsLessThanOrEqualTo(4, Pixel.Distance(Pixel.Of(expected), shot[(int)bounds.X + 4, (int)(bounds.Y + bounds.Height / 2)]),
             "the disabled container is surfaceContainerLowest at 0.38");
 
-        ui.Drag(field, new Point(80, UITest.CenterOf(field).Y - MaterialScrollFieldNode.ItemHeight), steps: 10);
+        SwipeOneOption(ui, field);
         ui.Window.Scroll(new ScrollEvent(UITest.CenterOf(field), 0, 120));
         ui.RunAnimations();
         ui.RunUntilIdle();
@@ -118,7 +118,7 @@ public sealed class MaterialScrollFieldTests
 
         enabled.Value = true;
         ui.RunUntilIdle();
-        ui.Drag(field, new Point(80, UITest.CenterOf(field).Y - MaterialScrollFieldNode.ItemHeight), steps: 10);
+        SwipeOneOption(ui, field);
         ui.RunAnimations();
         ui.RunUntilIdle();
         Assert.AreEqual(8, state.SelectedIndex, "enabled again, it turns");
@@ -211,7 +211,7 @@ public sealed class MaterialScrollFieldTests
             new Size(160, 200));
         ui.RunUntilIdle();
 
-        ui.Drag(field, new Point(80, UITest.CenterOf(field).Y - MaterialScrollFieldNode.ItemHeight), steps: 10);
+        SwipeOneOption(ui, field);
         ui.RunAnimations();
         ui.RunUntilIdle();
         Assert.AreEqual(0, state.SelectedIndex, "the option after the last is the first");
@@ -332,7 +332,7 @@ public sealed class MaterialScrollFieldTests
         ui.RunUntilIdle();
         Assert.AreEqual("30", CentreLabel(field), "the selected option is the one on the centre line");
 
-        ui.Drag(field, new Point(80, UITest.CenterOf(field).Y - MaterialScrollFieldNode.ItemHeight), steps: 8);
+        SwipeOneOption(ui, field);
         ui.RunAnimations();
         ui.RunUntilIdle();
         Assert.AreEqual("31", CentreLabel(field), "and the numbers move with the wheel");
@@ -806,7 +806,7 @@ public sealed class MaterialScrollFieldTests
     }
 
     [TestMethod]
-    public void AClickOnAnOptionSelectsItAndAPressThatMovesTurnsTheWheelInstead()
+    public void AMouseClickSelectsTheOptionItStaysOver()
     {
         var state = new MaterialScrollFieldState(60, 30);
         using UITest ui = MountInPage(state, out MaterialScrollFieldNode field, out _);
@@ -820,16 +820,28 @@ public sealed class MaterialScrollFieldTests
         ui.RunUntilIdle();
         Assert.AreEqual(31f, state.Position, 0.01f, "the option clicked comes to the centre");
 
-        // A mouse press that moves before it lifts is a drag, with the smaller mouse slop: it turns the wheel by
-        // what it moved and lands on the nearest option, rather than selecting the option it began on.
+        // A mouse that moves over the option it pressed still clicks it, with the same motion.
         Point above = new(UITest.CenterOf(field).X, UITest.CenterOf(field).Y - field.ItemSize);
         ui.Window.Move(above);
         ui.Window.Down(above);
         ui.Window.Move(new Point(above.X, above.Y + 5));
+        Assert.AreEqual(31f, state.Position, 0.01f, "a mouse does not drag the wheel");
         ui.Window.Up(new Point(above.X, above.Y + 5));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
+        Assert.IsTrue(state.Position is > 30.01f and < 30.99f, $"the wheel turns to the option, but was at {state.Position}");
         ui.RunAnimations();
         ui.RunUntilIdle();
-        Assert.AreEqual(31f, state.Position, 0.01f, "a short drag lands back where it was");
+        Assert.AreEqual(30f, state.Position, 0.01f);
+
+        // One that leaves the option clicks nothing, back over it or not.
+        ui.Window.Move(above);
+        ui.Window.Down(above);
+        ui.Window.Move(UITest.CenterOf(field));
+        ui.Window.Move(above);
+        ui.Window.Up(above);
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(30f, state.Position, 0.01f);
 
         // And a press released away from the field leaves no click behind for a later release over it.
         Point centre = UITest.CenterOf(field);
@@ -842,7 +854,7 @@ public sealed class MaterialScrollFieldTests
         ui.Window.Up(below);
         ui.RunAnimations();
         ui.RunUntilIdle();
-        Assert.AreEqual(31f, state.Position, 0.01f);
+        Assert.AreEqual(30f, state.Position, 0.01f);
     }
 
     [TestMethod]
@@ -932,5 +944,21 @@ public sealed class MaterialScrollFieldTests
         Assert.AreEqual(59, state.SelectedIndex);
         state.ScrollToOption(-4);
         Assert.AreEqual(0, state.SelectedIndex);
+    }
+
+    /// <summary>Turns a wheel on by one option with a finger; a mouse does not drag it.</summary>
+    internal static void SwipeOneOption(UITest ui, Node field)
+    {
+        Point start = UITest.CenterOf(field);
+        float distance = MaterialScrollFieldNode.ItemHeight + MaterialPointerSlop.Touch;
+        ui.Window.TouchDown(start);
+        for (int i = 1; i <= 8; i++)
+        {
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.Window.TouchMove(new Point(start.X, start.Y - (distance * i / 8)));
+        }
+
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(200)); // Held still: no fling.
+        ui.Window.TouchUp(new Point(start.X, start.Y - distance));
     }
 }

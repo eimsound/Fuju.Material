@@ -368,6 +368,8 @@ includes the full movement and uses its direction when a finger covers both thum
 the press location. A cancelled press leaves the current value alone. Compose places the thumb
 at the new value immediately. To make changes easier to follow, Fuju updates the value immediately
 and moves the thumb and track together on a spring for taps, key presses and changes to bound state.
+A drag pressed away from the thumb brings it to the pointer on the same spring, so a click that moves the mouse a
+little looks like any other; from there on the thumb moves exactly as far as the pointer does.
 When sliders share a value, the one being dragged follows the pointer while the others glide to
 the new value. Reduced motion skips the transition.
 
@@ -381,8 +383,8 @@ sets the track's height and corner radius and the handle's length. A single slid
 content, and a subtree `Theme` sets the colours.
 
 A press becomes a drag past a distance that depends on what is dragged. Sliders and scroll fields wait 8 logical pixels
-for a finger or pen, a Fuju scroll view's touch threshold, and a fraction of that for a mouse, as Compose scales its
-touch slop for a mouse. Drawers, rails and app bars wait 8 for any pointer, so that a press on one of their controls
+for a finger or pen, a Fuju scroll view's touch threshold, and sliders a fraction of that for a mouse, as Compose
+scales its touch slop for a mouse. Drawers, rails and app bars wait 8 for any pointer, so that a press on one of their controls
 stays a click. Sheets, the vertical drag handle and swipe-to-dismiss rows start at 4. Compose takes the slop from the
 platform.
 
@@ -454,7 +456,8 @@ between: its panel keeps its own height under the content.
 the pager scrolls a notch's pixels and lets its fling land them. A released drag lands on a spring that starts at
 the release velocity and stops on the option, as the pager's snap does. A clicked option is the one under the pointer, where
 `animateScrollToOption` may turn the long way round to it. A finger or pen uses the same 8-pixel drag threshold as a Fuju scroll view.
-The mouse uses Compose's smaller fraction of that threshold. Only vertical travel past it turns the wheel.
+Only vertical travel past it turns the wheel. A mouse turns it with its own wheel or by a click on an option, and does
+not drag it, as it drags none of Compose's scrollers.
 A press stops a moving wheel immediately. A sideways drag can still scroll the surrounding page.
 Assistive technology gets one spin button per wheel. It announces the requested option and
 accepts its zero-based index, or the actual hour or minute in a time picker. Stepping wraps.
