@@ -139,6 +139,7 @@ public sealed class MaterialRipple
     private bool _focus;
     private bool _focusShown;
     private bool _activeDescendant;
+    private bool _open;
 
     /// <summary>Creates a ripple in the content colour, clipped to the full (pill or circle) shape.</summary>
     /// <param name="color">The component's content colour, such as <see cref="MaterialColors.OnPrimary"/>.</param>
@@ -460,6 +461,18 @@ public sealed class MaterialRipple
             ripple.OnSourceInteractionChanged();
         });
 
+    // Ours: MenuWithCascadingMenusSample leaves the item of an open submenu unmarked once the pointer is in the submenu,
+    // and no token names that state. The item keeps its hover state layer, as the core's menus keep an item's hover look.
+    internal void FollowOpen(Func<bool> open) =>
+        Binding<bool>.Start(this, open, static (target, value) =>
+        {
+            var ripple = (MaterialRipple)target;
+            if (ripple._open == value)
+                return;
+            ripple._open = value;
+            ripple.OnSourceInteractionChanged();
+        });
+
     private void OnSourceInteractionChanged()
     {
         if (_source is not { } source)
@@ -469,7 +482,7 @@ public sealed class MaterialRipple
             UpdatePress(enabled && source.IsPressed);
         InteractionChanged?.Invoke();
         bool focus = enabled && FollowsFocus && (source.IsFocusVisible || _activeDescendant);
-        UpdateLayers(enabled && FollowsHover && source.IsHovered, focus);
+        UpdateLayers(enabled && ((FollowsHover && source.IsHovered) || _open), focus);
         UpdateFocusRing(focus);
     }
 

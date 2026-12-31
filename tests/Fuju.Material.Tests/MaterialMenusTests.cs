@@ -441,6 +441,44 @@ public sealed class MaterialMenusTests
             group = group.Parent ?? throw new AssertFailedException("the submenu is not an expressive one");
     }
 
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow(MaterialMenus.Variant.Standard)]
+    [DataRow(MaterialMenus.Variant.Vibrant)]
+    public void AnItemKeepsItsHoverLayerWhileItsSubmenuIsOpen(MaterialMenus.Variant? variant)
+    {
+        using UITest ui = Open(() => [MaterialUI.MenuItem("Other", static () => { }),
+            MenuFlyoutSubItem("Folder", MaterialUI.MenuItem("File", static () => { }))], variant, out _);
+        Node folder = ui.FindAccessible(SemanticRole.MenuItem, "Folder").Node!;
+        Point at = PopupPoint(ui, folder, 6, UITest.BoundsOf(folder).Height / 2);
+        Pixel Shown() => ui.Window.Popups[0].TestRenderer.Capture()[(int)at.X, (int)at.Y];
+        Pixel rest = Shown();
+
+        ui.Click(folder);
+        ui.RunAnimations();
+        ui.Hover(ui.FindAccessible(SemanticRole.MenuItem, "File").Node!);
+        ui.RunAnimations();
+        Theme theme = MaterialTheme.Light;
+        Color content = theme.Get(variant == MaterialMenus.Variant.Vibrant
+            ? MaterialColors.OnTertiaryContainer : MaterialColors.OnSurface);
+        Color container = theme.Get(variant switch
+        {
+            null => MaterialColors.SurfaceContainer,
+            MaterialMenus.Variant.Standard => MaterialColors.SurfaceContainerLow,
+            _ => MaterialColors.TertiaryContainer,
+        });
+        const float Layer = MaterialStateLayer.Hover;
+        Color marked = new(container.R + ((content.R - container.R) * Layer), container.G + ((content.G - container.G) * Layer),
+            container.B + ((content.B - container.B) * Layer), 1);
+        Assert.IsLessThanOrEqualTo(4, Pixel.Distance(Pixel.Of(marked), Shown()), $"open: {Shown()}, at rest {rest}");
+
+        ui.Press(Key.Escape);
+        ui.RunAnimations();
+        ui.Hover(ui.FindAccessible(SemanticRole.MenuItem, "Other").Node!);
+        ui.RunAnimations();
+        Assert.IsLessThanOrEqualTo(2, Pixel.Distance(rest, Shown()), "closed, the item is as the others");
+    }
+
     /// <summary>A point of a popup's capture, given relative to a node of the popup.</summary>
     private static Point PopupPoint(UITest ui, Node node, float x, float y)
     {

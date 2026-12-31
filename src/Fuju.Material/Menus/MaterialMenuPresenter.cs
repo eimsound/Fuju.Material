@@ -184,7 +184,7 @@ public class MaterialMenuPresenter : MenuPresenter
             .Style(MaterialMenuStyles.ClassicIcon);
 
         Node item = ClassicRow(hasLeading ? leading : null, Label(entry, content?.Supporting),
-            hasTrailing ? trailing : null, exposed);
+            hasTrailing ? trailing : null, exposed, open: OpenState(entry));
         return new MenuFlyoutItemNodes(item, item);
     }
 
@@ -195,7 +195,11 @@ public class MaterialMenuPresenter : MenuPresenter
         return ClassicRow(null, label, null, exposed: true, highlighted);
     }
 
-    private static Node ClassicRow(Node? leading, Node label, Node? trailing, bool exposed, Func<bool>? highlighted = null)
+    private static Func<bool>? OpenState(MenuEntry entry) =>
+        entry is MenuFlyoutSubItemEntry submenu ? () => submenu.IsOpen : null;
+
+    private static Node ClassicRow(Node? leading, Node label, Node? trailing, bool exposed, Func<bool>? highlighted = null,
+        Func<bool>? open = null)
     {
         // Source: Menu.kt DropdownMenuItemContent: the text takes the rest of the row, DropdownMenuItemHorizontalPadding
         // from a leading icon and from a trailing one; sizeIn(minWidth, maxWidth, minHeight) are the widths a menu takes
@@ -213,6 +217,8 @@ public class MaterialMenuPresenter : MenuPresenter
         Node item = ripple.Wrap(row);
         if (highlighted is not null)
             ripple.FollowActiveDescendant(highlighted);
+        if (open is not null)
+            ripple.FollowOpen(open);
         return item;
     }
 
@@ -279,6 +285,8 @@ public class MaterialMenuPresenter : MenuPresenter
             Shape = () => MaterialMenuStyles.ItemRadii(position, selected?.Invoke() == true),
         };
         Node item = ripple.Wrap(surface);
+        if (OpenState(entry) is { } open)
+            ripple.FollowOpen(open);
 
         // Source: Menu.kt DropdownMenuItemContent: the item's Surface inside DropdownMenuSelectableItemPadding, or
         // DropdownMenuSelectableItemWithSupportTexPadding when it has supporting text.
