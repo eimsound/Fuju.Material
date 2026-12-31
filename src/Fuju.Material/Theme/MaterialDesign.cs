@@ -19,6 +19,7 @@ public class MaterialDesign : Design
     private ListPresenter? _lists;
     private TableViewPresenter? _tables;
     private GridViewPresenter? _grids;
+    private ScrollBarPresenter? _scrollBars;
 
     /// <summary>Creates a Material design; use <see cref="Instance"/> for the package's standard design.</summary>
     protected MaterialDesign()
@@ -51,6 +52,9 @@ public class MaterialDesign : Design
 
     /// <inheritdoc/>
     public override GridViewPresenter Grids => _grids ??= new MaterialGridViewPresenter();
+
+    /// <inheritdoc/>
+    public override ScrollBarPresenter ScrollBars => _scrollBars ??= new MaterialScrollBarPresenter();
 
     /// <inheritdoc/>
     /// <remarks>The core's loading glyph uses Material's on-surface-variant role.</remarks>

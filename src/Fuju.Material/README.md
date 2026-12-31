@@ -243,6 +243,10 @@ shapes Material's colours. See the
 
 ## Scrollbars
 
+With `MaterialDesign` installed, the scroll bars of every scroller, list and text box have Material's look: a rounded
+thumb in the outline role that fades after a pause, without a track or arrows, and thicker under the pointer. They are
+dragged and pressed as Fuju's own. Derive from `MaterialScrollBarPresenter` to change one of its measures.
+
 To show a position cue over a scroll view or a virtual list, put the bar after the scroller in a
 bounded stack. Leave scrolling and input to the scroller. Turn off its built-in bar on the same axis.
 
