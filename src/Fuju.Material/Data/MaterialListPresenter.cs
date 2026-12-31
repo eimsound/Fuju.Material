@@ -72,12 +72,15 @@ public class MaterialListPresenter : ListPresenter
             TreeViewStyles.ItemForeground.Rest, () => TreeItemStyle(item));
     }
 
-    /// <summary>A Material checkbox's box, without a state layer of its own, since the whole row is clicked.</summary>
+    /// <summary>
+    /// A Material checkbox's box, without a state layer of its own, since the whole row is clicked. It is indeterminate
+    /// for a tree's item of which only some of the items under it are selected.
+    /// </summary>
     /// <param name="item">The row.</param>
     public override Node CheckBox(ListItemContext item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return new MaterialCheckboxIndicator(() => item.IsSelected, static () => false).AccessibilityHidden();
+        return new MaterialCheckboxIndicator(() => item.IsPartiallySelected ? null : item.IsSelected, static () => false).AccessibilityHidden();
     }
 
     /// <summary>A group's header, as <see cref="MaterialUI.ListHeading"/> is.</summary>

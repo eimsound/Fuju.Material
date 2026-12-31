@@ -12,6 +12,8 @@ public sealed class MaterialDataViewTests
 {
     private static readonly string[] s_items = ["one", "two", "three"];
 
+    private static readonly string[] s_parent = ["all"];
+
     private readonly Design _design = AppTheme.Design;
 
     [TestCleanup]
@@ -120,6 +122,42 @@ public sealed class MaterialDataViewTests
         ui.RunUntilIdle();
         ui.RunAnimations();
         Assert.IsTrue(Paints(ui, new Rect(0, 0, 60, 40), MaterialTheme.Light.Get(MaterialColors.Primary)), "the box of a selected row is checked");
+    }
+
+    // A parent of which only some children are checked has the indeterminate box: the container's fill under a line, which is
+    // drawn across the box's middle where a check mark leaves the container showing at both sides.
+    [TestMethod]
+    public void AParentPartlySelectedHasMaterialsIndeterminateBox()
+    {
+        var selected = new Signal<HashSet<string>>(["one", "two"]);
+        using UITest ui = Mount(() => TreeView(() => s_parent, s => s, s => s == "all" ? s_items : null, s => Text(s))
+            .Expanded(static _ => true, static (_, _) => { }).Selects(SelectionMode.Toggle, () => selected.Value, keys => selected.Value = [.. keys])
+            .CheckBoxes(static () => true).Height(200));
+        ui.RunAnimations();
+        Color container = MaterialTheme.Light.Get(MaterialColors.Primary), mark = MaterialTheme.Light.Get(MaterialColors.OnPrimary);
+        Rect box = default;
+        foreach (Quad quad in ui.Scene.Quads)
+        {
+            if (quad.Background == container && (box == default || quad.Bounds.Top < box.Top))
+                box = quad.Bounds;
+        }
+
+        Assert.AreEqual(MaterialCheckbox.BoxSize, box.Width, 0.1f, "the parent's box is filled");
+        AssertMark(line: true, "partly selected");
+
+        ui.Click(ui.FindByText("three"));
+        ui.RunUntilIdle();
+        ui.RunAnimations();
+        Assert.IsTrue(selected.Value.Contains("three"));
+        AssertMark(line: false, "wholly selected");
+
+        void AssertMark(bool line, string state)
+        {
+            Image image = ui.Capture();
+            int y = (int)Center(box).Y, left = (int)box.Left + 6, right = (int)box.Right - 7;
+            Assert.AreEqual(line, Pixel.Distance(image[left, y], Pixel.Of(mark)) < 40 && Pixel.Distance(image[right, y], Pixel.Of(mark)) < 40,
+                $"{state}: {image[left, y]} and {image[right, y]} at the ends of the line");
+        }
     }
 
     [TestMethod]

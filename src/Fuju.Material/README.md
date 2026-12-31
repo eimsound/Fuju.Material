@@ -223,7 +223,8 @@ one edit. `OnValueChangeFinished` runs at the end of every change, one made of h
 
 Fuju's own `ListView`, `TreeView`, `TableView` and `GridView` take Material's look once `MaterialDesign` is installed; there
 is nothing to call. Their rows and tiles have a list item's selected container and state layers, and rows of lists and
-trees its shapes, ripple and checkbox too. Rows keep the height the control gives them, so ask for Material's:
+trees its shapes, ripple and checkbox too; the box of a tree's item is indeterminate while only some of the items under it
+are selected. Rows keep the height the control gives them, so ask for Material's:
 
 ```csharp
 var mail = UI.ListView(() => new[] { "Inbox", "Sent", "Drafts" }, name => name, name => UI.Text(name))
