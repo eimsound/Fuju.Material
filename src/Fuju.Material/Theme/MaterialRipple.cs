@@ -352,7 +352,13 @@ public sealed class MaterialRipple
         return WrapCore(content, interactionSource);
     }
 
-    private Node WrapCore(Node content, Node? interactionSource)
+    /// <summary>
+    /// Wraps a row's content and shows every state of the node that takes the row's clicks, its presses included: a row of
+    /// the core's lists, whose presses are the core's own.
+    /// </summary>
+    internal Node WrapRow(Node content, Node row) => WrapCore(content, row, followsPress: true);
+
+    private Node WrapCore(Node content, Node? interactionSource, bool followsPress = false)
     {
         ArgumentNullException.ThrowIfNull(content);
         if (_control is not null)
@@ -363,12 +369,12 @@ public sealed class MaterialRipple
         };
         _control = surface;
         _source = interactionSource ?? surface;
-        _managesPress = interactionSource is null;
+        _managesPress = interactionSource is null || followsPress;
         _feedbackCanvas.InteractionStateFrom(_source);
         _source.AddInteractionFollower(surface);
         if (_managesPress)
         {
-            surface.OnPointerPressed(OnPointerPressed);
+            _source.OnPointerPressed(OnPointerPressed);
             surface.OnKeyDown(OnKeyDown);
             surface.OnKeyUp(OnKeyUp);
         }

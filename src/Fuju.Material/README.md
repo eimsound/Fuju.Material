@@ -39,7 +39,8 @@ Every control is created through **`MaterialUI`**, the package's one factory ent
 `MaterialUI.OutlinedTextField(...)`, `MaterialUI.TimePicker(...)`. A control's own type keeps its public constants,
 nested enums and metrics (`MaterialButton.TouchTargetSize`, `MaterialFab.ColorPreset`); it no longer carries public
 factories. Input, focus, semantics, text bindings and IME behavior come from Fuju's core editor and behavior APIs. The
-core's popups, menus and text-field frame use Material's presenters when `MaterialDesign` is installed.
+core's popups, menus, text-field frame, lists, trees, tables, grids and selection indicator use Material's presenters when
+`MaterialDesign` is installed.
 
 | Area | `MaterialUI` factories |
 | --- | --- |
@@ -217,6 +218,27 @@ technology still go to the setter. Each handle of a range slider takes its own s
 
 `OnDrag` reports where a pointer's drag or tap starts and ends around the values it sets, so that they can be
 one edit. `OnValueChangeFinished` runs at the end of every change, one made of handed-over steps included.
+
+## Lists, trees, tables and grids
+
+Fuju's own `ListView`, `TreeView`, `TableView` and `GridView` take Material's look once `MaterialDesign` is installed; there
+is nothing to call. Their rows and tiles have a list item's selected container and state layers, and rows of lists and
+trees its shapes, ripple and checkbox too. Rows keep the height the control gives them, so ask for Material's:
+
+```csharp
+var mail = UI.ListView(() => new[] { "Inbox", "Sent", "Drafts" }, name => name, name => UI.Text(name))
+    .ItemHeight(MaterialListTokens.OneLineHeight)
+    .Selects(SelectionMode.Toggle); // Each row has a checkbox.
+```
+
+Compose has no tree, table or grid of selectable tiles. Theirs is a look of this package made from the roles, shapes and
+type a list item, a card and a checkbox have. `UI.SelectionIndicator` draws a tab row's primary indicator.
+
+To change one, derive from `MaterialListPresenter`, `MaterialTableViewPresenter`, `MaterialGridViewPresenter` or
+`MaterialSelectionIndicatorPresenter` and pass it to the control. To change a colour, set the core's token (such as
+`ListViewStyles.ItemBackgroundSelected`) in a theme. A Material theme used without `MaterialDesign` gives the core's own
+shapes Material's colours. See the
+[data views page](https://github.com/eimsound/Fuju.Material/blob/main/samples/MaterialGallery/DataViewsPage.cs).
 
 ## Scrollbars
 

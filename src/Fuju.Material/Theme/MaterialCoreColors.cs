@@ -22,8 +22,8 @@ public static class MaterialCoreColors
     // Source: ColorScheme.kt expressiveLightColorScheme / darkColorScheme onSurface (ColorLightTokens.OnSurface,
     // ColorDarkTokens.OnSurface) and ListTokens.ItemDisabledLabelTextOpacity.
     public static readonly ColorToken ForegroundDisabled = ColorToken.Define(
-        Color.Hex(0x1D1B20).WithAlpha(MaterialStateLayer.Disabled),
-        Color.Hex(0xE6E0E9).WithAlpha(MaterialStateLayer.Disabled),
+        Color.Hex(0x1D1B20).WithAlpha(MaterialStateLayer.Disabled), // Source: ColorLightTokens.OnSurface.
+        Color.Hex(0xE6E0E9).WithAlpha(MaterialStateLayer.Disabled), // Source: ColorDarkTokens.OnSurface.
         HighContrastRole.GrayText);
     /// <summary>The window background.</summary>
     public static readonly ColorToken WindowBackground = ColorToken.DefineAlias(MaterialColors.Background, HighContrastRole.Window);
@@ -76,4 +76,42 @@ public static class MaterialCoreColors
     public static readonly ColorToken Caution = ColorToken.DefineAlias(MaterialColors.Tertiary, HighContrastRole.WindowText);
     /// <summary>Success status uses the Material primary role.</summary>
     public static readonly ColorToken Success = ColorToken.DefineAlias(MaterialColors.Primary, HighContrastRole.WindowText);
+
+    /// <summary>
+    /// The fill of a core-drawn item under the pointer: on-surface at <see cref="MaterialStateLayer.Hover"/>.
+    /// </summary>
+    /// <remarks>Ours: of the baseline scheme here, and of each scheme's own in the themes made from one, as <see cref="ForegroundDisabled"/> is.</remarks>
+    public static readonly ColorToken HoverFill = ColorToken.Define(
+        Color.Hex(0x1D1B20).WithAlpha(MaterialStateLayer.Hover), // Source: ColorLightTokens.OnSurface.
+        Color.Hex(0xE6E0E9).WithAlpha(MaterialStateLayer.Hover), // Source: ColorDarkTokens.OnSurface.
+        HighContrastRole.Highlight);
+    /// <summary>The fill of a core-drawn item while pressed: on-surface at <see cref="MaterialStateLayer.Pressed"/>.</summary>
+    public static readonly ColorToken PressedFill = ColorToken.Define(
+        Color.Hex(0x1D1B20).WithAlpha(MaterialStateLayer.Pressed), // Source: ColorLightTokens.OnSurface.
+        Color.Hex(0xE6E0E9).WithAlpha(MaterialStateLayer.Pressed), // Source: ColorDarkTokens.OnSurface.
+        HighContrastRole.Highlight);
+    /// <summary>
+    /// A selected item's container under the pointer: secondary container with its content colour over it at
+    /// <see cref="MaterialStateLayer.Hover"/>, for what the core fills with one colour.
+    /// </summary>
+    public static readonly ColorToken SelectedHoverFill = ColorToken.Define(
+        Layered(Color.Hex(0xE8DEF8), Color.Hex(0x4A4458), MaterialStateLayer.Hover), // Source: ColorLightTokens, SecondaryContainer and OnSecondaryContainer.
+        Layered(Color.Hex(0x4A4458), Color.Hex(0xE8DEF8), MaterialStateLayer.Hover), // Source: ColorDarkTokens, SecondaryContainer and OnSecondaryContainer.
+        HighContrastRole.ButtonFace);
+    /// <summary>A selected item's container while pressed, at <see cref="MaterialStateLayer.Pressed"/>.</summary>
+    public static readonly ColorToken SelectedPressedFill = ColorToken.Define(
+        Layered(Color.Hex(0xE8DEF8), Color.Hex(0x4A4458), MaterialStateLayer.Pressed), // Source: ColorLightTokens, SecondaryContainer and OnSecondaryContainer.
+        Layered(Color.Hex(0x4A4458), Color.Hex(0xE8DEF8), MaterialStateLayer.Pressed), // Source: ColorDarkTokens, SecondaryContainer and OnSecondaryContainer.
+        HighContrastRole.ButtonFace);
+
+    /// <summary>Sets the colours that carry an opacity from a scheme.</summary>
+    internal static void SetLayers(ThemeBuilder theme, MaterialColorScheme scheme) => theme
+        .Set(HoverFill, scheme.OnSurface.WithAlpha(MaterialStateLayer.Hover))
+        .Set(PressedFill, scheme.OnSurface.WithAlpha(MaterialStateLayer.Pressed))
+        .Set(SelectedHoverFill, Layered(scheme.SecondaryContainer, scheme.OnSecondaryContainer, MaterialStateLayer.Hover))
+        .Set(SelectedPressedFill, Layered(scheme.SecondaryContainer, scheme.OnSecondaryContainer, MaterialStateLayer.Pressed));
+
+    private static Color Layered(Color container, Color content, float opacity) => new(
+        MaterialMath.Lerp(container.R, content.R, opacity), MaterialMath.Lerp(container.G, content.G, opacity),
+        MaterialMath.Lerp(container.B, content.B, opacity), container.A);
 }

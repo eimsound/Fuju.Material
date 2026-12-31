@@ -59,6 +59,15 @@ internal sealed class MaterialListItemLayout : Layout
             AddChild(trailing);
     }
 
+    /// <summary>The space before the leading content.</summary>
+    internal float StartPadding { get; init; } = MaterialListTokens.HorizontalPadding;
+
+    /// <summary>
+    /// Whether the item gives up the space above and below its content where it is held to less than a one-line item's
+    /// height: a row of a core list, whose height is the list's.
+    /// </summary>
+    internal bool FitsRow { get; init; }
+
     /// <summary>The item's corners now: what its container and its indication are clipped to.</summary>
     internal CornerRadii Corners => _radii.Value;
 
@@ -133,8 +142,10 @@ internal sealed class MaterialListItemLayout : Layout
     {
         // Source: ListItemDefaults.ContentPadding: ListTokens.ItemLeadingSpace and ItemTrailingSpace at the sides,
         // ItemTopSpace and ItemBottomSpace above and below.
-        const float horizontal = MaterialListTokens.HorizontalPadding, vertical = MaterialListTokens.VerticalPadding;
-        float maxWidth = Math.Max(0, constraints.MaxWidth - (2 * horizontal));
+        const float horizontal = MaterialListTokens.HorizontalPadding;
+        float start = StartPadding, sides = start + horizontal;
+        float vertical = FitsRow && constraints.MaxHeight < MaterialListTokens.OneLineHeight ? 0 : MaterialListTokens.VerticalPadding;
+        float maxWidth = Math.Max(0, constraints.MaxWidth - sides);
         float maxHeight = Math.Max(0, constraints.MaxHeight - (2 * vertical));
         float minHeight = Math.Max(0, constraints.MinHeight - (2 * vertical));
 
@@ -192,12 +203,12 @@ internal sealed class MaterialListItemLayout : Layout
         float width = constraints.HasBoundedWidth
             ? constraints.MaxWidth
             : Math.Max(constraints.MinWidth,
-                leading.Width + Math.Max(content.Width, Math.Max(overline.Width, supporting.Width)) + trailing.Width + (2 * horizontal));
+                leading.Width + Math.Max(content.Width, Math.Max(overline.Width, supporting.Width)) + trailing.Width + sides);
 
         // Source: InteractiveListItemMeasurePolicy.place with ListItemDefaults.verticalAlignment().
         if (leadingAt >= 0)
-            children[leadingAt].Place(horizontal, vertical + Align(leading.Height, inner));
-        float x = horizontal + leading.Width;
+            children[leadingAt].Place(start, vertical + Align(leading.Height, inner));
+        float x = start + leading.Width;
         float y = vertical + Align(main, inner);
         if (overlineAt >= 0)
             children[overlineAt].Place(x, y);
