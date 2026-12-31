@@ -337,12 +337,11 @@ public sealed class MaterialSegmentedButtonTests
         Node group = MaterialUI.SingleChoiceSegmentedButton(() => 0, _ => { },
             new("Day"), new("Week"), new("Every other month")).Width(500);
         using var ui = UITest.Mount(() => Row(group).Padding(8), new Size(700, 100));
-        // 502 px with the two overlaps: 167 each, and the remaining pixel to the first, as Compose's Row shares it.
-        float[] expected = [168, 167, 167];
+        const float Share = 502f / 3; // With the two overlaps.
         for (int i = 0; i < 3; i++)
         {
-            Assert.AreEqual(expected[i], group.Children[i].Bounds.Width, 0.01f);
-            Assert.AreEqual(expected[i], group.Children[i].Children[0].Bounds.Width, 0.01f);
+            Assert.AreEqual(Share, group.Children[i].Bounds.Width, 0.01f);
+            Assert.AreEqual(Share, group.Children[i].Children[0].Bounds.Width, 0.01f);
         }
         Assert.AreEqual(500, group.Bounds.Width, 0.01f);
         Assert.AreEqual(group.Bounds.Width, group.Children[2].Bounds.X + group.Children[2].Bounds.Width - group.Children[0].Bounds.X, 0.01f);

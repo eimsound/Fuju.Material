@@ -102,17 +102,24 @@ public sealed class MaterialTimePickerTests
         ui.Type("1");
         ui.RunUntilIdle();
         // Source: TimePicker.kt, TimePickerTextField's cursorBrush in colorScheme.primary.
-        Pixel primary = Pixel.Of(MaterialTheme.Light.Get(MaterialColors.Primary));
+        Color primary = MaterialTheme.Light.Get(MaterialColors.Primary);
         Image shot = ui.Capture();
         Rect field = UITest.BoundsOf(picker.HourInput);
-        int caret = -1, inkStart = -1, inkEnd = -1;
+        Rect caret = default;
+        foreach (Quad quad in ui.Scene.Quads)
+        {
+            if (quad.Background == primary && quad.Bounds.Width <= 2 && field.Contains(quad.Bounds.Origin))
+                caret = quad.Bounds;
+        }
+
+        Assert.IsGreaterThan(0, caret.Width, "the caret is drawn in primary");
+        int inkStart = -1, inkEnd = -1;
         int middle = (int)(field.Y + field.Height / 2);
         // Inside the field's outline.
         for (int x = (int)field.X + 4; x < (int)field.Right - 4; x++)
         {
-            if (Pixel.Distance(shot[x, middle], primary) < 10)
-                caret = x;
-            else if (shot[x, middle].R < 150)
+            bool inCaret = x + 1 > caret.Left && x < caret.Right;
+            if (!inCaret && shot[x, middle].R < 150)
             {
                 if (inkStart < 0)
                     inkStart = x;
@@ -120,8 +127,7 @@ public sealed class MaterialTimePickerTests
             }
         }
 
-        Assert.IsGreaterThanOrEqualTo(0, caret, "the caret is drawn in primary");
-        Assert.IsGreaterThan(inkEnd, caret, "after the digit");
+        Assert.IsGreaterThan(inkEnd, caret.Left, "after the digit");
         Assert.AreEqual(field.X + field.Width / 2, (inkStart + inkEnd + 1) / 2f, 2f, "the digit stays centred");
     }
 

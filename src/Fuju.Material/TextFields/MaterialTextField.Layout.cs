@@ -50,7 +50,7 @@ public sealed partial class MaterialTextFieldNode
         bool labelAbove = _hasLabel && LabelPosition == MaterialTextFieldLabelPosition.Above;
         Size labelSize = default;
         float progress = labelAbove ? 1 : Math.Clamp(LabelProgress, 0, 1);
-        float floatedHeight = _hasLabel ? SetLabelMetrics(children.Grid, progress) : 0;
+        float floatedHeight = _hasLabel ? SetLabelMetrics(progress) : 0;
         if (_hasLabel && !labelAbove)
         {
             // Source: internal/TextFieldImpl.kt, showAffix omits hidden affixes. In the outline,
@@ -188,7 +188,7 @@ public sealed partial class MaterialTextFieldNode
     // Source: internal/TextFieldImpl.kt, DecoratedLabel interpolates bodyLarge and bodySmall by labelProgress.
     // The editor and the decoration carry the two roles in the field's own subtree theme. Resolve them
     // independently of the animated label so neither its size nor focus changes the input's reserved space.
-    private float SetLabelMetrics(PixelGrid grid, float progress)
+    private float SetLabelMetrics(float progress)
     {
         if (WindowHost is not { } host)
             return 0;
@@ -212,14 +212,14 @@ public sealed partial class MaterialTextFieldNode
         if (spacing != _labelSpacing)
             _label.LetterSpacing(_labelSpacing = spacing);
 
-        return grid.Round(smallHeight);
+        return smallHeight;
 
         float LineHeight(in InheritedFont font)
         {
             if (font.LineHeight > 0)
                 return font.LineHeight;
             FontMetrics metrics = text.GetFontMetrics(font.Font, font.Size);
-            return grid.Round(metrics.Ascent) + grid.Round(metrics.Descent);
+            return metrics.Ascent + metrics.Descent;
         }
     }
 

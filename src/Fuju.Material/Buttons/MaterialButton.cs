@@ -366,7 +366,7 @@ public static class MaterialButton
             int label = children.Count - 1;
             Size icon = label == 0 ? default :
                 children[0].Measure(new Constraints(0, constraints.MaxWidth, 0, constraints.MaxHeight));
-            float inset = icon.Width + children.Grid.Round(_gap);
+            float inset = icon.Width + _gap;
             Size text = children[label].Measure(new Constraints(0, Math.Max(0, constraints.MaxWidth - inset),
                 0, constraints.MaxHeight));
             float width = inset + text.Width;

@@ -148,13 +148,9 @@ public static class MaterialSegmentedButton
             float rowWidth = float.IsFinite(constraints.MaxWidth)
                 ? Math.Clamp(natural, constraints.MinWidth, constraints.MaxWidth)
                 : MathF.Max(natural, constraints.MinWidth);
-            // Source: RowColumnMeasurePolicy.kt, measure: each weighted child takes the rounded share and the
-            // remainder goes, one pixel each, to the first children.
-            // Ours: the shares are rounded only when the parent decides the width; the row's own width divides
-            // exactly.
-            float total = rowWidth + overlap;
-            float share = rowWidth == natural ? widest : MathF.Floor(total / count + 0.5f);
-            float remainder = rowWidth == natural ? 0 : total - share * count;
+            // Source: RowColumnMeasurePolicy.kt, measure: each weighted child takes its share of the row.
+            // Ours: the shares are equal; the source rounds them to pixels and hands the remainder out.
+            float segmentWidth = MathF.Max(0, (rowWidth + overlap) / count);
 
             Span<float> heights = count <= 16 ? stackalloc float[count] : new float[count];
             Span<float> starts = count <= 16 ? stackalloc float[count] : new float[count];
@@ -162,9 +158,6 @@ public static class MaterialSegmentedButton
             float x = 0;
             for (int i = 0; i < count; i++)
             {
-                float step = MathF.Abs(remainder) >= 1 ? MathF.Sign(remainder) : remainder;
-                remainder -= step;
-                float segmentWidth = MathF.Max(0, share + step);
                 Size size = children[i].Measure(new Constraints(segmentWidth, segmentWidth, 0, constraints.MaxHeight));
                 starts[i] = x;
                 x += segmentWidth - BorderWidth;

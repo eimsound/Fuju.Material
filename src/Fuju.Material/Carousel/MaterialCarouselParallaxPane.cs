@@ -56,7 +56,7 @@ internal sealed class MaterialCarouselParallaxPane : Node
 
         PaintContext.TransformState? transform = shift == 0
             ? null
-            : context.PushTransform(shift, 0, 1, 0, 0, subpixel: true);
+            : context.PushTransform(shift, 0, 1, 0, 0);
         base.PaintChildren(context);
         if (transform is { } state)
         {

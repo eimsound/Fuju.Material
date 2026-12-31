@@ -218,7 +218,7 @@ public sealed class MaterialChipTests
         Assert.AreEqual(8, shell.Right - iconBounds.Right, 0.01f,
             "the 18 px glyph keeps the reference's 8 px end inset");
 
-        Pixel borderPixel = ui.Capture()[(int)shell.X, (int)Center(shell).Y];
+        Pixel borderPixel = ui.Capture()[(int)(shell.X + 0.5f), (int)Center(shell).Y]; // In the middle of the outline.
         Assert.IsTrue(Pixel.Distance(Pixel.Of(MaterialTheme.Light.Get(MaterialColors.OutlineVariant)), borderPixel) <= 2,
             "the unselected capsule outline continues under the trailing target");
         Assert.AreEqual(12, OutlineRadius(ui, shell), 0.01f);

@@ -642,7 +642,7 @@ public sealed class MaterialFabTests
             Assert.AreEqual(56f, button.Width);
             Assert.AreEqual(56f, button.Height);
             Assert.AreEqual(side + 16f, box.Bottom - button.Y, "the menu still reserves the closed button's height");
-            Assert.AreEqual(16f, direction == LayoutDirection.LeftToRight ? box.Right - button.Right : button.X - box.X);
+            Assert.AreEqual(16f, direction == LayoutDirection.LeftToRight ? box.Right - button.Right : button.X - box.X, 0.001f);
             ui.Click(menu.Toggle);
             ui.RunAnimations();
             Assert.AreEqual(side, menu.Toggle.Bounds.Width);

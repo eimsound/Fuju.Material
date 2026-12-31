@@ -486,24 +486,6 @@ public sealed class MaterialFoundationTests
     }
 
     [TestMethod]
-    public void TheInsetRingIsAWholePixelWideFromItsFirstFrame()
-    {
-        // Source: material3-ripple, ripple/Border.kt, BorderLogic.strokeWidthPx and strokeInsetPx round up to whole pixels.
-        using var insetRing = InsetFocusRing.Use();
-        var ripple = new MaterialRipple(Red, MaterialCorners.None);
-        Node button = ripple.Wrap(Stack().Width(80).Height(48)).Background(Color.White).Clickable(Noop);
-        Theme focusTheme = MaterialTheme.Light.With(b => b.Set(MaterialColors.OnSecondary, Color.Black));
-        using var ui = UITest.Mount(() => Column(button).Background(Color.White).Theme(focusTheme), new Size(80, 48));
-
-        ui.Tab();
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(8));
-        Image image = ui.Capture();
-        AssertPixel(MaterialTheme.Light.Get(MaterialColors.Secondary), image[0, 24], "the outer band is one whole pixel");
-        AssertPixel(Color.Black, image[1, 24], "the inner band is one whole pixel, one pixel in");
-        AssertPixel(Color.White, image[2, 24], "and nothing is further in yet");
-    }
-
-    [TestMethod]
     public void AnUnboundedRippleStartsAtTheCentreAndIsNotClippedToTheSurface()
     {
         // Source: material3-ripple, ripple/CommonRipple.kt, addRipple (the origin is null when unbounded) and

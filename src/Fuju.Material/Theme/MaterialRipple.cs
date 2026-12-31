@@ -795,12 +795,11 @@ public sealed class MaterialRipple
     {
         Color outer = canvas.Resolve(MaterialColors.Secondary);
         Color inner = canvas.Resolve(MaterialColors.OnSecondary);
-        float scale = canvas.Scale > 0 ? canvas.Scale : 1;
         float minDimension = MathF.Min(bounds.Width, bounds.Height);
-        float innerInset = RingInset(FocusInnerInset * progress, scale);
-        float innerWidth = RingWidth(FocusInnerWidth * progress, innerInset, minDimension, scale);
-        float outerInset = RingInset(FocusOuterInset * progress, scale);
-        float outerWidth = RingWidth(FocusOuterWidth * progress, outerInset, minDimension, scale);
+        float innerInset = FocusInnerInset * progress;
+        float innerWidth = RingWidth(FocusInnerWidth * progress, innerInset, minDimension);
+        float outerInset = FocusOuterInset * progress;
+        float outerWidth = RingWidth(FocusOuterWidth * progress, outerInset, minDimension);
         if (polygon is not null)
         {
             // A stroke is centred on the outline and the clip keeps its inner half, so each stroke is twice as wide as the
@@ -820,15 +819,11 @@ public sealed class MaterialRipple
         DrawRing(canvas, bounds, radii, outerInset, outerWidth, outer);
     }
 
-    // Source: material3-ripple, ripple/Border.kt, BorderLogic.strokeInsetPx and strokeWidthPx: the inset and the width are
-    // each rounded up to whole device pixels, and the width is no more than half of what the inset leaves, rounded up. The
-    // ring therefore moves in whole pixels while its spring runs, and is a pixel wide from its first frame.
-    private static float RingInset(float inset, float scale) => MathF.Ceiling(inset * scale) / scale;
-
-    private static float RingWidth(float width, float inset, float minDimension, float scale) =>
-        MathF.Max(0, MathF.Min(
-            MathF.Ceiling(width * scale),
-            MathF.Ceiling(((minDimension - (inset * 2)) * scale) / 2))) / scale;
+    // Source: material3-ripple, ripple/Border.kt, BorderLogic.strokeWidthPx: the width is no more than half of what the
+    // inset leaves. Ours: the source rounds the inset and the width up to whole pixels; the ring here moves and widens
+    // smoothly while its spring runs.
+    private static float RingWidth(float width, float inset, float minDimension) =>
+        MathF.Max(0, MathF.Min(width, (minDimension - (inset * 2)) / 2));
 
     private static void DrawRing(CanvasContext canvas, Rect bounds, CornerRadii radii, float inset, float width, Color color)
     {

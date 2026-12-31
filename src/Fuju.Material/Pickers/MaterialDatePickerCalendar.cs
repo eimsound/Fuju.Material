@@ -169,7 +169,7 @@ internal sealed class MaterialDatePickerWeekDays : Layout
         for (int i = 0; i < children.Count; i++)
         {
             LayoutChild child = children[i];
-            var (x, column) = MaterialDatePickerMonth.ColumnFor(i, width, children.Grid);
+            var (x, column) = MaterialDatePickerMonth.ColumnFor(i, width);
             Size size = child.Measure(new Constraints(0, column, 0, cell));
             child.Place(x + (column - size.Width) / 2, (cell - size.Height) / 2);
         }
@@ -218,8 +218,8 @@ internal sealed class MaterialDatePickerMonth : Layout
 
     // Source: DatePicker.kt, Month and WeekDays use SpaceEvenly with 48 dp targets.
     // Ours: a parent may constrain the picker below 360. Share its inner width across the seven
-    // columns, rounding their shared edges once so headings, hit targets and adjacent months agree.
-    internal static (float X, float Width) ColumnFor(int index, float width, PixelGrid grid)
+    // columns equally, for headings, hit targets and adjacent months alike.
+    internal static (float X, float Width) ColumnFor(int index, float width)
     {
         const int days = MaterialDatePickerTokens.DaysInWeek;
         const float cell = MaterialDatePickerTokens.CellSize;
@@ -228,8 +228,7 @@ internal sealed class MaterialDatePickerMonth : Layout
             float gap = (width - cell * days) / (days + 1);
             return (gap + index * (cell + gap), cell);
         }
-        float left = grid.Round(index * width / days);
-        return (left, grid.Round((index + 1) * width / days) - left);
+        return (index * width / days, width / days);
     }
 
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
@@ -240,7 +239,7 @@ internal sealed class MaterialDatePickerMonth : Layout
         {
             LayoutChild child = children[i];
             int index = _offset + i;
-            var (x, column) = ColumnFor(index % MaterialDatePickerTokens.DaysInWeek, width, children.Grid);
+            var (x, column) = ColumnFor(index % MaterialDatePickerTokens.DaysInWeek, width);
             child.Measure(new Constraints(column, column, cell, cell));
             child.Place(x, index / MaterialDatePickerTokens.DaysInWeek * cell);
         }

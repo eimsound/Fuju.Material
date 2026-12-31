@@ -945,13 +945,13 @@ public sealed class MaterialSliderTests
         int row = (int)TrackMiddle(UITest.BoundsOf(slider));
         int centre = (int)UITest.CenterOf(slider.Thumb).X;
 
-        Assert.AreEqual(4, RunLength(ui.Capture(), centre, row, active), "the handle is drawn four pixels wide at rest");
+        Assert.AreEqual(4f, RunLength(ui.Capture(), centre, row, active), 0.1f, "the handle is drawn four pixels wide at rest");
 
         Point thumb = UITest.CenterOf(slider.Thumb);
         ui.Window.Move(thumb); ui.Window.Down(thumb); ui.RunUntilIdle();
-        Assert.AreEqual(2, RunLength(ui.Capture(), centre, row, active), "a pressed handle narrows to two pixels");
+        Assert.AreEqual(2f, RunLength(ui.Capture(), centre, row, active), 0.1f, "a pressed handle narrows to two pixels");
         ui.Window.Up(thumb); ui.RunUntilIdle();
-        Assert.AreEqual(4, RunLength(ui.Capture(), centre, row, active), "and widens again on release");
+        Assert.AreEqual(4f, RunLength(ui.Capture(), centre, row, active), 0.1f, "and widens again on release");
     }
 
     [TestMethod]
@@ -967,15 +967,15 @@ public sealed class MaterialSliderTests
         int high = (int)UITest.CenterOf(slider.EndThumb).X;
 
         Image shot = ui.Capture();
-        Assert.AreEqual(4, RunLength(shot, low, row, active), "the start handle is drawn where its value is");
-        Assert.AreEqual(4, RunLength(shot, high, row, active), "and so is the end handle");
+        Assert.AreEqual(4f, RunLength(shot, low, row, active), 0.1f, "the start handle is drawn where its value is");
+        Assert.AreEqual(4f, RunLength(shot, high, row, active), 0.1f, "and so is the end handle");
         Assert.IsGreaterThan(high, low, "right-to-left puts the start value on the right");
 
         ui.Window.Move(UITest.CenterOf(slider.EndThumb));
         ui.Window.Down(UITest.CenterOf(slider.EndThumb)); ui.RunUntilIdle();
         shot = ui.Capture();
-        Assert.AreEqual(2, RunLength(shot, high, row, active), "the pressed end handle narrows");
-        Assert.AreEqual(4, RunLength(shot, low, row, active), "and the other one keeps its width");
+        Assert.AreEqual(2f, RunLength(shot, high, row, active), 0.1f, "the pressed end handle narrows");
+        Assert.AreEqual(4f, RunLength(shot, low, row, active), 0.1f, "and the other one keeps its width");
         ui.Window.Up(UITest.CenterOf(slider.EndThumb)); ui.RunUntilIdle();
     }
 
@@ -1369,11 +1369,11 @@ public sealed class MaterialSliderTests
         int row = (int)bounds.Y + 6;
         Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
         int centre = (int)UITest.CenterOf(slider.Thumb).X;
-        Assert.AreEqual(4, RunLength(ui.Capture(), centre, row, active), "at rest the handle is 4 px wide");
+        Assert.AreEqual(4f, RunLength(ui.Capture(), centre, row, active), 0.1f, "at rest the handle is 4 px wide");
         ui.Window.KeyDown(Key.Tab); ui.Window.KeyUp(Key.Tab); ui.RunUntilIdle();
-        Assert.AreEqual(2, RunLength(ui.Capture(), centre, row, active), "with the keyboard focus it is 2 px wide");
+        Assert.AreEqual(2f, RunLength(ui.Capture(), centre, row, active), 0.1f, "with the keyboard focus it is 2 px wide");
         ui.Window.KeyDown(Key.Tab); ui.Window.KeyUp(Key.Tab); ui.RunUntilIdle();
-        Assert.AreEqual(4, RunLength(ui.Capture(), centre, row, active), "and wide again when the focus leaves");
+        Assert.AreEqual(4f, RunLength(ui.Capture(), centre, row, active), 0.1f, "and wide again when the focus leaves");
     }
 
     [TestMethod]
@@ -1409,13 +1409,14 @@ public sealed class MaterialSliderTests
     private static void AssertSameColour(Pixel expected, Pixel actual, string message) =>
         Assert.IsLessThan(3, Pixel.Distance(expected, actual), message);
 
-    private static int RunLength(Image shot, int centre, int row, Pixel colour)
+    /// <summary>The width of a handle, whose edges may fall inside pixels.</summary>
+    private static float RunLength(Image shot, int centre, int row, Pixel colour)
     {
-        int count = 0;
+        Pixel surface = shot[centre - 4, row];
+        float width = 0;
         for (int x = centre - 4; x <= centre + 4; x++)
-            if (Pixel.Distance(colour, shot[x, row]) <= 2)
-                count++;
-        return count;
+            width += Coverage(shot[x, row], surface, colour);
+        return width;
     }
 
     [TestMethod]
@@ -1489,15 +1490,29 @@ public sealed class MaterialSliderTests
         Pixel active = Pixel.Of(MaterialTheme.Light.Get(MaterialSliderTokens.Active));
         for (int x = (int)bounds.X + 2; x < (int)bounds.Right - 6; x++)
         {
-            if (Pixel.Distance(active, shot[x, row]) <= 2 &&
-                Pixel.Distance(surface, shot[x - 1, row]) <= 2 &&
-                Pixel.Distance(surface, shot[x - 2, row]) <= 2 &&
-                Pixel.Distance(surface, shot[x + 4, row]) <= 2)
-                return x + 1.5f;
+            // The first pixel wholly in a handle, whose edges may fall inside the ones before and after it.
+            if (Pixel.Distance(active, shot[x, row]) > 2 ||
+                Pixel.Distance(active, shot[x - 1, row]) <= 2 ||
+                Pixel.Distance(surface, shot[x - 2, row]) > 2 ||
+                Pixel.Distance(surface, shot[x + 4, row]) > 2)
+                continue;
+            float covered = 0, moment = 0;
+            for (int i = x - 1; i < x + 4; i++)
+            {
+                float coverage = Coverage(shot[i, row], surface, active);
+                covered += coverage;
+                moment += coverage * (i + 0.5f);
+            }
+
+            return moment / covered;
         }
 
         return -1;
     }
+
+    /// <summary>How much of a pixel a colour drawn over another covers.</summary>
+    private static float Coverage(Pixel shown, Pixel under, Pixel over) =>
+        (float)Pixel.Distance(shown, under) / Pixel.Distance(over, under);
 
     [TestMethod]
     public void TheSizeScaleSetsTheTrackHandleAndHeight()

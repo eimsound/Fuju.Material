@@ -187,10 +187,9 @@ public sealed class MaterialDockedToolbarTests
             using var ui = UITest.Mount(() => Column(bar), new Size(400, 120));
             Rect all = UITest.BoundsOf(bar), a = UITest.BoundsOf(actions[0]), b = UITest.BoundsOf(actions[1]), c = UITest.BoundsOf(actions[2]);
             Assert.AreEqual(48f, a.Width, .01f);
-            // Positions land on whole pixels.
-            Assert.AreEqual(first, a.X - all.X, .51f, $"{arrangement}: where the first action starts");
-            Assert.AreEqual(gap, b.X - a.Right, 1.01f, $"{arrangement}: the space between two actions");
-            Assert.AreEqual(gap, c.X - b.Right, 1.01f, $"{arrangement}");
+            Assert.AreEqual(first, a.X - all.X, .01f, $"{arrangement}: where the first action starts");
+            Assert.AreEqual(gap, b.X - a.Right, .01f, $"{arrangement}: the space between two actions");
+            Assert.AreEqual(gap, c.X - b.Right, .01f, $"{arrangement}");
         }
     }
 

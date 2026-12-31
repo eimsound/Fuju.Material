@@ -104,12 +104,12 @@ internal sealed class MaterialAnimatedFab : Layout
             return constraints.Constrain(default);
         Size size = children[0].Measure(constraints);
         children[0].Place(0, 0);
-        // Source: FabVisibleNode aligns a one-device-pixel square and scales about its top left.
-        float pixel = 1 / children.Grid.Scale;
-        float x = Pivot(size.Width, _horizontal, pixel);
+        // Source: FabVisibleNode scales about its alignment. Ours: the source aligns a one-pixel square for it, which
+        // leaves the pivot a pixel short of the end; here the pivot is the alignment's own point.
+        float x = Pivot(_horizontal);
         if (children.Direction == LayoutDirection.RightToLeft)
-            x = Pivot(size.Width, Align.End, pixel) - x;
-        Point pivot = new(x, Pivot(size.Height, _vertical, pixel));
+            x = 1 - x;
+        Point pivot = new(x, Pivot(_vertical));
         if (_pivot != pivot)
         {
             _pivot = pivot;
@@ -118,11 +118,10 @@ internal sealed class MaterialAnimatedFab : Layout
         return size;
     }
 
-    private static float Pivot(float length, Align alignment, float pixel)
+    private static float Pivot(Align alignment) => alignment switch
     {
-        if (length <= pixel || alignment == Align.Start)
-            return 0;
-        float end = (length - pixel) / length;
-        return alignment == Align.Center ? end / 2 : end;
-    }
+        Align.Start => 0,
+        Align.Center => 0.5f,
+        _ => 1,
+    };
 }

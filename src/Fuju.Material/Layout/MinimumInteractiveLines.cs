@@ -27,10 +27,10 @@ internal static class MinimumInteractiveLines
         if (node is IMaterialMinimumInteractiveTarget target)
         {
             // Source: InteractiveComponentSize.kt, MinimumInteractiveModifierNode.updateAlignmentLines:
-            // `((sizePx - placeable.width) / 2f).fastRoundToInt().coerceAtLeast(0)`, and the same for the height.
+            // `((sizePx - placeable.width) / 2f).fastRoundToInt().coerceAtLeast(0)`, and the same for the height. Ours: not rounded.
             Size visual = target.MinimumInteractiveVisual?.Bounds.Size ?? default;
-            left = MathF.Max(0, MathF.Round((MinimumSize - visual.Width) / 2));
-            top = MathF.Max(0, MathF.Round((MinimumSize - visual.Height) / 2));
+            left = MathF.Max(0, (MinimumSize - visual.Width) / 2);
+            top = MathF.Max(0, (MinimumSize - visual.Height) / 2);
             return true;
         }
 

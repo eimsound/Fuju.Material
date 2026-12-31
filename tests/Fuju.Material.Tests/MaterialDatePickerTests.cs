@@ -106,9 +106,8 @@ public sealed class MaterialDatePickerTests
         float gap = (500f - 24f - 7 * 48f) / 8f;
         Rect third = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-03"));
         Rect fourth = UITest.BoundsOf(ui.FindByTestId("date-day-2024-03-04"));
-        // Placements land on whole pixels.
-        Assert.AreEqual(12f + gap, third.X, 0.6f);
-        Assert.AreEqual(third.Right + gap, fourth.X, 0.6f);
+        Assert.AreEqual(12f + gap, third.X, 0.01f);
+        Assert.AreEqual(third.Right + gap, fourth.X, 0.01f);
         Assert.AreEqual(48f, third.Width, 0.1f);
     }
 

@@ -91,12 +91,12 @@ internal sealed class MaterialNavigationBarLayout : Layout
         return constraints.Constrain(new Size(width, height));
     }
 
-    // Source: ShortNavigationBar.kt, calculateCenteredContentHorizontalPadding.
+    // Source: ShortNavigationBar.kt, calculateCenteredContentHorizontalPadding. Ours: not rounded.
     internal static float CenteredHorizontalPadding(int itemsCount, float barWidth)
     {
         if (itemsCount > 6)
             return 0;
         float paddingPercentage = ((100 - (10 * (itemsCount + 3))) / 2f) / 100;
-        return MathF.Round(paddingPercentage * barWidth);
+        return paddingPercentage * barWidth;
     }
 }

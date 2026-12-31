@@ -142,9 +142,9 @@ internal sealed class MaterialFloatingToolbarContent : Layout, IAnimator
         }
 
         // "In case the vertical alignment offset is greater than the horizontal alignment offset, we add additional
-        // horizontal padding to balance the paddings", and the other way round for the height.
-        float width = size.Width + MathF.Round(MathF.Max(0, (vertical - horizontal) * 2));
-        float height = size.Height + MathF.Round(MathF.Max(0, (horizontal - vertical) * 2));
+        // horizontal padding to balance the paddings", and the other way round for the height. Ours: not rounded.
+        float width = size.Width + MathF.Max(0, (vertical - horizontal) * 2);
+        float height = size.Height + MathF.Max(0, (horizontal - vertical) * 2);
         content.Place((width - size.Width) / 2, (height - size.Height) / 2);
         return new Size(width, height);
     }
@@ -202,7 +202,7 @@ internal sealed class MaterialFloatingToolbarContent : Layout, IAnimator
             // left-to-right layout whatever the layout's direction, so Start is the left.
             float length = _vertical ? full.Height : full.Width;
             float max = _vertical ? constraints.MaxHeight : constraints.MaxWidth;
-            float current = MathF.Min(MathF.Max(0, MathF.Round(length * _progress)), max);
+            float current = MathF.Min(MathF.Max(0, length * _progress), max);
             bool atEnd = _atEnd;
             // A Fuju layout's x runs from the logical start, so the left is the end in a right-to-left layout.
             if (!_vertical && IsRightToLeft)

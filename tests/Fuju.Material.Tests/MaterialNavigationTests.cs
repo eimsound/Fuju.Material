@@ -985,10 +985,8 @@ public sealed class MaterialNavigationTests
             Rect home = UITest.BoundsOf(ui.FindByText("Home"));
             Rect search = UITest.BoundsOf(ui.FindByText("Search"));
 
-            // LayoutChild.Place snaps the origin to a device pixel, including for an odd-width label.
-            var grid = new PixelGrid(scale);
-            Assert.AreEqual(bounds.X + grid.Round((share - home.Width) / 2), home.X, 0.01f);
-            Assert.AreEqual(bounds.X + share + 8 + grid.Round((share - search.Width) / 2), search.X, 0.01f);
+            Assert.AreEqual(bounds.X + ((share - home.Width) / 2), home.X, 0.01f);
+            Assert.AreEqual(bounds.X + share + 8 + ((share - search.Width) / 2), search.X, 0.01f);
         }
     }
 
