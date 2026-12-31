@@ -161,9 +161,13 @@ public sealed class MaterialDataViewTests
         Image hovered = ui.Capture();
         ui.Window.Down(at);
         ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(60)); // Ours: while the ripple grows.
+        Image growing = ui.Capture();
+        int near = (int)at.X;
+        Assert.IsTrue(Pixel.Distance(hovered[near, 8], growing[near, 8]) > 0, "the ripple starts at the pointer");
+        Assert.AreEqual(hovered[290, 20], growing[290, 20], "and has not reached the row's end");
         ui.AdvanceTime(TimeSpan.FromMilliseconds(400)); // Ours: past the ripple's growth.
-        Image pressed = ui.Capture();
-        Assert.IsTrue(Pixel.Distance(hovered[150, 20], pressed[150, 20]) > 2, "the press adds a ripple to the hover layer");
+        Assert.IsTrue(Pixel.Distance(hovered[290, 20], ui.Capture()[290, 20]) > 2, "which it covers when grown");
         ui.Window.Up(at);
     }
 
