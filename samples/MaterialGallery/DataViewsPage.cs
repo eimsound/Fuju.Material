@@ -46,7 +46,7 @@ sealed partial class DataViewsPage : Component
                     _mail.Insert(e.TargetIndex, e.Item);
                 })
                 .Height(6 * MaterialListTokens.OneLineHeight).TestId("list-view"),
-            "Rows take a list item's state layers, shapes and selected container. Drag one to move it."),
+            "Rows take a list item's state layers, shapes and selected container. Drag one to move it, or press Alt+Shift with an arrow key."),
         Example("Tree view", () =>
             TreeView(() => s_folders, static f => f.Path, static f => f.Children, static f => Text(f.Name))
                 .Expanded(f => Open.Contains(f.Path), (f, open) =>
