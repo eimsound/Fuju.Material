@@ -25,7 +25,8 @@ public sealed class MaterialDataViewTests
     {
         MaterialDesign.Install();
         AppTheme.ReducesMotion = true;
-        var ui = UITest.Mount(() => Column(content()).AlignItems(Align.Stretch).Theme(theme ?? MaterialTheme.Light), new Size(300, 300));
+        // The surface is the content's own: the window's is of the application's theme, not of the one set here.
+        var ui = UITest.Mount(() => Column(content()).AlignItems(Align.Stretch).Grow().Background(MaterialColors.Surface).Theme(theme ?? MaterialTheme.Light), new Size(300, 300));
         ui.RunUntilIdle();
         return ui;
     }
