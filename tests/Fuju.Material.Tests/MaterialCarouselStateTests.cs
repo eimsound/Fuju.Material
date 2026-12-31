@@ -11,6 +11,42 @@ namespace Fuju.Material.Tests;
 [TestClass]
 public sealed class MaterialCarouselStateTests
 {
+    /// <summary>A container that asks for its child's size under another width first, as a dialog hugging its content does.</summary>
+    private sealed class TrialLayout : Layout
+    {
+        private readonly float _width;
+
+        public TrialLayout(Node content, float width)
+        {
+            _width = width;
+            AddChild(content);
+        }
+
+        protected override Size Arrange(LayoutChildren children, Constraints constraints)
+        {
+            children[0].MeasureTrial(new Constraints(0, _width, 0, float.PositiveInfinity));
+            Size size = children[0].Measure(constraints);
+            children[0].Place(0, 0);
+            return size;
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true, 400f)]
+    [DataRow(false, 400f)]
+    [DataRow(false, 700f)]
+    [DataRow(false, float.PositiveInfinity)]
+    public void ACarouselMeasuredOnTrialStillStartsAtItsStatesItem(bool snaps, float trialWidth)
+    {
+        MaterialCarouselState state = new(currentItem: 4);
+        using var ui = UITest.Mount(() => new TrialLayout(snaps
+            ? MaterialUI.MultiBrowseCarousel(Items(10), 186, state: state)
+            : MaterialUI.UncontainedCarousel(Items(10), itemWidth: 186, state: state), trialWidth), new Size(400, 200));
+        ui.RunUntilIdle();
+        Assert.AreEqual(4, state.CurrentItem);
+        Assert.IsGreaterThan(700f, ui.Find<ScrollViewNode>().ScrollOffset.X, "four items in");
+    }
+
     [TestCleanup]
     public void Cleanup() => AppTheme.ReducesMotion = null;
 

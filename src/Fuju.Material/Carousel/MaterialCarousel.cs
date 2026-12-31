@@ -331,6 +331,7 @@ public static class MaterialCarousel
         private int _currentItem;
         private readonly MaterialCarouselState? _state;
         private int? _pendingItem;
+        private int? _placedItem; // The item a layout put in place, until the carousel scrolls or is seen there.
         private bool _laidOut;
         private TaskCompletionSource<bool>? _animation;
         private bool _arranging;
@@ -537,6 +538,7 @@ public static class MaterialCarousel
             _lastSet = _lastOffset = CurrentOffset();
             if (!_arranging)
             {
+                _placedItem = null;
                 // The items at the new place are built now, not when the offset's effect next runs. During layout
                 // the strip has been measured already; the effect lays it out again after.
                 _strip.SetDisplayOffset(_lastOffset);
@@ -545,6 +547,7 @@ public static class MaterialCarousel
 
         private void OnOffset(float offset)
         {
+            _placedItem = null;
             _strip.SetDisplayOffset(offset);
             if (_laidOut)
             {
@@ -960,6 +963,13 @@ public static class MaterialCarousel
             }
         }
 
+        /// <summary>
+        /// The item the carousel starts at and is not on, since that measurement was a container's trial
+        /// (<see cref="LayoutChild.MeasureTrial"/>), after which the scroll view goes back to where it was.
+        /// </summary>
+        private int? ItemPutBack() => _placedItem is { } item && item < _strip.Count && !_moving && !_settling
+            && MathF.Abs(CurrentOffset() - _strip.SnapOffset(item)) >= .01f ? item : null;
+
         private Size ArrangeScroll(LayoutChildren children, Constraints constraints)
         {
             LayoutChild child = children[0];
@@ -967,10 +977,11 @@ public static class MaterialCarousel
             // Before the strip is measured: the items for this width are its children when it is.
             _strip.Reconcile();
             child.Measure(constraints);
-            if (IsMounted && _pendingItem is { } pending && _strip.Count > 0)
+            if (IsMounted && (_pendingItem ?? ItemPutBack()) is { } pending && _strip.Count > 0)
             {
                 // A state's item, before the carousel was laid out: it starts there.
                 _pendingItem = null;
+                _placedItem = pending;
                 _approach.Stop();
                 StopSettle();
                 _moving = false;
