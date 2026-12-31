@@ -713,6 +713,7 @@ public sealed class MaterialSliderTests
 
         ui.Window.Move(new(press.X + 40, press.Y)); ui.RunUntilIdle();
         Assert.AreEqual(0.2 + (40 / travel), value.Value, 0.01, "and keeps following it");
+        ui.RunAnimations();
         Assert.AreEqual(bounds.X + (MaterialSliderMetrics.HandleWidth / 2) + ((0.2f + (40 / travel)) * travel),
             UITest.CenterOf(slider.Thumb).X, 0.5f, "the handle sits under the pointer");
         ui.Window.Up(new(press.X + 40, press.Y)); ui.RunUntilIdle();
@@ -754,6 +755,61 @@ public sealed class MaterialSliderTests
         ui.RunAnimations();
         ui.RunUntilIdle();
         Assert.AreEqual(clickX, PaintedHandleX(ui, row, bounds), 1f, "the handle settles where the click landed");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AClickThatMovesTheMouseAPixelGlidesTheHandleAsATapDoes(bool range)
+    {
+        Signal<double> value = new(0.2);
+        MaterialSliderNode? single = range ? null : MaterialUI.Slider(() => value.Value, v => value.Value = v);
+        MaterialRangeSliderNode? both = range
+            ? MaterialUI.RangeSlider(() => value.Value, v => value.Value = v, () => 1, static _ => { }) : null;
+        Node slider = single ?? (Node)both!;
+        Node thumb = single?.Thumb ?? both!.StartThumb;
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(304, 80));
+        ui.RunUntilIdle();
+        Point from = UITest.CenterOf(thumb);
+        Point press = new(from.X + 60, from.Y);
+        Point release = new(press.X + 1, press.Y);
+
+        ui.Window.Move(press); ui.Window.Down(press); ui.Window.Move(release); ui.Window.Up(release);
+        Assert.AreEqual(0.2 + (61 / 300.0), value.Value, 0.005, "the value is the pointer's at once");
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        ui.Window.Frame(TimeSpan.FromMilliseconds(48));
+        float moving = UITest.CenterOf(thumb).X;
+        Assert.IsTrue(moving > from.X + 2 && moving < release.X - 2,
+            $"the handle should be moving from {from.X} to {release.X}, but was at {moving}");
+
+        ui.RunAnimations();
+        ui.RunUntilIdle();
+        Assert.AreEqual(release.X, UITest.CenterOf(thumb).X, 1f);
+    }
+
+    [TestMethod]
+    public void AHandleGlidingToADragKeepsUpWithThePointer()
+    {
+        Signal<double> value = new(0);
+        MaterialSliderNode slider = MaterialUI.Slider(() => value.Value, v => value.Value = v);
+        using var ui = UITest.Mount(() => Column(slider).Theme(MaterialTheme.Light), new Size(304, 80));
+        Point from = UITest.CenterOf(slider.Thumb);
+        Point press = new(from.X + 100, from.Y);
+        ui.Window.Move(press); ui.Window.Down(press); ui.Window.Move(new(press.X + 1, press.Y));
+        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        ui.Window.Frame(TimeSpan.FromMilliseconds(48));
+        float gliding = UITest.CenterOf(slider.Thumb).X;
+        Assert.IsTrue(gliding < press.X - 2);
+
+        ui.Window.Move(new(press.X + 41, press.Y));
+        ui.RunUntilIdle();
+        Assert.AreEqual(gliding + 40, UITest.CenterOf(slider.Thumb).X, 1f, "the handle moves as far as the pointer does");
+        ui.RunAnimations();
+        Assert.AreEqual(press.X + 41, UITest.CenterOf(slider.Thumb).X, 1f, "and closes the distance that was left");
+        ui.Window.Move(new(press.X + 80, press.Y));
+        ui.RunUntilIdle();
+        Assert.AreEqual(press.X + 80, UITest.CenterOf(slider.Thumb).X, 1f, "then it is under the pointer");
+        ui.Window.Up(new(press.X + 80, press.Y));
     }
 
     [TestMethod]

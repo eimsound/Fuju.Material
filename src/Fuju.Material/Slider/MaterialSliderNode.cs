@@ -283,11 +283,8 @@ public sealed class MaterialSliderNode : Layout
         _track.InvalidatePaint();
     }
 
-    private void PositionHandle(bool animate)
-    {
-        float along = MaterialSliderGeometry.Along((float)CurrentFraction, _steps, _travel, _metrics.TrackCorner);
-        _track.SetPositions(along, along, animate);
-    }
+    private float Along(double fraction) =>
+        MaterialSliderGeometry.Along((float)fraction, _steps, _travel, _metrics.TrackCorner);
 
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
@@ -303,9 +300,15 @@ public sealed class MaterialSliderNode : Layout
         float span = vertical ? own.Height : own.Width;
         float travel = MathF.Max(0, span - MaterialSliderMetrics.HandleWidth);
 
-        bool animate = !_dragged && travel == _travel;
+        bool resized = travel != _travel;
         _travel = travel;
-        PositionHandle(animate);
+        float target = Along(CurrentFraction);
+        if (resized)
+            _track.SnapTo(target, target);
+        else if (_dragged)
+            _track.Follow(target, target);
+        else
+            _track.GlideTo(target, target);
         float position = _track.Positions(_travel).Start;
         float along = (MaterialSliderMetrics.HandleWidth / 2) + (vertical && !_topToBottom ? _travel - position : position);
         for (int i = 0; i < children.Count; i++)
@@ -359,7 +362,8 @@ public sealed class MaterialSliderNode : Layout
                 if (!MaterialPointerSlop.Passed(delta, e.PointerType, out _dragOrigin))
                     return;
                 _dragged = true;
-                _track.StopGlide();
+                float press = Along(_pressFraction);
+                _track.Grab(press, press);
             }
 
             SetFraction(_pressFraction + ((delta - _dragOrigin) / MathF.Max(_travel, 1)));
@@ -414,7 +418,11 @@ public sealed class MaterialSliderNode : Layout
         if (target != Reactive.Untracked(_value))
             _set(target);
         if (_dragged)
-            PositionHandle(animate: false);
+        {
+            float along = Along(CurrentFraction);
+            _track.Follow(along, along);
+        }
+
         Changed();
     }
 

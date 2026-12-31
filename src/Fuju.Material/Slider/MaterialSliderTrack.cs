@@ -47,30 +47,61 @@ internal sealed class MaterialSliderTrack : Node, IAnimator
 
     // Source: Slider.kt, SliderImpl and RangeSliderImpl place the handles directly at their values.
     // Ours: let the handles and track travel together so a change to a shared value is easy to follow.
-    // Only the slider being dragged must keep up with the pointer.
     // Animate distances after snapping and corner insets so even the first and last steps move continuously.
-    internal void SetPositions(float start, float end, bool animate)
+    internal void GlideTo(float start, float end)
     {
         Vector4 target = new(start, end, 0, 0);
-        if (_positions.Target == target)
-            return;
-
-        if (animate && WindowHost is { IsShowing: true, Clock.ReducesMotion: false } host)
-        {
-            _positions.StartSpring(_positions.Value, target, MaterialMotionTokens.SpatialDefault.At(this));
-            _clock = host.Clock;
-            // Layout sees every slider's new value after bindings flush. This frame already paints the start.
-            _positions.StartAt(_clock.Now);
-            _clock.Add(this);
-        }
-        else
-        {
-            StopGlide();
-            _positions.SnapTo(target);
-        }
+        if (_positions.Target != target)
+            Travel(target);
     }
 
-    internal void StopGlide()
+    /// <summary>Takes hold of the handles where they show, and sends them to where a drag was pressed.</summary>
+    internal void Grab(float start, float end)
+    {
+        _positions.Stop(); // A handle caught as it glides goes no further.
+        Travel(new Vector4(start, end, 0, 0));
+    }
+
+    private void Travel(Vector4 target)
+    {
+        if (WindowHost is { IsShowing: true, Clock.ReducesMotion: false })
+            Spring(_positions.Value, target);
+        else
+            SnapTo(target.X, target.Y);
+    }
+
+    /// <summary>
+    /// Moves the handles by as much as their target moved: at once, so that a dragged handle keeps up with the pointer,
+    /// while a glide under way goes on covering the distance that was left.
+    /// </summary>
+    // Ours: the least movement of a mouse makes a press a drag, so a click on the track often is one; the handle glides
+    // from where it was to the pointer then too, as it does for a tap.
+    internal void Follow(float start, float end)
+    {
+        Vector4 target = new(start, end, 0, 0);
+        if (_clock is null)
+            _positions.SnapTo(target);
+        else if (_positions.Target != target)
+            Spring(_positions.Value + (target - _positions.Target), target);
+    }
+
+    internal void SnapTo(float start, float end)
+    {
+        StopGlide();
+        _positions.SnapTo(new Vector4(start, end, 0, 0));
+    }
+
+    private void Spring(Vector4 from, Vector4 to)
+    {
+        _positions.StartSpring(from, to, MaterialMotionTokens.SpatialDefault.At(this));
+        _clock = WindowHost!.Clock;
+        // Layout sees every slider's new value after bindings flush. This frame already paints the start.
+        _positions.StartAt(_clock.Now);
+        if (!_clock.IsAnimating(this))
+            _clock.Add(this);
+    }
+
+    private void StopGlide()
     {
         if (_clock is null)
             return;

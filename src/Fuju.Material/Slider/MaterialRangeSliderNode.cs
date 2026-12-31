@@ -219,8 +219,6 @@ public sealed class MaterialRangeSliderNode : Layout
     private float Axis(double fraction) =>
         MaterialSliderGeometry.Along((float)Math.Clamp(fraction, 0, 1), _steps, _travel, _metrics.TrackCorner);
 
-    private void PositionHandles(bool animate) => _track.SetPositions(Axis(LowFraction), Axis(HighFraction), animate);
-
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
@@ -229,9 +227,14 @@ public sealed class MaterialRangeSliderNode : Layout
             _metrics.TargetHeight));
         float travel = MathF.Max(0, own.Width - MaterialSliderMetrics.HandleWidth);
 
-        bool animate = !_dragged && travel == _travel;
+        bool resized = travel != _travel;
         _travel = travel;
-        PositionHandles(animate);
+        if (resized)
+            _track.SnapTo(Axis(LowFraction), Axis(HighFraction));
+        else if (_dragged)
+            _track.Follow(Axis(LowFraction), Axis(HighFraction));
+        else
+            _track.GlideTo(Axis(LowFraction), Axis(HighFraction));
         (float low, float high) = _track.Positions(_travel);
         for (int i = 0; i < children.Count; i++)
         {
@@ -300,7 +303,11 @@ public sealed class MaterialRangeSliderNode : Layout
                 if (_undecided)
                     _dragStart = delta < 0;
                 _dragged = true;
-                _track.StopGlide();
+                // Neither handle passes the other, so the press counts from where its handle can go.
+                if (_dragStart)
+                    _track.Grab(Axis(Math.Min(_pressFraction, HighFraction)), Axis(HighFraction));
+                else
+                    _track.Grab(Axis(LowFraction), Axis(Math.Max(_pressFraction, LowFraction)));
             }
 
             // Source: Slider.kt, rangeSliderPressDragModifier includes the entire initial
@@ -336,7 +343,7 @@ public sealed class MaterialRangeSliderNode : Layout
         else
             SetEnd(snapped);
         if (_dragged)
-            PositionHandles(animate: false);
+            _track.Follow(Axis(LowFraction), Axis(HighFraction));
         Changed();
     }
 }
